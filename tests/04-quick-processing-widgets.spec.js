@@ -9,6 +9,7 @@ import {
   seedTestModeRma,
   gotoAdmin,
   navigateAdminSidebar,
+  clickRowMenuAction,
   cleanupTestRecords
 } from './helpers/testUtils.js';
 
@@ -43,8 +44,8 @@ test.describe('Suite 04: Streamlined QuickRMAActionModal (Stream Switch, 4-Choic
       const targetRow = page.locator('tr', { hasText: activeRmaNumber }).first();
       await expect(targetRow).toBeVisible({ timeout: 30_000 });
 
-      // Open QuickRMAActionModal via Split Qty / Details button
-      await targetRow.getByRole('button', { name: /Split Qty|Details|Inspect/i }).first().click();
+      // Open QuickRMAActionModal via Split Qty / Details menu action
+      await clickRowMenuAction(page, targetRow, /Split Qty|Details|Inspect/i);
       await expect(page.getByText('RMA Details & Quick Actions')).toBeVisible({ timeout: 10_000 });
 
       // 1. Strictly verify ALL removed widgets & clutter inputs are ABSENT

@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import ImageLightboxModal from './ImageLightboxModal';
 import TablePagination from './TablePagination';
+import TableRowActionsMenu from './TableRowActionsMenu';
 import { exportRMAReportsToXlsx } from '../utils/exportCsv';
 import { formatFourChoiceOutcome, formatLifecycleStage, getRealPhotos, normalizeWarehouseLocation, formatDateYmd, formatDateTimeYmdHm, getGpsAddressDisplay, getGpsMapUrl, resolveReorderStatus } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
@@ -552,7 +553,7 @@ export default function RMAReportsModal({
                     <th className="py-2 px-0.5 w-9 text-center">Photo</th>
                     <th 
                       onClick={() => handleSort('name')}
-                      className="py-2 px-1 font-bold cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/80 group"
+                      className="py-2 px-1 min-w-[140px] font-bold cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/80 group"
                     >
                       <div className="flex items-center">
                         <span>Item &amp; SKU/BC</span>
@@ -561,7 +562,7 @@ export default function RMAReportsModal({
                     </th>
                     <th 
                       onClick={() => handleSort('reason')}
-                      className="py-2 px-1 font-bold cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/80 group"
+                      className="py-2 px-1 min-w-[110px] font-bold cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/80 group"
                     >
                       <div className="flex items-center">
                         <span>Reason</span>
@@ -570,7 +571,7 @@ export default function RMAReportsModal({
                     </th>
                     <th 
                       onClick={() => handleSort('reporter')}
-                      className="py-2 px-1 font-bold cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/80 group"
+                      className="py-2 px-1 min-w-[112px] font-bold cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/80 group"
                     >
                       <div className="flex items-center">
                         <span>Reported By</span>
@@ -581,7 +582,7 @@ export default function RMAReportsModal({
                     {/* 8. Stage, Disposition & Bin Header */}
                     <th 
                       onClick={() => handleSort('disposition')}
-                      className="py-2 px-1 text-center font-bold cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/80 group w-[124px]"
+                      className="py-2 px-1 text-center font-bold cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/80 group w-[116px]"
                       title="Sort by Stage, Disposition & Bin Location"
                     >
                       <div className="flex items-center justify-center">
@@ -591,14 +592,14 @@ export default function RMAReportsModal({
                     </th>
                     <th 
                       onClick={() => handleSort('created_at')}
-                      className="py-2 px-1 text-right font-bold cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/80 group whitespace-nowrap"
+                      className="py-2 px-1 w-[108px] text-right font-bold cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/80 group whitespace-nowrap"
                     >
                       <div className="flex items-center justify-end">
                         <span>Reported &amp; GPS</span>
                         {renderSortIndicator('created_at')}
                       </div>
                     </th>
-                    <th className="py-2 px-1 w-[114px] text-center font-bold select-none text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                    <th className="py-2 px-1.5 w-[132px] text-right font-bold select-none text-slate-500 dark:text-slate-400 whitespace-nowrap">
                       Actions
                     </th>
                   </tr>
@@ -694,11 +695,11 @@ export default function RMAReportsModal({
                         </td>
 
                         {/* 4. Merged Item Name & Barcode/SKU */}
-                        <td className="py-2 px-1 max-w-[125px]" title={resolvedName}>
-                          <div className="font-bold text-slate-900 dark:text-white truncate text-[11px]">
+                        <td className="py-2.5 px-1 min-w-[140px] max-w-[205px] align-top" title={resolvedName}>
+                          <div className="font-bold text-slate-900 dark:text-white line-clamp-2 leading-snug break-words text-[11px]">
                             {resolvedName}
                           </div>
-                          <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                          <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 break-all line-clamp-1">
                             {(item.is_parent || (Array.isArray(item.items) && item.items.length > 1) || String(item.name || '').toLowerCase().startsWith('batch return manifest')) ? (
                               <span className="px-1.5 py-0.2 rounded bg-purple-50 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 font-bold text-[9.5px] border border-purple-200 dark:border-purple-800">
                                 📦 Manifest Items
@@ -715,26 +716,26 @@ export default function RMAReportsModal({
                         </td>
 
                         {/* 6. Reason */}
-                        <td className="py-2 px-1 max-w-[96px]">
-                          <span className="px-1.5 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-bold text-[9.5px] inline-block truncate max-w-[90px]" title={item.reason || 'Damaged'}>
+                        <td className="py-2.5 px-1 min-w-[110px] max-w-[155px] align-top">
+                          <span className="px-1.5 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-bold text-[9.5px] inline-block whitespace-normal leading-snug" title={item.reason || 'Damaged'}>
                             {item.reason || 'Damaged'}
                           </span>
                         </td>
 
                         {/* 7. Reported By */}
-                        <td className="py-2 px-1 max-w-[96px]">
-                          <div className="font-bold text-slate-900 dark:text-slate-200 text-[10.5px] truncate" title={reporterName}>
+                        <td className="py-2.5 px-1 min-w-[112px] max-w-[155px] align-top">
+                          <div className="font-bold text-slate-900 dark:text-slate-200 text-[10.5px] line-clamp-2 leading-snug break-words" title={reporterName}>
                             {reporterName}
                           </div>
                           {reporterContact && (
-                            <div className="font-mono text-slate-500 dark:text-slate-400 text-[9.5px] truncate" title={reporterContact}>
+                            <div className="font-mono text-slate-500 dark:text-slate-400 text-[9.5px] break-all line-clamp-1" title={reporterContact}>
                               {reporterContact}
                             </div>
                           )}
                         </td>
 
                         {/* 8. Combined Lifecycle Stage, 4-Choice Outcome, Reorder Status & Bin Location */}
-                        <td className="py-2 px-1 text-center w-[124px] max-w-[124px]">
+                        <td className="py-2.5 px-1 text-center w-[116px] max-w-[124px] align-top">
                           {(() => {
                             const stageInfo = formatLifecycleStage(item.status, item);
                             const outcome = formatFourChoiceOutcome(item);
@@ -757,7 +758,7 @@ export default function RMAReportsModal({
                                   {reorderInfo.poNumber ? ` (${reorderInfo.poNumber})` : ''}
                                 </span>
                                 {item.warehouse_location && (
-                                  <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[9px] font-mono font-bold inline-block max-w-[115px] truncate" title={item.warehouse_location}>
+                                  <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[9px] font-mono font-bold inline-block max-w-[110px] truncate" title={item.warehouse_location}>
                                     {item.warehouse_location}
                                   </span>
                                 )}
@@ -767,7 +768,7 @@ export default function RMAReportsModal({
                         </td>
 
                         {/* 9. Date & GPS */}
-                        <td className="py-2 px-1 text-right font-mono text-[10px] text-slate-500 dark:text-slate-400 max-w-[92px]">
+                        <td className="py-2.5 px-1 text-right font-mono text-[10px] text-slate-500 dark:text-slate-400 w-[108px] max-w-[130px] align-top">
                           <div className="whitespace-nowrap">{item.created_at ? formatDateYmd(item.created_at) : ''}</div>
                           {(() => {
                             const mapUrl = getGpsMapUrl(item);
@@ -777,11 +778,11 @@ export default function RMAReportsModal({
                                 href={mapUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-0.5 text-[9.5px] font-bold max-w-[88px]"
+                                className="text-blue-600 dark:text-blue-400 hover:underline inline-flex items-start justify-end gap-0.5 text-[9.5px] font-semibold leading-snug text-right mt-0.5"
                                 title={gpsAddr || 'View GPS Location on Google Maps'}
                               >
-                                <MapPin className="w-2.5 h-2.5 text-rose-500 shrink-0" />
-                                <span className="truncate">{gpsAddr || 'Map'}</span>
+                                <MapPin className="w-2.5 h-2.5 text-rose-500 shrink-0 mt-0.5" />
+                                <span className="line-clamp-2 break-words">{gpsAddr || 'Map'}</span>
                               </a>
                             ) : (
                               <span className="text-slate-300 dark:text-slate-600 text-[9.5px]">No GPS</span>
@@ -789,65 +790,64 @@ export default function RMAReportsModal({
                           })()}
                         </td>
 
-                        {/* 10. Actions: Assign SKU / Save Product, Credit Memo & Delete */}
-                        <td className="py-2 px-1 text-center w-[114px]">
-                          <div className="flex flex-col items-stretch gap-1 w-[108px] mx-auto">
-                            {canAdmin && onEditProductFromReport && !savedProductsList.some(p => p.barcode && String(p.barcode) === String(item.barcode)) && (
-                              <button
-                                type="button"
-                                onClick={() => onEditProductFromReport(item)}
-                                className="w-full px-1.5 py-1 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/70 dark:hover:bg-blue-900/70 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg text-[9.5px] font-bold leading-tight flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs"
-                                title={`Assign official SKU and save "${item.name || item.barcode}" to Products catalog`}
-                              >
-                                <Package className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
-                                <span>Assign SKU</span>
-                              </button>
-                            )}
+                        {/* 10. Actions: ONE Primary Action + "⋯ More" Menu */}
+                        <td className="py-2.5 px-1.5 text-right w-[132px] align-top">
+                          {(() => {
+                            const existingMemo = activeCreditMemosSource.find(m => m.rma_number === item.rma_number || m.report_id === item.id);
+                            const needsSku = canAdmin && onEditProductFromReport && !savedProductsList.some(p => p.barcode && String(p.barcode) === String(item.barcode));
 
-                            {(() => {
-                              const existingMemo = activeCreditMemosSource.find(m => m.rma_number === item.rma_number || m.report_id === item.id);
-                              if (existingMemo) {
-                                return (
-                                  <button
-                                    type="button"
-                                    onClick={() => onViewCreditMemoVoucher && onViewCreditMemoVoucher(existingMemo)}
-                                    className="w-full px-1.5 py-1 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950/70 dark:hover:bg-emerald-900/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 rounded-lg text-[9.5px] font-black leading-tight flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs"
-                                    title={`View Official Credit Memo Voucher: ${existingMemo.credit_memo_number}`}
-                                  >
-                                    <Receipt className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                    <span>CM Voucher</span>
-                                  </button>
-                                );
-                              }
-                              if (canAdmin) {
-                                return (
-                                  <button
-                                    type="button"
-                                    onClick={() => onOpenCreditMemo && onOpenCreditMemo(item)}
-                                    className="w-full px-1.5 py-1 bg-slate-100 hover:bg-emerald-50 dark:bg-slate-800 dark:hover:bg-emerald-950/50 text-slate-700 hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-300 border border-slate-300 dark:border-slate-700 hover:border-emerald-400 rounded-lg text-[9.5px] font-bold leading-tight flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs"
-                                    title="Issue Finance Credit Memo for this Return"
-                                  >
-                                    <Receipt className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                    <span>+ Credit Memo</span>
-                                  </button>
-                                );
-                              }
-                              return null;
-                            })()}
+                            const primaryAction = existingMemo
+                              ? {
+                                  label: 'CM Voucher',
+                                  title: `View Official Credit Memo Voucher: ${existingMemo.credit_memo_number}`,
+                                  variant: 'emeraldSubtle',
+                                  icon: <Receipt className="w-3 h-3 shrink-0" />,
+                                  onClick: () => onViewCreditMemoVoucher && onViewCreditMemoVoucher(existingMemo)
+                                }
+                              : canAdmin
+                                ? {
+                                    label: '+ Credit Memo',
+                                    title: 'Issue Finance Credit Memo for this Return',
+                                    variant: 'slateSubtle',
+                                    icon: <Receipt className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />,
+                                    onClick: () => onOpenCreditMemo && onOpenCreditMemo(item)
+                                  }
+                                : null;
 
-                            {canDeleteReports && (
-                              <div className="flex items-center justify-center pt-0.5">
-                                <button
-                                  type="button"
-                                  onClick={() => onDeleteReport && onDeleteReport(item.id, item.rma_number, item)}
-                                  className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-xl transition-colors cursor-pointer"
-                                  title={`Delete RMA #${item.rma_number}`}
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            )}
-                          </div>
+                            const menuItems = [
+                              needsSku && {
+                                key: 'assign_sku',
+                                label: 'Assign SKU',
+                                title: `Assign official SKU and save "${item.name || item.barcode}" to Products catalog`,
+                                tone: 'primary',
+                                icon: <Package className="w-3.5 h-3.5" />,
+                                onClick: () => onEditProductFromReport(item)
+                              },
+                              onViewReportQR && {
+                                key: 'print_qr',
+                                label: 'Print Box QR',
+                                title: `View & Print Box QR Sticker for ${item.rma_number}`,
+                                icon: <QrCode className="w-3.5 h-3.5 text-slate-500" />,
+                                onClick: () => onViewReportQR({ ...item, name: resolvedName })
+                              },
+                              canDeleteReports && {
+                                key: 'delete',
+                                label: 'Delete Report',
+                                title: `Delete RMA #${item.rma_number}`,
+                                tone: 'danger',
+                                dividerBefore: Boolean(needsSku || onViewReportQR),
+                                icon: <Trash2 className="w-3.5 h-3.5" />,
+                                onClick: () => onDeleteReport && onDeleteReport(item.id, item.rma_number, item)
+                              }
+                            ];
+
+                            return (
+                              <TableRowActionsMenu
+                                primaryAction={primaryAction}
+                                menuItems={menuItems}
+                              />
+                            );
+                          })()}
                         </td>
                       </tr>
                     );

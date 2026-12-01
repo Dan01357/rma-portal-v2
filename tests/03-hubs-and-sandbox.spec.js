@@ -13,6 +13,7 @@ import {
   seedTestModeRma,
   gotoAdmin,
   navigateAdminSidebar,
+  clickRowMenuAction,
   cleanupTestRecords
 } from './helpers/testUtils.js';
 
@@ -360,25 +361,19 @@ test.describe('Suite 03: Customer Hub, Supplier RTV Hub, Test Mode Sandbox, Mani
       await expect(page.getByRole('button', { name: /^Done$/i })).toBeVisible({ timeout: 30_000 });
       await page.getByRole('button', { name: /^Done$/i }).click();
 
-      const confirmRestockBtn = sbSuppRow.getByRole('button', { name: /Confirm Restocked in WMS/i });
-      if (await confirmRestockBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
-        await confirmRestockBtn.click();
-        const resetPendingBtn = sbSuppRow.getByRole('button', { name: /Reset to Pending/i });
-        await expect(resetPendingBtn).toBeVisible({ timeout: 10_000 });
-        await resetPendingBtn.click();
-        await page.waitForTimeout(400);
-      }
+      await clickRowMenuAction(page, sbSuppRow, /Confirm Restocked in WMS/i, { timeout: 15_000 });
+      await page.waitForTimeout(400);
+      await clickRowMenuAction(page, sbSuppRow, /Reset to Pending/i, { timeout: 15_000 });
+      await page.waitForTimeout(400);
 
       // Verify independent Reorder Status badge & 1-click "Mark Reordered" button without marking Scrapped
       await expect(sbSuppRow).toContainText('Reorder: Pending');
-      const markReorderBtn = sbSuppRow.getByRole('button', { name: /Mark Reordered/i });
-      await expect(markReorderBtn).toBeVisible();
-      await markReorderBtn.click();
+      await clickRowMenuAction(page, sbSuppRow, /Mark Reordered/i);
       await expect(sbSuppRow).toContainText('✓ Reordered', { timeout: 15_000 });
       await expect(sbSuppRow).not.toContainText(/Scrapped/i);
 
       // Archive Sandbox Supplier RTV
-      await sbSuppRow.locator(`button[title*="Archive RMA #${seededSupplierRma}"]`).click();
+      await clickRowMenuAction(page, sbSuppRow, /Archive/i);
       await expect(sbSuppRow).toBeHidden({ timeout: 15_000 });
 
       // =========================================================================
@@ -404,7 +399,7 @@ test.describe('Suite 03: Customer Hub, Supplier RTV Hub, Test Mode Sandbox, Mani
       await page.locator('input[placeholder*="Search" i]').first().fill(seededManifestRma);
       const restoredCustRow = page.locator('tr', { hasText: seededManifestRma }).first();
       await expect(restoredCustRow).toBeVisible({ timeout: 10_000 });
-      await restoredCustRow.locator(`button[title*="Move RMA #${seededManifestRma} to 30-Day Trash Bin"]`).click();
+      await clickRowMenuAction(page, restoredCustRow, /Move to Trash/i);
       await Promise.all([
         page
           .waitForResponse((r) => r.url().includes('/rest/v1/rma_reports') && r.request().method() === 'PATCH', {
@@ -420,7 +415,7 @@ test.describe('Suite 03: Customer Hub, Supplier RTV Hub, Test Mode Sandbox, Mani
       await page.locator('input[placeholder*="Search" i]').first().fill(seededSupplierRma);
       const restoredSuppRow = page.locator('tr', { hasText: seededSupplierRma }).first();
       await expect(restoredSuppRow).toBeVisible({ timeout: 10_000 });
-      await restoredSuppRow.locator(`button[title*="Delete RMA #${seededSupplierRma}"]`).click();
+      await clickRowMenuAction(page, restoredSuppRow, /Move to Trash|Delete/i);
       await Promise.all([
         page
           .waitForResponse((r) => r.url().includes('/rest/v1/rma_reports') && r.request().method() === 'PATCH', {

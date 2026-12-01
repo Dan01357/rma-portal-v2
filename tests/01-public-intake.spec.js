@@ -10,6 +10,7 @@ import {
   setPublicPortalTestMode,
   gotoAdmin,
   navigateAdminSidebar,
+  clickRowMenuAction,
   cleanupTestRecords
 } from './helpers/testUtils.js';
 
@@ -551,8 +552,7 @@ test.describe('Suite 01: Public Intake, Gatekeeper Lock, Identity Verification, 
         await page.locator('input[placeholder*="Search" i]').first().fill(createdRmaNumber);
         const row = page.locator('tr', { hasText: createdRmaNumber }).first();
         if (await row.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)) {
-          const trashBtn = row.locator('button[title*="Delete" i], button[title*="Trash" i]').first();
-          await trashBtn.click();
+          await clickRowMenuAction(page, row, /Move to Trash|Delete/i);
           await page.getByRole('button', { name: /Move to Trash/i }).click();
           await expect(page.getByText(/Move to Trash \(30-Day Recovery\)\?/i)).toBeHidden({
             timeout: 25_000

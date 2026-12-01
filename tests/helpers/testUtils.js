@@ -313,6 +313,49 @@ export async function navigateAdminSidebar(page, itemId) {
 }
 
 /**
+ * Resolves an action on a desktop table row, opening the "⋯ More" portal menu when needed.
+ */
+export async function getRowMenuAction(page, row, itemNameOrRegex, { timeout = 10_000 } = {}) {
+  const inlineBtn = row.getByRole('button', { name: itemNameOrRegex }).first();
+  if (await inlineBtn.isVisible().catch(() => false)) {
+    return inlineBtn;
+  }
+  const moreBtn = row.getByRole('button', { name: /More actions/i }).first();
+  await expect(moreBtn).toBeVisible({ timeout });
+  if ((await moreBtn.getAttribute('aria-expanded')) !== 'true') {
+    await moreBtn.click();
+  }
+  const menu = page.locator('[role="menu"]').last();
+  await expect(menu).toBeVisible({ timeout });
+  return menu.getByRole('menuitem', { name: itemNameOrRegex }).first();
+}
+
+/**
+ * Clicks a row action button or its corresponding item inside the "⋯ More" portal menu.
+ */
+export async function clickRowMenuAction(page, row, itemNameOrRegex, options = {}) {
+  const timeout = options.timeout ?? 10_000;
+  const target = await getRowMenuAction(page, row, itemNameOrRegex, { timeout });
+  await expect(target).toBeVisible({ timeout });
+  await expect(target).toBeEnabled({ timeout });
+  await target.click();
+}
+
+/**
+ * Asserts a row action is available (inline or inside the "⋯ More" menu) and closes the menu.
+ */
+export async function expectRowMenuActionVisible(page, row, itemNameOrRegex, options = {}) {
+  const timeout = options.timeout ?? 10_000;
+  const inlineBtn = row.getByRole('button', { name: itemNameOrRegex }).first();
+  if (await inlineBtn.isVisible().catch(() => false)) {
+    return;
+  }
+  const target = await getRowMenuAction(page, row, itemNameOrRegex, { timeout });
+  await expect(target).toBeVisible({ timeout });
+  await page.keyboard.press('Escape');
+}
+
+/**
  * Switches between SettingsTab horizontal sub-tabs ('Email & Recipients', 'Schedules & 10-Day SLA', 'Test Mode, Diagnostics & Portal').
  */
 export async function openSettingsSubTab(page, subTabLabel) {

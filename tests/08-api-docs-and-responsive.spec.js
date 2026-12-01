@@ -276,6 +276,59 @@ test.describe('Suite 08: REST API Endpoints, /docs & /api/context, Date Format A
       await expect(page.getByText(/^From Date$/i).first()).toBeVisible();
       await expect(page.getByText(/^To Date$/i).first()).toBeVisible();
 
+      // Verify pinned Admin Sidebar + Top Bar while scrolling tall Admin pages (1280x720) & portal More menu
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await gotoAdmin(page);
+      for (const scrollTab of ['settings', 'supplier_claims']) {
+        await navigateAdminSidebar(page, scrollTab);
+        if (scrollTab === 'supplier_claims') {
+          await page.locator('tbody tr').first().waitFor({ state: 'visible', timeout: 20_000 }).catch(() => {});
+        }
+        await page.waitForTimeout(300);
+        const scrollState = await page.evaluate(() => {
+          const mainEl = document.querySelector('[data-testid="admin-main-scroll"]');
+          if (mainEl) mainEl.scrollTop = 1000;
+          const sidebarEl = document.querySelector('[data-testid="admin-sidebar-desktop"]');
+          const headerEl = document.querySelector('header');
+          return {
+            mainScrollTop: mainEl?.scrollTop ?? 0,
+            canScroll: (mainEl?.scrollHeight ?? 0) > (mainEl?.clientHeight ?? 0) + 200,
+            sidebarTop: sidebarEl?.getBoundingClientRect().top ?? -999,
+            headerTop: headerEl?.getBoundingClientRect().top ?? -999
+          };
+        });
+        if (scrollTab === 'settings' || scrollState.canScroll) {
+          expect(scrollState.mainScrollTop).toBeGreaterThan(200);
+        }
+        expect(Math.abs(scrollState.sidebarTop)).toBeLessThanOrEqual(1);
+        expect(Math.abs(scrollState.headerTop)).toBeLessThanOrEqual(1);
+      }
+
+      // Verify desktop Supplier Claims row uses Primary + "⋯ More" portal menu without viewport clipping
+      const firstMoreBtn = page.locator('tbody tr button[aria-label="More actions"]').first();
+      if (await firstMoreBtn.isVisible().catch(() => false)) {
+        await firstMoreBtn.click();
+        const portalMenu = page.locator('[role="menu"]').last();
+        await expect(portalMenu).toBeVisible();
+        const box = await portalMenu.boundingBox();
+        expect(Boolean(box && box.y + box.height <= 720 && box.x + box.width <= 1280)).toBe(true);
+        await page.keyboard.press('Escape');
+      }
+
+      // Verify Mobile (390x844) Public Portal navigation in BOTH slim top bar & pinned drawer footer
+      await page.setViewportSize({ width: 390, height: 844 });
+      await assertNoHorizontalOverflow(page, 'Mobile 390x844 Admin Header');
+      const mobileTopPortalBtn = page.getByRole('button', { name: 'Go to Public Portal' });
+      await expect(mobileTopPortalBtn).toBeVisible();
+
+      await page.getByRole('button', { name: 'Open navigation menu' }).click();
+      const drawerPortalBtn = page.getByTestId('admin-sidebar-mobile-drawer').getByTestId('mobile-drawer-public-portal-btn');
+      await expect(drawerPortalBtn).toBeVisible();
+      const drawerBtnBox = await drawerPortalBtn.boundingBox();
+      expect(Boolean(drawerBtnBox && drawerBtnBox.y + drawerBtnBox.height <= 844)).toBe(true);
+      await drawerPortalBtn.click();
+      await expect(page.getByText(/Scan Product Barcode or RMA Sticker QR/i)).toBeVisible({ timeout: 20_000 });
+
       guard.assertClean('suite 08 responsive viewports & global date format audit');
     } finally {
       guard.detach();

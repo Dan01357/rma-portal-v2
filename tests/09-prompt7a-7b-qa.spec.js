@@ -19,6 +19,7 @@ import {
   navigateAdminSidebar,
   openSettingsSubTab,
   readSupabasePublicEnv,
+  clickRowMenuAction,
   cleanupTestRecords
 } from './helpers/testUtils.js';
 
@@ -619,7 +620,7 @@ test.describe('Suite 09: Serial No. Exports, Admin-Only Test Recipients, Pinpoin
       await expect(resetRow).toBeVisible({ timeout: 15_000 });
 
       // Open Quick Actions -> set Supplier + Emails first so preservation after Reset Timeline can be verified explicitly
-      await resetRow.getByRole('button', { name: /Details|Inspect|Split Qty/i }).first().click();
+      await clickRowMenuAction(page, resetRow, /Details|Inspect|Split Qty/i);
       const quickModal = page.locator('div.fixed', { hasText: 'RMA Details & Quick Actions' }).first();
       await expect(quickModal).toBeVisible({ timeout: 10_000 });
       const setSupBtn = quickModal.getByRole('button', { name: /\+ Set Supplier & Email/i }).first();

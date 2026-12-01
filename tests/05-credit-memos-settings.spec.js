@@ -11,6 +11,7 @@ import {
   navigateAdminSidebar,
   openSettingsSubTab,
   assertValidXlsxFile,
+  clickRowMenuAction,
   cleanupTestRecords
 } from './helpers/testUtils.js';
 
@@ -66,7 +67,7 @@ test.describe('Suite 05: Single & Consolidated Credit Memos (US Letter B&W, VAT,
       const rmaRowA = page.locator('tr', { hasText: rmaA }).first();
       await expect(rmaRowA).toBeVisible({ timeout: 10_000 });
 
-      await rmaRowA.getByRole('button', { name: /Split Qty|Details|Inspect/i }).first().click();
+      await clickRowMenuAction(page, rmaRowA, /Split Qty|Details|Inspect/i);
       await expect(page.getByText('RMA Details & Quick Actions')).toBeVisible();
       await page.getByRole('button', { name: /Edit Details & Documents/i }).click();
       await page.locator('input[type="number"][min="1"]').first().fill('350');
@@ -293,7 +294,15 @@ test.describe('Suite 05: Single & Consolidated Credit Memos (US Letter B&W, VAT,
 
     try {
       await gotoAdmin(page);
+      const settingsLoadPromise = page
+        .waitForResponse(
+          (r) => r.url().includes('/rest/v1/rma_settings') && r.url().includes('email_recipients') && r.request().method() === 'GET',
+          { timeout: 15_000 }
+        )
+        .catch(() => null);
       await navigateAdminSidebar(page, 'settings');
+      await settingsLoadPromise;
+      await page.waitForTimeout(300);
 
       // Sub-tab 1: Email & Recipients (default active)
       const ccInput = page.locator('input[placeholder*="cc" i], input[placeholder*="Add CC" i]').first();

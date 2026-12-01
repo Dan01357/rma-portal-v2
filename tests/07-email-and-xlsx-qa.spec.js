@@ -23,6 +23,7 @@ import {
   navigateAdminSidebar,
   openSettingsSubTab,
   readSupabasePublicEnv,
+  clickRowMenuAction,
   cleanupTestRecords
 } from './helpers/testUtils.js';
 
@@ -1233,6 +1234,9 @@ test.describe('Suite 07: Emails (Intake + 4 Lifecycle Events w/ PDF), mgan@pingc
 
       // Assert manual Send Follow-Up button is removed; exercise real automated ?action=daily-followup dryRun endpoint via Playwright request
       await expect(followUpRow.getByRole('button', { name: /Send Follow-Up/i })).toHaveCount(0);
+      await followUpRow.getByRole('button', { name: /More actions/i }).first().click();
+      await expect(page.locator('[role="menu"]').last().getByRole('menuitem', { name: /Send Follow-Up/i })).toHaveCount(0);
+      await page.keyboard.press('Escape');
       const fuJwt = await page.evaluate(() => {
         const supaKey = Object.keys(localStorage).find((k) => k.endsWith('-auth-token'));
         return supaKey ? JSON.parse(localStorage.getItem(supaKey))?.access_token : '';
@@ -1256,7 +1260,7 @@ test.describe('Suite 07: Emails (Intake + 4 Lifecycle Events w/ PDF), mgan@pingc
       const dryRunSingleJson = await dryRunSingleRes.json();
       expect(dryRunSingleJson?.summary?.followUpsSent).toBeGreaterThanOrEqual(1);
 
-      await followUpRow.getByRole('button', { name: /Case Close/i }).click();
+      await clickRowMenuAction(page, followUpRow, /Case Close/i);
       await expect(page.getByText(`${followUpRma} marked Case Closed.`)).toBeVisible({ timeout: 15_000 });
 
       // Backdate followUpRma 12 days (reopening countdown) & verify real backend /api/send-email?action=daily-followup triggers autoDisposed

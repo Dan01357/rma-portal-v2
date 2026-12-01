@@ -309,6 +309,13 @@ export default function App() {
   });
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [creditMemoScopeIsTest, setCreditMemoScopeIsTest] = useState(false);
+  const adminMainScrollRef = useRef(null);
+
+  useEffect(() => {
+    if (isAdminView && adminMainScrollRef.current) {
+      adminMainScrollRef.current.scrollTop = 0;
+    }
+  }, [isAdminView, adminActiveTab]);
 
   const toggleSidebarCollapse = React.useCallback(() => {
     setIsSidebarCollapsed((prev) => {
@@ -851,6 +858,9 @@ export default function App() {
     setGateSession(accessKeyService.getActiveSession(nextSlug));
     if (onAdmin && !currentUser) {
       setIsLoginModalOpen(true);
+    }
+    if (adminMainScrollRef.current) {
+      adminMainScrollRef.current.scrollTop = 0;
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -3502,12 +3512,12 @@ export default function App() {
 
   return (
     <div className={isAdminView && currentUser
-      ? 'min-h-dvh w-full max-w-full bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans transition-colors duration-200 overflow-x-hidden box-border print:bg-white'
-      : 'min-h-dvh w-full max-w-full bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans p-3 sm:p-6 lg:p-8 pt-safe pb-safe transition-colors duration-200 overflow-x-hidden box-border print:p-0 print:bg-white'
+      ? 'h-dvh overflow-hidden w-full max-w-full bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans transition-colors duration-200 box-border print:h-auto print:overflow-visible print:bg-white'
+      : 'min-h-dvh w-full max-w-full bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans p-3 sm:p-6 lg:p-8 pt-safe pb-safe transition-colors duration-200 overflow-x-clip box-border print:p-0 print:bg-white'
     }>
       {/* Dynamic container width: spacious centered card for public reporter (max-w-2xl) and full-width enterprise workspace for admin */}
       <div id="app-main-view-container" className={isAdminView && currentUser
-        ? 'w-full min-w-0 box-border'
+        ? 'h-full w-full min-w-0 box-border print:h-auto'
         : `${isAdminView ? 'w-full max-w-7xl' : 'w-full max-w-2xl'} mx-auto space-y-4 sm:space-y-6 transition-all duration-300 min-w-0 box-border print:max-w-none print:space-y-0`
       }>
 
@@ -5072,7 +5082,7 @@ export default function App() {
           const normalizedTab = adminActiveTab === 'reports' ? 'customer_reports' : adminActiveTab;
 
           return (
-            <div className="min-h-dvh w-full flex bg-slate-100 dark:bg-slate-950 animate-in fade-in duration-200">
+            <div className="h-full w-full flex overflow-hidden bg-slate-100 dark:bg-slate-950 animate-in fade-in duration-200 print:h-auto print:overflow-visible">
               <AdminSidebar
                 activeTab={normalizedTab}
                 onSelectTab={(nextTab) => setAdminActiveTab(nextTab)}
@@ -5080,6 +5090,7 @@ export default function App() {
                 onToggleCollapse={toggleSidebarCollapse}
                 isMobileOpen={isMobileSidebarOpen}
                 onCloseMobile={() => setIsMobileSidebarOpen(false)}
+                onGoToPublicPortal={() => navigateTo('/')}
                 isSuperAdmin={currentUser?.role === 'super_admin'}
                 isTestMode={Boolean(isTestMode || normalizedTab === 'sandbox' || (normalizedTab === 'credit_memos' && creditMemoScopeIsTest))}
                 counts={{
@@ -5097,9 +5108,9 @@ export default function App() {
                 }}
               />
 
-              <div className="flex-1 min-w-0 flex flex-col">
-                {/* Slim Enterprise Sticky Top Utility Bar */}
-                <header className="print:hidden sticky top-0 z-20 min-h-14 py-1.5 px-3 sm:px-5 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden print:h-auto print:overflow-visible">
+                {/* Slim Enterprise Pinned Top Utility Bar */}
+                <header className="print:hidden shrink-0 z-20 min-h-14 py-1.5 px-2.5 sm:px-5 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-1.5 sm:gap-2">
                   <div className="flex items-center gap-2 min-w-0 flex-1">
                     <button
                       type="button"
@@ -5130,7 +5141,7 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                     <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
                       <span className="truncate max-w-[130px]">{currentUser?.name || 'Authorized Staff'}</span>
                       <span className="px-1.5 py-0.2 rounded-full text-[9px] font-black uppercase bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 shrink-0">
@@ -5159,16 +5170,19 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => navigateTo('/')}
-                      className="hidden sm:flex px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                      aria-label="Go to Public Portal"
+                      title="Open Public Portal / Intake Form"
+                      className="flex px-2 sm:px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      <ArrowRight className="w-3.5 h-3.5 rotate-180" />
-                      <span className="hidden md:inline">Public Reporter</span>
+                      <ArrowRight className="w-3.5 h-3.5 rotate-180 shrink-0" />
+                      <span className="sm:hidden text-[11px]">Portal</span>
+                      <span className="hidden sm:inline">Public Portal</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                      className="px-2 sm:px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <LogOut className="w-3.5 h-3.5" />
                       <span className="hidden sm:inline">Logout</span>
@@ -5176,8 +5190,12 @@ export default function App() {
                   </div>
                 </header>
 
-                {/* Fluid Full-Width Admin Main Workspace */}
-                <main className="flex-1 min-w-0 w-full p-3 sm:p-5 lg:p-6 space-y-4">
+                {/* Fluid Full-Width Admin Main Workspace (Sole Vertical Scroll Region) */}
+                <main
+                  ref={adminMainScrollRef}
+                  data-testid="admin-main-scroll"
+                  className="flex-1 min-h-0 min-w-0 w-full overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-6 space-y-4 print:overflow-visible print:h-auto"
+                >
 
                   {/* Compact 5-Card Enterprise KPI Strip (clickable shortcuts into key operational routes) */}
                   <div className="print:hidden grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5">

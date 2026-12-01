@@ -20,12 +20,18 @@ import {
   Send,
   Clock,
   ShieldCheck,
-  BookOpen
+  BookOpen,
+  Archive,
+  FileText,
+  Scissors,
+  Zap,
+  Edit3
 } from 'lucide-react';
 import { exportSupplierOutboundClaimsToXlsx } from '../utils/exportCsv';
 import { catalogService } from '../services/catalogService';
 import { notificationService, SETTINGS_SYNC_EVENT } from '../services/notificationService';
 import TablePagination from './TablePagination';
+import TableRowActionsMenu from './TableRowActionsMenu';
 import ImageLightboxModal from './ImageLightboxModal';
 import SupplierFollowUpModal from './SupplierFollowUpModal';
 import SupplierDirectoryModal from './SupplierDirectoryModal';
@@ -1147,7 +1153,7 @@ export default function SupplierClaimsTab({
               <thead className="bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800 select-none text-[11px]">
                 <tr>
                   {/* Select All Checkbox */}
-                  <th className="py-2 px-1 w-7 text-center">
+                  <th className="py-2 px-1 w-6 text-center">
                     <input
                       type="checkbox"
                       checked={isAllPageSelected}
@@ -1158,19 +1164,19 @@ export default function SupplierClaimsTab({
                   </th>
 
                   {/* SN Column */}
-                  <th className="py-2 px-1 w-9 font-black text-slate-900 dark:text-white">
+                  <th className="py-2 px-1 w-8 font-black text-slate-900 dark:text-white">
                     SN
                   </th>
 
                   {/* Photo Column */}
-                  <th className="py-2 px-0.5 text-center w-10" title="Proof Photo">
+                  <th className="py-2 px-0.5 text-center w-9" title="Proof Photo">
                     <ImageIcon className="w-4 h-4 mx-auto text-slate-400" />
                   </th>
 
                   {/* RMA Identifier & Quick QR */}
                   <th 
                     onClick={() => handleSort('rma_number')}
-                    className="py-2 px-1 w-[130px] cursor-pointer hover:text-amber-600 transition-colors group whitespace-nowrap"
+                    className="py-2 px-1 w-[128px] cursor-pointer hover:text-amber-600 transition-colors group whitespace-nowrap"
                   >
                     <div className="flex items-center gap-0.5">
                       <span>RMA # &amp; Date</span>
@@ -1183,7 +1189,7 @@ export default function SupplierClaimsTab({
                   {/* Vendor / Supplier */}
                   <th 
                     onClick={() => handleSort('supplier_name')}
-                    className="py-2 px-1 cursor-pointer hover:text-amber-600 transition-colors group"
+                    className="py-2 px-1 min-w-[115px] cursor-pointer hover:text-amber-600 transition-colors group"
                   >
                     <div className="flex items-center gap-0.5">
                       <span>Vendor &amp; Bin</span>
@@ -1196,7 +1202,7 @@ export default function SupplierClaimsTab({
                   {/* Product Description & SKU */}
                   <th 
                     onClick={() => handleSort('name')}
-                    className="py-2 px-1 cursor-pointer hover:text-amber-600 transition-colors group"
+                    className="py-2 px-1 min-w-[125px] cursor-pointer hover:text-amber-600 transition-colors group"
                   >
                     <div className="flex items-center gap-0.5">
                       <span>Product &amp; SKU</span>
@@ -1209,7 +1215,7 @@ export default function SupplierClaimsTab({
                   {/* Disposition & 10-Day SLA */}
                   <th 
                     onClick={() => handleSort('disposition')}
-                    className="py-2 px-1 w-[124px] cursor-pointer hover:text-amber-600 transition-colors group"
+                    className="py-2 px-1 w-[112px] cursor-pointer hover:text-amber-600 transition-colors group"
                   >
                     <div className="flex items-center gap-0.5">
                       <span>Disposition &amp; SLA</span>
@@ -1220,7 +1226,7 @@ export default function SupplierClaimsTab({
                   </th>
 
                   {/* Defect Reason & Reporter Notes */}
-                  <th className="py-2 px-1 font-bold">
+                  <th className="py-2 px-1 min-w-[112px] font-bold">
                     Defect &amp; Notes
                   </th>
 
@@ -1252,7 +1258,7 @@ export default function SupplierClaimsTab({
                   </th>
 
                   {/* Actions Column */}
-                  <th className="py-2 px-1 w-[124px] text-center font-bold whitespace-nowrap">
+                  <th className="py-2 px-1.5 w-[118px] text-right font-bold whitespace-nowrap">
                     Actions
                   </th>
                 </tr>
@@ -1356,7 +1362,7 @@ export default function SupplierClaimsTab({
                         </td>
 
                         {/* RMA Identifier & Inline Quick QR Button */}
-                        <td className="py-2 px-1 w-[130px]">
+                        <td className="py-2.5 px-1 w-[128px] max-w-[155px] align-top">
                           <div className="flex items-center gap-0.5 whitespace-nowrap text-[10.5px]">
                             <span className="font-mono font-black text-slate-900 dark:text-white hover:text-amber-600 hover:underline">
                               {r.rma_number}
@@ -1381,8 +1387,8 @@ export default function SupplierClaimsTab({
                               </button>
                             )}
                           </div>
-                          <div className="text-[10px] text-slate-400 flex items-center gap-1.5 flex-wrap">
-                            <span className="whitespace-nowrap">{r.created_at ? formatDateYmd(r.created_at) : ''}</span>
+                          <div className="text-[10px] text-slate-400 space-y-0.5">
+                            <div className="whitespace-nowrap">{r.created_at ? formatDateYmd(r.created_at) : ''}</div>
                             {(() => {
                               const mapUrl = getGpsMapUrl(r);
                               const gpsAddr = getGpsAddressDisplay(r);
@@ -1392,11 +1398,11 @@ export default function SupplierClaimsTab({
                                   target="_blank"
                                   rel="noreferrer"
                                   onClick={(e) => e.stopPropagation()}
-                                  className="text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-0.5 font-bold max-w-[125px]"
+                                  className="text-blue-600 dark:text-blue-400 hover:underline inline-flex items-start gap-0.5 font-semibold leading-snug"
                                   title={gpsAddr || 'View GPS Location on Google Maps'}
                                 >
-                                  <MapPin className="w-2.5 h-2.5 text-rose-500 shrink-0" />
-                                  <span className="truncate">{gpsAddr || 'Map'}</span>
+                                  <MapPin className="w-2.5 h-2.5 text-rose-500 shrink-0 mt-0.5" />
+                                  <span className="line-clamp-2 break-words">{gpsAddr || 'Map'}</span>
                                 </a>
                               ) : null;
                             })()}
@@ -1482,7 +1488,7 @@ export default function SupplierClaimsTab({
                         </td>
 
                         {/* Vendor / Supplier & Warehouse Bin */}
-                        <td className="py-2 px-1.5 min-w-[180px] max-w-[235px]" onClick={(e) => e.stopPropagation()}>
+                        <td className="py-2.5 px-1 min-w-[115px] max-w-[180px] align-top" onClick={(e) => e.stopPropagation()}>
                           {isManifest && manifestGroups.length > 1 ? (
                             <div className="space-y-1">
                               <div className="flex flex-col gap-0.5">
@@ -1508,15 +1514,18 @@ export default function SupplierClaimsTab({
                               </button>
                             </div>
                           ) : (
-                            <div className="flex items-center gap-1 flex-wrap">
-                              <span className={`font-bold break-words ${isPlaceholderSupplier(res.supplier) ? 'text-amber-600 dark:text-amber-400' : 'text-slate-800 dark:text-slate-200'}`} title={res.supplier}>
+                            <div className="space-y-0.5">
+                              <div
+                                className={`font-bold leading-snug line-clamp-2 break-words ${isPlaceholderSupplier(res.supplier) ? 'text-amber-700 dark:text-amber-400' : 'text-slate-800 dark:text-slate-200'}`}
+                                title={res.supplier}
+                              >
                                 {res.supplier}
-                              </span>
+                              </div>
                               {(isPlaceholderSupplier(res.supplier) || rowParty.toEmails.length === 0) ? (
                                 <button
                                   type="button"
                                   onClick={() => setFollowUpModalReport(r)}
-                                  className="px-1.5 py-0.5 rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/70 dark:hover:bg-amber-900 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-[9px] font-black cursor-pointer text-left leading-tight whitespace-nowrap"
+                                  className="text-[10px] font-semibold text-amber-700 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-300 underline decoration-amber-400/70 underline-offset-2 hover:bg-amber-50/70 dark:hover:bg-amber-950/30 px-0.5 rounded transition-colors cursor-pointer text-left leading-tight whitespace-nowrap"
                                   title="Set Supplier Name and Follow-Up Emails (TO/CC)"
                                 >
                                   + Set Supplier &amp; Email
@@ -1525,7 +1534,7 @@ export default function SupplierClaimsTab({
                                 <button
                                   type="button"
                                   onClick={() => setFollowUpModalReport(r)}
-                                  className="px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-indigo-50 dark:bg-slate-800 dark:hover:bg-indigo-950/60 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[9.5px] font-mono cursor-pointer break-words max-w-full text-left"
+                                  className="text-[10px] font-mono text-slate-500 hover:text-indigo-700 dark:text-slate-400 dark:hover:text-indigo-300 hover:underline cursor-pointer break-all line-clamp-1 text-left"
                                   title={`Edit Supplier Email (${rowParty.toEmails[0]})`}
                                 >
                                   📧 {rowParty.toEmails[0]}
@@ -1533,7 +1542,7 @@ export default function SupplierClaimsTab({
                               )}
                             </div>
                           )}
-                          <div className="text-[10px] text-slate-400 font-mono mt-0.5 truncate" title={normalizeWarehouseLocation(r.warehouse_location, r)}>
+                          <div className="text-[10px] text-slate-400 font-mono mt-0.5 line-clamp-1" title={normalizeWarehouseLocation(r.warehouse_location, r)}>
                             <span className="text-slate-600 dark:text-slate-300 font-semibold">{normalizeWarehouseLocation(r.warehouse_location, r)}</span>
                             {r.batch_lot_number && (
                               <span className="text-purple-600 dark:text-purple-400 font-bold ml-1.5">• Lot: {r.batch_lot_number}</span>
@@ -1542,8 +1551,8 @@ export default function SupplierClaimsTab({
                         </td>
 
                         {/* Product Description & SKU (Clean: No duplicate Qty info) */}
-                        <td className="py-2 px-1 max-w-[122px]">
-                          <div className="font-bold text-slate-900 dark:text-white truncate" title={res.name}>
+                        <td className="py-2.5 px-1 min-w-[125px] max-w-[195px] align-top">
+                          <div className="font-bold text-slate-900 dark:text-white line-clamp-2 leading-snug break-words" title={res.name}>
                             {res.name}
                           </div>
                           <div className="text-[10px] font-mono text-slate-400 mt-0.5">
@@ -1571,7 +1580,7 @@ export default function SupplierClaimsTab({
                         </td>
 
                         {/* Disposition, Reorder Status & SLA Countdown */}
-                        <td className="py-2 px-1 w-[124px] max-w-[124px]">
+                        <td className="py-2.5 px-1 w-[112px] max-w-[122px] align-top">
                           <div className="space-y-1">
                             <span className={`px-1.5 py-0.5 rounded-lg text-[9.5px] font-extrabold border inline-block leading-tight shadow-2xs ${outcome.badgeColor}`}>
                               {outcome.label}
@@ -1606,11 +1615,11 @@ export default function SupplierClaimsTab({
                         </td>
 
                         {/* Dedicated Defect Reason & Reporter Note Column */}
-                        <td className="py-2 px-1 max-w-[100px]">
+                        <td className="py-2.5 px-1 min-w-[112px] max-w-[158px] align-top">
                           <div className="space-y-1">
                             {r.reason && (
                               <span
-                                className="px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[9.5px] font-bold inline-block truncate max-w-[94px]"
+                                className="px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[9.5px] font-bold inline-block whitespace-normal leading-snug"
                                 title={r.reason}
                               >
                                 {r.reason}
@@ -1626,7 +1635,7 @@ export default function SupplierClaimsTab({
                               const cleanNote = cleanExplanationText(rawNote);
                               if (!cleanNote) return null;
                               return (
-                                <div className="flex items-center gap-1 max-w-[94px]" onClick={(e) => e.stopPropagation()}>
+                                <div className="flex items-center gap-1 max-w-full" onClick={(e) => e.stopPropagation()}>
                                   <button
                                     type="button"
                                     onClick={() => onViewExplanation && onViewExplanation({
@@ -1636,10 +1645,10 @@ export default function SupplierClaimsTab({
                                       explanation: cleanNote,
                                       reporter: r.reporter_name || r.reported_by || 'Staff'
                                     })}
-                                    className="group text-left flex items-center gap-1 px-1 py-0.5 rounded-md bg-slate-100/90 hover:bg-amber-50 dark:bg-slate-800/80 dark:hover:bg-amber-950/60 border border-slate-200 dark:border-slate-700 hover:border-amber-300 dark:hover:border-amber-700 transition-colors cursor-pointer max-w-full"
+                                    className="group text-left flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100/90 hover:bg-amber-50 dark:bg-slate-800/80 dark:hover:bg-amber-950/60 border border-slate-200 dark:border-slate-700 hover:border-amber-300 dark:hover:border-amber-700 transition-colors cursor-pointer max-w-full"
                                     title="Click to read full reporter explanation"
                                   >
-                                    <span className="text-[10px] text-slate-600 dark:text-slate-300 italic truncate max-w-[54px]">
+                                    <span className="text-[10px] text-slate-600 dark:text-slate-300 italic truncate max-w-[92px]">
                                       &ldquo;{cleanNote}&rdquo;
                                     </span>
                                     <span className="text-[9px] font-black text-amber-600 dark:text-amber-400 shrink-0 group-hover:underline">
@@ -1653,7 +1662,7 @@ export default function SupplierClaimsTab({
                         </td>
 
                         {/* Qty & Unit */}
-                        <td className="py-2 px-1 text-right whitespace-nowrap font-mono">
+                        <td className="py-2.5 px-1 text-right whitespace-nowrap font-mono align-top">
                           <span className="px-1.5 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200/80 dark:border-amber-800 font-black text-amber-900 dark:text-amber-200 text-[11px] inline-flex items-center gap-1 shadow-2xs">
                             <span>
                               {isManifest
@@ -1664,7 +1673,7 @@ export default function SupplierClaimsTab({
                         </td>
 
                         {/* Total Claim + Subtle Unit Price */}
-                        <td className="py-2 px-1 text-right whitespace-nowrap font-mono text-[11px]">
+                        <td className="py-2.5 px-1 text-right whitespace-nowrap font-mono text-[11px] align-top">
                           <div className={`font-black text-amber-700 dark:text-amber-400 ${res.total <= 0 ? 'text-amber-600 dark:text-amber-400' : ''}`}>
                             ₱{res.total.toFixed(2)}
                           </div>
@@ -1675,150 +1684,126 @@ export default function SupplierClaimsTab({
                           )}
                         </td>
 
-                        {/* Actions Column: 4-Choice / Pickup, Form, Split Qty / Details, Assign SKU, Coworker Queue, Archive, Delete */}
-                        <td className="py-2 px-1 text-center w-[124px]" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex flex-col items-stretch gap-1 w-[116px] mx-auto">
+                        {/* Actions Column: ONE Primary Action + "⋯ More" Menu */}
+                        <td className="py-2.5 px-1.5 text-right w-[118px] align-top" onClick={(e) => e.stopPropagation()}>
+                          {(() => {
+                            const rowBusy = updatingQueueId === (r.id || r.rma_number);
+                            const canResetPending = Boolean(
+                              outcome.hasDecision ||
+                              String(r.status || 'pending').toLowerCase() !== 'pending' ||
+                              r.ai_document_metadata?.follow_up?.case_closed_at
+                            );
+                            const primaryAction = onOpenSimpleWizard
+                              ? {
+                                  label: outcome.hasDecision ? 'Edit Claim' : '4-Choice',
+                                  ariaLabel: outcome.hasDecision ? 'Edit Claim / 4-Choice' : '4-Choice / Pickup',
+                                  title: outcome.hasDecision
+                                    ? 'Edit saved 4-Choice decision, claim details, or driver pickup photos'
+                                    : 'Open 4-Choice / Driver Pickup Verification Wizard',
+                                  variant: outcome.hasDecision ? 'indigoSubtle' : 'indigoSolid',
+                                  icon: outcome.hasDecision ? <Edit3 className="w-3 h-3 shrink-0" /> : <Zap className="w-3 h-3 shrink-0" />,
+                                  onClick: () => {
+                                    const batchGroup = findConsolidatedRtvBatchReports(r, reportsList);
+                                    onOpenSimpleWizard(batchGroup.length > 1 ? batchGroup : r);
+                                  }
+                                }
+                              : onOpenQuickAction
+                                ? {
+                                    label: !isManifest && Number(res.qty) > 1 ? 'Split Qty' : 'Details',
+                                    title: !isManifest && Number(res.qty) > 1
+                                      ? `Split Qty or edit details for ${r.rma_number}`
+                                      : `View details, documents, or audit trail for ${r.rma_number}`,
+                                    variant: 'slateSubtle',
+                                    icon: !isManifest && Number(res.qty) > 1 ? <Scissors className="w-3 h-3 shrink-0" /> : <FileText className="w-3 h-3 shrink-0" />,
+                                    onClick: () => onOpenQuickAction(r.rma_number)
+                                  }
+                                : null;
 
-                            {/* 1. Simple 4-Choice Supplier RTV & Pickup Verification Wizard */}
-                            {onOpenSimpleWizard && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const batchGroup = findConsolidatedRtvBatchReports(r, reportsList);
-                                  onOpenSimpleWizard(batchGroup.length > 1 ? batchGroup : r);
-                                }}
-                                className={`w-full px-1.5 py-1 rounded-lg text-[9.5px] font-black leading-tight text-center transition-colors cursor-pointer border ${
-                                  outcome.hasDecision
-                                    ? 'bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 text-indigo-800 dark:text-indigo-200 border-indigo-200 dark:border-indigo-700'
-                                    : 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600 shadow-2xs'
-                                }`}
-                                title={outcome.hasDecision ? 'Edit saved 4-Choice decision, claim details, or driver pickup photos' : 'Open 4-Choice / Driver Pickup Verification Wizard'}
-                              >
-                                {outcome.hasDecision ? '✏️ Edit Claim / 4-Choice' : '⚡ 4-Choice / Pickup'}
-                              </button>
-                            )}
-
-                            {/* 1B. Daily 10-Day Pickup Follow-Up Case Close Control */}
-                            {!wf.isClosed && (
-                              <button
-                                type="button"
-                                disabled={updatingQueueId === (r.id || r.rma_number)}
-                                onClick={() => handleRowCloseCase(r)}
-                                className="w-full px-1.5 py-1 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/70 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 rounded-lg text-[9.5px] font-black leading-tight flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
-                                title="Mark Picked Up & Close 4-Step Workflow Case (stops 10-day countdown)"
-                              >
-                                <span>✓ Case Close</span>
-                              </button>
-                            )}
-
-                            {/* 2. View / Print Debit Claim or Replacement Form when generated */}
-                            {onOpenPickupForm && (outcome.formType || r.status === 'picked_up' || r.ai_document_metadata?.supplier_pickup?.picked_up_at) && (
-                              <button
-                                type="button"
-                                onClick={() => {
+                            const menuItems = [
+                              onOpenSimpleWizard && onOpenQuickAction && {
+                                key: 'details',
+                                label: !isManifest && Number(res.qty) > 1 ? 'Split Qty' : 'Details',
+                                title: !isManifest && Number(res.qty) > 1
+                                  ? `Split Qty or edit details for ${r.rma_number}`
+                                  : `View details, documents, or audit trail for ${r.rma_number}`,
+                                icon: !isManifest && Number(res.qty) > 1 ? <Scissors className="w-3.5 h-3.5 text-slate-500" /> : <FileText className="w-3.5 h-3.5 text-slate-500" />,
+                                onClick: () => onOpenQuickAction(r.rma_number)
+                              },
+                              !wf.isClosed && {
+                                key: 'case_close',
+                                label: 'Case Close',
+                                title: 'Mark Picked Up & Close 4-Step Workflow Case (stops 10-day countdown)',
+                                tone: 'success',
+                                disabled: rowBusy,
+                                icon: <CheckCircle2 className="w-3.5 h-3.5" />,
+                                onClick: () => handleRowCloseCase(r)
+                              },
+                              onOpenPickupForm && (outcome.formType || r.status === 'picked_up' || r.ai_document_metadata?.supplier_pickup?.picked_up_at) && {
+                                key: 'pickup_form',
+                                label: outcome.formType === 'replacement' ? 'Replacement Form' : 'Debit Claim Form',
+                                title: outcome.formType === 'replacement'
+                                  ? 'View / Re-print Dual-Copy Replacement Form'
+                                  : 'View / Re-print Dual-Copy Debit Claim Form',
+                                tone: 'success',
+                                icon: <FileText className="w-3.5 h-3.5" />,
+                                onClick: () => {
                                   const batchGroup = findConsolidatedRtvBatchReports(r, reportsList);
                                   onOpenPickupForm(batchGroup.length > 1 ? batchGroup : r);
-                                }}
-                                className="w-full px-1.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[9.5px] font-black leading-tight flex items-center justify-center gap-1 transition-colors cursor-pointer text-center shadow-2xs"
-                                title={outcome.formType === 'replacement' ? 'View / Re-print Dual-Copy Replacement Form' : 'View / Re-print Dual-Copy Debit Claim Form'}
-                              >
-                                <span>{outcome.formType === 'replacement' ? '📄 Replacement Form' : '📄 Debit Claim Form'}</span>
-                              </button>
-                            )}
-
-                            {/* 3. Split Qty / Details (Opens streamlined QuickRMAActionModal) */}
-                            {onOpenQuickAction && (
-                              <button
-                                type="button"
-                                onClick={() => onOpenQuickAction(r.rma_number)}
-                                className="w-full px-1.5 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-lg text-[9.5px] font-bold leading-tight flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs"
-                                title={!isManifest && Number(res.qty) > 1 ? `Split Qty or edit details for ${r.rma_number}` : `View details, documents, or audit trail for ${r.rma_number}`}
-                              >
-                                <span>{!isManifest && Number(res.qty) > 1 ? '✂️ Split Qty' : '📋 Details'}</span>
-                              </button>
-                            )}
-
-                            {/* 4. Assign SKU (for single items if unassigned) */}
-                            {!isManifest && res.isUnassigned && (onAssignSku || onEditProductFromReport) && (
-                              <button
-                                type="button"
-                                onClick={() => {
+                                }
+                              },
+                              isItemReadyToRestock(r) && {
+                                key: 'confirm_restocked',
+                                label: 'Confirm Restocked in WMS',
+                                title: '1-click confirm that this item has been stocked in WMS (updates status to 6- Restocked)',
+                                tone: 'success',
+                                disabled: rowBusy,
+                                icon: <CheckCircle2 className="w-3.5 h-3.5" />,
+                                onClick: () => handleConfirmCoworkerAction(r, 'restocked')
+                              },
+                              !resolveReorderStatus(r).isReordered && !['rejected', 'deleted', 'trashed'].includes(String(r.status || '').toLowerCase()) && {
+                                key: 'mark_reordered',
+                                label: 'Mark Reordered',
+                                title: 'Mark replacement PO as Reordered (keeps 4-Choice Outcome & 10-Day SLA unchanged)',
+                                tone: 'warning',
+                                disabled: rowBusy,
+                                icon: <RotateCcw className="w-3.5 h-3.5" />,
+                                onClick: () => handleMarkReordered(r, 'reordered')
+                              },
+                              isItemScrappedNoReorder(r) && {
+                                key: 'confirm_written_off',
+                                label: 'Confirm Written Off',
+                                title: '1-click confirm that this total loss is written off without re-ordering',
+                                tone: 'danger',
+                                disabled: rowBusy,
+                                icon: <CheckCircle2 className="w-3.5 h-3.5" />,
+                                onClick: () => handleConfirmCoworkerAction(r, 'scrapped')
+                              },
+                              isItemOnHold(r) && {
+                                key: 'release_hold',
+                                label: 'Release Hold',
+                                title: 'Release hold and re-triage to Restock, RTV, or Scrap',
+                                tone: 'warning',
+                                icon: <Unlock className="w-3.5 h-3.5" />,
+                                onClick: () => onOpenQuickAction && onOpenQuickAction(r.rma_number)
+                              },
+                              !isManifest && res.isUnassigned && (onAssignSku || onEditProductFromReport) && {
+                                key: 'assign_sku',
+                                label: 'Assign SKU',
+                                title: `Assign official SKU, pricing, and master vendor for "${res.name || r.barcode}"`,
+                                tone: 'primary',
+                                icon: <Package className="w-3.5 h-3.5" />,
+                                onClick: () => {
                                   if (onAssignSku) onAssignSku(r);
                                   else if (onEditProductFromReport) onEditProductFromReport(r);
-                                }}
-                                className="w-full px-1.5 py-1 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/70 dark:hover:bg-blue-900/70 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg text-[9.5px] font-bold leading-tight flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs"
-                                title={`Assign official SKU, pricing, and master vendor for "${res.name || r.barcode}"`}
-                              >
-                                <Package className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
-                                <span>Assign SKU</span>
-                              </button>
-                            )}
-
-                            {/* 1-Click Ready to Restock Action */}
-                            {isItemReadyToRestock(r) && (
-                              <button
-                                type="button"
-                                disabled={updatingQueueId === (r.id || r.rma_number)}
-                                onClick={() => handleConfirmCoworkerAction(r, 'restocked')}
-                                className="w-full px-1.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-500 rounded-lg text-[9.5px] font-black leading-tight flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs disabled:opacity-50"
-                                title="1-click confirm that this item has been stocked in WMS (updates status to 6- Restocked)"
-                              >
-                                <span>✓ Confirm Restocked in WMS</span>
-                              </button>
-                            )}
-
-                            {/* 1-Click Mark Reordered Action (Independent of 4-Choice Outcome & 10-Day SLA) */}
-                            {!resolveReorderStatus(r).isReordered && !['rejected', 'deleted', 'trashed'].includes(String(r.status || '').toLowerCase()) && (
-                              <button
-                                type="button"
-                                disabled={updatingQueueId === (r.id || r.rma_number)}
-                                onClick={() => handleMarkReordered(r, 'reordered')}
-                                className="w-full px-1.5 py-1 bg-amber-600 hover:bg-amber-700 text-white border border-amber-500 rounded-lg text-[9.5px] font-black leading-tight flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs disabled:opacity-50"
-                                title="Mark replacement PO as Reordered (keeps 4-Choice Outcome & 10-Day SLA unchanged)"
-                              >
-                                <span>🔄 Mark Reordered</span>
-                              </button>
-                            )}
-
-                            {/* 1-Click Scrapped — No Re-Order Action */}
-                            {isItemScrappedNoReorder(r) && (
-                              <button
-                                type="button"
-                                disabled={updatingQueueId === (r.id || r.rma_number)}
-                                onClick={() => handleConfirmCoworkerAction(r, 'scrapped')}
-                                className="w-full px-1.5 py-1 bg-rose-600 hover:bg-rose-700 text-white border border-rose-500 rounded-lg text-[9.5px] font-black leading-tight flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs disabled:opacity-50"
-                                title="1-click confirm that this total loss is written off without re-ordering"
-                              >
-                                <span>✓ Confirm Written Off</span>
-                              </button>
-                            )}
-
-                            {/* Release Hold Action */}
-                            {isItemOnHold(r) && (
-                              <button
-                                type="button"
-                                onClick={() => onOpenQuickAction && onOpenQuickAction(r.rma_number)}
-                                className="w-full px-1.5 py-1 bg-amber-500 hover:bg-amber-600 text-white border border-amber-600 rounded-lg text-[9.5px] font-black leading-tight flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs"
-                                title="Release hold and re-triage to Restock, RTV, or Scrap"
-                              >
-                                <Unlock className="w-3 h-3 shrink-0" />
-                                <span>Release Hold</span>
-                              </button>
-                            )}
-
-                            {/* Rejected Badge */}
-                            {isItemRejected(r) && (
-                              <span className="px-1.5 py-0.5 rounded-md bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-extrabold text-[9.5px] border border-slate-300 dark:border-slate-700 text-center">
-                                🚫 Claim Rejected
-                              </span>
-                            )}
-
-                            {/* Re-open / Reset to Pending Action */}
-                            {Boolean(outcome.hasDecision || String(r.status || 'pending').toLowerCase() !== 'pending' || r.ai_document_metadata?.follow_up?.case_closed_at) && (
-                              <button
-                                type="button"
-                                disabled={updatingQueueId === (r.id || r.rma_number)}
-                                onClick={async () => {
+                                }
+                              },
+                              canResetPending && {
+                                key: 'reset_pending',
+                                label: 'Reset to Pending',
+                                title: 'Re-open this item and reset to pending so coworker queues can test restocking/reordering again',
+                                disabled: rowBusy,
+                                icon: <RotateCcw className="w-3.5 h-3.5 text-slate-500" />,
+                                onClick: async () => {
                                   if (onResetToPending) {
                                     await onResetToPending(r);
                                     return;
@@ -1832,48 +1817,47 @@ export default function SupplierClaimsTab({
                                   } finally {
                                     setUpdatingQueueId(null);
                                   }
-                                }}
-                                className="w-full px-1.5 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-600 rounded-lg text-[9.5px] font-bold leading-tight flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs"
-                                title="Re-open this item and reset to pending so coworker queues can test restocking/reordering again"
-                              >
-                                <RotateCcw className="w-3 h-3 text-slate-500 shrink-0" />
-                                <span>Reset to Pending</span>
-                              </button>
-                            )}
+                                }
+                              },
+                              effectiveArchiveReport && {
+                                key: 'archive',
+                                label: 'Archive to Vault',
+                                title: `Archive RMA #${r.rma_number} to Archive Vault`,
+                                dividerBefore: true,
+                                icon: <Archive className="w-3.5 h-3.5 text-slate-500" />,
+                                onClick: () => {
+                                  const targetArchiveId = r.is_unpacked_manifest_item ? (r.parent_rma_id || r.id) : r.id;
+                                  effectiveArchiveReport(targetArchiveId, r.rma_number, r);
+                                }
+                              },
+                              canDeleteReports && onRequestDeleteReport && {
+                                key: 'delete',
+                                label: 'Move to Trash',
+                                title: `Delete RMA #${r.rma_number} and remove stored proof photos`,
+                                tone: 'danger',
+                                dividerBefore: !effectiveArchiveReport,
+                                icon: <Trash2 className="w-3.5 h-3.5" />,
+                                onClick: () => {
+                                  const targetDeleteId = r.is_unpacked_manifest_item ? (r.parent_rma_id || r.id) : r.id;
+                                  onRequestDeleteReport(targetDeleteId, r.rma_number, r);
+                                }
+                              }
+                            ];
 
-                            {/* 5. Archive & 6. Delete Icon Row */}
-                            {(effectiveArchiveReport || (canDeleteReports && onRequestDeleteReport)) && (
-                              <div className="flex items-center justify-center gap-1 pt-0.5">
-                                {effectiveArchiveReport && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const targetArchiveId = r.is_unpacked_manifest_item ? (r.parent_rma_id || r.id) : r.id;
-                                      effectiveArchiveReport(targetArchiveId, r.rma_number, r);
-                                    }}
-                                    className="p-1 text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                                    title={`Archive RMA #${r.rma_number} to Archive Vault`}
-                                  >
-                                    <span className="text-xs">🗄️</span>
-                                  </button>
-                                )}
-
-                                {canDeleteReports && onRequestDeleteReport && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const targetDeleteId = r.is_unpacked_manifest_item ? (r.parent_rma_id || r.id) : r.id;
-                                      onRequestDeleteReport(targetDeleteId, r.rma_number, r);
-                                    }}
-                                    className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition-colors cursor-pointer"
-                                    title={`Delete RMA #${r.rma_number} and remove stored proof photos`}
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
+                            return (
+                              <div className="flex flex-col items-end gap-1">
+                                <TableRowActionsMenu
+                                  primaryAction={primaryAction}
+                                  menuItems={menuItems}
+                                />
+                                {isItemRejected(r) && (
+                                  <span className="px-1.5 py-0.5 rounded-md bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-extrabold text-[9.5px] border border-slate-300 dark:border-slate-700">
+                                    🚫 Rejected
+                                  </span>
                                 )}
                               </div>
-                            )}
-                          </div>
+                            );
+                          })()}
                         </td>
                       </tr>
 
@@ -2159,10 +2143,10 @@ export default function SupplierClaimsTab({
                               e.stopPropagation();
                               setFollowUpModalReport(r);
                             }}
-                            className={`px-1.5 py-0.5 rounded-md font-mono text-[9.5px] border ${
+                            className={`text-[10px] cursor-pointer ${
                               mobRowParty.toEmails.length > 0
-                                ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-200 border-indigo-200 dark:border-indigo-700'
-                                : 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700 font-sans font-bold'
+                                ? 'px-1.5 py-0.5 rounded-md font-mono bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800'
+                                : 'font-sans font-semibold text-amber-700 dark:text-amber-400 underline decoration-amber-400/70 underline-offset-2 px-0.5'
                             }`}
                           >
                             {mobRowParty.toEmails.length > 0 ? `📧 ${mobRowParty.toEmails[0]}` : '+ Set Supplier & Email'}

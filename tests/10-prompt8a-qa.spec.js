@@ -20,6 +20,8 @@ import {
   navigateAdminSidebar,
   openSettingsSubTab,
   readSupabasePublicEnv,
+  clickRowMenuAction,
+  expectRowMenuActionVisible,
   cleanupTestRecords
 } from './helpers/testUtils.js';
 
@@ -448,7 +450,7 @@ test.describe('Suite 10: Prompt 8A Comprehensive QA (QR Toggle & Print Isolation
       const custRow = page.locator('tr', { hasText: batchRmaNumber }).first();
       await expect(custRow).toBeVisible({ timeout: 20_000 });
       await expect(custRow.getByRole('button', { name: /Send Follow-Up/i })).toHaveCount(0);
-      await expect(custRow.getByRole('button', { name: /Case Close/i })).toBeVisible();
+      await expectRowMenuActionVisible(page, custRow, /Case Close/i);
 
       // Verify Admin QR studio on multi-item batch RMA also has Consolidated / Per-Item toggle
       await custRow.locator('button[title*="QR" i]').first().click();
@@ -466,7 +468,7 @@ test.describe('Suite 10: Prompt 8A Comprehensive QA (QR Toggle & Print Isolation
       const rtvRow = page.locator('tr', { hasText: rtvRmaNumber }).first();
       await expect(rtvRow).toBeVisible({ timeout: 20_000 });
       await expect(rtvRow.getByRole('button', { name: /Send Follow-Up/i })).toHaveCount(0);
-      await expect(rtvRow.getByRole('button', { name: /Case Close/i })).toBeVisible();
+      await expectRowMenuActionVisible(page, rtvRow, /Case Close/i);
 
       // Export Supplier Claims (.xlsx) -> zero Store Branch column
       const [claimsDl] = await Promise.all([
@@ -479,7 +481,7 @@ test.describe('Suite 10: Prompt 8A Comprehensive QA (QR Toggle & Print Isolation
       expect(claimsXml).not.toMatch(/Store\s*\/?\s*Branch/i);
 
       // Open QuickRMAActionModal & SupplierFollowUpModal on supplier_outbound -> assert zero Store Branch, Send Follow-Up, Upload/Check buttons
-      await rtvRow.getByRole('button', { name: /Details|Inspect|Split Qty/i }).first().click();
+      await clickRowMenuAction(page, rtvRow, /Details|Inspect|Split Qty/i);
       const quickModal = page.locator('div.fixed', { hasText: 'RMA Details & Quick Actions' }).first();
       await expect(quickModal).toBeVisible({ timeout: 10_000 });
       await expect(quickModal.getByText(/Store Branch:/i)).toHaveCount(0);
@@ -1216,7 +1218,7 @@ test.describe('Suite 10: Prompt 8A Comprehensive QA (QR Toggle & Print Isolation
       await expect(mixedRow).toContainText(/Multiple Suppliers \(PW Test Supplier A, PW Test Supplier B\)/i);
 
       // Verify Cleaned-up Portal Batch Edit UI (QuickRMAActionModal): merged Edit Details & Documents, collapsed Advanced accordion, editable Qty + Name + Branch + per-item Supplier (no duplicate Supplier Email in Customer Hub), UOM-grouped totals, sticky Save Changes
-      await mixedRow.getByRole('button', { name: /Details|Inspect|Split Qty/i }).first().click();
+      await clickRowMenuAction(page, mixedRow, /Details|Inspect|Split Qty/i);
       const quickModal = page.locator('div.fixed', { hasText: 'RMA Details & Quick Actions' }).first();
       await expect(quickModal).toBeVisible({ timeout: 10_000 });
       await expect(quickModal.getByRole('button', { name: /Edit Batch Qty & Suppliers/i })).toHaveCount(0);
@@ -1303,7 +1305,7 @@ test.describe('Suite 10: Prompt 8A Comprehensive QA (QR Toggle & Print Isolation
       await expect(rtvQrModal).toBeHidden();
 
       // Verify Supplier RTV Multi-Item Batch keeps per-item Supplier Name + Email (To/CC) editable cleanly in Edit Details & Documents
-      await rtvRowAlpha.getByRole('button', { name: /Details|Inspect|Split Qty/i }).first().click();
+      await clickRowMenuAction(page, rtvRowAlpha, /Details|Inspect|Split Qty/i);
       const rtvQuickModal = page.locator('div.fixed', { hasText: 'RMA Details & Quick Actions' }).first();
       await expect(rtvQuickModal).toBeVisible({ timeout: 10_000 });
       await rtvQuickModal.getByRole('button', { name: /Edit Details & Documents/i }).click();

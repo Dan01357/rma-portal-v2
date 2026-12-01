@@ -17,13 +17,14 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   X,
-  ShieldCheck
+  ShieldCheck,
+  ArrowLeft
 } from 'lucide-react';
 
 /**
  * Collapsible Enterprise Left Sidebar for Admin Portal.
- * - Desktop (lg+): Sticky collapsible rail (w-64 expanded / w-[72px] icon-only rail).
- * - Mobile/Tablet (<lg): Slide-out drawer with backdrop overlay.
+ * - Desktop (lg+): Locked full-height collapsible rail (w-64 expanded / w-[72px] icon-only rail) with independent nav scroll.
+ * - Mobile/Tablet (<lg): Slide-out drawer with backdrop overlay and pinned Public Portal footer button.
  */
 export default function AdminSidebar({
   activeTab,
@@ -32,6 +33,7 @@ export default function AdminSidebar({
   onToggleCollapse,
   isMobileOpen = false,
   onCloseMobile,
+  onGoToPublicPortal = null,
   isSuperAdmin = false,
   isTestMode = false,
   counts = {}
@@ -208,7 +210,7 @@ export default function AdminSidebar({
 
   const normalizedActiveTab = activeTab === 'reports' ? 'customer_reports' : activeTab;
 
-  const renderSidebarBody = (compactMode) => (
+  const renderSidebarBody = (compactMode, isMobileDrawer = false) => (
     <div className="flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 select-none">
       {/* Sidebar Brand Header */}
       <div className={`h-14 px-3 border-b border-slate-200 dark:border-slate-800 flex items-center ${compactMode ? 'justify-center' : 'justify-between'} shrink-0`}>
@@ -260,7 +262,7 @@ export default function AdminSidebar({
       </div>
 
       {/* Scrollable Navigation Groups */}
-      <nav aria-label="Admin Sidebar Navigation" className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4 no-scrollbar">
+      <nav aria-label="Admin Sidebar Navigation" className="flex-1 min-h-0 overflow-y-auto px-2.5 py-2.5 space-y-3.5 no-scrollbar">
         {navGroups.map((group) => (
           <div key={group.id} className="space-y-1">
             {!compactMode ? (
@@ -327,6 +329,24 @@ export default function AdminSidebar({
         ))}
       </nav>
 
+      {/* Pinned Mobile Drawer Footer: Jump back to Public Portal / Intake Form */}
+      {isMobileDrawer && !compactMode && onGoToPublicPortal && (
+        <div className="lg:hidden shrink-0 p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/70">
+          <button
+            type="button"
+            data-testid="mobile-drawer-public-portal-btn"
+            onClick={() => {
+              onCloseMobile?.();
+              onGoToPublicPortal();
+            }}
+            className="touch-target w-full px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span>Public Portal / Intake Form</span>
+          </button>
+        </div>
+      )}
+
       {/* Sidebar Bottom Expand Toggle (when collapsed on Desktop) */}
       {compactMode && onToggleCollapse && (
         <div className="p-2.5 border-t border-slate-200 dark:border-slate-800 hidden lg:flex justify-center shrink-0">
@@ -346,14 +366,14 @@ export default function AdminSidebar({
 
   return (
     <>
-      {/* Desktop Sticky Collapsible Rail */}
+      {/* Desktop Locked Full-Height Collapsible Rail */}
       <aside
         data-testid="admin-sidebar-desktop"
-        className={`hidden lg:block sticky top-0 h-dvh shrink-0 transition-all duration-200 z-30 print:hidden ${
+        className={`hidden lg:flex lg:flex-col h-full shrink-0 transition-all duration-200 z-30 print:hidden ${
           isCollapsed ? 'w-[72px]' : 'w-[236px] 2xl:w-64'
         }`}
       >
-        {renderSidebarBody(isCollapsed)}
+        {renderSidebarBody(isCollapsed, false)}
       </aside>
 
       {/* Mobile & Tablet Slide-Out Navigation Drawer */}
@@ -368,7 +388,7 @@ export default function AdminSidebar({
             aria-hidden="true"
           />
           <aside className="relative w-72 max-w-[85vw] h-full z-10 shadow-2xl">
-            {renderSidebarBody(false)}
+            {renderSidebarBody(false, true)}
           </aside>
         </div>
       )}
