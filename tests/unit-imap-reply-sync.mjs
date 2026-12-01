@@ -465,7 +465,7 @@ test('batch helper summaries and .xlsx per-item quantity + mixed supplier extrac
   const resolvedSingle = resolveBatchManifestForQr(singleRow, [singleRow, { ...singleRow }, singleOptimisticDup]);
   assert.equal(resolvedSingle.items.length, 0);
 
-  // Build mirror .xlsx -> edit ONLY Item 1 Quantity (2 -> 5) in Col F -> verify extractRmaUpdatesFromXlsxBuffer
+  // Build mirror .xlsx -> edit ONLY Item 1 Quantity (2 -> 5) in Col H -> verify extractRmaUpdatesFromXlsxBuffer
   const origBytes = Buffer.from(
     buildRmaAlertXlsxBytes(
       {
@@ -488,7 +488,7 @@ test('batch helper summaries and .xlsx per-item quantity + mixed supplier extrac
   const xml = entries.get('xl/worksheets/sheet1.xml').toString('utf8');
   const marker = xml.indexOf('MANIFEST LINE ITEMS');
   assert.ok(marker > -1);
-  const editedSheetXml = xml.slice(0, marker) + xml.slice(marker).replace(/(<c r="F\d+"[^>]*><v>)2(<\/v><\/c>)/, '$15$2');
+  const editedSheetXml = xml.slice(0, marker) + xml.slice(marker).replace(/(<c r="H\d+"[^>]*><v>)2(<\/v><\/c>)/, '$15$2');
   const repacked = [];
   for (const [k, v] of entries.entries()) {
     repacked.push({ name: k, content: k === 'xl/worksheets/sheet1.xml' ? editedSheetXml : v });
@@ -633,6 +633,85 @@ test('scoped per-supplier batch .xlsx preserves Col A..J + adds Col K..M (Suppli
   assert.equal(parsed.manifestUpdates[0].parentLineRef, 2);
   assert.equal(parsed.manifestUpdates[0].supplier_email_to, 'claims@suysing.test.ph');
   assert.equal(parsed.manifestUpdates[0].quantity, 3);
+});
+
+test('batch .xlsx omits misleading single-item top fields, puts Supplier Name/To/CC in Col B/C/D, and parses all 16 per-item fields + mailto: stripping', () => {
+  const batchBytes = Buffer.from(
+    buildRmaAlertXlsxBytes(
+      {
+        rma_number: 'RMA-TEST-2026-0231-X7EJ',
+        rma_type: 'supplier_outbound',
+        is_parent: true,
+        supplier_name: 'Pending Assignment',
+        items: [
+          {
+            id: 'i1',
+            supplier_name: 'Pending Assignment',
+            supplier_email_to: 'mailto:suysingtest@gmail.com',
+            supplier_email_cc: 'mailto:suysingtest1@gmail.com',
+            name: 'Item One',
+            code: 'SKU-1',
+            barcode: '123',
+            quantity: 2,
+            unit_name: 'pc',
+            price: 100,
+            price_with_vat: 112,
+            expiry_date: '2026-12-31',
+            reason: '1- Damaged Box',
+            explanation: 'Crushed corner',
+            batch_lot_number: 'LOT-01'
+          },
+          {
+            id: 'i2',
+            supplier_name: 'Acme',
+            supplier_email_to: 'acme@test.com',
+            supplier_email_cc: '',
+            name: 'Item Two',
+            code: 'SKU-2',
+            barcode: '456',
+            quantity: 3,
+            unit_name: 'box',
+            price: 250,
+            price_with_vat: 280,
+            expiry_date: '2027-01-15',
+            reason: '2- Expired',
+            explanation: 'Near expiry',
+            batch_lot_number: 'LOT-02'
+          }
+        ],
+        ai_document_metadata: { is_test: true, test_mode: true }
+      },
+      { subject: '[TEST] [RMA Alert] RMA-TEST-2026-0231-X7EJ' }
+    )
+  );
+  const entries = parseZipEntriesFromBuffer(batchBytes);
+  const sheetXml = entries.get('xl/worksheets/sheet1.xml').toString('utf8');
+  const marker = sheetXml.indexOf('MANIFEST LINE ITEMS');
+  assert.ok(marker > -1);
+  // Top table omits single-item fields like Barcode, Assigned SKU, Defect / Return Reason
+  assert.equal(sheetXml.slice(0, marker).includes('<t>Assigned SKU</t>'), false);
+  assert.equal(sheetXml.slice(0, marker).includes('<t>Batch Line Items</t>'), true);
+
+  // Header row has Supplier Name (B), Supplier Email (To) (C), Supplier Email (CC) (D)
+  const manifestPart = sheetXml.slice(marker);
+  assert.match(manifestPart, /<c r="B\d+"[^>]*><is><t>Supplier Name<\/t>/);
+  assert.match(manifestPart, /<c r="C\d+"[^>]*><is><t>Supplier Email \(To\)<\/t>/);
+  assert.match(manifestPart, /<c r="D\d+"[^>]*><is><t>Supplier Email \(CC\)<\/t>/);
+
+  const parsed = extractRmaUpdatesFromXlsxBuffer(batchBytes, {
+    subjectHint: '[TEST] [RMA Alert] RMA-TEST-2026-0231-X7EJ'
+  });
+  assert.equal(parsed.isRmaWorksheet, true);
+  assert.equal(parsed.manifestUpdates.length, 2);
+  assert.equal(parsed.manifestUpdates[0].supplier_email_to, 'suysingtest@gmail.com');
+  assert.equal(parsed.manifestUpdates[0].supplier_email_cc, 'suysingtest1@gmail.com');
+  assert.equal(parsed.manifestUpdates[0].price, 100);
+  assert.equal(parsed.manifestUpdates[0].price_with_vat, 112);
+  assert.equal(parsed.manifestUpdates[0].batch_lot_number, 'LOT-01');
+  assert.equal(parsed.manifestUpdates[0].explanation, 'Crushed corner');
+  assert.equal(parsed.manifestUpdates[1].price, 250);
+  assert.equal(parsed.manifestUpdates[1].price_with_vat, 280);
+  assert.equal(parsed.manifestUpdates[1].batch_lot_number, 'LOT-02');
 });
 
 

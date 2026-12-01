@@ -1439,12 +1439,7 @@ export function buildFollowUpEmailContent({
 
           ${isInternalReminder ? `
           <div style="background: #eff6ff; border: 1px solid #93c5fd; color: #1e3a8a; padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; line-height: 1.5;">
-            <strong>📋 Internal Action Needed — Supplier Email Pending:</strong> No external supplier email is assigned to <strong>${escapeHtml(partyName)}</strong> yet, so this reminder was sent strictly to your internal team. Save a Supplier Email in the Portal or reply with the attached <code>.xlsx</code> worksheet to automatically include the supplier on upcoming follow-ups.
-          </div>` : ''}
-
-          ${attachFilename ? `
-          <div style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; font-weight: 700;">
-            📎 Attached 2-Way Reply Worksheet (.xlsx): <span style="font-family: monospace;">${escapeHtml(attachFilename)}</span> (Scoped strictly to <strong>${escapeHtml(partyName)}</strong> — edit values inline and reply to update automatically)
+            <strong>📋 Internal Action Needed — Supplier Email Pending:</strong> No external supplier email is assigned to <strong>${escapeHtml(partyName)}</strong> yet, so this reminder was sent strictly to your internal team. Save a Supplier Email in the Portal or reply to the initial New RMA Alert email with its edited <code>.xlsx</code> worksheet to automatically include the supplier on upcoming follow-ups.
           </div>` : ''}
 
           <div style="background: #fff1f2; border: 2px solid #fda4af; color: #881337; padding: 14px 16px; border-radius: 12px; margin-bottom: 18px; font-size: 13px; line-height: 1.5;">
@@ -1479,7 +1474,6 @@ export function buildFollowUpEmailContent({
     subject,
     `${wf.isSupplierStream ? 'Supplier' : 'Party'}: ${partyName}${isInternalReminder ? ' [Internal Reminder — Supplier Email Pending]' : ''}`,
     ...(isTestMode ? [`TEST MODE — Routed TO: ${routedToList.join(', ')}${routedCcList.length > 0 ? ` | CC: ${routedCcList.join(', ')}` : ''}`] : []),
-    ...(attachFilename ? [`Attached .xlsx Worksheet: ${attachFilename}`] : []),
     warningText,
     `Step 1 (Report Date): ${wf.step1.dateDisplay} | Step 2: ${wf.step2.text} | Step 3 (Driver Picked Up): ${wf.step3.dateDisplay} | Step 4 (Case Close): ${wf.step4.dateDisplay}`,
     ...timelineText,

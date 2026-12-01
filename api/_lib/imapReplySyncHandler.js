@@ -272,11 +272,13 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
       code: headerRow.findIndex((h) => h.includes('sku') || h.includes('item code')),
       name: headerRow.findIndex((h) => h.includes('description') || h.includes('product')),
       quantity: headerRow.findIndex((h) => h.includes('qty') || h.includes('quantity')),
-      unit_name: headerRow.findIndex((h) => h.includes('unit')),
-      price: headerRow.findIndex((h) => h.includes('price')),
+      unit_name: headerRow.findIndex((h) => h.includes('unit') && !h.includes('price')),
+      price: headerRow.findIndex((h) => h.includes('price') && !h.includes('vat')),
+      price_with_vat: headerRow.findIndex((h) => h.includes('price') && h.includes('vat')),
       expiry_date: headerRow.findIndex((h) => h.includes('expiry')),
       reason: headerRow.findIndex((h) => h.includes('reason')),
-      explanation: headerRow.findIndex((h) => h.includes('explanation'))
+      explanation: headerRow.findIndex((h) => h.includes('explanation') || h.includes('notes')),
+      batch_lot_number: headerRow.findIndex((h) => h.includes('batch') || h.includes('lot'))
     };
 
     for (let r = manifestHeaderRowIdx + 1; r < rows.length; r += 1) {
@@ -289,6 +291,9 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
       const rawPrice = colMap.price >= 0 && String(row[colMap.price] ?? '').trim() !== ''
         ? Number(String(row[colMap.price]).replace(/[,\s]/g, ''))
         : undefined;
+      const rawPriceVat = colMap.price_with_vat >= 0 && String(row[colMap.price_with_vat] ?? '').trim() !== ''
+        ? Number(String(row[colMap.price_with_vat]).replace(/[,\s]/g, ''))
+        : undefined;
       const rawQty = colMap.quantity >= 0 && String(row[colMap.quantity] ?? '').trim() !== ''
         ? Number(String(row[colMap.quantity]).replace(/[,\s]/g, ''))
         : undefined;
@@ -297,17 +302,19 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
         lineIndex: (parentLineRef || serialNo) - 1,
         parentLineRef,
         supplier_name: colMap.supplier_name >= 0 ? String(row[colMap.supplier_name] ?? '').trim() : '',
-        supplier_email_to: colMap.supplier_email_to >= 0 ? String(row[colMap.supplier_email_to] ?? '').trim() : undefined,
-        supplier_email_cc: colMap.supplier_email_cc >= 0 ? String(row[colMap.supplier_email_cc] ?? '').trim() : undefined,
+        supplier_email_to: colMap.supplier_email_to >= 0 ? sanitizeEmailListStr(row[colMap.supplier_email_to]) : undefined,
+        supplier_email_cc: colMap.supplier_email_cc >= 0 ? sanitizeEmailListStr(row[colMap.supplier_email_cc]) : undefined,
         barcode: colMap.barcode >= 0 ? String(row[colMap.barcode] ?? '').trim() : '',
         code: colMap.code >= 0 ? String(row[colMap.code] ?? '').trim() : '',
         name: colMap.name >= 0 ? String(row[colMap.name] ?? '').trim() : '',
         quantity: Number.isFinite(rawQty) && rawQty >= 1 ? Math.round(rawQty) : undefined,
         unit_name: colMap.unit_name >= 0 ? String(row[colMap.unit_name] ?? '').trim() : '',
         price: Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : undefined,
+        price_with_vat: Number.isFinite(rawPriceVat) && rawPriceVat >= 0 ? rawPriceVat : undefined,
         expiry_date: colMap.expiry_date >= 0 ? normalizeYmdInput(row[colMap.expiry_date]) : null,
         reason: colMap.reason >= 0 ? String(row[colMap.reason] ?? '').trim() : '',
-        explanation: colMap.explanation >= 0 ? String(row[colMap.explanation] ?? '').trim() : ''
+        explanation: colMap.explanation >= 0 ? String(row[colMap.explanation] ?? '').trim() : '',
+        batch_lot_number: colMap.batch_lot_number >= 0 ? String(row[colMap.batch_lot_number] ?? '').trim() : ''
       });
     }
   }
@@ -348,8 +355,8 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
   const patch = {
     store_branch: getField('Store / Branch'),
     supplier_name: getField('Supplier / Vendor Name', 'Supplier / Vendor'),
-    supplier_email_to: getField('Supplier Email (To)'),
-    supplier_email_cc: getField('Supplier Email (CC)'),
+    supplier_email_to: sanitizeEmailListStr(getField('Supplier Email (To)')),
+    supplier_email_cc: sanitizeEmailListStr(getField('Supplier Email (CC)')),
     code: getField('Assigned SKU', 'SKU'),
     name: getField('Product Description', 'Product Name'),
     quantity: getField('Quantity'),
@@ -396,8 +403,21 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
 
 function cleanEmailAddr(raw) {
   const m = String(raw || '').match(/<([^>]+)>/);
-  const candidate = (m ? m[1] : String(raw || '')).trim().toLowerCase();
+  const candidate = (m ? m[1] : String(raw || ''))
+    .trim()
+    .replace(/^mailto:/i, '')
+    .trim()
+    .toLowerCase();
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidate) ? candidate : '';
+}
+
+function sanitizeEmailListStr(raw) {
+  if (raw === undefined || raw === null) return undefined;
+  return String(raw)
+    .split(/[,;\n]+/)
+    .map((part) => part.trim().replace(/^mailto:/i, '').trim())
+    .filter(Boolean)
+    .join(', ');
 }
 
 export function extractInviteEmailsForReport(settingsRows = [], targetRma = '', existingIsTest = false) {
@@ -1036,6 +1056,9 @@ export async function applyRmaXlsxUpdates({
         itemPatch.supplier_email_cc = resolvedItemEmails.emailCc;
       }
 
+      if (m.barcode && m.barcode !== String(origItem.barcode || '').trim()) {
+        itemPatch.barcode = m.barcode;
+      }
       if (m.code && m.code !== String(origItem.code || origItem.sku || '').trim()) {
         itemPatch.code = m.code;
         itemPatch.sku = m.code;
@@ -1051,8 +1074,23 @@ export async function applyRmaXlsxUpdates({
         itemPatch.unit_name = m.unit_name;
         itemPatch.unit = m.unit_name;
       }
-      if (Number.isFinite(m.price) && m.price >= 0 && m.price !== Number(origItem.price ?? 0)) {
+      const prevOrigPrice = Number(origItem.price ?? 0);
+      const prevOrigVat = Number(origItem.price_with_vat ?? origItem.priceWithVat ?? 0);
+      const netEdited = Number.isFinite(m.price) && m.price >= 0 && m.price !== prevOrigPrice;
+      const vatEdited = Number.isFinite(m.price_with_vat) && m.price_with_vat >= 0 && m.price_with_vat !== prevOrigVat;
+      if (netEdited) {
         itemPatch.price = m.price;
+      }
+      if (vatEdited) {
+        itemPatch.price_with_vat = m.price_with_vat;
+        itemPatch.priceWithVat = m.price_with_vat;
+      } else if (netEdited && prevOrigVat === 0 && m.price > 0) {
+        const autoVat = Number((m.price * 1.12).toFixed(2));
+        itemPatch.price_with_vat = autoVat;
+        itemPatch.priceWithVat = autoVat;
+      }
+      if (!netEdited && vatEdited && prevOrigPrice === 0 && m.price_with_vat > 0) {
+        itemPatch.price = Number((m.price_with_vat / 1.12).toFixed(2));
       }
       if (m.expiry_date && m.expiry_date !== String(origItem.expiry_date || '').slice(0, 10)) {
         itemPatch.expiry_date = m.expiry_date;
@@ -1062,6 +1100,9 @@ export async function applyRmaXlsxUpdates({
       }
       if (m.explanation && m.explanation !== String(origItem.explanation || '').trim()) {
         itemPatch.explanation = m.explanation;
+      }
+      if (m.batch_lot_number && m.batch_lot_number !== String(origItem.batch_lot_number || '').trim()) {
+        itemPatch.batch_lot_number = m.batch_lot_number;
       }
 
       if (Object.keys(itemPatch).length > 0) {
@@ -1106,6 +1147,25 @@ export async function applyRmaXlsxUpdates({
       updates.quantity = batchTotalQty;
       updates.total_items = nextItems.length;
 
+      const batchNetTotal = Number(nextItems.reduce((sum, it) => sum + ((Number(it.price || 0)) * (Number(it.quantity ?? it.qty ?? 1))), 0).toFixed(2));
+      const batchVatTotal = Number(nextItems.reduce((sum, it) => {
+        const unitVat = Number(it.price_with_vat ?? it.priceWithVat ?? 0) || (Number(it.price || 0) * 1.12);
+        return sum + (unitVat * (Number(it.quantity ?? it.qty ?? 1)));
+      }, 0).toFixed(2));
+      if (batchNetTotal !== Number(existing.price ?? 0)) {
+        updates.price = batchNetTotal;
+        if (!changedFields.includes('price')) changedFields.push('price');
+      }
+      if (batchVatTotal !== Number(existing.price_with_vat ?? 0)) {
+        updates.price_with_vat = batchVatTotal;
+        if (!changedFields.includes('price_with_vat')) changedFields.push('price_with_vat');
+      }
+      const sortedExpiries = nextItems.map((it) => it.expiry_date).filter(Boolean).sort();
+      if (sortedExpiries[0] && sortedExpiries[0] !== String(existing.expiry_date || '').slice(0, 10)) {
+        updates.expiry_date = sortedExpiries[0];
+        if (!changedFields.includes('expiry_date')) changedFields.push('expiry_date');
+      }
+
       const supFallback = (!isMixedSuppliersSummary(updates.supplier_name) && isRealSupplierName(updates.supplier_name))
         ? updates.supplier_name
         : ((!isMixedSuppliersSummary(existing.supplier_name) && isRealSupplierName(existing.supplier_name)) ? existing.supplier_name : '');
@@ -1121,6 +1181,7 @@ export async function applyRmaXlsxUpdates({
         if (!changedFields.includes('quantity')) changedFields.push('quantity');
       }
       editedManifestEntries.forEach((e) => {
+        if (e.itemPatch.barcode) changedFields.push(`item_${e.serialNo}_barcode`);
         if (e.itemPatch.supplier_name) changedFields.push(`item_${e.serialNo}_supplier_name`);
         if (e.itemPatch.supplier_email_to !== undefined) changedFields.push(`item_${e.serialNo}_supplier_email_to`);
         if (e.itemPatch.supplier_email_cc !== undefined) changedFields.push(`item_${e.serialNo}_supplier_email_cc`);
@@ -1128,7 +1189,11 @@ export async function applyRmaXlsxUpdates({
         if (e.itemPatch.code) changedFields.push(`item_${e.serialNo}_code`);
         if (e.itemPatch.name) changedFields.push(`item_${e.serialNo}_name`);
         if (e.itemPatch.price !== undefined) changedFields.push(`item_${e.serialNo}_price`);
+        if (e.itemPatch.price_with_vat !== undefined) changedFields.push(`item_${e.serialNo}_price_with_vat`);
         if (e.itemPatch.expiry_date) changedFields.push(`item_${e.serialNo}_expiry_date`);
+        if (e.itemPatch.reason) changedFields.push(`item_${e.serialNo}_reason`);
+        if (e.itemPatch.explanation) changedFields.push(`item_${e.serialNo}_explanation`);
+        if (e.itemPatch.batch_lot_number) changedFields.push(`item_${e.serialNo}_batch_lot_number`);
       });
     }
   } else if (Array.isArray(existing.items) && existing.items.length === 1 && !isScopedMultiItemReply) {
@@ -1273,14 +1338,17 @@ export async function applyRmaXlsxUpdates({
         const childUpdate = {};
         if ('updated_at' in matchedChild) childUpdate.updated_at = nowIso;
         if (itemPatch.supplier_name) childUpdate.supplier_name = itemPatch.supplier_name;
+        if (itemPatch.barcode) childUpdate.barcode = itemPatch.barcode;
         if (itemPatch.code) childUpdate.code = itemPatch.code;
         if (itemPatch.name) childUpdate.name = itemPatch.name;
         if (itemPatch.quantity !== undefined) childUpdate.quantity = itemPatch.quantity;
         if (itemPatch.unit_name) childUpdate.unit_name = itemPatch.unit_name;
         if (itemPatch.price !== undefined) childUpdate.price = itemPatch.price;
+        if (itemPatch.price_with_vat !== undefined) childUpdate.price_with_vat = itemPatch.price_with_vat;
         if (itemPatch.expiry_date) childUpdate.expiry_date = itemPatch.expiry_date;
         if (itemPatch.reason) childUpdate.reason = itemPatch.reason;
         if (itemPatch.explanation) childUpdate.explanation = itemPatch.explanation;
+        if (itemPatch.batch_lot_number) childUpdate.batch_lot_number = itemPatch.batch_lot_number;
         if (itemPatch.supplier_email_to !== undefined) childUpdate.supplier_email_to = itemPatch.supplier_email_to;
         if (itemPatch.supplier_email_cc !== undefined) childUpdate.supplier_email_cc = itemPatch.supplier_email_cc;
         if (existingIsTest || itemPatch.supplier_email_to !== undefined || itemPatch.supplier_email_cc !== undefined) {
@@ -1319,6 +1387,7 @@ export async function applyRmaXlsxUpdates({
         usedRmaItemIds.add(matchedRmaItem.id);
         const rmaItemUpdate = {};
         if (itemPatch.supplier_name) rmaItemUpdate.supplier_name = itemPatch.supplier_name;
+        if (itemPatch.barcode) rmaItemUpdate.barcode = itemPatch.barcode;
         if (itemPatch.code) rmaItemUpdate.sku = itemPatch.code;
         if (itemPatch.name) {
           if ('product_name' in matchedRmaItem) rmaItemUpdate.product_name = itemPatch.name;
@@ -1327,9 +1396,11 @@ export async function applyRmaXlsxUpdates({
         if (itemPatch.quantity !== undefined) rmaItemUpdate.quantity = itemPatch.quantity;
         if (itemPatch.unit_name) rmaItemUpdate.unit_name = itemPatch.unit_name;
         if (itemPatch.price !== undefined) rmaItemUpdate.price = itemPatch.price;
+        if (itemPatch.price_with_vat !== undefined) rmaItemUpdate.price_with_vat = itemPatch.price_with_vat;
         if (itemPatch.expiry_date) rmaItemUpdate.expiry_date = itemPatch.expiry_date;
         if (itemPatch.reason) rmaItemUpdate.reason = itemPatch.reason;
         if (itemPatch.explanation) rmaItemUpdate.explanation = itemPatch.explanation;
+        if (itemPatch.batch_lot_number) rmaItemUpdate.batch_lot_number = itemPatch.batch_lot_number;
         if (Object.keys(rmaItemUpdate).length > 0) {
           await safeUpdateTableRow('rma_items', matchedRmaItem.id, rmaItemUpdate).catch(() => {});
         }
@@ -1505,8 +1576,12 @@ function extractXlsxAttachmentsFromMime(rawMessage) {
 
     const filename = extractMimeFilename(cdisp, ctype);
     const hasXlsxExt = /\.xlsx$/i.test(filename);
-    const hasXlsxMime = ctypeLower.includes('spreadsheetml.sheet');
-    if (hasXlsxExt || hasXlsxMime) {
+    const hasXlsxMime =
+      ctypeLower.includes('spreadsheetml.sheet') ||
+      ctypeLower.includes('application/xlsx') ||
+      ctypeLower.includes('application/x-xlsx');
+    const isOctetStream = ctypeLower.includes('application/octet-stream');
+    if (hasXlsxExt || hasXlsxMime || isOctetStream) {
       let decodedBuf;
       if (cenc.includes('base64')) {
         decodedBuf = Buffer.from(bodyText.replace(/\s+/g, ''), 'base64');
@@ -1515,7 +1590,8 @@ function extractXlsxAttachmentsFromMime(rawMessage) {
       } else {
         decodedBuf = Buffer.from(bodyText, 'latin1');
       }
-      if (decodedBuf && decodedBuf.length > 0 && (hasXlsxExt || (decodedBuf[0] === 0x50 && decodedBuf[1] === 0x4b))) {
+      const hasZipMagic = Boolean(decodedBuf && decodedBuf.length >= 4 && decodedBuf[0] === 0x50 && decodedBuf[1] === 0x4b);
+      if (decodedBuf && decodedBuf.length > 0 && (hasXlsxExt || hasXlsxMime || (isOctetStream && hasZipMagic))) {
         results.push({ filename: filename || 'reply.xlsx', buffer: decodedBuf });
       }
     }
@@ -1756,7 +1832,7 @@ export async function fetchRecentImapXlsxReplies({ host, port, user, pass, proce
       });
       await sendCommand(`LOGIN ${quoteImapStr(user)} ${quoteImapStr(pass)}`);
       await sendCommand('SELECT INBOX');
-      const sinceStr = formatImapSinceDate(2);
+      const sinceStr = formatImapSinceDate(5);
       const searchRes = await sendCommand(`UID SEARCH SINCE ${sinceStr}`);
       const searchText = searchRes.payload.toString('utf8');
       const searchLine = (searchText.match(/\* SEARCH([^\r\n]*)/i)?.[1] || '').trim();
@@ -1764,6 +1840,7 @@ export async function fetchRecentImapXlsxReplies({ host, port, user, pass, proce
 
       const messages = [];
       const scannedNonXlsxKeys = [];
+      const diagnosticNoXlsx = [];
       const recentUids = uids.slice(-40).reverse();
       let scannedCount = 0;
       let partialScan = false;
@@ -1783,12 +1860,21 @@ export async function fetchRecentImapXlsxReplies({ host, port, user, pass, proce
         const hdrs = parseMimeHeaders(headerStr);
         const msgIdHeader = String(hdrs['message-id'] || '').trim();
         const hdrFrom = cleanEmailAddr(hdrs.from || '');
+        const hdrSubject = String(hdrs.subject || '').trim();
         const dedupeKey = msgIdHeader || `uid-${uid}-${hdrFrom}`;
         if (processedSet?.has(dedupeKey)) {
           continue;
         }
         if (!maybeHasXlsx) {
           if (msgIdHeader) scannedNonXlsxKeys.push(msgIdHeader);
+          if (/\bRMA-(?:TEST-)?\d{4}-|\[RMA\s*Alert\]/i.test(hdrSubject)) {
+            diagnosticNoXlsx.push({
+              from: hdrFrom,
+              subject: hdrSubject,
+              messageId: msgIdHeader,
+              reason: 'NO_XLSX_IN_BODYSTRUCTURE'
+            });
+          }
           continue;
         }
         if (Date.now() >= scanDeadlineMs) {
@@ -1802,6 +1888,7 @@ export async function fetchRecentImapXlsxReplies({ host, port, user, pass, proce
         const headers = parseMimeHeaders(headerText);
         const messageId = String(headers['message-id'] || msgIdHeader || '').trim();
         const from = cleanEmailAddr(headers.from || hdrFrom || '');
+        const subject = headers.subject || hdrSubject || '';
         const fullKey = messageId || dedupeKey;
         const attachments = extractXlsxAttachmentsFromMime(rfc822);
         if (attachments.length > 0) {
@@ -1810,15 +1897,23 @@ export async function fetchRecentImapXlsxReplies({ host, port, user, pass, proce
             dedupeKey: fullKey,
             messageId,
             from,
-            subject: headers.subject || hdrs.subject || '',
+            subject,
             attachments
           });
-        } else if (messageId) {
-          scannedNonXlsxKeys.push(messageId);
+        } else {
+          if (messageId) scannedNonXlsxKeys.push(messageId);
+          if (/\bRMA-(?:TEST-)?\d{4}-|\[RMA\s*Alert\]/i.test(subject)) {
+            diagnosticNoXlsx.push({
+              from,
+              subject,
+              messageId,
+              reason: 'NO_XLSX_ATTACHMENT_FOUND'
+            });
+          }
         }
       }
 
-      const processedUids = await onProcessMessages(messages, scannedNonXlsxKeys);
+      const processedUids = await onProcessMessages(messages, scannedNonXlsxKeys, diagnosticNoXlsx);
       if (processedUids.length > 0) {
         await sendCommand(`UID STORE ${processedUids.join(',')} +FLAGS.SILENT (\\Seen)`).catch(() => {});
       }
@@ -1903,11 +1998,11 @@ function buildSyncLogDedupeSignature(status, errorInfo, results) {
     const first = (results || []).find((r) => r.reason === 'UNAUTHORIZED_SENDER');
     if (first) return `unauth:${first.messageId || ''}:${first.from || first.senderEmail || ''}:${first.rmaNumber || ''}`;
   }
-  if (status === 'skipped_non_rma') {
+  if (status === 'skipped_non_rma' || status === 'skipped_no_xlsx') {
     const skipIds = (results || [])
-      .filter((r) => r.reason === 'NOT_AN_RMA_WORKSHEET')
+      .filter((r) => r.reason === 'NOT_AN_RMA_WORKSHEET' || r.reason === 'NO_XLSX_IN_BODYSTRUCTURE' || r.reason === 'NO_XLSX_ATTACHMENT_FOUND')
       .map((r) => r.messageId || r.filename || '');
-    if (skipIds.length > 0) return `skip_non_rma:${skipIds.slice(0, 8).join('|')}`;
+    if (skipIds.length > 0) return `${status}:${skipIds.slice(0, 8).join('|')}`;
   }
   return null;
 }
@@ -1929,13 +2024,18 @@ async function persistSyncOutcome({
   const prevStatus = parseSettingJson(settingsMap.get(SYNC_STATUS_KEY), {});
   const updatedCount = results.filter((r) => r.success && !r.noChanges).length;
   const noChangesCount = results.filter((r) => r.success && r.noChanges).length;
+  const isSkippedReason = (r) =>
+    r.reason === 'NOT_AN_RMA_WORKSHEET' ||
+    r.reason === 'NO_XLSX_IN_BODYSTRUCTURE' ||
+    r.reason === 'NO_XLSX_ATTACHMENT_FOUND';
   const skippedNonRmaCount = results.filter((r) => r.reason === 'NOT_AN_RMA_WORKSHEET').length;
+  const skippedNoXlsxCount = results.filter((r) => r.reason === 'NO_XLSX_IN_BODYSTRUCTURE' || r.reason === 'NO_XLSX_ATTACHMENT_FOUND').length;
   const unauthorizedCount = results.filter((r) => r.reason === 'UNAUTHORIZED_SENDER').length;
   const errorCount = results.filter(
-    (r) => !r.success && r.reason !== 'UNAUTHORIZED_SENDER' && r.reason !== 'NOT_AN_RMA_WORKSHEET'
+    (r) => !r.success && r.reason !== 'UNAUTHORIZED_SENDER' && !isSkippedReason(r)
   ).length;
   const firstItemErr =
-    results.find((r) => !r.success && r.reason !== 'UNAUTHORIZED_SENDER' && r.reason !== 'NOT_AN_RMA_WORKSHEET')?.error ||
+    results.find((r) => !r.success && r.reason !== 'UNAUTHORIZED_SENDER' && !isSkippedReason(r))?.error ||
     null;
 
   const nextStatus = {
@@ -1957,6 +2057,7 @@ async function persistSyncOutcome({
       updatedCount,
       noChangesCount,
       skippedNonRmaCount,
+      skippedNoXlsxCount,
       unauthorizedCount,
       errorCount
     }
@@ -1997,7 +2098,7 @@ async function persistSyncOutcome({
       ? (r.noChanges ? 'no_changes' : 'updated')
       : (r.reason === 'UNAUTHORIZED_SENDER'
           ? 'unauthorized'
-          : (r.reason === 'NOT_AN_RMA_WORKSHEET' ? 'skipped' : 'error')),
+          : (isSkippedReason(r) ? 'skipped' : 'error')),
     changedFields: Array.isArray(r.changedFields) ? r.changedFields : [],
     reason: r.reason || null,
     error: r.error || null
@@ -2103,10 +2204,23 @@ export async function syncEmailRepliesInternal({
       user: smtpUser,
       pass: cleanPass,
       processedSet,
-      onProcessMessages: async (messages, nonXlsxKeys = []) => {
+      onProcessMessages: async (messages, nonXlsxKeys = [], diagnosticNoXlsx = []) => {
         nonXlsxKeys.forEach((k) => {
           if (k) processedSet.add(k);
         });
+        if (Array.isArray(diagnosticNoXlsx)) {
+          for (const d of diagnosticNoXlsx) {
+            const rmaMatch = String(d.subject || '').match(/\b(RMA-(?:TEST-)?\d{4}-[A-Z0-9-]+)\b/i)?.[1]?.toUpperCase() || null;
+            results.push({
+              skipped: true,
+              reason: d.reason || 'NO_XLSX_ATTACHMENT_FOUND',
+              rmaNumber: rmaMatch,
+              from: d.from || null,
+              filename: null,
+              messageId: d.messageId || null
+            });
+          }
+        }
         for (const msg of messages) {
           const dedupeKey = msg.dedupeKey || msg.messageId || `uid-${msg.uid}-${msg.from}`;
           if (processedSet.has(dedupeKey)) {
@@ -2166,9 +2280,10 @@ export async function syncEmailRepliesInternal({
     const updatedCount = results.filter((r) => r.success && !r.noChanges).length;
     const noChangesCount = results.filter((r) => r.success && r.noChanges).length;
     const skippedNonRmaCount = results.filter((r) => r.reason === 'NOT_AN_RMA_WORKSHEET').length;
+    const skippedNoXlsxCount = results.filter((r) => r.reason === 'NO_XLSX_IN_BODYSTRUCTURE' || r.reason === 'NO_XLSX_ATTACHMENT_FOUND').length;
     const unauthorizedCount = results.filter((r) => r.reason === 'UNAUTHORIZED_SENDER').length;
     const errorCount = results.filter(
-      (r) => !r.success && r.reason !== 'UNAUTHORIZED_SENDER' && r.reason !== 'NOT_AN_RMA_WORKSHEET'
+      (r) => !r.success && r.reason !== 'UNAUTHORIZED_SENDER' && r.reason !== 'NOT_AN_RMA_WORKSHEET' && r.reason !== 'NO_XLSX_IN_BODYSTRUCTURE' && r.reason !== 'NO_XLSX_ATTACHMENT_FOUND'
     ).length;
 
     let runStatus = 'idle';
@@ -2178,6 +2293,7 @@ export async function syncEmailRepliesInternal({
     else if (updatedCount > 0) runStatus = 'updated';
     else if (noChangesCount > 0) runStatus = 'no_changes';
     else if (skippedNonRmaCount > 0) runStatus = 'skipped_non_rma';
+    else if (skippedNoXlsxCount > 0) runStatus = 'skipped_no_xlsx';
 
     const nowIso = new Date().toISOString();
     const durationMs = Date.now() - startedAt;
@@ -2205,6 +2321,7 @@ export async function syncEmailRepliesInternal({
       updatedCount,
       noChangesCount,
       skippedNonRmaCount,
+      skippedNoXlsxCount,
       unauthorizedCount,
       errorCount,
       syncStatus,

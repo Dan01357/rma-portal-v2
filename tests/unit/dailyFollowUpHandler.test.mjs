@@ -632,8 +632,8 @@ test('Point 2 & 3 (Test & Live): explicit saved supplier email routes with inter
   assert.equal(testMail.to, 'day7-edited@qa-vendor.test.ph');
   assert.match(testMail.cc, /qa-internal@pingcon\.ph/);
   assert.match(testMail.cc, /qa-followup-cc@pingcon\.ph/);
-  assert.equal(Array.isArray(testMail.attachments) && testMail.attachments.length === 1, true);
-  assert.match(testMail.attachments[0].filename, /\.xlsx$/);
+  assert.equal(!testMail.attachments || testMail.attachments.length === 0, true);
+  assert.doesNotMatch(testMail.html, /Attached 2-Way Reply Worksheet/i);
 
   const resLive = createMockRes();
   await handleDailyFollowUp(
@@ -665,7 +665,7 @@ test('Point 2 & 3 (Test & Live): explicit saved supplier email routes with inter
   assert.match(liveMail.subject, /Internal Reminder/i);
 });
 
-test('Point 4 & 5: mixed-supplier batch splits per supplier with isolated .xlsx workbooks, and auto-dispose strips all supplier emails', async () => {
+test('Point 4 & 5: mixed-supplier batch splits per supplier without follow-up .xlsx attachments, and auto-dispose strips all supplier emails', async () => {
   const { extractRmaUpdatesFromXlsxBuffer } = await import('../../api/_lib/imapReplySyncHandler.js');
   const sentEmails = [];
   const now = new Date('2026-11-28T05:30:00.000Z');
@@ -779,17 +779,9 @@ test('Point 4 & 5: mixed-supplier batch splits per supplier with isolated .xlsx 
   assert.match(suysingMail.html, /Suysing Oil/);
   assert.doesNotMatch(suysingMail.html, /Acme Cracker/);
   assert.doesNotMatch(suysingMail.html, /111\.11/);
-
-  const parsedSuysingXlsx = extractRmaUpdatesFromXlsxBuffer(suysingMail.attachments[0].content, { subjectHint: suysingMail.subject });
-  assert.equal(parsedSuysingXlsx.patch.supplier_name, 'Suysing');
-  assert.equal(parsedSuysingXlsx.patch.supplier_email_to, 'leaked-suysing@suysing.ph');
-  assert.equal(parsedSuysingXlsx.manifestUpdates.length, 1);
-  assert.equal(parsedSuysingXlsx.manifestUpdates[0].parentLineRef, 2);
-  assert.equal(parsedSuysingXlsx.manifestUpdates[0].name, 'Suysing Oil');
-
-  const parsedPendingXlsx = extractRmaUpdatesFromXlsxBuffer(pendingMail.attachments[0].content, { subjectHint: pendingMail.subject });
-  assert.equal(parsedPendingXlsx.manifestUpdates.length, 1);
-  assert.equal(parsedPendingXlsx.manifestUpdates[0].parentLineRef, 4);
+  assert.equal(!acmeMail.attachments || acmeMail.attachments.length === 0, true);
+  assert.equal(!suysingMail.attachments || suysingMail.attachments.length === 0, true);
+  assert.equal(!pendingMail.attachments || pendingMail.attachments.length === 0, true);
 
   // Auto-dispose on expired Test RMA must strip external supplier emails even if present in rma_scrapped/ae_email
   const disposeSent = [];

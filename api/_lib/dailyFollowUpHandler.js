@@ -33,10 +33,6 @@ import {
   buildFollowUpEmailContent,
   buildAutoDisposedEmailContent
 } from '../../src/utils/followUpWorkflow.js';
-import {
-  buildRmaAlertFilename,
-  buildRmaAlertXlsxAttachment
-} from '../../src/utils/rmaAlertXlsx.js';
 
 import {
   SUPPLIER_DIRECTORY_SETTINGS_KEY,
@@ -773,16 +769,6 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           internalOnly
         };
 
-        const subjectForFilename = buildFollowUpEmailSubject({
-          report,
-          supplierName: group.supplierName,
-          calendarDay: gWf.calendarDay,
-          isTestMode: effectiveTestRecord,
-          internalOnly,
-          now: nowDate
-        });
-        const attachFilename = buildRmaAlertFilename(subjectForFilename, nowDate);
-
         const emailPayload = buildFollowUpEmailContent({
           report,
           allReports: activeRows,
@@ -791,19 +777,10 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           supplierGroup: effectiveGroup,
           actualRecipients: { toList: finalTo, ccList: finalCc },
           internalOnly,
-          attachFilename,
+          attachFilename: '',
           isTestMode: effectiveTestRecord,
           sandboxEmail,
           now: nowDate
-        });
-
-        const xlsxAttachment = buildRmaAlertXlsxAttachment(report, {
-          allReports: activeRows,
-          supplierGroup: effectiveGroup,
-          forceManifestTable: isBatchMultiSupplier,
-          subject: emailPayload.subject,
-          filename: attachFilename,
-          resolvedRecipients: { toList: finalTo, ccList: finalCc }
         });
 
         try {
@@ -814,12 +791,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
               ...(finalCc.length > 0 ? { cc: finalCc.join(', ') } : {}),
               subject: emailPayload.subject,
               html: emailPayload.html,
-              text: emailPayload.text,
-              attachments: xlsxAttachment?.content ? [{
-                filename: xlsxAttachment.filename,
-                content: Buffer.from(xlsxAttachment.content, 'base64'),
-                contentType: xlsxAttachment.contentType || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-              }] : []
+              text: emailPayload.text
             });
           }
 
@@ -880,7 +852,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
             supplierName: group.supplierName,
             lineRefs: group.parentLineRefs,
             internalOnly,
-            attachmentFilename: xlsxAttachment.filename,
+            attachmentFilename: null,
             calendarDay: gWf.calendarDay,
             isAcceleratedTestSla: gWf.isAcceleratedTestSla,
             testStepIntervalSeconds: gWf.testStepIntervalSeconds,

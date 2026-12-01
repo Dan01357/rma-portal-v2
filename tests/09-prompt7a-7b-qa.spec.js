@@ -227,7 +227,7 @@ test.describe('Suite 09: Serial No. Exports, Admin-Only Test Recipients, Pinpoin
       const mirrorHeaderRow = mirrorRows.find((r) => r.B === 'Field' && r.C === 'Value');
       expect(mirrorHeaderRow?.A).toBe('Serial No.');
       const manifestHeaderRow = mirrorRows.find(
-        (r) => r.B === 'Supplier Name' && r.C === 'Barcode' && r.D === 'Assigned SKU'
+        (r) => r.B === 'Supplier Name' && r.C === 'Supplier Email (To)' && r.D === 'Supplier Email (CC)'
       );
       expect(manifestHeaderRow?.A).toBe('Serial No.');
 
@@ -235,7 +235,7 @@ test.describe('Suite 09: Serial No. Exports, Admin-Only Test Recipients, Pinpoin
       const parsedShifted = extractRmaUpdatesFromXlsxBuffer(Buffer.from(mirrorBytes));
       expect(parsedShifted.rmaNumber).toBe('RMA-TEST-2026-SRL1');
       expect(parsedShifted.isTestHint).toBe(true);
-      expect(parsedShifted.patch.supplier_name).toBe('Original Test Vendor');
+      expect(parsedShifted.manifestUpdates[0]?.supplier_name).toBe('Original Test Vendor');
 
       const vaultBytes = buildTableXlsxBytes({
         sheetName: 'RMA Vault',

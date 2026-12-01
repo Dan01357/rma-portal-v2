@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-01T00:33:08.720Z
+Generated At: 2026-12-01T02:23:33.364Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -9046,10 +9046,6 @@ import {
   buildFollowUpEmailContent,
   buildAutoDisposedEmailContent
 } from '../../src/utils/followUpWorkflow.js';
-import {
-  buildRmaAlertFilename,
-  buildRmaAlertXlsxAttachment
-} from '../../src/utils/rmaAlertXlsx.js';
 
 import {
   SUPPLIER_DIRECTORY_SETTINGS_KEY,
@@ -9786,16 +9782,6 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           internalOnly
         };
 
-        const subjectForFilename = buildFollowUpEmailSubject({
-          report,
-          supplierName: group.supplierName,
-          calendarDay: gWf.calendarDay,
-          isTestMode: effectiveTestRecord,
-          internalOnly,
-          now: nowDate
-        });
-        const attachFilename = buildRmaAlertFilename(subjectForFilename, nowDate);
-
         const emailPayload = buildFollowUpEmailContent({
           report,
           allReports: activeRows,
@@ -9804,19 +9790,10 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           supplierGroup: effectiveGroup,
           actualRecipients: { toList: finalTo, ccList: finalCc },
           internalOnly,
-          attachFilename,
+          attachFilename: '',
           isTestMode: effectiveTestRecord,
           sandboxEmail,
           now: nowDate
-        });
-
-        const xlsxAttachment = buildRmaAlertXlsxAttachment(report, {
-          allReports: activeRows,
-          supplierGroup: effectiveGroup,
-          forceManifestTable: isBatchMultiSupplier,
-          subject: emailPayload.subject,
-          filename: attachFilename,
-          resolvedRecipients: { toList: finalTo, ccList: finalCc }
         });
 
         try {
@@ -9827,12 +9804,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
               ...(finalCc.length > 0 ? { cc: finalCc.join(', ') } : {}),
               subject: emailPayload.subject,
               html: emailPayload.html,
-              text: emailPayload.text,
-              attachments: xlsxAttachment?.content ? [{
-                filename: xlsxAttachment.filename,
-                content: Buffer.from(xlsxAttachment.content, 'base64'),
-                contentType: xlsxAttachment.contentType || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-              }] : []
+              text: emailPayload.text
             });
           }
 
@@ -9893,7 +9865,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
             supplierName: group.supplierName,
             lineRefs: group.parentLineRefs,
             internalOnly,
-            attachmentFilename: xlsxAttachment.filename,
+            attachmentFilename: null,
             calendarDay: gWf.calendarDay,
             isAcceleratedTestSla: gWf.isAcceleratedTestSla,
             testStepIntervalSeconds: gWf.testStepIntervalSeconds,
@@ -11157,11 +11129,13 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
       code: headerRow.findIndex((h) => h.includes('sku') || h.includes('item code')),
       name: headerRow.findIndex((h) => h.includes('description') || h.includes('product')),
       quantity: headerRow.findIndex((h) => h.includes('qty') || h.includes('quantity')),
-      unit_name: headerRow.findIndex((h) => h.includes('unit')),
-      price: headerRow.findIndex((h) => h.includes('price')),
+      unit_name: headerRow.findIndex((h) => h.includes('unit') && !h.includes('price')),
+      price: headerRow.findIndex((h) => h.includes('price') && !h.includes('vat')),
+      price_with_vat: headerRow.findIndex((h) => h.includes('price') && h.includes('vat')),
       expiry_date: headerRow.findIndex((h) => h.includes('expiry')),
       reason: headerRow.findIndex((h) => h.includes('reason')),
-      explanation: headerRow.findIndex((h) => h.includes('explanation'))
+      explanation: headerRow.findIndex((h) => h.includes('explanation') || h.includes('notes')),
+      batch_lot_number: headerRow.findIndex((h) => h.includes('batch') || h.includes('lot'))
     };
 
     for (let r = manifestHeaderRowIdx + 1; r < rows.length; r += 1) {
@@ -11174,6 +11148,9 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
       const rawPrice = colMap.price >= 0 && String(row[colMap.price] ?? '').trim() !== ''
         ? Number(String(row[colMap.price]).replace(/[,\s]/g, ''))
         : undefined;
+      const rawPriceVat = colMap.price_with_vat >= 0 && String(row[colMap.price_with_vat] ?? '').trim() !== ''
+        ? Number(String(row[colMap.price_with_vat]).replace(/[,\s]/g, ''))
+        : undefined;
       const rawQty = colMap.quantity >= 0 && String(row[colMap.quantity] ?? '').trim() !== ''
         ? Number(String(row[colMap.quantity]).replace(/[,\s]/g, ''))
         : undefined;
@@ -11182,17 +11159,19 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
         lineIndex: (parentLineRef || serialNo) - 1,
         parentLineRef,
         supplier_name: colMap.supplier_name >= 0 ? String(row[colMap.supplier_name] ?? '').trim() : '',
-        supplier_email_to: colMap.supplier_email_to >= 0 ? String(row[colMap.supplier_email_to] ?? '').trim() : undefined,
-        supplier_email_cc: colMap.supplier_email_cc >= 0 ? String(row[colMap.supplier_email_cc] ?? '').trim() : undefined,
+        supplier_email_to: colMap.supplier_email_to >= 0 ? sanitizeEmailListStr(row[colMap.supplier_email_to]) : undefined,
+        supplier_email_cc: colMap.supplier_email_cc >= 0 ? sanitizeEmailListStr(row[colMap.supplier_email_cc]) : undefined,
         barcode: colMap.barcode >= 0 ? String(row[colMap.barcode] ?? '').trim() : '',
         code: colMap.code >= 0 ? String(row[colMap.code] ?? '').trim() : '',
         name: colMap.name >= 0 ? String(row[colMap.name] ?? '').trim() : '',
         quantity: Number.isFinite(rawQty) && rawQty >= 1 ? Math.round(rawQty) : undefined,
         unit_name: colMap.unit_name >= 0 ? String(row[colMap.unit_name] ?? '').trim() : '',
         price: Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : undefined,
+        price_with_vat: Number.isFinite(rawPriceVat) && rawPriceVat >= 0 ? rawPriceVat : undefined,
         expiry_date: colMap.expiry_date >= 0 ? normalizeYmdInput(row[colMap.expiry_date]) : null,
         reason: colMap.reason >= 0 ? String(row[colMap.reason] ?? '').trim() : '',
-        explanation: colMap.explanation >= 0 ? String(row[colMap.explanation] ?? '').trim() : ''
+        explanation: colMap.explanation >= 0 ? String(row[colMap.explanation] ?? '').trim() : '',
+        batch_lot_number: colMap.batch_lot_number >= 0 ? String(row[colMap.batch_lot_number] ?? '').trim() : ''
       });
     }
   }
@@ -11233,8 +11212,8 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
   const patch = {
     store_branch: getField('Store / Branch'),
     supplier_name: getField('Supplier / Vendor Name', 'Supplier / Vendor'),
-    supplier_email_to: getField('Supplier Email (To)'),
-    supplier_email_cc: getField('Supplier Email (CC)'),
+    supplier_email_to: sanitizeEmailListStr(getField('Supplier Email (To)')),
+    supplier_email_cc: sanitizeEmailListStr(getField('Supplier Email (CC)')),
     code: getField('Assigned SKU', 'SKU'),
     name: getField('Product Description', 'Product Name'),
     quantity: getField('Quantity'),
@@ -11281,8 +11260,21 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
 
 function cleanEmailAddr(raw) {
   const m = String(raw || '').match(/<([^>]+)>/);
-  const candidate = (m ? m[1] : String(raw || '')).trim().toLowerCase();
+  const candidate = (m ? m[1] : String(raw || ''))
+    .trim()
+    .replace(/^mailto:/i, '')
+    .trim()
+    .toLowerCase();
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidate) ? candidate : '';
+}
+
+function sanitizeEmailListStr(raw) {
+  if (raw === undefined || raw === null) return undefined;
+  return String(raw)
+    .split(/[,;\n]+/)
+    .map((part) => part.trim().replace(/^mailto:/i, '').trim())
+    .filter(Boolean)
+    .join(', ');
 }
 
 export function extractInviteEmailsForReport(settingsRows = [], targetRma = '', existingIsTest = false) {
@@ -11921,6 +11913,9 @@ export async function applyRmaXlsxUpdates({
         itemPatch.supplier_email_cc = resolvedItemEmails.emailCc;
       }
 
+      if (m.barcode && m.barcode !== String(origItem.barcode || '').trim()) {
+        itemPatch.barcode = m.barcode;
+      }
       if (m.code && m.code !== String(origItem.code || origItem.sku || '').trim()) {
         itemPatch.code = m.code;
         itemPatch.sku = m.code;
@@ -11936,8 +11931,23 @@ export async function applyRmaXlsxUpdates({
         itemPatch.unit_name = m.unit_name;
         itemPatch.unit = m.unit_name;
       }
-      if (Number.isFinite(m.price) && m.price >= 0 && m.price !== Number(origItem.price ?? 0)) {
+      const prevOrigPrice = Number(origItem.price ?? 0);
+      const prevOrigVat = Number(origItem.price_with_vat ?? origItem.priceWithVat ?? 0);
+      const netEdited = Number.isFinite(m.price) && m.price >= 0 && m.price !== prevOrigPrice;
+      const vatEdited = Number.isFinite(m.price_with_vat) && m.price_with_vat >= 0 && m.price_with_vat !== prevOrigVat;
+      if (netEdited) {
         itemPatch.price = m.price;
+      }
+      if (vatEdited) {
+        itemPatch.price_with_vat = m.price_with_vat;
+        itemPatch.priceWithVat = m.price_with_vat;
+      } else if (netEdited && prevOrigVat === 0 && m.price > 0) {
+        const autoVat = Number((m.price * 1.12).toFixed(2));
+        itemPatch.price_with_vat = autoVat;
+        itemPatch.priceWithVat = autoVat;
+      }
+      if (!netEdited && vatEdited && prevOrigPrice === 0 && m.price_with_vat > 0) {
+        itemPatch.price = Number((m.price_with_vat / 1.12).toFixed(2));
       }
       if (m.expiry_date && m.expiry_date !== String(origItem.expiry_date || '').slice(0, 10)) {
         itemPatch.expiry_date = m.expiry_date;
@@ -11947,6 +11957,9 @@ export async function applyRmaXlsxUpdates({
       }
       if (m.explanation && m.explanation !== String(origItem.explanation || '').trim()) {
         itemPatch.explanation = m.explanation;
+      }
+      if (m.batch_lot_number && m.batch_lot_number !== String(origItem.batch_lot_number || '').trim()) {
+        itemPatch.batch_lot_number = m.batch_lot_number;
       }
 
       if (Object.keys(itemPatch).length > 0) {
@@ -11991,6 +12004,25 @@ export async function applyRmaXlsxUpdates({
       updates.quantity = batchTotalQty;
       updates.total_items = nextItems.length;
 
+      const batchNetTotal = Number(nextItems.reduce((sum, it) => sum + ((Number(it.price || 0)) * (Number(it.quantity ?? it.qty ?? 1))), 0).toFixed(2));
+      const batchVatTotal = Number(nextItems.reduce((sum, it) => {
+        const unitVat = Number(it.price_with_vat ?? it.priceWithVat ?? 0) || (Number(it.price || 0) * 1.12);
+        return sum + (unitVat * (Number(it.quantity ?? it.qty ?? 1)));
+      }, 0).toFixed(2));
+      if (batchNetTotal !== Number(existing.price ?? 0)) {
+        updates.price = batchNetTotal;
+        if (!changedFields.includes('price')) changedFields.push('price');
+      }
+      if (batchVatTotal !== Number(existing.price_with_vat ?? 0)) {
+        updates.price_with_vat = batchVatTotal;
+        if (!changedFields.includes('price_with_vat')) changedFields.push('price_with_vat');
+      }
+      const sortedExpiries = nextItems.map((it) => it.expiry_date).filter(Boolean).sort();
+      if (sortedExpiries[0] && sortedExpiries[0] !== String(existing.expiry_date || '').slice(0, 10)) {
+        updates.expiry_date = sortedExpiries[0];
+        if (!changedFields.includes('expiry_date')) changedFields.push('expiry_date');
+      }
+
       const supFallback = (!isMixedSuppliersSummary(updates.supplier_name) && isRealSupplierName(updates.supplier_name))
         ? updates.supplier_name
         : ((!isMixedSuppliersSummary(existing.supplier_name) && isRealSupplierName(existing.supplier_name)) ? existing.supplier_name : '');
@@ -12006,6 +12038,7 @@ export async function applyRmaXlsxUpdates({
         if (!changedFields.includes('quantity')) changedFields.push('quantity');
       }
       editedManifestEntries.forEach((e) => {
+        if (e.itemPatch.barcode) changedFields.push(`item_${e.serialNo}_barcode`);
         if (e.itemPatch.supplier_name) changedFields.push(`item_${e.serialNo}_supplier_name`);
         if (e.itemPatch.supplier_email_to !== undefined) changedFields.push(`item_${e.serialNo}_supplier_email_to`);
         if (e.itemPatch.supplier_email_cc !== undefined) changedFields.push(`item_${e.serialNo}_supplier_email_cc`);
@@ -12013,7 +12046,11 @@ export async function applyRmaXlsxUpdates({
         if (e.itemPatch.code) changedFields.push(`item_${e.serialNo}_code`);
         if (e.itemPatch.name) changedFields.push(`item_${e.serialNo}_name`);
         if (e.itemPatch.price !== undefined) changedFields.push(`item_${e.serialNo}_price`);
+        if (e.itemPatch.price_with_vat !== undefined) changedFields.push(`item_${e.serialNo}_price_with_vat`);
         if (e.itemPatch.expiry_date) changedFields.push(`item_${e.serialNo}_expiry_date`);
+        if (e.itemPatch.reason) changedFields.push(`item_${e.serialNo}_reason`);
+        if (e.itemPatch.explanation) changedFields.push(`item_${e.serialNo}_explanation`);
+        if (e.itemPatch.batch_lot_number) changedFields.push(`item_${e.serialNo}_batch_lot_number`);
       });
     }
   } else if (Array.isArray(existing.items) && existing.items.length === 1 && !isScopedMultiItemReply) {
@@ -12158,14 +12195,17 @@ export async function applyRmaXlsxUpdates({
         const childUpdate = {};
         if ('updated_at' in matchedChild) childUpdate.updated_at = nowIso;
         if (itemPatch.supplier_name) childUpdate.supplier_name = itemPatch.supplier_name;
+        if (itemPatch.barcode) childUpdate.barcode = itemPatch.barcode;
         if (itemPatch.code) childUpdate.code = itemPatch.code;
         if (itemPatch.name) childUpdate.name = itemPatch.name;
         if (itemPatch.quantity !== undefined) childUpdate.quantity = itemPatch.quantity;
         if (itemPatch.unit_name) childUpdate.unit_name = itemPatch.unit_name;
         if (itemPatch.price !== undefined) childUpdate.price = itemPatch.price;
+        if (itemPatch.price_with_vat !== undefined) childUpdate.price_with_vat = itemPatch.price_with_vat;
         if (itemPatch.expiry_date) childUpdate.expiry_date = itemPatch.expiry_date;
         if (itemPatch.reason) childUpdate.reason = itemPatch.reason;
         if (itemPatch.explanation) childUpdate.explanation = itemPatch.explanation;
+        if (itemPatch.batch_lot_number) childUpdate.batch_lot_number = itemPatch.batch_lot_number;
         if (itemPatch.supplier_email_to !== undefined) childUpdate.supplier_email_to = itemPatch.supplier_email_to;
         if (itemPatch.supplier_email_cc !== undefined) childUpdate.supplier_email_cc = itemPatch.supplier_email_cc;
         if (existingIsTest || itemPatch.supplier_email_to !== undefined || itemPatch.supplier_email_cc !== undefined) {
@@ -12204,6 +12244,7 @@ export async function applyRmaXlsxUpdates({
         usedRmaItemIds.add(matchedRmaItem.id);
         const rmaItemUpdate = {};
         if (itemPatch.supplier_name) rmaItemUpdate.supplier_name = itemPatch.supplier_name;
+        if (itemPatch.barcode) rmaItemUpdate.barcode = itemPatch.barcode;
         if (itemPatch.code) rmaItemUpdate.sku = itemPatch.code;
         if (itemPatch.name) {
           if ('product_name' in matchedRmaItem) rmaItemUpdate.product_name = itemPatch.name;
@@ -12212,9 +12253,11 @@ export async function applyRmaXlsxUpdates({
         if (itemPatch.quantity !== undefined) rmaItemUpdate.quantity = itemPatch.quantity;
         if (itemPatch.unit_name) rmaItemUpdate.unit_name = itemPatch.unit_name;
         if (itemPatch.price !== undefined) rmaItemUpdate.price = itemPatch.price;
+        if (itemPatch.price_with_vat !== undefined) rmaItemUpdate.price_with_vat = itemPatch.price_with_vat;
         if (itemPatch.expiry_date) rmaItemUpdate.expiry_date = itemPatch.expiry_date;
         if (itemPatch.reason) rmaItemUpdate.reason = itemPatch.reason;
         if (itemPatch.explanation) rmaItemUpdate.explanation = itemPatch.explanation;
+        if (itemPatch.batch_lot_number) rmaItemUpdate.batch_lot_number = itemPatch.batch_lot_number;
         if (Object.keys(rmaItemUpdate).length > 0) {
           await safeUpdateTableRow('rma_items', matchedRmaItem.id, rmaItemUpdate).catch(() => {});
         }
@@ -12390,8 +12433,12 @@ function extractXlsxAttachmentsFromMime(rawMessage) {
 
     const filename = extractMimeFilename(cdisp, ctype);
     const hasXlsxExt = /\.xlsx$/i.test(filename);
-    const hasXlsxMime = ctypeLower.includes('spreadsheetml.sheet');
-    if (hasXlsxExt || hasXlsxMime) {
+    const hasXlsxMime =
+      ctypeLower.includes('spreadsheetml.sheet') ||
+      ctypeLower.includes('application/xlsx') ||
+      ctypeLower.includes('application/x-xlsx');
+    const isOctetStream = ctypeLower.includes('application/octet-stream');
+    if (hasXlsxExt || hasXlsxMime || isOctetStream) {
       let decodedBuf;
       if (cenc.includes('base64')) {
         decodedBuf = Buffer.from(bodyText.replace(/\s+/g, ''), 'base64');
@@ -12400,7 +12447,8 @@ function extractXlsxAttachmentsFromMime(rawMessage) {
       } else {
         decodedBuf = Buffer.from(bodyText, 'latin1');
       }
-      if (decodedBuf && decodedBuf.length > 0 && (hasXlsxExt || (decodedBuf[0] === 0x50 && decodedBuf[1] === 0x4b))) {
+      const hasZipMagic = Boolean(decodedBuf && decodedBuf.length >= 4 && decodedBuf[0] === 0x50 && decodedBuf[1] === 0x4b);
+      if (decodedBuf && decodedBuf.length > 0 && (hasXlsxExt || hasXlsxMime || (isOctetStream && hasZipMagic))) {
         results.push({ filename: filename || 'reply.xlsx', buffer: decodedBuf });
       }
     }
@@ -12641,7 +12689,7 @@ export async function fetchRecentImapXlsxReplies({ host, port, user, pass, proce
       });
       await sendCommand(`LOGIN ${quoteImapStr(user)} ${quoteImapStr(pass)}`);
       await sendCommand('SELECT INBOX');
-      const sinceStr = formatImapSinceDate(2);
+      const sinceStr = formatImapSinceDate(5);
       const searchRes = await sendCommand(`UID SEARCH SINCE ${sinceStr}`);
       const searchText = searchRes.payload.toString('utf8');
       const searchLine = (searchText.match(/\* SEARCH([^\r\n]*)/i)?.[1] || '').trim();
@@ -12649,6 +12697,7 @@ export async function fetchRecentImapXlsxReplies({ host, port, user, pass, proce
 
       const messages = [];
       const scannedNonXlsxKeys = [];
+      const diagnosticNoXlsx = [];
       const recentUids = uids.slice(-40).reverse();
       let scannedCount = 0;
       let partialScan = false;
@@ -12668,12 +12717,21 @@ export async function fetchRecentImapXlsxReplies({ host, port, user, pass, proce
         const hdrs = parseMimeHeaders(headerStr);
         const msgIdHeader = String(hdrs['message-id'] || '').trim();
         const hdrFrom = cleanEmailAddr(hdrs.from || '');
+        const hdrSubject = String(hdrs.subject || '').trim();
         const dedupeKey = msgIdHeader || `uid-${uid}-${hdrFrom}`;
         if (processedSet?.has(dedupeKey)) {
           continue;
         }
         if (!maybeHasXlsx) {
           if (msgIdHeader) scannedNonXlsxKeys.push(msgIdHeader);
+          if (/\bRMA-(?:TEST-)?\d{4}-|\[RMA\s*Alert\]/i.test(hdrSubject)) {
+            diagnosticNoXlsx.push({
+              from: hdrFrom,
+              subject: hdrSubject,
+              messageId: msgIdHeader,
+              reason: 'NO_XLSX_IN_BODYSTRUCTURE'
+            });
+          }
           continue;
         }
         if (Date.now() >= scanDeadlineMs) {
@@ -12687,6 +12745,7 @@ export async function fetchRecentImapXlsxReplies({ host, port, user, pass, proce
         const headers = parseMimeHeaders(headerText);
         const messageId = String(headers['message-id'] || msgIdHeader || '').trim();
         const from = cleanEmailAddr(headers.from || hdrFrom || '');
+        const subject = headers.subject || hdrSubject || '';
         const fullKey = messageId || dedupeKey;
         const attachments = extractXlsxAttachmentsFromMime(rfc822);
         if (attachments.length > 0) {
@@ -12695,15 +12754,23 @@ export async function fetchRecentImapXlsxReplies({ host, port, user, pass, proce
             dedupeKey: fullKey,
             messageId,
             from,
-            subject: headers.subject || hdrs.subject || '',
+            subject,
             attachments
           });
-        } else if (messageId) {
-          scannedNonXlsxKeys.push(messageId);
+        } else {
+          if (messageId) scannedNonXlsxKeys.push(messageId);
+          if (/\bRMA-(?:TEST-)?\d{4}-|\[RMA\s*Alert\]/i.test(subject)) {
+            diagnosticNoXlsx.push({
+              from,
+              subject,
+              messageId,
+              reason: 'NO_XLSX_ATTACHMENT_FOUND'
+            });
+          }
         }
       }
 
-      const processedUids = await onProcessMessages(messages, scannedNonXlsxKeys);
+      const processedUids = await onProcessMessages(messages, scannedNonXlsxKeys, diagnosticNoXlsx);
       if (processedUids.length > 0) {
         await sendCommand(`UID STORE ${processedUids.join(',')} +FLAGS.SILENT (\\Seen)`).catch(() => {});
       }
@@ -12788,11 +12855,11 @@ function buildSyncLogDedupeSignature(status, errorInfo, results) {
     const first = (results || []).find((r) => r.reason === 'UNAUTHORIZED_SENDER');
     if (first) return `unauth:${first.messageId || ''}:${first.from || first.senderEmail || ''}:${first.rmaNumber || ''}`;
   }
-  if (status === 'skipped_non_rma') {
+  if (status === 'skipped_non_rma' || status === 'skipped_no_xlsx') {
     const skipIds = (results || [])
-      .filter((r) => r.reason === 'NOT_AN_RMA_WORKSHEET')
+      .filter((r) => r.reason === 'NOT_AN_RMA_WORKSHEET' || r.reason === 'NO_XLSX_IN_BODYSTRUCTURE' || r.reason === 'NO_XLSX_ATTACHMENT_FOUND')
       .map((r) => r.messageId || r.filename || '');
-    if (skipIds.length > 0) return `skip_non_rma:${skipIds.slice(0, 8).join('|')}`;
+    if (skipIds.length > 0) return `${status}:${skipIds.slice(0, 8).join('|')}`;
   }
   return null;
 }
@@ -12814,13 +12881,18 @@ async function persistSyncOutcome({
   const prevStatus = parseSettingJson(settingsMap.get(SYNC_STATUS_KEY), {});
   const updatedCount = results.filter((r) => r.success && !r.noChanges).length;
   const noChangesCount = results.filter((r) => r.success && r.noChanges).length;
+  const isSkippedReason = (r) =>
+    r.reason === 'NOT_AN_RMA_WORKSHEET' ||
+    r.reason === 'NO_XLSX_IN_BODYSTRUCTURE' ||
+    r.reason === 'NO_XLSX_ATTACHMENT_FOUND';
   const skippedNonRmaCount = results.filter((r) => r.reason === 'NOT_AN_RMA_WORKSHEET').length;
+  const skippedNoXlsxCount = results.filter((r) => r.reason === 'NO_XLSX_IN_BODYSTRUCTURE' || r.reason === 'NO_XLSX_ATTACHMENT_FOUND').length;
   const unauthorizedCount = results.filter((r) => r.reason === 'UNAUTHORIZED_SENDER').length;
   const errorCount = results.filter(
-    (r) => !r.success && r.reason !== 'UNAUTHORIZED_SENDER' && r.reason !== 'NOT_AN_RMA_WORKSHEET'
+    (r) => !r.success && r.reason !== 'UNAUTHORIZED_SENDER' && !isSkippedReason(r)
   ).length;
   const firstItemErr =
-    results.find((r) => !r.success && r.reason !== 'UNAUTHORIZED_SENDER' && r.reason !== 'NOT_AN_RMA_WORKSHEET')?.error ||
+    results.find((r) => !r.success && r.reason !== 'UNAUTHORIZED_SENDER' && !isSkippedReason(r))?.error ||
     null;
 
   const nextStatus = {
@@ -12842,6 +12914,7 @@ async function persistSyncOutcome({
       updatedCount,
       noChangesCount,
       skippedNonRmaCount,
+      skippedNoXlsxCount,
       unauthorizedCount,
       errorCount
     }
@@ -12882,7 +12955,7 @@ async function persistSyncOutcome({
       ? (r.noChanges ? 'no_changes' : 'updated')
       : (r.reason === 'UNAUTHORIZED_SENDER'
           ? 'unauthorized'
-          : (r.reason === 'NOT_AN_RMA_WORKSHEET' ? 'skipped' : 'error')),
+          : (isSkippedReason(r) ? 'skipped' : 'error')),
     changedFields: Array.isArray(r.changedFields) ? r.changedFields : [],
     reason: r.reason || null,
     error: r.error || null
@@ -12988,10 +13061,23 @@ export async function syncEmailRepliesInternal({
       user: smtpUser,
       pass: cleanPass,
       processedSet,
-      onProcessMessages: async (messages, nonXlsxKeys = []) => {
+      onProcessMessages: async (messages, nonXlsxKeys = [], diagnosticNoXlsx = []) => {
         nonXlsxKeys.forEach((k) => {
           if (k) processedSet.add(k);
         });
+        if (Array.isArray(diagnosticNoXlsx)) {
+          for (const d of diagnosticNoXlsx) {
+            const rmaMatch = String(d.subject || '').match(/\b(RMA-(?:TEST-)?\d{4}-[A-Z0-9-]+)\b/i)?.[1]?.toUpperCase() || null;
+            results.push({
+              skipped: true,
+              reason: d.reason || 'NO_XLSX_ATTACHMENT_FOUND',
+              rmaNumber: rmaMatch,
+              from: d.from || null,
+              filename: null,
+              messageId: d.messageId || null
+            });
+          }
+        }
         for (const msg of messages) {
           const dedupeKey = msg.dedupeKey || msg.messageId || `uid-${msg.uid}-${msg.from}`;
           if (processedSet.has(dedupeKey)) {
@@ -13051,9 +13137,10 @@ export async function syncEmailRepliesInternal({
     const updatedCount = results.filter((r) => r.success && !r.noChanges).length;
     const noChangesCount = results.filter((r) => r.success && r.noChanges).length;
     const skippedNonRmaCount = results.filter((r) => r.reason === 'NOT_AN_RMA_WORKSHEET').length;
+    const skippedNoXlsxCount = results.filter((r) => r.reason === 'NO_XLSX_IN_BODYSTRUCTURE' || r.reason === 'NO_XLSX_ATTACHMENT_FOUND').length;
     const unauthorizedCount = results.filter((r) => r.reason === 'UNAUTHORIZED_SENDER').length;
     const errorCount = results.filter(
-      (r) => !r.success && r.reason !== 'UNAUTHORIZED_SENDER' && r.reason !== 'NOT_AN_RMA_WORKSHEET'
+      (r) => !r.success && r.reason !== 'UNAUTHORIZED_SENDER' && r.reason !== 'NOT_AN_RMA_WORKSHEET' && r.reason !== 'NO_XLSX_IN_BODYSTRUCTURE' && r.reason !== 'NO_XLSX_ATTACHMENT_FOUND'
     ).length;
 
     let runStatus = 'idle';
@@ -13063,6 +13150,7 @@ export async function syncEmailRepliesInternal({
     else if (updatedCount > 0) runStatus = 'updated';
     else if (noChangesCount > 0) runStatus = 'no_changes';
     else if (skippedNonRmaCount > 0) runStatus = 'skipped_non_rma';
+    else if (skippedNoXlsxCount > 0) runStatus = 'skipped_no_xlsx';
 
     const nowIso = new Date().toISOString();
     const durationMs = Date.now() - startedAt;
@@ -13090,6 +13178,7 @@ export async function syncEmailRepliesInternal({
       updatedCount,
       noChangesCount,
       skippedNonRmaCount,
+      skippedNoXlsxCount,
       unauthorizedCount,
       errorCount,
       syncStatus,
@@ -59845,7 +59934,7 @@ export default function SupplierFollowUpModal({
         });
         setFeedback({
           type: 'success',
-          message: `Saved ${batchSupplierGroups.length} supplier split lane(s) for ${report.rma_number}${followUpEnabled ? ' — separate per-supplier follow-ups & .xlsx attachments active.' : ' — Auto daily follow-up paused.'}`
+          message: `Saved ${batchSupplierGroups.length} supplier split lane(s) for ${report.rma_number}${followUpEnabled ? ' — separate per-supplier daily follow-ups active.' : ' — Auto daily follow-up paused.'}`
         });
         onShowToast?.(`Updated per-supplier follow-up config for ${report.rma_number}`, 'success');
         onUpdated?.(saved);
@@ -59982,7 +60071,7 @@ export default function SupplierFollowUpModal({
           {isMultiItemBatchMode ? (
             <div className="space-y-3">
               <div className="p-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-[11px] text-indigo-950 dark:text-indigo-200 leading-relaxed">
-                <strong>Mixed-Supplier Isolation Active:</strong> Daily follow-ups &amp; attached <code>.xlsx</code> workbooks automatically split per supplier below so no vendor ever sees sibling supplier items or pricing. Items without a supplier email yet still notify your internal team.
+                <strong>Mixed-Supplier Isolation Active:</strong> Daily follow-up emails automatically split per supplier below so no vendor ever sees sibling supplier items or pricing. Items without a supplier email yet still notify your internal team.
               </div>
 
               {/* Grouped Supplier Dispatch Preview Pills */}
@@ -60177,7 +60266,7 @@ export default function SupplierFollowUpModal({
                 <span>Auto Daily Follow-Up (10-Day SLA): {followUpEnabled ? 'ON' : 'OFF'}</span>
               </div>
               <p className="text-[11px] text-amber-900/80 dark:text-amber-300/80 leading-relaxed">
-                Starts a <strong>10-calendar-day pickup countdown</strong> (Asia/Manila). Sends daily pickup reminders with scoped <code>.xlsx</code> mirror &amp; proof photos, stops immediately when Picked Up / Closed, and marks overdue items <strong>Scrapped / Disposed</strong> after Day 10 (notifying internal employees only).
+                Starts a <strong>10-calendar-day pickup countdown</strong> (Asia/Manila). Sends daily pickup reminder emails, stops immediately when Picked Up / Closed, and marks overdue items <strong>Scrapped / Disposed</strong> after Day 10 (notifying internal employees only).
               </p>
             </div>
           </label>
@@ -79661,12 +79750,7 @@ export function buildFollowUpEmailContent({
 
           ${isInternalReminder ? `
           <div style="background: #eff6ff; border: 1px solid #93c5fd; color: #1e3a8a; padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; line-height: 1.5;">
-            <strong>📋 Internal Action Needed — Supplier Email Pending:</strong> No external supplier email is assigned to <strong>${escapeHtml(partyName)}</strong> yet, so this reminder was sent strictly to your internal team. Save a Supplier Email in the Portal or reply with the attached <code>.xlsx</code> worksheet to automatically include the supplier on upcoming follow-ups.
-          </div>` : ''}
-
-          ${attachFilename ? `
-          <div style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; font-weight: 700;">
-            📎 Attached 2-Way Reply Worksheet (.xlsx): <span style="font-family: monospace;">${escapeHtml(attachFilename)}</span> (Scoped strictly to <strong>${escapeHtml(partyName)}</strong> — edit values inline and reply to update automatically)
+            <strong>📋 Internal Action Needed — Supplier Email Pending:</strong> No external supplier email is assigned to <strong>${escapeHtml(partyName)}</strong> yet, so this reminder was sent strictly to your internal team. Save a Supplier Email in the Portal or reply to the initial New RMA Alert email with its edited <code>.xlsx</code> worksheet to automatically include the supplier on upcoming follow-ups.
           </div>` : ''}
 
           <div style="background: #fff1f2; border: 2px solid #fda4af; color: #881337; padding: 14px 16px; border-radius: 12px; margin-bottom: 18px; font-size: 13px; line-height: 1.5;">
@@ -79701,7 +79785,6 @@ export function buildFollowUpEmailContent({
     subject,
     `${wf.isSupplierStream ? 'Supplier' : 'Party'}: ${partyName}${isInternalReminder ? ' [Internal Reminder — Supplier Email Pending]' : ''}`,
     ...(isTestMode ? [`TEST MODE — Routed TO: ${routedToList.join(', ')}${routedCcList.length > 0 ? ` | CC: ${routedCcList.join(', ')}` : ''}`] : []),
-    ...(attachFilename ? [`Attached .xlsx Worksheet: ${attachFilename}`] : []),
     warningText,
     `Step 1 (Report Date): ${wf.step1.dateDisplay} | Step 2: ${wf.step2.text} | Step 3 (Driver Picked Up): ${wf.step3.dateDisplay} | Step 4 (Case Close): ${wf.step4.dateDisplay}`,
     ...timelineText,
@@ -82069,7 +82152,7 @@ function buildMirrorStylesXml() {
     '<border><left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom><diagonal/></border>',
     '</borders>',
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>',
-    '<cellXfs count="7">',
+    '<cellXfs count="8">',
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>',
     '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>',
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>',
@@ -82077,6 +82160,7 @@ function buildMirrorStylesXml() {
     '<xf numFmtId="0" fontId="3" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>',
     '<xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>',
     '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>',
+    '<xf numFmtId="164" fontId="3" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>',
     '</cellXfs>',
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>',
     '</styleSheet>'
@@ -82143,43 +82227,53 @@ export function buildRmaAlertXlsxBytes(
   const toSummary = Array.isArray(resolvedRecipients?.toList) ? resolvedRecipients.toList.join(', ') : '';
   const ccSummary = Array.isArray(resolvedRecipients?.ccList) ? resolvedRecipients.ccList.join(', ') : '';
 
+  const isUnscopedMultiItemBatch = isMultiItemBatch && !supplierGroup;
+
   const fieldRows = [
-    ['RMA Number', rmaNumber, 'Identifier — do not rename'],
-    ['Test Mode', isTest ? 'YES (Sandbox)' : 'NO (Live)', 'Test vs Live isolation guard'],
-    ['Logistics Stream', isSupplierStream ? 'supplier_outbound' : 'customer_inbound', 'customer_inbound or supplier_outbound'],
+    ['RMA Number', rmaNumber, 'Identifier — do not rename', 'text', true],
+    ['Test Mode', isTest ? 'YES (Sandbox)' : 'NO (Live)', 'Test vs Live isolation guard', 'text', true],
+    ['Logistics Stream', isSupplierStream ? 'supplier_outbound' : 'customer_inbound', 'customer_inbound or supplier_outbound', 'text', true],
     ...(isSupplierStream ? [] : [['Store / Branch', activeReport.store_branch || '', 'Editable text']]),
-    ['Supplier / Vendor Name', effectiveTopSupplier, isMultiItemBatch && !supplierGroup ? 'Auto-summarized from item suppliers below' : 'Editable supplier / updates Supplier Directory'],
-    ['Supplier Email (To)', topSupplierEmailTo, hasMixedBatchSuppliers ? 'Mixed-supplier batch — edit per row in MANIFEST LINE ITEMS below' : 'Comma-separated emails for auto follow-ups'],
-    ['Supplier Email (CC)', topSupplierEmailCc, hasMixedBatchSuppliers ? 'Mixed-supplier batch — edit per row in MANIFEST LINE ITEMS below' : 'Comma-separated CC emails'],
-    ['Barcode', activeReport.barcode || '', 'Plain text barcode'],
-    ['Assigned SKU', activeReport.code || activeReport.sku || '', 'Editable SKU / Item Code'],
-    ['Product Description', activeReport.name || activeReport.productName || activeReport.product_name || '', 'Editable product name'],
-    ['Quantity', effectiveQuantity, isMultiItemBatch ? 'Auto-calculated sum of MANIFEST LINE ITEMS Qty on reply' : 'Numeric quantity', 'number'],
-    ['Packaging Unit', activeReport.unit_name || activeReport.unitName || 'pc', 'pc / pack / box / case'],
-    ['Unit Price (PHP)', effectiveUnitPrice, 'Net unit price', 'currency'],
-    ['Price w/ VAT (PHP)', effectivePriceVat, 'VAT-inclusive unit price', 'currency'],
-    ['Defect / Return Reason', activeReport.reason || '', 'Editable defect reason'],
-    ['Explanation / Notes', activeReport.explanation || activeReport.notes || '', 'Editable detailed explanation / notes'],
+    ...(isUnscopedMultiItemBatch
+      ? [
+          ['Batch Line Items', `${items.length} items (edit each item row in MANIFEST LINE ITEMS below)`, 'Read-only summary — edit per row below', 'text', true],
+          ['Batch Total Qty', effectiveQuantity, 'Auto-calculated sum of MANIFEST LINE ITEMS Qty on reply', 'number', true],
+          ['Batch Suppliers', effectiveTopSupplier, 'Auto-summarized from item suppliers below', 'text', true]
+        ]
+      : [
+          ['Supplier / Vendor Name', effectiveTopSupplier, 'Editable supplier / updates Supplier Directory'],
+          ['Supplier Email (To)', topSupplierEmailTo, 'Comma-separated emails for auto follow-ups'],
+          ['Supplier Email (CC)', topSupplierEmailCc, 'Comma-separated CC emails'],
+          ['Barcode', activeReport.barcode || '', 'Plain text barcode'],
+          ['Assigned SKU', activeReport.code || activeReport.sku || '', 'Editable SKU / Item Code'],
+          ['Product Description', activeReport.name || activeReport.productName || activeReport.product_name || '', 'Editable product name'],
+          ['Quantity', effectiveQuantity, isMultiItemBatch ? 'Auto-calculated sum of MANIFEST LINE ITEMS Qty on reply' : 'Numeric quantity', 'number'],
+          ['Packaging Unit', activeReport.unit_name || activeReport.unitName || 'pc', 'pc / pack / box / case'],
+          ['Unit Price (PHP)', effectiveUnitPrice, 'Net unit price', 'currency'],
+          ['Price w/ VAT (PHP)', effectivePriceVat, 'VAT-inclusive unit price', 'currency'],
+          ['Defect / Return Reason', activeReport.reason || '', 'Editable defect reason'],
+          ['Explanation / Notes', activeReport.explanation || activeReport.notes || '', 'Editable detailed explanation / notes'],
+          ['Batch / Lot #', activeReport.batch_lot_number || '', 'Editable batch / lot number'],
+          ['Expiry Date (YYYY-MM-DD)', formatDateYmd(activeReport.expiry_date) || '', 'Format: YYYY-MM-DD']
+        ]),
     ['Sales Invoice (SI) #', activeReport.si_number || '', 'Editable SI number'],
     ['Delivery Receipt (DR) #', activeReport.dr_number || activeReport.invoice_dr_number || '', 'Editable DR number'],
     ['Purchase Order (PO) #', activeReport.po_number || '', 'Editable PO number'],
-    ['Batch / Lot #', activeReport.batch_lot_number || '', 'Editable batch / lot number'],
-    ['Expiry Date (YYYY-MM-DD)', formatDateYmd(activeReport.expiry_date) || '', 'Format: YYYY-MM-DD'],
     ['Warehouse Location', activeReport.warehouse_location || '', 'Editable rack / bin location'],
     ['Account Executive (AE)', activeReport.ae_name || '', 'Optional AE Name'],
     ['AE Email', activeReport.ae_email || '', 'Optional AE Email'],
-    ['Reported By', activeReport.reporter_name || activeReport.reported_by || '', 'Reporter full name'],
-    ['Contact Number/Email', activeReport.reporter_contact || '', 'Phone number or email'],
-    ['Submission Date (YYYY-MM-DD HH:mm)', formatDateTimeYmdHm(activeReport.created_at || new Date()), 'Asia/Manila timestamp'],
-    ['GPS Location', gpsAddress || (activeReport.gps_latitude && activeReport.gps_longitude ? `${activeReport.gps_latitude}, ${activeReport.gps_longitude}` : 'No GPS'), 'Clear Street / Barangay / City / ZIP'],
-    ['GPS Maps Link', gpsMapUrl, 'Google Maps search URL'],
-    ['Google Drive Folder', activeReport.google_drive_folder_url || '', 'Attached photos & paperwork folder'],
-    ['Email Subject', subject || `${isTest ? '[TEST] ' : ''}[RMA Alert] ${rmaNumber}`, 'Email alert mirror subject'],
-    ['Alert Recipients (To)', toSummary, 'Authorized TO list'],
-    ['Alert Recipients (CC)', ccSummary, 'Authorized CC list'],
-    ['Online RMA Editor Link', editUrl || '', 'Never-expiring To/CC portal edit link'],
+    ['Reported By', activeReport.reporter_name || activeReport.reported_by || '', 'Reporter full name', 'text', true],
+    ['Contact Number/Email', activeReport.reporter_contact || '', 'Phone number or email', 'text', true],
+    ['Submission Date (YYYY-MM-DD HH:mm)', formatDateTimeYmdHm(activeReport.created_at || new Date()), 'Asia/Manila timestamp', 'text', true],
+    ['GPS Location', gpsAddress || (activeReport.gps_latitude && activeReport.gps_longitude ? `${activeReport.gps_latitude}, ${activeReport.gps_longitude}` : 'No GPS'), 'Clear Street / Barangay / City / ZIP', 'text', true],
+    ['GPS Maps Link', gpsMapUrl, 'Google Maps search URL', 'text', true],
+    ['Google Drive Folder', activeReport.google_drive_folder_url || '', 'Attached photos & paperwork folder', 'text', true],
+    ['Email Subject', subject || `${isTest ? '[TEST] ' : ''}[RMA Alert] ${rmaNumber}`, 'Email alert mirror subject', 'text', true],
+    ['Alert Recipients (To)', toSummary, 'Authorized TO list', 'text', true],
+    ['Alert Recipients (CC)', ccSummary, 'Authorized CC list', 'text', true],
+    ['Online RMA Editor Link', editUrl || '', 'Never-expiring To/CC portal edit link', 'text', true],
     ...(supplierGroup?.isBatchSlice
-      ? [['Batch Supplier Scope', `${supplierGroup.supplierName} | Line Refs: ${supplierGroup.parentLineRefs.join(', ')}`, 'Do not edit — scopes reply updates strictly to these items']]
+      ? [['Batch Supplier Scope', `${supplierGroup.supplierName} | Line Refs: ${supplierGroup.parentLineRefs.join(', ')}`, 'Do not edit — scopes reply updates strictly to these items', 'text', true]]
       : [])
   ];
 
@@ -82198,8 +82292,10 @@ export function buildRmaAlertXlsxBytes(
   rowsXml.push(`<row r="${rIdx}" ht="22" customHeight="1">${makeCellXml(`A${rIdx}`, 'Serial No.', 3)}${makeCellXml(`B${rIdx}`, 'Field', 3)}${makeCellXml(`C${rIdx}`, 'Value', 3)}${makeCellXml(`D${rIdx}`, 'Format / Notes', 3)}</row>`);
   rIdx += 1;
 
-  fieldRows.forEach(([label, val, note, kind], idx) => {
-    const valStyle = kind === 'currency' ? 6 : 5;
+  fieldRows.forEach(([label, val, note, kind, isReadOnly], idx) => {
+    const valStyle = isReadOnly
+      ? (kind === 'currency' ? 6 : 2)
+      : (kind === 'currency' ? 7 : 5);
     const valType = (kind === 'number' || kind === 'currency') ? 'number' : 'text';
     rowsXml.push(
       `<row r="${rIdx}" ht="20" customHeight="1">` +
@@ -82220,16 +82316,19 @@ export function buildRmaAlertXlsxBytes(
     const mHeaders = [
       'Serial No.',
       'Supplier Name',
-      'Barcode',
-      'Assigned SKU',
-      'Product Description',
-      'Quantity',
-      'Packaging Unit',
-      'Expiry Date (YYYY-MM-DD)',
-      'Defect Reason',
-      'Explanation',
       'Supplier Email (To)',
       'Supplier Email (CC)',
+      'Product Description',
+      'Assigned SKU',
+      'Barcode',
+      'Quantity',
+      'Packaging Unit',
+      'Unit Price (PHP)',
+      'Price w/ VAT (PHP)',
+      'Expiry Date (YYYY-MM-DD)',
+      'Defect Reason',
+      'Explanation / Notes',
+      'Batch / Lot #',
       'Parent Line Ref #'
     ];
     rowsXml.push(
@@ -82257,19 +82356,24 @@ export function buildRmaAlertXlsxBytes(
         ''
       ).trim();
       const parentLineRef = Number(it._parentLineRef || (idx + 1));
+      const itemNetPrice = Number(it.price ?? 0);
+      const itemVatPrice = Number(it.price_with_vat ?? it.priceWithVat ?? 0);
       const vals = [
         [idx + 1, 'number', 2],
         [itemSup, 'text', 5],
-        [it.barcode || '', 'text', 2],
+        [itemTo, 'text', 5],
+        [itemCc, 'text', 5],
+        [it.name || it.productName || it.product_name || '', 'text', 5],
         [it.code || it.sku || '', 'text', 5],
-        [it.name || it.productName || '', 'text', 5],
+        [it.barcode || '', 'text', 5],
         [Math.max(1, Number(it.quantity ?? it.qty) || 1), 'number', 5],
         [it.unit_name || it.unit || 'pc', 'text', 5],
+        [Number.isFinite(itemNetPrice) ? itemNetPrice : 0, 'number', 7],
+        [Number.isFinite(itemVatPrice) ? itemVatPrice : 0, 'number', 7],
         [formatDateYmd(it.expiry_date) || '', 'text', 5],
         [it.reason || activeReport.reason || '', 'text', 5],
         [it.explanation || '', 'text', 5],
-        [itemTo, 'text', 5],
-        [itemCc, 'text', 5],
+        [it.batch_lot_number || '', 'text', 5],
         [parentLineRef, 'number', 2]
       ];
       rowsXml.push(
@@ -82281,9 +82385,9 @@ export function buildRmaAlertXlsxBytes(
     });
   }
 
-  const maxCols = showManifestTable ? 13 : 4;
+  const maxCols = showManifestTable ? 16 : 4;
   const maxRow = rIdx - 1;
-  const colWidths = [11, 32, 46, 40, 36, 12, 16, 22, 24, 34, 34, 30, 16].slice(0, maxCols);
+  const colWidths = [11, 30, 32, 30, 36, 20, 22, 12, 16, 18, 18, 22, 26, 34, 20, 16].slice(0, maxCols);
   const colsXml = `<cols>${colWidths.map((w, idx) => `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
 
   const sheetXml = [

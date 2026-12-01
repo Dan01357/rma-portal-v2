@@ -1342,7 +1342,7 @@ test.describe('Suite 10: Prompt 8A Comprehensive QA (QR Toggle & Print Isolation
       const origSheet = origEntries.get('xl/worksheets/sheet1.xml').toString('utf8');
       const marker = origSheet.indexOf('MANIFEST LINE ITEMS');
       const beforeM = origSheet.slice(0, marker);
-      const afterM = origSheet.slice(marker).replace(/(<c r="F\d+"[^>]*><v>)6(<\/v><\/c>)/, '$17$2');
+      const afterM = origSheet.slice(marker).replace(/(<c r="H\d+"[^>]*><v>)6(<\/v><\/c>)/, '$17$2');
       expect(afterM).toContain('>7</v>');
       const modFiles = [];
       for (const [k, v] of origEntries.entries()) {

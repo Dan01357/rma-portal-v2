@@ -295,7 +295,7 @@ export default function SupplierFollowUpModal({
         });
         setFeedback({
           type: 'success',
-          message: `Saved ${batchSupplierGroups.length} supplier split lane(s) for ${report.rma_number}${followUpEnabled ? ' — separate per-supplier follow-ups & .xlsx attachments active.' : ' — Auto daily follow-up paused.'}`
+          message: `Saved ${batchSupplierGroups.length} supplier split lane(s) for ${report.rma_number}${followUpEnabled ? ' — separate per-supplier daily follow-ups active.' : ' — Auto daily follow-up paused.'}`
         });
         onShowToast?.(`Updated per-supplier follow-up config for ${report.rma_number}`, 'success');
         onUpdated?.(saved);
@@ -432,7 +432,7 @@ export default function SupplierFollowUpModal({
           {isMultiItemBatchMode ? (
             <div className="space-y-3">
               <div className="p-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-[11px] text-indigo-950 dark:text-indigo-200 leading-relaxed">
-                <strong>Mixed-Supplier Isolation Active:</strong> Daily follow-ups &amp; attached <code>.xlsx</code> workbooks automatically split per supplier below so no vendor ever sees sibling supplier items or pricing. Items without a supplier email yet still notify your internal team.
+                <strong>Mixed-Supplier Isolation Active:</strong> Daily follow-up emails automatically split per supplier below so no vendor ever sees sibling supplier items or pricing. Items without a supplier email yet still notify your internal team.
               </div>
 
               {/* Grouped Supplier Dispatch Preview Pills */}
@@ -627,7 +627,7 @@ export default function SupplierFollowUpModal({
                 <span>Auto Daily Follow-Up (10-Day SLA): {followUpEnabled ? 'ON' : 'OFF'}</span>
               </div>
               <p className="text-[11px] text-amber-900/80 dark:text-amber-300/80 leading-relaxed">
-                Starts a <strong>10-calendar-day pickup countdown</strong> (Asia/Manila). Sends daily pickup reminders with scoped <code>.xlsx</code> mirror &amp; proof photos, stops immediately when Picked Up / Closed, and marks overdue items <strong>Scrapped / Disposed</strong> after Day 10 (notifying internal employees only).
+                Starts a <strong>10-calendar-day pickup countdown</strong> (Asia/Manila). Sends daily pickup reminder emails, stops immediately when Picked Up / Closed, and marks overdue items <strong>Scrapped / Disposed</strong> after Day 10 (notifying internal employees only).
               </p>
             </div>
           </label>
