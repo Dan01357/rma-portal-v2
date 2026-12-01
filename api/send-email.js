@@ -1,10 +1,17 @@
-import { handleDailyMatrixEmail } from './_lib/dailyMatrixEmailHandler.js';
+import {
+  handleDailyMatrixEmail,
+  handleDailySummaryEmail,
+  handleDailyAuditMatrixEmail,
+  handleSecondPartyCounts
+} from './_lib/dailyMatrixEmailHandler.js';
 import { handleDailyFollowUp } from './_lib/dailyFollowUpHandler.js';
 import {
   handleSyncEmailReplies,
   handleIngestXlsxReply,
   handleGetReplySyncLogs
 } from './_lib/imapReplySyncHandler.js';
+import { resolveXlsxProtectionConfig, encryptXlsxBuffer } from './_lib/xlsxCrypto.js';
+import { inlineCidEmailImages } from './_lib/emailCidImages.js';
 import { supabase } from './_lib/supabase.js';
 import {
   createSmtpTransport,
@@ -47,6 +54,15 @@ export default async function handler(req, res) {
     const requestedAction = String(req.query?.action || payload?.action || '').trim().toLowerCase();
     if (requestedAction === 'daily-matrix') {
       return await handleDailyMatrixEmail(req, res, payload);
+    }
+    if (requestedAction === 'daily-summary') {
+      return await handleDailySummaryEmail(req, res, payload);
+    }
+    if (requestedAction === 'daily-audit-matrix') {
+      return await handleDailyAuditMatrixEmail(req, res, payload);
+    }
+    if (requestedAction === 'second-party-counts') {
+      return await handleSecondPartyCounts(req, res, payload);
     }
     if (requestedAction === 'daily-followup') {
       return await handleDailyFollowUp(req, res, payload);
@@ -272,6 +288,45 @@ export default async function handler(req, res) {
       }
     }
 
+    let processedAttachments = Array.isArray(attachments) ? attachments.filter(Boolean) : [];
+    const normalizedEmailType = String(emailType || '').trim().toLowerCase();
+    if (normalizedEmailType === 'new_rma' && processedAttachments.length > 0) {
+      try {
+        const protCfg = await resolveXlsxProtectionConfig(supabase);
+        if (protCfg?.enabled && protCfg?.password) {
+          processedAttachments = await Promise.all(processedAttachments.map(async (att) => {
+            if (!att || typeof att !== 'object') return att;
+            const isXlsx =
+              /\.xlsx$/i.test(String(att.filename || '')) ||
+              att.contentType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+            if (!isXlsx || !att.content) return att;
+            const rawBuf = Buffer.isBuffer(att.content)
+              ? att.content
+              : Buffer.from(String(att.content), att.encoding === 'base64' ? 'base64' : 'utf8');
+            const encBuf = await encryptXlsxBuffer(rawBuf, protCfg.password);
+            return {
+              ...att,
+              content: encBuf.toString('base64'),
+              encoding: 'base64'
+            };
+          }));
+        }
+      } catch (encErr) {
+        console.warn('[New RMA XLSX Encryption Warning]:', encErr?.message || encErr);
+      }
+    }
+
+    try {
+      const cidResult = await inlineCidEmailImages({
+        html: finalHtml,
+        attachments: processedAttachments
+      });
+      finalHtml = cidResult.html;
+      processedAttachments = cidResult.attachments;
+    } catch (cidErr) {
+      console.warn('[CID Image Inlining Warning]:', cidErr?.message || cidErr);
+    }
+
     const mailOptions = {
       from: formattedFrom,
       replyTo: payload?.replyTo || from || smtpUser,
@@ -280,7 +335,7 @@ export default async function handler(req, res) {
       subject: finalSubject,
       text: finalText,
       html: finalHtml,
-      attachments: Array.isArray(attachments) ? attachments : []
+      attachments: processedAttachments
     };
 
     let info;

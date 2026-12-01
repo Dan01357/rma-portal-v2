@@ -1606,6 +1606,14 @@ export default function SupplierClaimsTab({
                                 {wf.step2.text}
                               </div>
                             )}
+                            {wf.sentCount > 0 && (
+                              <div
+                                className="text-[9.5px] font-mono font-bold text-indigo-700 dark:text-indigo-300"
+                                title={wf.lastSentPhtDate ? `Last follow-up email sent on ${wf.lastSentPhtDate} (PHT)` : 'Follow-up emails sent'}
+                              >
+                                📧 Sent: {wf.sentCount}{wf.lastSentPhtDate ? ` (${wf.lastSentPhtDate})` : ''}
+                              </div>
+                            )}
                             {outcome.choiceKey === 'scrap' && (
                               <div className="text-[9.5px] font-bold text-slate-600 dark:text-slate-300">
                                 {getItemNeedsReorder(r) ? '🛒 Re-Order: YES' : '❌ No Re-Order'}

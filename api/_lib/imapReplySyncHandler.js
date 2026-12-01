@@ -2,6 +2,7 @@ import tls from 'node:tls';
 import zlib from 'node:zlib';
 import { supabase } from './supabase.js';
 import { authorizeCronOrAdmin } from './cronAuth.js';
+import { resolveXlsxProtectionConfig, decryptXlsxBufferIfNeeded } from './xlsxCrypto.js';
 import { DEFAULT_EMAIL_RECIPIENTS, DEFAULT_SANDBOX_EMAIL } from './smtpMailer.js';
 import {
   sumManifestQuantity,
@@ -332,7 +333,7 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
   const hasRmaNumberLabel =
     Object.prototype.hasOwnProperty.call(fieldMap, 'rma number') ||
     Object.prototype.hasOwnProperty.call(fieldMap, 'rma_number');
-  const hasValidRmaFormat = /^RMA-(?:TEST-)?\d{4}-/i.test(rmaNumber);
+  const hasValidRmaFormat = /^(?:RMA|RMASTATUS)-(?:TEST-)?\d{4}-/i.test(rmaNumber);
   const hasKnownRmaMetaLabel = [
     'test mode',
     'logistics stream',
@@ -350,7 +351,7 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
   const testModeVal = String(getField('Test Mode', 'is_test') || '').trim().toLowerCase();
   const emailSubjectVal = String(subjectHint || getField('Email Subject', 'Subject') || '').trim();
   const hasTestSubjectTag = /\[TEST\]/i.test(emailSubjectVal);
-  const isTestHint = /^rma-test-/i.test(rmaNumber) || testModeVal.startsWith('yes') || testModeVal === 'true' || hasTestSubjectTag;
+  const isTestHint = /^(?:rma|rmastatus)-test-/i.test(rmaNumber) || testModeVal.startsWith('yes') || testModeVal === 'true' || hasTestSubjectTag;
 
   const patch = {
     store_branch: getField('Store / Branch'),
@@ -618,9 +619,16 @@ export async function applyRmaXlsxUpdates({
   senderEmail = '',
   subjectHint = '',
   sourceLabel = 'manual_upload',
-  bypassSenderCheck = false
+  bypassSenderCheck = false,
+  xlsxPasswords = null
 }) {
-  const parsed = extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint });
+  let effectivePasswords = Array.isArray(xlsxPasswords) ? xlsxPasswords : (xlsxPasswords ? [xlsxPasswords] : []);
+  if (effectivePasswords.length === 0) {
+    const protCfg = await resolveXlsxProtectionConfig(supabase);
+    if (protCfg?.rawPassword) effectivePasswords = [protCfg.rawPassword];
+  }
+  const { buffer: decryptedBuffer } = await decryptXlsxBufferIfNeeded(buffer, effectivePasswords);
+  const parsed = extractRmaUpdatesFromXlsxBuffer(decryptedBuffer, { subjectHint });
   if (!parsed.isRmaWorksheet) {
     if (bypassSenderCheck) {
       throw new Error('Uploaded .xlsx is not a recognized RMA Alert worksheet (missing RMA Number field).');
@@ -1591,7 +1599,8 @@ function extractXlsxAttachmentsFromMime(rawMessage) {
         decodedBuf = Buffer.from(bodyText, 'latin1');
       }
       const hasZipMagic = Boolean(decodedBuf && decodedBuf.length >= 4 && decodedBuf[0] === 0x50 && decodedBuf[1] === 0x4b);
-      if (decodedBuf && decodedBuf.length > 0 && (hasXlsxExt || hasXlsxMime || (isOctetStream && hasZipMagic))) {
+      const hasOle2Magic = Boolean(decodedBuf && decodedBuf.length >= 4 && decodedBuf[0] === 0xd0 && decodedBuf[1] === 0xcf && decodedBuf[2] === 0x11 && decodedBuf[3] === 0xe0);
+      if (decodedBuf && decodedBuf.length > 0 && (hasXlsxExt || hasXlsxMime || (isOctetStream && (hasZipMagic || hasOle2Magic)))) {
         results.push({ filename: filename || 'reply.xlsx', buffer: decodedBuf });
       }
     }
@@ -1867,7 +1876,7 @@ export async function fetchRecentImapXlsxReplies({ host, port, user, pass, proce
         }
         if (!maybeHasXlsx) {
           if (msgIdHeader) scannedNonXlsxKeys.push(msgIdHeader);
-          if (/\bRMA-(?:TEST-)?\d{4}-|\[RMA\s*Alert\]/i.test(hdrSubject)) {
+          if (/\b(?:RMA|RMASTATUS)-(?:TEST-)?\d{4}-|\[RMA\s*Alert\]/i.test(hdrSubject)) {
             diagnosticNoXlsx.push({
               from: hdrFrom,
               subject: hdrSubject,
@@ -1902,7 +1911,7 @@ export async function fetchRecentImapXlsxReplies({ host, port, user, pass, proce
           });
         } else {
           if (messageId) scannedNonXlsxKeys.push(messageId);
-          if (/\bRMA-(?:TEST-)?\d{4}-|\[RMA\s*Alert\]/i.test(subject)) {
+          if (/\b(?:RMA|RMASTATUS)-(?:TEST-)?\d{4}-|\[RMA\s*Alert\]/i.test(subject)) {
             diagnosticNoXlsx.push({
               from,
               subject,
@@ -2210,7 +2219,7 @@ export async function syncEmailRepliesInternal({
         });
         if (Array.isArray(diagnosticNoXlsx)) {
           for (const d of diagnosticNoXlsx) {
-            const rmaMatch = String(d.subject || '').match(/\b(RMA-(?:TEST-)?\d{4}-[A-Z0-9-]+)\b/i)?.[1]?.toUpperCase() || null;
+            const rmaMatch = String(d.subject || '').match(/\b((?:RMA|RMASTATUS)-(?:TEST-)?\d{4}-[A-Z0-9-]+)\b/i)?.[1]?.toUpperCase() || null;
             results.push({
               skipped: true,
               reason: d.reason || 'NO_XLSX_ATTACHMENT_FOUND',

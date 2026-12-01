@@ -11,18 +11,27 @@ import {
   normalizeSandboxEmail
 } from './smtpMailer.js';
 import {
+  DEFAULT_MATRIX_START_DATE,
   buildRmaMatrixXlsxBytes,
   toManilaDateKey,
-  formatManilaHhmm,
   formatManilaTimestampDisplay
 } from '../../src/utils/exportMatrixXlsx.js';
-import { isTestRecord, formatSaveFileTimestamp } from '../../src/utils/rmaHelpers.js';
+import { buildRmaDailySummaryXlsxBytes } from '../../src/utils/exportSummaryXlsx.js';
+import { buildRmaAuditMatrixXlsxBytes } from '../../src/utils/exportAuditMatrixXlsx.js';
+import { isTestRecord, formatSaveFileTimestamp, getReportManifestItems } from '../../src/utils/rmaHelpers.js';
 import {
   normalizeTimeHhmm,
   formatTime12hFromHhmm,
   hasReachedManilaSchedule,
-  getManilaTimeHhmm
+  getManilaTimeHhmm,
+  normalizeSupplierGroupKey,
+  isPlaceholderSupplier
 } from '../../src/utils/followUpWorkflow.js';
+import {
+  SUPPLIER_DIRECTORY_SETTINGS_KEY,
+  TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
+  parseSupplierDirectoryValue
+} from '../../src/utils/supplierDirectoryHelpers.js';
 
 const EMAIL_RECIPIENTS_KEY = 'email_recipients';
 const EMAIL_RECIPIENTS_BY_TYPE_KEY = 'email_recipients_by_type';
@@ -30,7 +39,10 @@ const TEST_EMAIL_RECIPIENTS_KEY = 'test_email_recipients';
 const TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY = 'test_email_recipients_by_type';
 const DAILY_MATRIX_CONFIG_KEY = 'daily_matrix_config';
 const LAST_SENT_PHT_KEY = 'daily_matrix_last_sent_pht_date';
+const LAST_SUMMARY_SENT_PHT_KEY = 'daily_summary_last_sent_pht_date';
+const LAST_AUDIT_SENT_PHT_KEY = 'daily_audit_matrix_last_sent_pht_date';
 const TEST_SANDBOX_EMAIL_KEY = 'test_sandbox_email';
+export const SECOND_PARTY_COUNTS_KEY = 'second_party_audit_counts';
 
 function splitEmailList(raw) {
   if (!raw) return [];
@@ -57,8 +69,25 @@ function subtractCalendarDaysYmd(ymd, days) {
   return utc.toISOString().slice(0, 10);
 }
 
-function buildDailyMatrixEmailHtml({
-  dataset,
+function parseJsonSetting(raw, fallback) {
+  if (!raw) return fallback;
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed ?? fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  return raw;
+}
+
+function buildReportEmailHtml({
+  badgeLabel,
+  headlineTitle,
+  subtitleText,
+  kpis = [],
+  breakdownHtml = '',
   startDate,
   endDate,
   generatedManila,
@@ -68,16 +97,14 @@ function buildDailyMatrixEmailHtml({
   isTestMode,
   triggeredBy,
   sandboxEmail = DEFAULT_SANDBOX_EMAIL,
-  targetTimePht = '13:00'
+  footerLabel = 'Pingcon Marketing Operations • Automated RMA Report Scheduler'
 }) {
-  const {
-    lineCount,
-    monitoredSkuCount,
-    grandTotalPcs,
-    totalBadStockPcs,
-    totalGoodStockPcs,
-    grandTotalValue
-  } = dataset;
+  const kpiCells = kpis.slice(0, 3).map((k) => `
+    <td class="kpi-box" width="33%">
+      <div class="kpi-label">${escapeEmailHtml(k.label)}</div>
+      <div class="kpi-val">${escapeEmailHtml(k.value)}</div>
+    </td>
+  `).join('');
 
   return `
     <!DOCTYPE html>
@@ -102,10 +129,10 @@ function buildDailyMatrixEmailHtml({
     <body>
       <div class="container">
         <div class="header">
-          <span class="badge">${isTestMode ? '[TEST] DAILY MATRIX SANDBOX' : `DAILY ${escapeEmailHtml(formatTime12hFromHhmm(targetTimePht))} PHT REPORT`}</span>
-          <h1 class="title">${isTestMode ? '[TEST] ' : ''}Daily Overall RMA Matrix Report</h1>
+          <span class="badge">${escapeEmailHtml(badgeLabel)}</span>
+          <h1 class="title">${isTestMode ? '[TEST] ' : ''}${escapeEmailHtml(headlineTitle)}</h1>
           <div style="font-size: 12px; opacity: 0.9; margin-top: 4px;">
-            Customer Hub + Supplier RTV Combined Rolling Summary
+            ${escapeEmailHtml(subtitleText)}
           </div>
         </div>
         <div class="content">
@@ -119,27 +146,8 @@ function buildDailyMatrixEmailHtml({
           </div>
 
           <table class="kpi-grid">
-            <tr>
-              <td class="kpi-box" width="33%">
-                <div class="kpi-label">Line Items / SKUs</div>
-                <div class="kpi-val">${lineCount.toLocaleString()} / ${monitoredSkuCount.toLocaleString()}</div>
-              </td>
-              <td class="kpi-box" width="33%">
-                <div class="kpi-label">Total Returned Pcs</div>
-                <div class="kpi-val">${grandTotalPcs.toLocaleString()}</div>
-              </td>
-              <td class="kpi-box" width="34%">
-                <div class="kpi-label">Total Value (PHP)</div>
-                <div class="kpi-val">PHP ${grandTotalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-              </td>
-            </tr>
-            <tr>
-              <td class="kpi-box" colspan="3" style="text-align: left; font-size: 12px; color: #334155;">
-                <strong>Stock Condition Breakdown:</strong>
-                Bad Stock Returned = <strong>${totalBadStockPcs.toLocaleString()} pcs</strong> •
-                Good Stock Returned = <strong>${totalGoodStockPcs.toLocaleString()} pcs</strong>
-              </td>
-            </tr>
+            <tr>${kpiCells}</tr>
+            ${breakdownHtml ? `<tr><td class="kpi-box" colspan="3" style="text-align: left; font-size: 12px; color: #334155;">${breakdownHtml}</td></tr>` : ''}
           </table>
 
           <div class="meta-card">
@@ -150,40 +158,184 @@ function buildDailyMatrixEmailHtml({
             <div><strong>Triggered By:</strong> ${escapeEmailHtml(triggeredBy)}</div>
           </div>
         </div>
-        <div class="footer">
-          Pingcon Marketing Operations • Automated Daily Overall RMA Matrix (.xlsx) Scheduler
-        </div>
+        <div class="footer">${escapeEmailHtml(footerLabel)}</div>
       </div>
     </body>
     </html>
   `;
 }
 
-export async function handleDailyMatrixEmail(req, res, payload = {}) {
-  setCorsHeaders(res, req);
+function buildDailyMatrixEmailHtml(opts) {
+  const { dataset, targetTimePht = '13:00', isTestMode } = opts;
+  return buildReportEmailHtml({
+    ...opts,
+    badgeLabel: isTestMode ? '[TEST] DAILY MATRIX SANDBOX' : `DAILY ${formatTime12hFromHhmm(targetTimePht)} PHT REPORT`,
+    headlineTitle: 'Daily Overall RMA Matrix Report',
+    subtitleText: 'Customer Hub + Supplier RTV Combined Matrix (RMA-MATRIX)',
+    kpis: [
+      { label: 'Line Items / SKUs', value: `${dataset.lineCount.toLocaleString()} / ${dataset.monitoredSkuCount.toLocaleString()}` },
+      { label: 'Total Returned Pcs', value: dataset.grandTotalPcs.toLocaleString() },
+      { label: 'Total Value (PHP)', value: `PHP ${dataset.grandTotalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` }
+    ],
+    breakdownHtml: `
+      <strong>Stock Condition &amp; Follow-Up Breakdown:</strong>
+      Bad Stock = <strong>${dataset.totalBadStockPcs.toLocaleString()} pcs</strong> •
+      Good Stock = <strong>${dataset.totalGoodStockPcs.toLocaleString()} pcs</strong> •
+      Not Returned = <strong>${Number(dataset.grandNotReturnedPcs || 0).toLocaleString()} pcs</strong>
+    `,
+    footerLabel: 'Pingcon Marketing Operations • Automated Daily RMA-MATRIX (.xlsx) Scheduler'
+  });
+}
 
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
+function resolveRecipientsForReport({
+  requestedTestMode,
+  caller,
+  body,
+  savedRecipients,
+  profilesByType,
+  testSavedRecipients,
+  testProfilesByType,
+  matrixConfig,
+  sandboxEmail
+}) {
+  if (requestedTestMode) {
+    const testAutoProfile = testProfilesByType?.daily_matrix_auto;
+    const testManualProfile = testProfilesByType?.manual_matrix;
+    const activeTestProfile = caller.callerType === 'cron'
+      ? (testAutoProfile || testManualProfile)
+      : (testManualProfile || testAutoProfile);
+
+    const hasExplicitTestOverride = Boolean(body.isTestModeExplicitRecipients) && caller.callerType !== 'cron';
+    const reqTestToOverride = hasExplicitTestOverride ? splitEmailList(body.toList ?? body.to) : [];
+    const testProfileToList = splitEmailList(activeTestProfile?.toList ?? activeTestProfile?.toEmail);
+    const testGlobalToList = splitEmailList(testSavedRecipients?.toList ?? testSavedRecipients?.toEmail);
+
+    const resolvedTestToList = reqTestToOverride.length > 0
+      ? reqTestToOverride
+      : testProfileToList.length > 0
+        ? testProfileToList
+        : testGlobalToList.length > 0
+          ? testGlobalToList
+          : [sandboxEmail];
+
+    const hasExplicitTestCc = hasExplicitTestOverride && (body.cc !== undefined || body.ccList !== undefined);
+    const rawTestCcSource = hasExplicitTestCc
+      ? (body.ccList ?? body.cc)
+      : (activeTestProfile && Array.isArray(activeTestProfile.ccList))
+        ? activeTestProfile.ccList
+        : Array.isArray(testSavedRecipients?.baseCcList)
+          ? testSavedRecipients.baseCcList
+          : Array.isArray(testSavedRecipients?.ccList)
+            ? testSavedRecipients.ccList
+            : [];
+
+    const testToSet = new Set(resolvedTestToList);
+    const finalCc = splitEmailList(rawTestCcSource).filter((e) => !testToSet.has(e));
+    return {
+      finalToList: resolvedTestToList,
+      finalTo: resolvedTestToList.join(', '),
+      finalCc
+    };
   }
 
-  if (req.method !== 'GET' && req.method !== 'POST') {
-    return sendJson(res, 405, {
-      success: false,
-      error: 'METHOD_NOT_ALLOWED',
-      message: 'Use GET (Vercel Cron) or POST (Manual Admin Dispatch).'
-    }, req);
-  }
+  const autoProfile = profilesByType?.daily_matrix_auto;
+  const manualProfile = profilesByType?.manual_matrix;
+  const activeProfile = caller.callerType === 'cron'
+    ? (autoProfile || manualProfile)
+    : (manualProfile || autoProfile);
 
-  const caller = await authorizeCronOrAdmin(req);
-  if (!caller.authorized) {
-    return sendJson(res, caller.status, {
-      success: false,
-      error: caller.error,
-      message: caller.message
-    }, req);
-  }
+  const reqToOverride = caller.callerType !== 'cron' ? splitEmailList(body.toList ?? body.to) : [];
+  const profileToList = splitEmailList(activeProfile?.toList ?? activeProfile?.toEmail);
+  const matrixCfgToList = splitEmailList(matrixConfig?.toList ?? matrixConfig?.toEmail);
+  const globalToList = splitEmailList(savedRecipients?.toList ?? savedRecipients?.toEmail);
 
-  const body = (payload && typeof payload === 'object') ? payload : {};
+  const configuredToList = reqToOverride.length > 0
+    ? reqToOverride
+    : profileToList.length > 0
+      ? profileToList
+      : matrixCfgToList.length > 0
+        ? matrixCfgToList
+        : globalToList.length > 0
+          ? globalToList
+          : [DEFAULT_EMAIL_RECIPIENTS.toEmail];
+
+  const hasExplicitCcOverride = caller.callerType !== 'cron' && (body.cc !== undefined || body.ccList !== undefined);
+  const rawCcSource = hasExplicitCcOverride
+    ? (body.ccList ?? body.cc)
+    : (activeProfile && Array.isArray(activeProfile.ccList))
+      ? activeProfile.ccList
+      : Array.isArray(matrixConfig?.ccList)
+        ? matrixConfig.ccList
+        : Array.isArray(savedRecipients?.baseCcList)
+          ? savedRecipients.baseCcList
+          : DEFAULT_EMAIL_RECIPIENTS.baseCcList;
+
+  const configuredToSet = new Set(configuredToList);
+  return {
+    finalToList: configuredToList,
+    finalTo: configuredToList.join(', '),
+    finalCc: splitEmailList(rawCcSource).filter((e) => !configuredToSet.has(e))
+  };
+}
+
+function collectSupplierStatusGroups(scopedReports = [], supplierDirEntries = []) {
+  const dirByKey = new Map();
+  (supplierDirEntries || []).forEach((ent) => {
+    const k = normalizeSupplierGroupKey(ent?.supplier_name || ent?.supplierName || '');
+    if (k && k !== 'UNASSIGNED') dirByKey.set(k, ent);
+  });
+
+  const groups = new Map();
+  (scopedReports || []).forEach((r) => {
+    if (r?.rma_type !== 'supplier_outbound') return;
+    const items = getReportManifestItems(r, scopedReports);
+    const metaSup = r?.ai_document_metadata?.supplier_pickup || {};
+    const fuSup = r?.ai_document_metadata?.follow_up || {};
+
+    const candidates = items.length > 0
+      ? items.map((it) => ({
+          supplierName: it?.supplier_name || it?.supplierName || r?.supplier_name || '',
+          to: it?.supplier_email_to || fuSup?.supplier_email_to || metaSup?.supplier_email_to || r?.supplier_email_to || '',
+          cc: it?.supplier_email_cc || fuSup?.supplier_email_cc || metaSup?.supplier_email_cc || r?.supplier_email_cc || ''
+        }))
+      : [{
+          supplierName: metaSup?.supplier_name || r?.supplier_name || '',
+          to: fuSup?.supplier_email_to || metaSup?.supplier_email_to || r?.supplier_email_to || '',
+          cc: fuSup?.supplier_email_cc || metaSup?.supplier_email_cc || r?.supplier_email_cc || ''
+        }];
+
+    candidates.forEach((cand) => {
+      if (!cand.supplierName || isPlaceholderSupplier(cand.supplierName)) return;
+      const key = normalizeSupplierGroupKey(cand.supplierName);
+      if (!key || key === 'UNASSIGNED') return;
+      const existing = groups.get(key) || {
+        supplierKey: key,
+        supplierName: cand.supplierName,
+        toSet: new Set(),
+        ccSet: new Set()
+      };
+      splitEmailList(cand.to).forEach((e) => existing.toSet.add(e));
+      splitEmailList(cand.cc).forEach((e) => existing.ccSet.add(e));
+      const dirEnt = dirByKey.get(key);
+      if (dirEnt) {
+        splitEmailList(dirEnt.email_to).forEach((e) => existing.toSet.add(e));
+        splitEmailList(dirEnt.email_cc).forEach((e) => existing.ccSet.add(e));
+      }
+      groups.set(key, existing);
+    });
+  });
+
+  return Array.from(groups.values())
+    .map((g) => ({
+      supplierKey: g.supplierKey,
+      supplierName: g.supplierName,
+      toList: Array.from(g.toSet),
+      ccList: Array.from(g.ccSet).filter((e) => !g.toSet.has(e))
+    }))
+    .filter((g) => g.toList.length > 0);
+}
+
+async function loadReportRuntimeContext(req, body, lastSentKey) {
   const force = req.query?.force === 'true' || req.query?.force === '1' || body.force === true;
   const dryRun = req.query?.dryRun === 'true' || req.query?.dryRun === '1' || body.dryRun === true;
   const respectSchedule = req.query?.respectSchedule === 'true' || req.query?.respectSchedule === '1' || body.respectSchedule === true;
@@ -192,98 +344,167 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
     req.query?.includeAttachmentBase64 === '1' ||
     body.includeAttachmentBase64 === true;
 
-  // Cron schedule strictly runs in Live Mode; manual admin run can explicitly request Test Sandbox
+  const caller = await authorizeCronOrAdmin(req);
+  if (!caller.authorized) {
+    return { authError: caller };
+  }
+
   const requestedTestMode =
     caller.callerType !== 'cron' &&
     Boolean(body.isTestMode === true || req.query?.isTestMode === 'true' || req.query?.mode === 'test');
 
   const todayManila = toManilaDateKey(new Date());
-  const requestedStartDate = sanitizeYmd(body.startDate || req.query?.startDate);
-  const requestedEndDate = sanitizeYmd(body.endDate || req.query?.endDate);
-  const requestedStreamRaw = String(body.stream || req.query?.stream || '').trim();
+  const { data: settingsRows, error: settingsErr } = await supabase
+    .from('rma_settings')
+    .select('key, value')
+    .in('key', [
+      EMAIL_RECIPIENTS_KEY,
+      EMAIL_RECIPIENTS_BY_TYPE_KEY,
+      TEST_EMAIL_RECIPIENTS_KEY,
+      TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY,
+      DAILY_MATRIX_CONFIG_KEY,
+      lastSentKey,
+      TEST_SANDBOX_EMAIL_KEY,
+      SECOND_PARTY_COUNTS_KEY,
+      SUPPLIER_DIRECTORY_SETTINGS_KEY,
+      TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY
+    ]);
 
-  try {
-    // 1. Read global recipients, per-type email profiles, matrix schedule config, and last daily cron marker from rma_settings
-    const { data: settingsRows, error: settingsErr } = await supabase
-      .from('rma_settings')
-      .select('key, value')
-      .in('key', [
-        EMAIL_RECIPIENTS_KEY,
-        EMAIL_RECIPIENTS_BY_TYPE_KEY,
-        TEST_EMAIL_RECIPIENTS_KEY,
-        TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY,
-        DAILY_MATRIX_CONFIG_KEY,
-        LAST_SENT_PHT_KEY,
-        TEST_SANDBOX_EMAIL_KEY
-      ]);
+  if (settingsErr) {
+    return { settingsErr };
+  }
 
-    if (settingsErr) {
-      return sendJson(res, 500, {
-        success: false,
-        error: 'SETTINGS_QUERY_FAILED',
-        message: settingsErr.message
-      }, req);
+  const settingsMap = new Map((settingsRows || []).map((row) => [row.key, row.value]));
+  const savedRecipients = parseJsonSetting(settingsMap.get(EMAIL_RECIPIENTS_KEY), null);
+  const profilesByType = parseJsonSetting(settingsMap.get(EMAIL_RECIPIENTS_BY_TYPE_KEY), {});
+  const testSavedRecipients = parseJsonSetting(settingsMap.get(TEST_EMAIL_RECIPIENTS_KEY), null);
+  const testProfilesByType = parseJsonSetting(settingsMap.get(TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY), {});
+  const matrixConfig = parseJsonSetting(settingsMap.get(DAILY_MATRIX_CONFIG_KEY), {});
+  const sandboxEmail = normalizeSandboxEmail(
+    body.sandboxEmail || settingsMap.get(TEST_SANDBOX_EMAIL_KEY) || DEFAULT_SANDBOX_EMAIL
+  );
+  const autoEnabled = matrixConfig.autoEnabled !== false;
+  const targetTimePht = normalizeTimeHhmm(matrixConfig.autoSendTimePht, '13:00');
+  const lastSentPhtDate = String(settingsMap.get(lastSentKey) || '').trim();
+  const secondPartyCounts = parseJsonSetting(settingsMap.get(SECOND_PARTY_COUNTS_KEY), []);
+  const supplierDirEntries = parseSupplierDirectoryValue(
+    settingsMap.get(requestedTestMode ? TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY : SUPPLIER_DIRECTORY_SETTINGS_KEY)
+  );
+
+  if (respectSchedule && !force && !dryRun && !requestedTestMode) {
+    const currentPhtTime = getManilaTimeHhmm(new Date());
+    if (!autoEnabled) {
+      return { skipResponse: { success: true, skipped: true, reason: 'AUTO_DISABLED', phtDate: todayManila, phtTime: currentPhtTime, targetTimePht } };
     }
-
-    const settingsMap = new Map((settingsRows || []).map((row) => [row.key, row.value]));
-    const savedRecipients = settingsMap.get(EMAIL_RECIPIENTS_KEY);
-    const profilesByType = (settingsMap.get(EMAIL_RECIPIENTS_BY_TYPE_KEY) && typeof settingsMap.get(EMAIL_RECIPIENTS_BY_TYPE_KEY) === 'object')
-      ? settingsMap.get(EMAIL_RECIPIENTS_BY_TYPE_KEY)
-      : {};
-    const testSavedRecipients = settingsMap.get(TEST_EMAIL_RECIPIENTS_KEY);
-    const testProfilesByType = (settingsMap.get(TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY) && typeof settingsMap.get(TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY) === 'object')
-      ? settingsMap.get(TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY)
-      : {};
-    const matrixConfig = (settingsMap.get(DAILY_MATRIX_CONFIG_KEY) && typeof settingsMap.get(DAILY_MATRIX_CONFIG_KEY) === 'object')
-      ? settingsMap.get(DAILY_MATRIX_CONFIG_KEY)
-      : {};
-    const sandboxEmail = normalizeSandboxEmail(
-      body.sandboxEmail || settingsMap.get(TEST_SANDBOX_EMAIL_KEY) || DEFAULT_SANDBOX_EMAIL
-    );
-    const autoEnabled = matrixConfig.autoEnabled !== false;
-    const targetTimePht = normalizeTimeHhmm(matrixConfig.autoSendTimePht, '13:00');
-    const lastSentPhtDate = String(settingsMap.get(LAST_SENT_PHT_KEY) || '').trim();
-
-    if (respectSchedule && !force && !dryRun && !requestedTestMode) {
-      const currentPhtTime = getManilaTimeHhmm(new Date());
-      if (!autoEnabled) {
-        return sendJson(res, 200, {
-          success: true,
-          skipped: true,
-          reason: 'AUTO_DISABLED',
-          phtDate: todayManila,
-          phtTime: currentPhtTime,
-          targetTimePht
-        }, req);
-      }
-      if (!hasReachedManilaSchedule(targetTimePht, new Date())) {
-        return sendJson(res, 200, {
-          success: true,
-          skipped: true,
-          reason: 'BEFORE_SCHEDULED_TIME',
-          phtDate: todayManila,
-          phtTime: currentPhtTime,
-          targetTimePht
-        }, req);
-      }
+    if (!hasReachedManilaSchedule(targetTimePht, new Date())) {
+      return { skipResponse: { success: true, skipped: true, reason: 'BEFORE_SCHEDULED_TIME', phtDate: todayManila, phtTime: currentPhtTime, targetTimePht } };
     }
+  }
 
-    if (!force && !dryRun && !requestedTestMode && lastSentPhtDate === todayManila) {
-      return sendJson(res, 200, {
+  if (!force && !dryRun && !requestedTestMode && lastSentPhtDate === todayManila) {
+    return {
+      skipResponse: {
         success: true,
         skipped: true,
         reason: 'ALREADY_SENT_TODAY',
         phtDate: todayManila,
-        message: `Daily Overall RMA Matrix already dispatched for Manila date ${todayManila}.`
-      }, req);
-    }
+        message: `Report already dispatched for Manila date ${todayManila}.`
+      }
+    };
+  }
+
+  const [reportsRes, productsRes, memosRes] = await Promise.all([
+    supabase.from('rma_reports').select('*').order('created_at', { ascending: false }),
+    supabase.from('products').select('*'),
+    supabase.from('credit_memos').select('*')
+  ]);
+
+  if (reportsRes.error) {
+    return { reportsErr: reportsRes.error };
+  }
+
+  const allReports = Array.isArray(reportsRes.data) ? reportsRes.data : [];
+  const allProducts = Array.isArray(productsRes.data) ? productsRes.data : [];
+  const allMemos = Array.isArray(memosRes.data) ? memosRes.data : [];
+
+  const scopedReports = allReports.filter((r) => Boolean(isTestRecord(r)) === requestedTestMode);
+  const scopedMemos = allMemos.filter((m) => Boolean(isTestRecord(m)) === requestedTestMode);
+
+  const recipients = resolveRecipientsForReport({
+    requestedTestMode,
+    caller,
+    body,
+    savedRecipients,
+    profilesByType,
+    testSavedRecipients,
+    testProfilesByType,
+    matrixConfig,
+    sandboxEmail
+  });
+
+  const validStreams = ['overall', 'customer_inbound', 'supplier_outbound'];
+  const requestedStreamRaw = String(body.stream || req.query?.stream || '').trim();
+  const resolvedStream = validStreams.includes(requestedStreamRaw)
+    ? requestedStreamRaw
+    : (validStreams.includes(matrixConfig.stream) ? matrixConfig.stream : 'overall');
+
+  const sendSupplierStatusReports =
+    body.sendSupplierStatusReports === true ||
+    req.query?.sendSupplierStatusReports === 'true' ||
+    (matrixConfig.supplierStatusReportsEnabled === true && body.sendSupplierStatusReports !== false);
+
+  return {
+    caller,
+    force,
+    dryRun,
+    respectSchedule,
+    includeAttachmentBase64,
+    requestedTestMode,
+    todayManila,
+    matrixConfig,
+    sandboxEmail,
+    autoEnabled,
+    targetTimePht,
+    secondPartyCounts: Array.isArray(secondPartyCounts) ? secondPartyCounts : [],
+    supplierDirEntries,
+    allProducts,
+    scopedReports,
+    scopedMemos,
+    resolvedStream,
+    sendSupplierStatusReports,
+    ...recipients
+  };
+}
+
+export async function handleDailyMatrixEmail(req, res, payload = {}) {
+  setCorsHeaders(res, req);
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    return sendJson(res, 405, { success: false, error: 'METHOD_NOT_ALLOWED', message: 'Use GET (Vercel Cron) or POST (Manual Admin Dispatch).' }, req);
+  }
+
+  const body = (payload && typeof payload === 'object') ? payload : {};
+  const requestedStartDate = sanitizeYmd(body.startDate || req.query?.startDate);
+  const requestedEndDate = sanitizeYmd(body.endDate || req.query?.endDate);
+
+  try {
+    const ctx = await loadReportRuntimeContext(req, body, LAST_SENT_PHT_KEY);
+    if (ctx.authError) return sendJson(res, ctx.authError.status, { success: false, error: ctx.authError.error, message: ctx.authError.message }, req);
+    if (ctx.settingsErr) return sendJson(res, 500, { success: false, error: 'SETTINGS_QUERY_FAILED', message: ctx.settingsErr.message }, req);
+    if (ctx.reportsErr) return sendJson(res, 500, { success: false, error: 'REPORTS_QUERY_FAILED', message: ctx.reportsErr.message }, req);
+    if (ctx.skipResponse) return sendJson(res, 200, ctx.skipResponse, req);
+
+    const {
+      caller, dryRun, includeAttachmentBase64, requestedTestMode, todayManila,
+      matrixConfig, sandboxEmail, autoEnabled, targetTimePht, allProducts,
+      scopedReports, scopedMemos, resolvedStream, finalTo, finalToList, finalCc,
+      supplierDirEntries, sendSupplierStatusReports
+    } = ctx;
 
     const explicitZeroFlag = body.includeZeroCatalogSkus !== undefined
       ? body.includeZeroCatalogSkus
       : (req.query?.includeZeroCatalogSkus !== undefined ? req.query.includeZeroCatalogSkus === 'true' : undefined);
-    const resolvedIncludeZero = explicitZeroFlag !== undefined
-      ? Boolean(explicitZeroFlag)
-      : Boolean(matrixConfig.includeZeroCatalogSkus);
+    const resolvedIncludeZero = explicitZeroFlag !== undefined ? Boolean(explicitZeroFlag) : Boolean(matrixConfig.includeZeroCatalogSkus);
 
     const hasExplicitDateOverride = Boolean(requestedStartDate && requestedEndDate);
     const explicitAllFlag = body.includeAllRecords !== undefined
@@ -295,34 +516,6 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
         : (Number(matrixConfig.defaultPolicyVersion || 0) >= 2 ? matrixConfig.includeAllRecords !== false : true)
     );
 
-    const validStreams = ['overall', 'customer_inbound', 'supplier_outbound'];
-    const resolvedStream = validStreams.includes(requestedStreamRaw)
-      ? requestedStreamRaw
-      : (validStreams.includes(matrixConfig.stream) ? matrixConfig.stream : 'overall');
-
-    // 2. Query Live or Test records in parallel (strictly isolated via isTestRecord)
-    const [reportsRes, productsRes, memosRes] = await Promise.all([
-      supabase.from('rma_reports').select('*').order('created_at', { ascending: false }),
-      supabase.from('products').select('*'),
-      supabase.from('credit_memos').select('*')
-    ]);
-
-    if (reportsRes.error) {
-      return sendJson(res, 500, {
-        success: false,
-        error: 'REPORTS_QUERY_FAILED',
-        message: reportsRes.error.message
-      }, req);
-    }
-
-    const allReports = Array.isArray(reportsRes.data) ? reportsRes.data : [];
-    const allProducts = Array.isArray(productsRes.data) ? productsRes.data : [];
-    const allMemos = Array.isArray(memosRes.data) ? memosRes.data : [];
-
-    const scopedReports = allReports.filter((r) => Boolean(isTestRecord(r)) === requestedTestMode);
-    const scopedMemos = allMemos.filter((m) => Boolean(isTestRecord(m)) === requestedTestMode);
-
-    // Resolve date window: explicit request override -> All Records (Start to Finish) -> saved matrixConfig (custom or rollingDays)
     let endDate = requestedEndDate;
     let startDate = requestedStartDate;
     if (useAllRecords) {
@@ -330,7 +523,8 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
         .map((r) => toManilaDateKey(r?.created_at || r?.updated_at))
         .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
         .sort();
-      startDate = startDate || dateCandidates[0] || todayManila;
+      const earliestCandidate = dateCandidates[0];
+      startDate = startDate || (earliestCandidate && earliestCandidate < DEFAULT_MATRIX_START_DATE ? earliestCandidate : DEFAULT_MATRIX_START_DATE);
       const latestYmd = dateCandidates[dateCandidates.length - 1] || todayManila;
       endDate = endDate || (latestYmd > todayManila ? latestYmd : todayManila);
     } else if (!startDate || !endDate) {
@@ -338,13 +532,11 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
         startDate = startDate || sanitizeYmd(matrixConfig.startDate);
         endDate = endDate || sanitizeYmd(matrixConfig.endDate);
       } else {
-        const rollingDays = Math.max(1, Math.min(365, parseInt(body.rollingDays ?? req.query?.rollingDays ?? matrixConfig.rollingDays, 10) || 14));
         endDate = endDate || todayManila;
-        startDate = startDate || subtractCalendarDaysYmd(endDate, rollingDays - 1);
+        startDate = startDate || (body.rollingDays ? subtractCalendarDaysYmd(endDate, Math.max(1, parseInt(body.rollingDays, 10) || 14) - 1) : DEFAULT_MATRIX_START_DATE);
       }
     }
 
-    // 3. Build identical Microsoft Excel-valid OOXML .xlsx buffer used in browser download
     const { bytes, dataset } = buildRmaMatrixXlsxBytes({
       reports: scopedReports,
       catalogProducts: allProducts,
@@ -357,85 +549,6 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
       includeZeroCatalogSkus: resolvedIncludeZero
     });
 
-    // Resolve recipients strictly isolated by Live vs Test Mode
-    let finalTo = sandboxEmail;
-    let finalToList = [sandboxEmail];
-    let finalCc = [];
-
-    if (requestedTestMode) {
-      const testAutoProfile = testProfilesByType?.daily_matrix_auto;
-      const testManualProfile = testProfilesByType?.manual_matrix;
-      const activeTestProfile = caller.callerType === 'cron'
-        ? (testAutoProfile || testManualProfile)
-        : (testManualProfile || testAutoProfile);
-
-      const hasExplicitTestOverride = Boolean(body.isTestModeExplicitRecipients) && caller.callerType !== 'cron';
-      const reqTestToOverride = hasExplicitTestOverride ? splitEmailList(body.toList ?? body.to) : [];
-      const testProfileToList = splitEmailList(activeTestProfile?.toList ?? activeTestProfile?.toEmail);
-      const testGlobalToList = splitEmailList(testSavedRecipients?.toList ?? testSavedRecipients?.toEmail);
-
-      const resolvedTestToList = reqTestToOverride.length > 0
-        ? reqTestToOverride
-        : testProfileToList.length > 0
-          ? testProfileToList
-          : testGlobalToList.length > 0
-            ? testGlobalToList
-            : [sandboxEmail];
-
-      const hasExplicitTestCc = hasExplicitTestOverride && (body.cc !== undefined || body.ccList !== undefined);
-      const rawTestCcSource = hasExplicitTestCc
-        ? (body.ccList ?? body.cc)
-        : (activeTestProfile && Array.isArray(activeTestProfile.ccList))
-          ? activeTestProfile.ccList
-          : Array.isArray(testSavedRecipients?.baseCcList)
-            ? testSavedRecipients.baseCcList
-            : Array.isArray(testSavedRecipients?.ccList)
-              ? testSavedRecipients.ccList
-              : [];
-
-      const testToSet = new Set(resolvedTestToList);
-      finalCc = splitEmailList(rawTestCcSource).filter((e) => !testToSet.has(e));
-      finalToList = resolvedTestToList;
-      finalTo = resolvedTestToList.join(', ');
-    } else {
-      const autoProfile = profilesByType?.daily_matrix_auto;
-      const manualProfile = profilesByType?.manual_matrix;
-      const activeProfile = caller.callerType === 'cron'
-        ? (autoProfile || manualProfile)
-        : (manualProfile || autoProfile);
-
-      const reqToOverride = caller.callerType !== 'cron' ? splitEmailList(body.toList ?? body.to) : [];
-      const profileToList = splitEmailList(activeProfile?.toList ?? activeProfile?.toEmail);
-      const matrixCfgToList = splitEmailList(matrixConfig?.toList ?? matrixConfig?.toEmail);
-      const globalToList = splitEmailList(savedRecipients?.toList ?? savedRecipients?.toEmail);
-
-      const configuredToList = reqToOverride.length > 0
-        ? reqToOverride
-        : profileToList.length > 0
-          ? profileToList
-          : matrixCfgToList.length > 0
-            ? matrixCfgToList
-            : globalToList.length > 0
-              ? globalToList
-              : [DEFAULT_EMAIL_RECIPIENTS.toEmail];
-
-      const hasExplicitCcOverride = caller.callerType !== 'cron' && (body.cc !== undefined || body.ccList !== undefined);
-      const rawCcSource = hasExplicitCcOverride
-        ? (body.ccList ?? body.cc)
-        : (activeProfile && Array.isArray(activeProfile.ccList))
-          ? activeProfile.ccList
-          : Array.isArray(matrixConfig?.ccList)
-            ? matrixConfig.ccList
-            : Array.isArray(savedRecipients?.baseCcList)
-              ? savedRecipients.baseCcList
-              : DEFAULT_EMAIL_RECIPIENTS.baseCcList;
-
-      const configuredToSet = new Set(configuredToList);
-      finalCc = splitEmailList(rawCcSource).filter((e) => !configuredToSet.has(e));
-      finalToList = configuredToList;
-      finalTo = configuredToList.join(', ');
-    }
-
     const nowDate = new Date();
     const ts = formatSaveFileTimestamp(nowDate);
     const generatedManila = formatManilaTimestampDisplay(nowDate);
@@ -445,45 +558,30 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
         ? 'Customer_Hub_Matrix_Report'
         : 'Overall_RMA_Matrix_Report';
     const streamTitle = resolvedStream === 'supplier_outbound'
-      ? 'Supplier RTV Matrix Report'
+      ? 'Supplier RTV'
       : resolvedStream === 'customer_inbound'
-        ? 'Customer Hub Matrix Report'
-        : 'Overall RMA Matrix Report';
+        ? 'Customer Hub'
+        : 'Overall RMA';
     const filename = `${requestedTestMode ? 'TEST_' : ''}${streamSlug}_${startDate}_to_${endDate} ${ts}.xlsx`;
 
-    const baseSubject = `[Daily RMA Matrix Report] ${streamTitle} (${startDate} to ${endDate}) — ${dataset.grandTotalPcs} pcs`;
+    const baseSubject = `RMA-MATRIX (${startDate} to ${endDate}) — ${streamTitle} (${dataset.grandTotalPcs} pcs)`;
     const finalSubject = formatTestEmailSubject(baseSubject, requestedTestMode);
-    const finalFromName = requestedTestMode
-      ? '[TEST] Pingcon RMA Operations Portal'
-      : 'Pingcon RMA Operations Portal';
+    const finalFromName = requestedTestMode ? '[TEST] Pingcon RMA Operations Portal' : 'Pingcon RMA Operations Portal';
 
     const htmlBody = buildDailyMatrixEmailHtml({
-      dataset,
-      startDate,
-      endDate,
-      generatedManila,
-      filename,
-      toEmail: finalTo,
-      ccList: finalCc,
-      isTestMode: requestedTestMode,
-      triggeredBy: caller.actor,
-      sandboxEmail,
-      targetTimePht
+      dataset, startDate, endDate, generatedManila, filename,
+      toEmail: finalTo, ccList: finalCc, isTestMode: requestedTestMode,
+      triggeredBy: caller.actor, sandboxEmail, targetTimePht
     });
-
-    const textBody = `${requestedTestMode ? '[TEST] ' : ''}Daily Overall RMA Matrix Report (${startDate} to ${endDate})\nLine Items: ${dataset.lineCount}, SKUs: ${dataset.monitoredSkuCount}, Total Pcs: ${dataset.grandTotalPcs}, Total Value: PHP ${dataset.grandTotalValue.toFixed(2)}\nGenerated (PHT): ${generatedManila}\nTo: ${finalTo}${finalCc.length ? `\nCC: ${finalCc.join(', ')}` : ''}`;
+    const textBody = `${finalSubject}\nLine Items: ${dataset.lineCount}, SKUs: ${dataset.monitoredSkuCount}, Total Pcs: ${dataset.grandTotalPcs}, Not Returned: ${Number(dataset.grandNotReturnedPcs || 0)}, Total Value: PHP ${dataset.grandTotalValue.toFixed(2)}\nGenerated (PHT): ${generatedManila}\nTo: ${finalTo}${finalCc.length ? `\nCC: ${finalCc.join(', ')}` : ''}`;
 
     const smtp = createSmtpTransport();
     let emailMessageId = null;
+    const supplierDispatches = [];
 
     if (!dryRun) {
       if (!smtp.configured) {
-        return sendJson(res, 200, {
-          success: false,
-          notConfigured: true,
-          user: smtp.smtpUser,
-          message: 'SMTP credentials (GMAIL_APP_PASSWORD) not configured in Vercel environment variables.'
-        }, req);
+        return sendJson(res, 200, { success: false, notConfigured: true, user: smtp.smtpUser, message: 'SMTP credentials (GMAIL_APP_PASSWORD) not configured in Vercel environment variables.' }, req);
       }
 
       try {
@@ -494,74 +592,386 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
           subject: finalSubject,
           html: htmlBody,
           text: textBody,
-          attachments: [
-            {
-              filename,
-              content: Buffer.from(bytes),
-              contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-            }
-          ]
+          attachments: [{ filename, content: Buffer.from(bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }]
         });
         emailMessageId = info?.messageId || null;
       } catch (smtpErr) {
-        const diagnostic = getDiagnosticHelp(smtpErr.message, smtp.smtpUser, smtp.cleanPass);
-        return sendJson(res, 500, {
-          success: false,
-          error: 'SMTP_SEND_FAILED',
-          message: smtpErr.message,
-          diagnostic
-        }, req);
+        return sendJson(res, 500, { success: false, error: 'SMTP_SEND_FAILED', message: smtpErr.message, diagnostic: getDiagnosticHelp(smtpErr.message, smtp.smtpUser, smtp.cleanPass) }, req);
       }
 
-      // Record daily Live PHT idempotency date only after genuine non-test SMTP send
-      if (!requestedTestMode) {
-        await supabase
-          .from('rma_settings')
-          .upsert({
-            key: LAST_SENT_PHT_KEY,
-            value: todayManila,
-            updated_at: new Date().toISOString()
+      if (sendSupplierStatusReports) {
+        const supGroups = collectSupplierStatusGroups(scopedReports, supplierDirEntries);
+        for (const sg of supGroups) {
+          const supRes = buildRmaMatrixXlsxBytes({
+            reports: scopedReports.filter((r) => r?.rma_type === 'supplier_outbound' && getReportManifestItems(r, scopedReports).some((it) => normalizeSupplierGroupKey(it?.supplier_name || it?.supplierName || r?.supplier_name || '') === sg.supplierKey)),
+            catalogProducts: [],
+            creditMemos: scopedMemos,
+            startDate,
+            endDate,
+            stream: 'supplier_outbound',
+            isTestMode: requestedTestMode,
+            includeAllRecords: useAllRecords,
+            includeZeroCatalogSkus: false
           });
+          if (supRes.dataset.lineCount === 0) continue;
+          const supTo = requestedTestMode ? sandboxEmail : sg.toList.join(', ');
+          const supCc = requestedTestMode ? [] : sg.ccList;
+          const supFile = `${requestedTestMode ? 'TEST_' : ''}RMASTATUS_MATRIX_${sg.supplierKey}_${startDate}_to_${endDate} ${ts}.xlsx`;
+          const supSub = formatTestEmailSubject(`RMASTATUS-MATRIX (${startDate} to ${endDate}) — ${sg.supplierName} (${supRes.dataset.grandTotalPcs} pcs)`, requestedTestMode);
+          try {
+            await smtp.transporter.sendMail({
+              from: `"${finalFromName}" <${smtp.smtpUser}>`,
+              to: supTo,
+              cc: supCc.length > 0 ? supCc : undefined,
+              subject: supSub,
+              text: `${supSub}\nSupplier: ${sg.supplierName}\nTotal Pcs: ${supRes.dataset.grandTotalPcs}\nNot Returned: ${Number(supRes.dataset.grandNotReturnedPcs || 0)}`,
+              attachments: [{ filename: supFile, content: Buffer.from(supRes.bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }]
+            });
+            supplierDispatches.push({ supplierName: sg.supplierName, subject: supSub, to: supTo, lineCount: supRes.dataset.lineCount });
+          } catch {}
+        }
+      }
+
+      if (!requestedTestMode) {
+        await supabase.from('rma_settings').upsert({ key: LAST_SENT_PHT_KEY, value: todayManila, updated_at: new Date().toISOString() });
       }
     }
 
     return sendJson(res, 200, {
-      success: true,
-      dryRun,
-      isTestMode: requestedTestMode,
-      stream: resolvedStream,
-      includeAllRecords: useAllRecords,
-      includeZeroCatalogSkus: resolvedIncludeZero,
-      phtDate: todayManila,
-      startDate,
-      endDate,
-      to: finalTo,
-      toList: finalToList,
-      sandboxEmail,
-      targetTimePht,
-      autoEnabled,
-      cc: finalCc,
-      subject: finalSubject,
-      fromName: finalFromName,
-      filename,
-      messageId: emailMessageId,
-      triggeredBy: caller.actor,
+      success: true, dryRun, isTestMode: requestedTestMode, stream: resolvedStream,
+      includeAllRecords: useAllRecords, includeZeroCatalogSkus: resolvedIncludeZero,
+      phtDate: todayManila, startDate, endDate, to: finalTo, toList: finalToList,
+      sandboxEmail, targetTimePht, autoEnabled, cc: finalCc, subject: finalSubject,
+      fromName: finalFromName, filename, messageId: emailMessageId, triggeredBy: caller.actor,
+      supplierDispatches,
       dataset: {
         lineCount: dataset.lineCount,
         monitoredSkuCount: dataset.monitoredSkuCount,
         grandTotalPcs: dataset.grandTotalPcs,
         totalBadStockPcs: dataset.totalBadStockPcs,
         totalGoodStockPcs: dataset.totalGoodStockPcs,
+        grandNotReturnedPcs: Number(dataset.grandNotReturnedPcs || 0),
         grandTotalValue: dataset.grandTotalValue
       },
       ...(includeAttachmentBase64 ? { attachmentBase64: Buffer.from(bytes).toString('base64') } : {})
     }, req);
   } catch (err) {
     console.error('[Daily Matrix Handler Error]:', err);
-    return sendJson(res, 500, {
-      success: false,
-      error: 'DAILY_MATRIX_ERROR',
-      message: err.message || 'Failed to generate or dispatch Daily Overall RMA Matrix.'
+    return sendJson(res, 500, { success: false, error: 'DAILY_MATRIX_ERROR', message: err.message || 'Failed to generate or dispatch Daily Overall RMA Matrix.' }, req);
+  }
+}
+
+export async function handleDailySummaryEmail(req, res, payload = {}) {
+  setCorsHeaders(res, req);
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    return sendJson(res, 405, { success: false, error: 'METHOD_NOT_ALLOWED', message: 'Use GET or POST.' }, req);
+  }
+
+  const body = (payload && typeof payload === 'object') ? payload : {};
+  try {
+    const ctx = await loadReportRuntimeContext(req, body, LAST_SUMMARY_SENT_PHT_KEY);
+    if (ctx.authError) return sendJson(res, ctx.authError.status, { success: false, error: ctx.authError.error, message: ctx.authError.message }, req);
+    if (ctx.settingsErr) return sendJson(res, 500, { success: false, error: 'SETTINGS_QUERY_FAILED', message: ctx.settingsErr.message }, req);
+    if (ctx.reportsErr) return sendJson(res, 500, { success: false, error: 'REPORTS_QUERY_FAILED', message: ctx.reportsErr.message }, req);
+    if (ctx.skipResponse) return sendJson(res, 200, ctx.skipResponse, req);
+
+    const {
+      caller, dryRun, includeAttachmentBase64, requestedTestMode, todayManila,
+      sandboxEmail, targetTimePht, scopedReports, resolvedStream, finalTo, finalToList, finalCc,
+      supplierDirEntries, sendSupplierStatusReports
+    } = ctx;
+
+    const summaryDateYmd = sanitizeYmd(body.dateYmd || req.query?.dateYmd) || todayManila;
+    const { bytes, dataset } = buildRmaDailySummaryXlsxBytes({
+      reports: scopedReports,
+      dateYmd: summaryDateYmd,
+      stream: resolvedStream,
+      isTestMode: requestedTestMode
+    });
+
+    const nowDate = new Date();
+    const ts = formatSaveFileTimestamp(nowDate);
+    const generatedManila = formatManilaTimestampDisplay(nowDate);
+    const filename = `${requestedTestMode ? 'TEST_' : ''}RMA_Summary_${summaryDateYmd} ${ts}.xlsx`;
+    const baseSubject = `RMA-SUMMARY (${summaryDateYmd}) — ${dataset.lineCount} items (${dataset.totalReturnedPcs} pcs)`;
+    const finalSubject = formatTestEmailSubject(baseSubject, requestedTestMode);
+    const finalFromName = requestedTestMode ? '[TEST] Pingcon RMA Operations Portal' : 'Pingcon RMA Operations Portal';
+
+    const htmlBody = buildReportEmailHtml({
+      badgeLabel: requestedTestMode ? '[TEST] DAILY RMA-SUMMARY' : `DAILY ${formatTime12hFromHhmm(targetTimePht)} PHT SUMMARY`,
+      headlineTitle: 'Daily RMA Summary Report (00:00 – 23:59)',
+      subtitleText: `In-House Daily Snapshot for ${summaryDateYmd} (RMA-SUMMARY)`,
+      kpis: [
+        { label: 'Line Items', value: dataset.lineCount.toLocaleString() },
+        { label: 'Returned Pcs', value: dataset.totalReturnedPcs.toLocaleString() },
+        { label: 'Not Returned Pcs', value: dataset.totalNotReturnedPcs.toLocaleString() }
+      ],
+      breakdownHtml: `<strong>Scope:</strong> ${summaryDateYmd} 00:00 to ${summaryDateYmd} 23:59 (Asia/Manila) • Total Value: <strong>PHP ${dataset.totalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>`,
+      startDate: summaryDateYmd,
+      endDate: summaryDateYmd,
+      generatedManila,
+      filename,
+      toEmail: finalTo,
+      ccList: finalCc,
+      isTestMode: requestedTestMode,
+      triggeredBy: caller.actor,
+      sandboxEmail,
+      footerLabel: 'Pingcon Marketing Operations • Automated Daily RMA-SUMMARY (.xlsx)'
+    });
+    const textBody = `${finalSubject}\nScope: ${summaryDateYmd} 00:00–23:59\nLines: ${dataset.lineCount}, Total Pcs: ${dataset.totalReturnedPcs}, Not Returned: ${dataset.totalNotReturnedPcs}\nTo: ${finalTo}`;
+
+    const smtp = createSmtpTransport();
+    let emailMessageId = null;
+    const supplierDispatches = [];
+
+    if (!dryRun) {
+      if (!smtp.configured) {
+        return sendJson(res, 200, { success: false, notConfigured: true, user: smtp.smtpUser, message: 'SMTP credentials not configured.' }, req);
+      }
+      const info = await smtp.transporter.sendMail({
+        from: `"${finalFromName}" <${smtp.smtpUser}>`,
+        to: finalTo,
+        cc: finalCc.length > 0 ? finalCc : undefined,
+        subject: finalSubject,
+        html: htmlBody,
+        text: textBody,
+        attachments: [{ filename, content: Buffer.from(bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }]
+      });
+      emailMessageId = info?.messageId || null;
+
+      if (sendSupplierStatusReports) {
+        const supGroups = collectSupplierStatusGroups(scopedReports, supplierDirEntries);
+        for (const sg of supGroups) {
+          const supRes = buildRmaDailySummaryXlsxBytes({
+            reports: scopedReports,
+            dateYmd: summaryDateYmd,
+            stream: 'supplier_outbound',
+            supplierKeyFilter: sg.supplierKey,
+            isTestMode: requestedTestMode
+          });
+          if (supRes.dataset.lineCount === 0) continue;
+          const supTo = requestedTestMode ? sandboxEmail : sg.toList.join(', ');
+          const supCc = requestedTestMode ? [] : sg.ccList;
+          const supFile = `${requestedTestMode ? 'TEST_' : ''}RMASTATUS_SUMMARY_${sg.supplierKey}_${summaryDateYmd} ${ts}.xlsx`;
+          const supSub = formatTestEmailSubject(`RMASTATUS-SUMMARY (${summaryDateYmd}) — ${sg.supplierName} (${supRes.dataset.totalReturnedPcs} pcs)`, requestedTestMode);
+          try {
+            await smtp.transporter.sendMail({
+              from: `"${finalFromName}" <${smtp.smtpUser}>`,
+              to: supTo,
+              cc: supCc.length > 0 ? supCc : undefined,
+              subject: supSub,
+              text: `${supSub}\nSupplier: ${sg.supplierName}\nItems: ${supRes.dataset.lineCount}, Total Pcs: ${supRes.dataset.totalReturnedPcs}, Not Returned: ${supRes.dataset.totalNotReturnedPcs}`,
+              attachments: [{ filename: supFile, content: Buffer.from(supRes.bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }]
+            });
+            supplierDispatches.push({ supplierName: sg.supplierName, subject: supSub, to: supTo, lineCount: supRes.dataset.lineCount });
+          } catch {}
+        }
+      }
+
+      if (!requestedTestMode) {
+        await supabase.from('rma_settings').upsert({ key: LAST_SUMMARY_SENT_PHT_KEY, value: todayManila, updated_at: new Date().toISOString() });
+      }
+    }
+
+    return sendJson(res, 200, {
+      success: true, dryRun, isTestMode: requestedTestMode, dateYmd: summaryDateYmd,
+      subject: finalSubject, filename, to: finalTo, cc: finalCc, messageId: emailMessageId,
+      supplierDispatches, dataset,
+      ...(includeAttachmentBase64 ? { attachmentBase64: Buffer.from(bytes).toString('base64') } : {})
     }, req);
+  } catch (err) {
+    console.error('[Daily Summary Handler Error]:', err);
+    return sendJson(res, 500, { success: false, error: 'DAILY_SUMMARY_ERROR', message: err.message || 'Failed to generate Daily Summary.' }, req);
+  }
+}
+
+export async function handleDailyAuditMatrixEmail(req, res, payload = {}) {
+  setCorsHeaders(res, req);
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    return sendJson(res, 405, { success: false, error: 'METHOD_NOT_ALLOWED', message: 'Use GET or POST.' }, req);
+  }
+
+  const body = (payload && typeof payload === 'object') ? payload : {};
+  try {
+    const ctx = await loadReportRuntimeContext(req, body, LAST_AUDIT_SENT_PHT_KEY);
+    if (ctx.authError) return sendJson(res, ctx.authError.status, { success: false, error: ctx.authError.error, message: ctx.authError.message }, req);
+    if (ctx.settingsErr) return sendJson(res, 500, { success: false, error: 'SETTINGS_QUERY_FAILED', message: ctx.settingsErr.message }, req);
+    if (ctx.reportsErr) return sendJson(res, 500, { success: false, error: 'REPORTS_QUERY_FAILED', message: ctx.reportsErr.message }, req);
+    if (ctx.skipResponse) return sendJson(res, 200, ctx.skipResponse, req);
+
+    const {
+      caller, dryRun, includeAttachmentBase64, requestedTestMode, todayManila,
+      sandboxEmail, targetTimePht, secondPartyCounts, allProducts,
+      scopedReports, resolvedStream, finalTo, finalCc,
+      supplierDirEntries, sendSupplierStatusReports
+    } = ctx;
+
+    const startDate = sanitizeYmd(body.startDate || req.query?.startDate) || DEFAULT_MATRIX_START_DATE;
+    const endDate = sanitizeYmd(body.endDate || req.query?.endDate) || todayManila;
+    const effectiveSecondParty = Array.isArray(body.secondPartyCounts) ? body.secondPartyCounts : secondPartyCounts;
+
+    const { bytes, dataset } = buildRmaAuditMatrixXlsxBytes({
+      reports: scopedReports,
+      catalogProducts: allProducts,
+      secondPartyCounts: effectiveSecondParty,
+      startDate,
+      endDate,
+      stream: resolvedStream,
+      isTestMode: requestedTestMode
+    });
+
+    const nowDate = new Date();
+    const ts = formatSaveFileTimestamp(nowDate);
+    const generatedManila = formatManilaTimestampDisplay(nowDate);
+    const filename = `${requestedTestMode ? 'TEST_' : ''}RMA_Audit_Matrix_${startDate}_to_${endDate} ${ts}.xlsx`;
+    const baseSubject = `RMA-AUDITMATRIX (${startDate} to ${endDate}) — ${dataset.lineCount} lines (Self ${dataset.selfTotals.returned} vs 2nd Party ${dataset.secondPartyTotals.returned})`;
+    const finalSubject = formatTestEmailSubject(baseSubject, requestedTestMode);
+    const finalFromName = requestedTestMode ? '[TEST] Pingcon RMA Operations Portal' : 'Pingcon RMA Operations Portal';
+
+    const htmlBody = buildReportEmailHtml({
+      badgeLabel: requestedTestMode ? '[TEST] 3-TAB AUDIT MATRIX' : `DAILY ${formatTime12hFromHhmm(targetTimePht)} PHT AUDIT MATRIX`,
+      headlineTitle: 'RMA 3-Tab Audit Matrix (Result = Self - Second Party)',
+      subtitleText: `Reconciliation Workbook: Tab 1 (Result), Tab 2 (Self), Tab 3 (Second Party)`,
+      kpis: [
+        { label: 'Audit Lines', value: dataset.lineCount.toLocaleString() },
+        { label: 'Self Total Pcs', value: dataset.selfTotals.returned.toLocaleString() },
+        { label: 'Net Variance Pcs', value: dataset.resultTotals.returned.toLocaleString() }
+      ],
+      breakdownHtml: `<strong>3-Tab Reconciliation:</strong> Result (=Self - Second Party) across Total=${dataset.resultTotals.returned.toLocaleString()}, Not Returned Self=${dataset.selfTotals.notReturned.toLocaleString()}, Second Party=${dataset.secondPartyTotals.returned.toLocaleString()}`,
+      startDate,
+      endDate,
+      generatedManila,
+      filename,
+      toEmail: finalTo,
+      ccList: finalCc,
+      isTestMode: requestedTestMode,
+      triggeredBy: caller.actor,
+      sandboxEmail,
+      footerLabel: 'Pingcon Marketing Operations • Automated Daily RMA-AUDITMATRIX (.xlsx)'
+    });
+    const textBody = `${finalSubject}\n3 Tabs: Result (=Self - Second Party), Self, Second Party\nLines: ${dataset.lineCount}, Self Pcs: ${dataset.selfTotals.returned}, Second Party Pcs: ${dataset.secondPartyTotals.returned}, Variance: ${dataset.resultTotals.returned}\nTo: ${finalTo}`;
+
+    const smtp = createSmtpTransport();
+    let emailMessageId = null;
+    const supplierDispatches = [];
+
+    if (!dryRun) {
+      if (!smtp.configured) {
+        return sendJson(res, 200, { success: false, notConfigured: true, user: smtp.smtpUser, message: 'SMTP credentials not configured.' }, req);
+      }
+      const info = await smtp.transporter.sendMail({
+        from: `"${finalFromName}" <${smtp.smtpUser}>`,
+        to: finalTo,
+        cc: finalCc.length > 0 ? finalCc : undefined,
+        subject: finalSubject,
+        html: htmlBody,
+        text: textBody,
+        attachments: [{ filename, content: Buffer.from(bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }]
+      });
+      emailMessageId = info?.messageId || null;
+
+      if (sendSupplierStatusReports) {
+        const supGroups = collectSupplierStatusGroups(scopedReports, supplierDirEntries);
+        for (const sg of supGroups) {
+          const supRes = buildRmaAuditMatrixXlsxBytes({
+            reports: scopedReports,
+            catalogProducts: allProducts,
+            secondPartyCounts: effectiveSecondParty,
+            startDate,
+            endDate,
+            stream: 'supplier_outbound',
+            supplierKeyFilter: sg.supplierKey,
+            isTestMode: requestedTestMode
+          });
+          if (supRes.dataset.lineCount === 0) continue;
+          const supTo = requestedTestMode ? sandboxEmail : sg.toList.join(', ');
+          const supCc = requestedTestMode ? [] : sg.ccList;
+          const supFile = `${requestedTestMode ? 'TEST_' : ''}RMASTATUS_AUDITMATRIX_${sg.supplierKey}_${startDate}_to_${endDate} ${ts}.xlsx`;
+          const supSub = formatTestEmailSubject(`RMASTATUS-AUDITMATRIX (${startDate} to ${endDate}) — ${sg.supplierName}`, requestedTestMode);
+          try {
+            await smtp.transporter.sendMail({
+              from: `"${finalFromName}" <${smtp.smtpUser}>`,
+              to: supTo,
+              cc: supCc.length > 0 ? supCc : undefined,
+              subject: supSub,
+              text: `${supSub}\nSupplier: ${sg.supplierName}\nLines: ${supRes.dataset.lineCount}, Self Pcs: ${supRes.dataset.selfTotals.returned}, Variance: ${supRes.dataset.resultTotals.returned}`,
+              attachments: [{ filename: supFile, content: Buffer.from(supRes.bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }]
+            });
+            supplierDispatches.push({ supplierName: sg.supplierName, subject: supSub, to: supTo, lineCount: supRes.dataset.lineCount });
+          } catch {}
+        }
+      }
+
+      if (!requestedTestMode) {
+        await supabase.from('rma_settings').upsert({ key: LAST_AUDIT_SENT_PHT_KEY, value: todayManila, updated_at: new Date().toISOString() });
+      }
+    }
+
+    return sendJson(res, 200, {
+      success: true, dryRun, isTestMode: requestedTestMode, startDate, endDate,
+      subject: finalSubject, filename, to: finalTo, cc: finalCc, messageId: emailMessageId,
+      supplierDispatches, dataset,
+      ...(includeAttachmentBase64 ? { attachmentBase64: Buffer.from(bytes).toString('base64') } : {})
+    }, req);
+  } catch (err) {
+    console.error('[Daily Audit Matrix Handler Error]:', err);
+    return sendJson(res, 500, { success: false, error: 'DAILY_AUDIT_MATRIX_ERROR', message: err.message || 'Failed to generate Audit Matrix.' }, req);
+  }
+}
+
+export async function handleSecondPartyCounts(req, res, payload = {}) {
+  setCorsHeaders(res, req);
+  if (req.method === 'OPTIONS') return res.status(200).end();
+
+  const caller = await authorizeCronOrAdmin(req);
+  if (!caller.authorized) {
+    return sendJson(res, caller.status, { success: false, error: caller.error, message: caller.message }, req);
+  }
+
+  try {
+    if (req.method === 'GET' || payload?.operation === 'get') {
+      const { data, error } = await supabase
+        .from('rma_settings')
+        .select('value')
+        .eq('key', SECOND_PARTY_COUNTS_KEY)
+        .maybeSingle();
+      if (error) {
+        return sendJson(res, 500, { success: false, error: error.message }, req);
+      }
+      const counts = parseJsonSetting(data?.value, []);
+      return sendJson(res, 200, { success: true, counts: Array.isArray(counts) ? counts : [] }, req);
+    }
+
+    const entries = Array.isArray(payload?.counts) ? payload.counts : [];
+    const normalized = entries
+      .filter((e) => e && typeof e === 'object')
+      .map((e) => ({
+        key: String(e.key || e.sku || e.barcode || '').trim(),
+        sku: String(e.sku || '').trim(),
+        barcode: String(e.barcode || '').trim(),
+        productName: String(e.productName || e.name || '').trim(),
+        partyName: String(e.partyName || '').trim(),
+        pcsReturned: Number(e.pcsReturned || 0),
+        pcsNotReturned: Number(e.pcsNotReturned || 0),
+        totalPcs: Number(e.totalPcs || (Number(e.pcsReturned || 0) + Number(e.pcsNotReturned || 0))),
+        updatedAt: new Date().toISOString()
+      }));
+
+    const { error } = await supabase
+      .from('rma_settings')
+      .upsert({
+        key: SECOND_PARTY_COUNTS_KEY,
+        value: normalized,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'key' });
+
+    if (error) {
+      return sendJson(res, 500, { success: false, error: error.message }, req);
+    }
+    return sendJson(res, 200, { success: true, counts: normalized }, req);
+  } catch (err) {
+    return sendJson(res, 500, { success: false, error: err.message }, req);
   }
 }

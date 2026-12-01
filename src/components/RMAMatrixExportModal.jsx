@@ -13,10 +13,13 @@ import {
   Link2
 } from 'lucide-react';
 import {
+  DEFAULT_MATRIX_START_DATE,
   buildRmaMatrixDataset,
   downloadRmaMatrixXlsx,
   toManilaDateKey
 } from '../utils/exportMatrixXlsx';
+import { downloadRmaDailySummaryXlsx } from '../utils/exportSummaryXlsx';
+import { downloadRmaAuditMatrixXlsx } from '../utils/exportAuditMatrixXlsx';
 import { formatPeso } from '../utils/rmaHelpers';
 import { notificationService } from '../services/notificationService';
 import EmailRecipientsEditor from './EmailRecipientsEditor';
@@ -37,12 +40,9 @@ export default function RMAMatrixExportModal({
 }) {
   // Always declare React hooks unconditionally before any early returns
   const todayManila = useMemo(() => toManilaDateKey(new Date()), []);
-  const defaultStart = useMemo(() => {
-    const d = new Date(`${todayManila}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() - 13);
-    return d.toISOString().slice(0, 10);
-  }, [todayManila]);
+  const defaultStart = DEFAULT_MATRIX_START_DATE || '2026-10-01';
 
+  const [reportType, setReportType] = useState('matrix'); // 'matrix' | 'summary' | 'audit_matrix'
   const [selectedScope, setSelectedScope] = useState(stream || 'overall');
   const [startDate, setStartDate] = useState(defaultStart);
   const [endDate, setEndDate] = useState(todayManila);
@@ -90,7 +90,7 @@ export default function RMAMatrixExportModal({
 
   if (!isOpen || !preview) return null;
 
-  const isInvalidRange = preview.allDates.length === 0;
+  const isInvalidRange = reportType !== 'summary' && preview.allDates.length === 0;
   const scopeLabel = selectedScope === 'supplier_outbound'
     ? 'Supplier RTV Only'
     : selectedScope === 'customer_inbound'
@@ -104,7 +104,8 @@ export default function RMAMatrixExportModal({
       .map((r) => toManilaDateKey(r.created_at || r.updated_at))
       .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
       .sort();
-    setStartDate(dateCandidates[0] || defaultStart);
+    const earliest = dateCandidates[0];
+    setStartDate(earliest && earliest < defaultStart ? earliest : defaultStart);
     setEndDate(end);
   };
 
@@ -118,6 +119,32 @@ export default function RMAMatrixExportModal({
 
   const handleDownload = () => {
     if (isInvalidRange) return;
+    if (reportType === 'summary') {
+      const { filename } = downloadRmaDailySummaryXlsx({
+        reports,
+        dateYmd: endDate || todayManila,
+        stream: selectedScope,
+        isTestMode
+      });
+      setDownloadMsg(`Downloaded ${filename}`);
+      setTimeout(() => setDownloadMsg(''), 4000);
+      return;
+    }
+    if (reportType === 'audit_matrix') {
+      const secondPartyCounts = notificationService.getSecondPartyAuditCounts();
+      const { filename } = downloadRmaAuditMatrixXlsx({
+        reports,
+        catalogProducts,
+        secondPartyCounts,
+        stream: selectedScope,
+        isTestMode,
+        startDate,
+        endDate
+      });
+      setDownloadMsg(`Downloaded ${filename}`);
+      setTimeout(() => setDownloadMsg(''), 4000);
+      return;
+    }
     const { filename } = downloadRmaMatrixXlsx({
       reports,
       catalogProducts,
@@ -146,35 +173,59 @@ export default function RMAMatrixExportModal({
 
   const handleSendEmailNow = async () => {
     if (isInvalidRange) return;
+    const actionLabel = reportType === 'summary'
+      ? 'Daily Summary (00:00–23:59)'
+      : reportType === 'audit_matrix'
+        ? '3-Tab Audit Matrix'
+        : 'Overall RMA Matrix';
     setEmailStatus({
       loading: true,
       done: false,
       success: false,
-      message: 'Generating & dispatching Overall RMA Matrix (.xlsx)...',
+      message: `Generating & dispatching ${actionLabel} (.xlsx)...`,
       detail: ''
     });
     try {
       if (syncWithAuto) {
         await handleSyncToAutoProfile(manualRecipients).catch(() => {});
       }
-      const res = await notificationService.sendDailyMatrixEmailNow({
-        startDate,
-        endDate,
-        stream: selectedScope,
-        includeZeroCatalogSkus,
-        toList: manualRecipients.toList,
-        ccList: manualRecipients.ccList,
-        isTestMode: Boolean(isTestMode),
-        force: true
-      });
+      const res = reportType === 'summary'
+        ? await notificationService.sendDailySummaryEmailNow({
+            dateYmd: endDate || todayManila,
+            stream: selectedScope,
+            toList: manualRecipients.toList,
+            ccList: manualRecipients.ccList,
+            isTestMode: Boolean(isTestMode),
+            force: true
+          })
+        : reportType === 'audit_matrix'
+          ? await notificationService.sendDailyAuditMatrixEmailNow({
+              startDate,
+              endDate,
+              stream: selectedScope,
+              toList: manualRecipients.toList,
+              ccList: manualRecipients.ccList,
+              isTestMode: Boolean(isTestMode),
+              force: true
+            })
+          : await notificationService.sendDailyMatrixEmailNow({
+              startDate,
+              endDate,
+              stream: selectedScope,
+              includeZeroCatalogSkus,
+              toList: manualRecipients.toList,
+              ccList: manualRecipients.ccList,
+              isTestMode: Boolean(isTestMode),
+              force: true
+            });
       if (res?.success) {
         const ccTxt = Array.isArray(res.cc) && res.cc.length > 0 ? ` (CC: ${res.cc.join(', ')})` : '';
         setEmailStatus({
           loading: false,
           done: true,
           success: true,
-          message: `Matrix email dispatched to ${res.to || manualRecipients.toList.join(', ')}${ccTxt}`,
-          detail: `${res.filename || 'Overall_RMA_Matrix_Report.xlsx'} • ${res.dataset?.lineCount ?? 0} lines • ${res.dataset?.grandTotalPcs ?? 0} pcs`
+          message: `${actionLabel} email dispatched to ${res.to || manualRecipients.toList.join(', ')}${ccTxt}`,
+          detail: `${res.filename || 'Report.xlsx'} • Subject: ${res.subject || ''}`
         });
       } else {
         setEmailStatus({
@@ -264,6 +315,31 @@ export default function RMAMatrixExportModal({
 
         {/* Body */}
         <div className="p-5 space-y-4 overflow-y-auto">
+          {/* Report Type Selector */}
+          <div className="space-y-1.5">
+            <span className="text-[11px] font-bold uppercase text-slate-400 block">Excel Report Type</span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+              {[
+                { id: 'matrix', label: 'RMA Matrix (RMA-MATRIX)' },
+                { id: 'summary', label: 'Daily Summary (00:00–23:59)' },
+                { id: 'audit_matrix', label: '3-Tab Audit Matrix (Result = Self - 2nd Party)' }
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setReportType(opt.id)}
+                  className={`px-3 py-2 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                    reportType === opt.id
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Hub Scope Selector (Overall Default) */}
           <div className="space-y-1.5">
             <span className="text-[11px] font-bold uppercase text-slate-400 block">Report Scope</span>
@@ -453,7 +529,7 @@ export default function RMAMatrixExportModal({
             <Info className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
             <span>
               Strictly processes <strong>{isTestMode ? 'Test Sandbox' : 'Live Production'}</strong> data only ({scopeLabel}).
-              Cases auto-converted to pieces; frozen columns A–E &amp; rows 1–5 matching Pingcon Matrix template.
+              Cases auto-converted to pieces; unmerged &amp; unfrozen columns matching Pingcon template, including <strong>Pcs Not Returned</strong> and <strong>Follow-Up Sent</strong> tracking.
             </span>
           </div>
 
@@ -483,7 +559,15 @@ export default function RMAMatrixExportModal({
               className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black flex items-center gap-2 shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
             >
               {emailStatus.loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              <span>{emailStatus.loading ? 'Dispatching...' : 'Send Matrix Email Now'}</span>
+              <span>
+                {emailStatus.loading
+                  ? 'Dispatching...'
+                  : reportType === 'summary'
+                    ? 'Send Daily Summary Now'
+                    : reportType === 'audit_matrix'
+                      ? 'Send 3-Tab Audit Matrix Now'
+                      : 'Send Matrix Email Now'}
+              </span>
             </button>
           ) : (
             <button
@@ -493,7 +577,13 @@ export default function RMAMatrixExportModal({
               className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black flex items-center gap-2 shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
             >
               <Download className="w-4 h-4" />
-              <span>Download Excel Matrix (.xlsx)</span>
+              <span>
+                {reportType === 'summary'
+                  ? 'Download Daily Summary (.xlsx)'
+                  : reportType === 'audit_matrix'
+                    ? 'Download 3-Tab Audit Matrix (.xlsx)'
+                    : 'Download Excel Matrix (.xlsx)'}
+              </span>
             </button>
           )}
         </div>

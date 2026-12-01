@@ -45,6 +45,7 @@ import {
   formatDurationCompact,
   normalizeTestStepIntervalSeconds
 } from '../utils/followUpWorkflow';
+import { DEFAULT_MATRIX_START_DATE } from '../utils/exportMatrixXlsx';
 import { notificationService, EMAIL_PROFILE_TYPES } from '../services/notificationService';
 import { purchaseOrdersApi } from '../services/purchaseOrdersApi';
 import ApiKeysManagementSection from './ApiKeysManagementSection';
@@ -136,6 +137,18 @@ export default function SettingsTab({
   const [isSavingFollowUpConfig, setIsSavingFollowUpConfig] = useState(false);
   const [followUpConfigFeedback, setFollowUpConfigFeedback] = useState(null);
   const [isDirectoryOpen, setIsDirectoryOpen] = useState(false);
+
+  const [xlsxProtection, setXlsxProtection] = useState(() => notificationService.getXlsxProtectionConfig());
+  const [showXlsxPassword, setShowXlsxPassword] = useState(false);
+  const [isSavingXlsxProt, setIsSavingXlsxProt] = useState(false);
+  const [xlsxProtFeedback, setXlsxProtFeedback] = useState(null);
+
+  const [summaryEmailStatus, setSummaryEmailStatus] = useState({ loading: false, done: false, success: false, message: '' });
+  const [auditMatrixStatus, setAuditMatrixStatus] = useState({ loading: false, done: false, success: false, message: '' });
+  const [isSecondPartyModalOpen, setIsSecondPartyModalOpen] = useState(false);
+  const [secondPartyCounts, setSecondPartyCounts] = useState(() => notificationService.getSecondPartyAuditCounts());
+  const [isSavingSecondParty, setIsSavingSecondParty] = useState(false);
+  const [secondPartyFeedback, setSecondPartyFeedback] = useState(null);
 
   // Super Admin Configurable RMA Email Recipients State
   const [mainRecipient, setMainRecipient] = useState('azgodev@gmail.com');
@@ -273,6 +286,12 @@ export default function SettingsTab({
       }
       if ((syncAll || detail.dailyFollowUpConfig) && !followUpDirtyRef.current) {
         setFollowUpConfig(notificationService.getDailyFollowUpConfig());
+      }
+      if (syncAll || detail.xlsxProtectionConfig) {
+        setXlsxProtection(notificationService.getXlsxProtectionConfig());
+      }
+      if (syncAll || detail.secondPartyAuditCounts) {
+        setSecondPartyCounts(notificationService.getSecondPartyAuditCounts());
       }
       if (syncAll || detail.testSandboxEmail) {
         const curSandbox = notificationService.getTestSandboxEmail();
@@ -684,6 +703,86 @@ export default function SettingsTab({
         message: res?.message || res?.error || 'Failed to dispatch Daily Matrix email.',
         detail: res?.diagnostic || ''
       });
+    }
+  };
+
+  const handleSaveXlsxProtection = async () => {
+    setIsSavingXlsxProt(true);
+    setXlsxProtFeedback(null);
+    try {
+      const saved = await notificationService.saveXlsxProtectionConfig(xlsxProtection);
+      setXlsxProtection(saved);
+      setXlsxProtFeedback({
+        type: 'success',
+        message: saved.enabled && saved.password
+          ? 'New RMA Alert .xlsx password protection enabled and saved to Admin Settings.'
+          : 'New RMA Alert .xlsx password protection disabled (attachments will remain unencrypted).'
+      });
+      setTimeout(() => setXlsxProtFeedback(null), 4000);
+    } catch (err) {
+      setXlsxProtFeedback({ type: 'error', message: err?.message || 'Failed to save .xlsx password setting.' });
+    } finally {
+      setIsSavingXlsxProt(false);
+    }
+  };
+
+  const handleSendDailySummaryNow = async () => {
+    setSummaryEmailStatus({ loading: true, done: false, success: false, message: 'Generating & emailing Daily Summary (00:00–23:59)...' });
+    const prof = notificationService.getEmailProfile('manual_matrix', Boolean(isTestMode));
+    const autoProf = notificationService.getEmailProfile('daily_matrix_auto', Boolean(isTestMode));
+    const chosenProf = prof.isCustom ? prof : autoProf;
+    const res = await notificationService.sendDailySummaryEmailNow({
+      stream: matrixConfig.stream || 'overall',
+      toList: chosenProf.toList,
+      ccList: chosenProf.ccList,
+      isTestMode: Boolean(isTestMode),
+      force: true
+    });
+    setSummaryEmailStatus({
+      loading: false,
+      done: true,
+      success: Boolean(res?.success),
+      message: res?.success
+        ? `RMA-SUMMARY dispatched to ${res.to} (${res.dataset?.lineCount ?? 0} lines, ${res.dataset?.totalReturnedPcs ?? 0} pcs)`
+        : (res?.message || res?.error || 'Failed to send Daily Summary.')
+    });
+  };
+
+  const handleSendDailyAuditMatrixNow = async () => {
+    setAuditMatrixStatus({ loading: true, done: false, success: false, message: 'Generating & emailing 3-Tab Audit Matrix (.xlsx)...' });
+    const prof = notificationService.getEmailProfile('manual_matrix', Boolean(isTestMode));
+    const autoProf = notificationService.getEmailProfile('daily_matrix_auto', Boolean(isTestMode));
+    const chosenProf = prof.isCustom ? prof : autoProf;
+    const res = await notificationService.sendDailyAuditMatrixEmailNow({
+      startDate: matrixConfig.startDate || DEFAULT_MATRIX_START_DATE,
+      stream: matrixConfig.stream || 'overall',
+      toList: chosenProf.toList,
+      ccList: chosenProf.ccList,
+      isTestMode: Boolean(isTestMode),
+      force: true
+    });
+    setAuditMatrixStatus({
+      loading: false,
+      done: true,
+      success: Boolean(res?.success),
+      message: res?.success
+        ? `RMA-AUDITMATRIX dispatched to ${res.to} (${res.dataset?.lineCount ?? 0} lines, Variance: ${res.dataset?.resultTotals?.returned ?? 0} pcs)`
+        : (res?.message || res?.error || 'Failed to send 3-Tab Audit Matrix.')
+    });
+  };
+
+  const handleSaveSecondPartyCounts = async () => {
+    setIsSavingSecondParty(true);
+    setSecondPartyFeedback(null);
+    try {
+      const saved = await notificationService.saveSecondPartyAuditCounts(secondPartyCounts);
+      setSecondPartyCounts(saved);
+      setSecondPartyFeedback({ type: 'success', message: `Saved ${saved.length} Second Party audit entry(ies) for 3-Tab Audit Matrix.` });
+      setTimeout(() => setSecondPartyFeedback(null), 3500);
+    } catch (err) {
+      setSecondPartyFeedback({ type: 'error', message: err?.message || 'Failed to save Second Party counts.' });
+    } finally {
+      setIsSavingSecondParty(false);
     }
   };
 
@@ -1500,6 +1599,26 @@ export default function SettingsTab({
 
             <button
               type="button"
+              onClick={handleSendDailySummaryNow}
+              disabled={summaryEmailStatus.loading}
+              className="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-xl flex items-center space-x-1.5 transition-colors cursor-pointer shadow-2xs disabled:opacity-60"
+            >
+              {summaryEmailStatus.loading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              <span>{summaryEmailStatus.loading ? 'Sending...' : 'Send Daily Summary (RMA-SUMMARY)'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSendDailyAuditMatrixNow}
+              disabled={auditMatrixStatus.loading}
+              className="px-3 py-1.5 bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold rounded-xl flex items-center space-x-1.5 transition-colors cursor-pointer shadow-2xs disabled:opacity-60"
+            >
+              {auditMatrixStatus.loading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <FileSpreadsheet className="w-3.5 h-3.5" />}
+              <span>{auditMatrixStatus.loading ? 'Sending...' : 'Send 3-Tab Audit Matrix'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleTestSmtp}
               disabled={smtpStatus.loading}
               className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 text-xs font-bold rounded-xl border border-indigo-200 dark:border-indigo-800 flex items-center space-x-1.5 transition-colors cursor-pointer shadow-2xs"
@@ -1509,6 +1628,21 @@ export default function SettingsTab({
             </button>
           </div>
         </div>
+
+        {(summaryEmailStatus.done || auditMatrixStatus.done) && (
+          <div className="space-y-1.5 text-xs">
+            {summaryEmailStatus.done && (
+              <div className={`p-3 rounded-xl border font-semibold ${summaryEmailStatus.success ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 text-emerald-900 dark:text-emerald-200' : 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 text-rose-900 dark:text-rose-200'}`}>
+                {summaryEmailStatus.message}
+              </div>
+            )}
+            {auditMatrixStatus.done && (
+              <div className={`p-3 rounded-xl border font-semibold ${auditMatrixStatus.success ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 text-emerald-900 dark:text-emerald-200' : 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 text-rose-900 dark:text-rose-200'}`}>
+                {auditMatrixStatus.message}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 text-xs">
           <div className="flex items-center gap-2 text-emerald-900 dark:text-emerald-200 font-semibold">
@@ -1787,6 +1921,26 @@ export default function SettingsTab({
             <span>Include 0-return catalog SKUs inside scheduled / manual Matrix exports</span>
           </label>
 
+          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70">
+            <label className="flex items-center gap-2 text-[11px] font-bold text-amber-950 dark:text-amber-200 cursor-pointer">
+              <input
+                type="checkbox"
+                aria-label="Enable Automated Supplier Status Reports (RMASTATUS)"
+                checked={Boolean(matrixConfig.supplierStatusReportsEnabled)}
+                onChange={(e) => setMatrixConfig((p) => ({ ...p, supplierStatusReportsEnabled: e.target.checked }))}
+                className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+              />
+              <span>Enable Automated Supplier Status Reports (RMASTATUS-SUMMARY / MATRIX / AUDITMATRIX — default OFF until tested)</span>
+            </label>
+            <button
+              type="button"
+              onClick={() => setIsSecondPartyModalOpen(true)}
+              className="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-black cursor-pointer shrink-0"
+            >
+              2nd Party Audit Counts ({secondPartyCounts.length})
+            </button>
+          </div>
+
           <EmailRecipientsEditor
             emailType="daily_matrix_auto"
             compact={true}
@@ -1794,6 +1948,86 @@ export default function SettingsTab({
             isTestMode={isTestMode}
             title={`Auto Daily ${formatTime12hFromHhmm(matrixConfig.autoSendTimePht || '13:00')} PHT Matrix Recipients`}
           />
+        </div>
+
+        {/* New RMA Alert .xlsx Password Protection (Admin-Managed) */}
+        <div
+          data-testid="xlsx-password-protection-card"
+          className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
+                <KeyRound className="w-4 h-4 text-indigo-600 shrink-0" />
+                <span>New RMA Alert Excel (.xlsx) Password Protection</span>
+                <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase ${
+                  xlsxProtection.enabled && xlsxProtection.password
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                }`}>
+                  {xlsxProtection.enabled && xlsxProtection.password ? 'Protected' : 'Unencrypted'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Encrypts attached New RMA Alert worksheets only (Matrix/Summary stay unencrypted). IMAP sync automatically decrypts replies with this password.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleSaveXlsxProtection}
+              disabled={isSavingXlsxProt}
+              className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            >
+              <Save className="w-3 h-3" />
+              <span>{isSavingXlsxProt ? 'Saving...' : 'Save .xlsx Password'}</span>
+            </button>
+          </div>
+
+          {xlsxProtFeedback && (
+            <div className={`p-2.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 ${
+              xlsxProtFeedback.type === 'success'
+                ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200'
+                : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-700 text-rose-800 dark:text-rose-200'
+            }`}>
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span>{xlsxProtFeedback.message}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                aria-label="Enable New RMA Excel Password Protection"
+                checked={Boolean(xlsxProtection.enabled)}
+                onChange={(e) => setXlsxProtection((p) => ({ ...p, enabled: e.target.checked }))}
+                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              <span>Require Password to Open New RMA Alert .xlsx Attachments</span>
+            </label>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <input
+                type={showXlsxPassword ? 'text' : 'password'}
+                aria-label="New RMA Excel Attachment Password"
+                value={xlsxProtection.password || ''}
+                onChange={(e) => setXlsxProtection((p) => ({
+                  ...p,
+                  password: e.target.value,
+                  enabled: e.target.value.length > 0 ? p.enabled : false
+                }))}
+                placeholder="Enter Admin-configured .xlsx password..."
+                className="w-full min-w-[180px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs font-bold text-slate-900 dark:text-white"
+              />
+              <button
+                type="button"
+                onClick={() => setShowXlsxPassword((v) => !v)}
+                aria-label={showXlsxPassword ? 'Hide .xlsx Password' : 'Show .xlsx Password'}
+                className="p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
+              >
+                {showXlsxPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* 10-Calendar-Day Pickup Follow-Up Schedule (Automated Backend Scheduler) */}
@@ -2656,6 +2890,162 @@ export default function SettingsTab({
         onClose={() => setIsDirectoryOpen(false)}
         isTestMode={isTestMode}
       />
+
+      {/* Second Party Audit Matrix Reconciliation Counts Modal */}
+      {isSecondPartyModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+          onClick={() => setIsSecondPartyModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-4xl max-h-[88vh] bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 bg-slate-50 dark:bg-slate-800/60">
+              <div>
+                <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
+                  2nd Party Audit Matrix Counts (Tab 3 Source)
+                </h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Enter second-party / supplier counter-counts per SKU or Barcode. Audit Matrix Tab 1 computes Result = Self - Second Party.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsSecondPartyModalOpen(false)}
+                className="p-1.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
+              {secondPartyFeedback && (
+                <div className={`p-2.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 ${
+                  secondPartyFeedback.type === 'success'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 text-emerald-800 dark:text-emerald-200'
+                    : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 text-rose-800 dark:text-rose-200'
+                }`}>
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>{secondPartyFeedback.message}</span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
+                  {secondPartyCounts.length} entry(ies) configured
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSecondPartyCounts((prev) => ([
+                    ...prev,
+                    { sku: '', barcode: '', productName: '', partyName: '', pcsReturned: 0, pcsNotReturned: 0 }
+                  ]))}
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add SKU / Barcode Row</span>
+                </button>
+              </div>
+
+              {secondPartyCounts.length === 0 ? (
+                <div className="p-6 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-500">
+                  No Second Party counts entered yet. Click &ldquo;Add SKU / Barcode Row&rdquo; to enter supplier/second-party counts for Audit Matrix comparison.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {secondPartyCounts.map((row, idx) => (
+                    <div
+                      key={idx}
+                      className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 items-end"
+                    >
+                      <label className="sm:col-span-2 space-y-1">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase block">SKU</span>
+                        <input
+                          type="text"
+                          value={row.sku || ''}
+                          onChange={(e) => setSecondPartyCounts((p) => p.map((x, i) => i === idx ? { ...x, sku: e.target.value } : x))}
+                          placeholder="SKU"
+                          className="w-full min-w-[90px] px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-mono text-xs"
+                        />
+                      </label>
+                      <label className="sm:col-span-2 space-y-1">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase block">Barcode</span>
+                        <input
+                          type="text"
+                          value={row.barcode || ''}
+                          onChange={(e) => setSecondPartyCounts((p) => p.map((x, i) => i === idx ? { ...x, barcode: e.target.value } : x))}
+                          placeholder="480..."
+                          className="w-full min-w-[100px] px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-mono text-xs"
+                        />
+                      </label>
+                      <label className="sm:col-span-3 space-y-1">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase block">Product Name</span>
+                        <input
+                          type="text"
+                          value={row.productName || ''}
+                          onChange={(e) => setSecondPartyCounts((p) => p.map((x, i) => i === idx ? { ...x, productName: e.target.value } : x))}
+                          placeholder="Product description"
+                          className="w-full min-w-[120px] px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs"
+                        />
+                      </label>
+                      <label className="sm:col-span-2 space-y-1">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase block">Returned Pcs</span>
+                        <input
+                          type="number"
+                          min="0"
+                          value={row.pcsReturned ?? 0}
+                          onChange={(e) => setSecondPartyCounts((p) => p.map((x, i) => i === idx ? { ...x, pcsReturned: Math.max(0, Number(e.target.value || 0)) } : x))}
+                          className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-mono text-xs text-right"
+                        />
+                      </label>
+                      <label className="sm:col-span-2 space-y-1">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase block">Not Returned</span>
+                        <input
+                          type="number"
+                          min="0"
+                          value={row.pcsNotReturned ?? 0}
+                          onChange={(e) => setSecondPartyCounts((p) => p.map((x, i) => i === idx ? { ...x, pcsNotReturned: Math.max(0, Number(e.target.value || 0)) } : x))}
+                          className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-mono text-xs text-right"
+                        />
+                      </label>
+                      <div className="sm:col-span-1 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setSecondPartyCounts((p) => p.filter((_, i) => i !== idx))}
+                          className="p-2 rounded-xl text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 cursor-pointer"
+                          title="Remove row"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsSecondPartyModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveSecondPartyCounts}
+                disabled={isSavingSecondParty}
+                className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{isSavingSecondParty ? 'Saving...' : 'Save 2nd Party Counts'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

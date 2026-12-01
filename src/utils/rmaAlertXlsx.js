@@ -145,7 +145,7 @@ export function buildRmaAlertXlsxBytes(
   const toSummary = Array.isArray(resolvedRecipients?.toList) ? resolvedRecipients.toList.join(', ') : '';
   const ccSummary = Array.isArray(resolvedRecipients?.ccList) ? resolvedRecipients.ccList.join(', ') : '';
 
-  const isUnscopedMultiItemBatch = isMultiItemBatch && !supplierGroup;
+  const isUnscopedMultiItemBatch = isMultiItemBatch;
 
   const fieldRows = [
     ['RMA Number', rmaNumber, 'Identifier — do not rename', 'text', true],
@@ -312,11 +312,10 @@ export function buildRmaAlertXlsxBytes(
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
     `<dimension ref="A1:${colToLetter(maxCols - 1)}${maxRow}"/>`,
-    '<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="C4" sqref="C4"/></sheetView></sheetViews>',
+    '<sheetViews><sheetView tabSelected="1" workbookViewId="0"/></sheetViews>',
     '<sheetFormatPr defaultRowHeight="20"/>',
     colsXml,
     `<sheetData>${rowsXml.join('')}</sheetData>`,
-    '<mergeCells count="1"><mergeCell ref="A1:D1"/></mergeCells>',
     '</worksheet>'
   ].join('');
 

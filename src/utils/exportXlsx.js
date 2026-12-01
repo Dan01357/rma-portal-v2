@@ -1,8 +1,8 @@
 /**
  * Zero-dependency OOXML (.xlsx) Table & ZIP Builder
  * Generates genuine .xlsx files (Stored ZIP + OOXML workbook) compatible with Microsoft Excel, Google Sheets, and Vercel/browser.
- * - Optional Title Row 1 + Metadata Subtitle Row 2 (matching Pingcon Matrix .xlsx styling)
- * - Bold navy header row with frozen panes
+ * - Optional Title Row 1 + Metadata Subtitle Row 2 (no merged cells, no frozen panes)
+ * - Bold navy header row
  * - Auto-fitted column widths
  * - Numeric & currency cells for quantities/prices/totals
  * - Plain inlineStr text cells for barcodes/SKUs/RMA#/phone numbers (no scientific notation, no ="..." raw formulas)
@@ -128,7 +128,7 @@ export function buildStoredZip(files) {
   return out;
 }
 
-function buildTableStylesXml() {
+export function buildTableStylesXml() {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <numFmts count="2">
@@ -200,9 +200,7 @@ export function buildTableXlsxBytes({ sheetName = 'Export', title = '', subtitle
   }).join('')}</cols>`;
 
   const sheetRows = [];
-  const merges = [];
   const lastColIdx = Math.max(0, columns.length - 1);
-  const lastColLetter = colToLetter(lastColIdx);
   let currentRow = 1;
 
   if (title) {
@@ -220,9 +218,6 @@ export function buildTableXlsxBytes({ sheetName = 'Export', title = '', subtitle
       subCells.push(`<c r="${colToLetter(c)}${currentRow}" s="9"/>`);
     }
     sheetRows.push(`<row r="${currentRow}" ht="18" customHeight="1">${subCells.join('')}</row>`);
-    if (lastColIdx > 0) {
-      merges.push(`A${currentRow}:${lastColLetter}${currentRow}`);
-    }
     currentRow += 1;
   }
 
@@ -261,42 +256,68 @@ export function buildTableXlsxBytes({ sheetName = 'Export', title = '', subtitle
     sheetRows.push(`<row r="${rowNum}" ht="19" customHeight="1">${cells.join('')}</row>`);
   });
 
-  const mergeXml = merges.length > 0
-    ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>`
-    : '';
-
   const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <sheetViews>
-    <sheetView tabSelected="1" workbookViewId="0">
-      <pane ySplit="${headerRowNum}" topLeftCell="A${firstDataRowNum}" activePane="bottomLeft" state="frozen"/>
-      <selection pane="bottomLeft" activeCell="A${firstDataRowNum}" sqref="A${firstDataRowNum}"/>
-    </sheetView>
+    <sheetView tabSelected="1" workbookViewId="0"/>
   </sheetViews>
   <sheetFormatPr defaultRowHeight="19"/>
   ${colsXml}
   <sheetData>
     ${sheetRows.join('\n    ')}
   </sheetData>
-  ${mergeXml}
 </worksheet>`;
 
-  const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${escapeXml(safeSheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>`;
+  return buildMultiSheetWorkbookBytes({
+    sheets: [{ name: safeSheetName, sheetXml }],
+    stylesXml: buildTableStylesXml()
+  });
+}
 
-  const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
+/**
+ * Builds a multi-worksheet OOXML `.xlsx` package with compact OPC XML
+ * (zero inter-element whitespace inside `<Types>`, `<Relationships>`, or `<workbook>`).
+ */
+export function buildMultiSheetWorkbookBytes({ sheets = [], stylesXml = buildTableStylesXml() } = {}) {
+  const normalizedSheets = (Array.isArray(sheets) && sheets.length > 0 ? sheets : [{
+    name: 'Sheet1',
+    sheetXml: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView tabSelected="1" workbookViewId="0"/></sheetViews><sheetData/></worksheet>'
+  }]).map((sh, idx) => ({
+    name: String(sh.name || `Sheet${idx + 1}`).replace(/[\\/?*[\]:]/g, ' ').trim().slice(0, 31) || `Sheet${idx + 1}`,
+    sheetXml: sh.sheetXml
+  }));
+
+  const sheetTags = normalizedSheets
+    .map((sh, idx) => `<sheet name="${escapeXml(sh.name)}" sheetId="${idx + 1}" r:id="rId${idx + 1}"/>`)
+    .join('');
+  const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheetTags}</sheets></workbook>`;
+
+  const sheetOverrides = normalizedSheets
+    .map((_, idx) => `<Override PartName="/xl/worksheets/sheet${idx + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`)
+    .join('');
+  const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheetOverrides}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
 
   const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
 
-  const wbRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  const sheetRels = normalizedSheets
+    .map((_, idx) => `<Relationship Id="rId${idx + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${idx + 1}.xml"/>`)
+    .join('');
+  const stylesRelId = `rId${normalizedSheets.length + 1}`;
+  const wbRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheetRels}<Relationship Id="${stylesRelId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
 
-  return buildStoredZip([
+  const zipFiles = [
     { name: '[Content_Types].xml', content: contentTypesXml },
     { name: '_rels/.rels', content: rootRelsXml },
     { name: 'xl/workbook.xml', content: workbookXml },
     { name: 'xl/_rels/workbook.xml.rels', content: wbRelsXml },
-    { name: 'xl/styles.xml', content: buildTableStylesXml() },
-    { name: 'xl/worksheets/sheet1.xml', content: sheetXml }
-  ]);
+    { name: 'xl/styles.xml', content: stylesXml },
+    ...normalizedSheets.map((sh, idx) => ({
+      name: `xl/worksheets/sheet${idx + 1}.xml`,
+      content: sh.sheetXml
+    }))
+  ];
+
+  return buildStoredZip(zipFiles);
 }
 
 /**

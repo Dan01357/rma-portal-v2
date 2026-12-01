@@ -980,7 +980,7 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
 
   const step1 = {
     key: 'report_date',
-    label: 'Step 1: Report Date',
+    label: 'Step 1 – RMA Filed',
     dateIso: reportDateIso,
     dateYmd: formatDateYmd(reportDateIso),
     dateDisplay: formatMonthDayYearHm(reportDateIso) || 'N/A',
@@ -998,7 +998,7 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
 
   const step2 = {
     key: 'waiting_pickup',
-    label: isSupplierStream ? 'Step 2: Waiting For Pickup' : 'Step 2: Waiting For Handover',
+    label: isSupplierStream ? 'Step 2 – Approval (Waiting for Supplier Pickup)' : 'Step 2 – Approval (Waiting for Handover)',
     calendarDay,
     maxDays: FOLLOW_UP_MAX_DAYS,
     status: isClosed ? 'completed' : isExpiredAfter10Days ? 'expired' : (isCountdownActive ? 'active' : 'paused'),
@@ -1024,7 +1024,7 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
 
   const step3 = {
     key: 'pickup_date',
-    label: 'Step 3: Driver Picked Up Date',
+    label: 'Step 3 – Health Hazard, Finished Picked Up',
     dateIso: pickedUpAtIso,
     dateYmd: pickedUpAtIso ? formatDateYmd(pickedUpAtIso) : '',
     dateDisplay: step3DateDisplay,
@@ -1053,7 +1053,7 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
 
   const step4 = {
     key: 'case_close',
-    label: 'Step 4: Case Close',
+    label: 'Step 4 – RMA Closed',
     dateIso: caseClosedAtIso,
     dateYmd: caseClosedAtIso ? formatDateYmd(caseClosedAtIso) : '',
     dateDisplay: step4Display,
@@ -1063,14 +1063,14 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
 
   const activeStepNumber = isClosed ? 4 : isPickedUp ? 3 : 2;
   const stepSummary = isClosed
-    ? `Step 4: ${step4Reason}`
+    ? `Step 4 – ${step4Reason}`
     : isCountdownActive
       ? (calendarDay > FOLLOW_UP_MAX_DAYS
-          ? `Step 2: Exceeded Day 10 (Day ${calendarDay})`
-          : `Step 2: Waiting (Day ${calendarDay} of 10)`)
+          ? `Step 2 – Exceeded Day 10 (Day ${calendarDay})`
+          : `Step 2 – Waiting (Day ${calendarDay} of 10)`)
       : (isSupplierStream && !party.hasValidSupplier
-          ? 'Step 2: Waiting Supplier Info'
-          : 'Step 2: Intake / Triage');
+          ? 'Step 2 – Waiting Supplier Info'
+          : 'Step 2 – Intake / Triage');
 
   return {
     stream,
@@ -1222,26 +1222,60 @@ export function getCleanHumanWorkflowStatus(report, catalogProducts = [], option
   };
 }
 
-export function buildFollowUpEmailSubject({ report, supplierName, calendarDay, isTestMode = false, internalOnly = false, now = new Date() }) {
-  const rmaNumber = report?.rma_number || report?.rmaNumber || 'RMA-PENDING';
+export function formatPrefixedRmaTag(rmaNumber = '', prefix = 'RMA') {
+  const raw = String(rmaNumber || 'RMA-PENDING').trim();
+  const normalizedPrefix = String(prefix || 'RMA').trim().toUpperCase() === 'RMASTATUS' ? 'RMASTATUS' : 'RMA';
+  if (normalizedPrefix === 'RMASTATUS') {
+    if (/^RMASTATUS-/i.test(raw)) return raw;
+    if (/^RMA-/i.test(raw)) return raw.replace(/^RMA-/i, 'RMASTATUS-');
+    return `RMASTATUS-${raw}`;
+  }
+  return raw;
+}
+
+export function resolvePrimaryProductName(report, fallbackLabel = 'RMA Item') {
+  const items = Array.isArray(report?.items) ? report.items : [];
+  const firstNamed = items.find((it) => String(it?.name || it?.product_name || '').trim())?.name
+    || items.find((it) => String(it?.product_name || '').trim())?.product_name
+    || report?.name
+    || report?.product_name
+    || report?.barcode
+    || fallbackLabel;
+  const cleanName = String(firstNamed || fallbackLabel).trim().replace(/\s+/g, ' ');
+  return items.length > 1 ? `${cleanName} (+${items.length - 1} more)` : cleanName;
+}
+
+export function buildFollowUpEmailStatusLine({ report, calendarDay, now = new Date() }) {
   const monthDayYr = formatMonthDayYear(now);
-  const clampedDay = Math.max(0, Math.min(FOLLOW_UP_MAX_DAYS, Number(calendarDay || 0)));
+  const clampedDay = Math.max(1, Math.min(FOLLOW_UP_MAX_DAYS, Number(calendarDay || 1)));
   const isSupplier = report?.rma_type === 'supplier_outbound';
-  const partyLabel = supplierName || 'Pending Assignment';
+  const rawDay = Number(calendarDay || 1);
   const actionPhrase = isSupplier ? 'Waiting for Supplier Pickup' : 'Waiting for Customer Handover';
+  if (rawDay > FOLLOW_UP_MAX_DAYS) {
+    return `${monthDayYr} - Day ${rawDay} of ${FOLLOW_UP_MAX_DAYS} ${actionPhrase} (SLA Window Exceeded)`;
+  }
+  return `${monthDayYr} - Day ${clampedDay} of ${FOLLOW_UP_MAX_DAYS} ${actionPhrase}`;
+}
+
+export function buildFollowUpEmailSubject({ report, supplierName, calendarDay, prefix = 'RMA', isTestMode = false, internalOnly = false, now = new Date() }) {
+  const rmaNumber = report?.rma_number || report?.rmaNumber || 'RMA-PENDING';
+  const taggedRma = formatPrefixedRmaTag(rmaNumber, prefix);
+  const productLabel = resolvePrimaryProductName(report, supplierName || 'RMA Follow-Up');
+  const clampedDay = Math.max(1, Math.min(FOLLOW_UP_MAX_DAYS, Number(calendarDay || 1)));
+  const isSupplier = report?.rma_type === 'supplier_outbound';
   const internalSuffix = internalOnly
-    ? (isSupplier ? ' [Internal Reminder — Supplier Email Pending]' : ' [Internal Reminder — Email Pending]')
+    ? (isSupplier ? ' [Internal Reminder - Day ' + clampedDay + ' of ' + FOLLOW_UP_MAX_DAYS + ']' : ' [Internal Reminder]')
     : '';
-  const base = `[Follow-Up | ${monthDayYr} — Day ${clampedDay} of ${FOLLOW_UP_MAX_DAYS}] ${rmaNumber}: ${actionPhrase} (${partyLabel})${internalSuffix}`;
+  const base = `[${taggedRma}] ${productLabel}${internalSuffix}`;
   return formatTestEmailSubject(base, isTestMode);
 }
 
 export function renderWorkflowStepsHtml(wf) {
   const rows = [
-    { step: 'Step 1: Report Date', status: wf.step1.dateDisplay, detail: `ISO (YYYY-MM-DD): ${wf.step1.dateYmd || 'N/A'}` },
-    { step: 'Step 2: Waiting For Pickup (10 Calendar Days Max)', status: wf.step2.text, detail: `Day ${Math.min(wf.calendarDay, wf.maxDays)} of ${wf.maxDays} Calendar Days (Asia/Manila)` },
-    { step: 'Step 3: Driver Picked Up Date', status: wf.step3.dateDisplay, detail: wf.step3.dateYmd ? `ISO (YYYY-MM-DD): ${wf.step3.dateYmd}` : 'Did the RMA get picked up yet?' },
-    { step: 'Step 4: Case Close', status: wf.step4.dateDisplay, detail: wf.step4.reason }
+    { step: wf.step1.label || 'Step 1 – RMA Filed', status: wf.step1.dateDisplay, detail: `ISO (YYYY-MM-DD): ${wf.step1.dateYmd || 'N/A'}` },
+    { step: `${wf.step2.label || 'Step 2 – Approval (Waiting for Supplier Pickup)'} (10 Calendar Days Max)`, status: wf.step2.text, detail: `Day ${Math.min(wf.calendarDay, wf.maxDays)} of ${wf.maxDays} Calendar Days (Asia/Manila)` },
+    { step: wf.step3.label || 'Step 3 – Health Hazard, Finished Picked Up', status: wf.step3.dateDisplay, detail: wf.step3.dateYmd ? `ISO (YYYY-MM-DD): ${wf.step3.dateYmd}` : 'Did the RMA get picked up yet?' },
+    { step: wf.step4.label || 'Step 4 – RMA Closed', status: wf.step4.dateDisplay, detail: wf.step4.reason }
   ];
 
   const days = Array.isArray(wf.timelineDays) ? wf.timelineDays : [];
@@ -1321,11 +1355,13 @@ function renderItemsAndPhotosHtml(report, allReports, catalogProducts) {
     explanation: cleanExplanationText(report?.explanation || '')
   }];
 
+  const rmaRefFallback = report?.rma_number || report?.rmaNumber || 'RMA-PENDING';
   const photos = getRealPhotos(report?.photos || []);
   const tableHtml = `
     <table style="width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px;">
       <thead>
         <tr>
+          <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px;">RMA Serial / Ref #</th>
           <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px;">Item / SKU / Barcode</th>
           <th style="background: #0f172a; color: #ffffff; text-align: right; padding: 8px; font-size: 11px;">Qty</th>
           <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px;">Reason &amp; Explanation</th>
@@ -1334,6 +1370,9 @@ function renderItemsAndPhotosHtml(report, allReports, catalogProducts) {
       <tbody>
         ${rows.map((it) => `
           <tr>
+            <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; font-family: monospace; font-size: 11px; font-weight: 700; color: #334155; white-space: nowrap;">
+              ${escapeHtml(it.rmaNumber || it.rma_number || rmaRefFallback)}
+            </td>
             <td style="padding: 8px; border-bottom: 1px solid #e2e8f0;">
               <div style="font-weight: 700; color: #0f172a;">${escapeHtml(it.name)}</div>
               <div style="font-size: 11px; color: #64748b; font-family: monospace;">
@@ -1378,6 +1417,7 @@ export function buildFollowUpEmailContent({
   actualRecipients = null,
   internalOnly = null,
   attachFilename = '',
+  prefix = 'RMA',
   isTestMode = false,
   sandboxEmail = DEFAULT_SANDBOX_EMAIL,
   now = new Date()
@@ -1396,8 +1436,14 @@ export function buildFollowUpEmailContent({
     report: scopedReport,
     supplierName: partyName,
     calendarDay: wf.calendarDay,
+    prefix,
     isTestMode,
     internalOnly: isInternalReminder,
+    now
+  });
+  const statusLine = buildFollowUpEmailStatusLine({
+    report: scopedReport,
+    calendarDay: wf.calendarDay,
     now
   });
 
@@ -1430,6 +1476,10 @@ export function buildFollowUpEmailContent({
           </div>
         </div>
         <div style="padding: 24px;">
+          <div style="background: #fef3c7; border-left: 4px solid #d97706; color: #78350f; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px;">
+            <strong>Status:</strong> ${escapeHtml(statusLine)}
+          </div>
+
           ${isTestMode ? `
           <div style="background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; font-weight: 700; line-height: 1.5;">
             🧪 TEST MODE ACTIVE${wf.isAcceleratedTestSla ? ` (Accelerated SLA: 1 Simulated Day = ${escapeHtml(formatDurationCompact(wf.testStepIntervalSeconds))})` : ''} — Live vendor directory bypassed.<br/>
@@ -1472,16 +1522,17 @@ export function buildFollowUpEmailContent({
 
   const text = [
     subject,
+    `Status: ${statusLine}`,
     `${wf.isSupplierStream ? 'Supplier' : 'Party'}: ${partyName}${isInternalReminder ? ' [Internal Reminder — Supplier Email Pending]' : ''}`,
     ...(isTestMode ? [`TEST MODE — Routed TO: ${routedToList.join(', ')}${routedCcList.length > 0 ? ` | CC: ${routedCcList.join(', ')}` : ''}`] : []),
     warningText,
-    `Step 1 (Report Date): ${wf.step1.dateDisplay} | Step 2: ${wf.step2.text} | Step 3 (Driver Picked Up): ${wf.step3.dateDisplay} | Step 4 (Case Close): ${wf.step4.dateDisplay}`,
+    `Step 1 (RMA Filed): ${wf.step1.dateDisplay} | Step 2: ${wf.step2.text} | Step 3 (Finished Picked Up): ${wf.step3.dateDisplay} | Step 4 (RMA Closed): ${wf.step4.dateDisplay}`,
     ...timelineText,
-    ...rows.map((it) => `- ${it.name} (${it.totalPieces} ${it.unitName}) • ${it.reason || 'Damaged'}${it.explanation ? ` | ${it.explanation}` : ''}`),
-    ...(photos.length > 0 ? [`Proof Photos: ${photos.join(', ')}`] : [])
+    ...rows.map((it) => `- [${it.rmaNumber || it.rma_number || rmaNumber}] ${it.name} (${it.totalPieces} ${it.unitName}) • ${it.reason || 'Damaged'}${it.explanation ? ` | ${it.explanation}` : ''}`),
+    ...(photos.length > 0 ? [`Proof Photos: ${photos.length} inline photo(s)`] : [])
   ].join('\n');
 
-  return { subject, html, text };
+  return { subject, html, text, statusLine };
 }
 
 export function buildAutoDisposedEmailContent({
@@ -1555,9 +1606,100 @@ export function buildAutoDisposedEmailContent({
     'INTERNAL OPERATIONS NOTICE — Employees Only (Never Sent to External Suppliers)',
     `Party: ${partyName}`,
     `10-calendar-day pickup window expired on ${getManilaDateYmd(now)} (Asia/Manila). Item automatically disposed / case closed.`,
-    `Step 1 Report: ${wf.step1.dateYmd} | Step 2: Expired (Day ${wf.calendarDay}) | Step 3: ${wf.step3.dateDisplay} | Step 4: ${wf.step4.dateDisplay} (${wf.step4.reason})`,
-    ...rows.map((it) => `- ${it.name} (${it.totalPieces} ${it.unitName}) • ${it.reason || 'Damaged'}`)
+    `Step 1 (RMA Filed): ${wf.step1.dateYmd} | Step 2: Expired (Day ${wf.calendarDay}) | Step 3 (Finished Picked Up): ${wf.step3.dateDisplay} | Step 4 (RMA Closed): ${wf.step4.dateDisplay} (${wf.step4.reason})`,
+    ...rows.map((it) => `- [${it.rmaNumber || it.rma_number || rmaNumber}] ${it.name} (${it.totalPieces} ${it.unitName}) • ${it.reason || 'Damaged'}`)
   ].join('\n');
 
   return { subject, html, text };
+}
+
+export function buildCaseClosedThankYouEmailContent({
+  report,
+  allReports = [],
+  catalogProducts = [],
+  workflow = null,
+  actualRecipients = null,
+  prefix = 'RMA',
+  isTestMode = false,
+  sandboxEmail = DEFAULT_SANDBOX_EMAIL,
+  pickedUpBy = '',
+  closeReason = '',
+  now = new Date()
+}) {
+  const wf = workflow || computeFourStepWorkflow(report, catalogProducts, { now });
+  const rmaNumber = report?.rma_number || report?.rmaNumber || 'RMA-PENDING';
+  const taggedRma = formatPrefixedRmaTag(rmaNumber, prefix);
+  const partyName = wf.isSupplierStream
+    ? wf.party.supplierName
+    : (wf.party.supplierName !== 'Pending Assignment' ? wf.party.supplierName : wf.party.customerBranch);
+  const productLabel = resolvePrimaryProductName(report, partyName || 'Returned Item');
+  const monthDayYr = formatMonthDayYear(now);
+  const statusLine = `${monthDayYr} - Case Closed (Finished Picked Up)`;
+  const subject = formatTestEmailSubject(`[${taggedRma}] ${productLabel} — Case Closed (Thank You)`, isTestMode);
+
+  const { rows, photos, tableHtml, photosHtml } = renderItemsAndPhotosHtml(report, allReports, catalogProducts);
+  const routedToStr = Array.isArray(actualRecipients?.toList) && actualRecipients.toList.length > 0
+    ? actualRecipients.toList.join(', ')
+    : normalizeSandboxEmail(sandboxEmail);
+  const routedCcStr = Array.isArray(actualRecipients?.ccList) && actualRecipients.ccList.length > 0
+    ? actualRecipients.ccList.join(', ')
+    : '';
+
+  const closureDetail = closeReason || (pickedUpBy ? `Picked up by ${pickedUpBy}` : 'Pickup completed and confirmed by Warehouse Operations');
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"></head>
+    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b;">
+      <div style="max-width: 660px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden;">
+        <div style="background: #065f46; padding: 22px 26px; color: #ffffff;">
+          <div style="display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: uppercase; background: rgba(255,255,255,0.2); margin-bottom: 8px;">
+            ${isTestMode ? '[TEST] CASE CLOSED • THANK YOU' : 'PICKUP COMPLETED • CASE CLOSED'}
+          </div>
+          <h1 style="margin: 0; font-size: 19px; font-weight: 800;">${isTestMode ? '[TEST] ' : ''}Thank You — RMA Case Closed: ${escapeHtml(rmaNumber)}</h1>
+          <div style="font-size: 12px; opacity: 0.92; margin-top: 4px;">
+            ${wf.isSupplierStream ? 'Supplier / Vendor' : 'Customer / Party'}: <strong>${escapeHtml(partyName)}</strong> • Closed on ${escapeHtml(formatDateTimeYmdHm(now))} (Asia/Manila)
+          </div>
+        </div>
+        <div style="padding: 24px;">
+          <div style="background: #ecfdf5; border-left: 4px solid #10b981; color: #065f46; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px;">
+            <strong>Status:</strong> ${escapeHtml(statusLine)}
+          </div>
+
+          ${isTestMode ? `
+          <div style="background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; font-weight: 700;">
+            🧪 TEST MODE ACTIVE — Routed TO: <span style="font-family: monospace;">${escapeHtml(routedToStr)}</span>${routedCcStr ? ` (CC: ${escapeHtml(routedCcStr)})` : ''}.
+          </div>` : ''}
+
+          <div style="background: #f0fdf4; border: 1px solid #86efac; color: #14532d; padding: 14px 16px; border-radius: 12px; margin-bottom: 18px; font-size: 13px; line-height: 1.55;">
+            <strong>Thank you for your prompt coordination and pickup!</strong><br/>
+            This notice confirms that the return/pickup under <strong>${escapeHtml(rmaNumber)}</strong> has been completed (${escapeHtml(closureDetail)}), and <strong>Case Closed</strong> is now recorded. No further daily follow-up reminders will be sent for this reference number.
+          </div>
+
+          <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #475569; margin-bottom: 4px;">4-Step Workflow &amp; Closure Summary</div>
+          ${renderWorkflowStepsHtml(wf)}
+
+          <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 18px 0 4px;">Closed Item Details (${rows.length})</div>
+          ${tableHtml}
+          ${photosHtml}
+        </div>
+        <div style="background: #f1f5f9; padding: 14px 24px; font-size: 11px; color: #64748b; text-align: center; border-top: 1px solid #e2e8f0;">
+          Pingcon Marketing Operations • Thank You &amp; Case Closed Confirmation (${escapeHtml(getManilaDateYmd(now))} Asia/Manila)
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  const text = [
+    subject,
+    `Status: ${statusLine}`,
+    `Thank you! Pickup under ${rmaNumber} is complete (${closureDetail}). Case Closed.`,
+    `Party: ${partyName}`,
+    `Step 1 (RMA Filed): ${wf.step1.dateYmd} | Step 2: Completed | Step 3 (Finished Picked Up): ${wf.step3.dateDisplay} | Step 4 (RMA Closed): ${wf.step4.dateDisplay}`,
+    ...rows.map((it) => `- [${it.rmaNumber || it.rma_number || rmaNumber}] ${it.name} (${it.totalPieces} ${it.unitName}) • ${it.reason || 'Damaged'}`)
+  ].join('\n');
+
+  return { subject, html, text, statusLine };
 }

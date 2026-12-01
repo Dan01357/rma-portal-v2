@@ -1390,6 +1390,14 @@ export default function CustomerHubTab({
                                     <span>{wf.step2.text}</span>
                                   </span>
                                 )}
+                                {wf.sentCount > 0 && (
+                                  <span
+                                    className="px-1.5 py-0.2 rounded-md text-[9px] font-mono font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap"
+                                    title={wf.lastSentPhtDate ? `Last follow-up email sent on ${wf.lastSentPhtDate} (PHT)` : 'Follow-up emails sent'}
+                                  >
+                                    📧 Sent: {wf.sentCount}{wf.lastSentPhtDate ? ` (${wf.lastSentPhtDate})` : ''}
+                                  </span>
+                                )}
                               </>
                             );
                           })()}

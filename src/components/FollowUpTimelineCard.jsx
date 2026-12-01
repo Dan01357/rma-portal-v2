@@ -245,7 +245,7 @@ export default function FollowUpTimelineCard({
 
         <div className={`${compact ? 'p-2' : 'p-2.5'} rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800`}>
           <div className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400">
-            Step 2: Waiting For Pickup
+            {wf.step2.label}
           </div>
           <div className="font-bold text-slate-900 dark:text-white mt-0.5 leading-snug">
             {wf.step2.text} (10 Days Max)
@@ -254,7 +254,7 @@ export default function FollowUpTimelineCard({
 
         <div className={`${compact ? 'p-2' : 'p-2.5'} rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800`}>
           <div className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400">
-            Step 3: Driver Picked Up Date
+            {wf.step3.label}
           </div>
           <div className={`font-bold mt-0.5 leading-snug ${
             wf.isPickedUp ? 'text-emerald-700 dark:text-emerald-300' : wf.step2.exceededAfter10 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-700 dark:text-slate-200'
@@ -265,7 +265,7 @@ export default function FollowUpTimelineCard({
 
         <div className={`${compact ? 'p-2' : 'p-2.5'} rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800`}>
           <div className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400">
-            Step 4: Case Close
+            {wf.step4.label}
           </div>
           <div className={`font-bold mt-0.5 leading-snug ${
             wf.isClosed ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'
@@ -287,7 +287,7 @@ export default function FollowUpTimelineCard({
             <span className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-left min-w-0">
               <span>{isDaysExpanded ? 'Hide' : 'Show'} Day 0 – Day 10 Schedule ({days.length} steps)</span>
               <span className="font-mono text-[9.5px] font-bold text-slate-500 dark:text-slate-400 normal-case whitespace-nowrap shrink-0">
-                • Sent: {wf.sentCount}
+                • Follow-Up Sent: {wf.sentCount}{wf.lastSentPhtDate ? ` (Last: ${wf.lastSentPhtDate})` : ''}
               </span>
             </span>
             <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 shrink-0 whitespace-nowrap">

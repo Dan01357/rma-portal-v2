@@ -1,16 +1,16 @@
 // Utility functions for RMA Portal
 
 /**
- * Generate RMA Ticket ID matching format: RMA-2026-####-[4 alphanumeric chars]
- * Example: RMA-2026-0004-3YNZ
+ * Generate RMA Ticket ID matching format: RMA-2026-#####-[5 alphanumeric chars]
+ * Example: RMA-2026-00004-3YNZK
  */
 export function generateTicketId(existingCount = 0) {
   const currentYear = new Date().getFullYear(); // e.g. 2026
-  const seqNum = String(existingCount + 1).padStart(4, '0');
+  const seqNum = String(existingCount + 1).padStart(5, '0');
 
   const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // exclude ambiguous 0,1,I,O
   let randomSuffix = '';
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     randomSuffix += chars.charAt(Math.floor(Math.random() * chars.length));
   }
 

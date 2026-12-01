@@ -516,8 +516,8 @@ export default async function handler(req, res) {
       const isTestMode = Boolean(body?.is_test === true || req.query.test_mode === 'true' || req.query.is_test === 'true' || req.headers['x-test-mode'] === 'true');
 
       // Standardized Unique RMA Number with Complete Sequence Isolation:
-      // Live: RMA-[YEAR]-[4-DIGIT-ASCENDING]-[4-CHAR-ALPHANUMERIC] (e.g. RMA-2026-0001-6TYH)
-      // Test: RMA-TEST-[YEAR]-[4-DIGIT-ASCENDING]-[4-CHAR-ALPHANUMERIC] (e.g. RMA-TEST-2026-0001-6TYH)
+      // Live: RMA-[YEAR]-[5-DIGIT-ASCENDING]-[5-CHAR-ALPHANUMERIC] (e.g. RMA-2026-00001-6TYHK)
+      // Test: RMA-TEST-[YEAR]-[5-DIGIT-ASCENDING]-[5-CHAR-ALPHANUMERIC] (e.g. RMA-TEST-2026-00001-6TYHK)
       const currentYear = new Date().getFullYear();
       let nextSeq = 1;
       try {
@@ -535,10 +535,10 @@ export default async function handler(req, res) {
         console.warn('Count query notice for RMA sequence:', countErr.message);
       }
 
-      const seqStr = String(nextSeq).padStart(4, '0');
+      const seqStr = String(nextSeq).padStart(5, '0');
       const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
       let randomSuffix = '';
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 5; i++) {
         randomSuffix += chars.charAt(Math.floor(Math.random() * chars.length));
       }
       const rmaPrefix = isTestMode ? `RMA-TEST-${currentYear}` : `RMA-${currentYear}`;

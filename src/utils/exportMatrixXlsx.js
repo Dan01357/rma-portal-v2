@@ -1,11 +1,11 @@
 /**
  * Genuine OOXML (.xlsx) Overall RMA Matrix Exporter.
- * Mirrors Pingcon's Quantity_Balance_Report template with frozen A..E columns & rows 1..5:
+ * Unfrozen & unmerged tabular matrix (zero <pane state="frozen"/>, zero <mergeCells>):
  *   - Row 1 Title, Row 2 Yellow Metadata Strip, Rows 3-4 Section & Alternating Week Banners
  *   - Row 5 Columns A..E: Serial No. | Category (blank) | Supplier Name | SKU (blank if unassigned) | Description
  *   - Collapsible Daily YYYY-MM-DD columns (outlineLevel="1") + Week total (pcs) =SUM(...) + Total pcs returned =SUM(...)
- *   - Return Bad Stock (pcs) & Return Good Stock (pcs) under Danilo RMA / RMA banners
- *   - 17 RMA Item Details & Workflow Status columns (No Basket/PO/Buffer columns)
+ *   - Return Bad Stock (pcs), Return Good Stock (pcs), & Pcs Not Returned
+ *   - RMA Item Details, Follow-Up Sent Count, Last Follow-Up Sent, & Workflow Status columns
  *   - Combines Customer Hub + Supplier RTV in Overall mode while preserving strict Live vs Test isolation
  */
 
@@ -29,11 +29,49 @@ import {
 import { buildStoredZip, colToLetter, escapeXml } from './exportXlsx.js';
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const DEFAULT_MATRIX_START_DATE = '2026-10-01';
 
 const isPlaceholderSupplier = (val) => {
   const s = String(val || '').trim().toLowerCase();
   return !s || s === 'pending assignment' || s === 'pending' || s === 'unassigned' || s === 'warehouse' || s === 'n/a';
 };
+
+function resolveLineFollowUpTracking(report, line, supplierName) {
+  const meta = (report?.ai_document_metadata && typeof report.ai_document_metadata === 'object')
+    ? report.ai_document_metadata
+    : {};
+  const fu = (meta.follow_up && typeof meta.follow_up === 'object') ? meta.follow_up : {};
+  const lineFu = (line?.ai_document_metadata?.follow_up && typeof line.ai_document_metadata.follow_up === 'object')
+    ? line.ai_document_metadata.follow_up
+    : {};
+  const supSlug = supplierName
+    ? String(supplierName).trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
+    : '';
+  const bySupEntry = (supSlug && fu.by_supplier && typeof fu.by_supplier === 'object')
+    ? (fu.by_supplier[supSlug] || null)
+    : null;
+
+  const trailFollowUps = Array.isArray(report?.audit_trail)
+    ? report.audit_trail.filter((e) => e?.action === 'FOLLOWUP_EMAIL_SENT')
+    : [];
+  const rawCount =
+    bySupEntry?.sent_count ??
+    lineFu.sent_count ??
+    fu.sent_count ??
+    trailFollowUps.length ??
+    0;
+  const sentCount = Math.max(0, Number(rawCount) || 0);
+  const rawLastAt =
+    bySupEntry?.last_sent_at ||
+    lineFu.last_sent_at ||
+    fu.last_sent_at ||
+    (trailFollowUps.length > 0 ? trailFollowUps[trailFollowUps.length - 1]?.timestamp : '') ||
+    '';
+  return {
+    sentCount,
+    lastSentAt: rawLastAt ? formatDateTimeYmdHm(rawLastAt) : ''
+  };
+}
 
 /** Format an ISO timestamp or YYYY-MM-DD string into Asia/Manila YYYY-MM-DD */
 export function toManilaDateKey(dateInput) {
@@ -166,13 +204,14 @@ export function buildRmaMatrixDataset({
   let safeEnd = endDate || todayManila;
   let safeStart = startDate;
   if (includeAllRecords && !startDate && !endDate) {
-    safeStart = scopedDateCandidates[0] || todayManila;
+    const earliestRecord = scopedDateCandidates[0];
+    safeStart = earliestRecord && earliestRecord < DEFAULT_MATRIX_START_DATE
+      ? earliestRecord
+      : DEFAULT_MATRIX_START_DATE;
     const latestCandidate = scopedDateCandidates[scopedDateCandidates.length - 1] || todayManila;
     safeEnd = latestCandidate > todayManila ? latestCandidate : todayManila;
   } else if (!safeStart) {
-    const d = new Date(`${safeEnd}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() - 13);
-    safeStart = d.toISOString().slice(0, 10);
+    safeStart = DEFAULT_MATRIX_START_DATE <= safeEnd ? DEFAULT_MATRIX_START_DATE : safeEnd;
   }
 
   const allDates = enumerateDateRange(safeStart, safeEnd, includeAllRecords ? 3660 : 370);
@@ -354,6 +393,8 @@ export function buildRmaMatrixDataset({
 
       const goodStockPcs = isRestocked ? totalPieces : 0;
       const badStockPcs = isRestocked ? 0 : totalPieces;
+      const notReturnedPcs = (!isPickedUp && !isRestocked && !isScrapped) ? totalPieces : 0;
+      const fuTracking = resolveLineFollowUpTracking(report, line, supplierName);
 
       const rawExp = line.expiry_date || line.ai_document_metadata?.expiry_date || report.expiry_date || meta.expiry_date || '';
       const expiryDate = formatDateYmd(rawExp);
@@ -374,6 +415,7 @@ export function buildRmaMatrixDataset({
         totalInPeriod: totalPieces,
         badStockPcs,
         goodStockPcs,
+        notReturnedPcs,
         hubLabel,
         rmaId: rmaNumber,
         barcode: bc,
@@ -382,6 +424,8 @@ export function buildRmaMatrixDataset({
         storeBranch: report.rma_type === 'supplier_outbound' ? '' : (report.store_branch || ''),
         reason: line.reason || report.reason || '',
         workflowOutcome: outcome.hasDecision ? outcome.label : 'Pending Decision',
+        followUpSentCount: fuTracking.sentCount,
+        lastFollowUpSentAt: fuTracking.lastSentAt,
         reorderStatus: isReordered ? 'Reordered' : 'Pending',
         reorderPoNumber: reorderInfo.poNumber || '',
         reordered: isReordered ? 'Yes' : 'No',
@@ -421,6 +465,7 @@ export function buildRmaMatrixDataset({
         totalInPeriod: 0,
         badStockPcs: 0,
         goodStockPcs: 0,
+        notReturnedPcs: 0,
         hubLabel: '',
         rmaId: '',
         barcode: bc,
@@ -429,6 +474,8 @@ export function buildRmaMatrixDataset({
         storeBranch: '',
         reason: '',
         workflowOutcome: '',
+        followUpSentCount: '',
+        lastFollowUpSentAt: '',
         reorderStatus: '',
         reorderPoNumber: '',
         reordered: '',
@@ -452,6 +499,7 @@ export function buildRmaMatrixDataset({
   const grandTotalPcs = rows.reduce((sum, r) => sum + r.totalInPeriod, 0);
   const totalBadStockPcs = rows.reduce((sum, r) => sum + r.badStockPcs, 0);
   const totalGoodStockPcs = rows.reduce((sum, r) => sum + r.goodStockPcs, 0);
+  const totalNotReturnedPcs = rows.reduce((sum, r) => sum + (Number(r.notReturnedPcs) || 0), 0);
   const grandTotalValue = Number(rows.reduce((sum, r) => sum + r.totalValue, 0).toFixed(2));
 
   return {
@@ -466,6 +514,7 @@ export function buildRmaMatrixDataset({
     grandTotalPcs,
     totalBadStockPcs,
     totalGoodStockPcs,
+    totalNotReturnedPcs,
     grandTotalValue
   };
 }
@@ -643,6 +692,8 @@ export function buildRmaMatrixXlsxBytes({
   columns.push({ kind: 'badStock', header: 'Return Bad Stock (pcs)', width: 21 });
   const goodStockCol = columns.length;
   columns.push({ kind: 'goodStock', header: 'Return Good Stock (pcs)', width: 21 });
+  const notReturnedCol = columns.length;
+  columns.push({ kind: 'notReturned', header: 'Pcs Not Returned', width: 18 });
 
   const detailStartCol = columns.length;
   const detailCols = [
@@ -654,6 +705,8 @@ export function buildRmaMatrixXlsxBytes({
     { kind: 'detail', field: 'storeBranch', header: 'Store / Branch', width: 24, align: 'left' },
     { kind: 'detail', field: 'reason', header: 'Defect / Return Reason', width: 28, align: 'left' },
     { kind: 'detail', field: 'workflowOutcome', header: 'Workflow Outcome', width: 32, align: 'left' },
+    { kind: 'detail', field: 'followUpSentCount', header: 'Follow-Up Sent Count', width: 20, align: 'center', isNumber: true },
+    { kind: 'detail', field: 'lastFollowUpSentAt', header: 'Last Follow-Up Sent (YYYY-MM-DD HH:mm)', width: 28, align: 'left' },
     { kind: 'detail', field: 'reorderStatus', header: 'Reorder Status', width: 15, align: 'center' },
     { kind: 'detail', field: 'reorderPoNumber', header: 'Reorder PO #', width: 18, align: 'left' },
     { kind: 'detail', field: 'reordered', header: 'Re-Ordered?', width: 13, align: 'center' },
@@ -669,7 +722,6 @@ export function buildRmaMatrixXlsxBytes({
   columns.push(...detailCols);
 
   const lastColIdx = columns.length - 1;
-  const lastColLetter = colToLetter(lastColIdx);
   const grandTotalLetter = colToLetter(grandTotalCol);
 
   const scopeLabel = activeStream === 'supplier_outbound'
@@ -679,31 +731,28 @@ export function buildRmaMatrixXlsxBytes({
       : 'OVERALL RMA (CUSTOMER HUB + SUPPLIER RTV)';
   const modePrefix = isTestMode ? 'TEST MODE SANDBOX — ' : '';
   const row1Title = `${modePrefix}${scopeLabel} MATRIX REPORT`;
-  const row2Meta = `Generated: ${formatManilaTimestampDisplay()} | Period (YYYY-MM-DD): ${sDate} to ${eDate} | Line Items: ${lineCount} | SKUs: ${monitoredSkuCount} | Total Returned: ${grandTotalPcs.toLocaleString()} pcs | Total Value: PHP ${grandTotalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const row2Meta = `Generated: ${formatManilaTimestampDisplay()} | Period (YYYY-MM-DD): ${sDate} to ${eDate} | Line Items: ${lineCount} | SKUs: ${monitoredSkuCount} | Total Returned: ${grandTotalPcs.toLocaleString()} pcs | Not Returned: ${(dataset.totalNotReturnedPcs || 0).toLocaleString()} pcs | Total Value: PHP ${grandTotalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   const sheetRows = [];
-  const merges = [];
 
-  // Row 1: Title
+  // Row 1: Title (no merged cells)
   sheetRows.push(`<row r="1" ht="24" customHeight="1">${inlineStrCell('A1', 1, row1Title)}</row>`);
 
-  // Row 2: Yellow Metadata Strip A2..lastCol2
+  // Row 2: Yellow Metadata Strip A2..lastCol2 (no merged cells)
   const r2Cells = [inlineStrCell('A2', 2, row2Meta)];
   for (let c = 1; c <= lastColIdx; c++) {
     r2Cells.push(`<c r="${colToLetter(c)}2" s="2"/>`);
   }
   sheetRows.push(`<row r="2" ht="18" customHeight="1">${r2Cells.join('')}</row>`);
-  if (lastColIdx > 0) merges.push(`A2:${lastColLetter}2`);
 
-  // Row 3 & Row 4: Banners
+  // Row 3 & Row 4: Section Banners (zero merged cells)
   const r3Map = new Map();
   const r4Map = new Map();
 
-  // Frozen A..E banner (A3:E4)
-  r3Map.set(0, inlineStrCell('A3', 3, 'FROZEN PRODUCT MASTER (A..E)'));
+  // Product Master A..E banner
+  r3Map.set(0, inlineStrCell('A3', 3, 'PRODUCT MASTER (A..E)'));
   for (let c = 1; c <= 4; c++) r3Map.set(c, `<c r="${colToLetter(c)}3" s="3"/>`);
   for (let c = 0; c <= 4; c++) r4Map.set(c, `<c r="${colToLetter(c)}4" s="3"/>`);
-  merges.push('A3:E4');
 
   // Daily section banner row 3 + Alternating Navy/Sky Blue week blocks row 4
   if (lastDailySectionCol >= firstDailySectionCol) {
@@ -711,19 +760,12 @@ export function buildRmaMatrixXlsxBytes({
     for (let c = firstDailySectionCol + 1; c <= lastDailySectionCol; c++) {
       r3Map.set(c, `<c r="${colToLetter(c)}3" s="16"/>`);
     }
-    if (lastDailySectionCol > firstDailySectionCol) {
-      merges.push(`${colToLetter(firstDailySectionCol)}3:${colToLetter(lastDailySectionCol)}3`);
-    }
 
     weekMeta.forEach((wm) => {
       const sRef = `${colToLetter(wm.startCol)}4`;
-      const eRef = `${colToLetter(wm.endCol)}4`;
       r4Map.set(wm.startCol, inlineStrCell(sRef, wm.bannerStyle, wm.label));
       for (let c = wm.startCol + 1; c <= wm.endCol; c++) {
         r4Map.set(c, `<c r="${colToLetter(c)}4" s="${wm.bannerStyle}"/>`);
-      }
-      if (wm.endCol > wm.startCol) {
-        merges.push(`${sRef}:${eRef}`);
       }
     });
   }
@@ -731,26 +773,22 @@ export function buildRmaMatrixXlsxBytes({
   // Green TOTAL banner across row 3-4 above Total pcs returned
   r3Map.set(grandTotalCol, inlineStrCell(`${grandTotalLetter}3`, 5, 'TOTAL'));
   r4Map.set(grandTotalCol, `<c r="${grandTotalLetter}4" s="5"/>`);
-  merges.push(`${grandTotalLetter}3:${grandTotalLetter}4`);
 
-  // Danilo RMA / RMA banner above Return Bad Stock (pcs) & Return Good Stock (pcs)
+  // Danilo RMA / RMA banner above Return Bad Stock (pcs), Return Good Stock (pcs), Pcs Not Returned
   r3Map.set(badStockCol, inlineStrCell(`${colToLetter(badStockCol)}3`, 15, 'Danilo RMA'));
   r3Map.set(goodStockCol, `<c r="${colToLetter(goodStockCol)}3" s="15"/>`);
-  merges.push(`${colToLetter(badStockCol)}3:${colToLetter(goodStockCol)}3`);
+  r3Map.set(notReturnedCol, `<c r="${colToLetter(notReturnedCol)}3" s="15"/>`);
   r4Map.set(badStockCol, inlineStrCell(`${colToLetter(badStockCol)}4`, 4, 'RMA'));
   r4Map.set(goodStockCol, `<c r="${colToLetter(goodStockCol)}4" s="4"/>`);
-  merges.push(`${colToLetter(badStockCol)}4:${colToLetter(goodStockCol)}4`);
+  r4Map.set(notReturnedCol, `<c r="${colToLetter(notReturnedCol)}4" s="4"/>`);
 
-  // Right-side 17 columns banner row 3-4: RMA ITEM DETAILS & WORKFLOW STATUS
+  // Right-side columns banner row 3-4: RMA ITEM DETAILS & WORKFLOW STATUS
   r3Map.set(detailStartCol, inlineStrCell(`${colToLetter(detailStartCol)}3`, 16, 'RMA ITEM DETAILS & WORKFLOW STATUS'));
   for (let c = detailStartCol + 1; c <= lastColIdx; c++) {
     r3Map.set(c, `<c r="${colToLetter(c)}3" s="16"/>`);
   }
   for (let c = detailStartCol; c <= lastColIdx; c++) {
     r4Map.set(c, `<c r="${colToLetter(c)}4" s="16"/>`);
-  }
-  if (lastColIdx > detailStartCol) {
-    merges.push(`${colToLetter(detailStartCol)}3:${lastColLetter}4`);
   }
 
   const r3Cells = [];
@@ -764,7 +802,7 @@ export function buildRmaMatrixXlsxBytes({
 
   // Row 5: Column Headers
   const r5Cells = columns.map((col, cIdx) => {
-    const style = (col.kind === 'date' || col.kind === 'weekTotal' || col.kind === 'grandTotal' || col.kind === 'badStock' || col.kind === 'goodStock' || col.kind === 'totalValue')
+    const style = (col.kind === 'date' || col.kind === 'weekTotal' || col.kind === 'grandTotal' || col.kind === 'badStock' || col.kind === 'goodStock' || col.kind === 'notReturned' || col.kind === 'totalValue')
       ? 21
       : (col.align === 'center' ? 21 : 6);
     return inlineStrCell(`${colToLetter(cIdx)}5`, style, col.header);
@@ -809,11 +847,17 @@ export function buildRmaMatrixXlsxBytes({
         cells.push(numCell(ref, entry.badStockPcs > 0 ? 10 : 9, entry.badStockPcs));
       } else if (col.kind === 'goodStock') {
         cells.push(numCell(ref, entry.goodStockPcs > 0 ? 10 : 9, entry.goodStockPcs));
+      } else if (col.kind === 'notReturned') {
+        cells.push(numCell(ref, entry.notReturnedPcs > 0 ? 10 : 9, entry.notReturnedPcs));
       } else if (col.kind === 'totalValue') {
         cells.push(numCell(ref, 19, entry.totalValue));
       } else if (col.kind === 'detail') {
-        const styleIdx = col.align === 'center' ? 18 : 8;
-        cells.push(inlineStrCell(ref, styleIdx, entry[col.field] ?? ''));
+        if (col.isNumber && entry[col.field] !== '' && entry[col.field] !== null && entry[col.field] !== undefined) {
+          cells.push(numCell(ref, 17, Number(entry[col.field]) || 0));
+        } else {
+          const styleIdx = col.align === 'center' ? 18 : 8;
+          cells.push(inlineStrCell(ref, styleIdx, entry[col.field] ?? ''));
+        }
       }
     });
 
@@ -849,6 +893,8 @@ export function buildRmaMatrixXlsxBytes({
       cachedColSum = dataset.totalBadStockPcs;
     } else if (col.kind === 'goodStock') {
       cachedColSum = dataset.totalGoodStockPcs;
+    } else if (col.kind === 'notReturned') {
+      cachedColSum = dataset.totalNotReturnedPcs || 0;
     } else if (col.kind === 'totalValue') {
       cachedColSum = grandTotalValue;
     }
@@ -864,25 +910,17 @@ export function buildRmaMatrixXlsxBytes({
     return `<col min="${n}" max="${n}" width="${col.width}" customWidth="1"${outlineAttr}/>`;
   }).join('')}</cols>`;
 
-  const mergeXml = merges.length > 0
-    ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>`
-    : '';
-
-  // frozenRows=5, frozenColumns=5 (A..E + rows 1..5 frozen -> topLeftCell="F6")
+  // Unfrozen, unmerged sheet view as required
   const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <sheetViews>
-    <sheetView tabSelected="1" workbookViewId="0">
-      <pane xSplit="5" ySplit="5" topLeftCell="F6" activePane="bottomRight" state="frozen"/>
-      <selection pane="bottomRight" activeCell="F6" sqref="F6"/>
-    </sheetView>
+    <sheetView tabSelected="1" workbookViewId="0"/>
   </sheetViews>
   <sheetFormatPr defaultRowHeight="19" outlineLevelCol="1"/>
   ${colsXml}
   <sheetData>
     ${sheetRows.join('\n    ')}
   </sheetData>
-  ${mergeXml}
 </worksheet>`;
 
   const rawSheetTabName = activeStream === 'supplier_outbound'

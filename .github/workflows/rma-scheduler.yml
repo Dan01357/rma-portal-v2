@@ -40,6 +40,28 @@ jobs:
             -d '{"action":"daily-matrix","respectSchedule":true}' \
             "${{ secrets.RMA_PORTAL_URL }}/api/send-email?action=daily-matrix&respectSchedule=true${FORCE_PARAM}"
 
+      - name: Trigger Daily RMA Summary (00:00-23:59) Email (respects Settings HH:mm Asia/Manila)
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          FORCE_PARAM=""
+          if [ "${{ github.event.inputs.force_matrix }}" = "true" ]; then FORCE_PARAM="&force=true"; fi
+          curl --fail --silent --show-error -X POST \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json" \
+            -d '{"action":"daily-summary","respectSchedule":true}' \
+            "${{ secrets.RMA_PORTAL_URL }}/api/send-email?action=daily-summary&respectSchedule=true${FORCE_PARAM}"
+
+      - name: Trigger Daily 3-Tab Audit Matrix Email (respects Settings HH:mm Asia/Manila)
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          FORCE_PARAM=""
+          if [ "${{ github.event.inputs.force_matrix }}" = "true" ]; then FORCE_PARAM="&force=true"; fi
+          curl --fail --silent --show-error -X POST \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json" \
+            -d '{"action":"daily-audit-matrix","respectSchedule":true}' \
+            "${{ secrets.RMA_PORTAL_URL }}/api/send-email?action=daily-audit-matrix&respectSchedule=true${FORCE_PARAM}"
+
       - name: Trigger Daily 10-Day Pickup Follow-Up & Auto-Dispose Check (respects Settings HH:mm Asia/Manila)
         if: steps.check.outputs.ready == 'true'
         run: |

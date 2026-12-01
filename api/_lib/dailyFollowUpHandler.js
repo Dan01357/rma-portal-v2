@@ -1,6 +1,7 @@
 import { supabase } from './supabase.js';
 import { authorizeCronOrAdmin } from './cronAuth.js';
 import { syncEmailRepliesInternal } from './imapReplySyncHandler.js';
+import { inlineCidEmailImages } from './emailCidImages.js';
 import {
   createSmtpTransport,
   DEFAULT_EMAIL_RECIPIENTS,
@@ -597,13 +598,18 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
             } catch {}
 
             if (finalTo.length > 0 && transporter) {
+              const cidPayload = await inlineCidEmailImages({
+                html: emailPayload.html,
+                attachments: []
+              });
               await transporter.sendMail({
                 from: `Pingcon Marketing RMA <${smtpUser}>`,
                 to: finalTo.join(', '),
                 ...(finalCc.length > 0 ? { cc: finalCc.join(', ') } : {}),
                 subject: emailPayload.subject,
-                html: emailPayload.html,
-                text: emailPayload.text
+                html: cidPayload.html,
+                text: emailPayload.text,
+                ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
               });
             }
           }
@@ -785,13 +791,18 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
 
         try {
           if (!dryRun && transporter && finalTo.length > 0) {
+            const cidPayload = await inlineCidEmailImages({
+              html: emailPayload.html,
+              attachments: []
+            });
             await transporter.sendMail({
               from: `Pingcon Marketing RMA <${smtpUser}>`,
               to: finalTo.join(', '),
               ...(finalCc.length > 0 ? { cc: finalCc.join(', ') } : {}),
               subject: emailPayload.subject,
-              html: emailPayload.html,
-              text: emailPayload.text
+              html: cidPayload.html,
+              text: emailPayload.text,
+              ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
             });
           }
 

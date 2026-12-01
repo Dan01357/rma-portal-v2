@@ -6,7 +6,10 @@ import {
   User,
   Truck,
   Box,
-  Layers
+  Layers,
+  Mail,
+  CheckCircle2,
+  AlertTriangle
 } from 'lucide-react';
 import { formatFourChoiceOutcome, formatDateTimeYmdHm, doesCreditMemoLinkReport, resolveReorderStatus } from '../utils/rmaHelpers';
 
@@ -100,6 +103,49 @@ export default function RMATimelineAudit({
       badge: 'STAGE 4: FINANCE'
     });
   }
+
+  // Follow-up & Closure Audit Trail Milestones (10-Day SLA reminders, IMAP edits, auto-dispose, manual close)
+  const auditEntries = Array.isArray(report.audit_trail) ? report.audit_trail : [];
+  auditEntries.forEach((entry, idx) => {
+    if (!entry || typeof entry !== 'object') return;
+    const action = String(entry.action || '').toUpperCase();
+    if (action === 'FOLLOWUP_EMAIL_SENT') {
+      events.push({
+        id: `followup_${idx}_${entry.timestamp || ''}`,
+        title: '10-Day SLA Follow-Up Reminder Sent',
+        timestamp: entry.timestamp || report.updated_at,
+        actor: entry.actor || 'Daily Follow-Up Scheduler',
+        icon: Mail,
+        color: 'bg-amber-600 text-white',
+        details: entry.note || 'Follow-up email dispatched',
+        badge: 'FOLLOWUP_EMAIL_SENT'
+      });
+    } else if (action === 'AUTO_DISPOSED_AFTER_10_DAYS') {
+      events.push({
+        id: `autodisp_${idx}_${entry.timestamp || ''}`,
+        title: 'Auto-Scrapped After 10 Calendar Days',
+        timestamp: entry.timestamp || report.updated_at,
+        actor: entry.actor || 'Daily Follow-Up Scheduler',
+        icon: AlertTriangle,
+        color: 'bg-rose-600 text-white',
+        details: entry.note || '10-day SLA expired without pickup; moved to Disposal / Scrap Area',
+        badge: 'AUTO_DISPOSED_AFTER_10_DAYS'
+      });
+    } else if (action === 'FOLLOWUP_CASE_CLOSED' || action === 'FOLLOWUP_SUPPLIER_CLOSED') {
+      events.push({
+        id: `closed_${idx}_${entry.timestamp || ''}`,
+        title: action === 'FOLLOWUP_SUPPLIER_CLOSED' ? 'Supplier Follow-Up Case Closed' : 'RMA Case Closed',
+        timestamp: entry.timestamp || report.updated_at,
+        actor: entry.actor || 'Admin',
+        icon: CheckCircle2,
+        color: 'bg-emerald-600 text-white',
+        details: entry.note || 'Follow-up SLA closed',
+        badge: action
+      });
+    }
+  });
+
+  events.sort((a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime());
 
   return (
     <div className="space-y-3">

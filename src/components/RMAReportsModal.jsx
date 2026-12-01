@@ -30,6 +30,7 @@ import TablePagination from './TablePagination';
 import TableRowActionsMenu from './TableRowActionsMenu';
 import { exportRMAReportsToXlsx } from '../utils/exportCsv';
 import { formatFourChoiceOutcome, formatLifecycleStage, getRealPhotos, normalizeWarehouseLocation, formatDateYmd, formatDateTimeYmdHm, getGpsAddressDisplay, getGpsMapUrl, resolveReorderStatus } from '../utils/rmaHelpers';
+import { computeFourStepWorkflow } from '../utils/followUpWorkflow';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 
 export default function RMAReportsModal({ 
@@ -740,6 +741,7 @@ export default function RMAReportsModal({
                             const stageInfo = formatLifecycleStage(item.status, item);
                             const outcome = formatFourChoiceOutcome(item);
                             const reorderInfo = resolveReorderStatus(item);
+                            const wfInfo = computeFourStepWorkflow(item, savedProductsList);
                             return (
                               <div className="inline-flex flex-col items-center gap-1 max-w-full">
                                 <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold border uppercase tracking-wider inline-block leading-tight text-center shadow-2xs ${stageInfo.color}`}>
@@ -748,6 +750,11 @@ export default function RMAReportsModal({
                                 <span className={`px-1.5 py-0.5 rounded-lg text-[9px] font-extrabold border inline-block leading-tight text-center shadow-2xs ${outcome.badgeColor}`}>
                                   {outcome.label}
                                 </span>
+                                {wfInfo.sentCount > 0 && (
+                                  <span className="px-1.5 py-0.2 rounded-md text-[8.5px] font-mono font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap">
+                                    📧 Sent: {wfInfo.sentCount}{wfInfo.lastSentPhtDate ? ` (${wfInfo.lastSentPhtDate})` : ''}
+                                  </span>
+                                )}
                                 <span
                                   className={`px-1.5 py-0.5 rounded-md text-[9px] font-extrabold border inline-block leading-tight text-center ${reorderInfo.badgeColor}`}
                                   title={reorderInfo.isReordered

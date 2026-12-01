@@ -16,7 +16,8 @@ import {
   summarizeBatchSuppliers,
   isRealSupplierName,
   isMixedSuppliersSummary,
-  resolveReorderStatus
+  resolveReorderStatus,
+  computeItemPiecesAndValue
 } from './rmaHelpers';
 import { getCleanHumanWorkflowStatus } from './followUpWorkflow';
 import { downloadTableXlsx } from './exportXlsx';
@@ -31,12 +32,29 @@ function getWorkflowExportFields(r, savedProducts = []) {
     : (wf.followUpEnabled ? `Day ${wf.calendarDay} of 10` : 'Paused / Off');
   const pickedUpDate = wf.step3.dateYmd || (wf.isAutoClosed || wf.isExpiredAfter10Days ? 'Expired (>10 Days)' : '');
   const caseClosedDate = wf.step4.dateYmd || '';
+  const { totalPieces } = computeItemPiecesAndValue(r, savedProducts);
+  const notReturnedPcs = (!wf.isPickedUp && !wf.isRestocked && !wf.isScrapped && !wf.isClosed)
+    ? totalPieces
+    : 0;
+  const fuMeta = (r?.ai_document_metadata?.follow_up && typeof r.ai_document_metadata.follow_up === 'object')
+    ? r.ai_document_metadata.follow_up
+    : {};
+  const trailFollowUps = Array.isArray(r?.audit_trail)
+    ? r.audit_trail.filter((e) => e?.action === 'FOLLOWUP_EMAIL_SENT')
+    : [];
+  const followUpSentCount = Math.max(0, Number(wf.sentCount ?? fuMeta.sent_count ?? trailFollowUps.length ?? 0) || 0);
+  const rawLastAt = fuMeta.last_sent_at || (trailFollowUps.length > 0 ? trailFollowUps[trailFollowUps.length - 1]?.timestamp : '');
+  const lastFollowUpSentAt = rawLastAt ? formatDateTimeYmdHm(rawLastAt) : '';
+
   return {
     cleanStatusLabel: outcome?.shortStatus || statusInfo.label,
     workflowStep: wf.stepSummary,
     followUpDay,
     pickedUpDate,
     caseClosedDate,
+    notReturnedPcs,
+    followUpSentCount,
+    lastFollowUpSentAt,
     reorderStatusLabel: reorderInfo.isReordered ? 'Reordered' : 'Pending',
     reorderPoNumber: reorderInfo.poNumber || '',
     reorderedDateTime: reorderInfo.isReordered && reorderInfo.reorderedAt
@@ -168,6 +186,9 @@ export function exportRMAReportsToXlsx(reports, filename = null, savedProducts =
     { header: 'Notes', width: 32, type: 'text' },
     { header: 'Workflow Step (1-4)', width: 28, type: 'text' },
     { header: 'Follow-Up Day (of 10)', width: 18, type: 'text' },
+    { header: 'Pcs Not Returned', width: 18, type: 'number' },
+    { header: 'Follow-Up Sent Count', width: 20, type: 'number' },
+    { header: 'Last Follow-Up Sent (YYYY-MM-DD HH:mm)', width: 28, type: 'text' },
     { header: 'Reorder Status', width: 16, type: 'text' },
     { header: 'Reorder PO #', width: 18, type: 'text' },
     { header: 'Reordered Date (YYYY-MM-DD HH:mm)', width: 24, type: 'text' },
@@ -221,6 +242,9 @@ export function exportRMAReportsToXlsx(reports, filename = null, savedProducts =
       r.notes || '',
       wfExport.workflowStep,
       wfExport.followUpDay,
+      wfExport.notReturnedPcs,
+      wfExport.followUpSentCount,
+      wfExport.lastFollowUpSentAt,
       wfExport.reorderStatusLabel,
       wfExport.reorderPoNumber,
       wfExport.reorderedDateTime,
@@ -282,6 +306,9 @@ export function exportCustomerInboundRMAsToXlsx(reports, filename = null, savedP
     { header: 'Customer Notes', width: 32, type: 'text' },
     { header: 'Workflow Step (1-4)', width: 28, type: 'text' },
     { header: 'Follow-Up Day (of 10)', width: 18, type: 'text' },
+    { header: 'Pcs Not Returned', width: 18, type: 'number' },
+    { header: 'Follow-Up Sent Count', width: 20, type: 'number' },
+    { header: 'Last Follow-Up Sent (YYYY-MM-DD HH:mm)', width: 28, type: 'text' },
     { header: 'Reorder Status', width: 16, type: 'text' },
     { header: 'Reorder PO #', width: 18, type: 'text' },
     { header: 'Reordered Date (YYYY-MM-DD HH:mm)', width: 24, type: 'text' },
@@ -329,6 +356,9 @@ export function exportCustomerInboundRMAsToXlsx(reports, filename = null, savedP
       r.notes || '',
       wfExport.workflowStep,
       wfExport.followUpDay,
+      wfExport.notReturnedPcs,
+      wfExport.followUpSentCount,
+      wfExport.lastFollowUpSentAt,
       wfExport.reorderStatusLabel,
       wfExport.reorderPoNumber,
       wfExport.reorderedDateTime,
@@ -389,6 +419,9 @@ export function exportSupplierOutboundClaimsToXlsx(reports, filename = null, sav
     { header: 'Warehouse Notes', width: 32, type: 'text' },
     { header: 'Workflow Step (1-4)', width: 28, type: 'text' },
     { header: 'Follow-Up Day (of 10)', width: 18, type: 'text' },
+    { header: 'Pcs Not Returned', width: 18, type: 'number' },
+    { header: 'Follow-Up Sent Count', width: 20, type: 'number' },
+    { header: 'Last Follow-Up Sent (YYYY-MM-DD HH:mm)', width: 28, type: 'text' },
     { header: 'Reorder Status', width: 16, type: 'text' },
     { header: 'Reorder PO #', width: 18, type: 'text' },
     { header: 'Reordered Date (YYYY-MM-DD HH:mm)', width: 24, type: 'text' },
@@ -436,6 +469,9 @@ export function exportSupplierOutboundClaimsToXlsx(reports, filename = null, sav
       r.notes || '',
       wfExport.workflowStep,
       wfExport.followUpDay,
+      wfExport.notReturnedPcs,
+      wfExport.followUpSentCount,
+      wfExport.lastFollowUpSentAt,
       wfExport.reorderStatusLabel,
       wfExport.reorderPoNumber,
       wfExport.reorderedDateTime,

@@ -1258,10 +1258,10 @@ export const catalogService = {
       localStorage.setItem(storageKey, String(nextSeq));
     } catch {}
 
-    const seqStr = String(nextSeq).padStart(4, '0');
+    const seqStr = String(nextSeq).padStart(5, '0');
     const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
     let rand = '';
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       rand += chars.charAt(Math.floor(Math.random() * chars.length));
     }
 
@@ -3736,7 +3736,7 @@ export const catalogService = {
   /**
    * Explicitly close the 4-Step Follow-Up workflow (supports per-supplier SLA close inside mixed batches or full case close)
    */
-  async closeFollowUpCase(report, { reason = 'Picked Up — Case Closed', markPickedUp = true, actorName = 'Admin', targetSupplierKey = null } = {}) {
+  async closeFollowUpCase(report, { reason = 'Picked Up — Case Closed', markPickedUp = true, actorName = 'Admin', targetSupplierKey = null, sendThankYouEmail = true } = {}) {
     const { existing, resolvedId, rmaNumber } = await this._resolveLatestRmaParentRow(report);
     const existingMeta = (existing?.ai_document_metadata && typeof existing.ai_document_metadata === 'object')
       ? { ...existing.ai_document_metadata }
@@ -3908,8 +3908,18 @@ export const catalogService = {
     } catch {}
 
     const savedRow = Array.isArray(savedRows) && savedRows.length > 0 ? savedRows[0] : null;
+    const finalRecord = savedRow || { ...existing, ...updates, id: resolvedId };
+    if (markPickedUp && sendThankYouEmail !== false && typeof window !== 'undefined') {
+      notificationService.sendCaseClosedThankYouEmail({
+        report: finalRecord,
+        actorName,
+        pickedUpBy: actorName,
+        closeReason: reason,
+        isTestMode: recordIsTest
+      }).catch((e) => console.warn('Non-blocking case closed Thank You email error:', e?.message || e));
+    }
     this.notifyChange('triage-updated', { id: resolvedId, rmaNumber, status: savedRow?.status || nextStatus });
-    return savedRow || { ...existing, ...updates, id: resolvedId };
+    return finalRecord;
   }
 };
 

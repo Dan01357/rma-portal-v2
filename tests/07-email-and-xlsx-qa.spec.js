@@ -114,8 +114,9 @@ function assertStrictOoxmlWorkbook(buf, { expectMatrixPanes = true } = {}) {
 
   const sheetXml = entries.get('xl/worksheets/sheet1.xml');
   if (expectMatrixPanes) {
-    expect(sheetXml).toContain('xSplit="5" ySplit="5" topLeftCell="F6" activePane="bottomRight" state="frozen"');
-    expect(sheetXml).toContain('<selection pane="bottomRight"');
+    // Unfrozen & unmerged strict layout rule: zero frozen panes and zero merged cells
+    expect(sheetXml).not.toContain('state="frozen"');
+    expect(sheetXml).not.toContain('<mergeCell');
   }
 
   // Check all <col> attributes have min <= max
@@ -596,7 +597,10 @@ test.describe('Suite 07: Emails (Intake + 4 Lifecycle Events w/ PDF), mgan@pingc
         const rawBuf = fs.readFileSync(testMatrixPath);
         const zipEntries = assertStrictOoxmlWorkbook(rawBuf, { expectMatrixPanes: true });
         const xmlStr = zipEntries.get('xl/worksheets/sheet1.xml') || '';
-        expect(xmlStr).toContain('xSplit="5" ySplit="5" topLeftCell="F6"');
+        expect(xmlStr).not.toContain('state="frozen"');
+        expect(xmlStr).not.toContain('<mergeCell');
+        expect(xmlStr).toContain('Pcs Not Returned');
+        expect(xmlStr).toContain('Follow-Up Sent Count');
         expect(xmlStr).toContain('Serial No.');
         expect(xmlStr).toContain('Category');
         expect(xmlStr).toContain('Supplier Name');
@@ -1075,11 +1079,12 @@ test.describe('Suite 07: Emails (Intake + 4 Lifecycle Events w/ PDF), mgan@pingc
             },
             isTestMode: true
           });
-          expect(built.subject).toMatch(/^\[TEST\] /);
-          expect(built.subject).toContain(`Day ${dayNum} of 10`);
-          expect(built.subject).toContain(streamSpec.expectedHeader);
+          expect(built.subject).toMatch(/^\[TEST\] \[RMA-TEST-DAY-\d+\]/);
+          expect(built.html).toContain('Status:');
+          expect(built.html).toContain(`Day ${dayNum} of 10`);
+          expect(built.html).toContain(streamSpec.expectedHeader);
           expect(built.html).toContain('4-Step Workflow');
-          expect(built.html).toContain('Step 1: Report Date');
+          expect(built.html).toContain('Step 1 – RMA Filed');
           expect(built.html).toContain(`Day ${dayNum} of 10`);
           expect(built.html).toContain('10 calendar days');
           expect(built.html).toContain('health and sanitation risks');

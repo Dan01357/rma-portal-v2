@@ -714,6 +714,140 @@ test('batch .xlsx omits misleading single-item top fields, puts Supplier Name/To
   assert.equal(parsed.manifestUpdates[1].batch_lot_number, 'LOT-02');
 });
 
+test('encryptXlsxBuffer + decryptXlsxBufferIfNeeded round-trips OLE2 encrypted 5-digit RMA workbook and unencrypted fallback', async () => {
+  const { encryptXlsxBuffer, decryptXlsxBufferIfNeeded } = await import('../api/_lib/xlsxCrypto.js');
+  const plainBuf = Buffer.from(
+    buildRmaAlertXlsxBytes(
+      {
+        rma_number: 'RMA-2026-00001-K9M2P',
+        barcode: '4800012345678',
+        name: '5-Digit Encrypted Test Item',
+        supplier_name: 'Encrypt Test Supplier',
+        quantity: 4,
+        unit_name: 'pc'
+      },
+      { subject: '[RMA-2026-00001-K9M2P] 5-Digit Encrypted Test Item' }
+    )
+  );
+
+  // Unencrypted passthrough check
+  const plainPass = await decryptXlsxBufferIfNeeded(plainBuf, ['any-pwd']);
+  assert.equal(plainPass.wasEncrypted, false);
+
+  // Encrypted round-trip produces OLE2 magic bytes (0xD0 0xCF 0x11 0xE0)
+  const encryptedBuf = await encryptXlsxBuffer(plainBuf, 'AdminSecret#2026');
+  assert.equal(encryptedBuf[0], 0xd0);
+  assert.equal(encryptedBuf[1], 0xcf);
+  assert.equal(encryptedBuf[2], 0x11);
+  assert.equal(encryptedBuf[3], 0xe0);
+
+  await assert.rejects(
+    () => decryptXlsxBufferIfNeeded(encryptedBuf, ['WrongPassword']),
+    /XLSX_DECRYPT_FAILED/
+  );
+
+  const decRes = await decryptXlsxBufferIfNeeded(encryptedBuf, ['WrongFirst', 'AdminSecret#2026']);
+  assert.equal(decRes.wasEncrypted, true);
+  assert.equal(decRes.buffer[0], 0x50);
+  assert.equal(decRes.buffer[1], 0x4b);
+
+  const parsed = extractRmaUpdatesFromXlsxBuffer(decRes.buffer, {
+    subjectHint: '[RMA-2026-00001-K9M2P] 5-Digit Encrypted Test Item'
+  });
+  assert.equal(parsed.isRmaWorksheet, true);
+  assert.equal(parsed.rmaNumber, 'RMA-2026-00001-K9M2P');
+});
+
+test('Matrix, Daily Summary & 3-Tab Audit Matrix have zero frozen panes, zero merged cells & valid formulas', async () => {
+  const { buildRmaMatrixXlsxBytes } = await import('../src/utils/exportMatrixXlsx.js');
+  const { buildRmaDailySummaryXlsxBytes } = await import('../src/utils/exportSummaryXlsx.js');
+  const { buildRmaAuditMatrixXlsxBytes } = await import('../src/utils/exportAuditMatrixXlsx.js');
+
+  const todayYmd = new Date().toISOString().slice(0, 10);
+  const sampleReports = [
+    {
+      id: 1,
+      rma_number: 'RMA-2026-00001-ABCDE',
+      rma_type: 'supplier_outbound',
+      status: 'pending',
+      supplier_name: 'Audit Test Supplier',
+      barcode: '4801112223334',
+      code: 'SKU-AUD-1',
+      name: 'Audit Test Biscuit',
+      quantity: 10,
+      unit_name: 'pc',
+      price: 25,
+      created_at: `${todayYmd}T01:00:00.000Z`,
+      ai_document_metadata: {
+        follow_up: { sent_count: 2, last_sent_at: `${todayYmd}T05:00:00.000Z` }
+      }
+    }
+  ];
+
+  const matrixRes = buildRmaMatrixXlsxBytes({
+    reports: sampleReports,
+    startDate: '2026-10-01',
+    endDate: todayYmd,
+    includeAllRecords: true
+  });
+  const mEntries = parseZipEntriesFromBuffer(Buffer.from(matrixRes.bytes));
+  const mXml = mEntries.get('xl/worksheets/sheet1.xml').toString('utf8');
+  assert.equal(mXml.includes('state="frozen"'), false);
+  assert.equal(mXml.includes('<mergeCell'), false);
+  assert.equal(mXml.includes('Pcs Not Returned'), true);
+  assert.equal(mXml.includes('Follow-Up Sent Count'), true);
+
+  const summaryRes = buildRmaDailySummaryXlsxBytes({ reports: sampleReports, dateYmd: todayYmd });
+  const sEntries = parseZipEntriesFromBuffer(Buffer.from(summaryRes.bytes));
+  const sXml = sEntries.get('xl/worksheets/sheet1.xml').toString('utf8');
+  assert.equal(sXml.includes('state="frozen"'), false);
+  assert.equal(sXml.includes('<mergeCell'), false);
+  assert.equal(sXml.includes('RMA-2026-00001-ABCDE'), true);
+
+  const auditRes = buildRmaAuditMatrixXlsxBytes({
+    reports: sampleReports,
+    secondPartyCounts: [{ sku: 'SKU-AUD-1', pcsReturned: 6, pcsNotReturned: 6, totalPcs: 6 }],
+    startDate: '2026-10-01',
+    endDate: todayYmd
+  });
+  const aEntries = parseZipEntriesFromBuffer(Buffer.from(auditRes.bytes));
+  assert.ok(aEntries.has('xl/worksheets/sheet1.xml'));
+  assert.ok(aEntries.has('xl/worksheets/sheet2.xml'));
+  assert.ok(aEntries.has('xl/worksheets/sheet3.xml'));
+  const wbXml = aEntries.get('xl/workbook.xml').toString('utf8');
+  assert.equal(wbXml.includes('name="Result"'), true);
+  assert.equal(wbXml.includes('name="Self"'), true);
+  assert.equal(wbXml.includes('name="Second Party"'), true);
+  const tab1Xml = aEntries.get('xl/worksheets/sheet1.xml').toString('utf8');
+  assert.equal(tab1Xml.includes('state="frozen"'), false);
+  assert.equal(tab1Xml.includes('<mergeCell'), false);
+  assert.match(tab1Xml, /<f>Self![A-Z]+\d+-(&apos;|')Second Party(&apos;|')![A-Z]+\d+<\/f>/);
+  assert.equal(auditRes.dataset.selfTotals.returned, 10);
+  assert.equal(auditRes.dataset.secondPartyTotals.returned, 6);
+  assert.equal(auditRes.dataset.resultTotals.returned, 4);
+});
+
+test('inlineCidEmailImages converts remote HTTPS image links into cid attachments cleanly', async () => {
+  const { inlineCidEmailImages } = await import('../api/_lib/emailCidImages.js');
+  const fakeImgBytes = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+  const res = await inlineCidEmailImages({
+    html: '<p>Photo:</p><img src="https://example.supabase.co/storage/v1/object/public/rma/p1.jpg" />',
+    attachments: [{ filename: 'proof_photo_1.jpg', path: 'https://example.supabase.co/storage/v1/object/public/rma/p1.jpg' }],
+    fetchFn: async () => ({
+      ok: true,
+      headers: { get: () => 'image/jpeg' },
+      arrayBuffer: async () => fakeImgBytes.buffer
+    })
+  });
+  assert.equal(res.inlinedCount, 1);
+  assert.equal(res.html.includes('https://'), false);
+  assert.match(res.html, /src="cid:[^"]+"/);
+  assert.equal(res.attachments.length, 1);
+  assert.ok(res.attachments[0].cid);
+  assert.ok(Buffer.isBuffer(res.attachments[0].content));
+});
+
+
 
 
 

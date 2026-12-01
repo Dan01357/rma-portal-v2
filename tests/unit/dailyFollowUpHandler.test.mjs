@@ -277,7 +277,10 @@ test('handleDailyFollowUp non-dryRun sends Day 1 accelerated email via smtp.tran
   assert.match(sentEmails[0].from, /mailer@pingconmarketing\.com/);
   assert.equal(sentEmails[0].to, 'sandbox-qa@pingconmarketing.com');
   assert.doesNotMatch(sentEmails[0].to, /real-live-vendor@suysing\.com/);
-  assert.match(sentEmails[0].subject, /^\[TEST\] \[Follow-Up \| .+ — Day 1 of 10\] RMA-TEST-2026-0999-ABCD/);
+  assert.match(sentEmails[0].subject, /^\[TEST\] \[RMA-TEST-2026-0999-ABCD\] /);
+  assert.match(sentEmails[0].html, /Status:<\/strong>\s*[A-Za-z]{3}\s+\d{1,2},\s+\d{4}\s+-\s+Day\s+1\s+of\s+10\s+Waiting for Supplier Pickup/i);
+  assert.match(sentEmails[0].text, /Status:\s*[A-Za-z]{3}\s+\d{1,2},\s+\d{4}\s+-\s+Day\s+1\s+of\s+10\s+Waiting for Supplier Pickup/i);
+  assert.equal(Array.isArray(sentEmails[0].attachments) ? sentEmails[0].attachments.length : 0, 0);
 
   assert.equal(db.updatePayloads.length, 1);
   assert.equal('updated_at' in db.updatePayloads[0], false);

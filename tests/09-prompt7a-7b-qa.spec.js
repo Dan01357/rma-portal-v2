@@ -659,7 +659,7 @@ test.describe('Suite 09: Serial No. Exports, Admin-Only Test Recipients, Pinpoin
       });
       await expect(quickModal.getByText(/Day 0/i).first()).toBeVisible();
       await expect(quickModal.getByText(/Pending Pickup/i).first()).toBeVisible();
-      await expect(quickModal.getByText(/Step 2: Waiting For Pickup/i).first()).toBeVisible();
+      await expect(quickModal.getByText(/Step 2 – Approval \(Waiting for (?:Supplier Pickup|Handover)\)/i).first()).toBeVisible();
       await expect(quickModal.getByText('PW Test Reset Preservation Supplier').first()).toBeVisible();
       await quickModal.getByRole('button', { name: /Done \/ Close/i }).click();
 

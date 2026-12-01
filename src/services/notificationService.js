@@ -23,7 +23,10 @@ import {
   normalizeTestStepIntervalSeconds,
   normalizeTimeHhmm,
   computeFourStepWorkflow,
-  renderWorkflowStepsHtml
+  renderWorkflowStepsHtml,
+  buildCaseClosedThankYouEmailContent,
+  resolvePrimaryProductName,
+  formatMonthDayYear
 } from '../utils/followUpWorkflow';
 import {
   isTestRecord,
@@ -82,6 +85,9 @@ const TEST_EMAIL_PROFILES_STORAGE_KEY = 'rma_portal_test_email_recipients_by_typ
 const MATRIX_CONFIG_STORAGE_KEY = 'rma_portal_daily_matrix_config';
 const FOLLOWUP_CONFIG_STORAGE_KEY = 'rma_portal_daily_followup_config';
 const SANDBOX_EMAIL_STORAGE_KEY = 'rma_portal_test_sandbox_email';
+const XLSX_PROTECTION_STORAGE_KEY = 'rma_portal_xlsx_protection_config';
+const SECOND_PARTY_COUNTS_STORAGE_KEY = 'rma_portal_second_party_audit_counts';
+const DEFAULT_MATRIX_START_DATE = '2026-10-01';
 const EMAIL_RECIPIENTS_STORAGE_KEY = 'rma_portal_email_recipients';
 const TEST_EMAIL_RECIPIENTS_STORAGE_KEY = 'rma_portal_test_email_recipients';
 
@@ -111,6 +117,12 @@ function resolveEmailProfileKey(emailType) {
 
 function getDefaultMatrixDates(rollingDays = 14) {
   const end = formatDateYmd(new Date()) || new Date().toISOString().slice(0, 10);
+  if (!rollingDays) {
+    return {
+      startDate: DEFAULT_MATRIX_START_DATE,
+      endDate: end
+    };
+  }
   const days = Math.max(1, Math.min(365, parseInt(rollingDays, 10) || 14));
   const [y, m, d] = end.split('-').map(Number);
   const utc = new Date(Date.UTC(y, m - 1, d));
@@ -507,7 +519,7 @@ export const notificationService = {
    * Read Overall Matrix cron schedule & default window config
    */
   getDailyMatrixConfig() {
-    const defaultsWindow = getDefaultMatrixDates(14);
+    const defaultsWindow = getDefaultMatrixDates(0);
     const autoProfile = this.getEmailProfile('daily_matrix_auto');
     let saved = null;
     try {
@@ -518,7 +530,6 @@ export const notificationService = {
     } catch {}
 
     const rollingDays = Math.max(1, Math.min(365, parseInt(saved?.rollingDays, 10) || 14));
-    const rangeDates = getDefaultMatrixDates(rollingDays);
     const toList = autoProfile.isCustom
       ? autoProfile.toList
       : (splitEmailList(saved?.toList ?? saved?.toEmail).length > 0
@@ -539,17 +550,18 @@ export const notificationService = {
       rollingDays,
       startDate: saved?.rangeMode === 'custom' && /^\d{4}-\d{2}-\d{2}$/.test(String(saved?.startDate || ''))
         ? saved.startDate
-        : (rangeDates.startDate || defaultsWindow.startDate),
+        : DEFAULT_MATRIX_START_DATE,
       endDate: saved?.rangeMode === 'custom' && /^\d{4}-\d{2}-\d{2}$/.test(String(saved?.endDate || ''))
         ? saved.endDate
-        : (rangeDates.endDate || defaultsWindow.endDate),
+        : (defaultsWindow.endDate),
       stream: validStream,
       includeAllRecords: Number(saved?.defaultPolicyVersion || 0) >= 2
         ? saved?.includeAllRecords !== false
         : true,
       includeZeroCatalogSkus: Boolean(saved?.includeZeroCatalogSkus),
       autoEnabled: saved?.autoEnabled !== false,
-      autoSendTimePht: normalizeTimeHhmm(saved?.autoSendTimePht, DEFAULT_MATRIX_SEND_TIME_PHT)
+      autoSendTimePht: normalizeTimeHhmm(saved?.autoSendTimePht, DEFAULT_MATRIX_SEND_TIME_PHT),
+      supplierStatusReportsEnabled: Boolean(saved?.supplierStatusReportsEnabled)
     };
   },
 
@@ -559,14 +571,14 @@ export const notificationService = {
   async saveDailyMatrixConfig(cfg = {}, { skipProfileSync = false } = {}) {
     const prev = this.getDailyMatrixConfig();
     const rollingDays = Math.max(1, Math.min(365, parseInt(cfg.rollingDays ?? prev.rollingDays, 10) || 14));
-    const rollingWindow = getDefaultMatrixDates(rollingDays);
+    const defaultsWindow = getDefaultMatrixDates(0);
     const rangeMode = cfg.rangeMode === 'custom' ? 'custom' : 'rolling';
     const startDate = rangeMode === 'custom' && /^\d{4}-\d{2}-\d{2}$/.test(String(cfg.startDate || ''))
       ? cfg.startDate
-      : (cfg.startDate && rangeMode === 'custom' ? cfg.startDate : rollingWindow.startDate);
+      : (cfg.startDate && /^\d{4}-\d{2}-\d{2}$/.test(String(cfg.startDate)) ? cfg.startDate : DEFAULT_MATRIX_START_DATE);
     const endDate = rangeMode === 'custom' && /^\d{4}-\d{2}-\d{2}$/.test(String(cfg.endDate || ''))
       ? cfg.endDate
-      : (cfg.endDate && rangeMode === 'custom' ? cfg.endDate : rollingWindow.endDate);
+      : (cfg.endDate && rangeMode === 'custom' ? cfg.endDate : defaultsWindow.endDate);
     const stream = ['overall', 'customer_inbound', 'supplier_outbound'].includes(cfg.stream)
       ? cfg.stream
       : prev.stream;
@@ -592,6 +604,9 @@ export const notificationService = {
         : Boolean(prev.includeZeroCatalogSkus),
       autoEnabled: cfg.autoEnabled !== undefined ? Boolean(cfg.autoEnabled) : prev.autoEnabled !== false,
       autoSendTimePht: normalizeTimeHhmm(cfg.autoSendTimePht ?? prev.autoSendTimePht, DEFAULT_MATRIX_SEND_TIME_PHT),
+      supplierStatusReportsEnabled: cfg.supplierStatusReportsEnabled !== undefined
+        ? Boolean(cfg.supplierStatusReportsEnabled)
+        : Boolean(prev.supplierStatusReportsEnabled),
       updatedAt: new Date().toISOString()
     };
 
@@ -734,6 +749,82 @@ export const notificationService = {
     return nextCfg;
   },
 
+  getXlsxProtectionConfig() {
+    let saved = null;
+    try {
+      if (typeof window !== 'undefined') {
+        const raw = localStorage.getItem(XLSX_PROTECTION_STORAGE_KEY);
+        if (raw) saved = JSON.parse(raw);
+      }
+    } catch {}
+    const password = String(saved?.password || '');
+    return {
+      enabled: Boolean(saved?.enabled && password.length > 0),
+      password,
+      updatedAt: saved?.updatedAt || null
+    };
+  },
+
+  async saveXlsxProtectionConfig(cfg = {}) {
+    const prev = this.getXlsxProtectionConfig();
+    const password = cfg.password !== undefined ? String(cfg.password) : prev.password;
+    const enabled = cfg.enabled !== undefined ? Boolean(cfg.enabled) : Boolean(password);
+    const nextCfg = {
+      enabled: Boolean(enabled && password.length > 0),
+      password,
+      updatedAt: new Date().toISOString()
+    };
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(XLSX_PROTECTION_STORAGE_KEY, JSON.stringify(nextCfg));
+      broadcastSettingsSync({ xlsxProtectionConfig: nextCfg });
+    }
+    try {
+      await supabase
+        .from('rma_settings')
+        .upsert({
+          key: 'xlsx_protection_config',
+          value: nextCfg,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'key' });
+    } catch (e) {
+      console.warn('Notice saving xlsx_protection_config:', e?.message || e);
+    }
+    return nextCfg;
+  },
+
+  getSecondPartyAuditCounts() {
+    try {
+      if (typeof window !== 'undefined') {
+        const raw = localStorage.getItem(SECOND_PARTY_COUNTS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      }
+    } catch {}
+    return [];
+  },
+
+  async saveSecondPartyAuditCounts(entries = []) {
+    const normalized = Array.isArray(entries) ? entries.filter((e) => e && typeof e === 'object') : [];
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(SECOND_PARTY_COUNTS_STORAGE_KEY, JSON.stringify(normalized));
+      broadcastSettingsSync({ secondPartyAuditCounts: normalized });
+    }
+    try {
+      await supabase
+        .from('rma_settings')
+        .upsert({
+          key: 'second_party_audit_counts',
+          value: normalized,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'key' });
+    } catch (e) {
+      console.warn('Notice saving second_party_audit_counts:', e?.message || e);
+    }
+    return normalized;
+  },
+
   /**
    * Load Global recipients, per-email profiles, Daily Matrix, Follow-Up & Sandbox config from Supabase
    */
@@ -749,7 +840,9 @@ export const notificationService = {
           'test_email_recipients_by_type',
           'daily_matrix_config',
           'daily_followup_config',
-          'test_sandbox_email'
+          'test_sandbox_email',
+          'xlsx_protection_config',
+          'second_party_audit_counts'
         ]);
 
       if (!error && Array.isArray(data)) {
@@ -815,6 +908,20 @@ export const notificationService = {
         if (sandboxRaw) {
           if (typeof window !== 'undefined') {
             localStorage.setItem(SANDBOX_EMAIL_STORAGE_KEY, normalizeSandboxEmail(sandboxRaw));
+          }
+        }
+
+        const xlsxProtRaw = map.get('xlsx_protection_config');
+        if (xlsxProtRaw && typeof xlsxProtRaw === 'object') {
+          if (typeof window !== 'undefined') {
+            localStorage.setItem(XLSX_PROTECTION_STORAGE_KEY, JSON.stringify(xlsxProtRaw));
+          }
+        }
+
+        const secondPartyRaw = map.get('second_party_audit_counts');
+        if (Array.isArray(secondPartyRaw)) {
+          if (typeof window !== 'undefined') {
+            localStorage.setItem(SECOND_PARTY_COUNTS_STORAGE_KEY, JSON.stringify(secondPartyRaw));
           }
         }
 
@@ -1202,7 +1309,8 @@ export const notificationService = {
         }
       }
 
-      const rawSubject = `[RMA Alert] ${report.rma_number || 'New Return'}: ${report.name || report.barcode} (${report.reason || 'Damaged'})`;
+      const productLabel = resolvePrimaryProductName(report, report.name || report.barcode || 'New Return');
+      const rawSubject = `[${report.rma_number || 'New Return'}] ${productLabel}`;
       const subject = formatTestEmailSubject(rawSubject, testActive);
 
       const htmlBody = this.generateEmailHtml(report, config, testActive, { editUrl, editorAuthorizedEmail, editorAuthorizedEmails });
@@ -1611,6 +1719,12 @@ export const notificationService = {
           </div>
 
           <div class="content">
+            ${isPickupEvent ? `
+            <div style="background: #ecfdf5; border: 1px solid #86efac; border-left: 4px solid #10b981; color: #065f46; padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-size: 13px; line-height: 1.5;">
+              <strong>Status:</strong> ${escapeEmailHtml(formatMonthDayYear(new Date()))} - Case Closed (Finished Picked Up)<br/>
+              <strong>Thank you!</strong> Return pickup is complete and this RMA case is now closed. No further follow-up reminders will be sent.
+            </div>` : ''}
+
             ${pdfAttachedFilename ? `
             <div style="background: #eef2ff; border: 1px solid #c7d2fe; color: #1e3a8a; padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-size: 13px; font-weight: 700;">
               📎 Attached Official PDF Form: <span style="font-family: monospace;">${escapeEmailHtml(pdfAttachedFilename)}</span>
@@ -2067,6 +2181,10 @@ export const notificationService = {
       });
       const plainTextLines = [
         `${testActive ? '[TEST] ' : ''}${baseSubject}`,
+        ...(isPickupEvent ? [
+          `Status: ${formatMonthDayYear(new Date())} - Case Closed (Finished Picked Up)`,
+          'Thank you! Return pickup is complete and this RMA case is now closed.'
+        ] : []),
         `${isCustomerStream && isPickupEvent ? 'Customer / Outlet' : 'Supplier / Vendor'}: ${partyDisplay}`,
         ...(isDebitClaimEvent
           ? [
@@ -2220,6 +2338,202 @@ export const notificationService = {
         };
       }
       return data || { success: false, error: 'Empty response from server.' };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  },
+
+  /**
+   * Manually trigger or schedule Daily Summary (00:00–23:59) (.xlsx) dispatch
+   */
+  async sendDailySummaryEmailNow({
+    dateYmd,
+    stream,
+    to,
+    toList,
+    cc,
+    ccList,
+    isTestMode = false,
+    force = true,
+    dryRun = false,
+    respectSchedule = false,
+    sendSupplierStatusReports
+  } = {}) {
+    try {
+      let accessToken = '';
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        accessToken = session?.access_token || '';
+      } catch {}
+      const headers = { 'Content-Type': 'application/json' };
+      if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+      const payload = {
+        action: 'daily-summary',
+        isTestMode: Boolean(isTestMode),
+        sandboxEmail: this.getTestSandboxEmail(),
+        force: Boolean(force),
+        dryRun: Boolean(dryRun),
+        ...(respectSchedule ? { respectSchedule: true } : {}),
+        ...(sendSupplierStatusReports !== undefined ? { sendSupplierStatusReports: Boolean(sendSupplierStatusReports) } : {})
+      };
+      if (dateYmd) payload.dateYmd = dateYmd;
+      if (stream) payload.stream = stream;
+      if (toList !== undefined || to !== undefined) {
+        payload.to = to ?? toList;
+        payload.toList = Array.isArray(toList) ? toList : splitEmailList(to);
+        if (isTestMode && payload.toList.length > 0) payload.isTestModeExplicitRecipients = true;
+      }
+      if (ccList !== undefined || cc !== undefined) {
+        payload.cc = ccList ?? cc;
+        payload.ccList = Array.isArray(ccList) ? ccList : splitEmailList(cc);
+        if (isTestMode) payload.isTestModeExplicitRecipients = true;
+      }
+
+      const res = await fetch('/api/send-email?action=daily-summary', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        return { success: false, status: res.status, error: data?.message || data?.error || `HTTP ${res.status}` };
+      }
+      return data || { success: false, error: 'Empty response from server.' };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  },
+
+  /**
+   * Manually trigger or schedule 3-Tab Audit Matrix (Result = Self - Second Party) (.xlsx) dispatch
+   */
+  async sendDailyAuditMatrixEmailNow({
+    startDate,
+    endDate,
+    includeAllRecords,
+    stream,
+    to,
+    toList,
+    cc,
+    ccList,
+    isTestMode = false,
+    force = true,
+    dryRun = false,
+    respectSchedule = false,
+    sendSupplierStatusReports
+  } = {}) {
+    try {
+      let accessToken = '';
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        accessToken = session?.access_token || '';
+      } catch {}
+      const headers = { 'Content-Type': 'application/json' };
+      if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+      const payload = {
+        action: 'daily-audit-matrix',
+        isTestMode: Boolean(isTestMode),
+        sandboxEmail: this.getTestSandboxEmail(),
+        force: Boolean(force),
+        dryRun: Boolean(dryRun),
+        ...(respectSchedule ? { respectSchedule: true } : {}),
+        ...(sendSupplierStatusReports !== undefined ? { sendSupplierStatusReports: Boolean(sendSupplierStatusReports) } : {})
+      };
+      if (startDate) payload.startDate = startDate;
+      if (endDate) payload.endDate = endDate;
+      if (includeAllRecords !== undefined) payload.includeAllRecords = Boolean(includeAllRecords);
+      if (stream) payload.stream = stream;
+      if (toList !== undefined || to !== undefined) {
+        payload.to = to ?? toList;
+        payload.toList = Array.isArray(toList) ? toList : splitEmailList(to);
+        if (isTestMode && payload.toList.length > 0) payload.isTestModeExplicitRecipients = true;
+      }
+      if (ccList !== undefined || cc !== undefined) {
+        payload.cc = ccList ?? cc;
+        payload.ccList = Array.isArray(ccList) ? ccList : splitEmailList(cc);
+        if (isTestMode) payload.isTestModeExplicitRecipients = true;
+      }
+
+      const res = await fetch('/api/send-email?action=daily-audit-matrix', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        return { success: false, status: res.status, error: data?.message || data?.error || `HTTP ${res.status}` };
+      }
+      return data || { success: false, error: 'Empty response from server.' };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  },
+
+  /**
+   * Dispatch explicit Thank You & Case Closed confirmation email (no .xlsx attached)
+   */
+  async sendCaseClosedThankYouEmail({
+    report,
+    allReports = [],
+    catalogProducts = [],
+    actorName = '',
+    pickedUpBy = '',
+    closeReason = '',
+    isTestMode = false
+  } = {}) {
+    if (!report) return { success: false, error: 'Missing report' };
+    try {
+      const testActive = Boolean(this.resolveTestModeActive(report, isTestMode));
+      const profileKey = 'supplier_followup';
+      const config = this.resolveCompanyConfig(report, profileKey, testActive);
+      const sandboxEmail = this.getTestSandboxEmail();
+      const wf = computeFourStepWorkflow(report, catalogProducts, {
+        customerFollowUpDefaultEnabled: this.getDailyFollowUpConfig().customerFollowUpDefaultEnabled
+      });
+      const partyTo = Array.isArray(wf?.party?.toEmails) ? wf.party.toEmails : [];
+      const partyCc = Array.isArray(wf?.party?.ccEmails) ? wf.party.ccEmails : [];
+      const toList = Array.from(new Set([...partyTo, ...(config.toList || [])].filter(Boolean)));
+      const finalToList = toList.length > 0 ? toList : [sandboxEmail];
+      const toSet = new Set(finalToList);
+      const ccList = Array.from(new Set([...(config.baseCcList || []), ...partyCc].filter((e) => e && !toSet.has(e))));
+
+      const content = buildCaseClosedThankYouEmailContent({
+        report,
+        allReports,
+        catalogProducts,
+        workflow: wf,
+        actualRecipients: { toList: finalToList, ccList },
+        isTestMode: testActive,
+        sandboxEmail,
+        pickedUpBy: pickedUpBy || actorName,
+        closeReason
+      });
+
+      const res = await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: config.senderEmail,
+          fromName: testActive ? `[TEST] ${config.senderName}` : config.senderName,
+          to: finalToList.join(', '),
+          cc: ccList,
+          subject: content.subject,
+          html: content.html,
+          text: content.text,
+          isTestMode: testActive,
+          isTestModeExplicitRecipients: testActive,
+          emailType: 'followup_closed',
+          sandboxEmail,
+          attachments: []
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        return { success: false, error: data?.message || data?.error || `HTTP ${res.status}` };
+      }
+      return data || { success: true };
     } catch (err) {
       return { success: false, error: err.message };
     }
