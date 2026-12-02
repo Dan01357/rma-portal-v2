@@ -492,7 +492,40 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
     if (ctx.authError) return sendJson(res, ctx.authError.status, { success: false, error: ctx.authError.error, message: ctx.authError.message }, req);
     if (ctx.settingsErr) return sendJson(res, 500, { success: false, error: 'SETTINGS_QUERY_FAILED', message: ctx.settingsErr.message }, req);
     if (ctx.reportsErr) return sendJson(res, 500, { success: false, error: 'REPORTS_QUERY_FAILED', message: ctx.reportsErr.message }, req);
-    if (ctx.skipResponse) return sendJson(res, 200, ctx.skipResponse, req);
+
+    const shouldRunAllDailyReports = Boolean(
+      body.includeAllDailyReports === true ||
+      req.query?.includeAllDailyReports === 'true' ||
+      (ctx.caller?.callerType === 'cron' && body.includeAllDailyReports !== false)
+    );
+
+    const runCompanionReports = async () => {
+      if (!shouldRunAllDailyReports) return undefined;
+      let summaryOut = null;
+      let auditOut = null;
+      try {
+        summaryOut = await executeDailySummaryEmail(req, body);
+      } catch (e) {
+        summaryOut = { status: 500, data: { success: false, error: 'DAILY_SUMMARY_ERROR', message: e.message } };
+      }
+      try {
+        auditOut = await executeDailyAuditMatrixEmail(req, body);
+      } catch (e) {
+        auditOut = { status: 500, data: { success: false, error: 'DAILY_AUDIT_MATRIX_ERROR', message: e.message } };
+      }
+      return {
+        dailySummary: summaryOut?.data || null,
+        dailyAuditMatrix: auditOut?.data || null
+      };
+    };
+
+    if (ctx.skipResponse) {
+      if (ctx.skipResponse.reason === 'ALREADY_SENT_TODAY' && shouldRunAllDailyReports) {
+        const companionReports = await runCompanionReports();
+        return sendJson(res, 200, { ...ctx.skipResponse, companionReports }, req);
+      }
+      return sendJson(res, 200, ctx.skipResponse, req);
+    }
 
     const {
       caller, dryRun, includeAttachmentBase64, requestedTestMode, todayManila,
@@ -637,6 +670,8 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
       }
     }
 
+    const companionReports = await runCompanionReports();
+
     return sendJson(res, 200, {
       success: true, dryRun, isTestMode: requestedTestMode, stream: resolvedStream,
       includeAllRecords: useAllRecords, includeZeroCatalogSkus: resolvedIncludeZero,
@@ -644,6 +679,7 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
       sandboxEmail, targetTimePht, autoEnabled, cc: finalCc, subject: finalSubject,
       fromName: finalFromName, filename, messageId: emailMessageId, triggeredBy: caller.actor,
       supplierDispatches,
+      ...(companionReports ? { companionReports } : {}),
       dataset: {
         lineCount: dataset.lineCount,
         monitoredSkuCount: dataset.monitoredSkuCount,
@@ -661,20 +697,14 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
   }
 }
 
-export async function handleDailySummaryEmail(req, res, payload = {}) {
-  setCorsHeaders(res, req);
-  if (req.method === 'OPTIONS') return res.status(200).end();
-  if (req.method !== 'GET' && req.method !== 'POST') {
-    return sendJson(res, 405, { success: false, error: 'METHOD_NOT_ALLOWED', message: 'Use GET or POST.' }, req);
-  }
-
+async function executeDailySummaryEmail(req, payload = {}) {
   const body = (payload && typeof payload === 'object') ? payload : {};
   try {
     const ctx = await loadReportRuntimeContext(req, body, LAST_SUMMARY_SENT_PHT_KEY);
-    if (ctx.authError) return sendJson(res, ctx.authError.status, { success: false, error: ctx.authError.error, message: ctx.authError.message }, req);
-    if (ctx.settingsErr) return sendJson(res, 500, { success: false, error: 'SETTINGS_QUERY_FAILED', message: ctx.settingsErr.message }, req);
-    if (ctx.reportsErr) return sendJson(res, 500, { success: false, error: 'REPORTS_QUERY_FAILED', message: ctx.reportsErr.message }, req);
-    if (ctx.skipResponse) return sendJson(res, 200, ctx.skipResponse, req);
+    if (ctx.authError) return { status: ctx.authError.status, data: { success: false, error: ctx.authError.error, message: ctx.authError.message } };
+    if (ctx.settingsErr) return { status: 500, data: { success: false, error: 'SETTINGS_QUERY_FAILED', message: ctx.settingsErr.message } };
+    if (ctx.reportsErr) return { status: 500, data: { success: false, error: 'REPORTS_QUERY_FAILED', message: ctx.reportsErr.message } };
+    if (ctx.skipResponse) return { status: 200, data: ctx.skipResponse };
 
     const {
       caller, dryRun, includeAttachmentBase64, requestedTestMode, todayManila,
@@ -727,7 +757,7 @@ export async function handleDailySummaryEmail(req, res, payload = {}) {
 
     if (!dryRun) {
       if (!smtp.configured) {
-        return sendJson(res, 200, { success: false, notConfigured: true, user: smtp.smtpUser, message: 'SMTP credentials not configured.' }, req);
+        return { status: 200, data: { success: false, notConfigured: true, user: smtp.smtpUser, message: 'SMTP credentials not configured.' } };
       }
       const info = await smtp.transporter.sendMail({
         from: `"${finalFromName}" <${smtp.smtpUser}>`,
@@ -774,32 +804,39 @@ export async function handleDailySummaryEmail(req, res, payload = {}) {
       }
     }
 
-    return sendJson(res, 200, {
-      success: true, dryRun, isTestMode: requestedTestMode, dateYmd: summaryDateYmd,
-      subject: finalSubject, filename, to: finalTo, cc: finalCc, messageId: emailMessageId,
-      supplierDispatches, dataset,
-      ...(includeAttachmentBase64 ? { attachmentBase64: Buffer.from(bytes).toString('base64') } : {})
-    }, req);
+    return {
+      status: 200,
+      data: {
+        success: true, dryRun, isTestMode: requestedTestMode, dateYmd: summaryDateYmd,
+        subject: finalSubject, filename, to: finalTo, cc: finalCc, messageId: emailMessageId,
+        supplierDispatches, dataset,
+        ...(includeAttachmentBase64 ? { attachmentBase64: Buffer.from(bytes).toString('base64') } : {})
+      }
+    };
   } catch (err) {
     console.error('[Daily Summary Handler Error]:', err);
-    return sendJson(res, 500, { success: false, error: 'DAILY_SUMMARY_ERROR', message: err.message || 'Failed to generate Daily Summary.' }, req);
+    return { status: 500, data: { success: false, error: 'DAILY_SUMMARY_ERROR', message: err.message || 'Failed to generate Daily Summary.' } };
   }
 }
 
-export async function handleDailyAuditMatrixEmail(req, res, payload = {}) {
+export async function handleDailySummaryEmail(req, res, payload = {}) {
   setCorsHeaders(res, req);
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'GET' && req.method !== 'POST') {
     return sendJson(res, 405, { success: false, error: 'METHOD_NOT_ALLOWED', message: 'Use GET or POST.' }, req);
   }
+  const out = await executeDailySummaryEmail(req, payload);
+  return sendJson(res, out.status, out.data, req);
+}
 
+async function executeDailyAuditMatrixEmail(req, payload = {}) {
   const body = (payload && typeof payload === 'object') ? payload : {};
   try {
     const ctx = await loadReportRuntimeContext(req, body, LAST_AUDIT_SENT_PHT_KEY);
-    if (ctx.authError) return sendJson(res, ctx.authError.status, { success: false, error: ctx.authError.error, message: ctx.authError.message }, req);
-    if (ctx.settingsErr) return sendJson(res, 500, { success: false, error: 'SETTINGS_QUERY_FAILED', message: ctx.settingsErr.message }, req);
-    if (ctx.reportsErr) return sendJson(res, 500, { success: false, error: 'REPORTS_QUERY_FAILED', message: ctx.reportsErr.message }, req);
-    if (ctx.skipResponse) return sendJson(res, 200, ctx.skipResponse, req);
+    if (ctx.authError) return { status: ctx.authError.status, data: { success: false, error: ctx.authError.error, message: ctx.authError.message } };
+    if (ctx.settingsErr) return { status: 500, data: { success: false, error: 'SETTINGS_QUERY_FAILED', message: ctx.settingsErr.message } };
+    if (ctx.reportsErr) return { status: 500, data: { success: false, error: 'REPORTS_QUERY_FAILED', message: ctx.reportsErr.message } };
+    if (ctx.skipResponse) return { status: 200, data: ctx.skipResponse };
 
     const {
       caller, dryRun, includeAttachmentBase64, requestedTestMode, todayManila,
@@ -859,7 +896,7 @@ export async function handleDailyAuditMatrixEmail(req, res, payload = {}) {
 
     if (!dryRun) {
       if (!smtp.configured) {
-        return sendJson(res, 200, { success: false, notConfigured: true, user: smtp.smtpUser, message: 'SMTP credentials not configured.' }, req);
+        return { status: 200, data: { success: false, notConfigured: true, user: smtp.smtpUser, message: 'SMTP credentials not configured.' } };
       }
       const info = await smtp.transporter.sendMail({
         from: `"${finalFromName}" <${smtp.smtpUser}>`,
@@ -909,16 +946,29 @@ export async function handleDailyAuditMatrixEmail(req, res, payload = {}) {
       }
     }
 
-    return sendJson(res, 200, {
-      success: true, dryRun, isTestMode: requestedTestMode, startDate, endDate,
-      subject: finalSubject, filename, to: finalTo, cc: finalCc, messageId: emailMessageId,
-      supplierDispatches, dataset,
-      ...(includeAttachmentBase64 ? { attachmentBase64: Buffer.from(bytes).toString('base64') } : {})
-    }, req);
+    return {
+      status: 200,
+      data: {
+        success: true, dryRun, isTestMode: requestedTestMode, startDate, endDate,
+        subject: finalSubject, filename, to: finalTo, cc: finalCc, messageId: emailMessageId,
+        supplierDispatches, dataset,
+        ...(includeAttachmentBase64 ? { attachmentBase64: Buffer.from(bytes).toString('base64') } : {})
+      }
+    };
   } catch (err) {
     console.error('[Daily Audit Matrix Handler Error]:', err);
-    return sendJson(res, 500, { success: false, error: 'DAILY_AUDIT_MATRIX_ERROR', message: err.message || 'Failed to generate Audit Matrix.' }, req);
+    return { status: 500, data: { success: false, error: 'DAILY_AUDIT_MATRIX_ERROR', message: err.message || 'Failed to generate Audit Matrix.' } };
   }
+}
+
+export async function handleDailyAuditMatrixEmail(req, res, payload = {}) {
+  setCorsHeaders(res, req);
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    return sendJson(res, 405, { success: false, error: 'METHOD_NOT_ALLOWED', message: 'Use GET or POST.' }, req);
+  }
+  const out = await executeDailyAuditMatrixEmail(req, payload);
+  return sendJson(res, out.status, out.data, req);
 }
 
 export async function handleSecondPartyCounts(req, res, payload = {}) {
