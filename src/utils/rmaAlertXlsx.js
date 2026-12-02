@@ -10,6 +10,7 @@ import {
   getReportManifestItems,
   sumManifestQuantity,
   summarizeBatchSuppliers,
+  summarizeBatchDocNumbers,
   extractDistinctSuppliersFromItems,
   isMixedSuppliersSummary,
   isRealSupplierName
@@ -174,9 +175,27 @@ export function buildRmaAlertXlsxBytes(
           ['Batch / Lot #', activeReport.batch_lot_number || '', 'Editable batch / lot number'],
           ['Expiry Date (YYYY-MM-DD)', formatDateYmd(activeReport.expiry_date) || '', 'Format: YYYY-MM-DD']
         ]),
-    ['Sales Invoice (SI) #', activeReport.si_number || '', 'Editable SI number'],
-    ['Delivery Receipt (DR) #', activeReport.dr_number || activeReport.invoice_dr_number || '', 'Editable DR number'],
-    ['Purchase Order (PO) #', activeReport.po_number || '', 'Editable PO number'],
+    [
+      'Sales Invoice (SI) #',
+      isMultiItemBatch
+        ? (summarizeBatchDocNumbers(items, 'si_number', activeReport.si_number) || '')
+        : (activeReport.si_number || ''),
+      isMultiItemBatch ? 'Edit per-item SI # in MANIFEST LINE ITEMS below' : 'Editable SI number'
+    ],
+    [
+      'Delivery Receipt (DR) #',
+      isMultiItemBatch
+        ? (summarizeBatchDocNumbers(items, 'dr_number', activeReport.dr_number || activeReport.invoice_dr_number) || '')
+        : (activeReport.dr_number || activeReport.invoice_dr_number || ''),
+      isMultiItemBatch ? 'Edit per-item DR # in MANIFEST LINE ITEMS below' : 'Editable DR number'
+    ],
+    [
+      'Purchase Order (PO) #',
+      isMultiItemBatch
+        ? (summarizeBatchDocNumbers(items, 'po_number', activeReport.po_number) || '')
+        : (activeReport.po_number || ''),
+      isMultiItemBatch ? 'Edit per-item PO # in MANIFEST LINE ITEMS below' : 'Editable PO number'
+    ],
     ['Warehouse Location', activeReport.warehouse_location || '', 'Editable rack / bin location'],
     ['Account Executive (AE)', activeReport.ae_name || '', 'Optional AE Name'],
     ['AE Email', activeReport.ae_email || '', 'Optional AE Email'],
@@ -247,6 +266,9 @@ export function buildRmaAlertXlsxBytes(
       'Defect Reason',
       'Explanation / Notes',
       'Batch / Lot #',
+      'SI #',
+      'DR #',
+      'PO #',
       'Parent Line Ref #'
     ];
     rowsXml.push(
@@ -255,6 +277,9 @@ export function buildRmaAlertXlsxBytes(
       `</row>`
     );
     rIdx += 1;
+    const singleParentSiFb = !String(activeReport.si_number || '').includes(',') ? String(activeReport.si_number || '').trim() : '';
+    const singleParentDrFb = !String(activeReport.dr_number || '').includes(',') ? String(activeReport.dr_number || '').trim() : '';
+    const singleParentPoFb = !String(activeReport.po_number || '').includes(',') ? String(activeReport.po_number || '').trim() : '';
     items.forEach((it, idx) => {
       const itemSup = isRealSupplierName(it._effectiveSupplierName)
         ? String(it._effectiveSupplierName).trim()
@@ -276,6 +301,9 @@ export function buildRmaAlertXlsxBytes(
       const parentLineRef = Number(it._parentLineRef || (idx + 1));
       const itemNetPrice = Number(it.price ?? 0);
       const itemVatPrice = Number(it.price_with_vat ?? it.priceWithVat ?? 0);
+      const itemSi = String(it.si_number ?? '').trim() || singleParentSiFb;
+      const itemDr = String(it.dr_number ?? '').trim() || singleParentDrFb;
+      const itemPo = String(it.po_number ?? '').trim() || singleParentPoFb;
       const vals = [
         [idx + 1, 'number', 2],
         [itemSup, 'text', 5],
@@ -292,6 +320,9 @@ export function buildRmaAlertXlsxBytes(
         [it.reason || activeReport.reason || '', 'text', 5],
         [it.explanation || '', 'text', 5],
         [it.batch_lot_number || '', 'text', 5],
+        [itemSi, 'text', 5],
+        [itemDr, 'text', 5],
+        [itemPo, 'text', 5],
         [parentLineRef, 'number', 2]
       ];
       rowsXml.push(
@@ -303,9 +334,9 @@ export function buildRmaAlertXlsxBytes(
     });
   }
 
-  const maxCols = showManifestTable ? 16 : 4;
+  const maxCols = showManifestTable ? 19 : 4;
   const maxRow = rIdx - 1;
-  const colWidths = [11, 30, 32, 30, 36, 20, 22, 12, 16, 18, 18, 22, 26, 34, 20, 16].slice(0, maxCols);
+  const colWidths = [11, 30, 32, 30, 36, 20, 22, 12, 16, 18, 18, 22, 26, 34, 20, 18, 18, 18, 16].slice(0, maxCols);
   const colsXml = `<cols>${colWidths.map((w, idx) => `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
 
   const sheetXml = [

@@ -350,6 +350,31 @@ export function summarizeBatchSuppliers(items = [], fallbackSupplier = '') {
 }
 
 /**
+ * Summarizes distinct per-item commercial document numbers (si_number, dr_number, po_number)
+ * across manifest line items into a clean single value or comma-joined string.
+ */
+export function summarizeBatchDocNumbers(items = [], field = 'po_number', fallback = '') {
+  if (!Array.isArray(items) || items.length === 0) {
+    const cleanFb = String(fallback || '').trim();
+    return cleanFb || null;
+  }
+  const seen = new Set();
+  const distinct = [];
+  items.forEach((it) => {
+    const raw = String(it?.[field] || '').trim();
+    if (!raw) return;
+    const key = raw.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      distinct.push(raw);
+    }
+  });
+  if (distinct.length > 0) return distinct.join(', ');
+  const cleanFb = String(fallback || '').trim();
+  return cleanFb || null;
+}
+
+/**
  * Resolves the full batch manifest items (and canonical parent record) for a report,
  * including unpacked child rows from Supplier Claims or DB child rma_reports rows.
  */

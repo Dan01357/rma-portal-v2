@@ -12,6 +12,7 @@ import {
   getTrashDaysRemaining,
   sumManifestQuantity,
   summarizeBatchSuppliers,
+  summarizeBatchDocNumbers,
   isMixedSuppliersSummary,
   extractDistinctSuppliersFromItems
 } from '../utils/rmaHelpers';
@@ -1499,10 +1500,19 @@ export const catalogService = {
       explanation: explanation || null,
       photos: allPhotos,
       paperwork_photos: Array.isArray(paperwork_photos) ? paperwork_photos : (paperwork_photos ? [paperwork_photos] : []),
-      si_number: si_number ? String(si_number).trim() : null,
-      dr_number: dr_number ? String(dr_number).trim() : null,
-      po_number: po_number ? String(po_number).trim() : null,
-      invoice_dr_number: invoice_dr_number || si_number || dr_number || po_number || null,
+      si_number: hasItems && items.length > 1
+        ? summarizeBatchDocNumbers(items, 'si_number', si_number)
+        : (si_number ? String(si_number).trim() : null),
+      dr_number: hasItems && items.length > 1
+        ? summarizeBatchDocNumbers(items, 'dr_number', dr_number)
+        : (dr_number ? String(dr_number).trim() : null),
+      po_number: hasItems && items.length > 1
+        ? summarizeBatchDocNumbers(items, 'po_number', po_number)
+        : (po_number ? String(po_number).trim() : null),
+      invoice_dr_number: invoice_dr_number ||
+        (hasItems && items.length > 1
+          ? (summarizeBatchDocNumbers(items, 'dr_number', dr_number) || summarizeBatchDocNumbers(items, 'si_number', si_number) || summarizeBatchDocNumbers(items, 'po_number', po_number))
+          : (dr_number || si_number || po_number)) || null,
       store_branch: store_branch || null,
       expiry_date: expiry_date || null,
       batch_lot_number: batch_lot_number ? String(batch_lot_number).trim() : null,
@@ -1629,38 +1639,43 @@ export const catalogService = {
       }
 
       try {
-        const childReportRows = items.map(it => ({
-          rma_number: rmaNumber,
-          parent_rma_id: finalReport.id,
-          is_parent: false,
-          rma_type: reportRow.rma_type,
-          barcode: String(it.barcode || '').trim(),
-          code: it.code || it.sku || null,
-          name: it.name || it.productName || `Item (${it.barcode})`,
-          quantity: Number(it.quantity) || 1,
-          unit_name: it.unit_name || it.unit || 'pc',
-          supplier_name: this._pickRealSupplier(it.supplier_name, it.supplierName, it.supplier, childFallbackSupplier),
-          price: Number(it.price || 0),
-          price_with_vat: Number(it.price_with_vat || it.priceWithVat || it.price || 0),
-          status: reportRow.status,
-          reason: it.reason || 'Damaged Box / Crushed Packaging',
-          explanation: it.explanation || null,
-          photos: Array.isArray(it.photos) ? it.photos : (it.photos ? [it.photos] : []),
-          paperwork_photos: reportRow.paperwork_photos,
-          si_number: reportRow.si_number,
-          dr_number: reportRow.dr_number,
-          po_number: reportRow.po_number,
-          invoice_dr_number: reportRow.invoice_dr_number,
-          store_branch: reportRow.store_branch,
-          expiry_date: it.expiry_date || null,
-          google_drive_folder_url: reportRow.google_drive_folder_url,
-          google_drive_folder_id: reportRow.google_drive_folder_id,
-          reporter_name: reportRow.reporter_name,
-          reporter_contact: reportRow.reporter_contact,
-          reported_by: reportRow.reported_by,
-          condition_grade: reportRow.condition_grade,
-          disposition: reportRow.disposition
-        }));
+        const childReportRows = items.map(it => {
+          const childSi = String(it.si_number || '').trim() || (!String(reportRow.si_number || '').includes(',') ? reportRow.si_number : null) || null;
+          const childDr = String(it.dr_number || '').trim() || (!String(reportRow.dr_number || '').includes(',') ? reportRow.dr_number : null) || null;
+          const childPo = String(it.po_number || '').trim() || (!String(reportRow.po_number || '').includes(',') ? reportRow.po_number : null) || null;
+          return {
+            rma_number: rmaNumber,
+            parent_rma_id: finalReport.id,
+            is_parent: false,
+            rma_type: reportRow.rma_type,
+            barcode: String(it.barcode || '').trim(),
+            code: it.code || it.sku || null,
+            name: it.name || it.productName || `Item (${it.barcode})`,
+            quantity: Number(it.quantity) || 1,
+            unit_name: it.unit_name || it.unit || 'pc',
+            supplier_name: this._pickRealSupplier(it.supplier_name, it.supplierName, it.supplier, childFallbackSupplier),
+            price: Number(it.price || 0),
+            price_with_vat: Number(it.price_with_vat || it.priceWithVat || it.price || 0),
+            status: reportRow.status,
+            reason: it.reason || 'Damaged Box / Crushed Packaging',
+            explanation: it.explanation || null,
+            photos: Array.isArray(it.photos) ? it.photos : (it.photos ? [it.photos] : []),
+            paperwork_photos: reportRow.paperwork_photos,
+            si_number: childSi,
+            dr_number: childDr,
+            po_number: childPo,
+            invoice_dr_number: childDr || childSi || childPo || null,
+            store_branch: reportRow.store_branch,
+            expiry_date: it.expiry_date || null,
+            google_drive_folder_url: reportRow.google_drive_folder_url,
+            google_drive_folder_id: reportRow.google_drive_folder_id,
+            reporter_name: reportRow.reporter_name,
+            reporter_contact: reportRow.reporter_contact,
+            reported_by: reportRow.reported_by,
+            condition_grade: reportRow.condition_grade,
+            disposition: reportRow.disposition
+          };
+        });
         await supabase.from('rma_reports').insert(childReportRows);
       } catch (e) {
         console.warn('Notice inserting child rma_reports:', e?.message || e);

@@ -847,6 +847,75 @@ test('inlineCidEmailImages converts remote HTTPS image links into cid attachment
   assert.ok(Buffer.isBuffer(res.attachments[0].content));
 });
 
+test('per-item SI #, DR #, and PO # round-trip cleanly through Batch .xlsx MANIFEST LINE ITEMS and summarizeBatchDocNumbers', async () => {
+  const { summarizeBatchDocNumbers } = await import('../src/utils/rmaHelpers.js');
+  const batchReport = {
+    id: 901,
+    rma_number: 'RMA-TEST-2026-0901-DOC1',
+    rma_type: 'supplier_outbound',
+    is_parent: true,
+    is_test: true,
+    supplier_name: 'Multiple Suppliers (Supplier Alpha, Supplier Beta)',
+    si_number: 'SI-1001, SI-2002',
+    dr_number: 'DR-1001, DR-2002',
+    po_number: 'PO-1001, PO-2002',
+    items: [
+      {
+        barcode: '4800111',
+        code: 'SKU-A1',
+        name: 'Alpha Crackers',
+        supplier_name: 'Supplier Alpha',
+        quantity: 2,
+        unit_name: 'case',
+        price: 100,
+        price_with_vat: 112,
+        si_number: 'SI-1001',
+        dr_number: 'DR-1001',
+        po_number: 'PO-1001'
+      },
+      {
+        barcode: '4800222',
+        code: 'SKU-B2',
+        name: 'Beta Juice',
+        supplier_name: 'Supplier Beta',
+        quantity: 3,
+        unit_name: 'pc',
+        price: 50,
+        price_with_vat: 56,
+        si_number: 'SI-2002',
+        dr_number: 'DR-2002',
+        po_number: 'PO-2002'
+      }
+    ],
+    ai_document_metadata: { is_test: true, test_mode: true }
+  };
+
+  assert.equal(summarizeBatchDocNumbers(batchReport.items, 'po_number'), 'PO-1001, PO-2002');
+  assert.equal(summarizeBatchDocNumbers([{ po_number: 'PO-9' }, { po_number: 'PO-9' }], 'po_number'), 'PO-9');
+
+  const xlsxBytes = Buffer.from(buildRmaAlertXlsxBytes(batchReport, { subject: '[TEST] [RMA Alert] RMA-TEST-2026-0901-DOC1' }));
+  const entries = parseZipEntriesFromBuffer(xlsxBytes);
+  const editedSheet = entries
+    .get('xl/worksheets/sheet1.xml')
+    .toString('utf8')
+    .replace('<t>SI-1001</t>', '<t>SI-1001-REV</t>')
+    .replace('<t>DR-2002</t>', '<t>DR-2002-REV</t>')
+    .replace('<t>PO-2002</t>', '<t>PO-2002-REV</t>');
+  const repacked = [];
+  for (const [k, v] of entries.entries()) {
+    repacked.push({ name: k, content: k === 'xl/worksheets/sheet1.xml' ? editedSheet : v });
+  }
+  const parsed = extractRmaUpdatesFromXlsxBuffer(Buffer.from(buildStoredZip(repacked)));
+  assert.equal(parsed.isRmaWorksheet, true);
+  assert.equal(parsed.manifestUpdates.length, 2);
+  assert.equal(parsed.manifestUpdates[0].si_number, 'SI-1001-REV');
+  assert.equal(parsed.manifestUpdates[0].dr_number, 'DR-1001');
+  assert.equal(parsed.manifestUpdates[0].po_number, 'PO-1001');
+  assert.equal(parsed.manifestUpdates[1].si_number, 'SI-2002');
+  assert.equal(parsed.manifestUpdates[1].dr_number, 'DR-2002-REV');
+  assert.equal(parsed.manifestUpdates[1].po_number, 'PO-2002-REV');
+});
+
 
 
 

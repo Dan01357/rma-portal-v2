@@ -64,6 +64,7 @@ import {
   getGpsMapUrl,
   sumManifestQuantity,
   summarizeBatchSuppliers,
+  summarizeBatchDocNumbers,
   isMixedSuppliersSummary,
   isRealSupplierName,
   computeItemPiecesAndValue,
@@ -928,6 +929,15 @@ export default function QuickRMAActionModal({
           itemDir?.email_cc ||
           (baseManifestList.length === 1 ? (followUpMeta.supplier_email_cc || pickup.supplier_email_cc || '') : '')
         ).trim();
+        const parentSiFallback = baseManifestList.length === 1
+          ? String(report.si_number || meta.si_number || '').trim()
+          : (!String(report.si_number || '').includes(',') ? String(report.si_number || '').trim() : '');
+        const parentDrFallback = baseManifestList.length === 1
+          ? String(report.dr_number || report.invoice_dr_number || meta.dr_number || meta.invoice_dr_number || '').trim()
+          : (!String(report.dr_number || '').includes(',') ? String(report.dr_number || '').trim() : '');
+        const parentPoFallback = baseManifestList.length === 1
+          ? String(report.po_number || meta.po_number || '').trim()
+          : (!String(report.po_number || '').includes(',') ? String(report.po_number || '').trim() : '');
         return {
           ...it,
           name: it.name || it.productName || '',
@@ -942,7 +952,10 @@ export default function QuickRMAActionModal({
           unit_name: it.unit_name || it.unit || 'pc',
           price: Number(it.price || 0),
           price_with_vat: Number(it.price_with_vat || it.priceWithVat || 0),
-          expiry_date: (it.expiry_date || it.expiration_date) ? String(it.expiry_date || it.expiration_date).slice(0, 10) : ''
+          expiry_date: (it.expiry_date || it.expiration_date) ? String(it.expiry_date || it.expiration_date).slice(0, 10) : '',
+          si_number: String(it.si_number ?? '').trim() || parentSiFallback,
+          dr_number: String(it.dr_number ?? '').trim() || parentDrFallback,
+          po_number: String(it.po_number ?? '').trim() || parentPoFallback
         };
       });
       setEditableManifestItems(mappedManifest);
@@ -1319,6 +1332,9 @@ export default function QuickRMAActionModal({
           const itemBarcode = (isSingleOverlay && isSuperAdminRole && adminBarcode.trim())
             ? adminBarcode.trim()
             : (isSuperAdminRole && String(it.barcode || '').trim() ? String(it.barcode).trim() : it.barcode);
+          const itemSi = isSingleOverlay ? (cleanSi || null) : (String(it.si_number || '').trim() || null);
+          const itemDr = isSingleOverlay ? (cleanDr || null) : (String(it.dr_number || '').trim() || null);
+          const itemPo = isSingleOverlay ? (cleanPo || null) : (String(it.po_number || '').trim() || null);
 
           return {
             ...it,
@@ -1339,7 +1355,10 @@ export default function QuickRMAActionModal({
             email_cleared: !itemEmailTo,
             ...(resolvedNet !== undefined ? { price: resolvedNet } : {}),
             ...(resolvedVat !== undefined ? { price_with_vat: resolvedVat } : {}),
-            expiry_date: itemExpiry
+            expiry_date: itemExpiry,
+            si_number: itemSi,
+            dr_number: itemDr,
+            po_number: itemPo
           };
         });
 
@@ -1353,6 +1372,13 @@ export default function QuickRMAActionModal({
           : summarizeBatchSuppliers(updatedItems, fallbackSingleSup);
 
         if (isManifestReport) {
+          const batchSiSummary = summarizeBatchDocNumbers(updatedItems, 'si_number');
+          const batchDrSummary = summarizeBatchDocNumbers(updatedItems, 'dr_number');
+          const batchPoSummary = summarizeBatchDocNumbers(updatedItems, 'po_number');
+          updates.si_number = batchSiSummary;
+          updates.dr_number = batchDrSummary;
+          updates.po_number = batchPoSummary;
+          updates.invoice_dr_number = batchDrSummary || batchSiSummary || batchPoSummary || null;
           updates.name = formatManifestBreakdown(updatedItems, true) || `${updatedItems.length} Batch Items`;
           updates.code = null;
           updates.unit_name = updatedItems.every((i) => i.unit_name === updatedItems[0].unit_name)
@@ -1476,6 +1502,13 @@ export default function QuickRMAActionModal({
                 if (Number.isFinite(matched.price_with_vat)) childPatch.price_with_vat = matched.price_with_vat;
                 if (matched.supplier_name) childPatch.supplier_name = matched.supplier_name;
                 if (matched.expiry_date !== undefined) childPatch.expiry_date = matched.expiry_date || null;
+                const chSi = String(matched.si_number || '').trim() || null;
+                const chDr = String(matched.dr_number || '').trim() || null;
+                const chPo = String(matched.po_number || '').trim() || null;
+                childPatch.si_number = chSi;
+                childPatch.dr_number = chDr;
+                childPatch.po_number = chPo;
+                childPatch.invoice_dr_number = chDr || chSi || chPo || null;
               }
               if (updates.store_branch !== undefined) {
                 childPatch.store_branch = updates.store_branch;
@@ -1488,7 +1521,7 @@ export default function QuickRMAActionModal({
 
           const { data: rmaItemDbRows } = await supabase
             .from('rma_items')
-            .select('id, barcode')
+            .select('*')
             .eq('rma_report_id', report.id)
             .order('id', { ascending: true });
           if (Array.isArray(rmaItemDbRows) && rmaItemDbRows.length > 0) {
@@ -1496,13 +1529,17 @@ export default function QuickRMAActionModal({
               const ri = rmaItemDbRows[i];
               const matched = itemsForSync.find((it) => (it.id != null && String(it.id) === String(ri.id)) || (it.barcode && ri.barcode && String(it.barcode).trim() === String(ri.barcode).trim())) || itemsForSync[i];
               if (!matched || !ri.id) continue;
-              await supabase.from('rma_items').update({
+              const riPatch = {
                 name: matched.name,
                 sku: matched.code || matched.sku || null,
                 quantity: matched.quantity,
                 ...(matched.supplier_name ? { supplier_name: matched.supplier_name } : {}),
-                ...(matched.expiry_date !== undefined ? { expiry_date: matched.expiry_date || null } : {})
-              }).eq('id', ri.id).catch(() => {});
+                ...(matched.expiry_date !== undefined ? { expiry_date: matched.expiry_date || null } : {}),
+                ...('si_number' in ri ? { si_number: String(matched.si_number || '').trim() || null } : {}),
+                ...('dr_number' in ri ? { dr_number: String(matched.dr_number || '').trim() || null } : {}),
+                ...('po_number' in ri ? { po_number: String(matched.po_number || '').trim() || null } : {})
+              };
+              await supabase.from('rma_items').update(riPatch).eq('id', ri.id).catch(() => {});
             }
           }
         } catch (cascadeErr) {
@@ -1518,10 +1555,10 @@ export default function QuickRMAActionModal({
         ...report,
         ...updates,
         store_branch: cleanStoreBranch,
-        si_number: cleanSi || null,
-        dr_number: cleanDr || null,
-        po_number: cleanPo || null,
-        invoice_dr_number: primaryDoc,
+        si_number: isManifestReport ? (updates.si_number ?? null) : (cleanSi || null),
+        dr_number: isManifestReport ? (updates.dr_number ?? null) : (cleanDr || null),
+        po_number: isManifestReport ? (updates.po_number ?? null) : (cleanPo || null),
+        invoice_dr_number: isManifestReport ? (updates.invoice_dr_number ?? null) : primaryDoc,
         supplier_name: resolvedSupplierDisplay,
         supplier: resolvedSupplierDisplay,
         expiry_date: isManifestReport ? (updates.expiry_date ?? null) : cleanExpiry,
@@ -2314,6 +2351,43 @@ export default function QuickRMAActionModal({
                                     </div>
                                   </div>
 
+                                  {/* Per-item Commercial Documents: SI #, DR #, PO # */}
+                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                    <div>
+                                      <label className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 block mb-0.5">Sales Invoice (SI) #</label>
+                                      <input
+                                        type="text"
+                                        aria-label={`Batch item ${idx + 1} SI number`}
+                                        value={it.si_number || ''}
+                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { si_number: e.target.value })}
+                                        placeholder="e.g. SI-2026-8819"
+                                        className="w-full px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="text-[10px] font-bold text-violet-700 dark:text-violet-300 block mb-0.5">Delivery Receipt (DR) #</label>
+                                      <input
+                                        type="text"
+                                        aria-label={`Batch item ${idx + 1} DR number`}
+                                        value={it.dr_number || ''}
+                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { dr_number: e.target.value })}
+                                        placeholder="e.g. DR-44120"
+                                        className="w-full px-2.5 py-1.5 rounded-lg border border-violet-200 dark:border-violet-800 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="text-[10px] font-bold text-amber-700 dark:text-amber-300 block mb-0.5">Purchase Order (PO) #</label>
+                                      <input
+                                        type="text"
+                                        aria-label={`Batch item ${idx + 1} PO number`}
+                                        value={it.po_number || ''}
+                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { po_number: e.target.value })}
+                                        placeholder="e.g. PO-99120"
+                                        className="w-full px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                                      />
+                                    </div>
+                                  </div>
+
                                   {/* Per-item Supplier Emails strictly in Supplier RTV mode (Customer Hub uses "Edit Supplier & Email") */}
                                   {isSupplierStream && (
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -2444,44 +2518,46 @@ export default function QuickRMAActionModal({
                       </div>
                     )}
 
-                    {/* Commercial Documents: SI, DR, PO */}
-                    <div className="space-y-1">
-                      <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Commercial Invoices &amp; Delivery Receipts
+                    {/* Commercial Documents: SI, DR, PO (Single-item RMAs only; multi-item batches edit per-item above) */}
+                    {editableManifestItems.length <= 1 && (
+                      <div className="space-y-1">
+                        <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          Commercial Invoices &amp; Delivery Receipts
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <div>
+                            <label className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 block mb-0.5">Sales Invoice (SI) #</label>
+                            <input
+                              type="text"
+                              value={adminSiNumber}
+                              onChange={(e) => setAdminSiNumber(e.target.value)}
+                              placeholder="e.g. SI-2026-8819"
+                              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-mono font-bold"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[10px] font-bold text-violet-700 dark:text-violet-300 block mb-0.5">Delivery Receipt (DR) #</label>
+                            <input
+                              type="text"
+                              value={adminDrNumber}
+                              onChange={(e) => setAdminDrNumber(e.target.value)}
+                              placeholder="e.g. DR-44120"
+                              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-violet-200 dark:border-violet-800 rounded-xl text-xs font-mono font-bold"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[10px] font-bold text-amber-700 dark:text-amber-300 block mb-0.5">Purchase Order (PO) #</label>
+                            <input
+                              type="text"
+                              value={adminPoNumber}
+                              onChange={(e) => setAdminPoNumber(e.target.value)}
+                              placeholder="e.g. PO-99120"
+                              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-amber-200 dark:border-amber-800 rounded-xl text-xs font-mono font-bold"
+                            />
+                          </div>
+                        </div>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <div>
-                          <label className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 block mb-0.5">Sales Invoice (SI) #</label>
-                          <input
-                            type="text"
-                            value={adminSiNumber}
-                            onChange={(e) => setAdminSiNumber(e.target.value)}
-                            placeholder="e.g. SI-2026-8819"
-                            className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-mono font-bold"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] font-bold text-violet-700 dark:text-violet-300 block mb-0.5">Delivery Receipt (DR) #</label>
-                          <input
-                            type="text"
-                            value={adminDrNumber}
-                            onChange={(e) => setAdminDrNumber(e.target.value)}
-                            placeholder="e.g. DR-44120"
-                            className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-violet-200 dark:border-violet-800 rounded-xl text-xs font-mono font-bold"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] font-bold text-amber-700 dark:text-amber-300 block mb-0.5">Purchase Order (PO) #</label>
-                          <input
-                            type="text"
-                            value={adminPoNumber}
-                            onChange={(e) => setAdminPoNumber(e.target.value)}
-                            placeholder="e.g. PO-99120"
-                            className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-amber-200 dark:border-amber-800 rounded-xl text-xs font-mono font-bold"
-                          />
-                        </div>
-                      </div>
-                    </div>
+                    )}
 
                     {/* Customer Hub Store / Branch (Customer Inbound only) */}
                     {!isSupplierStream && (

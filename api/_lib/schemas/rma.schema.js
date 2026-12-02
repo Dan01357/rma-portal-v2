@@ -102,16 +102,20 @@ export const FollowUpMetadataSchema = z.object({
 
 export const RMAReportSchema = z.object({
   id: z.number().int().openapi({ example: 1042 }),
-  rma_number: z.string().openapi({ example: 'RMA-2026-0001-6TYH' }),
+  rma_number: z.string().openapi({ example: 'RMA-2026-00001-6TYHK' }),
   rma_type: RMATypeEnum.default('customer_inbound').openapi({ example: 'customer_inbound', description: 'Logistics type: customer_inbound (store return) or supplier_outbound (vendor RTV)' }),
-  barcode: z.string().openapi({ example: '4800016644833' }),
-  code: z.string().nullable().optional().openapi({ example: 'OISHI-PRAWN-50G' }),
-  name: z.string().openapi({ example: 'Oishi Prawn Crackers 50g' }),
-  quantity: z.number().int().default(1).openapi({ example: 5 }),
+  is_batch: z.boolean().default(false).openapi({ example: false, description: 'True when belonging to a multi-item batch RMA' }),
+  is_parent: z.boolean().default(false).openapi({ example: false, description: 'True on grouped batch ticket headers; false on flat line items and single RMAs' }),
+  parent_rma_id: z.number().int().nullable().optional().openapi({ example: null, description: 'Parent report ID if this is a line item inside a batch return manifest' }),
+  line_number: z.number().int().optional().openapi({ example: 1, description: '1-based line position inside flat view or items[]' }),
+  barcode: z.string().optional().openapi({ example: '4800016644833', description: 'Item barcode (flat view & items[] elements only; omitted on grouped ticket headers)' }),
+  sku: z.string().nullable().optional().openapi({ example: 'OISHI-PRAWN-50G', description: 'Canonical SKU (flat view & items[] elements only)' }),
+  name: z.string().optional().openapi({ example: 'Oishi Prawn Crackers 50g' }),
+  quantity: z.number().int().optional().openapi({ example: 5 }),
   supplier_name: z.string().default('Savemore').openapi({ example: 'Liwayway Marketing' }),
-  price: z.number().default(0).openapi({ example: 24.50 }),
-  price_with_vat: z.number().default(0).openapi({ example: 27.44 }),
-  unit_name: z.string().default('pc').openapi({ example: 'pack' }),
+  price: z.number().optional().openapi({ example: 24.50, description: 'Unit price excluding VAT (flat view & items[] elements)' }),
+  price_with_vat: z.number().optional().openapi({ example: 27.44, description: 'Unit price including VAT (flat view & items[] elements)' }),
+  unit_name: z.string().optional().openapi({ example: 'pack' }),
   status: RMAStatusEnum.default('received_at_dock').openapi({ example: 'received_at_dock' }),
   condition_grade: RMAConditionGradeEnum.default('B - Damaged Packaging Only').openapi({ example: 'B - Damaged Packaging Only' }),
   disposition: RMADispositionEnum.default('Pending Triage').openapi({ example: 'Pending Triage' }),
@@ -120,7 +124,7 @@ export const RMAReportSchema = z.object({
   inspected_at: z.string().datetime().nullable().optional().openapi({ example: '2026-10-26T15:00:00.000Z' }),
   reason: z.string().default('Damaged Box / Crushed Packaging').openapi({ example: 'Damaged Box / Crushed Packaging' }),
   explanation: z.string().nullable().optional().openapi({ example: 'Crushed box during delivery transport.' }),
-  photos: z.array(z.string()).default([]).openapi({ example: ['https://example.com/damage-photo-1.jpg'] }),
+  photos: z.array(z.string()).optional().openapi({ example: ['https://example.com/damage-photo-1.jpg'] }),
   reporter_name: z.string().nullable().optional().openapi({ example: 'Juan Dela Cruz' }),
   reporter_contact: z.string().nullable().optional().openapi({ example: '09171234567' }),
   reported_by: z.string().openapi({ example: 'Jarmen (API)' }),
@@ -133,11 +137,11 @@ export const RMAReportSchema = z.object({
   gps_latitude: z.number().nullable().optional().openapi({ example: 14.6683 }),
   gps_longitude: z.number().nullable().optional().openapi({ example: 121.0114 }),
   gps_address: z.string().nullable().optional().openapi({ example: '64 Mendez Rd, Baesa, Quezon City, Metro Manila 1106', description: 'Pinpoint geofence anchor (`known_gps_locations`) or Google/Nominatim reverse-geocoded street/barangay/city/ZIP address' }),
-  is_parent: z.boolean().default(false).openapi({ example: false, description: 'True if this report is a batch return manifest container' }),
-  parent_rma_id: z.number().int().nullable().optional().openapi({ example: null, description: 'Parent report ID if this is a line item inside a batch return manifest' }),
-  items: z.array(z.any()).default([]).openapi({ example: [], description: 'Line item breakdown objects for multi-item return manifests' }),
-  total_items: z.number().int().default(1).openapi({ example: 1, description: 'Total distinct items in manifest' }),
-  total_quantity: z.number().int().default(1).openapi({ example: 1, description: 'Summed quantity across all items in manifest' }),
+  total_items: z.number().int().optional().openapi({ example: 1, description: 'Grouped ticket view only: distinct line items in ticket' }),
+  total_quantity: z.number().int().optional().openapi({ example: 5, description: 'Grouped ticket view only: summed quantity across items[]' }),
+  total_price: z.number().optional().openapi({ example: 122.50, description: 'Grouped ticket view only: summed VAT-exclusive value' }),
+  total_price_with_vat: z.number().optional().openapi({ example: 137.20, description: 'Grouped ticket view only: summed VAT-inclusive value' }),
+  items: z.array(z.any()).optional().openapi({ example: [], description: 'Grouped ticket view only (?view=grouped or GET /api/v1/rma/{rma_number}): line-item breakdown array; omitted on flat item responses' }),
   notes: z.string().nullable().optional().openapi({ example: 'Customer returned item with receipt' }),
   reorder_status: ReorderStatusEnum.optional().openapi({ example: 'pending', description: 'Independent replacement PO status (pending or reordered)' }),
   reordered_at: z.string().datetime().nullable().optional(),
@@ -154,14 +158,34 @@ export const RMAReportSchema = z.object({
   created_at: z.string().datetime().openapi({ example: '2026-10-26T14:30:00.000Z' })
 }).openapi('RMAReport');
 
+export const CreateRMALineItemSchema = z.object({
+  barcode: z.string().min(1, 'Line item barcode or sku/name is required').optional().openapi({ example: '4800016644833' }),
+  sku: z.string().optional().openapi({ example: 'P2678P', description: 'Canonical SKU alias (accepted interchangeably with code)' }),
+  code: z.string().optional().openapi({ example: 'P2678P' }),
+  name: z.string().optional().openapi({ example: 'Oishi Prawn Crackers 50g' }),
+  quantity: z.number().int().min(1).optional().default(1).openapi({ example: 2 }),
+  unit_name: z.string().optional().default('pc').openapi({ example: 'pack' }),
+  price: z.number().optional().default(0).openapi({ example: 24.50 }),
+  price_with_vat: z.number().optional().default(0).openapi({ example: 27.44 }),
+  reason: z.string().optional().openapi({ example: 'Damaged Box / Crushed Packaging' }),
+  explanation: z.string().optional().openapi({ example: 'Crushed corner in carton' }),
+  condition_grade: RMAConditionGradeEnum.optional().openapi({ example: 'B - Damaged Packaging Only' }),
+  disposition: RMADispositionEnum.optional().openapi({ example: 'Pending Triage' }),
+  warehouse_location: z.string().optional().openapi({ example: 'Receiving Area' }),
+  expiry_date: z.string().optional().openapi({ example: '2026-12-31' }),
+  supplier_name: z.string().optional().openapi({ example: 'Liwayway Marketing' }),
+  photos: z.array(z.string().url()).optional().default([])
+}).passthrough().openapi('CreateRMALineItem');
+
 export const CreateRMAReportSchema = z.object({
-  barcode: z.string().min(1, 'Barcode is required').openapi({ example: '4800016644833' }),
-  name: z.string().min(1, 'Product name is required').openapi({ example: 'Oishi Prawn Crackers 50g' }),
+  barcode: z.string().min(1, 'Barcode is required').optional().openapi({ example: '4800016644833', description: 'Required for single-item submissions; optional on multi-item batch payloads using items[]' }),
+  name: z.string().min(1, 'Product name is required').optional().openapi({ example: 'Oishi Prawn Crackers 50g', description: 'Required for single-item submissions; optional summary label on multi-item batch payloads' }),
   rma_type: RMATypeEnum.optional().default('customer_inbound').openapi({ example: 'customer_inbound', description: 'Logistics type: customer_inbound (default) or supplier_outbound' }),
-  is_parent: z.boolean().optional().default(false).openapi({ example: false, description: 'True if submitting a multi-item batch return manifest' }),
-  items: z.array(z.any()).optional().default([]).openapi({ example: [], description: 'Array of item breakdown objects for batch returns' }),
+  is_parent: z.boolean().optional().default(false).openapi({ example: false, description: 'True if submitting a multi-item batch return manifest (also auto-detected when items.length > 1)' }),
+  items: z.array(CreateRMALineItemSchema).optional().default([]).openapi({ example: [], description: 'Array of line-item objects for multi-item batch returns (creates parent ticket + individual child item rows)' }),
   total_items: z.number().int().optional().default(1).openapi({ example: 1 }),
   total_quantity: z.number().int().optional().default(1).openapi({ example: 1 }),
+  sku: z.string().optional().openapi({ example: 'P2678P', description: 'Canonical SKU alias (accepted interchangeably with code)' }),
   code: z.string().optional().openapi({ example: 'P2678P' }),
   quantity: z.number().int().min(1).default(1).openapi({ example: 2 }),
   supplier_name: z.string().optional().default('Savemore').openapi({ example: 'Liwayway Marketing' }),
@@ -196,6 +220,7 @@ export const UpdateRMAReportSchema = z.object({
   is_test: z.boolean().optional().openapi({ example: false, description: 'Toggle between Test Mode Sandbox (true) and Live Production Hub (false) with 100% silent guarantee (zero emails)' }),
   name: z.string().optional().openapi({ example: 'Oishi Prawn Crackers 50g' }),
   barcode: z.string().optional().openapi({ example: '4800016644833' }),
+  sku: z.string().optional().openapi({ example: 'P2678P', description: 'Canonical SKU alias (accepted interchangeably with code)' }),
   code: z.string().optional().openapi({ example: 'P2678P' }),
   supplier_name: z.string().optional().openapi({ example: 'Liwayway Marketing' }),
   unit_name: z.string().optional().openapi({ example: 'pc' }),
@@ -224,7 +249,39 @@ export const UpdateRMAReportSchema = z.object({
   price_with_vat: z.number().optional().openapi({ example: 28.00 })
 }).openapi('UpdateRMAReportRequest');
 
+export const PoItemRecordSchema = z.object({
+  rma_number: z.string().nullable().openapi({ example: 'RMA-2026-0042' }),
+  item_id: z.union([z.number(), z.string()]).nullable().openapi({ example: 1024 }),
+  line_ref: z.number().int().openapi({ example: 1 }),
+  item_key: z.string().openapi({ example: 'RMA-2026-0042::4800016644833::0' }),
+  reported_at: z.string().datetime().nullable().openapi({ example: '2026-12-01T06:30:00.000Z' }),
+  hub: z.enum(['customer_inbound', 'supplier_outbound']).openapi({ example: 'supplier_outbound' }),
+  status: z.string().openapi({ example: 'picked_up' }),
+  disposition: z.string().openapi({ example: 'Return to Vendor (RTV)' }),
+  sku: z.string().nullable().openapi({ example: 'OISHI-PC-90G' }),
+  barcode: z.string().nullable().openapi({ example: '4800016644833' }),
+  product_name: z.string().nullable().openapi({ example: 'Oishi Prawn Crackers 90g' }),
+  quantity: z.number().int().openapi({ example: 5 }),
+  unit_name: z.string().openapi({ example: 'case' }),
+  pieces_per_case: z.number().int().nullable().openapi({ example: 24 }),
+  total_pieces: z.number().int().openapi({ example: 120 }),
+  unit_price: z.number().openapi({ example: 420.5 }),
+  po_number: z.string().nullable().openapi({ example: 'PO-2026-99120' }),
+  si_number: z.string().nullable().openapi({ example: 'SI-2026-8819' }),
+  dr_number: z.string().nullable().openapi({ example: 'DR-44120' }),
+  supplier_name: z.string().nullable().openapi({ example: 'Liwayway Marketing Corp' }),
+  batch_lot_number: z.string().nullable().openapi({ example: 'LOT-26B' }),
+  expiry_date: z.string().nullable().openapi({ example: '2027-03-15' }),
+  reason: z.string().nullable().openapi({ example: '1- Damaged Box / Crushed Packaging' }),
+  is_picked_up: z.boolean().openapi({ example: true }),
+  is_restocked: z.boolean().openapi({ example: false }),
+  is_scrapped: z.boolean().openapi({ example: false }),
+  reorder_status: z.enum(['pending', 'reordered']).openapi({ example: 'pending' }),
+  reorder_po_number: z.string().nullable().openapi({ example: null })
+}).openapi('PoItemRecord');
+
 export function registerRMARoutes(registry) {
+  registry.register('PoItemRecord', PoItemRecordSchema);
   // GET /api/v1/rma
   registry.registerPath({
     method: 'get',
@@ -302,22 +359,24 @@ curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/{id}" \
         disposition: z.string().optional().openapi({ description: 'Filter by warehouse triage disposition (e.g. "Restock to Inventory", "Return to Vendor (RTV)", "Scrap / Dispose")', example: 'Restock to Inventory' }),
         condition_grade: z.string().optional().openapi({ description: 'Filter by item grade condition', example: 'A - Like New / Resellable' }),
         warehouse_location: z.string().optional().openapi({ description: 'Filter by standardized warehouse area (e.g. "Good Stock Area", "Supplier Return Area (RTV)", "Disposal / Scrap Area")', example: 'Good Stock Area' }),
-        is_parent: z.string().optional().openapi({ description: 'Filter by parent manifest container (true) or individual items (false, default)', example: 'false' }),
-        search: z.string().optional().openapi({ description: 'Search term across RMA #, name, SKU, or reporter', example: 'Oishi' })
+        view: z.enum(['flat', 'grouped', 'po_items', 'compact']).optional().openapi({ description: "Serialization mode: 'flat' (default: 1 full object per returnable item, no nested items[]), 'grouped' (1 ticket header per RMA with normalized items[]), or 'po_items' / 'compact' (ultra-lightweight flat PO-deduction item view with zero bloat—no audit_trail, ai_document_metadata, photo URLs, or follow_up schedules; excludes Test Sandbox & trashed records by default)", example: 'po_items' }),
+        is_parent: z.string().optional().openapi({ description: 'Filter by parent manifest container (true) or individual items (false, default); ?is_parent=true automatically switches to grouped ticket view', example: 'false' }),
+        search: z.string().optional().openapi({ description: 'Search term across RMA #, name, SKU, barcode, or reporter', example: 'Oishi' })
       })
     },
     responses: {
       200: {
-        description: 'List of RMA reports',
+        description: 'List of RMA reports (returns lightweight PoItemRecord objects when ?view=po_items or ?view=compact)',
         content: {
           'application/json': {
             schema: z.object({
               success: z.boolean().openapi({ example: true }),
               client: z.string().openapi({ example: 'Jarmen' }),
+              view: z.enum(['flat', 'grouped', 'po_items']).optional().openapi({ example: 'po_items' }),
               total: z.number().openapi({ example: 142 }),
               limit: z.number().openapi({ example: 50 }),
               offset: z.number().openapi({ example: 0 }),
-              data: z.array(RMAReportSchema)
+              data: z.array(z.union([RMAReportSchema, PoItemRecordSchema]))
             })
           }
         }
@@ -366,12 +425,15 @@ curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/{id}" \
   registry.registerPath({
     method: 'get',
     path: '/api/v1/rma/{id}',
-    summary: 'Get Single RMA Report',
-    description: 'Retrieve a return report by its numeric database ID or its public RMA Number (e.g. RMA-2026-0001-6TYH).',
+    summary: 'Get Single RMA Report or Grouped Batch Ticket',
+    description: 'Retrieve a flat return item by its numeric database ID (e.g. 2550), or a grouped ticket header with normalized items[] breakdown by its public RMA Number (e.g. RMA-2026-00001-6TYHK).',
     tags: ['RMA Reports'],
     request: {
       params: z.object({
-        id: z.string().openapi({ description: 'Numeric ID or RMA Number', example: 'RMA-2026-0001-6TYH' })
+        id: z.string().openapi({ description: 'Numeric database ID (flat item) or public RMA Number (grouped ticket)', example: 'RMA-2026-00001-6TYHK' })
+      }),
+      query: z.object({
+        view: z.enum(['flat', 'grouped']).optional().openapi({ description: "Optional serialization mode: defaults to 'flat' for numeric IDs and 'grouped' for RMA Numbers", example: 'grouped' })
       })
     },
     responses: {

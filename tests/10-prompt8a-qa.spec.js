@@ -1226,6 +1226,7 @@ test.describe('Suite 10: Prompt 8A Comprehensive QA (QR Toggle & Print Isolation
       await expect(quickModal.getByText('Edit RMA Details')).toBeVisible();
       await expect(quickModal.locator('input[aria-label="Ticket total quantity"]')).toHaveCount(0);
       await expect(quickModal.getByText(/Supplier & Product Expiry Information/i)).toHaveCount(0);
+      await expect(quickModal.getByText(/Commercial Invoices & Delivery Receipts/i)).toHaveCount(0);
       await expect(quickModal.getByRole('button', { name: /Advanced \/ Danger Zone/i })).toHaveAttribute('aria-expanded', 'false');
       await expect(quickModal.locator('[data-testid="batch-summary-total-qty"]')).toContainText('8 pcs');
       await expect(quickModal.locator('input[aria-label="Store or customer branch"]')).toBeVisible();
@@ -1240,8 +1241,14 @@ test.describe('Suite 10: Prompt 8A Comprehensive QA (QR Toggle & Print Isolation
       await expect(quickModal.locator('input[aria-label="Batch item 1 SKU"]')).toBeVisible();
       await expect(quickModal.locator('input[aria-label="Batch item 1 unit price"]')).toBeVisible();
       await expect(quickModal.locator('input[aria-label="Batch item 2 supplier"]')).toHaveValue('PW Test Supplier B');
+      await quickModal.locator('input[aria-label="Batch item 1 SI number"]').fill('SI-PW-101');
+      await quickModal.locator('input[aria-label="Batch item 1 DR number"]').fill('DR-PW-101');
+      await quickModal.locator('input[aria-label="Batch item 1 PO number"]').fill('PO-PW-101');
+      await quickModal.locator('input[aria-label="Batch item 2 SI number"]').fill('SI-PW-202');
+      await quickModal.locator('input[aria-label="Batch item 2 PO number"]').fill('PO-PW-202');
       await quickModal.getByRole('button', { name: /Save Changes/i }).click();
       await expect(quickModal.getByText('Total: 9 pcs')).toBeVisible({ timeout: 15_000 });
+      await expect(quickModal.getByText(/PO-PW-101, PO-PW-202/)).toBeVisible({ timeout: 10_000 });
       await quickModal.getByRole('button', { name: /Done \/ Close/i }).click();
       await expect(quickModal).toBeHidden();
 

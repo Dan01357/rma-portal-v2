@@ -3,6 +3,7 @@ import { sendJson, setCorsHeaders } from './auth.js';
 import {
   sumManifestQuantity,
   summarizeBatchSuppliers,
+  summarizeBatchDocNumbers,
   isMixedSuppliersSummary,
   isRealSupplierName,
   extractDistinctSuppliersFromItems
@@ -428,7 +429,10 @@ export async function handleRmaEmailEdit(req, res) {
         price_with_vat: Number.isFinite(vatVal) && vatVal >= 0
           ? Number(vatVal.toFixed(2))
           : (Number.isFinite(netVal) && netVal >= 0 ? Number((netVal * 1.12).toFixed(2)) : 0),
-        expiry_date: it.expiry_date ? String(it.expiry_date).slice(0, 10) : null
+        expiry_date: it.expiry_date ? String(it.expiry_date).slice(0, 10) : null,
+        si_number: String(it.si_number ?? '').trim() || null,
+        dr_number: String(it.dr_number ?? '').trim() || null,
+        po_number: String(it.po_number ?? '').trim() || null
       };
     });
     const totalBatchQty = sumManifestQuantity(sanitizedItems, 1);
@@ -437,6 +441,15 @@ export async function handleRmaEmailEdit(req, res) {
     updates.total_quantity = totalBatchQty;
     updates.quantity = totalBatchQty;
     updates.supplier_name = summarizeBatchSuppliers(sanitizedItems, fallbackSingleSup);
+    if (sanitizedItems.length > 1) {
+      const batchSiSummary = summarizeBatchDocNumbers(sanitizedItems, 'si_number');
+      const batchDrSummary = summarizeBatchDocNumbers(sanitizedItems, 'dr_number');
+      const batchPoSummary = summarizeBatchDocNumbers(sanitizedItems, 'po_number');
+      updates.si_number = batchSiSummary;
+      updates.dr_number = batchDrSummary;
+      updates.po_number = batchPoSummary;
+      updates.invoice_dr_number = batchDrSummary || batchSiSummary || batchPoSummary || null;
+    }
   } else if (Array.isArray(report.items) && report.items.length > 0 && (updates.supplier_name || updates.expiry_date !== undefined || u.supplier_email_to !== undefined || u.supplier_email_cc !== undefined)) {
     const existingDistinctSups = extractDistinctSuppliersFromItems(report.items);
     const hasMixedSups = existingDistinctSups.length > 1;
@@ -570,6 +583,15 @@ export async function handleRmaEmailEdit(req, res) {
           rowPatch.price_with_vat = matchedItem.price_with_vat;
           rowPatch.expiry_date = matchedItem.expiry_date || null;
           if (matchedItem.supplier_name) rowPatch.supplier_name = matchedItem.supplier_name;
+          if (editedItemsList.length > 1) {
+            const chSi = String(matchedItem.si_number || '').trim() || null;
+            const chDr = String(matchedItem.dr_number || '').trim() || null;
+            const chPo = String(matchedItem.po_number || '').trim() || null;
+            rowPatch.si_number = chSi;
+            rowPatch.dr_number = chDr;
+            rowPatch.po_number = chPo;
+            rowPatch.invoice_dr_number = chDr || chSi || chPo || null;
+          }
         }
         if (Object.keys(rowPatch).length > 0 && ch.id) {
           await supabase.from('rma_reports').update(rowPatch).eq('id', ch.id).catch(() => {});
@@ -605,7 +627,10 @@ export async function handleRmaEmailEdit(req, res) {
             price: matchedItem.price,
             price_with_vat: matchedItem.price_with_vat,
             expiry_date: matchedItem.expiry_date || null,
-            ...(matchedItem.supplier_name ? { supplier_name: matchedItem.supplier_name } : {})
+            ...(matchedItem.supplier_name ? { supplier_name: matchedItem.supplier_name } : {}),
+            ...('si_number' in ri ? { si_number: String(matchedItem.si_number || '').trim() || null } : {}),
+            ...('dr_number' in ri ? { dr_number: String(matchedItem.dr_number || '').trim() || null } : {}),
+            ...('po_number' in ri ? { po_number: String(matchedItem.po_number || '').trim() || null } : {})
           };
           await supabase.from('rma_items').update(riPatch).eq('id', ri.id).catch(() => {});
         }

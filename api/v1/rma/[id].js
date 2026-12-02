@@ -1,20 +1,13 @@
 import { supabase } from '../../_lib/supabase.js';
 import { requireApiKey, sendJson, setCorsHeaders } from '../../_lib/auth.js';
-
-function normalizeWarehouseLocation(loc, rmaType = 'customer_inbound') {
-  const raw = String(loc || '').trim();
-  const isSupplier = rmaType === 'supplier_outbound';
-  if (!raw || raw === '—' || raw === 'N/A' || raw.toLowerCase() === 'dock' || raw.toLowerCase() === 'dock-intake' || raw.toLowerCase() === 'rtv-dock') {
-    return isSupplier ? 'Supplier Return Area (RTV)' : 'Receiving Area';
-  }
-  const upper = raw.toUpperCase();
-  if (upper.includes('SCRAP') || upper.includes('DISPOS')) return 'Disposal / Scrap Area';
-  if (upper.includes('QUARANTINE') || upper.includes('HOLD') || upper.includes('INSPECT')) return 'Hold / Inspection Area';
-  if (upper.includes('OUTBOUND') || upper.includes('CUSTOMER RETURN') || upper.includes('RETURN-TO-STORE')) return 'Customer Return Area';
-  if (upper.includes('RTV') || upper.includes('SUPPLIER') || upper.includes('VENDOR')) return 'Supplier Return Area (RTV)';
-  if (upper.includes('RESTOCK') || upper.includes('GOOD STOCK') || upper.includes('SHELF') || upper.includes('RACK') || upper.includes('BIN')) return 'Good Stock Area';
-  return raw;
-}
+import {
+  normalizeWarehouseLocation,
+  parseItemsArray,
+  isBatchManifestRow,
+  buildFlatRmaItemRecord,
+  buildGroupedRmaTicketRecord,
+  serializeRmaListRows
+} from '../../_lib/rmaApiSerializer.js';
 
 function mapReasonToConditionGrade(reason) {
   if (!reason) return 'B - Damaged Packaging Only';
@@ -61,10 +54,14 @@ export default async function handler(req, res) {
     return isNumeric ? query.eq('id', parseInt(cleanId, 10)) : query.eq('rma_number', cleanId);
   };
 
-  // 1. GET: Fetch single or manifest RMA
+  // 1. GET: Fetch clean single item, flat batch items (?view=flat), or grouped ticket (default for RMA # / parent)
   if (req.method === 'GET') {
     try {
-      const { data, error } = await matchRma(supabase.from('rma_reports').select('*'));
+      const requestedView = String(req.query?.view || '').trim().toLowerCase();
+      const [{ data, error }, { data: catalogProducts }] = await Promise.all([
+        matchRma(supabase.from('rma_reports').select('*')),
+        supabase.from('products').select('barcode, code, name, supplier_name, price, price_with_vat, pieces_per_case')
+      ]);
 
       if (error) {
         return sendJson(res, 500, { success: false, error: 'DATABASE_ERROR', message: error.message });
@@ -74,8 +71,71 @@ export default async function handler(req, res) {
         return sendJson(res, 404, { success: false, error: 'NOT_FOUND', message: `RMA report ${cleanId} not found.` });
       }
 
-      const result = data.length === 1 ? data[0] : data;
-      return sendJson(res, 200, { success: true, data: result });
+      const productByBarcode = new Map();
+      (catalogProducts || []).forEach((p) => {
+        if (p && p.barcode) productByBarcode.set(String(p.barcode).trim(), p);
+      });
+
+      if (isNumeric) {
+        const row = data[0];
+        if (isBatchManifestRow(row)) {
+          const { data: familyRows } = await supabase
+            .from('rma_reports')
+            .select('*')
+            .or(`parent_rma_id.eq.${row.id},rma_number.eq.${row.rma_number}`);
+          const allFamily = Array.isArray(familyRows) && familyRows.length > 0 ? familyRows : [row];
+          if (requestedView === 'flat') {
+            return sendJson(res, 200, {
+              success: true,
+              view: 'flat',
+              data: serializeRmaListRows(allFamily, { view: 'flat', productByBarcode })
+            });
+          }
+          return sendJson(res, 200, {
+            success: true,
+            view: 'grouped',
+            data: buildGroupedRmaTicketRecord({ parentRow: row, allRows: allFamily, productByBarcode })
+          });
+        }
+
+        if (requestedView === 'grouped') {
+          return sendJson(res, 200, {
+            success: true,
+            view: 'grouped',
+            data: buildGroupedRmaTicketRecord({ parentRow: row, allRows: [row], productByBarcode })
+          });
+        }
+
+        const singleItems = parseItemsArray(row.items);
+        return sendJson(res, 200, {
+          success: true,
+          view: 'flat',
+          data: buildFlatRmaItemRecord({
+            item: singleItems.length === 1 ? singleItems[0] : null,
+            childRow: row,
+            productByBarcode,
+            isBatch: Boolean(row.parent_rma_id)
+          })
+        });
+      }
+
+      // Lookup by public rma_number (returns 1 grouped ticket by default, or ?view=flat array of items)
+      if (requestedView === 'flat') {
+        const flatRows = serializeRmaListRows(data, { view: 'flat', productByBarcode });
+        return sendJson(res, 200, {
+          success: true,
+          view: 'flat',
+          total: flatRows.length,
+          data: flatRows
+        });
+      }
+
+      const parentRow = data.find((r) => isBatchManifestRow(r)) || data.find((r) => !r.parent_rma_id) || data[0];
+      return sendJson(res, 200, {
+        success: true,
+        view: 'grouped',
+        data: buildGroupedRmaTicketRecord({ parentRow, allRows: data, productByBarcode })
+      });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: 'SERVER_ERROR', message: err.message });
     }
@@ -104,6 +164,9 @@ export default async function handler(req, res) {
         if (body && body[field] !== undefined) {
           updateData[field] = body[field];
         }
+      }
+      if (body && body.sku !== undefined && updateData.code === undefined) {
+        updateData.code = body.sku;
       }
 
       // Check lifecycle action (archive, trash, restore)
@@ -489,6 +552,7 @@ export default async function handler(req, res) {
 
           updatedRows.push({
             ...updatedRow,
+            sku: updatedRow.code || null,
             lifecycle_stage: calculatedStage,
             reorder_status: computedReorderStatus,
             reordered_at: reorderMetaOut.reordered_at || null,

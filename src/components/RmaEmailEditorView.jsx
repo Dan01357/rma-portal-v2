@@ -23,6 +23,7 @@ import {
   formatDateYmd,
   sumManifestQuantity,
   summarizeBatchSuppliers,
+  summarizeBatchDocNumbers,
   isMixedSuppliersSummary,
   isRealSupplierName
 } from '../utils/rmaHelpers';
@@ -123,6 +124,15 @@ export default function RmaEmailEditorView({
     setLookupRmaInput(rep.rma_number || '');
     const repSup = String(rep.supplier_name || '').trim();
     const rawItems = Array.isArray(rep.items) ? rep.items : [];
+    const parentSiFb = rawItems.length === 1
+      ? String(rep.si_number || '').trim()
+      : (!String(rep.si_number || '').includes(',') ? String(rep.si_number || '').trim() : '');
+    const parentDrFb = rawItems.length === 1
+      ? String(rep.dr_number || rep.invoice_dr_number || '').trim()
+      : (!String(rep.dr_number || '').includes(',') ? String(rep.dr_number || '').trim() : '');
+    const parentPoFb = rawItems.length === 1
+      ? String(rep.po_number || '').trim()
+      : (!String(rep.po_number || '').includes(',') ? String(rep.po_number || '').trim() : '');
     const mappedItems = rawItems.map((it) => {
       const itemSup = it.supplier_name || it.supplierName || it.supplier || (!isMixedSuppliersSummary(repSup) ? repSup : '') || '';
       return {
@@ -136,7 +146,10 @@ export default function RmaEmailEditorView({
         unit_name: it.unit_name || it.unit || 'pc',
         price: Number(it.price || 0),
         price_with_vat: Number(it.price_with_vat || it.priceWithVat || 0),
-        expiry_date: it.expiry_date ? String(it.expiry_date).slice(0, 10) : ''
+        expiry_date: it.expiry_date ? String(it.expiry_date).slice(0, 10) : '',
+        si_number: String(it.si_number ?? '').trim() || parentSiFb,
+        dr_number: String(it.dr_number ?? '').trim() || parentDrFb,
+        po_number: String(it.po_number ?? '').trim() || parentPoFb
       };
     });
     setSupplierName(mappedItems.length > 1 ? summarizeBatchSuppliers(mappedItems, isMixedSuppliersSummary(repSup) ? '' : repSup) : repSup);
@@ -277,9 +290,9 @@ export default function RmaEmailEditorView({
             price_with_vat: parseFloat(priceWithVat) || 0,
             expiry_date: expiryDate ? expiryDate.slice(0, 10) : '',
             ...(loadedReport?.rma_type === 'supplier_outbound' ? { store_branch: null } : { store_branch: storeBranch.trim() }),
-            si_number: siNumber.trim(),
-            dr_number: drNumber.trim(),
-            po_number: poNumber.trim(),
+            si_number: isBatchEdit ? (summarizeBatchDocNumbers(manifestItems, 'si_number') || '') : siNumber.trim(),
+            dr_number: isBatchEdit ? (summarizeBatchDocNumbers(manifestItems, 'dr_number') || '') : drNumber.trim(),
+            po_number: isBatchEdit ? (summarizeBatchDocNumbers(manifestItems, 'po_number') || '') : poNumber.trim(),
             notes: notes.trim(),
             ...(manifestItems.length > 0 ? { items: manifestItems } : {})
           }
@@ -581,40 +594,42 @@ export default function RmaEmailEditorView({
           <div className="space-y-2.5">
             <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
               <FileText className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Commercial Documents &amp; Expiry</span>
+              <span>{manifestItems.length > 1 ? 'Supplier, Branch & Expiry' : 'Commercial Documents & Expiry'}</span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 block mb-1">Sales Invoice (SI) #</label>
-                <input
-                  type="text"
-                  value={siNumber}
-                  onChange={(e) => setSiNumber(e.target.value)}
-                  placeholder="e.g. SI-2026-8819"
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
-                />
+            {manifestItems.length <= 1 && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 block mb-1">Sales Invoice (SI) #</label>
+                  <input
+                    type="text"
+                    value={siNumber}
+                    onChange={(e) => setSiNumber(e.target.value)}
+                    placeholder="e.g. SI-2026-8819"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-violet-700 dark:text-violet-300 block mb-1">Delivery Receipt (DR) #</label>
+                  <input
+                    type="text"
+                    value={drNumber}
+                    onChange={(e) => setDrNumber(e.target.value)}
+                    placeholder="e.g. DR-44120"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-violet-200 dark:border-violet-800 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-amber-700 dark:text-amber-300 block mb-1">Purchase Order (PO) #</label>
+                  <input
+                    type="text"
+                    value={poNumber}
+                    onChange={(e) => setPoNumber(e.target.value)}
+                    placeholder="e.g. PO-99120"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-amber-200 dark:border-amber-800 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="text-[11px] font-bold text-violet-700 dark:text-violet-300 block mb-1">Delivery Receipt (DR) #</label>
-                <input
-                  type="text"
-                  value={drNumber}
-                  onChange={(e) => setDrNumber(e.target.value)}
-                  placeholder="e.g. DR-44120"
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-violet-200 dark:border-violet-800 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-bold text-amber-700 dark:text-amber-300 block mb-1">Purchase Order (PO) #</label>
-                <input
-                  type="text"
-                  value={poNumber}
-                  onChange={(e) => setPoNumber(e.target.value)}
-                  placeholder="e.g. PO-99120"
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-amber-200 dark:border-amber-800 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
-                />
-              </div>
-            </div>
+            )}
 
             <div className={`grid grid-cols-1 ${loadedReport?.rma_type === 'supplier_outbound' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3 pt-1`}>
               <div>
@@ -786,6 +801,41 @@ export default function RmaEmailEditorView({
                         onChange={(e) => handleUpdateManifestRow(idx, { expiry_date: e.target.value })}
                         className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
                       />
+                    </div>
+                    <div className="col-span-2 sm:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                      <div>
+                        <label className="text-[9.5px] font-bold text-indigo-700 dark:text-indigo-300 block">Sales Invoice (SI) #</label>
+                        <input
+                          type="text"
+                          aria-label={`Item #${idx + 1} SI number`}
+                          value={it.si_number || ''}
+                          onChange={(e) => handleUpdateManifestRow(idx, { si_number: e.target.value })}
+                          placeholder="e.g. SI-2026-8819"
+                          className="w-full px-2 py-1 rounded-lg border border-indigo-200 dark:border-indigo-800 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[9.5px] font-bold text-violet-700 dark:text-violet-300 block">Delivery Receipt (DR) #</label>
+                        <input
+                          type="text"
+                          aria-label={`Item #${idx + 1} DR number`}
+                          value={it.dr_number || ''}
+                          onChange={(e) => handleUpdateManifestRow(idx, { dr_number: e.target.value })}
+                          placeholder="e.g. DR-44120"
+                          className="w-full px-2 py-1 rounded-lg border border-violet-200 dark:border-violet-800 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[9.5px] font-bold text-amber-700 dark:text-amber-300 block">Purchase Order (PO) #</label>
+                        <input
+                          type="text"
+                          aria-label={`Item #${idx + 1} PO number`}
+                          value={it.po_number || ''}
+                          onChange={(e) => handleUpdateManifestRow(idx, { po_number: e.target.value })}
+                          placeholder="e.g. PO-99120"
+                          className="w-full px-2 py-1 rounded-lg border border-amber-200 dark:border-amber-800 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
+                        />
+                      </div>
                     </div>
                   </div>
                 ))}

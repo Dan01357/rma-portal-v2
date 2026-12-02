@@ -7,6 +7,7 @@ import { DEFAULT_EMAIL_RECIPIENTS, DEFAULT_SANDBOX_EMAIL } from './smtpMailer.js
 import {
   sumManifestQuantity,
   summarizeBatchSuppliers,
+  summarizeBatchDocNumbers,
   isMixedSuppliersSummary,
   isRealSupplierName
 } from '../../src/utils/rmaHelpers.js';
@@ -279,7 +280,10 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
       expiry_date: headerRow.findIndex((h) => h.includes('expiry')),
       reason: headerRow.findIndex((h) => h.includes('reason')),
       explanation: headerRow.findIndex((h) => h.includes('explanation') || h.includes('notes')),
-      batch_lot_number: headerRow.findIndex((h) => h.includes('batch') || h.includes('lot'))
+      batch_lot_number: headerRow.findIndex((h) => h.includes('batch') || h.includes('lot')),
+      si_number: headerRow.findIndex((h) => h === 'si #' || h === 'si#' || h.includes('sales invoice') || h.includes('si #')),
+      dr_number: headerRow.findIndex((h) => h === 'dr #' || h === 'dr#' || h.includes('delivery receipt') || h.includes('dr #')),
+      po_number: headerRow.findIndex((h) => h === 'po #' || h === 'po#' || h.includes('purchase order') || h.includes('po #'))
     };
 
     for (let r = manifestHeaderRowIdx + 1; r < rows.length; r += 1) {
@@ -315,7 +319,10 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
         expiry_date: colMap.expiry_date >= 0 ? normalizeYmdInput(row[colMap.expiry_date]) : null,
         reason: colMap.reason >= 0 ? String(row[colMap.reason] ?? '').trim() : '',
         explanation: colMap.explanation >= 0 ? String(row[colMap.explanation] ?? '').trim() : '',
-        batch_lot_number: colMap.batch_lot_number >= 0 ? String(row[colMap.batch_lot_number] ?? '').trim() : ''
+        batch_lot_number: colMap.batch_lot_number >= 0 ? String(row[colMap.batch_lot_number] ?? '').trim() : '',
+        si_number: colMap.si_number >= 0 ? String(row[colMap.si_number] ?? '').trim() : undefined,
+        dr_number: colMap.dr_number >= 0 ? String(row[colMap.dr_number] ?? '').trim() : undefined,
+        po_number: colMap.po_number >= 0 ? String(row[colMap.po_number] ?? '').trim() : undefined
       });
     }
   }
@@ -1112,6 +1119,15 @@ export async function applyRmaXlsxUpdates({
       if (m.batch_lot_number && m.batch_lot_number !== String(origItem.batch_lot_number || '').trim()) {
         itemPatch.batch_lot_number = m.batch_lot_number;
       }
+      if (m.si_number !== undefined && m.si_number !== String(origItem.si_number || '').trim()) {
+        itemPatch.si_number = m.si_number || null;
+      }
+      if (m.dr_number !== undefined && m.dr_number !== String(origItem.dr_number || '').trim()) {
+        itemPatch.dr_number = m.dr_number || null;
+      }
+      if (m.po_number !== undefined && m.po_number !== String(origItem.po_number || '').trim()) {
+        itemPatch.po_number = m.po_number || null;
+      }
 
       if (Object.keys(itemPatch).length > 0) {
         const updatedItem = { ...origItem, ...itemPatch };
@@ -1183,6 +1199,31 @@ export async function applyRmaXlsxUpdates({
         if (!changedFields.includes('supplier_name')) changedFields.push('supplier_name');
       }
 
+      const anyDocEdited = editedManifestEntries.some(
+        (e) => e.itemPatch.si_number !== undefined || e.itemPatch.dr_number !== undefined || e.itemPatch.po_number !== undefined
+      );
+      if (anyDocEdited) {
+        const nextSiSummary = summarizeBatchDocNumbers(nextItems, 'si_number');
+        const nextDrSummary = summarizeBatchDocNumbers(nextItems, 'dr_number');
+        const nextPoSummary = summarizeBatchDocNumbers(nextItems, 'po_number');
+        if (String(nextSiSummary || '') !== String(existing.si_number || '')) {
+          updates.si_number = nextSiSummary;
+          if (!changedFields.includes('si_number')) changedFields.push('si_number');
+        }
+        if (String(nextDrSummary || '') !== String(existing.dr_number || '')) {
+          updates.dr_number = nextDrSummary;
+          if (!changedFields.includes('dr_number')) changedFields.push('dr_number');
+        }
+        if (String(nextPoSummary || '') !== String(existing.po_number || '')) {
+          updates.po_number = nextPoSummary;
+          if (!changedFields.includes('po_number')) changedFields.push('po_number');
+        }
+        const nextPrimaryDoc = nextDrSummary || nextSiSummary || nextPoSummary || null;
+        if (String(nextPrimaryDoc || '') !== String(existing.invoice_dr_number || '')) {
+          updates.invoice_dr_number = nextPrimaryDoc;
+        }
+      }
+
       if (!changedFields.includes('items')) changedFields.push('items');
       if (batchTotalQty !== Number(existing.total_quantity ?? existing.quantity ?? 0)) {
         if (!changedFields.includes('total_quantity')) changedFields.push('total_quantity');
@@ -1202,6 +1243,9 @@ export async function applyRmaXlsxUpdates({
         if (e.itemPatch.reason) changedFields.push(`item_${e.serialNo}_reason`);
         if (e.itemPatch.explanation) changedFields.push(`item_${e.serialNo}_explanation`);
         if (e.itemPatch.batch_lot_number) changedFields.push(`item_${e.serialNo}_batch_lot_number`);
+        if (e.itemPatch.si_number !== undefined) changedFields.push(`item_${e.serialNo}_si_number`);
+        if (e.itemPatch.dr_number !== undefined) changedFields.push(`item_${e.serialNo}_dr_number`);
+        if (e.itemPatch.po_number !== undefined) changedFields.push(`item_${e.serialNo}_po_number`);
       });
     }
   } else if (Array.isArray(existing.items) && existing.items.length === 1 && !isScopedMultiItemReply) {
@@ -1238,6 +1282,9 @@ export async function applyRmaXlsxUpdates({
     if (updates.expiry_date) singleItemPatch.expiry_date = updates.expiry_date;
     if (updates.reason) singleItemPatch.reason = updates.reason;
     if (updates.explanation) singleItemPatch.explanation = updates.explanation;
+    if (updates.si_number !== undefined) singleItemPatch.si_number = updates.si_number;
+    if (updates.dr_number !== undefined) singleItemPatch.dr_number = updates.dr_number;
+    if (updates.po_number !== undefined) singleItemPatch.po_number = updates.po_number;
     if (Object.keys(singleItemPatch).length > 0) {
       updates.items = [{ ...origSingle, ...singleItemPatch }];
       if (updates.quantity !== undefined) updates.total_quantity = updates.quantity;
@@ -1357,6 +1404,15 @@ export async function applyRmaXlsxUpdates({
         if (itemPatch.reason) childUpdate.reason = itemPatch.reason;
         if (itemPatch.explanation) childUpdate.explanation = itemPatch.explanation;
         if (itemPatch.batch_lot_number) childUpdate.batch_lot_number = itemPatch.batch_lot_number;
+        if (itemPatch.si_number !== undefined) childUpdate.si_number = itemPatch.si_number;
+        if (itemPatch.dr_number !== undefined) childUpdate.dr_number = itemPatch.dr_number;
+        if (itemPatch.po_number !== undefined) childUpdate.po_number = itemPatch.po_number;
+        if (itemPatch.si_number !== undefined || itemPatch.dr_number !== undefined || itemPatch.po_number !== undefined) {
+          const effChDr = itemPatch.dr_number !== undefined ? itemPatch.dr_number : matchedChild.dr_number;
+          const effChSi = itemPatch.si_number !== undefined ? itemPatch.si_number : matchedChild.si_number;
+          const effChPo = itemPatch.po_number !== undefined ? itemPatch.po_number : matchedChild.po_number;
+          childUpdate.invoice_dr_number = effChDr || effChSi || effChPo || null;
+        }
         if (itemPatch.supplier_email_to !== undefined) childUpdate.supplier_email_to = itemPatch.supplier_email_to;
         if (itemPatch.supplier_email_cc !== undefined) childUpdate.supplier_email_cc = itemPatch.supplier_email_cc;
         if (existingIsTest || itemPatch.supplier_email_to !== undefined || itemPatch.supplier_email_cc !== undefined) {
@@ -1408,7 +1464,10 @@ export async function applyRmaXlsxUpdates({
         if (itemPatch.expiry_date) rmaItemUpdate.expiry_date = itemPatch.expiry_date;
         if (itemPatch.reason) rmaItemUpdate.reason = itemPatch.reason;
         if (itemPatch.explanation) rmaItemUpdate.explanation = itemPatch.explanation;
-        if (itemPatch.batch_lot_number) rmaItemUpdate.batch_lot_number = itemPatch.batch_lot_number;
+        if (itemPatch.batch_lot_number && 'batch_lot_number' in matchedRmaItem) rmaItemUpdate.batch_lot_number = itemPatch.batch_lot_number;
+        if (itemPatch.si_number !== undefined && 'si_number' in matchedRmaItem) rmaItemUpdate.si_number = itemPatch.si_number;
+        if (itemPatch.dr_number !== undefined && 'dr_number' in matchedRmaItem) rmaItemUpdate.dr_number = itemPatch.dr_number;
+        if (itemPatch.po_number !== undefined && 'po_number' in matchedRmaItem) rmaItemUpdate.po_number = itemPatch.po_number;
         if (Object.keys(rmaItemUpdate).length > 0) {
           await safeUpdateTableRow('rma_items', matchedRmaItem.id, rmaItemUpdate).catch(() => {});
         }

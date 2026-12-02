@@ -43,7 +43,9 @@ test.describe('Suite 08: REST API Endpoints, /docs & /api/context, Date Format A
       expect(openapiJson.paths).toHaveProperty('/api/v1/health');
       expect(openapiJson.components?.schemas).toHaveProperty('SupplierPickupMetadata');
       expect(openapiJson.components?.schemas).toHaveProperty('FollowUpMetadata');
+      expect(openapiJson.components?.schemas).toHaveProperty('PoItemRecord');
       const openapiRawStr = JSON.stringify(openapiJson);
+      expect(openapiRawStr).toContain('view=po_items');
       expect(openapiRawStr).toContain('customer_credit');
       expect(openapiRawStr).toContain('daily-followup');
       expect(openapiRawStr).toContain('inspect-plate');
@@ -159,6 +161,30 @@ test.describe('Suite 08: REST API Endpoints, /docs & /api/context, Date Format A
       expect(filterReorderRes.status()).toBe(200);
       const filterReorderJson = await filterReorderRes.json();
       expect((filterReorderJson.data || []).some((row) => row.rma_number === createdApiRma)).toBe(true);
+
+      // GET /api/v1/rma?view=po_items&test_mode=true returns lightweight minimal payload with zero bloat
+      const poItemsTestRes = await request.get(`/api/v1/rma?view=po_items&test_mode=true&search=${encodeURIComponent(createdApiRma)}`, {
+        headers: authHeaders
+      });
+      expect(poItemsTestRes.status()).toBe(200);
+      const poItemsTestJson = await poItemsTestRes.json();
+      expect(poItemsTestJson.success).toBe(true);
+      expect(poItemsTestJson.view).toBe('po_items');
+      const poMatch = (poItemsTestJson.data || []).find((row) => row.rma_number === createdApiRma);
+      expect(poMatch).toBeTruthy();
+      expect(poMatch.reorder_status).toBe('reordered');
+      expect(poMatch.reorder_po_number).toBe('PO-TEST-881');
+      expect('audit_trail' in poMatch).toBe(false);
+      expect('ai_document_metadata' in poMatch).toBe(false);
+      expect('photos' in poMatch).toBe(false);
+
+      // Default GET /api/v1/rma?view=po_items (live mode) MUST exclude RMA-TEST-... records
+      const poItemsLiveRes = await request.get(`/api/v1/rma?view=po_items&search=${encodeURIComponent(createdApiRma)}`, {
+        headers: authHeaders
+      });
+      expect(poItemsLiveRes.status()).toBe(200);
+      const poItemsLiveJson = await poItemsLiveRes.json();
+      expect((poItemsLiveJson.data || []).some((row) => row.rma_number === createdApiRma)).toBe(false);
 
       // Reset reorder_status back to pending via explicit reorder_status field
       const resetReorderRes = await request.patch(`/api/v1/rma/${encodeURIComponent(createdApiRma)}?test_mode=true`, {

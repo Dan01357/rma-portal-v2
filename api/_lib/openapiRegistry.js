@@ -136,7 +136,54 @@ Retained for backwards-compatible REST API clients only; the streamlined portal 
 #### 5. Dual Logistics Streams, Multi-RMA Consolidation & Batch Manifests:
 - **\`rma_type: "customer_inbound"\`**: Customer / branch store returns awaiting 4-Choice disposition, restock, or single/consolidated Credit Memo issuance (collects \`store_branch\`).
 - **\`rma_type: "supplier_outbound"\`**: Defective merchandise batched for outbound Return to Vendor (RTV) recovery, 5-photo driver pickup verification with US Letter B&W PDF forms, and shared multi-RMA \`RTV-\` claims (**\`store_branch\` is completely omitted and saved as \`null\`** across submission UI, Quick Actions, \`RmaEmailEditorView\`, New RMA/lifecycle emails, and Supplier Claims \`.xlsx\`).
-- **Multi-Item Batch Manifests**: Batched returns are represented with \`is_parent: true\`, \`items\` (JSONB breakdown of line items), \`total_items\`, and \`total_quantity\`. Child records link via \`parent_rma_id\`.
+- **Multi-Item Batch Manifests & Non-Redundant Views (\`?view=flat\` vs \`?view=grouped\` vs \`?view=po_items\`)**:
+  - \`GET /api/v1/rma\` defaults to **\`view=flat\`** (1 flat record per returnable item—both single and unpacked batch items—with per-item \`po_number\`, \`si_number\`, \`dr_number\`, \`sku\`, \`barcode\`, \`quantity\`, \`price\`, \`price_with_vat\` and NO duplicate \`items[]\` array or leaked parent \`total_*\` fields).
+  - Pass **\`?view=grouped\`** (or query **\`GET /api/v1/rma/{rma_number}\`**) for 1 grouped ticket object per RMA: ticket header + \`total_items\` / \`total_quantity\` / \`total_price\` at top level and all product line items cleanly inside \`items[]\` (with NO duplicate item fields at top level). \`POST /api/v1/rma\` supports both single items and multi-item batch payloads (\`items: [...]\`).
+  - **⚡ Lightweight PO-Deduction View (\`GET /api/v1/rma?view=po_items\` or \`?view=compact\`)**:
+    Designed for external PO / Inventory deduction systems. Returns a flat, minimal list of live returned items (**excludes Test Sandbox \`RMA-TEST-...\` and trashed/archived records by default**, zero bloat—no \`audit_trail\`, \`ai_document_metadata\`, photo URLs, or \`follow_up\` schedules). Resolves per-item \`po_number\`, \`si_number\`, and \`dr_number\` first.
+    \`\`\`json
+    {
+      "success": true,
+      "client": "Jarmen",
+      "view": "po_items",
+      "queue": null,
+      "total": 1,
+      "limit": 50,
+      "offset": 0,
+      "data": [
+        {
+          "rma_number": "RMA-2026-0042",
+          "item_id": 1024,
+          "line_ref": 1,
+          "item_key": "RMA-2026-0042::4800016644833::0",
+          "reported_at": "2026-12-01T06:30:00.000Z",
+          "hub": "supplier_outbound",
+          "status": "picked_up",
+          "disposition": "Return to Vendor (RTV)",
+          "sku": "OISHI-PC-90G",
+          "barcode": "4800016644833",
+          "product_name": "Oishi Prawn Crackers 90g",
+          "quantity": 5,
+          "unit_name": "case",
+          "pieces_per_case": 24,
+          "total_pieces": 120,
+          "unit_price": 420.5,
+          "po_number": "PO-2026-99120",
+          "si_number": "SI-2026-8819",
+          "dr_number": "DR-44120",
+          "supplier_name": "Liwayway Marketing Corp",
+          "batch_lot_number": "LOT-26B",
+          "expiry_date": "2027-03-15",
+          "reason": "1- Damaged Box / Crushed Packaging",
+          "is_picked_up": true,
+          "is_restocked": false,
+          "is_scrapped": false,
+          "reorder_status": "pending",
+          "reorder_po_number": null
+        }
+      ]
+    }
+    \`\`\`
 - **Dual-Stream 4-Choice Outcome & Multi-Photo Pickup Forms**:
   - **Customer Hub (\`customer_inbound\`)**: \`customer_credit\` (*Customer Credit Memo / Return Handover*), \`customer_exchange\` (*Customer Buffer Replacement / Good Stock Exchange*), \`scrap\` (*Throw Away / Dispose*), \`restock_good\` (*Put Back on Good Shelf*). Renders plain black-and-white US Letter (\`8.5in x 11in\`) \`CUSTOMER CREDIT MEMO / RETURN HANDOVER FORM\` and \`CUSTOMER BUFFER REPLACEMENT & HANDOVER FORM\`.
   - **Supplier RTV (\`supplier_outbound\`)**: \`supplier_credit\` (*Debit Claim*), \`supplier_exchange\` (*Replacement / Exchange*), \`scrap\`, \`restock_good\`. Renders \`SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM\` and \`SUPPLIER REPLACEMENT / EXCHANGE & PICKUP FORM\`.
