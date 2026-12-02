@@ -310,6 +310,14 @@ export default async function handler(req, res) {
       const effBarcode = String(barcode || singleFallbackItem?.barcode || '').trim();
       const effName = String(name || singleFallbackItem?.name || singleFallbackItem?.productName || '').trim();
       const effExpiry = String(expiry_date || singleFallbackItem?.expiry_date || '').trim();
+      const isItemNoBarcode = (it, bc) => {
+        const cleanBc = String(bc ?? it?.barcode ?? '').trim();
+        return Boolean(it?.is_unlabeled || /^NO-?LABEL/i.test(cleanBc));
+      };
+      const effIsNoBarcode = Boolean(
+        body?.ai_document_metadata?.is_unlabeled ||
+        isItemNoBarcode(singleFallbackItem, effBarcode)
+      );
 
       if (isBatch) {
         const invalidItem = inputItems.find((it) => !it?.barcode || !(it?.name || it?.productName));
@@ -320,7 +328,7 @@ export default async function handler(req, res) {
             message: 'Every entry in "items" must include "barcode" and "name".'
           });
         }
-        const missingExpiry = inputItems.find((it) => !String(it?.expiry_date || effExpiry || '').trim());
+        const missingExpiry = inputItems.find((it) => !isItemNoBarcode(it) && !String(it?.expiry_date || effExpiry || '').trim());
         if (missingExpiry) {
           return sendJson(res, 400, {
             success: false,
@@ -336,7 +344,7 @@ export default async function handler(req, res) {
             message: 'Both "barcode" and "name" are required fields.'
           });
         }
-        if (!effExpiry) {
+        if (!effIsNoBarcode && !effExpiry) {
           return sendJson(res, 400, {
             success: false,
             error: 'MISSING_EXPIRY_DATE',
@@ -402,7 +410,7 @@ export default async function handler(req, res) {
             price: unitPrice,
             price_with_vat: unitPriceVat,
             supplier_name: it.supplier_name ? String(it.supplier_name).trim() : (supplier_name || 'Pending Assignment'),
-            expiry_date: String(it.expiry_date || effExpiry).trim(),
+            expiry_date: String(it.expiry_date || effExpiry || '').trim() || null,
             batch_lot_number: it.batch_lot_number || null,
             reason: it.reason || reason || 'Damaged Box / Crushed Packaging',
             explanation: it.explanation ?? explanation ?? null,

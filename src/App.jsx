@@ -1951,6 +1951,11 @@ export default function App() {
   const [batchLotNumber, setBatchLotNumber] = useState('');
   const [isEditingPaperworkDetails, setIsEditingPaperworkDetails] = useState(false);
 
+  // Expiry Date becomes optional whenever "No Barcode" (NO-LABEL) mode is active across all portals/streams
+  const isActiveNoBarcode = Boolean(isUnlabeledItem || isUnlabeledBarcode(barcodeInput));
+  const isActiveExpiryRequired = Boolean(isSupplierRtvPortal && !isActiveNoBarcode);
+  const isDateInputRequired = Boolean(isActiveExpiryRequired && (manifestItems.length === 0 || barcodeInput.trim()));
+
   // Modals & Queues
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isPendingModalOpen, setIsPendingModalOpen] = useState(false);
@@ -2999,7 +3004,8 @@ export default function App() {
       return;
     }
 
-    if (isSupplierRtvPortal && !expiryDate) {
+    const itemIsNoBarcode = Boolean(isUnlabeledItem || isUnlabeledBarcode(cleanBarcode));
+    if (isSupplierRtvPortal && !itemIsNoBarcode && !expiryDate) {
       showToast('Product expiration date is required for Supplier RTV items before adding to manifest.', 'warning');
       return;
     }
@@ -3047,6 +3053,7 @@ export default function App() {
       reason: selectedReason,
       explanation: explanation || '',
       expiry_date: expiryDate || null,
+      is_unlabeled: itemIsNoBarcode,
       photoFiles: [...photoFiles],
       detectedProduct: detectedProduct || null,
       created_at: new Date().toISOString()
@@ -3146,7 +3153,8 @@ export default function App() {
         showToast('Photo of damaged product is required before submitting return report.', 'warning');
         return;
       }
-      if (isSupplierRtvPortal && !expiryDate) {
+      const activeIsNoBarcode = Boolean(isUnlabeledItem || isUnlabeledBarcode(activeBarcode));
+      if (isSupplierRtvPortal && !activeIsNoBarcode && !expiryDate) {
         showToast('Product expiration date is required for Supplier RTV reports before submitting.', 'warning');
         return;
       }
@@ -3188,6 +3196,7 @@ export default function App() {
         reason: selectedReason,
         explanation: explanation || '',
         expiry_date: expiryDate || null,
+        is_unlabeled: Boolean(isUnlabeledItem || isUnlabeledBarcode(activeBarcode)),
         photoFiles: [...photoFiles],
         detectedProduct: detectedProduct || null,
         created_at: new Date().toISOString()
@@ -3199,14 +3208,15 @@ export default function App() {
       return;
     }
 
-    // Strictly enforce at least 1 photo and mandatory expiration date for every returned product
+    // Strictly enforce at least 1 photo per item and mandatory expiration date for regular-barcode Supplier RTV items
     for (let i = 0; i < itemsToSubmit.length; i++) {
       const it = itemsToSubmit[i];
       if (!it.photoFiles || it.photoFiles.length === 0) {
         showToast(`Photo of damaged product is required for item "${it.name || it.barcode}". Please attach proof photo.`, 'warning');
         return;
       }
-      if (isSupplierRtvPortal && !it.expiry_date) {
+      const itemIsNoBarcode = Boolean(it.is_unlabeled || isUnlabeledBarcode(it.barcode));
+      if (isSupplierRtvPortal && !itemIsNoBarcode && !it.expiry_date) {
         showToast(`Product expiration date is required for Supplier RTV item "${it.name || it.barcode}". Please select expiry date.`, 'warning');
         return;
       }
@@ -3356,12 +3366,17 @@ export default function App() {
     // 6. Background execution: hierarchical Google Drive upload, Supabase insertion, email
     (async () => {
       try {
+        const submissionHasUnlabeled = Boolean(
+          isUnlabeledItem ||
+          isUnlabeledBarcode(primaryBarcode) ||
+          capturedItems.some((it) => it.is_unlabeled || isUnlabeledBarcode(it.barcode))
+        );
         const photoMeta = {
           rmaType: determinedRmaType,
           customerName: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
           storeBranch: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
           supplierName: capturedItems[0]?.supplier_name,
-          is_unlabeled: isUnlabeledItem || isUnlabeledBarcode(primaryBarcode)
+          is_unlabeled: submissionHasUnlabeled
         };
 
         // 1. Upload damaged item photos sequentially so the folder is created once and reused for all photos
@@ -3466,7 +3481,8 @@ export default function App() {
             supplier_name: it.supplier_name,
             reason: it.reason,
             explanation: it.explanation,
-            expiry_date: it.expiry_date,
+            expiry_date: it.expiry_date || null,
+            is_unlabeled: Boolean(it.is_unlabeled || isUnlabeledBarcode(it.barcode)),
             photos: uploadedPhotosByItem[it.id] || []
           })),
           reporterName: capturedReporterName,
@@ -3487,7 +3503,7 @@ export default function App() {
           notes: effectiveIsTestMode ? '[TEST_MODE] Sandbox Return' : null,
           ai_document_metadata: {
             ...(capturedPaperworkMetadata || {}),
-            ...((isUnlabeledItem || isUnlabeledBarcode(primaryBarcode)) ? { is_unlabeled: true, provisional_barcode: primaryBarcode } : {}),
+            ...(submissionHasUnlabeled ? { is_unlabeled: true, provisional_barcode: primaryBarcode } : {}),
             ...(effectiveIsTestMode ? { is_test: true, test_mode: true } : {})
           },
           google_drive_folder_url: gdriveFolderUrl,
@@ -4341,8 +4357,8 @@ export default function App() {
                       ))}
                     </select>
 
-                    {/* Product Expiration Date: Required for Supplier RTV, Optional for Customer Hub */}
-                    <div className={`p-3 rounded-2xl border-2 space-y-1.5 transition-all ${isSupplierRtvPortal && !expiryDate
+                    {/* Product Expiration Date: Required for Supplier RTV (unless No Barcode / Unlabeled), Optional for Customer Hub */}
+                    <div className={`p-3 rounded-2xl border-2 space-y-1.5 transition-all ${isActiveExpiryRequired && !expiryDate
                       ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-400 dark:border-amber-700/90'
                       : expiryDate
                         ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800'
@@ -4350,40 +4366,42 @@ export default function App() {
                       }`}>
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
                         <label className="text-xs font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                          <Calendar className={`w-4 h-4 shrink-0 ${expiryDate ? 'text-emerald-600 dark:text-emerald-400' : isSupplierRtvPortal ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500'}`} />
+                          <Calendar className={`w-4 h-4 shrink-0 ${expiryDate ? 'text-emerald-600 dark:text-emerald-400' : isActiveExpiryRequired ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500'}`} />
                           <span>
                             Product Expiration Date{' '}
-                            {isSupplierRtvPortal && <span className="text-rose-500 font-black">*</span>}
+                            {isActiveExpiryRequired && <span className="text-rose-500 font-black">*</span>}
                           </span>
                         </label>
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full whitespace-nowrap ${expiryDate
                             ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
-                            : isSupplierRtvPortal
+                            : isActiveExpiryRequired
                               ? 'bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800'
                               : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                             }`}>
-                            {expiryDate ? '✓ Verified' : isSupplierRtvPortal ? 'Required *' : 'Optional'}
+                            {expiryDate ? '✓ Verified' : isActiveExpiryRequired ? 'Required *' : 'Optional'}
                           </span>
                         </div>
                       </div>
                       <input
                         type="date"
-                        required={isSupplierRtvPortal}
+                        required={isDateInputRequired}
                         value={expiryDate}
                         onChange={(e) => setExpiryDate(e.target.value)}
                         className={`w-full px-3.5 py-2 bg-white dark:bg-slate-900 border rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${expiryDate
                           ? 'border-emerald-400 dark:border-emerald-600 focus:ring-emerald-500'
-                          : isSupplierRtvPortal
+                          : isActiveExpiryRequired
                             ? 'border-amber-400 dark:border-amber-600 focus:ring-amber-500'
                             : 'border-slate-300 dark:border-slate-700 focus:ring-blue-500'
                           }`}
                       />
                       {!expiryDate && (
-                        <p className={`text-[10px] font-bold ${isSupplierRtvPortal ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'}`}>
-                          {isSupplierRtvPortal
+                        <p className={`text-[10px] font-bold ${isActiveExpiryRequired ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'}`}>
+                          {isActiveExpiryRequired
                             ? '* Required for Supplier RTV claims (both Live & Test Mode)'
-                            : 'Optional for Customer Hub returns — fill in if batch/expiry is visible.'}
+                            : isActiveNoBarcode
+                              ? 'Optional for No Barcode / Unlabeled items — fill in if expiry date is visible.'
+                              : 'Optional for Customer Hub returns — fill in if batch/expiry is visible.'}
                         </p>
                       )}
                     </div>

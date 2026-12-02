@@ -293,8 +293,12 @@ test.describe('Suite 01: Public Intake, Gatekeeper Lock, Identity Verification, 
 
       await page.getByRole('button', { name: 'Cancel', exact: true }).click();
       await expect(page.getByText('Missing Barcode Tracking Tag Assigned')).toBeHidden();
+      await expect(expiryInput).toHaveAttribute('required', '');
       await missingBtn.click();
       await expect(barcodeField).toHaveValue(/^NO-LABEL-/);
+      // In No Barcode (NO-LABEL) mode, Expiry Date becomes Optional even in Supplier RTV Test Mode
+      await expect(expiryInput).not.toHaveAttribute('required', /.*/);
+      await expect(page.getByText('Optional', { exact: true }).first()).toBeVisible();
 
       const descField = page.locator('input[placeholder*="Oishi"], input[placeholder*="identif"]').first();
       await descField.fill('Playwright Unlabeled Item (Test)');
@@ -354,20 +358,34 @@ test.describe('Suite 01: Public Intake, Gatekeeper Lock, Identity Verification, 
         await expect(page.getByText('1/10 photos')).toBeVisible();
       }
 
-      // Clicking "Add Another Item to Return" WITHOUT expiry in Supplier RTV Test Mode MUST be blocked!
+      // No Barcode item in Supplier RTV Test Mode MUST queue cleanly even with blank Expiry Date
+      await page.getByRole('button', { name: /Add Another Item to Return/i }).click();
+      await expect(page.getByText(/Queued Return Manifest \(1 Item\)/i)).toBeVisible();
+
+      // Now verify regular barcode in Supplier RTV Test Mode STILL requires Expiry Date (mixed manifest check)
+      const regularBarcodeField = page.locator('input[placeholder*="barcode" i]').first();
+      await regularBarcodeField.fill(VERIFIED_BARCODE);
+      await expect(page.getByText('Recognized Product')).toBeVisible({ timeout: 45_000 });
+      await expect(expiryInput).toHaveAttribute('required', '');
+      await expect(page.getByText('Required *', { exact: true }).first()).toBeVisible();
+      await itemPhotoInput.setInputFiles({
+        name: 'pw-regular-rtv.png',
+        mimeType: 'image/png',
+        buffer: PNG_BUFFER
+      });
       await page.getByRole('button', { name: /Add Another Item to Return/i }).click();
       await expect(
         page.getByText(/Product expiration date is required for Supplier RTV items/i)
       ).toBeVisible();
 
-      // Fill mandatory expiration date (no redundant ISO YYYY-MM-DD pill) and add item to manifest
+      // Fill mandatory expiration date (no redundant ISO YYYY-MM-DD pill) and add regular item to manifest
       const futureExp = isoDateDaysOffset(45);
       await expiryInput.fill(futureExp);
       await expect(expiryInput).toHaveValue(futureExp);
       await expect(page.getByText(/✓ Verified/i).first()).toBeVisible();
       await expect(page.getByText(/ISO \(YYYY-MM-DD\)/i)).toHaveCount(0);
       await page.getByRole('button', { name: /Add Another Item to Return/i }).click();
-      await expect(page.getByText(/Queued Return Manifest \(1 Item\)/i)).toBeVisible();
+      await expect(page.getByText(/Queued Return Manifest \(2 Items\)/i)).toBeVisible();
 
       // 5. Customer Hub verified catalog barcode lookup -> real supplier_name (never 'Pending Assignment'), qty stepper, Section 3 Clear (X)
       await page.getByRole('button', { name: /Customer RMA Hub/i }).click();
@@ -384,9 +402,11 @@ test.describe('Suite 01: Public Intake, Gatekeeper Lock, Identity Verification, 
         buffer: PNG_BUFFER
       });
       await page.getByRole('button', { name: /Add Another Item to Return/i }).click();
-      await expect(page.getByText(/Queued Return Manifest \(2 Items\)/i)).toBeVisible();
+      await expect(page.getByText(/Queued Return Manifest \(3 Items\)/i)).toBeVisible();
 
-      // Remove unlabeled item so manifest keeps the verified catalog item cleanly
+      // Remove earlier items so manifest keeps the verified catalog item cleanly
+      await page.locator('button[title="Remove this item from return manifest"]').first().click();
+      await expect(page.getByText(/Queued Return Manifest \(2 Items\)/i)).toBeVisible();
       await page.locator('button[title="Remove this item from return manifest"]').first().click();
       await expect(page.getByText(/Queued Return Manifest \(1 Item\)/i)).toBeVisible();
 
@@ -645,6 +665,23 @@ test.describe('Suite 01: Public Intake, Gatekeeper Lock, Identity Verification, 
         })
       );
 
+      await page.route('**/rest/v1/rma_items**', async (route) => {
+        const req = route.request();
+        if (req.method() === 'POST') {
+          let rows = [];
+          try {
+            const raw = req.postDataJSON();
+            rows = Array.isArray(raw) ? raw : [raw];
+          } catch { }
+          return route.fulfill({
+            status: 201,
+            contentType: 'application/json',
+            body: JSON.stringify(rows)
+          });
+        }
+        return route.continue();
+      });
+
       await page.route('**/rest/v1/rma_reports**', async (route) => {
         const req = route.request();
         if (req.method() === 'POST') {
@@ -772,6 +809,205 @@ test.describe('Suite 01: Public Intake, Gatekeeper Lock, Identity Verification, 
       expect(await page.evaluate(() => document.body.classList.contains('is-printing-qr-modal'))).toBe(false);
 
       guard.assertClean('suite 01 /intake?token= QR print isolation');
+    } finally {
+      guard.detach();
+      await inviteContext.close();
+    }
+  });
+
+  test('/intake?token=... Supplier RTV external invite: No Barcode direct Submit with blank expiry + mixed regular/No-Barcode manifest', async ({
+    browser
+  }) => {
+    test.setTimeout(120_000);
+    const inviteContext = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      storageState: { cookies: [], origins: [] },
+      permissions: ['camera']
+    });
+    await installPrintStubs(inviteContext);
+    const page = await inviteContext.newPage();
+    const guard = attachStrictGuards(page);
+    await interceptAndCaptureEmails(page);
+    await mockPhotoUploadSuccess(page);
+
+    const buildMockJwt = (emailAddr) => {
+      const hdr = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+      const pay = Buffer.from(
+        JSON.stringify({
+          sub: '00000000-0000-4000-8000-000000000002',
+          email: emailAddr,
+          exp: Math.floor(Date.now() / 1000) + 3600,
+          user_metadata: { full_name: 'PW Supplier RTV Invite' }
+        })
+      ).toString('base64url');
+      return `${hdr}.${pay}.pwrtvsig`;
+    };
+
+    const capturedPostPayloads = [];
+
+    try {
+      const futureIso = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+      await page.route('**/rest/v1/rma_invites**', async (route) => {
+        const req = route.request();
+        if (req.method() === 'GET' && req.url().includes('PW-RTV-NOLABEL-TOKEN')) {
+          const row = {
+            id: '00000000-0000-4000-8000-000000009092',
+            token: 'PW-RTV-NOLABEL-TOKEN',
+            authorized_email: 'pw-rtv-invite@pingcon.local',
+            entity_name: 'Playwright Supplier Corp',
+            store_branch: 'Playwright Supplier Corp',
+            stream_type: 'supplier_outbound',
+            is_test: true,
+            status: 'active',
+            expires_at: futureIso
+          };
+          const acceptHdr = String(req.headers()['accept'] || '');
+          const isObj = acceptHdr.includes('application/vnd.pgrst.object+json');
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(isObj ? row : [row])
+          });
+        }
+        return route.continue();
+      });
+
+      await page.route('**/auth/v1/user**', async (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: '00000000-0000-4000-8000-000000000002',
+            email: 'pw-rtv-invite@pingcon.local',
+            user_metadata: { full_name: 'PW Supplier RTV Invite' }
+          })
+        })
+      );
+
+      await page.route('**/rest/v1/rma_items**', async (route) => {
+        const req = route.request();
+        if (req.method() === 'POST') {
+          let rows = [];
+          try {
+            const raw = req.postDataJSON();
+            rows = Array.isArray(raw) ? raw : [raw];
+          } catch { }
+          return route.fulfill({
+            status: 201,
+            contentType: 'application/json',
+            body: JSON.stringify(rows)
+          });
+        }
+        return route.continue();
+      });
+
+      await page.route('**/rest/v1/rma_reports**', async (route) => {
+        const req = route.request();
+        if (req.method() === 'POST') {
+          let payload = {};
+          try {
+            const raw = req.postDataJSON();
+            payload = Array.isArray(raw) ? raw[0] : raw || {};
+          } catch { }
+          capturedPostPayloads.push(payload);
+          const created = {
+            id: `00000000-0000-4000-8000-00000000910${capturedPostPayloads.length}`,
+            created_at: new Date().toISOString(),
+            ...payload
+          };
+          const acceptHdr = String(req.headers()['accept'] || '');
+          const isObj = acceptHdr.includes('application/vnd.pgrst.object+json');
+          return route.fulfill({
+            status: 201,
+            contentType: 'application/json',
+            body: JSON.stringify(isObj ? created : [created])
+          });
+        }
+        if (req.method() === 'GET') {
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify([])
+          });
+        }
+        return route.continue();
+      });
+
+      await page.goto(
+        `/intake?token=PW-RTV-NOLABEL-TOKEN#access_token=${buildMockJwt('pw-rtv-invite@pingcon.local')}&expires_in=3600&token_type=bearer`,
+        { waitUntil: 'domcontentloaded' }
+      );
+      await expect(page.getByText('Playwright Supplier Corp').first()).toBeVisible({ timeout: 25_000 });
+      await expect(page.getByText(/Authorized Supplier Return to Vendor \(RTV\)/i)).toBeVisible();
+
+      const expiryInput = page.locator('input[type="date"]').first();
+      // Default Supplier RTV requires Expiry Date
+      await expect(expiryInput).toHaveAttribute('required', '');
+      await expect(page.getByText('Required *', { exact: true }).first()).toBeVisible();
+
+      // 1. Direct Submit with "No Barcode" (NO-LABEL) and blank Expiry Date
+      const missingBtn = page.getByRole('button', {
+        name: /Missing Barcode \/ Unlabeled Item\? Click here to report/i
+      });
+      await missingBtn.click();
+      await expect(expiryInput).not.toHaveAttribute('required', /.*/);
+      await expect(page.getByText('Optional', { exact: true }).first()).toBeVisible();
+      await page.locator('input[placeholder*="Oishi"], input[placeholder*="identif"]').first().fill('Unlabeled RTV Direct Submit');
+      await page.locator('input[type="file"][accept="image/*"]').first().setInputFiles({
+        name: 'pw-rtv-nolabel-direct.png',
+        mimeType: 'image/png',
+        buffer: PNG_BUFFER
+      });
+      await page.locator('input[placeholder="Your Full Name *"]').fill('PW RTV Staff');
+      await page.getByRole('button', { name: /Submit Return Report/i }).click();
+      await expect(page.getByText('Return Report Filed!')).toBeVisible({ timeout: 25_000 });
+      await expect.poll(() => capturedPostPayloads.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+      expect(capturedPostPayloads[0].barcode).toMatch(/^NO-LABEL-/);
+      expect(capturedPostPayloads[0].expiry_date).toBeNull();
+
+      // 2. Mixed manifest: Queue No Barcode (blank expiry) + regular barcode (requires expiry)
+      await page.getByRole('button', { name: /Report Another/i }).click();
+      await expect(page.getByRole('button', { name: /Submit Return Report/i })).toBeVisible();
+
+      await missingBtn.click();
+      await expect(expiryInput).not.toHaveAttribute('required', /.*/);
+      await page.locator('input[placeholder*="Oishi"], input[placeholder*="identif"]').first().fill('Mixed Batch Unlabeled Item');
+      await page.locator('input[type="file"][accept="image/*"]').first().setInputFiles({
+        name: 'pw-rtv-mixed-1.png',
+        mimeType: 'image/png',
+        buffer: PNG_BUFFER
+      });
+      await page.getByRole('button', { name: /Add Another Item to Return/i }).click();
+      await expect(page.getByText(/Queued Return Manifest \(1 Item\)/i)).toBeVisible();
+
+      // Regular barcode item still requires Expiry Date
+      await page.locator('input[placeholder*="barcode" i]').first().fill(VERIFIED_BARCODE);
+      await expect(page.getByText('Recognized Product')).toBeVisible({ timeout: 45_000 });
+      await expect(expiryInput).toHaveAttribute('required', '');
+      await expect(page.getByText('Required *', { exact: true }).first()).toBeVisible();
+      await page.locator('input[type="file"][accept="image/*"]').first().setInputFiles({
+        name: 'pw-rtv-mixed-2.png',
+        mimeType: 'image/png',
+        buffer: PNG_BUFFER
+      });
+      await page.getByRole('button', { name: /Submit Return Manifest/i }).click();
+      // Native HTML5 required validation blocks Submit on regular barcode when Expiry Date is blank
+      expect(await expiryInput.evaluate((el) => el.validity.valueMissing)).toBe(true);
+      expect(capturedPostPayloads).toHaveLength(1);
+
+      const futureExp = isoDateDaysOffset(60);
+      await expiryInput.fill(futureExp);
+      await page.getByRole('button', { name: /Submit Return Manifest/i }).click();
+      await expect(page.getByText('Return Report Filed!')).toBeVisible({ timeout: 25_000 });
+      await expect.poll(() => capturedPostPayloads.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+      const mixedParent = capturedPostPayloads.find((p) => p.is_parent === true && Array.isArray(p.items) && p.items.length === 2);
+      expect(mixedParent).toBeTruthy();
+      expect(mixedParent.items[0].barcode).toMatch(/^NO-LABEL-/);
+      expect(mixedParent.items[0].expiry_date).toBeNull();
+      expect(mixedParent.items[1].barcode).toBe(VERIFIED_BARCODE);
+      expect(mixedParent.items[1].expiry_date).toBe(futureExp);
+
+      guard.assertClean('suite 01 Supplier RTV No Barcode & mixed manifest');
     } finally {
       guard.detach();
       await inviteContext.close();
