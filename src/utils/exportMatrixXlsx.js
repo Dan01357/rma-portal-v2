@@ -920,11 +920,14 @@ export function buildRmaMatrixXlsxBytes({
     return `<col min="${n}" max="${n}" width="${col.width}" customWidth="1"${outlineAttr}/>`;
   }).join('')}</cols>`;
 
-  // Unfrozen, unmerged sheet view as required
+  // Freeze Columns A..E and Rows 1..5 so Column F onward scrolls horizontally (and rows 6+ scroll vertically)
   const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <sheetViews>
-    <sheetView tabSelected="1" workbookViewId="0"/>
+    <sheetView tabSelected="1" workbookViewId="0">
+      <pane xSplit="5" ySplit="5" topLeftCell="F6" activePane="bottomRight" state="frozen"/>
+      <selection pane="bottomRight" activeCell="F6" sqref="F6"/>
+    </sheetView>
   </sheetViews>
   <sheetFormatPr defaultRowHeight="19" outlineLevelCol="1"/>
   ${colsXml}

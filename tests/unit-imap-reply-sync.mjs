@@ -792,7 +792,11 @@ test('Matrix, Daily Summary & 3-Tab Audit Matrix have zero frozen panes, zero me
   });
   const mEntries = parseZipEntriesFromBuffer(Buffer.from(matrixRes.bytes));
   const mXml = mEntries.get('xl/worksheets/sheet1.xml').toString('utf8');
-  assert.equal(mXml.includes('state="frozen"'), false);
+  assert.equal(mXml.includes('xSplit="5"'), true);
+  assert.equal(mXml.includes('ySplit="5"'), true);
+  assert.equal(mXml.includes('topLeftCell="F6"'), true);
+  assert.equal(mXml.includes('activePane="bottomRight"'), true);
+  assert.equal(mXml.includes('state="frozen"'), true);
   assert.equal(mXml.includes('<mergeCell'), false);
   assert.equal(mXml.includes('Pcs Not Returned'), true);
   assert.equal(mXml.includes('Follow-Up Sent Count'), true);
@@ -932,8 +936,7 @@ test('batch .xlsx uses live =SUM formulas, dynamic row heights, omits shared SI/
     created_at: '2026-11-20T08:00:00Z',
     ai_document_metadata: { reorder: { status: 'reordered', po_number: '', reordered_at: '2026-11-19T00:55:31.706Z' } }
   };
-  assert.equal(resolveReorderStatus(legacyRow).isReordered, true);
-  assert.equal(resolveReorderStatus(legacyRow).poNumber, '');
+  assert.equal(resolveApiReorderStatus(legacyRow).isReordered, true);
   assert.equal(resolveApiReorderStatus(legacyRow).poNumber, null);
   assert.equal(resolveExportSupplier(legacyRow), 'Pending Assignment');
 

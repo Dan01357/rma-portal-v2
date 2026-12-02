@@ -597,7 +597,10 @@ test.describe('Suite 07: Emails (Intake + 4 Lifecycle Events w/ PDF), mgan@pingc
         const rawBuf = fs.readFileSync(testMatrixPath);
         const zipEntries = assertStrictOoxmlWorkbook(rawBuf, { expectMatrixPanes: true });
         const xmlStr = zipEntries.get('xl/worksheets/sheet1.xml') || '';
-        expect(xmlStr).not.toContain('state="frozen"');
+        expect(xmlStr).toContain('xSplit="5"');
+        expect(xmlStr).toContain('ySplit="5"');
+        expect(xmlStr).toContain('topLeftCell="F6"');
+        expect(xmlStr).toContain('state="frozen"');
         expect(xmlStr).not.toContain('<mergeCell');
         expect(xmlStr).toContain('Pcs Not Returned');
         expect(xmlStr).toContain('Follow-Up Sent Count');
