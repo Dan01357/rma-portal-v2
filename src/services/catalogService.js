@@ -1393,12 +1393,13 @@ export const catalogService = {
     const effectiveRmaType = (rma_type === 'supplier_outbound' || (typeof rmaType !== 'undefined' && rmaType === 'supplier_outbound')) ? 'supplier_outbound' : 'customer_inbound';
     const effectiveGrade = condition_grade || mapReasonToConditionGrade(reason || (hasItems && items[0]?.reason));
 
+    const isSupplierOutbound = effectiveRmaType === 'supplier_outbound';
     const singleFallbackSupplier = this._pickRealSupplier(
       isMixedSuppliersSummary(supplier_name) ? null : supplier_name,
       isMixedSuppliersSummary(supplier) ? null : supplier,
-      resolvedProduct?.supplier_name,
-      resolvedProduct?.supplierName,
-      resolvedProduct?.supplier,
+      isSupplierOutbound ? null : resolvedProduct?.supplier_name,
+      isSupplierOutbound ? null : resolvedProduct?.supplierName,
+      isSupplierOutbound ? null : resolvedProduct?.supplier,
       hasItems ? items[0]?.supplier_name : null,
       hasItems ? items[0]?.supplierName : null
     );
@@ -1643,6 +1644,8 @@ export const catalogService = {
           const childSi = String(it.si_number || '').trim() || (!String(reportRow.si_number || '').includes(',') ? reportRow.si_number : null) || null;
           const childDr = String(it.dr_number || '').trim() || (!String(reportRow.dr_number || '').includes(',') ? reportRow.dr_number : null) || null;
           const childPo = String(it.po_number || '').trim() || (!String(reportRow.po_number || '').includes(',') ? reportRow.po_number : null) || null;
+          const childLot = String(it.batch_lot_number || '').trim() || (!String(reportRow.batch_lot_number || '').includes(',') ? reportRow.batch_lot_number : null) || null;
+          const childReason = it.reason || 'Damaged Box / Crushed Packaging';
           return {
             rma_number: rmaNumber,
             parent_rma_id: finalReport.id,
@@ -1657,7 +1660,7 @@ export const catalogService = {
             price: Number(it.price || 0),
             price_with_vat: Number(it.price_with_vat || it.priceWithVat || it.price || 0),
             status: reportRow.status,
-            reason: it.reason || 'Damaged Box / Crushed Packaging',
+            reason: childReason,
             explanation: it.explanation || null,
             photos: Array.isArray(it.photos) ? it.photos : (it.photos ? [it.photos] : []),
             paperwork_photos: reportRow.paperwork_photos,
@@ -1665,6 +1668,7 @@ export const catalogService = {
             dr_number: childDr,
             po_number: childPo,
             invoice_dr_number: childDr || childSi || childPo || null,
+            batch_lot_number: childLot,
             store_branch: reportRow.store_branch,
             expiry_date: it.expiry_date || null,
             google_drive_folder_url: reportRow.google_drive_folder_url,
@@ -1672,8 +1676,9 @@ export const catalogService = {
             reporter_name: reportRow.reporter_name,
             reporter_contact: reportRow.reporter_contact,
             reported_by: reportRow.reported_by,
-            condition_grade: reportRow.condition_grade,
-            disposition: reportRow.disposition
+            condition_grade: mapReasonToConditionGrade(childReason),
+            disposition: reportRow.disposition,
+            notes: reportRow.notes || null
           };
         });
         await supabase.from('rma_reports').insert(childReportRows);
@@ -2045,9 +2050,6 @@ export const catalogService = {
       ai_document_metadata: updatedMeta,
       audit_trail: currentAudit
     };
-    if (cleanPo) {
-      updates.po_number = cleanPo;
-    }
 
     // Also update items[] array if batch manifest (keeps unpacked items & parent in sync)
     let parsedItems = [];
@@ -2093,7 +2095,6 @@ export const catalogService = {
       await supabase
         .from('rma_reports')
         .update({
-          ...(cleanPo ? { po_number: cleanPo } : {}),
           ai_document_metadata: {
             ...((item.ai_document_metadata && typeof item.ai_document_metadata === 'object') ? item.ai_document_metadata : {}),
             reorder: nextReorderMeta

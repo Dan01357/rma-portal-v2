@@ -29,7 +29,7 @@ export function resolveApiReorderStatus(item) {
     isReordered,
     reorderedAt: isReordered ? (reorderMeta.reordered_at || item?.reordered_at || (workflowRes === 'reordered' ? meta.resolved_at : null) || null) : null,
     reorderedBy: isReordered ? (reorderMeta.reordered_by || item?.reordered_by || (workflowRes === 'reordered' ? meta.resolved_by : null) || null) : null,
-    poNumber: String(reorderMeta.po_number || item?.reorder_po_number || (isReordered ? (item?.po_number || '') : '')).trim() || null,
+    poNumber: String(reorderMeta.po_number || item?.reorder_po_number || '').trim() || null,
     notes: String(reorderMeta.notes || item?.reorder_notes || '').trim() || null
   };
 }

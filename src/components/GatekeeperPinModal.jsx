@@ -164,14 +164,19 @@ export default function GatekeeperPinModal({
 
       // 1. If we captured an OAuth access_token in the URL hash on return from Google, verify it directly
       if (!user && initialCapturedOAuthHash?.access_token) {
+        const withTimeout = (promise, ms = 2500) =>
+          Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(null), ms))]);
         try {
           if (initialCapturedOAuthHash.refresh_token) {
-            await supabase.auth.setSession({
-              access_token: initialCapturedOAuthHash.access_token,
-              refresh_token: initialCapturedOAuthHash.refresh_token
-            }).catch(() => {});
+            await withTimeout(
+              supabase.auth.setSession({
+                access_token: initialCapturedOAuthHash.access_token,
+                refresh_token: initialCapturedOAuthHash.refresh_token
+              }).catch(() => {})
+            );
           }
-          const { data: { user: tokenUser } } = await supabase.auth.getUser(initialCapturedOAuthHash.access_token);
+          const userRes = await withTimeout(supabase.auth.getUser(initialCapturedOAuthHash.access_token));
+          const tokenUser = userRes?.data?.user;
           if (tokenUser?.email) {
             user = tokenUser;
           }
@@ -209,41 +214,41 @@ export default function GatekeeperPinModal({
       if (user && user.email) {
         const isEditorLink = isRmaEditorInvite(invite);
         const boundRma = extractRmaNumberFromInvite(invite);
-        // Consume the one-time OAuth return flags now that we have resolved the user
-        initialPageLoadHadAuthCallback = false;
-        initialCapturedOAuthHash = null;
-        try {
-          sessionStorage.removeItem('rma_oauth_in_progress');
-          localStorage.removeItem('rma_oauth_in_progress');
-          sessionStorage.removeItem('rma_pending_oauth_token');
-          localStorage.removeItem('rma_pending_oauth_token');
-          if (resolvedAccessToken) {
-            sessionStorage.setItem('rma_oauth_access_token', resolvedAccessToken);
-          }
-
-          // Clean up OAuth tokens from URL hash and ensure /intake?token=... (&editRma=...) is preserved
-          if (typeof window !== 'undefined') {
-            const cleanUrl = new URL(window.location.href);
-            cleanUrl.hash = '';
-            if (cleanUrl.pathname.toLowerCase().startsWith('/admin')) {
-              cleanUrl.pathname = '/intake';
-            }
-            if (!cleanUrl.searchParams.get('token') && invite.token) {
-              cleanUrl.searchParams.set('token', invite.token);
-            }
-            if (isEditorLink && boundRma && !cleanUrl.searchParams.get('editRma')) {
-              cleanUrl.searchParams.set('editRma', boundRma);
-            }
-            window.history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search);
-          }
-        } catch {}
-
         const userEmail = user.email.toLowerCase().trim();
         const allowedEmails = getInviteAllowedEmails(invite);
         const authorizedEmail = allowedEmails[0] || String(invite.authorized_email || '').toLowerCase().trim();
         const permanent = isPermanentInvite(invite);
 
         if (allowedEmails.includes(userEmail)) {
+          // Consume the one-time OAuth return flags only once identity is verified
+          initialPageLoadHadAuthCallback = false;
+          initialCapturedOAuthHash = null;
+          try {
+            sessionStorage.removeItem('rma_oauth_in_progress');
+            localStorage.removeItem('rma_oauth_in_progress');
+            sessionStorage.removeItem('rma_pending_oauth_token');
+            localStorage.removeItem('rma_pending_oauth_token');
+            if (resolvedAccessToken) {
+              sessionStorage.setItem('rma_oauth_access_token', resolvedAccessToken);
+            }
+
+            // Clean up OAuth tokens from URL hash and ensure /intake?token=... (&editRma=...) is preserved
+            if (typeof window !== 'undefined') {
+              const cleanUrl = new URL(window.location.href);
+              cleanUrl.hash = '';
+              if (cleanUrl.pathname.toLowerCase().startsWith('/admin')) {
+                cleanUrl.pathname = '/intake';
+              }
+              if (!cleanUrl.searchParams.get('token') && invite.token) {
+                cleanUrl.searchParams.set('token', invite.token);
+              }
+              if (isEditorLink && boundRma && !cleanUrl.searchParams.get('editRma')) {
+                cleanUrl.searchParams.set('editRma', boundRma);
+              }
+              window.history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search);
+            }
+          } catch {}
+
           // SUCCESS: Authenticated Google identity matches one of the authorized invite emails!
           setIdentityMismatch(null);
           setOauthError(null);
@@ -294,6 +299,8 @@ export default function GatekeeperPinModal({
         } else {
           // CRITICAL SECURITY MISMATCH: Signed in with unauthorized Google account
           // Immediately sign out locally to prevent unauthorized session retention
+          initialPageLoadHadAuthCallback = false;
+          initialCapturedOAuthHash = null;
           await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
           try {
             localStorage.removeItem('rma_portal_gate_session');

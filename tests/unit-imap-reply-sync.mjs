@@ -916,6 +916,71 @@ test('per-item SI #, DR #, and PO # round-trip cleanly through Batch .xlsx MANIF
   assert.equal(parsed.manifestUpdates[1].po_number, 'PO-2002-REV');
 });
 
+test('batch .xlsx uses live =SUM formulas, dynamic row heights, omits shared SI/DR/PO block, and separates Original PO # from Reorder PO # across exports', async () => {
+  const { resolveApiReorderStatus } = await import('../api/_lib/rmaApiSerializer.js');
+  const { expandReportsForLineExport, resolveExportSupplier } = await import('../src/utils/exportCsv.js');
+  const { buildRmaMatrixXlsxBytes } = await import('../src/utils/exportMatrixXlsx.js');
+
+  // Original PO # must never leak into Reorder PO # when reorder.po_number is empty
+  const legacyRow = {
+    id: 294,
+    rma_number: 'RMA-2026-0075-2AER',
+    po_number: 'PO-30304',
+    supplier_name: 'Unknown',
+    quantity: 2,
+    price_with_vat: 150,
+    created_at: '2026-11-20T08:00:00Z',
+    ai_document_metadata: { reorder: { status: 'reordered', po_number: '', reordered_at: '2026-11-19T00:55:31.706Z' } }
+  };
+  assert.equal(resolveReorderStatus(legacyRow).isReordered, true);
+  assert.equal(resolveReorderStatus(legacyRow).poNumber, '');
+  assert.equal(resolveApiReorderStatus(legacyRow).poNumber, null);
+  assert.equal(resolveExportSupplier(legacyRow), 'Pending Assignment');
+
+  const batchReport = {
+    rma_number: 'RMA-TEST-2026-0999-SUM1',
+    rma_type: 'supplier_outbound',
+    is_parent: true,
+    quantity: 5,
+    total_quantity: 5,
+    total_items: 2,
+    supplier_name: 'Multiple Suppliers (Sup A, Sup B)',
+    google_drive_folder_url: 'https://drive.google.com/drive/folders/1234567890abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ',
+    created_at: '2026-11-20T09:00:00Z',
+    items: [
+      { name: 'Item A', barcode: '111', code: 'SKU-A', quantity: 2, unit_name: 'pc', price: 100, price_with_vat: 112, supplier_name: 'Sup A', batch_lot_number: 'LOT-1', si_number: 'SI-101', dr_number: 'DR-101', po_number: 'PO-101' },
+      { name: 'Item B', barcode: '222', code: 'SKU-B', quantity: 3, unit_name: 'pc', price: 200, price_with_vat: 224, supplier_name: 'Sup B', batch_lot_number: 'LOT-2', si_number: 'SI-202', dr_number: 'DR-202', po_number: 'PO-202' }
+    ],
+    ai_document_metadata: { is_test: true, test_mode: true }
+  };
+
+  const xlsxBuf = Buffer.from(buildRmaAlertXlsxBytes(batchReport, { subject: '[TEST] [RMA Alert] RMA-TEST-2026-0999-SUM1' }));
+  const sheetXml = parseZipEntriesFromBuffer(xlsxBuf).get('xl/worksheets/sheet1.xml').toString('utf8');
+  assert.equal(sheetXml.includes('Sales Invoice (SI) #'), false);
+  assert.equal(sheetXml.includes('Delivery Receipt (DR) #'), false);
+  assert.equal(sheetXml.includes('Purchase Order (PO) #'), false);
+  assert.ok(/<f>SUM\(H\d+:H\d+\)<\/f><v>5<\/v>/.test(sheetXml));
+  assert.ok(/<f>SUM\(L\d+:L\d+\)<\/f><v>896<\/v>/.test(sheetXml));
+  assert.ok(/ht="(?:3\d|[4-9]\d|\d{3})"/.test(sheetXml));
+
+  const expanded = expandReportsForLineExport([batchReport]);
+  assert.equal(expanded.length, 2);
+  assert.equal(expanded[0].po_number, 'PO-101');
+  assert.equal(expanded[1].po_number, 'PO-202');
+
+  const matrixRes = buildRmaMatrixXlsxBytes({
+    reports: [legacyRow],
+    startDate: '2026-11-19',
+    endDate: '2026-11-21',
+    activeStream: 'all',
+    isTestMode: false
+  });
+  const matrixXml = parseZipEntriesFromBuffer(Buffer.from(matrixRes.bytes)).get('xl/worksheets/sheet1.xml').toString('utf8');
+  assert.ok(matrixXml.includes('Original PO #'));
+  assert.ok(matrixXml.includes('Reorder PO #'));
+  assert.ok(matrixXml.includes('Pending Assignment'));
+});
+
 
 
 

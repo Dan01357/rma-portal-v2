@@ -147,6 +147,7 @@ export default function RmaEmailEditorView({
         price: Number(it.price || 0),
         price_with_vat: Number(it.price_with_vat || it.priceWithVat || 0),
         expiry_date: it.expiry_date ? String(it.expiry_date).slice(0, 10) : '',
+        batch_lot_number: String(it.batch_lot_number ?? '').trim(),
         si_number: String(it.si_number ?? '').trim() || parentSiFb,
         dr_number: String(it.dr_number ?? '').trim() || parentDrFb,
         po_number: String(it.po_number ?? '').trim() || parentPoFb
@@ -632,22 +633,24 @@ export default function RmaEmailEditorView({
             )}
 
             <div className={`grid grid-cols-1 ${loadedReport?.rma_type === 'supplier_outbound' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3 pt-1`}>
-              <div>
-                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Supplier Name</label>
-                <input
-                  type="text"
-                  list="email-editor-supplier-list"
-                  value={supplierName}
-                  onChange={(e) => setSupplierName(e.target.value)}
-                  placeholder="Supplier / Vendor Name"
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
-                />
-                <datalist id="email-editor-supplier-list">
-                  {knownSuppliers.map((s) => (
-                    <option key={s} value={s} />
-                  ))}
-                </datalist>
-              </div>
+              {manifestItems.length <= 1 && (
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Supplier Name</label>
+                  <input
+                    type="text"
+                    list="email-editor-supplier-list"
+                    value={supplierName}
+                    onChange={(e) => setSupplierName(e.target.value)}
+                    placeholder="Supplier / Vendor Name"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
+                  />
+                  <datalist id="email-editor-supplier-list">
+                    {knownSuppliers.map((s) => (
+                      <option key={s} value={s} />
+                    ))}
+                  </datalist>
+                </div>
+              )}
               {manifestItems.length <= 1 && (
                 <>
                   <div>
@@ -802,7 +805,7 @@ export default function RmaEmailEditorView({
                         className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
                       />
                     </div>
-                    <div className="col-span-2 sm:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                    <div className="col-span-2 sm:col-span-8 grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
                       <div>
                         <label className="text-[9.5px] font-bold text-indigo-700 dark:text-indigo-300 block">Sales Invoice (SI) #</label>
                         <input
@@ -826,7 +829,7 @@ export default function RmaEmailEditorView({
                         />
                       </div>
                       <div>
-                        <label className="text-[9.5px] font-bold text-amber-700 dark:text-amber-300 block">Purchase Order (PO) #</label>
+                        <label className="text-[9.5px] font-bold text-amber-700 dark:text-amber-300 block">Original PO #</label>
                         <input
                           type="text"
                           aria-label={`Item #${idx + 1} PO number`}
@@ -834,6 +837,17 @@ export default function RmaEmailEditorView({
                           onChange={(e) => handleUpdateManifestRow(idx, { po_number: e.target.value })}
                           placeholder="e.g. PO-99120"
                           className="w-full px-2 py-1 rounded-lg border border-amber-200 dark:border-amber-800 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[9.5px] font-bold text-slate-600 dark:text-slate-300 block">Batch / Lot #</label>
+                        <input
+                          type="text"
+                          aria-label={`Item #${idx + 1} Batch / Lot`}
+                          value={it.batch_lot_number || ''}
+                          onChange={(e) => handleUpdateManifestRow(idx, { batch_lot_number: e.target.value })}
+                          placeholder="e.g. LOT-B42"
+                          className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
                         />
                       </div>
                     </div>

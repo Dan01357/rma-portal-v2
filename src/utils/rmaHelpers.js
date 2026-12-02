@@ -294,6 +294,7 @@ export function isRealSupplierName(val) {
     lower === 'pending assignment' ||
     lower === 'pending' ||
     lower === 'unassigned' ||
+    lower === 'unknown' ||
     lower === 'warehouse' ||
     lower === 'n/a' ||
     lower === 'direct return' ||
@@ -1309,7 +1310,7 @@ export function resolveReorderStatus(item) {
     reorderMeta.po_number ||
     item?.reorder_po_number ||
     item?.reordered_po_number ||
-    (isReordered ? (item?.po_number || '') : '')
+    ''
   ).trim();
   const notes = String(reorderMeta.notes || item?.reorder_notes || '').trim();
   const formattedTime = reorderedAt ? formatDateTimeMinute(reorderedAt) : '';
@@ -2101,6 +2102,17 @@ export function getConsolidatedPickupItems({
       const identityCode = (sku || barcode || name).trim().toUpperCase();
       const groupKey = `${identityCode}|${unitPricePerPiece.toFixed(2)}|${expiry}`;
 
+      const supplierName = [
+        it.supplier_name,
+        it.supplierName,
+        it.supplier,
+        !isMixedSuppliersSummary(rep.supplier_name) ? rep.supplier_name : ''
+      ].find((s) => isRealSupplierName(s)) || '';
+      const childSi = String(it.si_number || '').trim() || (!String(rep.si_number || '').includes(',') ? String(rep.si_number || '').trim() : '');
+      const childDr = String(it.dr_number || '').trim() || (!String(rep.dr_number || '').includes(',') ? String(rep.dr_number || '').trim() : '');
+      const childPo = String(it.po_number || '').trim() || (!String(rep.po_number || '').includes(',') ? String(rep.po_number || '').trim() : '');
+      const childLot = String(it.batch_lot_number || '').trim() || (lines.length === 1 && !String(rep.batch_lot_number || '').includes(',') ? String(rep.batch_lot_number || '').trim() : '');
+
       flatRows.push({
         idx: flatRows.length + 1,
         rmaNumber: repRma,
@@ -2109,7 +2121,13 @@ export function getConsolidatedPickupItems({
         sku: displaySku,
         cleanSku: sku,
         barcode,
+        supplierName,
         expiry,
+        expiry_date: expiry !== '—' ? expiry : '',
+        batch_lot_number: childLot,
+        si_number: childSi,
+        dr_number: childDr,
+        po_number: childPo,
         explanation,
         reason,
         rawQty: calc.rawQty,

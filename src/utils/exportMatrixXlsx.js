@@ -21,6 +21,7 @@ import {
   getReportManifestItems,
   isBatchManifest,
   isManifestSubItem,
+  isRealSupplierName,
   isTestRecord,
   isTrashedRecord,
   parseCreditMemoMeta,
@@ -31,10 +32,7 @@ import { buildStoredZip, colToLetter, escapeXml } from './exportXlsx.js';
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const DEFAULT_MATRIX_START_DATE = '2026-10-01';
 
-const isPlaceholderSupplier = (val) => {
-  const s = String(val || '').trim().toLowerCase();
-  return !s || s === 'pending assignment' || s === 'pending' || s === 'unassigned' || s === 'warehouse' || s === 'n/a';
-};
+const isPlaceholderSupplier = (val) => !isRealSupplierName(val);
 
 function resolveLineFollowUpTracking(report, line, supplierName) {
   const meta = (report?.ai_document_metadata && typeof report.ai_document_metadata === 'object')
@@ -339,7 +337,7 @@ export function buildRmaMatrixDataset({
         report.supplier,
         matchedCatalog?.supplier_name,
         matchedCatalog?.supplierName
-      ].find((cand) => !isPlaceholderSupplier(cand)) || '';
+      ].find((cand) => !isPlaceholderSupplier(cand)) || 'Pending Assignment';
 
       const desc =
         line.name ||
@@ -404,11 +402,14 @@ export function buildRmaMatrixDataset({
       const truckPlate = String(pickup.truck_plate || '').trim();
       const driverAndPlate = [driverName, driverIdStr ? `[${driverIdStr}]` : '', truckPlate ? `(${truckPlate})` : ''].filter(Boolean).join(' ');
       const claimOrMemoNo = outcome.claimNumber || pickup.claim_number || linkedMemo || '';
+      const lineSiNumber = String(line.si_number || '').trim() || (!String(report.si_number || '').includes(',') ? String(report.si_number || '').trim() : '');
+      const lineDrNumber = String(line.dr_number || '').trim() || (!String(report.dr_number || '').includes(',') ? String(report.dr_number || '').trim() : '');
+      const lineOriginalPoNumber = String(line.po_number || '').trim() || (!String(report.po_number || '').includes(',') ? String(report.po_number || '').trim() : '');
 
       rows.push({
         serialNo: 0,
         category: '', // Always blank as required
-        supplierName: supplierName ? String(supplierName).trim() : '',
+        supplierName: supplierName ? String(supplierName).trim() : 'Pending Assignment',
         sku: cleanSku,
         description: desc,
         dailyPcs: { [reportDate]: totalPieces },
@@ -421,6 +422,9 @@ export function buildRmaMatrixDataset({
         barcode: bc,
         dateReported,
         expiryDate,
+        siNumber: lineSiNumber,
+        drNumber: lineDrNumber,
+        originalPoNumber: lineOriginalPoNumber,
         storeBranch: report.rma_type === 'supplier_outbound' ? '' : (report.store_branch || ''),
         reason: line.reason || report.reason || '',
         workflowOutcome: outcome.hasDecision ? outcome.label : 'Pending Decision',
@@ -471,6 +475,9 @@ export function buildRmaMatrixDataset({
         barcode: bc,
         dateReported: '',
         expiryDate: '',
+        siNumber: '',
+        drNumber: '',
+        originalPoNumber: '',
         storeBranch: '',
         reason: '',
         workflowOutcome: '',
@@ -702,6 +709,9 @@ export function buildRmaMatrixXlsxBytes({
     { kind: 'detail', field: 'barcode', header: 'Barcode', width: 18, align: 'left' },
     { kind: 'detail', field: 'dateReported', header: 'Date Reported (YYYY-MM-DD HH:mm)', width: 24, align: 'left' },
     { kind: 'detail', field: 'expiryDate', header: 'Expiry Date (YYYY-MM-DD)', width: 21, align: 'center' },
+    { kind: 'detail', field: 'siNumber', header: 'SI #', width: 16, align: 'left' },
+    { kind: 'detail', field: 'drNumber', header: 'DR #', width: 16, align: 'left' },
+    { kind: 'detail', field: 'originalPoNumber', header: 'Original PO #', width: 18, align: 'left' },
     { kind: 'detail', field: 'storeBranch', header: 'Store / Branch', width: 24, align: 'left' },
     { kind: 'detail', field: 'reason', header: 'Defect / Return Reason', width: 28, align: 'left' },
     { kind: 'detail', field: 'workflowOutcome', header: 'Workflow Outcome', width: 32, align: 'left' },

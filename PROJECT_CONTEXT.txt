@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-02T01:43:58.689Z
+Generated At: 2026-12-02T04:37:05.088Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -82,6 +82,34 @@ rma-portal-v2/
 │   │   ├── MANUAL_QA_TESTING_CHECKLIST.md
 │   │   └── WHOLESALE_RMA_OPERATIONS_GUIDE.md
 ├── playwright-report/
+│   │   ├── data/
+│   │   │   │   ├── 0836243cd47bc44146d017934356c331f5074da0.md
+│   │   │   │   ├── 51dd7899b33887bdf4c4b6a2e3a6bc7c91910d5e.md
+│   │   │   │   ├── 8a05a9e375850b10b2ab43d73c302bf6ba5d6c8a.png
+│   │   │   │   ├── a8f9b3722ecd1165a3721fb1afe735bd31e79c53.zip
+│   │   │   │   ├── c4bbd0b18269a3471da3dbdc2410ee7b441a5ec2.png
+│   │   │   │   └── ef50abf6793b3916a0edadb7196c50f4a444558a.zip
+│   │   ├── trace/
+│   │   │   │   ├── assets/
+│   │   │   │   │   │   ├── codeMirrorModule-DNqxPF-E.js
+│   │   │   │   │   │   ├── defaultSettingsView-BQT9Z6FV.js
+│   │   │   │   │   │   ├── rolldown-runtime-QTnfLwEv.js
+│   │   │   │   │   │   └── urlMatch-Cgl6axSs.js
+│   │   │   │   ├── codeMirrorModule.-QdMvsKi.css
+│   │   │   │   ├── codicon.DCmgc-ay.ttf
+│   │   │   │   ├── defaultSettingsView.C8BeHuxd.css
+│   │   │   │   ├── index.B_TqY17P.css
+│   │   │   │   ├── index.BY2vkw8A.js
+│   │   │   │   ├── index.html
+│   │   │   │   ├── manifest.webmanifest
+│   │   │   │   ├── playwright-logo.svg
+│   │   │   │   ├── snapshot.-ChLTbql.js
+│   │   │   │   ├── snapshot.html
+│   │   │   │   ├── sw.bundle.js
+│   │   │   │   ├── uiMode.CyMfwkXJ.css
+│   │   │   │   ├── uiMode.DuLwZHRf.js
+│   │   │   │   ├── uiMode.html
+│   │   │   │   └── xtermModule.kHJ-D0s7.css
 │   │   └── index.html
 ├── public/
 │   │   └── PROJECT_CONTEXT.txt
@@ -188,6 +216,14 @@ rma-portal-v2/
 │   │   ├── main.jsx
 │   │   └── supabaseClient.js
 ├── test-results/
+│   │   ├── 01-public-intake-Suite-01--39201-tion-QR-studio-resize-print/
+│   │   │   │   ├── error-context.md
+│   │   │   │   ├── test-failed-1.png
+│   │   │   │   └── trace.zip
+│   │   ├── 01-public-intake-Suite-01--68ffc-ltime-revoke-admin-OTP-flow/
+│   │   │   │   ├── error-context.md
+│   │   │   │   ├── test-failed-1.png
+│   │   │   │   └── trace.zip
 │   │   └── .last-run.json
 ├── tests/
 │   │   ├── .auth/
@@ -216,7 +252,8 @@ rma-portal-v2/
 │   │   ├── watch this 3.mp4
 │   │   ├── watch this 4.mp4
 │   │   ├── watch this 5.mp4
-│   │   └── watch this 6.mp4
+│   │   ├── watch this 6.mp4
+│   │   └── watch this 7.mp4
 ├── .env
 ├── .env.example
 ├── .env.local
@@ -8344,7 +8381,7 @@ export default async function handler(req, res) {
         'code', 'name', 'supplier_name', 'unit_name', 'quantity', 'reporter_name', 'reporter_contact', 'reported_by',
         'ae_name', 'ae_email', 'condition_grade', 'disposition', 'warehouse_location', 'inspected_by', 'inspected_at',
         'store_branch', 'invoice_dr_number', 'si_number', 'dr_number', 'po_number', 'expiry_date', 'batch_lot_number',
-        'is_test', 'reorder_status', 'reorder_notes'
+        'is_test', 'reorder_status', 'reorder_notes', 'reorder_po_number'
       ];
 
       const updateData = {};
@@ -8465,7 +8502,15 @@ export default async function handler(req, res) {
 
       const actorName = String(body?.actor || body?.user || body?.updated_by || client.name || 'Coworker').trim();
       const targetBarcode = body?.barcode ? String(body.barcode).trim() : null;
-      const cleanReorderPo = body?.po_number ? String(body.po_number).trim() : '';
+      const cleanReorderPo = String(
+        body?.reorder_po_number ??
+        (requestedReorderUpdate ? body?.po_number : '') ??
+        ''
+      ).trim();
+      if (requestedReorderUpdate) {
+        // Keep Original rma_reports.po_number untouched during reorder updates
+        delete updateData.po_number;
+      }
       const cleanReorderNotes = body?.reorder_notes ? String(body.reorder_notes).trim() : '';
 
       // Standardized Audit Trail Note
@@ -8553,7 +8598,7 @@ export default async function handler(req, res) {
                 status: 'reordered',
                 reordered_at: nowIso,
                 reordered_by: actorName,
-                po_number: cleanReorderPo || prevReorder.po_number || row.po_number || '',
+                po_number: cleanReorderPo || prevReorder.po_number || '',
                 ...(cleanReorderNotes ? { notes: cleanReorderNotes } : (prevReorder.notes ? { notes: prevReorder.notes } : {}))
               }
             : {
@@ -8630,6 +8675,7 @@ export default async function handler(req, res) {
         delete rowPayload.needs_reorder;
         delete rowPayload.reorder_status;
         delete rowPayload.reorder_notes;
+        delete rowPayload.reorder_po_number;
         delete rowPayload.hold_reason;
         delete rowPayload.rejection_reason;
         delete rowPayload.actor;
@@ -8745,7 +8791,7 @@ export default async function handler(req, res) {
             reorder_status: computedReorderStatus,
             reordered_at: reorderMetaOut.reordered_at || null,
             reordered_by: reorderMetaOut.reordered_by || null,
-            reorder_po_number: reorderMetaOut.po_number || updatedRow.po_number || null
+            reorder_po_number: reorderMetaOut.po_number || null
           });
         }
 
@@ -12307,40 +12353,38 @@ export async function applyRmaXlsxUpdates({
     }
   };
 
+  const isMultiItemParent = baseItemsList.length > 1;
+
   if (existing.rma_type !== 'supplier_outbound') {
     compareAssignStr('store_branch', patch.store_branch);
   }
-  if (!isScopedMultiItemReply) {
+  if (!isScopedMultiItemReply && !isMultiItemParent) {
     compareAssignStr('supplier_name', patch.supplier_name);
     compareAssignStr('code', patch.code);
     compareAssignStr('name', patch.name);
     compareAssignStr('unit_name', patch.unit_name);
     compareAssignStr('reason', patch.reason);
     compareAssignStr('explanation', patch.explanation);
-    compareAssignStr('expiry_date', patch.expiry_date);
+    compareAssignStr('si_number', patch.si_number);
+    compareAssignStr('dr_number', patch.dr_number);
+    compareAssignStr('po_number', patch.po_number);
+    compareAssignStr('batch_lot_number', patch.batch_lot_number);
+    if (patch.dr_number !== undefined && String(patch.dr_number).trim()) {
+      const cleanDr = String(patch.dr_number).trim();
+      if (cleanDr !== String(existing.invoice_dr_number || '').trim()) {
+        updates.invoice_dr_number = cleanDr;
+      }
+    }
   }
-  compareAssignStr('si_number', patch.si_number);
-  compareAssignStr('dr_number', patch.dr_number);
-  compareAssignStr('po_number', patch.po_number);
-  compareAssignStr('batch_lot_number', patch.batch_lot_number);
   compareAssignStr('warehouse_location', patch.warehouse_location);
   compareAssignStr('ae_name', patch.ae_name);
   compareAssignStr('ae_email', patch.ae_email);
 
-  if (patch.dr_number !== undefined && String(patch.dr_number).trim()) {
-    const cleanDr = String(patch.dr_number).trim();
-    if (cleanDr !== String(existing.invoice_dr_number || '').trim()) {
-      updates.invoice_dr_number = cleanDr;
-    }
-  }
-
-  if (!isScopedMultiItemReply && patch.expiry_date !== undefined && String(patch.expiry_date).trim()) {
+  if (!isScopedMultiItemReply && !isMultiItemParent && patch.expiry_date !== undefined && String(patch.expiry_date).trim()) {
     const ymd = normalizeYmdInput(patch.expiry_date);
     if (ymd && ymd !== String(existing.expiry_date || '').slice(0, 10)) {
       updates.expiry_date = ymd;
       if (!changedFields.includes('expiry_date')) changedFields.push('expiry_date');
-    } else {
-      delete updates.expiry_date;
     }
   }
 
@@ -12501,7 +12545,11 @@ export async function applyRmaXlsxUpdates({
           price: scopedIndicesSet.size === 1 && patch.price !== undefined ? Number(String(patch.price).replace(/[,\s]/g, '')) : undefined,
           expiry_date: scopedIndicesSet.size === 1 ? normalizeYmdInput(patch.expiry_date) : null,
           reason: scopedIndicesSet.size === 1 ? (patch.reason || '') : '',
-          explanation: scopedIndicesSet.size === 1 ? (patch.explanation || '') : ''
+          explanation: scopedIndicesSet.size === 1 ? (patch.explanation || '') : '',
+          batch_lot_number: scopedIndicesSet.size === 1 ? (patch.batch_lot_number || '') : '',
+          si_number: scopedIndicesSet.size === 1 ? patch.si_number : undefined,
+          dr_number: scopedIndicesSet.size === 1 ? patch.dr_number : undefined,
+          po_number: scopedIndicesSet.size === 1 ? patch.po_number : undefined
         });
       }
     }
@@ -15234,7 +15282,7 @@ export function resolveApiReorderStatus(item) {
     isReordered,
     reorderedAt: isReordered ? (reorderMeta.reordered_at || item?.reordered_at || (workflowRes === 'reordered' ? meta.resolved_at : null) || null) : null,
     reorderedBy: isReordered ? (reorderMeta.reordered_by || item?.reordered_by || (workflowRes === 'reordered' ? meta.resolved_by : null) || null) : null,
-    poNumber: String(reorderMeta.po_number || item?.reorder_po_number || (isReordered ? (item?.po_number || '') : '')).trim() || null,
+    poNumber: String(reorderMeta.po_number || item?.reorder_po_number || '').trim() || null,
     notes: String(reorderMeta.notes || item?.reorder_notes || '').trim() || null
   };
 }
@@ -17277,6 +17325,7 @@ export const UpdateRMAReportSchema = z.object({
   unit_name: z.string().optional().openapi({ example: 'pc' }),
   status: z.union([RMAStatusEnum, z.literal('reordered')]).optional().openapi({ example: 'pending', description: 'Lifecycle status update ("pending" resets 4-Choice/SLA cleanly; "restocked" or "scrapped" resolves outcome; "reordered" updates reorder_status safely without marking Scrapped or closing SLA).' }),
   reorder_status: ReorderStatusEnum.optional().openapi({ example: 'reordered', description: 'Set independent Replacement PO status ("pending" or "reordered") without altering 4-Choice Outcome or 10-day SLA' }),
+  reorder_po_number: z.string().optional().openapi({ example: 'PO-2026-9901', description: 'Explicit Replacement Reorder PO # (stored separately from Original po_number)' }),
   reorder_notes: z.string().optional().openapi({ example: 'Replacement stock ordered under PO-2026-9901' }),
   warehouse_location: z.string().optional().openapi({ example: 'Good Stock Area', description: 'Standardized warehouse area (e.g. Good Stock Area, Supplier Return Area (RTV), Disposal / Scrap Area, Receiving Area)' }),
   notes: z.string().optional().openapi({ example: 'Confirmed restocked into WMS' }),
@@ -18608,7 +18657,8 @@ import {
   getCreditMemoRmaNumbers,
   isManifestSubItem,
   sumManifestQuantity,
-  summarizeBatchSuppliers
+  summarizeBatchSuppliers,
+  summarizeBatchDocNumbers
 } from './utils/rmaHelpers';
 
 /**
@@ -21092,13 +21142,9 @@ export default function App() {
           const u = (found.unit_name || found.unitName).toLowerCase();
           setUnitName(u.includes('case') ? 'case' : 'pc');
         }
-        const foundSup = String(found?.supplier_name || found?.supplierName || found?.supplier || '').trim();
-        if (foundSup && !/^(pending assignment|pending|unassigned|warehouse|n\/a)$/i.test(foundSup)) {
-          if (isSupplierRtvPortal) {
-            setItemSupplierName(foundSup);
-            lastAutoSupplierRef.current = foundSup;
-          }
-        } else if (isSupplierRtvPortal) {
+        // Supplier RTV mode intentionally defaults supplier_name to "Pending Assignment"
+        // rather than auto-filling from catalog/erply_products lookups.
+        if (isSupplierRtvPortal) {
           setItemSupplierName((prev) => (prev === lastAutoSupplierRef.current ? '' : prev));
           lastAutoSupplierRef.current = '';
         }
@@ -21478,12 +21524,14 @@ export default function App() {
 
     const inviteDefaultSup = isSupplierRtvPortal ? inviteService.normalizeEntityName(gateSession?.entity_name || gateSession?.store_branch) : '';
     const explicitItemSup = isSupplierRtvPortal && !isPlaceholderSupplier(itemSupplierName) ? itemSupplierName.trim() : '';
-    const catalogSup = String(
-      detectedProduct?.supplier_name ||
-      detectedProduct?.supplierName ||
-      detectedProduct?.supplier ||
-      ''
-    ).trim();
+    const catalogSup = isSupplierRtvPortal
+      ? ''
+      : String(
+          detectedProduct?.supplier_name ||
+          detectedProduct?.supplierName ||
+          detectedProduct?.supplier ||
+          ''
+        ).trim();
     const defaultPortalSup = inviteDefaultSup && !isPlaceholderSupplier(inviteDefaultSup) ? inviteDefaultSup : '';
     const resolvedDetectedSupplier = explicitItemSup || (!isPlaceholderSupplier(catalogSup) ? catalogSup : '') || defaultPortalSup || 'Pending Assignment';
 
@@ -21506,6 +21554,10 @@ export default function App() {
       reason: selectedReason,
       explanation: explanation || '',
       expiry_date: expiryDate || null,
+      batch_lot_number: batchLotNumber.trim() || null,
+      si_number: siNumber.trim() || null,
+      dr_number: drNumber.trim() || null,
+      po_number: poNumber.trim() || null,
       is_unlabeled: itemIsNoBarcode,
       photoFiles: [...photoFiles],
       detectedProduct: detectedProduct || null,
@@ -21621,12 +21673,14 @@ export default function App() {
 
       const inviteDefaultActiveSup = isSupplierRtvPortal ? inviteService.normalizeEntityName(gateSession?.entity_name || gateSession?.store_branch) : '';
       const explicitActiveSup = isSupplierRtvPortal && !isPlaceholderSupplier(itemSupplierName) ? itemSupplierName.trim() : '';
-      const catalogActiveSup = String(
-        detectedProduct?.supplier_name ||
-        detectedProduct?.supplierName ||
-        detectedProduct?.supplier ||
-        ''
-      ).trim();
+      const catalogActiveSup = isSupplierRtvPortal
+        ? ''
+        : String(
+            detectedProduct?.supplier_name ||
+            detectedProduct?.supplierName ||
+            detectedProduct?.supplier ||
+            ''
+          ).trim();
       const defaultPortalSup = inviteDefaultActiveSup && !isPlaceholderSupplier(inviteDefaultActiveSup) ? inviteDefaultActiveSup : '';
       const resolvedActiveSupplier = explicitActiveSup || (!isPlaceholderSupplier(catalogActiveSup) ? catalogActiveSup : '') || defaultPortalSup || 'Pending Assignment';
 
@@ -21649,6 +21703,10 @@ export default function App() {
         reason: selectedReason,
         explanation: explanation || '',
         expiry_date: expiryDate || null,
+        batch_lot_number: batchLotNumber.trim() || null,
+        si_number: siNumber.trim() || null,
+        dr_number: drNumber.trim() || null,
+        po_number: poNumber.trim() || null,
         is_unlabeled: Boolean(isUnlabeledItem || isUnlabeledBarcode(activeBarcode)),
         photoFiles: [...photoFiles],
         detectedProduct: detectedProduct || null,
@@ -21727,6 +21785,17 @@ export default function App() {
       ? (itemsToSubmit.map(it => (it.explanation || '').trim()).filter(Boolean).join(' | ') || null)
       : ((itemsToSubmit[0]?.explanation || '').trim() || null);
     const primaryDocNumber = cleanDr || cleanSi || cleanPo || invoiceDrNumber.trim() || null;
+    const sortedExpiries = itemsToSubmit.map(it => it.expiry_date).filter(Boolean).sort();
+    const earliestExpiry = sortedExpiries[0] || null;
+    const batchNetTotal = Number(itemsToSubmit.reduce((acc, it) => acc + ((Number(it.price) || 0) * (Number(it.quantity) || 1)), 0).toFixed(2));
+    const batchVatTotal = Number(itemsToSubmit.reduce((acc, it) => acc + ((Number(it.price_with_vat || it.price) || 0) * (Number(it.quantity) || 1)), 0).toFixed(2));
+    const normalizedItemsForSubmit = itemsToSubmit.map(it => ({
+      ...it,
+      si_number: String(it.si_number || '').trim() || (cleanSi || null),
+      dr_number: String(it.dr_number || '').trim() || (cleanDr || null),
+      po_number: String(it.po_number || '').trim() || (cleanPo || null),
+      batch_lot_number: String(it.batch_lot_number || '').trim() || (batchLotNumber ? batchLotNumber.trim() : null)
+    }));
 
     // 4. Show success screen with full report details for QR sticker generation INSTANTLY!
     const optimisticReportPayload = {
@@ -21741,6 +21810,8 @@ export default function App() {
       quantity: totalQuantityCount,
       unit_name: commonUnit,
       unit: commonUnit,
+      price: batchNetTotal,
+      price_with_vat: batchVatTotal,
       total_items: totalItemsCount,
       total_quantity: totalQuantityCount,
       is_parent: isBatchManifestTicket,
@@ -21754,12 +21825,12 @@ export default function App() {
       status: 'pending',
       reporter_name: reporterName || 'Staff',
       reporter_contact: effectiveContact,
-      si_number: cleanSi || null,
-      dr_number: cleanDr || null,
-      po_number: cleanPo || null,
+      si_number: isBatchManifestTicket ? (summarizeBatchDocNumbers(normalizedItemsForSubmit, 'si_number', cleanSi) || null) : (cleanSi || null),
+      dr_number: isBatchManifestTicket ? (summarizeBatchDocNumbers(normalizedItemsForSubmit, 'dr_number', cleanDr) || null) : (cleanDr || null),
+      po_number: isBatchManifestTicket ? (summarizeBatchDocNumbers(normalizedItemsForSubmit, 'po_number', cleanPo) || null) : (cleanPo || null),
       invoice_dr_number: primaryDocNumber,
-      items: itemsToSubmit,
-      expiry_date: itemsToSubmit[0]?.expiry_date || null,
+      items: normalizedItemsForSubmit,
+      expiry_date: earliestExpiry,
       batch_lot_number: batchLotNumber ? batchLotNumber.trim() : null,
       ai_document_metadata: {
         ...(paperworkMetadata || {}),
@@ -21778,7 +21849,8 @@ export default function App() {
     setRecentReportsList(prev => [optimisticReportPayload, ...prev.filter(r => r.rma_number !== rmaNumber)]);
 
     // 5. Reset form fields immediately so UI is completely responsive
-    const capturedItems = [...itemsToSubmit];
+    const capturedItems = [...normalizedItemsForSubmit];
+    const capturedEarliestExpiry = earliestExpiry;
     const capturedPaperworkPhotos = [...paperworkPhotos];
     const capturedSiNumber = cleanSi || null;
     const capturedDrNumber = cleanDr || null;
@@ -21935,6 +22007,10 @@ export default function App() {
             reason: it.reason,
             explanation: it.explanation,
             expiry_date: it.expiry_date || null,
+            batch_lot_number: it.batch_lot_number || null,
+            si_number: it.si_number || null,
+            dr_number: it.dr_number || null,
+            po_number: it.po_number || null,
             is_unlabeled: Boolean(it.is_unlabeled || isUnlabeledBarcode(it.barcode)),
             photos: uploadedPhotosByItem[it.id] || []
           })),
@@ -21950,7 +22026,7 @@ export default function App() {
           invoice_dr_number: capturedInvoiceDrNumber,
           supplier_name: resolvedSupplierFromPortal,
           store_branch: capturedStoreBranch,
-          expiry_date: capturedItems[0]?.expiry_date || null,
+          expiry_date: capturedEarliestExpiry || capturedItems[0]?.expiry_date || null,
           batch_lot_number: capturedBatchLotNumber,
           condition_grade: mapReasonToConditionGrade(primaryReason),
           notes: effectiveIsTestMode ? '[TEST_MODE] Sandbox Return' : null,
@@ -23101,6 +23177,42 @@ export default function App() {
                                 </div>
                               </div>
                             )}
+                          </div>
+
+                          {/* Optional Per-Item Commercial Docs (SI / DR / PO) & Batch/Lot # */}
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1.5 border-t border-slate-100/80 dark:border-slate-800/80">
+                            <input
+                              type="text"
+                              aria-label={`Item ${idx + 1} SI #`}
+                              value={item.si_number || ''}
+                              onChange={(e) => handleUpdateManifestItem(item.id, { si_number: e.target.value })}
+                              placeholder="SI # (opt.)"
+                              className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[10.5px] font-mono text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+                            />
+                            <input
+                              type="text"
+                              aria-label={`Item ${idx + 1} DR #`}
+                              value={item.dr_number || ''}
+                              onChange={(e) => handleUpdateManifestItem(item.id, { dr_number: e.target.value })}
+                              placeholder="DR # (opt.)"
+                              className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[10.5px] font-mono text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+                            />
+                            <input
+                              type="text"
+                              aria-label={`Item ${idx + 1} PO #`}
+                              value={item.po_number || ''}
+                              onChange={(e) => handleUpdateManifestItem(item.id, { po_number: e.target.value })}
+                              placeholder="Original PO # (opt.)"
+                              className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[10.5px] font-mono text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+                            />
+                            <input
+                              type="text"
+                              aria-label={`Item ${idx + 1} Batch / Lot #`}
+                              value={item.batch_lot_number || ''}
+                              onChange={(e) => handleUpdateManifestItem(item.id, { batch_lot_number: e.target.value })}
+                              placeholder="Lot # (opt.)"
+                              className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[10.5px] font-mono text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+                            />
                           </div>
                         </div>
                       ))}
@@ -31797,7 +31909,7 @@ export default function CustomerHubTab({
                                         price_with_vat: Number(child.price_with_vat || child.price || matchedChild?.price_with_vat || matchedChild?.price || 0),
                                         supplier_name: isRealSupplierName(child.supplier_name)
                                           ? child.supplier_name
-                                          : (matchedChild?.supplier_name || (isRealSupplierName(item.supplier_name) ? item.supplier_name : 'Savemore')),
+                                          : (matchedChild?.supplier_name || (isRealSupplierName(item.supplier_name) ? item.supplier_name : 'Pending Assignment')),
                                         store_branch: item.store_branch,
                                         customer_branch: item.store_branch,
                                         ae_name: item.ae_name,
@@ -31836,11 +31948,32 @@ export default function CustomerHubTab({
                                             </div>
                                           </td>
                                           {/* Product Description: min-w-[200px] with truncate and title={it.name} */}
-                                          <td className="py-2 px-3 font-bold text-slate-900 dark:text-white min-w-[200px] truncate" title={childName}>
+                                          <td className="py-2 px-3 font-bold text-slate-900 dark:text-white min-w-[200px]" title={childName}>
                                             <div className="truncate">{childName}</div>
-                                            {child.supplier_name && (
+                                            {child.supplier_name && isRealSupplierName(child.supplier_name) && (
                                               <div className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold truncate" title={`Supplier: ${child.supplier_name}`}>
                                                 Supplier: {child.supplier_name}
+                                              </div>
+                                            )}
+                                            {(child.expiry_date || child.batch_lot_number) && (
+                                              <div className="flex items-center gap-1 flex-wrap mt-0.5 text-[9.5px] font-mono font-normal">
+                                                {child.batch_lot_number && (
+                                                  <span className="px-1 py-0.2 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                                    Lot: {child.batch_lot_number}
+                                                  </span>
+                                                )}
+                                                {child.expiry_date && (
+                                                  <span className="px-1 py-0.2 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800">
+                                                    Exp: {formatDateYmd(child.expiry_date) || child.expiry_date}
+                                                  </span>
+                                                )}
+                                              </div>
+                                            )}
+                                            {(child.si_number || child.dr_number || child.po_number) && (
+                                              <div className="flex items-center gap-1 flex-wrap mt-0.5 text-[9px] font-mono font-normal">
+                                                {child.si_number && <span className="px-1 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">SI: {child.si_number}</span>}
+                                                {child.dr_number && <span className="px-1 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">DR: {child.dr_number}</span>}
+                                                {child.po_number && <span className="px-1 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">PO: {child.po_number}</span>}
                                               </div>
                                             )}
                                             {child.defect_details && (
@@ -35926,14 +36059,19 @@ export default function GatekeeperPinModal({
 
       // 1. If we captured an OAuth access_token in the URL hash on return from Google, verify it directly
       if (!user && initialCapturedOAuthHash?.access_token) {
+        const withTimeout = (promise, ms = 2500) =>
+          Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(null), ms))]);
         try {
           if (initialCapturedOAuthHash.refresh_token) {
-            await supabase.auth.setSession({
-              access_token: initialCapturedOAuthHash.access_token,
-              refresh_token: initialCapturedOAuthHash.refresh_token
-            }).catch(() => {});
+            await withTimeout(
+              supabase.auth.setSession({
+                access_token: initialCapturedOAuthHash.access_token,
+                refresh_token: initialCapturedOAuthHash.refresh_token
+              }).catch(() => {})
+            );
           }
-          const { data: { user: tokenUser } } = await supabase.auth.getUser(initialCapturedOAuthHash.access_token);
+          const userRes = await withTimeout(supabase.auth.getUser(initialCapturedOAuthHash.access_token));
+          const tokenUser = userRes?.data?.user;
           if (tokenUser?.email) {
             user = tokenUser;
           }
@@ -35971,41 +36109,41 @@ export default function GatekeeperPinModal({
       if (user && user.email) {
         const isEditorLink = isRmaEditorInvite(invite);
         const boundRma = extractRmaNumberFromInvite(invite);
-        // Consume the one-time OAuth return flags now that we have resolved the user
-        initialPageLoadHadAuthCallback = false;
-        initialCapturedOAuthHash = null;
-        try {
-          sessionStorage.removeItem('rma_oauth_in_progress');
-          localStorage.removeItem('rma_oauth_in_progress');
-          sessionStorage.removeItem('rma_pending_oauth_token');
-          localStorage.removeItem('rma_pending_oauth_token');
-          if (resolvedAccessToken) {
-            sessionStorage.setItem('rma_oauth_access_token', resolvedAccessToken);
-          }
-
-          // Clean up OAuth tokens from URL hash and ensure /intake?token=... (&editRma=...) is preserved
-          if (typeof window !== 'undefined') {
-            const cleanUrl = new URL(window.location.href);
-            cleanUrl.hash = '';
-            if (cleanUrl.pathname.toLowerCase().startsWith('/admin')) {
-              cleanUrl.pathname = '/intake';
-            }
-            if (!cleanUrl.searchParams.get('token') && invite.token) {
-              cleanUrl.searchParams.set('token', invite.token);
-            }
-            if (isEditorLink && boundRma && !cleanUrl.searchParams.get('editRma')) {
-              cleanUrl.searchParams.set('editRma', boundRma);
-            }
-            window.history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search);
-          }
-        } catch {}
-
         const userEmail = user.email.toLowerCase().trim();
         const allowedEmails = getInviteAllowedEmails(invite);
         const authorizedEmail = allowedEmails[0] || String(invite.authorized_email || '').toLowerCase().trim();
         const permanent = isPermanentInvite(invite);
 
         if (allowedEmails.includes(userEmail)) {
+          // Consume the one-time OAuth return flags only once identity is verified
+          initialPageLoadHadAuthCallback = false;
+          initialCapturedOAuthHash = null;
+          try {
+            sessionStorage.removeItem('rma_oauth_in_progress');
+            localStorage.removeItem('rma_oauth_in_progress');
+            sessionStorage.removeItem('rma_pending_oauth_token');
+            localStorage.removeItem('rma_pending_oauth_token');
+            if (resolvedAccessToken) {
+              sessionStorage.setItem('rma_oauth_access_token', resolvedAccessToken);
+            }
+
+            // Clean up OAuth tokens from URL hash and ensure /intake?token=... (&editRma=...) is preserved
+            if (typeof window !== 'undefined') {
+              const cleanUrl = new URL(window.location.href);
+              cleanUrl.hash = '';
+              if (cleanUrl.pathname.toLowerCase().startsWith('/admin')) {
+                cleanUrl.pathname = '/intake';
+              }
+              if (!cleanUrl.searchParams.get('token') && invite.token) {
+                cleanUrl.searchParams.set('token', invite.token);
+              }
+              if (isEditorLink && boundRma && !cleanUrl.searchParams.get('editRma')) {
+                cleanUrl.searchParams.set('editRma', boundRma);
+              }
+              window.history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search);
+            }
+          } catch {}
+
           // SUCCESS: Authenticated Google identity matches one of the authorized invite emails!
           setIdentityMismatch(null);
           setOauthError(null);
@@ -36056,6 +36194,8 @@ export default function GatekeeperPinModal({
         } else {
           // CRITICAL SECURITY MISMATCH: Signed in with unauthorized Google account
           // Immediately sign out locally to prevent unauthorized session retention
+          initialPageLoadHadAuthCallback = false;
+          initialCapturedOAuthHash = null;
           await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
           try {
             localStorage.removeItem('rma_portal_gate_session');
@@ -44164,6 +44304,7 @@ export default function QuickRMAActionModal({
           price: Number(it.price || 0),
           price_with_vat: Number(it.price_with_vat || it.priceWithVat || 0),
           expiry_date: (it.expiry_date || it.expiration_date) ? String(it.expiry_date || it.expiration_date).slice(0, 10) : '',
+          batch_lot_number: String(it.batch_lot_number ?? '').trim(),
           si_number: String(it.si_number ?? '').trim() || parentSiFallback,
           dr_number: String(it.dr_number ?? '').trim() || parentDrFallback,
           po_number: String(it.po_number ?? '').trim() || parentPoFallback
@@ -44546,6 +44687,7 @@ export default function QuickRMAActionModal({
           const itemSi = isSingleOverlay ? (cleanSi || null) : (String(it.si_number || '').trim() || null);
           const itemDr = isSingleOverlay ? (cleanDr || null) : (String(it.dr_number || '').trim() || null);
           const itemPo = isSingleOverlay ? (cleanPo || null) : (String(it.po_number || '').trim() || null);
+          const itemLot = isSingleOverlay ? (String(it.batch_lot_number || '').trim() || null) : (String(it.batch_lot_number || '').trim() || null);
 
           return {
             ...it,
@@ -44567,6 +44709,7 @@ export default function QuickRMAActionModal({
             ...(resolvedNet !== undefined ? { price: resolvedNet } : {}),
             ...(resolvedVat !== undefined ? { price_with_vat: resolvedVat } : {}),
             expiry_date: itemExpiry,
+            batch_lot_number: itemLot,
             si_number: itemSi,
             dr_number: itemDr,
             po_number: itemPo
@@ -45562,8 +45705,8 @@ export default function QuickRMAActionModal({
                                     </div>
                                   </div>
 
-                                  {/* Per-item Commercial Documents: SI #, DR #, PO # */}
-                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                  {/* Per-item Commercial Documents: SI #, DR #, PO #, Batch / Lot # */}
+                                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                                     <div>
                                       <label className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 block mb-0.5">Sales Invoice (SI) #</label>
                                       <input
@@ -45587,7 +45730,7 @@ export default function QuickRMAActionModal({
                                       />
                                     </div>
                                     <div>
-                                      <label className="text-[10px] font-bold text-amber-700 dark:text-amber-300 block mb-0.5">Purchase Order (PO) #</label>
+                                      <label className="text-[10px] font-bold text-amber-700 dark:text-amber-300 block mb-0.5">Original PO #</label>
                                       <input
                                         type="text"
                                         aria-label={`Batch item ${idx + 1} PO number`}
@@ -45595,6 +45738,17 @@ export default function QuickRMAActionModal({
                                         onChange={(e) => handleUpdateEditableManifestItem(idx, { po_number: e.target.value })}
                                         placeholder="e.g. PO-99120"
                                         className="w-full px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-0.5">Batch / Lot #</label>
+                                      <input
+                                        type="text"
+                                        aria-label={`Batch item ${idx + 1} batch lot`}
+                                        value={it.batch_lot_number || ''}
+                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { batch_lot_number: e.target.value })}
+                                        placeholder="e.g. LOT-B42"
+                                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                                       />
                                     </div>
                                   </div>
@@ -48568,6 +48722,7 @@ export default function RmaEmailEditorView({
         price: Number(it.price || 0),
         price_with_vat: Number(it.price_with_vat || it.priceWithVat || 0),
         expiry_date: it.expiry_date ? String(it.expiry_date).slice(0, 10) : '',
+        batch_lot_number: String(it.batch_lot_number ?? '').trim(),
         si_number: String(it.si_number ?? '').trim() || parentSiFb,
         dr_number: String(it.dr_number ?? '').trim() || parentDrFb,
         po_number: String(it.po_number ?? '').trim() || parentPoFb
@@ -49053,22 +49208,24 @@ export default function RmaEmailEditorView({
             )}
 
             <div className={`grid grid-cols-1 ${loadedReport?.rma_type === 'supplier_outbound' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3 pt-1`}>
-              <div>
-                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Supplier Name</label>
-                <input
-                  type="text"
-                  list="email-editor-supplier-list"
-                  value={supplierName}
-                  onChange={(e) => setSupplierName(e.target.value)}
-                  placeholder="Supplier / Vendor Name"
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
-                />
-                <datalist id="email-editor-supplier-list">
-                  {knownSuppliers.map((s) => (
-                    <option key={s} value={s} />
-                  ))}
-                </datalist>
-              </div>
+              {manifestItems.length <= 1 && (
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Supplier Name</label>
+                  <input
+                    type="text"
+                    list="email-editor-supplier-list"
+                    value={supplierName}
+                    onChange={(e) => setSupplierName(e.target.value)}
+                    placeholder="Supplier / Vendor Name"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
+                  />
+                  <datalist id="email-editor-supplier-list">
+                    {knownSuppliers.map((s) => (
+                      <option key={s} value={s} />
+                    ))}
+                  </datalist>
+                </div>
+              )}
               {manifestItems.length <= 1 && (
                 <>
                   <div>
@@ -49223,7 +49380,7 @@ export default function RmaEmailEditorView({
                         className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
                       />
                     </div>
-                    <div className="col-span-2 sm:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                    <div className="col-span-2 sm:col-span-8 grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
                       <div>
                         <label className="text-[9.5px] font-bold text-indigo-700 dark:text-indigo-300 block">Sales Invoice (SI) #</label>
                         <input
@@ -49247,7 +49404,7 @@ export default function RmaEmailEditorView({
                         />
                       </div>
                       <div>
-                        <label className="text-[9.5px] font-bold text-amber-700 dark:text-amber-300 block">Purchase Order (PO) #</label>
+                        <label className="text-[9.5px] font-bold text-amber-700 dark:text-amber-300 block">Original PO #</label>
                         <input
                           type="text"
                           aria-label={`Item #${idx + 1} PO number`}
@@ -49255,6 +49412,17 @@ export default function RmaEmailEditorView({
                           onChange={(e) => handleUpdateManifestRow(idx, { po_number: e.target.value })}
                           placeholder="e.g. PO-99120"
                           className="w-full px-2 py-1 rounded-lg border border-amber-200 dark:border-amber-800 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[9.5px] font-bold text-slate-600 dark:text-slate-300 block">Batch / Lot #</label>
+                        <input
+                          type="text"
+                          aria-label={`Item #${idx + 1} Batch / Lot`}
+                          value={it.batch_lot_number || ''}
+                          onChange={(e) => handleUpdateManifestRow(idx, { batch_lot_number: e.target.value })}
+                          placeholder="e.g. LOT-B42"
+                          className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
                         />
                       </div>
                     </div>
@@ -59441,6 +59609,11 @@ export default function SupplierClaimsTab({
             (isSingleBatchSup ? (parentMetaFu.supplier_email_cc || r.ai_document_metadata?.supplier_pickup?.supplier_email_cc || '') : '')
           ).trim();
 
+          const childSi = String(child.si_number || '').trim() || (!String(r.si_number || '').includes(',') ? (r.si_number || null) : null);
+          const childDr = String(child.dr_number || '').trim() || (!String(r.dr_number || '').includes(',') ? (r.dr_number || null) : null);
+          const childPo = String(child.po_number || '').trim() || (!String(r.po_number || '').includes(',') ? (r.po_number || null) : null);
+          const childLot = String(child.batch_lot_number || '').trim() || null;
+
           rawItems.push({
             ...r,
             ...child,
@@ -59468,6 +59641,12 @@ export default function SupplierClaimsTab({
             supplier_name: resolvedChildSupplier,
             supplier_email_to: childEmailTo,
             supplier_email_cc: childEmailCc,
+            si_number: childSi,
+            dr_number: childDr,
+            po_number: childPo,
+            invoice_dr_number: childDr || childSi || childPo || null,
+            batch_lot_number: childLot,
+            expiry_date: child.expiry_date || null,
             warehouse_location: child.warehouse_location || r.warehouse_location || 'DOCK',
             disposition: child.disposition || r.disposition || 'Pending',
             reason: child.reason || r.reason || 'Damaged',
@@ -69041,12 +69220,13 @@ export const catalogService = {
     const effectiveRmaType = (rma_type === 'supplier_outbound' || (typeof rmaType !== 'undefined' && rmaType === 'supplier_outbound')) ? 'supplier_outbound' : 'customer_inbound';
     const effectiveGrade = condition_grade || mapReasonToConditionGrade(reason || (hasItems && items[0]?.reason));
 
+    const isSupplierOutbound = effectiveRmaType === 'supplier_outbound';
     const singleFallbackSupplier = this._pickRealSupplier(
       isMixedSuppliersSummary(supplier_name) ? null : supplier_name,
       isMixedSuppliersSummary(supplier) ? null : supplier,
-      resolvedProduct?.supplier_name,
-      resolvedProduct?.supplierName,
-      resolvedProduct?.supplier,
+      isSupplierOutbound ? null : resolvedProduct?.supplier_name,
+      isSupplierOutbound ? null : resolvedProduct?.supplierName,
+      isSupplierOutbound ? null : resolvedProduct?.supplier,
       hasItems ? items[0]?.supplier_name : null,
       hasItems ? items[0]?.supplierName : null
     );
@@ -69291,6 +69471,8 @@ export const catalogService = {
           const childSi = String(it.si_number || '').trim() || (!String(reportRow.si_number || '').includes(',') ? reportRow.si_number : null) || null;
           const childDr = String(it.dr_number || '').trim() || (!String(reportRow.dr_number || '').includes(',') ? reportRow.dr_number : null) || null;
           const childPo = String(it.po_number || '').trim() || (!String(reportRow.po_number || '').includes(',') ? reportRow.po_number : null) || null;
+          const childLot = String(it.batch_lot_number || '').trim() || (!String(reportRow.batch_lot_number || '').includes(',') ? reportRow.batch_lot_number : null) || null;
+          const childReason = it.reason || 'Damaged Box / Crushed Packaging';
           return {
             rma_number: rmaNumber,
             parent_rma_id: finalReport.id,
@@ -69305,7 +69487,7 @@ export const catalogService = {
             price: Number(it.price || 0),
             price_with_vat: Number(it.price_with_vat || it.priceWithVat || it.price || 0),
             status: reportRow.status,
-            reason: it.reason || 'Damaged Box / Crushed Packaging',
+            reason: childReason,
             explanation: it.explanation || null,
             photos: Array.isArray(it.photos) ? it.photos : (it.photos ? [it.photos] : []),
             paperwork_photos: reportRow.paperwork_photos,
@@ -69313,6 +69495,7 @@ export const catalogService = {
             dr_number: childDr,
             po_number: childPo,
             invoice_dr_number: childDr || childSi || childPo || null,
+            batch_lot_number: childLot,
             store_branch: reportRow.store_branch,
             expiry_date: it.expiry_date || null,
             google_drive_folder_url: reportRow.google_drive_folder_url,
@@ -69320,8 +69503,9 @@ export const catalogService = {
             reporter_name: reportRow.reporter_name,
             reporter_contact: reportRow.reporter_contact,
             reported_by: reportRow.reported_by,
-            condition_grade: reportRow.condition_grade,
-            disposition: reportRow.disposition
+            condition_grade: mapReasonToConditionGrade(childReason),
+            disposition: reportRow.disposition,
+            notes: reportRow.notes || null
           };
         });
         await supabase.from('rma_reports').insert(childReportRows);
@@ -69693,9 +69877,6 @@ export const catalogService = {
       ai_document_metadata: updatedMeta,
       audit_trail: currentAudit
     };
-    if (cleanPo) {
-      updates.po_number = cleanPo;
-    }
 
     // Also update items[] array if batch manifest (keeps unpacked items & parent in sync)
     let parsedItems = [];
@@ -69741,7 +69922,6 @@ export const catalogService = {
       await supabase
         .from('rma_reports')
         .update({
-          ...(cleanPo ? { po_number: cleanPo } : {}),
           ai_document_metadata: {
             ...((item.ai_document_metadata && typeof item.ai_document_metadata === 'object') ? item.ai_document_metadata : {}),
             reorder: nextReorderMeta
@@ -74376,8 +74556,34 @@ export const notificationService = {
                 </div>
                 <div class="row">
                   <div class="col-label">Supplier / Brand:</div>
-                  <div class="col-val">${report.supplier_name || report.supplierName || 'Savemore'}</div>
+                  <div class="col-val">${escapeEmailHtml(report.supplier_name || report.supplierName || 'Pending Assignment')}</div>
                 </div>
+                ${(report.si_number || report.dr_number || report.po_number) ? `
+                <div class="row">
+                  <div class="col-label">Commercial Docs:</div>
+                  <div class="col-val" style="font-family: monospace; font-size: 12px;">
+                    ${[
+                      report.si_number ? `SI: ${escapeEmailHtml(report.si_number)}` : '',
+                      report.dr_number ? `DR: ${escapeEmailHtml(report.dr_number)}` : '',
+                      report.po_number ? `PO: ${escapeEmailHtml(report.po_number)}` : ''
+                    ].filter(Boolean).join(' • ')}
+                  </div>
+                </div>` : ''}
+                ${report.rma_type !== 'supplier_outbound' && report.store_branch ? `
+                <div class="row">
+                  <div class="col-label">Store / Branch:</div>
+                  <div class="col-val">${escapeEmailHtml(report.store_branch)}</div>
+                </div>` : ''}
+                ${report.warehouse_location ? `
+                <div class="row">
+                  <div class="col-label">Warehouse Location:</div>
+                  <div class="col-val">${escapeEmailHtml(report.warehouse_location)}</div>
+                </div>` : ''}
+                ${report.batch_lot_number ? `
+                <div class="row">
+                  <div class="col-label">Batch / Lot #:</div>
+                  <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(report.batch_lot_number)}</div>
+                </div>` : ''}
                 ${(report.ae_name || report.ae_email) ? `
                 <div class="row">
                   <div class="col-label">Customer AE:</div>
@@ -74426,10 +74632,25 @@ export const notificationService = {
               ${manifestItems.map((it, idx) => {
                 const itSup = it.supplier_name || it.supplierName || it.supplier || '';
                 const supBadge = isRealSupplierName(itSup) ? ` • Supplier: ${escapeEmailHtml(itSup)}` : '';
+                const itSku = it.code && it.code !== it.barcode ? ` • SKU: ${escapeEmailHtml(it.code)}` : '';
+                const itBc = it.barcode ? ` • BC: ${escapeEmailHtml(it.barcode)}` : '';
+                const itLot = it.batch_lot_number ? ` • Lot: ${escapeEmailHtml(it.batch_lot_number)}` : '';
+                const itDocs = [
+                  it.si_number ? `SI: ${escapeEmailHtml(it.si_number)}` : '',
+                  it.dr_number ? `DR: ${escapeEmailHtml(it.dr_number)}` : '',
+                  it.po_number ? `PO: ${escapeEmailHtml(it.po_number)}` : ''
+                ].filter(Boolean).join(' • ');
+                const itVatPrice = Number(it.price_with_vat || it.price || 0);
+                const itQty = Number(it.quantity) || 1;
+                const priceBadge = itVatPrice > 0 ? ` • ₱${(itVatPrice * itQty).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '';
                 return `
-                <div style="padding: 6px 0; ${idx > 0 ? 'border-top: 1px solid #e2e8f0;' : ''} font-size: 12px;">
+                <div style="padding: 8px 0; ${idx > 0 ? 'border-top: 1px solid #e2e8f0;' : ''} font-size: 12px;">
                   <strong>${idx + 1}. ${escapeEmailHtml(it.name || it.productName || it.barcode || 'Item')}</strong>
-                  <span style="color: #64748b; font-family: monospace;"> • Qty: ${Number(it.quantity) || 1} ${escapeEmailHtml(it.unit_name || it.unit || 'pc')}${supBadge} • Exp (YYYY-MM-DD): ${escapeEmailHtml(formatDateYmd(it.expiry_date) || 'N/A')}</span>
+                  <div style="color: #475569; font-family: monospace; font-size: 11px; margin-top: 2px;">
+                    Qty: ${itQty} ${escapeEmailHtml(it.unit_name || it.unit || 'pc')}${priceBadge}${supBadge}${itSku}${itBc} • Exp (YYYY-MM-DD): ${escapeEmailHtml(formatDateYmd(it.expiry_date) || 'N/A')}${itLot}
+                  </div>
+                  ${itDocs ? `<div style="color: #4f46e5; font-family: monospace; font-size: 11px; margin-top: 2px;">${itDocs}</div>` : ''}
+                  ${(it.reason || it.explanation) ? `<div style="color: #be123c; font-size: 11px; margin-top: 2px;">${escapeEmailHtml(it.reason || '')}${it.explanation ? ` — ${escapeEmailHtml(it.explanation)}` : ''}</div>` : ''}
                 </div>`;
               }).join('')}
             </div>` : ''}
@@ -79256,7 +79477,7 @@ export function buildRmaAuditMatrixDataset({
         report.supplier,
         matchedCatalog?.supplier_name,
         matchedCatalog?.supplierName
-      ].find((c) => isRealSupplierName(c)) || '';
+      ].find((c) => isRealSupplierName(c)) || 'Pending Assignment';
 
       if (normalizedSupFilter && normalizeSupKey(supplierName) !== normalizedSupFilter) {
         return;
@@ -79305,7 +79526,7 @@ export function buildRmaAuditMatrixDataset({
         auditKey,
         rmaNumber,
         reportedAt: formatDateTimeYmdHm(report.created_at || report.updated_at),
-        supplierName: supplierName ? String(supplierName).trim() : '',
+        supplierName: supplierName ? String(supplierName).trim() : 'Pending Assignment',
         sku: cleanSku,
         barcode: bc,
         description: desc,
@@ -79527,11 +79748,14 @@ import {
   summarizeBatchSuppliers,
   isRealSupplierName,
   isMixedSuppliersSummary,
+  isBatchManifest,
+  isManifestSubItem,
+  getReportManifestItems,
   resolveReorderStatus,
   computeItemPiecesAndValue
-} from './rmaHelpers';
-import { getCleanHumanWorkflowStatus } from './followUpWorkflow';
-import { downloadTableXlsx } from './exportXlsx';
+} from './rmaHelpers.js';
+import { getCleanHumanWorkflowStatus } from './followUpWorkflow.js';
+import { downloadTableXlsx } from './exportXlsx.js';
 
 function getWorkflowExportFields(r, savedProducts = []) {
   const statusInfo = getCleanHumanWorkflowStatus(r, savedProducts);
@@ -79639,14 +79863,70 @@ export function resolveExportSupplier(r, savedProducts = []) {
 
   const rawSup = String(r.supplier_name || r.supplier || '').trim();
   if (isMixedSuppliersSummary(rawSup)) return rawSup;
-  const isInvalid = !rawSup || rawSup.toLowerCase().includes('pending') || rawSup.toLowerCase().includes('unassigned') || rawSup.toLowerCase() === 'warehouse';
+  if (isRealSupplierName(rawSup)) return rawSup;
+  if (matched?.supplier_name && isRealSupplierName(matched.supplier_name)) return matched.supplier_name.trim();
+  if (matched?.supplierName && isRealSupplierName(matched.supplierName)) return matched.supplierName.trim();
+  if (r.items?.[0]?.supplier_name && isRealSupplierName(r.items[0].supplier_name)) return r.items[0].supplier_name.trim();
+  if (r.items?.[0]?.supplier && isRealSupplierName(r.items[0].supplier)) return r.items[0].supplier.trim();
+  return 'Pending Assignment';
+}
 
-  if (!isInvalid) return rawSup;
-  if (matched?.supplier_name && matched.supplier_name.trim()) return matched.supplier_name.trim();
-  if (matched?.supplierName && matched.supplierName.trim()) return matched.supplierName.trim();
-  if (r.items?.[0]?.supplier_name && r.items[0].supplier_name.trim()) return r.items[0].supplier_name.trim();
-  if (r.items?.[0]?.supplier && r.items[0].supplier.trim()) return r.items[0].supplier.trim();
-  return rawSup || 'Pending Assignment';
+export function expandReportsForLineExport(reports = []) {
+  if (!Array.isArray(reports) || reports.length === 0) return [];
+  const out = [];
+  const topReports = reports.filter((r) => r && !isManifestSubItem(r, reports));
+  topReports.forEach((r) => {
+    const isBatch = !r.is_unpacked_manifest_item && isBatchManifest(r, reports);
+    const lines = isBatch ? getReportManifestItems(r, reports) : [];
+    if (isBatch && lines.length > 0) {
+      const parentSiFb = !String(r.si_number || '').includes(',') ? (r.si_number || '') : '';
+      const parentDrFb = !String(r.dr_number || '').includes(',') ? (r.dr_number || '') : '';
+      const parentPoFb = !String(r.po_number || '').includes(',') ? (r.po_number || '') : '';
+      lines.forEach((line) => {
+        const lineSi = String(line.si_number || '').trim() || parentSiFb;
+        const lineDr = String(line.dr_number || '').trim() || parentDrFb;
+        const linePo = String(line.po_number || '').trim() || parentPoFb;
+        const lineSup = [
+          line.supplier_name,
+          line.supplierName,
+          line.supplier,
+          !isMixedSuppliersSummary(r.supplier_name) ? r.supplier_name : ''
+        ].find((s) => isRealSupplierName(s)) || 'Pending Assignment';
+        out.push({
+          ...r,
+          ...line,
+          is_parent: false,
+          is_unpacked_manifest_item: true,
+          items: [],
+          rma_number: r.rma_number,
+          barcode: line.barcode || r.barcode || '',
+          code: line.code || line.sku || '',
+          sku: line.sku || line.code || '',
+          name: line.name || line.productName || line.product_name || r.name || '',
+          quantity: Math.max(1, Number(line.quantity ?? line.qty) || 1),
+          unit_name: line.unit_name || line.unit || r.unit_name || 'pc',
+          price: Number(line.price || 0),
+          price_with_vat: Number(line.price_with_vat || line.priceWithVat || 0),
+          supplier_name: lineSup,
+          si_number: lineSi,
+          dr_number: lineDr,
+          po_number: linePo,
+          invoice_dr_number: lineDr || lineSi || linePo || '',
+          batch_lot_number: String(line.batch_lot_number || '').trim() || '',
+          expiry_date: line.expiry_date || null,
+          reason: line.reason || r.reason || '',
+          explanation: line.explanation || r.explanation || '',
+          ai_document_metadata: {
+            ...((r.ai_document_metadata && typeof r.ai_document_metadata === 'object') ? r.ai_document_metadata : {}),
+            ...((line.ai_document_metadata && typeof line.ai_document_metadata === 'object') ? line.ai_document_metadata : {})
+          }
+        });
+      });
+      return;
+    }
+    out.push(r);
+  });
+  return out;
 }
 
 function inferTestMode(records, explicitIsTestMode) {
@@ -79672,7 +79952,7 @@ export function exportRMAReportsToXlsx(reports, filename = null, savedProducts =
     { header: 'Store / Branch', width: 24, type: 'text' },
     { header: 'Sales Invoice (SI) #', width: 18, type: 'text' },
     { header: 'Delivery Receipt (DR) #', width: 18, type: 'text' },
-    { header: 'Purchase Order (PO) #', width: 18, type: 'text' },
+    { header: 'Original PO #', width: 18, type: 'text' },
     { header: 'Batch / Lot #', width: 16, type: 'text' },
     { header: 'Expiry Date (YYYY-MM-DD)', width: 22, type: 'text' },
     { header: 'Status', width: 28, type: 'text' },
@@ -79709,10 +79989,12 @@ export function exportRMAReportsToXlsx(reports, filename = null, savedProducts =
     { header: 'GPS Maps URL', width: 36, type: 'text' }
   ];
 
-  const rows = reports.map((r, index) => {
+  const exportLines = expandReportsForLineExport(reports);
+  const rows = exportLines.map((r, index) => {
     const qty = Number(r.quantity || 1);
     const unitPrice = Number(r.price_with_vat || r.price || 0);
-    const totalVal = Number((qty * unitPrice).toFixed(2));
+    const { lineTotal } = computeItemPiecesAndValue(r, savedProducts);
+    const totalVal = lineTotal > 0 ? Number(lineTotal.toFixed(2)) : Number((qty * unitPrice).toFixed(2));
     const dateStr = formatMilitaryDateTime(r.created_at);
     const photoLink = extractPhotoLink(r);
     const cleanExpiry = formatCleanDateOnly(r.expiry_date);
@@ -79797,7 +80079,7 @@ export function exportCustomerInboundRMAsToXlsx(reports, filename = null, savedP
     { header: 'Reporter Contact', width: 22, type: 'text' },
     { header: 'Sales Invoice (SI) #', width: 18, type: 'text' },
     { header: 'Delivery Receipt (DR) #', width: 18, type: 'text' },
-    { header: 'Purchase Order (PO) #', width: 18, type: 'text' },
+    { header: 'Original PO #', width: 18, type: 'text' },
     { header: 'Account Executive (AE)', width: 22, type: 'text' },
     { header: 'AE Email', width: 26, type: 'text' },
     { header: 'Barcode', width: 18, type: 'text' },
@@ -79829,10 +80111,12 @@ export function exportCustomerInboundRMAsToXlsx(reports, filename = null, savedP
     { header: 'GPS Maps URL', width: 36, type: 'text' }
   ];
 
-  const rows = reports.map((r, index) => {
+  const exportLines = expandReportsForLineExport(reports);
+  const rows = exportLines.map((r, index) => {
     const qty = Number(r.quantity || 1);
     const unitPrice = Number(r.price_with_vat || r.price || 0);
-    const totalVal = Number((qty * unitPrice).toFixed(2));
+    const { lineTotal } = computeItemPiecesAndValue(r, savedProducts);
+    const totalVal = lineTotal > 0 ? Number(lineTotal.toFixed(2)) : Number((qty * unitPrice).toFixed(2));
     const dateStr = formatMilitaryDateTime(r.created_at);
     const photoLink = extractPhotoLink(r);
     const wfExport = getWorkflowExportFields(r, savedProducts);
@@ -79924,7 +80208,7 @@ export function exportSupplierOutboundClaimsToXlsx(reports, filename = null, sav
     { header: 'Defect Reason / Diagnosis', width: 28, type: 'text' },
     { header: 'Sales Invoice (SI) #', width: 18, type: 'text' },
     { header: 'Delivery Receipt (DR) #', width: 18, type: 'text' },
-    { header: 'Purchase Order (PO) #', width: 18, type: 'text' },
+    { header: 'Original PO #', width: 18, type: 'text' },
     { header: 'Google Drive Photo Link', width: 36, type: 'text' },
     { header: 'Google Drive Folder', width: 36, type: 'text' },
     { header: 'Warehouse Notes', width: 32, type: 'text' },
@@ -79940,10 +80224,12 @@ export function exportSupplierOutboundClaimsToXlsx(reports, filename = null, sav
     { header: 'Case Closed Date (YYYY-MM-DD)', width: 24, type: 'text' }
   ];
 
-  const rows = reports.map((r, index) => {
+  const exportLines = expandReportsForLineExport(reports);
+  const rows = exportLines.map((r, index) => {
     const qty = Number(r.quantity || 1);
     const unitPrice = Number(r.price || r.price_with_vat || 0);
-    const totalVal = Number((qty * unitPrice).toFixed(2));
+    const { lineTotal } = computeItemPiecesAndValue(r, savedProducts);
+    const totalVal = lineTotal > 0 ? Number(lineTotal.toFixed(2)) : Number((qty * unitPrice).toFixed(2));
     const dateStr = formatMilitaryDateTime(r.created_at);
     const photoLink = extractPhotoLink(r);
     const cleanExpiry = formatCleanDateOnly(r.expiry_date);
@@ -80107,6 +80393,7 @@ import {
   getReportManifestItems,
   isBatchManifest,
   isManifestSubItem,
+  isRealSupplierName,
   isTestRecord,
   isTrashedRecord,
   parseCreditMemoMeta,
@@ -80117,10 +80404,7 @@ import { buildStoredZip, colToLetter, escapeXml } from './exportXlsx.js';
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const DEFAULT_MATRIX_START_DATE = '2026-10-01';
 
-const isPlaceholderSupplier = (val) => {
-  const s = String(val || '').trim().toLowerCase();
-  return !s || s === 'pending assignment' || s === 'pending' || s === 'unassigned' || s === 'warehouse' || s === 'n/a';
-};
+const isPlaceholderSupplier = (val) => !isRealSupplierName(val);
 
 function resolveLineFollowUpTracking(report, line, supplierName) {
   const meta = (report?.ai_document_metadata && typeof report.ai_document_metadata === 'object')
@@ -80425,7 +80709,7 @@ export function buildRmaMatrixDataset({
         report.supplier,
         matchedCatalog?.supplier_name,
         matchedCatalog?.supplierName
-      ].find((cand) => !isPlaceholderSupplier(cand)) || '';
+      ].find((cand) => !isPlaceholderSupplier(cand)) || 'Pending Assignment';
 
       const desc =
         line.name ||
@@ -80490,11 +80774,14 @@ export function buildRmaMatrixDataset({
       const truckPlate = String(pickup.truck_plate || '').trim();
       const driverAndPlate = [driverName, driverIdStr ? `[${driverIdStr}]` : '', truckPlate ? `(${truckPlate})` : ''].filter(Boolean).join(' ');
       const claimOrMemoNo = outcome.claimNumber || pickup.claim_number || linkedMemo || '';
+      const lineSiNumber = String(line.si_number || '').trim() || (!String(report.si_number || '').includes(',') ? String(report.si_number || '').trim() : '');
+      const lineDrNumber = String(line.dr_number || '').trim() || (!String(report.dr_number || '').includes(',') ? String(report.dr_number || '').trim() : '');
+      const lineOriginalPoNumber = String(line.po_number || '').trim() || (!String(report.po_number || '').includes(',') ? String(report.po_number || '').trim() : '');
 
       rows.push({
         serialNo: 0,
         category: '', // Always blank as required
-        supplierName: supplierName ? String(supplierName).trim() : '',
+        supplierName: supplierName ? String(supplierName).trim() : 'Pending Assignment',
         sku: cleanSku,
         description: desc,
         dailyPcs: { [reportDate]: totalPieces },
@@ -80507,6 +80794,9 @@ export function buildRmaMatrixDataset({
         barcode: bc,
         dateReported,
         expiryDate,
+        siNumber: lineSiNumber,
+        drNumber: lineDrNumber,
+        originalPoNumber: lineOriginalPoNumber,
         storeBranch: report.rma_type === 'supplier_outbound' ? '' : (report.store_branch || ''),
         reason: line.reason || report.reason || '',
         workflowOutcome: outcome.hasDecision ? outcome.label : 'Pending Decision',
@@ -80557,6 +80847,9 @@ export function buildRmaMatrixDataset({
         barcode: bc,
         dateReported: '',
         expiryDate: '',
+        siNumber: '',
+        drNumber: '',
+        originalPoNumber: '',
         storeBranch: '',
         reason: '',
         workflowOutcome: '',
@@ -80788,6 +81081,9 @@ export function buildRmaMatrixXlsxBytes({
     { kind: 'detail', field: 'barcode', header: 'Barcode', width: 18, align: 'left' },
     { kind: 'detail', field: 'dateReported', header: 'Date Reported (YYYY-MM-DD HH:mm)', width: 24, align: 'left' },
     { kind: 'detail', field: 'expiryDate', header: 'Expiry Date (YYYY-MM-DD)', width: 21, align: 'center' },
+    { kind: 'detail', field: 'siNumber', header: 'SI #', width: 16, align: 'left' },
+    { kind: 'detail', field: 'drNumber', header: 'DR #', width: 16, align: 'left' },
+    { kind: 'detail', field: 'originalPoNumber', header: 'Original PO #', width: 18, align: 'left' },
     { kind: 'detail', field: 'storeBranch', header: 'Store / Branch', width: 24, align: 'left' },
     { kind: 'detail', field: 'reason', header: 'Defect / Return Reason', width: 28, align: 'left' },
     { kind: 'detail', field: 'workflowOutcome', header: 'Workflow Outcome', width: 32, align: 'left' },
@@ -81172,7 +81468,7 @@ export function buildRmaDailySummaryDataset({
         report.supplier,
         matchedCatalog?.supplier_name,
         matchedCatalog?.supplierName
-      ].find((c) => isRealSupplierName(c)) || '';
+      ].find((c) => isRealSupplierName(c)) || 'Pending Assignment';
 
       if (normalizedSupFilter && normalizeSupKey(supplierName) !== normalizedSupFilter) {
         return;
@@ -81201,15 +81497,22 @@ export function buildRmaDailySummaryDataset({
       const cleanSku = getCleanSku(line.code || line.sku || report.code || report.sku || matchedCatalog?.code || matchedCatalog?.sku, bc);
       const desc = line.name || line.product_name || line.productName || report.name || matchedCatalog?.name || (bc ? `Barcode ${bc}` : 'Returned Item');
 
+      const lineSiNumber = String(line.si_number || '').trim() || (!String(report.si_number || '').includes(',') ? String(report.si_number || '').trim() : '');
+      const lineDrNumber = String(line.dr_number || '').trim() || (!String(report.dr_number || '').includes(',') ? String(report.dr_number || '').trim() : '');
+      const lineOriginalPo = String(line.po_number || '').trim() || (!String(report.po_number || '').includes(',') ? String(report.po_number || '').trim() : '');
+
       rows.push({
         serialNo: 0,
         rmaNumber,
         reportedAt: formatDateTimeYmdHm(report.created_at || report.updated_at),
         hubLabel,
-        supplierName: supplierName ? String(supplierName).trim() : '',
+        supplierName: supplierName ? String(supplierName).trim() : 'Pending Assignment',
         sku: cleanSku,
         barcode: bc,
         description: desc,
+        siNumber: lineSiNumber,
+        drNumber: lineDrNumber,
+        originalPoNumber: lineOriginalPo,
         qtyReturnedPcs: totalPieces,
         pickedUpPcs,
         notReturnedPcs,
@@ -81254,6 +81557,9 @@ export function buildRmaDailySummaryXlsxBytes(options = {}) {
     { key: 'sku', header: 'SKU', width: 16, type: 'text' },
     { key: 'barcode', header: 'Barcode', width: 18, type: 'text' },
     { key: 'description', header: 'Product Description', width: 38, type: 'text' },
+    { key: 'siNumber', header: 'SI #', width: 16, type: 'text' },
+    { key: 'drNumber', header: 'DR #', width: 16, type: 'text' },
+    { key: 'originalPoNumber', header: 'Original PO #', width: 18, type: 'text' },
     { key: 'qtyReturnedPcs', header: 'Qty Returned (Pcs)', width: 18, type: 'number', sumFooter: true },
     { key: 'pickedUpPcs', header: 'Picked Up (Pcs)', width: 16, type: 'number', sumFooter: true },
     { key: 'notReturnedPcs', header: 'Pcs Not Returned', width: 18, type: 'number', sumFooter: true },
@@ -82168,6 +82474,12 @@ function buildScopedReportFromGroup(report, group) {
 
   const scopedTotalQty = sumManifestQuantity(group.items, 1);
 
+  const scopedSi = group.items.map((it) => String(it?.si_number || '').trim()).filter(Boolean);
+  const scopedDr = group.items.map((it) => String(it?.dr_number || '').trim()).filter(Boolean);
+  const scopedPo = group.items.map((it) => String(it?.po_number || '').trim()).filter(Boolean);
+  const scopedLot = group.items.map((it) => String(it?.batch_lot_number || '').trim()).filter(Boolean);
+  const uniqueJoin = (arr) => Array.from(new Set(arr)).join(', ');
+
   return {
     ...report,
     is_parent: group.items.length > 1,
@@ -82175,6 +82487,10 @@ function buildScopedReportFromGroup(report, group) {
     supplier_name: group.supplierName,
     supplier_email_to: group.supplierEmailTo,
     supplier_email_cc: group.supplierEmailCc,
+    si_number: scopedSi.length > 0 ? uniqueJoin(scopedSi) : (!String(report.si_number || '').includes(',') ? (report.si_number || null) : null),
+    dr_number: scopedDr.length > 0 ? uniqueJoin(scopedDr) : (!String(report.dr_number || '').includes(',') ? (report.dr_number || null) : null),
+    po_number: scopedPo.length > 0 ? uniqueJoin(scopedPo) : (!String(report.po_number || '').includes(',') ? (report.po_number || null) : null),
+    batch_lot_number: singleItem ? (singleItem.batch_lot_number || null) : (scopedLot.length > 0 ? uniqueJoin(scopedLot) : null),
     quantity: scopedTotalQty,
     total_quantity: scopedTotalQty,
     total_items: group.items.length,
@@ -83086,7 +83402,18 @@ function renderItemsAndPhotosHtml(report, allReports, catalogProducts) {
         </tr>
       </thead>
       <tbody>
-        ${rows.map((it) => `
+        ${rows.map((it) => {
+          const itemExp = formatDateYmd(it.expiry_date || it.expiryDate) || '';
+          const itemLot = it.batch_lot_number ? `Lot: ${it.batch_lot_number}` : '';
+          const itemDocs = [
+            it.si_number ? `SI: ${it.si_number}` : '',
+            it.dr_number ? `DR: ${it.dr_number}` : '',
+            it.po_number ? `PO: ${it.po_number}` : ''
+          ].filter(Boolean).join(' • ');
+          const itemPriceStr = Number(it.lineTotal || 0) > 0
+            ? `₱${Number(it.lineTotal).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+            : '';
+          return `
           <tr>
             <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; font-family: monospace; font-size: 11px; font-weight: 700; color: #334155; white-space: nowrap;">
               ${escapeHtml(it.rmaNumber || it.rma_number || rmaRefFallback)}
@@ -83094,18 +83421,20 @@ function renderItemsAndPhotosHtml(report, allReports, catalogProducts) {
             <td style="padding: 8px; border-bottom: 1px solid #e2e8f0;">
               <div style="font-weight: 700; color: #0f172a;">${escapeHtml(it.name)}</div>
               <div style="font-size: 11px; color: #64748b; font-family: monospace;">
-                ${it.cleanSku ? `SKU: ${escapeHtml(it.cleanSku)}` : ''}${it.cleanSku && it.barcode ? ' • ' : ''}${it.barcode ? `BC: ${escapeHtml(it.barcode)}` : ''}${it.supplierName && !isPlaceholderSupplier(it.supplierName) ? ` • Supplier: ${escapeHtml(it.supplierName)}` : ''}
+                ${it.cleanSku ? `SKU: ${escapeHtml(it.cleanSku)}` : ''}${it.cleanSku && it.barcode ? ' • ' : ''}${it.barcode ? `BC: ${escapeHtml(it.barcode)}` : ''}${it.supplierName && !isPlaceholderSupplier(it.supplierName) ? ` • Supplier: ${escapeHtml(it.supplierName)}` : ''}${itemExp ? ` • Exp: ${escapeHtml(itemExp)}` : ''}${itemLot ? ` • ${escapeHtml(itemLot)}` : ''}
               </div>
+              ${itemDocs ? `<div style="font-size: 11px; color: #4f46e5; font-family: monospace; margin-top: 2px;">${escapeHtml(itemDocs)}</div>` : ''}
             </td>
             <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: right; font-weight: 800; font-family: monospace; white-space: nowrap;">
-              ${Number(it.totalPieces || 1).toLocaleString()} ${escapeHtml(it.unitName || 'pc')}
+              <div>${Number(it.totalPieces || 1).toLocaleString()} ${escapeHtml(it.unitName || 'pc')}</div>
+              ${itemPriceStr ? `<div style="font-size: 11px; color: #047857;">${escapeHtml(itemPriceStr)}</div>` : ''}
             </td>
             <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; color: #334155;">
               <div style="font-weight: 700; color: #be123c;">${escapeHtml(it.reason || report?.reason || 'Damaged')}</div>
               ${it.explanation ? `<div style="font-size: 11px; color: #475569; margin-top: 2px;">${escapeHtml(it.explanation)}</div>` : ''}
             </td>
-          </tr>
-        `).join('')}
+          </tr>`;
+        }).join('')}
       </tbody>
     </table>
   `;
@@ -85666,6 +85995,12 @@ export function buildRmaAlertFilename(subjectOrRma, date = new Date()) {
 }
 
 function makeCellXml(ref, value, styleIdx = 2, type = 'text') {
+  if (type === 'formula' && value && typeof value === 'object') {
+    const formula = String(value.formula || '').trim();
+    const cached = value.value;
+    const vTag = typeof cached === 'number' && Number.isFinite(cached) ? `<v>${cached}</v>` : '';
+    return `<c r="${ref}" s="${styleIdx}"><f>${escapeXml(formula)}</f>${vTag}</c>`;
+  }
   if (value === null || value === undefined || value === '') {
     return `<c r="${ref}" s="${styleIdx}"/>`;
   }
@@ -85675,6 +86010,23 @@ function makeCellXml(ref, value, styleIdx = 2, type = 'text') {
   const str = String(value);
   const preserve = /^\s|\s$|\n/.test(str) ? ' xml:space="preserve"' : '';
   return `<c r="${ref}" t="inlineStr" s="${styleIdx}"><is><t${preserve}>${escapeXml(str)}</t></is></c>`;
+}
+
+function estimateRowHeight(cellsWithWidths = [], minHeight = 22) {
+  let maxLines = 1;
+  for (const [val, width] of cellsWithWidths) {
+    if (val === null || val === undefined || val === '') continue;
+    const text = typeof val === 'object' ? String(val.display ?? val.value ?? '') : String(val);
+    if (!text) continue;
+    const effWidth = Math.max(8, (Number(width) || 20) - 3);
+    const segments = text.split(/\r?\n/);
+    let lines = 0;
+    for (const seg of segments) {
+      lines += Math.max(1, Math.ceil(seg.length / effWidth));
+    }
+    if (lines > maxLines) maxLines = lines;
+  }
+  return Math.max(minHeight, Math.min(180, maxLines * 15 + 7));
 }
 
 function buildMirrorStylesXml() {
@@ -85777,56 +86129,23 @@ export function buildRmaAlertXlsxBytes(
   const toSummary = Array.isArray(resolvedRecipients?.toList) ? resolvedRecipients.toList.join(', ') : '';
   const ccSummary = Array.isArray(resolvedRecipients?.ccList) ? resolvedRecipients.ccList.join(', ') : '';
 
-  const isUnscopedMultiItemBatch = isMultiItemBatch;
+  const isBatchSummaryMode = isMultiItemBatch;
+  const colWidths = [11, 30, 44, 38, 36, 20, 22, 12, 16, 18, 18, 20, 22, 26, 34, 20, 18, 18, 18, 16];
 
-  const fieldRows = [
+  const batchTotalVatCached = Number(items.reduce((sum, it) => {
+    const qty = Math.max(1, Number(it.quantity ?? it.qty) || 1);
+    const vatPrice = Number(it.price_with_vat ?? it.priceWithVat ?? 0);
+    return sum + ((Number.isFinite(vatPrice) ? vatPrice : 0) * qty);
+  }, 0).toFixed(2));
+
+  const prefixRows = [
     ['RMA Number', rmaNumber, 'Identifier — do not rename', 'text', true],
     ['Test Mode', isTest ? 'YES (Sandbox)' : 'NO (Live)', 'Test vs Live isolation guard', 'text', true],
     ['Logistics Stream', isSupplierStream ? 'supplier_outbound' : 'customer_inbound', 'customer_inbound or supplier_outbound', 'text', true],
-    ...(isSupplierStream ? [] : [['Store / Branch', activeReport.store_branch || '', 'Editable text']]),
-    ...(isUnscopedMultiItemBatch
-      ? [
-          ['Batch Line Items', `${items.length} items (edit each item row in MANIFEST LINE ITEMS below)`, 'Read-only summary — edit per row below', 'text', true],
-          ['Batch Total Qty', effectiveQuantity, 'Auto-calculated sum of MANIFEST LINE ITEMS Qty on reply', 'number', true],
-          ['Batch Suppliers', effectiveTopSupplier, 'Auto-summarized from item suppliers below', 'text', true]
-        ]
-      : [
-          ['Supplier / Vendor Name', effectiveTopSupplier, 'Editable supplier / updates Supplier Directory'],
-          ['Supplier Email (To)', topSupplierEmailTo, 'Comma-separated emails for auto follow-ups'],
-          ['Supplier Email (CC)', topSupplierEmailCc, 'Comma-separated CC emails'],
-          ['Barcode', activeReport.barcode || '', 'Plain text barcode'],
-          ['Assigned SKU', activeReport.code || activeReport.sku || '', 'Editable SKU / Item Code'],
-          ['Product Description', activeReport.name || activeReport.productName || activeReport.product_name || '', 'Editable product name'],
-          ['Quantity', effectiveQuantity, isMultiItemBatch ? 'Auto-calculated sum of MANIFEST LINE ITEMS Qty on reply' : 'Numeric quantity', 'number'],
-          ['Packaging Unit', activeReport.unit_name || activeReport.unitName || 'pc', 'pc / pack / box / case'],
-          ['Unit Price (PHP)', effectiveUnitPrice, 'Net unit price', 'currency'],
-          ['Price w/ VAT (PHP)', effectivePriceVat, 'VAT-inclusive unit price', 'currency'],
-          ['Defect / Return Reason', activeReport.reason || '', 'Editable defect reason'],
-          ['Explanation / Notes', activeReport.explanation || activeReport.notes || '', 'Editable detailed explanation / notes'],
-          ['Batch / Lot #', activeReport.batch_lot_number || '', 'Editable batch / lot number'],
-          ['Expiry Date (YYYY-MM-DD)', formatDateYmd(activeReport.expiry_date) || '', 'Format: YYYY-MM-DD']
-        ]),
-    [
-      'Sales Invoice (SI) #',
-      isMultiItemBatch
-        ? (summarizeBatchDocNumbers(items, 'si_number', activeReport.si_number) || '')
-        : (activeReport.si_number || ''),
-      isMultiItemBatch ? 'Edit per-item SI # in MANIFEST LINE ITEMS below' : 'Editable SI number'
-    ],
-    [
-      'Delivery Receipt (DR) #',
-      isMultiItemBatch
-        ? (summarizeBatchDocNumbers(items, 'dr_number', activeReport.dr_number || activeReport.invoice_dr_number) || '')
-        : (activeReport.dr_number || activeReport.invoice_dr_number || ''),
-      isMultiItemBatch ? 'Edit per-item DR # in MANIFEST LINE ITEMS below' : 'Editable DR number'
-    ],
-    [
-      'Purchase Order (PO) #',
-      isMultiItemBatch
-        ? (summarizeBatchDocNumbers(items, 'po_number', activeReport.po_number) || '')
-        : (activeReport.po_number || ''),
-      isMultiItemBatch ? 'Edit per-item PO # in MANIFEST LINE ITEMS below' : 'Editable PO number'
-    ],
+    ...(isSupplierStream ? [] : [['Store / Branch', activeReport.store_branch || '', 'Editable text']])
+  ];
+
+  const suffixRows = [
     ['Warehouse Location', activeReport.warehouse_location || '', 'Editable rack / bin location'],
     ['Account Executive (AE)', activeReport.ae_name || '', 'Optional AE Name'],
     ['AE Email', activeReport.ae_email || '', 'Optional AE Email'],
@@ -85845,28 +86164,94 @@ export function buildRmaAlertXlsxBytes(
       : [])
   ];
 
+  const middleFieldCount = isBatchSummaryMode ? 4 : 17;
+  const totalFieldRowsCount = prefixRows.length + middleFieldCount + suffixRows.length;
+  // Rows 1..3 = Title + Instructions + Header; then totalFieldRowsCount rows; +1 blank spacer; +1 MANIFEST banner; +1 mHeaders => +7
+  const manifestStartRow = totalFieldRowsCount + 7;
+  const manifestEndRow = manifestStartRow + Math.max(0, items.length - 1);
+
+  const middleRows = isBatchSummaryMode
+    ? [
+        ['Batch Line Items', `${items.length} item${items.length === 1 ? '' : 's'} (edit each item row in MANIFEST LINE ITEMS below)`, 'Read-only summary — edit per row below', 'text', true],
+        [
+          'Batch Total Qty',
+          items.length > 0
+            ? { formula: `SUM(H${manifestStartRow}:H${manifestEndRow})`, value: effectiveQuantity }
+            : effectiveQuantity,
+          'Live Excel =SUM of MANIFEST LINE ITEMS Qty',
+          items.length > 0 ? 'formula' : 'number',
+          true
+        ],
+        [
+          'Batch Total Value (PHP)',
+          items.length > 0
+            ? { formula: `SUM(L${manifestStartRow}:L${manifestEndRow})`, value: batchTotalVatCached }
+            : batchTotalVatCached,
+          'Live Excel =SUM of MANIFEST Line Totals w/ VAT',
+          items.length > 0 ? 'formula_currency' : 'currency',
+          true
+        ],
+        ['Batch Suppliers', effectiveTopSupplier, 'Auto-summarized from item suppliers below', 'text', true]
+      ]
+    : [
+        ['Supplier / Vendor Name', effectiveTopSupplier, 'Editable supplier / updates Supplier Directory'],
+        ['Supplier Email (To)', topSupplierEmailTo, 'Comma-separated emails for auto follow-ups'],
+        ['Supplier Email (CC)', topSupplierEmailCc, 'Comma-separated CC emails'],
+        ['Barcode', activeReport.barcode || '', 'Plain text barcode'],
+        ['Assigned SKU', activeReport.code || activeReport.sku || '', 'Editable SKU / Item Code'],
+        ['Product Description', activeReport.name || activeReport.productName || activeReport.product_name || '', 'Editable product name'],
+        ['Quantity', effectiveQuantity, 'Numeric quantity', 'number'],
+        ['Packaging Unit', activeReport.unit_name || activeReport.unitName || 'pc', 'pc / pack / box / case'],
+        ['Unit Price (PHP)', effectiveUnitPrice, 'Net unit price', 'currency'],
+        ['Price w/ VAT (PHP)', effectivePriceVat, 'VAT-inclusive unit price', 'currency'],
+        ['Defect / Return Reason', activeReport.reason || '', 'Editable defect reason'],
+        ['Explanation / Notes', activeReport.explanation || activeReport.notes || '', 'Editable detailed explanation / notes'],
+        ['Batch / Lot #', activeReport.batch_lot_number || '', 'Editable batch / lot number'],
+        ['Expiry Date (YYYY-MM-DD)', formatDateYmd(activeReport.expiry_date) || '', 'Format: YYYY-MM-DD'],
+        ['Sales Invoice (SI) #', activeReport.si_number || '', 'Editable SI number'],
+        ['Delivery Receipt (DR) #', activeReport.dr_number || activeReport.invoice_dr_number || '', 'Editable DR number'],
+        ['Purchase Order (PO) #', activeReport.po_number || '', 'Editable Original PO number']
+      ];
+
+  const fieldRows = [...prefixRows, ...middleRows, ...suffixRows];
+
   const rowsXml = [];
   let rIdx = 1;
 
   // Title Row
-  rowsXml.push(`<row r="${rIdx}" ht="26" customHeight="1">${makeCellXml(`A${rIdx}`, `${isTest ? '[TEST] ' : ''}WHOLESALE RMA ALERT WORKSHEET — ${rmaNumber}`, 1)}${makeCellXml(`B${rIdx}`, '', 1)}${makeCellXml(`C${rIdx}`, '', 1)}${makeCellXml(`D${rIdx}`, '', 1)}</row>`);
+  rowsXml.push(`<row r="${rIdx}" ht="28" customHeight="1">${makeCellXml(`A${rIdx}`, `${isTest ? '[TEST] ' : ''}WHOLESALE RMA ALERT WORKSHEET — ${rmaNumber}`, 1)}${makeCellXml(`B${rIdx}`, '', 1)}${makeCellXml(`C${rIdx}`, '', 1)}${makeCellXml(`D${rIdx}`, '', 1)}</row>`);
   rIdx += 1;
 
   // Instructions Row
-  rowsXml.push(`<row r="${rIdx}" ht="24" customHeight="1">${makeCellXml(`A${rIdx}`, '', 4)}${makeCellXml(`B${rIdx}`, '2-WAY EMAIL REPLY EDITABLE WORKSHEET', 4)}${makeCellXml(`C${rIdx}`, 'Edit any Value cells in Column C (or Manifest rows below), save .xlsx, and Reply / Reply-All to this alert email.', 2)}${makeCellXml(`D${rIdx}`, formatSaveFileTimestamp(new Date()), 4)}</row>`);
+  const instrText = showManifestTable
+    ? 'Edit yellow cells in Column C or item rows below (SI / DR / PO / Lot are per-item below), save .xlsx, and Reply / Reply-All.'
+    : 'Edit any yellow Value cells in Column C, save .xlsx, and Reply / Reply-All to this alert email.';
+  const instrHt = estimateRowHeight([
+    ['2-WAY EMAIL REPLY EDITABLE WORKSHEET', colWidths[1]],
+    [instrText, colWidths[2]],
+    [formatSaveFileTimestamp(new Date()), colWidths[3]]
+  ], 26);
+  rowsXml.push(`<row r="${rIdx}" ht="${instrHt}" customHeight="1">${makeCellXml(`A${rIdx}`, '', 4)}${makeCellXml(`B${rIdx}`, '2-WAY EMAIL REPLY EDITABLE WORKSHEET', 4)}${makeCellXml(`C${rIdx}`, instrText, 2)}${makeCellXml(`D${rIdx}`, formatSaveFileTimestamp(new Date()), 4)}</row>`);
   rIdx += 1;
 
   // Table Headers
-  rowsXml.push(`<row r="${rIdx}" ht="22" customHeight="1">${makeCellXml(`A${rIdx}`, 'Serial No.', 3)}${makeCellXml(`B${rIdx}`, 'Field', 3)}${makeCellXml(`C${rIdx}`, 'Value', 3)}${makeCellXml(`D${rIdx}`, 'Format / Notes', 3)}</row>`);
+  rowsXml.push(`<row r="${rIdx}" ht="24" customHeight="1">${makeCellXml(`A${rIdx}`, 'Serial No.', 3)}${makeCellXml(`B${rIdx}`, 'Field', 3)}${makeCellXml(`C${rIdx}`, 'Value', 3)}${makeCellXml(`D${rIdx}`, 'Format / Notes', 3)}</row>`);
   rIdx += 1;
 
   fieldRows.forEach(([label, val, note, kind, isReadOnly], idx) => {
     const valStyle = isReadOnly
-      ? (kind === 'currency' ? 6 : 2)
+      ? ((kind === 'currency' || kind === 'formula_currency') ? 6 : 2)
       : (kind === 'currency' ? 7 : 5);
-    const valType = (kind === 'number' || kind === 'currency') ? 'number' : 'text';
+    const valType = (kind === 'formula' || kind === 'formula_currency')
+      ? 'formula'
+      : ((kind === 'number' || kind === 'currency') ? 'number' : 'text');
+    const rowHt = estimateRowHeight([
+      [label, colWidths[1]],
+      [val, colWidths[2]],
+      [note, colWidths[3]]
+    ], 22);
     rowsXml.push(
-      `<row r="${rIdx}" ht="20" customHeight="1">` +
+      `<row r="${rIdx}" ht="${rowHt}" customHeight="1">` +
       makeCellXml(`A${rIdx}`, idx + 1, 2, 'number') +
       makeCellXml(`B${rIdx}`, label, 4, 'text') +
       makeCellXml(`C${rIdx}`, val, valStyle, valType) +
@@ -85879,7 +86264,7 @@ export function buildRmaAlertXlsxBytes(
   // Manifest table when multi-item batch return (2+ lines) or scoped batch slice
   if (showManifestTable) {
     rIdx += 1;
-    rowsXml.push(`<row r="${rIdx}" ht="22" customHeight="1">${makeCellXml(`A${rIdx}`, `MANIFEST LINE ITEMS (${items.length})`, 1)}${makeCellXml(`B${rIdx}`, '', 1)}${makeCellXml(`C${rIdx}`, '', 1)}${makeCellXml(`D${rIdx}`, '', 1)}</row>`);
+    rowsXml.push(`<row r="${rIdx}" ht="24" customHeight="1">${makeCellXml(`A${rIdx}`, `MANIFEST LINE ITEMS (${items.length})`, 1)}${makeCellXml(`B${rIdx}`, '', 1)}${makeCellXml(`C${rIdx}`, '', 1)}${makeCellXml(`D${rIdx}`, '', 1)}</row>`);
     rIdx += 1;
     const mHeaders = [
       'Serial No.',
@@ -85893,6 +86278,7 @@ export function buildRmaAlertXlsxBytes(
       'Packaging Unit',
       'Unit Price (PHP)',
       'Price w/ VAT (PHP)',
+      'Line Total w/ VAT (PHP)',
       'Expiry Date (YYYY-MM-DD)',
       'Defect Reason',
       'Explanation / Notes',
@@ -85903,7 +86289,7 @@ export function buildRmaAlertXlsxBytes(
       'Parent Line Ref #'
     ];
     rowsXml.push(
-      `<row r="${rIdx}" ht="22" customHeight="1">` +
+      `<row r="${rIdx}" ht="26" customHeight="1">` +
       mHeaders.map((h, i) => makeCellXml(`${colToLetter(i)}${rIdx}`, h, 3, 'text')).join('') +
       `</row>`
     );
@@ -85911,6 +86297,9 @@ export function buildRmaAlertXlsxBytes(
     const singleParentSiFb = !String(activeReport.si_number || '').includes(',') ? String(activeReport.si_number || '').trim() : '';
     const singleParentDrFb = !String(activeReport.dr_number || '').includes(',') ? String(activeReport.dr_number || '').trim() : '';
     const singleParentPoFb = !String(activeReport.po_number || '').includes(',') ? String(activeReport.po_number || '').trim() : '';
+    const singleParentLotFb = items.length === 1 && !String(activeReport.batch_lot_number || '').includes(',')
+      ? String(activeReport.batch_lot_number || '').trim()
+      : '';
     items.forEach((it, idx) => {
       const itemSup = isRealSupplierName(it._effectiveSupplierName)
         ? String(it._effectiveSupplierName).trim()
@@ -85930,11 +86319,16 @@ export function buildRmaAlertXlsxBytes(
         ''
       ).trim();
       const parentLineRef = Number(it._parentLineRef || (idx + 1));
+      const itemQty = Math.max(1, Number(it.quantity ?? it.qty) || 1);
       const itemNetPrice = Number(it.price ?? 0);
       const itemVatPrice = Number(it.price_with_vat ?? it.priceWithVat ?? 0);
+      const safeNetPrice = Number.isFinite(itemNetPrice) ? itemNetPrice : 0;
+      const safeVatPrice = Number.isFinite(itemVatPrice) ? itemVatPrice : 0;
+      const lineTotalVat = Number((itemQty * safeVatPrice).toFixed(2));
       const itemSi = String(it.si_number ?? '').trim() || singleParentSiFb;
       const itemDr = String(it.dr_number ?? '').trim() || singleParentDrFb;
       const itemPo = String(it.po_number ?? '').trim() || singleParentPoFb;
+      const itemLot = String(it.batch_lot_number ?? '').trim() || singleParentLotFb;
       const vals = [
         [idx + 1, 'number', 2],
         [itemSup, 'text', 5],
@@ -85943,21 +86337,23 @@ export function buildRmaAlertXlsxBytes(
         [it.name || it.productName || it.product_name || '', 'text', 5],
         [it.code || it.sku || '', 'text', 5],
         [it.barcode || '', 'text', 5],
-        [Math.max(1, Number(it.quantity ?? it.qty) || 1), 'number', 5],
+        [itemQty, 'number', 5],
         [it.unit_name || it.unit || 'pc', 'text', 5],
-        [Number.isFinite(itemNetPrice) ? itemNetPrice : 0, 'number', 7],
-        [Number.isFinite(itemVatPrice) ? itemVatPrice : 0, 'number', 7],
+        [safeNetPrice, 'number', 7],
+        [safeVatPrice, 'number', 7],
+        [{ formula: `H${rIdx}*K${rIdx}`, value: lineTotalVat }, 'formula', 6],
         [formatDateYmd(it.expiry_date) || '', 'text', 5],
         [it.reason || activeReport.reason || '', 'text', 5],
         [it.explanation || '', 'text', 5],
-        [it.batch_lot_number || '', 'text', 5],
+        [itemLot, 'text', 5],
         [itemSi, 'text', 5],
         [itemDr, 'text', 5],
         [itemPo, 'text', 5],
         [parentLineRef, 'number', 2]
       ];
+      const mRowHt = estimateRowHeight(vals.map(([v], i) => [v, colWidths[i]]), 22);
       rowsXml.push(
-        `<row r="${rIdx}" ht="20" customHeight="1">` +
+        `<row r="${rIdx}" ht="${mRowHt}" customHeight="1">` +
         vals.map(([v, t, s], i) => makeCellXml(`${colToLetter(i)}${rIdx}`, v, s, t)).join('') +
         `</row>`
       );
@@ -85965,10 +86361,10 @@ export function buildRmaAlertXlsxBytes(
     });
   }
 
-  const maxCols = showManifestTable ? 19 : 4;
+  const maxCols = showManifestTable ? 20 : 4;
   const maxRow = rIdx - 1;
-  const colWidths = [11, 30, 32, 30, 36, 20, 22, 12, 16, 18, 18, 22, 26, 34, 20, 18, 18, 18, 16].slice(0, maxCols);
-  const colsXml = `<cols>${colWidths.map((w, idx) => `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
+  const activeColWidths = colWidths.slice(0, maxCols);
+  const colsXml = `<cols>${activeColWidths.map((w, idx) => `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
 
   const sheetXml = [
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
@@ -86350,6 +86746,7 @@ export function isRealSupplierName(val) {
     lower === 'pending assignment' ||
     lower === 'pending' ||
     lower === 'unassigned' ||
+    lower === 'unknown' ||
     lower === 'warehouse' ||
     lower === 'n/a' ||
     lower === 'direct return' ||
@@ -87365,7 +87762,7 @@ export function resolveReorderStatus(item) {
     reorderMeta.po_number ||
     item?.reorder_po_number ||
     item?.reordered_po_number ||
-    (isReordered ? (item?.po_number || '') : '')
+    ''
   ).trim();
   const notes = String(reorderMeta.notes || item?.reorder_notes || '').trim();
   const formattedTime = reorderedAt ? formatDateTimeMinute(reorderedAt) : '';
@@ -88157,6 +88554,17 @@ export function getConsolidatedPickupItems({
       const identityCode = (sku || barcode || name).trim().toUpperCase();
       const groupKey = `${identityCode}|${unitPricePerPiece.toFixed(2)}|${expiry}`;
 
+      const supplierName = [
+        it.supplier_name,
+        it.supplierName,
+        it.supplier,
+        !isMixedSuppliersSummary(rep.supplier_name) ? rep.supplier_name : ''
+      ].find((s) => isRealSupplierName(s)) || '';
+      const childSi = String(it.si_number || '').trim() || (!String(rep.si_number || '').includes(',') ? String(rep.si_number || '').trim() : '');
+      const childDr = String(it.dr_number || '').trim() || (!String(rep.dr_number || '').includes(',') ? String(rep.dr_number || '').trim() : '');
+      const childPo = String(it.po_number || '').trim() || (!String(rep.po_number || '').includes(',') ? String(rep.po_number || '').trim() : '');
+      const childLot = String(it.batch_lot_number || '').trim() || (lines.length === 1 && !String(rep.batch_lot_number || '').includes(',') ? String(rep.batch_lot_number || '').trim() : '');
+
       flatRows.push({
         idx: flatRows.length + 1,
         rmaNumber: repRma,
@@ -88165,7 +88573,13 @@ export function getConsolidatedPickupItems({
         sku: displaySku,
         cleanSku: sku,
         barcode,
+        supplierName,
         expiry,
+        expiry_date: expiry !== '—' ? expiry : '',
+        batch_lot_number: childLot,
+        si_number: childSi,
+        dr_number: childDr,
+        po_number: childPo,
         explanation,
         reason,
         rawQty: calc.rawQty,

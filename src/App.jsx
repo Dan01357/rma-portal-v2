@@ -155,7 +155,8 @@ import {
   getCreditMemoRmaNumbers,
   isManifestSubItem,
   sumManifestQuantity,
-  summarizeBatchSuppliers
+  summarizeBatchSuppliers,
+  summarizeBatchDocNumbers
 } from './utils/rmaHelpers';
 
 /**
@@ -2639,13 +2640,9 @@ export default function App() {
           const u = (found.unit_name || found.unitName).toLowerCase();
           setUnitName(u.includes('case') ? 'case' : 'pc');
         }
-        const foundSup = String(found?.supplier_name || found?.supplierName || found?.supplier || '').trim();
-        if (foundSup && !/^(pending assignment|pending|unassigned|warehouse|n\/a)$/i.test(foundSup)) {
-          if (isSupplierRtvPortal) {
-            setItemSupplierName(foundSup);
-            lastAutoSupplierRef.current = foundSup;
-          }
-        } else if (isSupplierRtvPortal) {
+        // Supplier RTV mode intentionally defaults supplier_name to "Pending Assignment"
+        // rather than auto-filling from catalog/erply_products lookups.
+        if (isSupplierRtvPortal) {
           setItemSupplierName((prev) => (prev === lastAutoSupplierRef.current ? '' : prev));
           lastAutoSupplierRef.current = '';
         }
@@ -3025,12 +3022,14 @@ export default function App() {
 
     const inviteDefaultSup = isSupplierRtvPortal ? inviteService.normalizeEntityName(gateSession?.entity_name || gateSession?.store_branch) : '';
     const explicitItemSup = isSupplierRtvPortal && !isPlaceholderSupplier(itemSupplierName) ? itemSupplierName.trim() : '';
-    const catalogSup = String(
-      detectedProduct?.supplier_name ||
-      detectedProduct?.supplierName ||
-      detectedProduct?.supplier ||
-      ''
-    ).trim();
+    const catalogSup = isSupplierRtvPortal
+      ? ''
+      : String(
+          detectedProduct?.supplier_name ||
+          detectedProduct?.supplierName ||
+          detectedProduct?.supplier ||
+          ''
+        ).trim();
     const defaultPortalSup = inviteDefaultSup && !isPlaceholderSupplier(inviteDefaultSup) ? inviteDefaultSup : '';
     const resolvedDetectedSupplier = explicitItemSup || (!isPlaceholderSupplier(catalogSup) ? catalogSup : '') || defaultPortalSup || 'Pending Assignment';
 
@@ -3053,6 +3052,10 @@ export default function App() {
       reason: selectedReason,
       explanation: explanation || '',
       expiry_date: expiryDate || null,
+      batch_lot_number: batchLotNumber.trim() || null,
+      si_number: siNumber.trim() || null,
+      dr_number: drNumber.trim() || null,
+      po_number: poNumber.trim() || null,
       is_unlabeled: itemIsNoBarcode,
       photoFiles: [...photoFiles],
       detectedProduct: detectedProduct || null,
@@ -3168,12 +3171,14 @@ export default function App() {
 
       const inviteDefaultActiveSup = isSupplierRtvPortal ? inviteService.normalizeEntityName(gateSession?.entity_name || gateSession?.store_branch) : '';
       const explicitActiveSup = isSupplierRtvPortal && !isPlaceholderSupplier(itemSupplierName) ? itemSupplierName.trim() : '';
-      const catalogActiveSup = String(
-        detectedProduct?.supplier_name ||
-        detectedProduct?.supplierName ||
-        detectedProduct?.supplier ||
-        ''
-      ).trim();
+      const catalogActiveSup = isSupplierRtvPortal
+        ? ''
+        : String(
+            detectedProduct?.supplier_name ||
+            detectedProduct?.supplierName ||
+            detectedProduct?.supplier ||
+            ''
+          ).trim();
       const defaultPortalSup = inviteDefaultActiveSup && !isPlaceholderSupplier(inviteDefaultActiveSup) ? inviteDefaultActiveSup : '';
       const resolvedActiveSupplier = explicitActiveSup || (!isPlaceholderSupplier(catalogActiveSup) ? catalogActiveSup : '') || defaultPortalSup || 'Pending Assignment';
 
@@ -3196,6 +3201,10 @@ export default function App() {
         reason: selectedReason,
         explanation: explanation || '',
         expiry_date: expiryDate || null,
+        batch_lot_number: batchLotNumber.trim() || null,
+        si_number: siNumber.trim() || null,
+        dr_number: drNumber.trim() || null,
+        po_number: poNumber.trim() || null,
         is_unlabeled: Boolean(isUnlabeledItem || isUnlabeledBarcode(activeBarcode)),
         photoFiles: [...photoFiles],
         detectedProduct: detectedProduct || null,
@@ -3274,6 +3283,17 @@ export default function App() {
       ? (itemsToSubmit.map(it => (it.explanation || '').trim()).filter(Boolean).join(' | ') || null)
       : ((itemsToSubmit[0]?.explanation || '').trim() || null);
     const primaryDocNumber = cleanDr || cleanSi || cleanPo || invoiceDrNumber.trim() || null;
+    const sortedExpiries = itemsToSubmit.map(it => it.expiry_date).filter(Boolean).sort();
+    const earliestExpiry = sortedExpiries[0] || null;
+    const batchNetTotal = Number(itemsToSubmit.reduce((acc, it) => acc + ((Number(it.price) || 0) * (Number(it.quantity) || 1)), 0).toFixed(2));
+    const batchVatTotal = Number(itemsToSubmit.reduce((acc, it) => acc + ((Number(it.price_with_vat || it.price) || 0) * (Number(it.quantity) || 1)), 0).toFixed(2));
+    const normalizedItemsForSubmit = itemsToSubmit.map(it => ({
+      ...it,
+      si_number: String(it.si_number || '').trim() || (cleanSi || null),
+      dr_number: String(it.dr_number || '').trim() || (cleanDr || null),
+      po_number: String(it.po_number || '').trim() || (cleanPo || null),
+      batch_lot_number: String(it.batch_lot_number || '').trim() || (batchLotNumber ? batchLotNumber.trim() : null)
+    }));
 
     // 4. Show success screen with full report details for QR sticker generation INSTANTLY!
     const optimisticReportPayload = {
@@ -3288,6 +3308,8 @@ export default function App() {
       quantity: totalQuantityCount,
       unit_name: commonUnit,
       unit: commonUnit,
+      price: batchNetTotal,
+      price_with_vat: batchVatTotal,
       total_items: totalItemsCount,
       total_quantity: totalQuantityCount,
       is_parent: isBatchManifestTicket,
@@ -3301,12 +3323,12 @@ export default function App() {
       status: 'pending',
       reporter_name: reporterName || 'Staff',
       reporter_contact: effectiveContact,
-      si_number: cleanSi || null,
-      dr_number: cleanDr || null,
-      po_number: cleanPo || null,
+      si_number: isBatchManifestTicket ? (summarizeBatchDocNumbers(normalizedItemsForSubmit, 'si_number', cleanSi) || null) : (cleanSi || null),
+      dr_number: isBatchManifestTicket ? (summarizeBatchDocNumbers(normalizedItemsForSubmit, 'dr_number', cleanDr) || null) : (cleanDr || null),
+      po_number: isBatchManifestTicket ? (summarizeBatchDocNumbers(normalizedItemsForSubmit, 'po_number', cleanPo) || null) : (cleanPo || null),
       invoice_dr_number: primaryDocNumber,
-      items: itemsToSubmit,
-      expiry_date: itemsToSubmit[0]?.expiry_date || null,
+      items: normalizedItemsForSubmit,
+      expiry_date: earliestExpiry,
       batch_lot_number: batchLotNumber ? batchLotNumber.trim() : null,
       ai_document_metadata: {
         ...(paperworkMetadata || {}),
@@ -3325,7 +3347,8 @@ export default function App() {
     setRecentReportsList(prev => [optimisticReportPayload, ...prev.filter(r => r.rma_number !== rmaNumber)]);
 
     // 5. Reset form fields immediately so UI is completely responsive
-    const capturedItems = [...itemsToSubmit];
+    const capturedItems = [...normalizedItemsForSubmit];
+    const capturedEarliestExpiry = earliestExpiry;
     const capturedPaperworkPhotos = [...paperworkPhotos];
     const capturedSiNumber = cleanSi || null;
     const capturedDrNumber = cleanDr || null;
@@ -3482,6 +3505,10 @@ export default function App() {
             reason: it.reason,
             explanation: it.explanation,
             expiry_date: it.expiry_date || null,
+            batch_lot_number: it.batch_lot_number || null,
+            si_number: it.si_number || null,
+            dr_number: it.dr_number || null,
+            po_number: it.po_number || null,
             is_unlabeled: Boolean(it.is_unlabeled || isUnlabeledBarcode(it.barcode)),
             photos: uploadedPhotosByItem[it.id] || []
           })),
@@ -3497,7 +3524,7 @@ export default function App() {
           invoice_dr_number: capturedInvoiceDrNumber,
           supplier_name: resolvedSupplierFromPortal,
           store_branch: capturedStoreBranch,
-          expiry_date: capturedItems[0]?.expiry_date || null,
+          expiry_date: capturedEarliestExpiry || capturedItems[0]?.expiry_date || null,
           batch_lot_number: capturedBatchLotNumber,
           condition_grade: mapReasonToConditionGrade(primaryReason),
           notes: effectiveIsTestMode ? '[TEST_MODE] Sandbox Return' : null,
@@ -4648,6 +4675,42 @@ export default function App() {
                                 </div>
                               </div>
                             )}
+                          </div>
+
+                          {/* Optional Per-Item Commercial Docs (SI / DR / PO) & Batch/Lot # */}
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1.5 border-t border-slate-100/80 dark:border-slate-800/80">
+                            <input
+                              type="text"
+                              aria-label={`Item ${idx + 1} SI #`}
+                              value={item.si_number || ''}
+                              onChange={(e) => handleUpdateManifestItem(item.id, { si_number: e.target.value })}
+                              placeholder="SI # (opt.)"
+                              className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[10.5px] font-mono text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+                            />
+                            <input
+                              type="text"
+                              aria-label={`Item ${idx + 1} DR #`}
+                              value={item.dr_number || ''}
+                              onChange={(e) => handleUpdateManifestItem(item.id, { dr_number: e.target.value })}
+                              placeholder="DR # (opt.)"
+                              className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[10.5px] font-mono text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+                            />
+                            <input
+                              type="text"
+                              aria-label={`Item ${idx + 1} PO #`}
+                              value={item.po_number || ''}
+                              onChange={(e) => handleUpdateManifestItem(item.id, { po_number: e.target.value })}
+                              placeholder="Original PO # (opt.)"
+                              className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[10.5px] font-mono text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+                            />
+                            <input
+                              type="text"
+                              aria-label={`Item ${idx + 1} Batch / Lot #`}
+                              value={item.batch_lot_number || ''}
+                              onChange={(e) => handleUpdateManifestItem(item.id, { batch_lot_number: e.target.value })}
+                              placeholder="Lot # (opt.)"
+                              className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[10.5px] font-mono text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+                            />
                           </div>
                         </div>
                       ))}

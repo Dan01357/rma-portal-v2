@@ -756,40 +756,38 @@ export async function applyRmaXlsxUpdates({
     }
   };
 
+  const isMultiItemParent = baseItemsList.length > 1;
+
   if (existing.rma_type !== 'supplier_outbound') {
     compareAssignStr('store_branch', patch.store_branch);
   }
-  if (!isScopedMultiItemReply) {
+  if (!isScopedMultiItemReply && !isMultiItemParent) {
     compareAssignStr('supplier_name', patch.supplier_name);
     compareAssignStr('code', patch.code);
     compareAssignStr('name', patch.name);
     compareAssignStr('unit_name', patch.unit_name);
     compareAssignStr('reason', patch.reason);
     compareAssignStr('explanation', patch.explanation);
-    compareAssignStr('expiry_date', patch.expiry_date);
+    compareAssignStr('si_number', patch.si_number);
+    compareAssignStr('dr_number', patch.dr_number);
+    compareAssignStr('po_number', patch.po_number);
+    compareAssignStr('batch_lot_number', patch.batch_lot_number);
+    if (patch.dr_number !== undefined && String(patch.dr_number).trim()) {
+      const cleanDr = String(patch.dr_number).trim();
+      if (cleanDr !== String(existing.invoice_dr_number || '').trim()) {
+        updates.invoice_dr_number = cleanDr;
+      }
+    }
   }
-  compareAssignStr('si_number', patch.si_number);
-  compareAssignStr('dr_number', patch.dr_number);
-  compareAssignStr('po_number', patch.po_number);
-  compareAssignStr('batch_lot_number', patch.batch_lot_number);
   compareAssignStr('warehouse_location', patch.warehouse_location);
   compareAssignStr('ae_name', patch.ae_name);
   compareAssignStr('ae_email', patch.ae_email);
 
-  if (patch.dr_number !== undefined && String(patch.dr_number).trim()) {
-    const cleanDr = String(patch.dr_number).trim();
-    if (cleanDr !== String(existing.invoice_dr_number || '').trim()) {
-      updates.invoice_dr_number = cleanDr;
-    }
-  }
-
-  if (!isScopedMultiItemReply && patch.expiry_date !== undefined && String(patch.expiry_date).trim()) {
+  if (!isScopedMultiItemReply && !isMultiItemParent && patch.expiry_date !== undefined && String(patch.expiry_date).trim()) {
     const ymd = normalizeYmdInput(patch.expiry_date);
     if (ymd && ymd !== String(existing.expiry_date || '').slice(0, 10)) {
       updates.expiry_date = ymd;
       if (!changedFields.includes('expiry_date')) changedFields.push('expiry_date');
-    } else {
-      delete updates.expiry_date;
     }
   }
 
@@ -950,7 +948,11 @@ export async function applyRmaXlsxUpdates({
           price: scopedIndicesSet.size === 1 && patch.price !== undefined ? Number(String(patch.price).replace(/[,\s]/g, '')) : undefined,
           expiry_date: scopedIndicesSet.size === 1 ? normalizeYmdInput(patch.expiry_date) : null,
           reason: scopedIndicesSet.size === 1 ? (patch.reason || '') : '',
-          explanation: scopedIndicesSet.size === 1 ? (patch.explanation || '') : ''
+          explanation: scopedIndicesSet.size === 1 ? (patch.explanation || '') : '',
+          batch_lot_number: scopedIndicesSet.size === 1 ? (patch.batch_lot_number || '') : '',
+          si_number: scopedIndicesSet.size === 1 ? patch.si_number : undefined,
+          dr_number: scopedIndicesSet.size === 1 ? patch.dr_number : undefined,
+          po_number: scopedIndicesSet.size === 1 ? patch.po_number : undefined
         });
       }
     }

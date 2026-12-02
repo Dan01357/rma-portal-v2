@@ -435,6 +435,11 @@ export default function SupplierClaimsTab({
             (isSingleBatchSup ? (parentMetaFu.supplier_email_cc || r.ai_document_metadata?.supplier_pickup?.supplier_email_cc || '') : '')
           ).trim();
 
+          const childSi = String(child.si_number || '').trim() || (!String(r.si_number || '').includes(',') ? (r.si_number || null) : null);
+          const childDr = String(child.dr_number || '').trim() || (!String(r.dr_number || '').includes(',') ? (r.dr_number || null) : null);
+          const childPo = String(child.po_number || '').trim() || (!String(r.po_number || '').includes(',') ? (r.po_number || null) : null);
+          const childLot = String(child.batch_lot_number || '').trim() || null;
+
           rawItems.push({
             ...r,
             ...child,
@@ -462,6 +467,12 @@ export default function SupplierClaimsTab({
             supplier_name: resolvedChildSupplier,
             supplier_email_to: childEmailTo,
             supplier_email_cc: childEmailCc,
+            si_number: childSi,
+            dr_number: childDr,
+            po_number: childPo,
+            invoice_dr_number: childDr || childSi || childPo || null,
+            batch_lot_number: childLot,
+            expiry_date: child.expiry_date || null,
             warehouse_location: child.warehouse_location || r.warehouse_location || 'DOCK',
             disposition: child.disposition || r.disposition || 'Pending',
             reason: child.reason || r.reason || 'Damaged',

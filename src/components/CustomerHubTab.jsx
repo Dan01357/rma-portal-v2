@@ -1788,7 +1788,7 @@ export default function CustomerHubTab({
                                         price_with_vat: Number(child.price_with_vat || child.price || matchedChild?.price_with_vat || matchedChild?.price || 0),
                                         supplier_name: isRealSupplierName(child.supplier_name)
                                           ? child.supplier_name
-                                          : (matchedChild?.supplier_name || (isRealSupplierName(item.supplier_name) ? item.supplier_name : 'Savemore')),
+                                          : (matchedChild?.supplier_name || (isRealSupplierName(item.supplier_name) ? item.supplier_name : 'Pending Assignment')),
                                         store_branch: item.store_branch,
                                         customer_branch: item.store_branch,
                                         ae_name: item.ae_name,
@@ -1827,11 +1827,32 @@ export default function CustomerHubTab({
                                             </div>
                                           </td>
                                           {/* Product Description: min-w-[200px] with truncate and title={it.name} */}
-                                          <td className="py-2 px-3 font-bold text-slate-900 dark:text-white min-w-[200px] truncate" title={childName}>
+                                          <td className="py-2 px-3 font-bold text-slate-900 dark:text-white min-w-[200px]" title={childName}>
                                             <div className="truncate">{childName}</div>
-                                            {child.supplier_name && (
+                                            {child.supplier_name && isRealSupplierName(child.supplier_name) && (
                                               <div className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold truncate" title={`Supplier: ${child.supplier_name}`}>
                                                 Supplier: {child.supplier_name}
+                                              </div>
+                                            )}
+                                            {(child.expiry_date || child.batch_lot_number) && (
+                                              <div className="flex items-center gap-1 flex-wrap mt-0.5 text-[9.5px] font-mono font-normal">
+                                                {child.batch_lot_number && (
+                                                  <span className="px-1 py-0.2 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                                    Lot: {child.batch_lot_number}
+                                                  </span>
+                                                )}
+                                                {child.expiry_date && (
+                                                  <span className="px-1 py-0.2 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800">
+                                                    Exp: {formatDateYmd(child.expiry_date) || child.expiry_date}
+                                                  </span>
+                                                )}
+                                              </div>
+                                            )}
+                                            {(child.si_number || child.dr_number || child.po_number) && (
+                                              <div className="flex items-center gap-1 flex-wrap mt-0.5 text-[9px] font-mono font-normal">
+                                                {child.si_number && <span className="px-1 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">SI: {child.si_number}</span>}
+                                                {child.dr_number && <span className="px-1 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">DR: {child.dr_number}</span>}
+                                                {child.po_number && <span className="px-1 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">PO: {child.po_number}</span>}
                                               </div>
                                             )}
                                             {child.defect_details && (

@@ -93,6 +93,7 @@ test.describe('Suite 01: Public Intake, Gatekeeper Lock, Identity Verification, 
           JSON.stringify({
             sub: '00000000-0000-4000-8000-000000000001',
             email: emailAddr,
+            exp: Math.floor(Date.now() / 1000) + 3600,
             user_metadata: { full_name: 'PW Tester' }
           })
         ).toString('base64url');
@@ -109,6 +110,20 @@ test.describe('Suite 01: Public Intake, Gatekeeper Lock, Identity Verification, 
             id: '00000000-0000-4000-8000-000000000001',
             email: mockGoogleUserEmail,
             user_metadata: { full_name: 'PW Tester' }
+          })
+        });
+      });
+      await page.route('**/auth/v1/token**', async (route) => {
+        const jwt = buildMockJwt(mockGoogleUserEmail);
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            access_token: jwt,
+            token_type: 'bearer',
+            expires_in: 3600,
+            refresh_token: 'pw_ref',
+            user: { id: '00000000-0000-4000-8000-000000000001', email: mockGoogleUserEmail }
           })
         });
       });
@@ -363,9 +378,11 @@ test.describe('Suite 01: Public Intake, Gatekeeper Lock, Identity Verification, 
       await expect(page.getByText(/Queued Return Manifest \(1 Item\)/i)).toBeVisible();
 
       // Now verify regular barcode in Supplier RTV Test Mode STILL requires Expiry Date (mixed manifest check)
+      // AND never auto-fills Supplier Name from catalog lookup (defaults to Pending Assignment)
       const regularBarcodeField = page.locator('input[placeholder*="barcode" i]').first();
       await regularBarcodeField.fill(VERIFIED_BARCODE);
       await expect(page.getByText('Recognized Product')).toBeVisible({ timeout: 45_000 });
+      await expect(page.locator('#intake-item-supplier-input')).toHaveValue('');
       await expect(expiryInput).toHaveAttribute('required', '');
       await expect(page.getByText('Required *', { exact: true }).first()).toBeVisible();
       await itemPhotoInput.setInputFiles({

@@ -99,7 +99,7 @@ export function buildRmaDailySummaryDataset({
         report.supplier,
         matchedCatalog?.supplier_name,
         matchedCatalog?.supplierName
-      ].find((c) => isRealSupplierName(c)) || '';
+      ].find((c) => isRealSupplierName(c)) || 'Pending Assignment';
 
       if (normalizedSupFilter && normalizeSupKey(supplierName) !== normalizedSupFilter) {
         return;
@@ -128,15 +128,22 @@ export function buildRmaDailySummaryDataset({
       const cleanSku = getCleanSku(line.code || line.sku || report.code || report.sku || matchedCatalog?.code || matchedCatalog?.sku, bc);
       const desc = line.name || line.product_name || line.productName || report.name || matchedCatalog?.name || (bc ? `Barcode ${bc}` : 'Returned Item');
 
+      const lineSiNumber = String(line.si_number || '').trim() || (!String(report.si_number || '').includes(',') ? String(report.si_number || '').trim() : '');
+      const lineDrNumber = String(line.dr_number || '').trim() || (!String(report.dr_number || '').includes(',') ? String(report.dr_number || '').trim() : '');
+      const lineOriginalPo = String(line.po_number || '').trim() || (!String(report.po_number || '').includes(',') ? String(report.po_number || '').trim() : '');
+
       rows.push({
         serialNo: 0,
         rmaNumber,
         reportedAt: formatDateTimeYmdHm(report.created_at || report.updated_at),
         hubLabel,
-        supplierName: supplierName ? String(supplierName).trim() : '',
+        supplierName: supplierName ? String(supplierName).trim() : 'Pending Assignment',
         sku: cleanSku,
         barcode: bc,
         description: desc,
+        siNumber: lineSiNumber,
+        drNumber: lineDrNumber,
+        originalPoNumber: lineOriginalPo,
         qtyReturnedPcs: totalPieces,
         pickedUpPcs,
         notReturnedPcs,
@@ -181,6 +188,9 @@ export function buildRmaDailySummaryXlsxBytes(options = {}) {
     { key: 'sku', header: 'SKU', width: 16, type: 'text' },
     { key: 'barcode', header: 'Barcode', width: 18, type: 'text' },
     { key: 'description', header: 'Product Description', width: 38, type: 'text' },
+    { key: 'siNumber', header: 'SI #', width: 16, type: 'text' },
+    { key: 'drNumber', header: 'DR #', width: 16, type: 'text' },
+    { key: 'originalPoNumber', header: 'Original PO #', width: 18, type: 'text' },
     { key: 'qtyReturnedPcs', header: 'Qty Returned (Pcs)', width: 18, type: 'number', sumFooter: true },
     { key: 'pickedUpPcs', header: 'Picked Up (Pcs)', width: 16, type: 'number', sumFooter: true },
     { key: 'notReturnedPcs', header: 'Pcs Not Returned', width: 18, type: 'number', sumFooter: true },

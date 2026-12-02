@@ -103,7 +103,7 @@ export function buildRmaAuditMatrixDataset({
         report.supplier,
         matchedCatalog?.supplier_name,
         matchedCatalog?.supplierName
-      ].find((c) => isRealSupplierName(c)) || '';
+      ].find((c) => isRealSupplierName(c)) || 'Pending Assignment';
 
       if (normalizedSupFilter && normalizeSupKey(supplierName) !== normalizedSupFilter) {
         return;
@@ -152,7 +152,7 @@ export function buildRmaAuditMatrixDataset({
         auditKey,
         rmaNumber,
         reportedAt: formatDateTimeYmdHm(report.created_at || report.updated_at),
-        supplierName: supplierName ? String(supplierName).trim() : '',
+        supplierName: supplierName ? String(supplierName).trim() : 'Pending Assignment',
         sku: cleanSku,
         barcode: bc,
         description: desc,

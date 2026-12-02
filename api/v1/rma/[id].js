@@ -156,7 +156,7 @@ export default async function handler(req, res) {
         'code', 'name', 'supplier_name', 'unit_name', 'quantity', 'reporter_name', 'reporter_contact', 'reported_by',
         'ae_name', 'ae_email', 'condition_grade', 'disposition', 'warehouse_location', 'inspected_by', 'inspected_at',
         'store_branch', 'invoice_dr_number', 'si_number', 'dr_number', 'po_number', 'expiry_date', 'batch_lot_number',
-        'is_test', 'reorder_status', 'reorder_notes'
+        'is_test', 'reorder_status', 'reorder_notes', 'reorder_po_number'
       ];
 
       const updateData = {};
@@ -277,7 +277,15 @@ export default async function handler(req, res) {
 
       const actorName = String(body?.actor || body?.user || body?.updated_by || client.name || 'Coworker').trim();
       const targetBarcode = body?.barcode ? String(body.barcode).trim() : null;
-      const cleanReorderPo = body?.po_number ? String(body.po_number).trim() : '';
+      const cleanReorderPo = String(
+        body?.reorder_po_number ??
+        (requestedReorderUpdate ? body?.po_number : '') ??
+        ''
+      ).trim();
+      if (requestedReorderUpdate) {
+        // Keep Original rma_reports.po_number untouched during reorder updates
+        delete updateData.po_number;
+      }
       const cleanReorderNotes = body?.reorder_notes ? String(body.reorder_notes).trim() : '';
 
       // Standardized Audit Trail Note
@@ -365,7 +373,7 @@ export default async function handler(req, res) {
                 status: 'reordered',
                 reordered_at: nowIso,
                 reordered_by: actorName,
-                po_number: cleanReorderPo || prevReorder.po_number || row.po_number || '',
+                po_number: cleanReorderPo || prevReorder.po_number || '',
                 ...(cleanReorderNotes ? { notes: cleanReorderNotes } : (prevReorder.notes ? { notes: prevReorder.notes } : {}))
               }
             : {
@@ -442,6 +450,7 @@ export default async function handler(req, res) {
         delete rowPayload.needs_reorder;
         delete rowPayload.reorder_status;
         delete rowPayload.reorder_notes;
+        delete rowPayload.reorder_po_number;
         delete rowPayload.hold_reason;
         delete rowPayload.rejection_reason;
         delete rowPayload.actor;
@@ -557,7 +566,7 @@ export default async function handler(req, res) {
             reorder_status: computedReorderStatus,
             reordered_at: reorderMetaOut.reordered_at || null,
             reordered_by: reorderMetaOut.reordered_by || null,
-            reorder_po_number: reorderMetaOut.po_number || updatedRow.po_number || null
+            reorder_po_number: reorderMetaOut.po_number || null
           });
         }
 

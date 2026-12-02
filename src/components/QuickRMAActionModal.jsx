@@ -953,6 +953,7 @@ export default function QuickRMAActionModal({
           price: Number(it.price || 0),
           price_with_vat: Number(it.price_with_vat || it.priceWithVat || 0),
           expiry_date: (it.expiry_date || it.expiration_date) ? String(it.expiry_date || it.expiration_date).slice(0, 10) : '',
+          batch_lot_number: String(it.batch_lot_number ?? '').trim(),
           si_number: String(it.si_number ?? '').trim() || parentSiFallback,
           dr_number: String(it.dr_number ?? '').trim() || parentDrFallback,
           po_number: String(it.po_number ?? '').trim() || parentPoFallback
@@ -1335,6 +1336,7 @@ export default function QuickRMAActionModal({
           const itemSi = isSingleOverlay ? (cleanSi || null) : (String(it.si_number || '').trim() || null);
           const itemDr = isSingleOverlay ? (cleanDr || null) : (String(it.dr_number || '').trim() || null);
           const itemPo = isSingleOverlay ? (cleanPo || null) : (String(it.po_number || '').trim() || null);
+          const itemLot = isSingleOverlay ? (String(it.batch_lot_number || '').trim() || null) : (String(it.batch_lot_number || '').trim() || null);
 
           return {
             ...it,
@@ -1356,6 +1358,7 @@ export default function QuickRMAActionModal({
             ...(resolvedNet !== undefined ? { price: resolvedNet } : {}),
             ...(resolvedVat !== undefined ? { price_with_vat: resolvedVat } : {}),
             expiry_date: itemExpiry,
+            batch_lot_number: itemLot,
             si_number: itemSi,
             dr_number: itemDr,
             po_number: itemPo
@@ -2351,8 +2354,8 @@ export default function QuickRMAActionModal({
                                     </div>
                                   </div>
 
-                                  {/* Per-item Commercial Documents: SI #, DR #, PO # */}
-                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                  {/* Per-item Commercial Documents: SI #, DR #, PO #, Batch / Lot # */}
+                                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                                     <div>
                                       <label className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 block mb-0.5">Sales Invoice (SI) #</label>
                                       <input
@@ -2376,7 +2379,7 @@ export default function QuickRMAActionModal({
                                       />
                                     </div>
                                     <div>
-                                      <label className="text-[10px] font-bold text-amber-700 dark:text-amber-300 block mb-0.5">Purchase Order (PO) #</label>
+                                      <label className="text-[10px] font-bold text-amber-700 dark:text-amber-300 block mb-0.5">Original PO #</label>
                                       <input
                                         type="text"
                                         aria-label={`Batch item ${idx + 1} PO number`}
@@ -2384,6 +2387,17 @@ export default function QuickRMAActionModal({
                                         onChange={(e) => handleUpdateEditableManifestItem(idx, { po_number: e.target.value })}
                                         placeholder="e.g. PO-99120"
                                         className="w-full px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-0.5">Batch / Lot #</label>
+                                      <input
+                                        type="text"
+                                        aria-label={`Batch item ${idx + 1} batch lot`}
+                                        value={it.batch_lot_number || ''}
+                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { batch_lot_number: e.target.value })}
+                                        placeholder="e.g. LOT-B42"
+                                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                                       />
                                     </div>
                                   </div>

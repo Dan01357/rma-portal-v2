@@ -1119,8 +1119,34 @@ export const notificationService = {
                 </div>
                 <div class="row">
                   <div class="col-label">Supplier / Brand:</div>
-                  <div class="col-val">${report.supplier_name || report.supplierName || 'Savemore'}</div>
+                  <div class="col-val">${escapeEmailHtml(report.supplier_name || report.supplierName || 'Pending Assignment')}</div>
                 </div>
+                ${(report.si_number || report.dr_number || report.po_number) ? `
+                <div class="row">
+                  <div class="col-label">Commercial Docs:</div>
+                  <div class="col-val" style="font-family: monospace; font-size: 12px;">
+                    ${[
+                      report.si_number ? `SI: ${escapeEmailHtml(report.si_number)}` : '',
+                      report.dr_number ? `DR: ${escapeEmailHtml(report.dr_number)}` : '',
+                      report.po_number ? `PO: ${escapeEmailHtml(report.po_number)}` : ''
+                    ].filter(Boolean).join(' • ')}
+                  </div>
+                </div>` : ''}
+                ${report.rma_type !== 'supplier_outbound' && report.store_branch ? `
+                <div class="row">
+                  <div class="col-label">Store / Branch:</div>
+                  <div class="col-val">${escapeEmailHtml(report.store_branch)}</div>
+                </div>` : ''}
+                ${report.warehouse_location ? `
+                <div class="row">
+                  <div class="col-label">Warehouse Location:</div>
+                  <div class="col-val">${escapeEmailHtml(report.warehouse_location)}</div>
+                </div>` : ''}
+                ${report.batch_lot_number ? `
+                <div class="row">
+                  <div class="col-label">Batch / Lot #:</div>
+                  <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(report.batch_lot_number)}</div>
+                </div>` : ''}
                 ${(report.ae_name || report.ae_email) ? `
                 <div class="row">
                   <div class="col-label">Customer AE:</div>
@@ -1169,10 +1195,25 @@ export const notificationService = {
               ${manifestItems.map((it, idx) => {
                 const itSup = it.supplier_name || it.supplierName || it.supplier || '';
                 const supBadge = isRealSupplierName(itSup) ? ` • Supplier: ${escapeEmailHtml(itSup)}` : '';
+                const itSku = it.code && it.code !== it.barcode ? ` • SKU: ${escapeEmailHtml(it.code)}` : '';
+                const itBc = it.barcode ? ` • BC: ${escapeEmailHtml(it.barcode)}` : '';
+                const itLot = it.batch_lot_number ? ` • Lot: ${escapeEmailHtml(it.batch_lot_number)}` : '';
+                const itDocs = [
+                  it.si_number ? `SI: ${escapeEmailHtml(it.si_number)}` : '',
+                  it.dr_number ? `DR: ${escapeEmailHtml(it.dr_number)}` : '',
+                  it.po_number ? `PO: ${escapeEmailHtml(it.po_number)}` : ''
+                ].filter(Boolean).join(' • ');
+                const itVatPrice = Number(it.price_with_vat || it.price || 0);
+                const itQty = Number(it.quantity) || 1;
+                const priceBadge = itVatPrice > 0 ? ` • ₱${(itVatPrice * itQty).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '';
                 return `
-                <div style="padding: 6px 0; ${idx > 0 ? 'border-top: 1px solid #e2e8f0;' : ''} font-size: 12px;">
+                <div style="padding: 8px 0; ${idx > 0 ? 'border-top: 1px solid #e2e8f0;' : ''} font-size: 12px;">
                   <strong>${idx + 1}. ${escapeEmailHtml(it.name || it.productName || it.barcode || 'Item')}</strong>
-                  <span style="color: #64748b; font-family: monospace;"> • Qty: ${Number(it.quantity) || 1} ${escapeEmailHtml(it.unit_name || it.unit || 'pc')}${supBadge} • Exp (YYYY-MM-DD): ${escapeEmailHtml(formatDateYmd(it.expiry_date) || 'N/A')}</span>
+                  <div style="color: #475569; font-family: monospace; font-size: 11px; margin-top: 2px;">
+                    Qty: ${itQty} ${escapeEmailHtml(it.unit_name || it.unit || 'pc')}${priceBadge}${supBadge}${itSku}${itBc} • Exp (YYYY-MM-DD): ${escapeEmailHtml(formatDateYmd(it.expiry_date) || 'N/A')}${itLot}
+                  </div>
+                  ${itDocs ? `<div style="color: #4f46e5; font-family: monospace; font-size: 11px; margin-top: 2px;">${itDocs}</div>` : ''}
+                  ${(it.reason || it.explanation) ? `<div style="color: #be123c; font-size: 11px; margin-top: 2px;">${escapeEmailHtml(it.reason || '')}${it.explanation ? ` — ${escapeEmailHtml(it.explanation)}` : ''}</div>` : ''}
                 </div>`;
               }).join('')}
             </div>` : ''}

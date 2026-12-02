@@ -226,6 +226,7 @@ export const UpdateRMAReportSchema = z.object({
   unit_name: z.string().optional().openapi({ example: 'pc' }),
   status: z.union([RMAStatusEnum, z.literal('reordered')]).optional().openapi({ example: 'pending', description: 'Lifecycle status update ("pending" resets 4-Choice/SLA cleanly; "restocked" or "scrapped" resolves outcome; "reordered" updates reorder_status safely without marking Scrapped or closing SLA).' }),
   reorder_status: ReorderStatusEnum.optional().openapi({ example: 'reordered', description: 'Set independent Replacement PO status ("pending" or "reordered") without altering 4-Choice Outcome or 10-day SLA' }),
+  reorder_po_number: z.string().optional().openapi({ example: 'PO-2026-9901', description: 'Explicit Replacement Reorder PO # (stored separately from Original po_number)' }),
   reorder_notes: z.string().optional().openapi({ example: 'Replacement stock ordered under PO-2026-9901' }),
   warehouse_location: z.string().optional().openapi({ example: 'Good Stock Area', description: 'Standardized warehouse area (e.g. Good Stock Area, Supplier Return Area (RTV), Disposal / Scrap Area, Receiving Area)' }),
   notes: z.string().optional().openapi({ example: 'Confirmed restocked into WMS' }),

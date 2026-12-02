@@ -453,7 +453,7 @@ test.describe('Suite 10: Prompt 8A Comprehensive QA (QR Toggle & Print Isolation
       await expectRowMenuActionVisible(page, custRow, /Case Close/i);
 
       // Verify Admin QR studio on multi-item batch RMA also has Consolidated / Per-Item toggle
-      await custRow.locator('button[title*="QR" i]').first().click();
+      await custRow.locator('button[title*="QR Sticker" i]').first().click();
       const adminQrModal = page.locator('div.fixed', { hasText: /Print RMA QR Code|Consolidated QR Print Studio/i }).first();
       await expect(adminQrModal).toBeVisible({ timeout: 10_000 });
       await expect(adminQrModal.getByRole('button', { name: /Consolidated \(1 QR per RMA\)/i })).toBeVisible();

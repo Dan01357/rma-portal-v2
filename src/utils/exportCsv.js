@@ -16,11 +16,14 @@ import {
   summarizeBatchSuppliers,
   isRealSupplierName,
   isMixedSuppliersSummary,
+  isBatchManifest,
+  isManifestSubItem,
+  getReportManifestItems,
   resolveReorderStatus,
   computeItemPiecesAndValue
-} from './rmaHelpers';
-import { getCleanHumanWorkflowStatus } from './followUpWorkflow';
-import { downloadTableXlsx } from './exportXlsx';
+} from './rmaHelpers.js';
+import { getCleanHumanWorkflowStatus } from './followUpWorkflow.js';
+import { downloadTableXlsx } from './exportXlsx.js';
 
 function getWorkflowExportFields(r, savedProducts = []) {
   const statusInfo = getCleanHumanWorkflowStatus(r, savedProducts);
@@ -128,14 +131,70 @@ export function resolveExportSupplier(r, savedProducts = []) {
 
   const rawSup = String(r.supplier_name || r.supplier || '').trim();
   if (isMixedSuppliersSummary(rawSup)) return rawSup;
-  const isInvalid = !rawSup || rawSup.toLowerCase().includes('pending') || rawSup.toLowerCase().includes('unassigned') || rawSup.toLowerCase() === 'warehouse';
+  if (isRealSupplierName(rawSup)) return rawSup;
+  if (matched?.supplier_name && isRealSupplierName(matched.supplier_name)) return matched.supplier_name.trim();
+  if (matched?.supplierName && isRealSupplierName(matched.supplierName)) return matched.supplierName.trim();
+  if (r.items?.[0]?.supplier_name && isRealSupplierName(r.items[0].supplier_name)) return r.items[0].supplier_name.trim();
+  if (r.items?.[0]?.supplier && isRealSupplierName(r.items[0].supplier)) return r.items[0].supplier.trim();
+  return 'Pending Assignment';
+}
 
-  if (!isInvalid) return rawSup;
-  if (matched?.supplier_name && matched.supplier_name.trim()) return matched.supplier_name.trim();
-  if (matched?.supplierName && matched.supplierName.trim()) return matched.supplierName.trim();
-  if (r.items?.[0]?.supplier_name && r.items[0].supplier_name.trim()) return r.items[0].supplier_name.trim();
-  if (r.items?.[0]?.supplier && r.items[0].supplier.trim()) return r.items[0].supplier.trim();
-  return rawSup || 'Pending Assignment';
+export function expandReportsForLineExport(reports = []) {
+  if (!Array.isArray(reports) || reports.length === 0) return [];
+  const out = [];
+  const topReports = reports.filter((r) => r && !isManifestSubItem(r, reports));
+  topReports.forEach((r) => {
+    const isBatch = !r.is_unpacked_manifest_item && isBatchManifest(r, reports);
+    const lines = isBatch ? getReportManifestItems(r, reports) : [];
+    if (isBatch && lines.length > 0) {
+      const parentSiFb = !String(r.si_number || '').includes(',') ? (r.si_number || '') : '';
+      const parentDrFb = !String(r.dr_number || '').includes(',') ? (r.dr_number || '') : '';
+      const parentPoFb = !String(r.po_number || '').includes(',') ? (r.po_number || '') : '';
+      lines.forEach((line) => {
+        const lineSi = String(line.si_number || '').trim() || parentSiFb;
+        const lineDr = String(line.dr_number || '').trim() || parentDrFb;
+        const linePo = String(line.po_number || '').trim() || parentPoFb;
+        const lineSup = [
+          line.supplier_name,
+          line.supplierName,
+          line.supplier,
+          !isMixedSuppliersSummary(r.supplier_name) ? r.supplier_name : ''
+        ].find((s) => isRealSupplierName(s)) || 'Pending Assignment';
+        out.push({
+          ...r,
+          ...line,
+          is_parent: false,
+          is_unpacked_manifest_item: true,
+          items: [],
+          rma_number: r.rma_number,
+          barcode: line.barcode || r.barcode || '',
+          code: line.code || line.sku || '',
+          sku: line.sku || line.code || '',
+          name: line.name || line.productName || line.product_name || r.name || '',
+          quantity: Math.max(1, Number(line.quantity ?? line.qty) || 1),
+          unit_name: line.unit_name || line.unit || r.unit_name || 'pc',
+          price: Number(line.price || 0),
+          price_with_vat: Number(line.price_with_vat || line.priceWithVat || 0),
+          supplier_name: lineSup,
+          si_number: lineSi,
+          dr_number: lineDr,
+          po_number: linePo,
+          invoice_dr_number: lineDr || lineSi || linePo || '',
+          batch_lot_number: String(line.batch_lot_number || '').trim() || '',
+          expiry_date: line.expiry_date || null,
+          reason: line.reason || r.reason || '',
+          explanation: line.explanation || r.explanation || '',
+          ai_document_metadata: {
+            ...((r.ai_document_metadata && typeof r.ai_document_metadata === 'object') ? r.ai_document_metadata : {}),
+            ...((line.ai_document_metadata && typeof line.ai_document_metadata === 'object') ? line.ai_document_metadata : {})
+          }
+        });
+      });
+      return;
+    }
+    out.push(r);
+  });
+  return out;
 }
 
 function inferTestMode(records, explicitIsTestMode) {
@@ -161,7 +220,7 @@ export function exportRMAReportsToXlsx(reports, filename = null, savedProducts =
     { header: 'Store / Branch', width: 24, type: 'text' },
     { header: 'Sales Invoice (SI) #', width: 18, type: 'text' },
     { header: 'Delivery Receipt (DR) #', width: 18, type: 'text' },
-    { header: 'Purchase Order (PO) #', width: 18, type: 'text' },
+    { header: 'Original PO #', width: 18, type: 'text' },
     { header: 'Batch / Lot #', width: 16, type: 'text' },
     { header: 'Expiry Date (YYYY-MM-DD)', width: 22, type: 'text' },
     { header: 'Status', width: 28, type: 'text' },
@@ -198,10 +257,12 @@ export function exportRMAReportsToXlsx(reports, filename = null, savedProducts =
     { header: 'GPS Maps URL', width: 36, type: 'text' }
   ];
 
-  const rows = reports.map((r, index) => {
+  const exportLines = expandReportsForLineExport(reports);
+  const rows = exportLines.map((r, index) => {
     const qty = Number(r.quantity || 1);
     const unitPrice = Number(r.price_with_vat || r.price || 0);
-    const totalVal = Number((qty * unitPrice).toFixed(2));
+    const { lineTotal } = computeItemPiecesAndValue(r, savedProducts);
+    const totalVal = lineTotal > 0 ? Number(lineTotal.toFixed(2)) : Number((qty * unitPrice).toFixed(2));
     const dateStr = formatMilitaryDateTime(r.created_at);
     const photoLink = extractPhotoLink(r);
     const cleanExpiry = formatCleanDateOnly(r.expiry_date);
@@ -286,7 +347,7 @@ export function exportCustomerInboundRMAsToXlsx(reports, filename = null, savedP
     { header: 'Reporter Contact', width: 22, type: 'text' },
     { header: 'Sales Invoice (SI) #', width: 18, type: 'text' },
     { header: 'Delivery Receipt (DR) #', width: 18, type: 'text' },
-    { header: 'Purchase Order (PO) #', width: 18, type: 'text' },
+    { header: 'Original PO #', width: 18, type: 'text' },
     { header: 'Account Executive (AE)', width: 22, type: 'text' },
     { header: 'AE Email', width: 26, type: 'text' },
     { header: 'Barcode', width: 18, type: 'text' },
@@ -318,10 +379,12 @@ export function exportCustomerInboundRMAsToXlsx(reports, filename = null, savedP
     { header: 'GPS Maps URL', width: 36, type: 'text' }
   ];
 
-  const rows = reports.map((r, index) => {
+  const exportLines = expandReportsForLineExport(reports);
+  const rows = exportLines.map((r, index) => {
     const qty = Number(r.quantity || 1);
     const unitPrice = Number(r.price_with_vat || r.price || 0);
-    const totalVal = Number((qty * unitPrice).toFixed(2));
+    const { lineTotal } = computeItemPiecesAndValue(r, savedProducts);
+    const totalVal = lineTotal > 0 ? Number(lineTotal.toFixed(2)) : Number((qty * unitPrice).toFixed(2));
     const dateStr = formatMilitaryDateTime(r.created_at);
     const photoLink = extractPhotoLink(r);
     const wfExport = getWorkflowExportFields(r, savedProducts);
@@ -413,7 +476,7 @@ export function exportSupplierOutboundClaimsToXlsx(reports, filename = null, sav
     { header: 'Defect Reason / Diagnosis', width: 28, type: 'text' },
     { header: 'Sales Invoice (SI) #', width: 18, type: 'text' },
     { header: 'Delivery Receipt (DR) #', width: 18, type: 'text' },
-    { header: 'Purchase Order (PO) #', width: 18, type: 'text' },
+    { header: 'Original PO #', width: 18, type: 'text' },
     { header: 'Google Drive Photo Link', width: 36, type: 'text' },
     { header: 'Google Drive Folder', width: 36, type: 'text' },
     { header: 'Warehouse Notes', width: 32, type: 'text' },
@@ -429,10 +492,12 @@ export function exportSupplierOutboundClaimsToXlsx(reports, filename = null, sav
     { header: 'Case Closed Date (YYYY-MM-DD)', width: 24, type: 'text' }
   ];
 
-  const rows = reports.map((r, index) => {
+  const exportLines = expandReportsForLineExport(reports);
+  const rows = exportLines.map((r, index) => {
     const qty = Number(r.quantity || 1);
     const unitPrice = Number(r.price || r.price_with_vat || 0);
-    const totalVal = Number((qty * unitPrice).toFixed(2));
+    const { lineTotal } = computeItemPiecesAndValue(r, savedProducts);
+    const totalVal = lineTotal > 0 ? Number(lineTotal.toFixed(2)) : Number((qty * unitPrice).toFixed(2));
     const dateStr = formatMilitaryDateTime(r.created_at);
     const photoLink = extractPhotoLink(r);
     const cleanExpiry = formatCleanDateOnly(r.expiry_date);

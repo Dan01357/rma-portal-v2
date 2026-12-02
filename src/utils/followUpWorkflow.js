@@ -450,6 +450,12 @@ function buildScopedReportFromGroup(report, group) {
 
   const scopedTotalQty = sumManifestQuantity(group.items, 1);
 
+  const scopedSi = group.items.map((it) => String(it?.si_number || '').trim()).filter(Boolean);
+  const scopedDr = group.items.map((it) => String(it?.dr_number || '').trim()).filter(Boolean);
+  const scopedPo = group.items.map((it) => String(it?.po_number || '').trim()).filter(Boolean);
+  const scopedLot = group.items.map((it) => String(it?.batch_lot_number || '').trim()).filter(Boolean);
+  const uniqueJoin = (arr) => Array.from(new Set(arr)).join(', ');
+
   return {
     ...report,
     is_parent: group.items.length > 1,
@@ -457,6 +463,10 @@ function buildScopedReportFromGroup(report, group) {
     supplier_name: group.supplierName,
     supplier_email_to: group.supplierEmailTo,
     supplier_email_cc: group.supplierEmailCc,
+    si_number: scopedSi.length > 0 ? uniqueJoin(scopedSi) : (!String(report.si_number || '').includes(',') ? (report.si_number || null) : null),
+    dr_number: scopedDr.length > 0 ? uniqueJoin(scopedDr) : (!String(report.dr_number || '').includes(',') ? (report.dr_number || null) : null),
+    po_number: scopedPo.length > 0 ? uniqueJoin(scopedPo) : (!String(report.po_number || '').includes(',') ? (report.po_number || null) : null),
+    batch_lot_number: singleItem ? (singleItem.batch_lot_number || null) : (scopedLot.length > 0 ? uniqueJoin(scopedLot) : null),
     quantity: scopedTotalQty,
     total_quantity: scopedTotalQty,
     total_items: group.items.length,
@@ -1368,7 +1378,18 @@ function renderItemsAndPhotosHtml(report, allReports, catalogProducts) {
         </tr>
       </thead>
       <tbody>
-        ${rows.map((it) => `
+        ${rows.map((it) => {
+          const itemExp = formatDateYmd(it.expiry_date || it.expiryDate) || '';
+          const itemLot = it.batch_lot_number ? `Lot: ${it.batch_lot_number}` : '';
+          const itemDocs = [
+            it.si_number ? `SI: ${it.si_number}` : '',
+            it.dr_number ? `DR: ${it.dr_number}` : '',
+            it.po_number ? `PO: ${it.po_number}` : ''
+          ].filter(Boolean).join(' • ');
+          const itemPriceStr = Number(it.lineTotal || 0) > 0
+            ? `₱${Number(it.lineTotal).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+            : '';
+          return `
           <tr>
             <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; font-family: monospace; font-size: 11px; font-weight: 700; color: #334155; white-space: nowrap;">
               ${escapeHtml(it.rmaNumber || it.rma_number || rmaRefFallback)}
@@ -1376,18 +1397,20 @@ function renderItemsAndPhotosHtml(report, allReports, catalogProducts) {
             <td style="padding: 8px; border-bottom: 1px solid #e2e8f0;">
               <div style="font-weight: 700; color: #0f172a;">${escapeHtml(it.name)}</div>
               <div style="font-size: 11px; color: #64748b; font-family: monospace;">
-                ${it.cleanSku ? `SKU: ${escapeHtml(it.cleanSku)}` : ''}${it.cleanSku && it.barcode ? ' • ' : ''}${it.barcode ? `BC: ${escapeHtml(it.barcode)}` : ''}${it.supplierName && !isPlaceholderSupplier(it.supplierName) ? ` • Supplier: ${escapeHtml(it.supplierName)}` : ''}
+                ${it.cleanSku ? `SKU: ${escapeHtml(it.cleanSku)}` : ''}${it.cleanSku && it.barcode ? ' • ' : ''}${it.barcode ? `BC: ${escapeHtml(it.barcode)}` : ''}${it.supplierName && !isPlaceholderSupplier(it.supplierName) ? ` • Supplier: ${escapeHtml(it.supplierName)}` : ''}${itemExp ? ` • Exp: ${escapeHtml(itemExp)}` : ''}${itemLot ? ` • ${escapeHtml(itemLot)}` : ''}
               </div>
+              ${itemDocs ? `<div style="font-size: 11px; color: #4f46e5; font-family: monospace; margin-top: 2px;">${escapeHtml(itemDocs)}</div>` : ''}
             </td>
             <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: right; font-weight: 800; font-family: monospace; white-space: nowrap;">
-              ${Number(it.totalPieces || 1).toLocaleString()} ${escapeHtml(it.unitName || 'pc')}
+              <div>${Number(it.totalPieces || 1).toLocaleString()} ${escapeHtml(it.unitName || 'pc')}</div>
+              ${itemPriceStr ? `<div style="font-size: 11px; color: #047857;">${escapeHtml(itemPriceStr)}</div>` : ''}
             </td>
             <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; color: #334155;">
               <div style="font-weight: 700; color: #be123c;">${escapeHtml(it.reason || report?.reason || 'Damaged')}</div>
               ${it.explanation ? `<div style="font-size: 11px; color: #475569; margin-top: 2px;">${escapeHtml(it.explanation)}</div>` : ''}
             </td>
-          </tr>
-        `).join('')}
+          </tr>`;
+        }).join('')}
       </tbody>
     </table>
   `;
