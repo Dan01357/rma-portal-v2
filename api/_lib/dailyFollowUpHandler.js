@@ -3,6 +3,12 @@ import { authorizeCronOrAdmin } from './cronAuth.js';
 import { syncEmailRepliesInternal } from './imapReplySyncHandler.js';
 import { inlineCidEmailImages } from './emailCidImages.js';
 import {
+  XLSX_PROTECTION_SETTINGS_KEY,
+  parseXlsxProtectionValue,
+  protectXlsxAttachment
+} from './xlsxCrypto.js';
+import { buildFollowUpScopedXlsxAttachment } from '../../src/utils/rmaAlertXlsx.js';
+import {
   createSmtpTransport,
   DEFAULT_EMAIL_RECIPIENTS,
   DEFAULT_SANDBOX_EMAIL,
@@ -189,7 +195,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         DAILY_FOLLOWUP_CONFIG_KEY,
         TEST_SANDBOX_EMAIL_KEY,
         SUPPLIER_DIRECTORY_KEY,
-        TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY
+        TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
+        XLSX_PROTECTION_SETTINGS_KEY
       ]);
 
     if (Array.isArray(settingsRows)) {
@@ -204,6 +211,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const sandboxEmail = normalizeSandboxEmail(
     body.sandboxEmail || settingsMap.get(TEST_SANDBOX_EMAIL_KEY) || DEFAULT_SANDBOX_EMAIL
   );
+  const xlsxProtCfg = parseXlsxProtectionValue(settingsMap.get(XLSX_PROTECTION_SETTINGS_KEY));
 
   const rawFollowUpCfg = settingsMap.get(DAILY_FOLLOWUP_CONFIG_KEY);
   const followUpConfig = {
@@ -775,6 +783,19 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           internalOnly
         };
 
+        const isSupplierStreamGroup = group.isSupplierStream || report?.rma_type === 'supplier_outbound';
+        const rmaPrefix = isSupplierStreamGroup ? 'RMASTATUS' : 'RMA';
+        let scopedXlsxAttachment = buildFollowUpScopedXlsxAttachment(report, {
+          supplierGroup: effectiveGroup,
+          allReports: activeRows,
+          prefix: rmaPrefix,
+          isTestMode: effectiveTestRecord,
+          now: nowDate
+        });
+        if (xlsxProtCfg?.enabled && xlsxProtCfg?.password) {
+          scopedXlsxAttachment = await protectXlsxAttachment(scopedXlsxAttachment, xlsxProtCfg);
+        }
+
         const emailPayload = buildFollowUpEmailContent({
           report,
           allReports: activeRows,
@@ -783,7 +804,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           supplierGroup: effectiveGroup,
           actualRecipients: { toList: finalTo, ccList: finalCc },
           internalOnly,
-          attachFilename: '',
+          attachFilename: scopedXlsxAttachment?.filename || '',
+          prefix: rmaPrefix,
           isTestMode: effectiveTestRecord,
           sandboxEmail,
           now: nowDate
@@ -793,7 +815,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           if (!dryRun && transporter && finalTo.length > 0) {
             const cidPayload = await inlineCidEmailImages({
               html: emailPayload.html,
-              attachments: []
+              attachments: scopedXlsxAttachment ? [scopedXlsxAttachment] : []
             });
             await transporter.sendMail({
               from: `Pingcon Marketing RMA <${smtpUser}>`,
@@ -863,7 +885,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
             supplierName: group.supplierName,
             lineRefs: group.parentLineRefs,
             internalOnly,
-            attachmentFilename: null,
+            attachmentFilename: scopedXlsxAttachment?.filename || null,
             calendarDay: gWf.calendarDay,
             isAcceleratedTestSla: gWf.isAcceleratedTestSla,
             testStepIntervalSeconds: gWf.testStepIntervalSeconds,

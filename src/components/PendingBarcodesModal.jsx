@@ -40,7 +40,8 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  const canVerify = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
+  const canVerify = ['super_admin', 'admin', 'inventory_staff'].includes(currentUser?.role);
+  const canDeletePending = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
 
   // AE & Company state
   const [employees, setEmployees] = useState([]);
@@ -475,6 +476,7 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                               <Edit3 className="w-3.5 h-3.5" />
                               <span>Enter Details</span>
                             </button>
+                            {canDeletePending && (
                             <button
                               type="button"
                               disabled={deletingId === (item.id || item.barcode)}
@@ -489,6 +491,7 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                                 <Trash2 className="w-3.5 h-3.5" />
                               )}
                             </button>
+                            )}
                           </div>
                         ) : (
                           <span className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs font-bold rounded-xl">

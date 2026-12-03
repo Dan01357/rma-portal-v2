@@ -277,10 +277,13 @@ test('handleDailyFollowUp non-dryRun sends Day 1 accelerated email via smtp.tran
   assert.match(sentEmails[0].from, /mailer@pingconmarketing\.com/);
   assert.equal(sentEmails[0].to, 'sandbox-qa@pingconmarketing.com');
   assert.doesNotMatch(sentEmails[0].to, /real-live-vendor@suysing\.com/);
-  assert.match(sentEmails[0].subject, /^\[TEST\] \[RMA-TEST-2026-0999-ABCD\] /);
+  assert.equal(sentEmails[0].subject, '[TEST] RMASTATUS-TEST-2026-0999-ABCD');
   assert.match(sentEmails[0].html, /Status:<\/strong>\s*[A-Za-z]{3}\s+\d{1,2},\s+\d{4}\s+-\s+Day\s+1\s+of\s+10\s+Waiting for Supplier Pickup/i);
+  assert.match(sentEmails[0].html, /border-left:\s*3px solid #2563eb/i);
+  assert.match(sentEmails[0].html, /Each succeeding step may begin earlier/i);
   assert.match(sentEmails[0].text, /Status:\s*[A-Za-z]{3}\s+\d{1,2},\s+\d{4}\s+-\s+Day\s+1\s+of\s+10\s+Waiting for Supplier Pickup/i);
-  assert.equal(Array.isArray(sentEmails[0].attachments) ? sentEmails[0].attachments.length : 0, 0);
+  assert.equal(Array.isArray(sentEmails[0].attachments) ? sentEmails[0].attachments.length : 0, 1);
+  assert.match(sentEmails[0].attachments[0].filename, /\.xlsx$/i);
 
   assert.equal(db.updatePayloads.length, 1);
   assert.equal('updated_at' in db.updatePayloads[0], false);
@@ -635,8 +638,10 @@ test('Point 2 & 3 (Test & Live): explicit saved supplier email routes with inter
   assert.equal(testMail.to, 'day7-edited@qa-vendor.test.ph');
   assert.match(testMail.cc, /qa-internal@pingcon\.ph/);
   assert.match(testMail.cc, /qa-followup-cc@pingcon\.ph/);
-  assert.equal(!testMail.attachments || testMail.attachments.length === 0, true);
-  assert.doesNotMatch(testMail.html, /Attached 2-Way Reply Worksheet/i);
+  assert.equal(testMail.subject, '[TEST] RMASTATUS-TEST-2026-0901-PT2');
+  assert.equal(testMail.attachments?.length, 1);
+  assert.match(testMail.attachments[0].filename, /\.xlsx$/i);
+  assert.match(testMail.html, /Attached RMA Worksheet/i);
 
   const resLive = createMockRes();
   await handleDailyFollowUp(
@@ -665,10 +670,11 @@ test('Point 2 & 3 (Test & Live): explicit saved supplier email routes with inter
   assert.ok(liveMail);
   assert.equal(liveMail.to, 'ops-internal@pingcon.ph');
   assert.match(liveMail.cc, /claims-desk@pingcon\.ph/);
-  assert.match(liveMail.subject, /Internal Reminder/i);
+  assert.equal(liveMail.subject, 'RMASTATUS-2026-0902-PT3');
+  assert.match(liveMail.html, /Internal Action Needed — Supplier Email Pending/i);
 });
 
-test('Point 4 & 5: mixed-supplier batch splits per supplier without follow-up .xlsx attachments, and auto-dispose strips all supplier emails', async () => {
+test('Point 4 & 5: mixed-supplier batch splits per supplier with scoped encrypted follow-up .xlsx attachments, and auto-dispose strips all supplier emails', async () => {
   const { extractRmaUpdatesFromXlsxBuffer } = await import('../../api/_lib/imapReplySyncHandler.js');
   const sentEmails = [];
   const now = new Date('2026-11-28T05:30:00.000Z');
@@ -782,9 +788,17 @@ test('Point 4 & 5: mixed-supplier batch splits per supplier without follow-up .x
   assert.match(suysingMail.html, /Suysing Oil/);
   assert.doesNotMatch(suysingMail.html, /Acme Cracker/);
   assert.doesNotMatch(suysingMail.html, /111\.11/);
-  assert.equal(!acmeMail.attachments || acmeMail.attachments.length === 0, true);
-  assert.equal(!suysingMail.attachments || suysingMail.attachments.length === 0, true);
-  assert.equal(!pendingMail.attachments || pendingMail.attachments.length === 0, true);
+  assert.equal(acmeMail.attachments?.length, 1);
+  assert.equal(suysingMail.attachments?.length, 1);
+  assert.equal(pendingMail.attachments?.length, 1);
+
+  const acmeSheetXml = Buffer.from(acmeMail.attachments[0].content, 'base64').toString('utf8');
+  assert.match(acmeSheetXml, /Acme Cracker/);
+  assert.match(acmeSheetXml, /Acme Juice/);
+  assert.doesNotMatch(acmeSheetXml, /Suysing Oil/);
+  assert.doesNotMatch(acmeSheetXml, /Unassigned Snack/);
+  assert.equal(acmeSheetXml.includes('state="frozen"'), false);
+  assert.equal(acmeSheetXml.includes('mergeCells'), false);
 
   // Auto-dispose on expired Test RMA must strip external supplier emails even if present in rma_scrapped/ae_email
   const disposeSent = [];
@@ -814,5 +828,99 @@ test('Point 4 & 5: mixed-supplier batch splits per supplier without follow-up .x
   assert.equal(disposeSent[0].to, 'scrap-boss@pingcon.ph');
   assert.doesNotMatch(disposeSent[0].to, /leaked-suysing|acme@/);
   assert.doesNotMatch(disposeSent[0].cc || '', /leaked-suysing|acme@/);
+});
+
+test('follow-up .xlsx attachment is encrypted with xlsx_protection_config, Case Closed email uses Incident theme, and compareRmaNumbers sorts 4-digit vs 5-digit naturally', async () => {
+  const officeCrypto = (await import('officecrypto-tool')).default;
+  const { decryptXlsxBufferIfNeeded } = await import('../../api/_lib/xlsxCrypto.js');
+  const { buildCaseClosedThankYouEmailContent } = await import('../../src/utils/followUpWorkflow.js');
+  const { compareRmaNumbers } = await import('../../src/utils/rmaHelpers.js');
+
+  // Natural RMA number ordering (4-digit 0149 must precede 5-digit 00150..00170)
+  const unsorted = [
+    { rma_number: 'RMA-2026-00151-TGP43' },
+    { rma_number: 'RMA-2026-0149-BMX2' },
+    { rma_number: 'RMA-2026-00150-YMB7R' },
+    { rma_number: 'RMA-2026-0087-3797' },
+    { rma_number: 'RMA-2026-00170-ZZZZZ' }
+  ];
+  const asc = [...unsorted].sort(compareRmaNumbers).map((r) => r.rma_number);
+  assert.deepEqual(asc, [
+    'RMA-2026-0087-3797',
+    'RMA-2026-0149-BMX2',
+    'RMA-2026-00150-YMB7R',
+    'RMA-2026-00151-TGP43',
+    'RMA-2026-00170-ZZZZZ'
+  ]);
+
+  // Encrypted follow-up .xlsx attachment round-trip
+  const sentEmails = [];
+  const now = new Date('2026-11-28T05:30:00.000Z');
+  const db = createSupabaseStub({
+    settings: [
+      { key: 'daily_followup_config', value: { autoEnabled: true, autoSendTimePht: '13:00', customerFollowUpDefaultEnabled: true, testStepIntervalSeconds: 60 } },
+      { key: 'xlsx_protection_config', value: { enabled: true, password: 'SecretPassword123!' } },
+      { key: 'test_sandbox_email', value: 'sandbox@pingcon.ph' }
+    ],
+    reports: [
+      {
+        id: 777,
+        rma_number: 'RMA-TEST-2026-0231-X7EJ',
+        rma_type: 'supplier_outbound',
+        status: 'pending',
+        supplier_name: 'Suy Sing Commercial Corp',
+        barcode: '4800111',
+        code: 'SKU-111',
+        name: 'Chips Ahoy',
+        quantity: 3,
+        unit_name: 'pc',
+        created_at: '2026-11-27T01:00:00.000Z',
+        ai_document_metadata: {
+          is_test: true,
+          test_mode: true,
+          follow_up: { enabled: true, started_at: '2026-11-28T05:29:00.000Z', supplier_email_to: 'claims@suysing.test.ph' }
+        }
+      }
+    ]
+  });
+
+  const res = createMockRes();
+  await handleDailyFollowUp(
+    { method: 'POST', query: {}, body: {} },
+    res,
+    { action: 'daily-followup', isTestMode: true, dryRun: false, rmaNumber: 'RMA-TEST-2026-0231-X7EJ' },
+    {
+      supabaseClient: db,
+      authorizeCronOrAdmin: async () => ({ authorized: true, callerType: 'admin', actor: 'QA' }),
+      createSmtpTransport: () => ({
+        configured: true,
+        smtpUser: 'mailer@pingconmarketing.com',
+        transporter: { async sendMail(mail) { sentEmails.push(mail); return { messageId: 'enc-1' }; } }
+      }),
+      now
+    }
+  );
+  assert.equal(res.statusCode, 200);
+  assert.equal(sentEmails.length, 1);
+  assert.equal(sentEmails[0].subject, '[TEST] RMASTATUS-TEST-2026-0231-X7EJ');
+  const rawAttBuf = Buffer.from(sentEmails[0].attachments[0].content, 'base64');
+  assert.equal(officeCrypto.isEncrypted(rawAttBuf), true);
+  const { buffer: decBuf, wasEncrypted } = await decryptXlsxBufferIfNeeded(rawAttBuf, ['SecretPassword123!']);
+  assert.equal(wasEncrypted, true);
+  assert.match(decBuf.toString('utf8'), /RMASTATUS-TEST-2026-0231-X7EJ/);
+  assert.match(decBuf.toString('utf8'), /Chips Ahoy/);
+
+  // Pickup closure Thank You + Case Closed email
+  const closedMail = buildCaseClosedThankYouEmailContent({
+    report: db.reportRows[0],
+    prefix: 'RMASTATUS',
+    isTestMode: true,
+    pickedUpBy: 'Driver Juan',
+    now
+  });
+  assert.equal(closedMail.subject, '[TEST] RMASTATUS-TEST-2026-0231-X7EJ');
+  assert.match(closedMail.html, /Thank you/i);
+  assert.match(closedMail.html, /Case Closed/i);
+  assert.match(closedMail.html, /border-left:\s*3px solid #2563eb/i);
 });
 

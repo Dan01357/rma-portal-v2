@@ -1635,7 +1635,8 @@ export default function QuickRMAActionModal({
   const isHighValueClaim = totalClaimValue > 10000;
   const isSuperAdmin = (verifiedAdmin?.role === 'super_admin' || currentUser?.role === 'super_admin');
   const isAdminOrSuper = isSuperAdmin || verifiedAdmin?.role === 'admin' || currentUser?.role === 'admin';
-  const canIssueCreditMemo = !isHighValueClaim || isSuperAdmin;
+  const isViewerRole = currentUser?.role === 'viewer';
+  const canIssueCreditMemo = isAdminOrSuper && (!isHighValueClaim || isSuperAdmin);
 
   const photoList = getRealPhotos(
     report?.photos ||
@@ -1995,7 +1996,7 @@ export default function QuickRMAActionModal({
                     </span>
                   </div>
 
-                  {!isEditingAiDetails && (
+                  {!isEditingAiDetails && !isViewerRole && (
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
@@ -2755,8 +2756,28 @@ export default function QuickRMAActionModal({
             </div>
           )}
 
-          {/* 4. Access Control Gate */}
-          {report && !verifiedAdmin && (
+          {/* 4. Access Control Gate (or Read-Only Viewer Summary) */}
+          {report && isViewerRole && (
+            <div className="space-y-3">
+              <div className="p-3 bg-slate-100 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-2xl flex items-center justify-between gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                <span>👁️ Viewer Mode (Read-Only) — Actions, edits, and overrides are disabled for your role.</span>
+                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border shrink-0 ${outcome.badgeColor}`}>
+                  {outcome.label}
+                </span>
+              </div>
+              <FollowUpTimelineCard
+                report={report}
+                catalogProducts={savedProductsList}
+                compact={true}
+                onResetTimeline={null}
+              />
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                <RMATimelineAudit report={report} creditMemosList={creditMemosList} />
+              </div>
+            </div>
+          )}
+
+          {report && !verifiedAdmin && !isViewerRole && (
             <div className="p-4 sm:p-5 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-slate-800 dark:to-slate-800/90 border-2 border-amber-300 dark:border-amber-700 rounded-3xl shadow-sm space-y-3.5">
               <div className="flex items-start gap-3">
                 <div className="p-2.5 bg-amber-500 text-white rounded-2xl shadow-xs shrink-0">

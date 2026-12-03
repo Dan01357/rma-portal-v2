@@ -32,6 +32,11 @@ import {
   TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
   parseSupplierDirectoryValue
 } from '../../src/utils/supplierDirectoryHelpers.js';
+import {
+  XLSX_PROTECTION_SETTINGS_KEY,
+  parseXlsxProtectionValue,
+  protectXlsxAttachment
+} from './xlsxCrypto.js';
 
 const EMAIL_RECIPIENTS_KEY = 'email_recipients';
 const EMAIL_RECIPIENTS_BY_TYPE_KEY = 'email_recipients_by_type';
@@ -367,7 +372,8 @@ async function loadReportRuntimeContext(req, body, lastSentKey) {
       TEST_SANDBOX_EMAIL_KEY,
       SECOND_PARTY_COUNTS_KEY,
       SUPPLIER_DIRECTORY_SETTINGS_KEY,
-      TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY
+      TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
+      XLSX_PROTECTION_SETTINGS_KEY
     ]);
 
   if (settingsErr) {
@@ -390,6 +396,7 @@ async function loadReportRuntimeContext(req, body, lastSentKey) {
   const supplierDirEntries = parseSupplierDirectoryValue(
     settingsMap.get(requestedTestMode ? TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY : SUPPLIER_DIRECTORY_SETTINGS_KEY)
   );
+  const xlsxProtCfg = parseXlsxProtectionValue(settingsMap.get(XLSX_PROTECTION_SETTINGS_KEY));
 
   if (respectSchedule && !force && !dryRun && !requestedTestMode) {
     const currentPhtTime = getManilaTimeHhmm(new Date());
@@ -472,6 +479,7 @@ async function loadReportRuntimeContext(req, body, lastSentKey) {
     scopedMemos,
     resolvedStream,
     sendSupplierStatusReports,
+    xlsxProtCfg,
     ...recipients
   };
 }
@@ -618,6 +626,10 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
       }
 
       try {
+        const mainMatrixAttachment = await protectXlsxAttachment(
+          { filename, content: Buffer.from(bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+          ctx.xlsxProtCfg
+        );
         const info = await smtp.transporter.sendMail({
           from: `"${finalFromName}" <${smtp.smtpUser}>`,
           to: finalTo,
@@ -625,7 +637,7 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
           subject: finalSubject,
           html: htmlBody,
           text: textBody,
-          attachments: [{ filename, content: Buffer.from(bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }]
+          attachments: [mainMatrixAttachment]
         });
         emailMessageId = info?.messageId || null;
       } catch (smtpErr) {
@@ -652,13 +664,17 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
           const supFile = `${requestedTestMode ? 'TEST_' : ''}RMASTATUS_MATRIX_${sg.supplierKey}_${startDate}_to_${endDate} ${ts}.xlsx`;
           const supSub = formatTestEmailSubject(`RMASTATUS-MATRIX (${startDate} to ${endDate}) — ${sg.supplierName} (${supRes.dataset.grandTotalPcs} pcs)`, requestedTestMode);
           try {
+            const supMatrixAttachment = await protectXlsxAttachment(
+              { filename: supFile, content: Buffer.from(supRes.bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+              ctx.xlsxProtCfg
+            );
             await smtp.transporter.sendMail({
               from: `"${finalFromName}" <${smtp.smtpUser}>`,
               to: supTo,
               cc: supCc.length > 0 ? supCc : undefined,
               subject: supSub,
               text: `${supSub}\nSupplier: ${sg.supplierName}\nTotal Pcs: ${supRes.dataset.grandTotalPcs}\nNot Returned: ${Number(supRes.dataset.grandNotReturnedPcs || 0)}`,
-              attachments: [{ filename: supFile, content: Buffer.from(supRes.bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }]
+              attachments: [supMatrixAttachment]
             });
             supplierDispatches.push({ supplierName: sg.supplierName, subject: supSub, to: supTo, lineCount: supRes.dataset.lineCount });
           } catch {}
@@ -759,6 +775,10 @@ async function executeDailySummaryEmail(req, payload = {}) {
       if (!smtp.configured) {
         return { status: 200, data: { success: false, notConfigured: true, user: smtp.smtpUser, message: 'SMTP credentials not configured.' } };
       }
+      const mainSummaryAttachment = await protectXlsxAttachment(
+        { filename, content: Buffer.from(bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+        ctx.xlsxProtCfg
+      );
       const info = await smtp.transporter.sendMail({
         from: `"${finalFromName}" <${smtp.smtpUser}>`,
         to: finalTo,
@@ -766,7 +786,7 @@ async function executeDailySummaryEmail(req, payload = {}) {
         subject: finalSubject,
         html: htmlBody,
         text: textBody,
-        attachments: [{ filename, content: Buffer.from(bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }]
+        attachments: [mainSummaryAttachment]
       });
       emailMessageId = info?.messageId || null;
 
@@ -786,13 +806,17 @@ async function executeDailySummaryEmail(req, payload = {}) {
           const supFile = `${requestedTestMode ? 'TEST_' : ''}RMASTATUS_SUMMARY_${sg.supplierKey}_${summaryDateYmd} ${ts}.xlsx`;
           const supSub = formatTestEmailSubject(`RMASTATUS-SUMMARY (${summaryDateYmd}) — ${sg.supplierName} (${supRes.dataset.totalReturnedPcs} pcs)`, requestedTestMode);
           try {
+            const supSummaryAttachment = await protectXlsxAttachment(
+              { filename: supFile, content: Buffer.from(supRes.bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+              ctx.xlsxProtCfg
+            );
             await smtp.transporter.sendMail({
               from: `"${finalFromName}" <${smtp.smtpUser}>`,
               to: supTo,
               cc: supCc.length > 0 ? supCc : undefined,
               subject: supSub,
               text: `${supSub}\nSupplier: ${sg.supplierName}\nItems: ${supRes.dataset.lineCount}, Total Pcs: ${supRes.dataset.totalReturnedPcs}, Not Returned: ${supRes.dataset.totalNotReturnedPcs}`,
-              attachments: [{ filename: supFile, content: Buffer.from(supRes.bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }]
+              attachments: [supSummaryAttachment]
             });
             supplierDispatches.push({ supplierName: sg.supplierName, subject: supSub, to: supTo, lineCount: supRes.dataset.lineCount });
           } catch {}
@@ -898,6 +922,10 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
       if (!smtp.configured) {
         return { status: 200, data: { success: false, notConfigured: true, user: smtp.smtpUser, message: 'SMTP credentials not configured.' } };
       }
+      const mainSummaryAttachment = await protectXlsxAttachment(
+        { filename, content: Buffer.from(bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+        ctx.xlsxProtCfg
+      );
       const info = await smtp.transporter.sendMail({
         from: `"${finalFromName}" <${smtp.smtpUser}>`,
         to: finalTo,
@@ -905,7 +933,7 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
         subject: finalSubject,
         html: htmlBody,
         text: textBody,
-        attachments: [{ filename, content: Buffer.from(bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }]
+        attachments: [mainSummaryAttachment]
       });
       emailMessageId = info?.messageId || null;
 
@@ -928,13 +956,17 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
           const supFile = `${requestedTestMode ? 'TEST_' : ''}RMASTATUS_AUDITMATRIX_${sg.supplierKey}_${startDate}_to_${endDate} ${ts}.xlsx`;
           const supSub = formatTestEmailSubject(`RMASTATUS-AUDITMATRIX (${startDate} to ${endDate}) — ${sg.supplierName}`, requestedTestMode);
           try {
+            const supAuditAttachment = await protectXlsxAttachment(
+              { filename: supFile, content: Buffer.from(supRes.bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+              ctx.xlsxProtCfg
+            );
             await smtp.transporter.sendMail({
               from: `"${finalFromName}" <${smtp.smtpUser}>`,
               to: supTo,
               cc: supCc.length > 0 ? supCc : undefined,
               subject: supSub,
               text: `${supSub}\nSupplier: ${sg.supplierName}\nLines: ${supRes.dataset.lineCount}, Self Pcs: ${supRes.dataset.selfTotals.returned}, Variance: ${supRes.dataset.resultTotals.returned}`,
-              attachments: [{ filename: supFile, content: Buffer.from(supRes.bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }]
+              attachments: [supAuditAttachment]
             });
             supplierDispatches.push({ supplierName: sg.supplierName, subject: supSub, to: supTo, lineCount: supRes.dataset.lineCount });
           } catch {}

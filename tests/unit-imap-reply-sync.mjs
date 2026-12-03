@@ -984,6 +984,26 @@ test('batch .xlsx uses live =SUM formulas, dynamic row heights, omits shared SI/
   assert.ok(matrixXml.includes('Pending Assignment'));
 });
 
+test('bare RMA and RMASTATUS subjects parse cleanly in IMAP reply sync', async () => {
+  const { buildRmaAlertXlsxBytes } = await import('../src/utils/rmaAlertXlsx.js');
+  const { extractRmaUpdatesFromXlsxBuffer } = await import('../api/_lib/imapReplySyncHandler.js');
+
+  for (const subj of ['RMA-2026-0231-X7EJ', 'RMASTATUS-2026-0231-X7EJ', '[TEST] RMASTATUS-TEST-2026-0231-X7EJ']) {
+    const rma = subj.replace(/^\[TEST\]\s*/i, '').replace(/^RMASTATUS-/i, 'RMA-');
+    const bytes = Buffer.from(buildRmaAlertXlsxBytes({
+      rma_number: rma,
+      rma_type: 'supplier_outbound',
+      name: 'Test Product',
+      barcode: '123456',
+      quantity: 2,
+      ai_document_metadata: { is_test: subj.includes('[TEST]') }
+    }, { subject: subj }));
+    const parsed = extractRmaUpdatesFromXlsxBuffer(bytes, { subjectHint: subj });
+    assert.equal(parsed.isRmaWorksheet, true);
+    assert.equal(parsed.rmaNumber, rma);
+  }
+});
+
 
 
 

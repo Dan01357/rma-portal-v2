@@ -47,6 +47,10 @@ const PRESET_EXPIRIES = [
 
 export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, isEmbeddedPage = false }) {
   const isDesktopMd = useIsDesktopMd();
+  const isSuperAdmin = currentUser?.role === 'super_admin';
+  const isViewer = currentUser?.role === 'viewer';
+  const canManageInvites = Boolean(currentUser?.role && !isViewer);
+  const canDeleteInvites = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
   const [invites, setInvites] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   
@@ -54,7 +58,7 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
   const [streamType, setStreamType] = useState('customer_inbound');
   const [inviteIsTestMode, setInviteIsTestMode] = useState(() => {
     try {
-      return typeof window !== 'undefined' && localStorage.getItem('rma_portal_test_mode') === 'true';
+      return isSuperAdmin && typeof window !== 'undefined' && localStorage.getItem('rma_portal_test_mode') === 'true';
     } catch {
       return false;
     }
@@ -135,6 +139,10 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
 
   const handleGenerate = async (e) => {
     e.preventDefault();
+    if (!canManageInvites) {
+      setErrorMessage('Viewers have read-only access and cannot generate RMA invites.');
+      return;
+    }
     const parsedEmails = Array.from(new Set(
       authorizedEmail
         .split(/[,;\s]+/)
@@ -214,6 +222,7 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
   };
 
   const handleSendEmail = async (inv) => {
+    if (!canManageInvites) return;
     setIsSendingEmail(true);
     try {
       await inviteService.sendInviteEmail(inv, inviteExtraRecipients);
@@ -230,6 +239,7 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
   };
 
   const handleRevoke = async (token) => {
+    if (!canManageInvites) return;
     if (!window.confirm('Are you sure you want to revoke this authorization link? Access will be blocked immediately.')) {
       return;
     }
@@ -251,7 +261,7 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
   };
 
   const handleDelete = async (inv) => {
-    if (!inv) return;
+    if (!canDeleteInvites || !inv) return;
     const email = inv.authorized_email || 'this recipient';
     if (!window.confirm(`Permanently delete RMA invite record for ${email}? This will invalidate any associated private return links.`)) {
       return;
@@ -379,7 +389,9 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
             </div>
           )}
 
-          {/* Stream Type Selector Toggle */}
+          {/* Stream Type Selector Toggle & Invite Generator Form (Hidden for Viewers) */}
+          {canManageInvites ? (
+            <>
           <div className="flex flex-wrap p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl gap-2 border border-slate-200 dark:border-slate-700">
             <button
               type="button"
@@ -466,7 +478,8 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
               </span>
             </div>
 
-            {/* Environment Mode Selector: Live Production vs Sandbox Test Mode */}
+            {/* Environment Mode Selector: Live Production vs Sandbox Test Mode (Super Admin only for Test Sandbox) */}
+            {isSuperAdmin && (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700">
               <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
                 Invite Environment:
@@ -499,6 +512,7 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                 </button>
               </div>
             </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {/* Authorized Google Email */}
@@ -721,6 +735,12 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
               </button>
             </div>
           </form>
+            </>
+          ) : (
+            <div className="p-3.5 rounded-2xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2">
+              <span>👁️ Viewer Mode: You can view and copy existing RMA invite links, but creating, emailing, revoking, or deleting invites is restricted.</span>
+            </div>
+          )}
 
           {/* Generated Invite Link Banner */}
           {generatedInvite && (
@@ -993,38 +1013,44 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                                   >
                                     <Copy className="w-3.5 h-3.5" />
                                   </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleSendEmail(inv)}
-                                    disabled={isSendingEmail}
-                                    className="p-1.5 text-emerald-600 hover:text-emerald-800 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition-colors cursor-pointer"
-                                    title="Send Link via Email"
-                                  >
-                                    <Send className="w-3.5 h-3.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRevoke(inv.token || inv.id)}
-                                    className="p-1.5 text-amber-600 hover:text-amber-800 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50 rounded-lg transition-colors cursor-pointer"
-                                    title="Revoke Active Invite Access"
-                                  >
-                                    <Ban className="w-3.5 h-3.5" />
-                                  </button>
+                                  {canManageInvites && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSendEmail(inv)}
+                                        disabled={isSendingEmail}
+                                        className="p-1.5 text-emerald-600 hover:text-emerald-800 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition-colors cursor-pointer"
+                                        title="Send Link via Email"
+                                      >
+                                        <Send className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleRevoke(inv.token || inv.id)}
+                                        className="p-1.5 text-amber-600 hover:text-amber-800 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50 rounded-lg transition-colors cursor-pointer"
+                                        title="Revoke Active Invite Access"
+                                      >
+                                        <Ban className="w-3.5 h-3.5" />
+                                      </button>
+                                    </>
+                                  )}
                                 </>
                               )}
-                              <button
-                                type="button"
-                                disabled={deletingToken === (inv.token || inv.id)}
-                                onClick={() => handleDelete(inv)}
-                                className="p-1.5 text-rose-600 hover:text-rose-800 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-                                title="Delete Invite Record"
-                              >
-                                {deletingToken === (inv.token || inv.id) ? (
-                                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-rose-500" />
-                                ) : (
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                )}
-                              </button>
+                              {canDeleteInvites && (
+                                <button
+                                  type="button"
+                                  disabled={deletingToken === (inv.token || inv.id)}
+                                  onClick={() => handleDelete(inv)}
+                                  className="p-1.5 text-rose-600 hover:text-rose-800 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                                  title="Delete Invite Record"
+                                >
+                                  {deletingToken === (inv.token || inv.id) ? (
+                                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-rose-500" />
+                                  ) : (
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -1100,13 +1126,19 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                           {!isRevoked && !isExpired && (
                             <>
                               <button type="button" onClick={() => handleCopyLink(inv)} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg" title="Copy Invite Link"><Copy className="w-3.5 h-3.5" /></button>
-                              <button type="button" onClick={() => handleSendEmail(inv)} disabled={isSendingEmail} className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg" title="Send Link via Email"><Send className="w-3.5 h-3.5" /></button>
-                              <button type="button" onClick={() => handleRevoke(inv.token || inv.id)} className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg" title="Revoke Active Invite Access"><Ban className="w-3.5 h-3.5" /></button>
+                              {canManageInvites && (
+                                <>
+                                  <button type="button" onClick={() => handleSendEmail(inv)} disabled={isSendingEmail} className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg" title="Send Link via Email"><Send className="w-3.5 h-3.5" /></button>
+                                  <button type="button" onClick={() => handleRevoke(inv.token || inv.id)} className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg" title="Revoke Active Invite Access"><Ban className="w-3.5 h-3.5" /></button>
+                                </>
+                              )}
                             </>
                           )}
-                          <button type="button" disabled={deletingToken === (inv.token || inv.id)} onClick={() => handleDelete(inv)} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg disabled:opacity-50" title="Delete Invite Record">
-                            {deletingToken === (inv.token || inv.id) ? <RefreshCw className="w-3.5 h-3.5 animate-spin text-rose-500" /> : <Trash2 className="w-3.5 h-3.5" />}
-                          </button>
+                          {canDeleteInvites && (
+                            <button type="button" disabled={deletingToken === (inv.token || inv.id)} onClick={() => handleDelete(inv)} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg disabled:opacity-50" title="Delete Invite Record">
+                              {deletingToken === (inv.token || inv.id) ? <RefreshCw className="w-3.5 h-3.5 animate-spin text-rose-500" /> : <Trash2 className="w-3.5 h-3.5" />}
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

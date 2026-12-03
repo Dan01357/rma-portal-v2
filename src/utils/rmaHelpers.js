@@ -2223,4 +2223,55 @@ export function formatTestEmailSubject(subject, isTestMode = false) {
   return clean ? `[TEST] ${clean}` : '[TEST] Notification';
 }
 
+/**
+ * Parses an RMA identifier into structured numeric components so 4-digit (`0149`)
+ * and 5-digit (`00150`) sequence numbers sort naturally instead of lexicographically.
+ */
+export function parseRmaSortKey(rmaOrRecord) {
+  const raw = typeof rmaOrRecord === 'string'
+    ? rmaOrRecord
+    : String(rmaOrRecord?.rma_number || rmaOrRecord?.rmaNumber || '');
+  const trimmed = raw.trim().toUpperCase();
+  const match = trimmed.match(/^(?:(RMASTATUS|RMA)-)?(TEST-)?(\d{4})-(\d+)(?:-([A-Z0-9-]+))?$/i);
+  if (!match) {
+    return { matched: false, raw: trimmed, year: 0, seq: 0, isTest: 0, prefix: '', suffix: '' };
+  }
+  return {
+    matched: true,
+    raw: trimmed,
+    prefix: (match[1] || 'RMA').toUpperCase(),
+    isTest: match[2] ? 1 : 0,
+    year: parseInt(match[3], 10) || 0,
+    seq: parseInt(match[4], 10) || 0,
+    suffix: (match[5] || '').toUpperCase()
+  };
+}
+
+/**
+ * Natural comparator for RMA numbers (handles mixed 4-digit and 5-digit sequence padding).
+ */
+export function compareRmaNumbers(a, b) {
+  const ka = parseRmaSortKey(a);
+  const kb = parseRmaSortKey(b);
+
+  if (ka.matched && kb.matched) {
+    if (ka.year !== kb.year) return ka.year - kb.year;
+    if (ka.seq !== kb.seq) return ka.seq - kb.seq;
+    if (ka.isTest !== kb.isTest) return ka.isTest - kb.isTest;
+    if (ka.prefix !== kb.prefix) return ka.prefix.localeCompare(kb.prefix);
+    if (ka.suffix !== kb.suffix) return ka.suffix.localeCompare(kb.suffix);
+  } else if (ka.matched !== kb.matched) {
+    return ka.matched ? -1 : 1;
+  } else {
+    const cmp = ka.raw.localeCompare(kb.raw, undefined, { numeric: true, sensitivity: 'base' });
+    if (cmp !== 0) return cmp;
+  }
+
+  const lineA = Number(a?._parentLineRef ?? a?.manifest_line_index ?? 0);
+  const lineB = Number(b?._parentLineRef ?? b?.manifest_line_index ?? 0);
+  if (lineA !== lineB) return lineA - lineB;
+  return 0;
+}
+
+
 

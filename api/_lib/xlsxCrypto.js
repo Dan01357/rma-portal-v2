@@ -16,6 +16,17 @@ function parseConfigValue(raw) {
   return typeof raw === 'object' ? raw : {};
 }
 
+export function parseXlsxProtectionValue(rawValue) {
+  const cfg = parseConfigValue(rawValue);
+  const password = String(cfg.password ?? '');
+  const enabled = Boolean(cfg.enabled !== false && password.length > 0);
+  return {
+    enabled,
+    password: enabled ? password : '',
+    rawPassword: password
+  };
+}
+
 /**
  * Loads the New RMA Alert `.xlsx` password-protection configuration strictly from Supabase `rma_settings`.
  * Never reads hardcoded passwords or environment variables.
@@ -32,14 +43,7 @@ export async function resolveXlsxProtectionConfig(dbClient = supabase) {
       return { enabled: false, password: '' };
     }
 
-    const cfg = parseConfigValue(data.value);
-    const password = String(cfg.password ?? '');
-    const enabled = Boolean(cfg.enabled !== false && password.length > 0);
-    return {
-      enabled,
-      password: enabled ? password : '',
-      rawPassword: password
-    };
+    return parseXlsxProtectionValue(data.value);
   } catch {
     return { enabled: false, password: '' };
   }
@@ -55,6 +59,32 @@ export async function encryptXlsxBuffer(buffer, password) {
   if (!pwd) return buf;
   const encrypted = await officeCrypto.encrypt(buf, { password: pwd });
   return Buffer.isBuffer(encrypted) ? encrypted : Buffer.from(encrypted);
+}
+
+/**
+ * Wraps an outbound `.xlsx` attachment object (or raw bytes) with ECMA-376 password protection
+ * whenever `protCfg.enabled` and `protCfg.password` are set.
+ */
+export async function protectXlsxAttachment(attachment, protCfg = null) {
+  if (!attachment || typeof attachment !== 'object') return attachment;
+  const rawBuf = Buffer.isBuffer(attachment.content)
+    ? attachment.content
+    : (attachment.content instanceof Uint8Array
+        ? Buffer.from(attachment.content)
+        : Buffer.from(String(attachment.content || ''), attachment.encoding === 'base64' ? 'base64' : 'utf8'));
+
+  let finalBuf = rawBuf;
+  if (protCfg?.enabled && protCfg?.password) {
+    finalBuf = await encryptXlsxBuffer(rawBuf, protCfg.password);
+  }
+
+  return {
+    ...attachment,
+    content: attachment.encoding === 'base64' ? finalBuf.toString('base64') : finalBuf,
+    ...(attachment.encoding === 'base64' ? { encoding: 'base64' } : {}),
+    contentType: attachment.contentType || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    byteLength: finalBuf.length
+  };
 }
 
 /**

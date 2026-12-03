@@ -71,7 +71,8 @@ import {
   extractDistinctSuppliersFromItems,
   isRealSupplierName,
   isMixedSuppliersSummary,
-  resolveReorderStatus
+  resolveReorderStatus,
+  compareRmaNumbers
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 
@@ -133,7 +134,7 @@ export default function SupplierClaimsTab({
   }, [isTestMode]);
 
   const handleMarkReordered = async (report, nextStatus = 'reordered') => {
-    if (!report || updatingQueueId) return;
+    if (!canOperateWorkflow || !report || updatingQueueId) return;
     const rowKey = report.id || report.rma_number;
     setUpdatingQueueId(rowKey);
     setFollowUpBanner(null);
@@ -158,6 +159,7 @@ export default function SupplierClaimsTab({
   };
 
   const handleRowCloseCase = async (report) => {
+    if (!canOperateWorkflow) return;
     const rowKey = report.id || report.rma_number;
     setUpdatingQueueId(rowKey);
     setFollowUpBanner(null);
@@ -185,7 +187,7 @@ export default function SupplierClaimsTab({
   };
 
   const handleConfirmCoworkerAction = async (item, targetStatus) => {
-    if (!item || updatingQueueId) return;
+    if (!canOperateWorkflow || !item || updatingQueueId) return;
     const rowKey = item.id || item.rma_number;
     setUpdatingQueueId(rowKey);
     const cleanStatus = targetStatus === 'scrapped' ? 'scrapped' : 'restocked';
@@ -245,6 +247,9 @@ export default function SupplierClaimsTab({
   };
 
   // Role permissions
+  const isViewer = currentUser?.role === 'viewer';
+  const canOperateWorkflow = Boolean(currentUser?.role && !isViewer);
+  const canUpdateItemDetails = ['super_admin', 'admin', 'inventory_staff'].includes(currentUser?.role);
   const canDeleteReports = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
 
   // Helper to resolve product information (SKU, Name, Supplier, Price) with fallback to savedProductsList
@@ -613,15 +618,15 @@ export default function SupplierClaimsTab({
     });
 
     list.sort((a, b) => {
+      if (sortField === 'rma_number') {
+        const cmp = compareRmaNumbers(a, b);
+        return sortDirection === 'asc' ? cmp : -cmp;
+      }
       let valA, valB;
       const resA = resolveReportProduct(a);
       const resB = resolveReportProduct(b);
 
       switch (sortField) {
-        case 'rma_number':
-          valA = String(a.rma_number || '').toLowerCase();
-          valB = String(b.rma_number || '').toLowerCase();
-          break;
         case 'supplier_name':
           valA = resA.supplier.toLowerCase();
           valB = resB.supplier.toLowerCase();
@@ -1033,7 +1038,7 @@ export default function SupplierClaimsTab({
                 </span>
 
                 {/* Process Consolidated Batch */}
-                {onOpenSimpleWizard && (
+                {canOperateWorkflow && onOpenSimpleWizard && (
                   <button
                     type="button"
                     onClick={() => onOpenSimpleWizard(selectedItems.length > 1 ? selectedItems : selectedItems[0])}
@@ -1045,7 +1050,7 @@ export default function SupplierClaimsTab({
                 )}
 
                 {/* Archive Selected */}
-                {effectiveBulkArchiveReports && (
+                {canOperateWorkflow && effectiveBulkArchiveReports && (
                   <button
                     type="button"
                     onClick={() => effectiveBulkArchiveReports(selectedItems)}
@@ -1515,14 +1520,16 @@ export default function SupplierClaimsTab({
                                   <span className="text-[9px] text-slate-500">+{manifestGroups.length - 3} more supplier(s)</span>
                                 )}
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => setFollowUpModalReport(r)}
-                                className="px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-700 text-[9.5px] font-black cursor-pointer whitespace-nowrap"
-                                title="Configure Per-Supplier Emails & Split Follow-Ups"
-                              >
-                                📧 Batch Suppliers ({manifestGroups.length})
-                              </button>
+                              {canOperateWorkflow && (
+                                <button
+                                  type="button"
+                                  onClick={() => setFollowUpModalReport(r)}
+                                  className="px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-700 text-[9.5px] font-black cursor-pointer whitespace-nowrap"
+                                  title="Configure Per-Supplier Emails & Split Follow-Ups"
+                                >
+                                  📧 Batch Suppliers ({manifestGroups.length})
+                                </button>
+                              )}
                             </div>
                           ) : (
                             <div className="space-y-0.5">
@@ -1533,15 +1540,17 @@ export default function SupplierClaimsTab({
                                 {res.supplier}
                               </div>
                               {(isPlaceholderSupplier(res.supplier) || rowParty.toEmails.length === 0) ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setFollowUpModalReport(r)}
-                                  className="text-[10px] font-semibold text-amber-700 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-300 underline decoration-amber-400/70 underline-offset-2 hover:bg-amber-50/70 dark:hover:bg-amber-950/30 px-0.5 rounded transition-colors cursor-pointer text-left leading-tight whitespace-nowrap"
-                                  title="Set Supplier Name and Follow-Up Emails (TO/CC)"
-                                >
-                                  + Set Supplier &amp; Email
-                                </button>
-                              ) : (
+                                canOperateWorkflow && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setFollowUpModalReport(r)}
+                                    className="text-[10px] font-semibold text-amber-700 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-300 underline decoration-amber-400/70 underline-offset-2 hover:bg-amber-50/70 dark:hover:bg-amber-950/30 px-0.5 rounded transition-colors cursor-pointer text-left leading-tight whitespace-nowrap"
+                                    title="Set Supplier Name and Follow-Up Emails (TO/CC)"
+                                  >
+                                    + Set Supplier &amp; Email
+                                  </button>
+                                )
+                              ) : canOperateWorkflow ? (
                                 <button
                                   type="button"
                                   onClick={() => setFollowUpModalReport(r)}
@@ -1550,6 +1559,10 @@ export default function SupplierClaimsTab({
                                 >
                                   📧 {rowParty.toEmails[0]}
                                 </button>
+                              ) : (
+                                <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 break-all line-clamp-1 block">
+                                  📧 {rowParty.toEmails[0]}
+                                </span>
                               )}
                             </div>
                           )}
@@ -1712,7 +1725,7 @@ export default function SupplierClaimsTab({
                               String(r.status || 'pending').toLowerCase() !== 'pending' ||
                               r.ai_document_metadata?.follow_up?.case_closed_at
                             );
-                            const primaryAction = onOpenSimpleWizard
+                            const primaryAction = canOperateWorkflow && onOpenSimpleWizard
                               ? {
                                   label: outcome.hasDecision ? 'Edit Claim' : '4-Choice',
                                   ariaLabel: outcome.hasDecision ? 'Edit Claim / 4-Choice' : '4-Choice / Pickup',
@@ -1728,18 +1741,18 @@ export default function SupplierClaimsTab({
                                 }
                               : onOpenQuickAction
                                 ? {
-                                    label: !isManifest && Number(res.qty) > 1 ? 'Split Qty' : 'Details',
-                                    title: !isManifest && Number(res.qty) > 1
+                                    label: (!isManifest && Number(res.qty) > 1 && canOperateWorkflow) ? 'Split Qty' : 'Details',
+                                    title: (!isManifest && Number(res.qty) > 1 && canOperateWorkflow)
                                       ? `Split Qty or edit details for ${r.rma_number}`
                                       : `View details, documents, or audit trail for ${r.rma_number}`,
                                     variant: 'slateSubtle',
-                                    icon: !isManifest && Number(res.qty) > 1 ? <Scissors className="w-3 h-3 shrink-0" /> : <FileText className="w-3 h-3 shrink-0" />,
+                                    icon: (!isManifest && Number(res.qty) > 1 && canOperateWorkflow) ? <Scissors className="w-3 h-3 shrink-0" /> : <FileText className="w-3 h-3 shrink-0" />,
                                     onClick: () => onOpenQuickAction(r.rma_number)
                                   }
                                 : null;
 
                             const menuItems = [
-                              onOpenSimpleWizard && onOpenQuickAction && {
+                              canOperateWorkflow && onOpenSimpleWizard && onOpenQuickAction && {
                                 key: 'details',
                                 label: !isManifest && Number(res.qty) > 1 ? 'Split Qty' : 'Details',
                                 title: !isManifest && Number(res.qty) > 1
@@ -1748,7 +1761,7 @@ export default function SupplierClaimsTab({
                                 icon: !isManifest && Number(res.qty) > 1 ? <Scissors className="w-3.5 h-3.5 text-slate-500" /> : <FileText className="w-3.5 h-3.5 text-slate-500" />,
                                 onClick: () => onOpenQuickAction(r.rma_number)
                               },
-                              !wf.isClosed && {
+                              canOperateWorkflow && !wf.isClosed && {
                                 key: 'case_close',
                                 label: 'Case Close',
                                 title: 'Mark Picked Up & Close 4-Step Workflow Case (stops 10-day countdown)',
@@ -1770,7 +1783,7 @@ export default function SupplierClaimsTab({
                                   onOpenPickupForm(batchGroup.length > 1 ? batchGroup : r);
                                 }
                               },
-                              isItemReadyToRestock(r) && {
+                              canOperateWorkflow && isItemReadyToRestock(r) && {
                                 key: 'confirm_restocked',
                                 label: 'Confirm Restocked in WMS',
                                 title: '1-click confirm that this item has been stocked in WMS (updates status to 6- Restocked)',
@@ -1779,7 +1792,7 @@ export default function SupplierClaimsTab({
                                 icon: <CheckCircle2 className="w-3.5 h-3.5" />,
                                 onClick: () => handleConfirmCoworkerAction(r, 'restocked')
                               },
-                              !resolveReorderStatus(r).isReordered && !['rejected', 'deleted', 'trashed'].includes(String(r.status || '').toLowerCase()) && {
+                              canOperateWorkflow && !resolveReorderStatus(r).isReordered && !['rejected', 'deleted', 'trashed'].includes(String(r.status || '').toLowerCase()) && {
                                 key: 'mark_reordered',
                                 label: 'Mark Reordered',
                                 title: 'Mark replacement PO as Reordered (keeps 4-Choice Outcome & 10-Day SLA unchanged)',
@@ -1788,7 +1801,7 @@ export default function SupplierClaimsTab({
                                 icon: <RotateCcw className="w-3.5 h-3.5" />,
                                 onClick: () => handleMarkReordered(r, 'reordered')
                               },
-                              isItemScrappedNoReorder(r) && {
+                              canOperateWorkflow && isItemScrappedNoReorder(r) && {
                                 key: 'confirm_written_off',
                                 label: 'Confirm Written Off',
                                 title: '1-click confirm that this total loss is written off without re-ordering',
@@ -1797,7 +1810,7 @@ export default function SupplierClaimsTab({
                                 icon: <CheckCircle2 className="w-3.5 h-3.5" />,
                                 onClick: () => handleConfirmCoworkerAction(r, 'scrapped')
                               },
-                              isItemOnHold(r) && {
+                              canOperateWorkflow && isItemOnHold(r) && {
                                 key: 'release_hold',
                                 label: 'Release Hold',
                                 title: 'Release hold and re-triage to Restock, RTV, or Scrap',
@@ -1805,7 +1818,7 @@ export default function SupplierClaimsTab({
                                 icon: <Unlock className="w-3.5 h-3.5" />,
                                 onClick: () => onOpenQuickAction && onOpenQuickAction(r.rma_number)
                               },
-                              !isManifest && res.isUnassigned && (onAssignSku || onEditProductFromReport) && {
+                              canUpdateItemDetails && !isManifest && res.isUnassigned && (onAssignSku || onEditProductFromReport) && {
                                 key: 'assign_sku',
                                 label: 'Assign SKU',
                                 title: `Assign official SKU, pricing, and master vendor for "${res.name || r.barcode}"`,
@@ -1816,7 +1829,7 @@ export default function SupplierClaimsTab({
                                   else if (onEditProductFromReport) onEditProductFromReport(r);
                                 }
                               },
-                              canResetPending && {
+                              canOperateWorkflow && canResetPending && {
                                 key: 'reset_pending',
                                 label: 'Reset to Pending',
                                 title: 'Re-open this item and reset to pending so coworker queues can test restocking/reordering again',
@@ -1838,7 +1851,7 @@ export default function SupplierClaimsTab({
                                   }
                                 }
                               },
-                              effectiveArchiveReport && {
+                              canOperateWorkflow && effectiveArchiveReport && {
                                 key: 'archive',
                                 label: 'Archive to Vault',
                                 title: `Archive RMA #${r.rma_number} to Archive Vault`,
@@ -2155,7 +2168,7 @@ export default function SupplierClaimsTab({
                         <span className={`font-bold ${isPlaceholderSupplier(res.supplier) ? 'text-amber-600 dark:text-amber-400' : 'text-slate-700 dark:text-slate-300'}`}>
                           {res.supplier}
                         </span>
-                        {!isManifest && (
+                        {!isManifest && canOperateWorkflow && (
                           <button
                             type="button"
                             onClick={(e) => {
@@ -2181,8 +2194,9 @@ export default function SupplierClaimsTab({
                             <button
                               key={g.supplierKey}
                               type="button"
-                              onClick={() => setFollowUpModalReport(r)}
-                              className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[9.5px] font-bold text-slate-700 dark:text-slate-200"
+                              disabled={!canOperateWorkflow}
+                              onClick={() => canOperateWorkflow && setFollowUpModalReport(r)}
+                              className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[9.5px] font-bold text-slate-700 dark:text-slate-200 disabled:opacity-80 disabled:cursor-default"
                             >
                               {g.supplierName}: {g.internalOnly ? 'Internal Only' : g.toEmails[0]}
                             </button>
@@ -2233,7 +2247,7 @@ export default function SupplierClaimsTab({
 
                   {/* Mobile Actions */}
                   <div className="flex items-center flex-wrap gap-1.5 pt-1" onClick={(e) => e.stopPropagation()}>
-                    {onOpenSimpleWizard && (
+                    {canOperateWorkflow && onOpenSimpleWizard && (
                       <button
                         type="button"
                         onClick={() => {
@@ -2249,7 +2263,7 @@ export default function SupplierClaimsTab({
                         {outcome.hasDecision ? '✏️ Edit Claim / 4-Choice' : '⚡ 4-Choice / Pickup'}
                       </button>
                     )}
-                    {!wf.isClosed && (
+                    {canOperateWorkflow && !wf.isClosed && (
                       <button
                         type="button"
                         disabled={updatingQueueId === (r.id || r.rma_number)}
@@ -2277,10 +2291,10 @@ export default function SupplierClaimsTab({
                         onClick={() => onOpenQuickAction(r.rma_number)}
                         className="px-2 py-1 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-lg text-[10px] font-bold"
                       >
-                        {!isManifest && Number(res.qty) > 1 ? '✂️ Split Qty' : '📋 Details'}
+                        {(!isManifest && Number(res.qty) > 1 && canOperateWorkflow) ? '✂️ Split Qty' : '📋 Details'}
                       </button>
                     )}
-                    {!resolveReorderStatus(r).isReordered && !['rejected', 'deleted', 'trashed'].includes(String(r.status || '').toLowerCase()) && (
+                    {canOperateWorkflow && !resolveReorderStatus(r).isReordered && !['rejected', 'deleted', 'trashed'].includes(String(r.status || '').toLowerCase()) && (
                       <button
                         type="button"
                         disabled={updatingQueueId === (r.id || r.rma_number)}
@@ -2290,7 +2304,7 @@ export default function SupplierClaimsTab({
                         🔄 Mark Reordered
                       </button>
                     )}
-                    {Boolean(outcome.hasDecision || String(r.status || 'pending').toLowerCase() !== 'pending' || r.ai_document_metadata?.follow_up?.case_closed_at) && (
+                    {canOperateWorkflow && Boolean(outcome.hasDecision || String(r.status || 'pending').toLowerCase() !== 'pending' || r.ai_document_metadata?.follow_up?.case_closed_at) && (
                       <button
                         type="button"
                         disabled={updatingQueueId === (r.id || r.rma_number)}
@@ -2315,7 +2329,7 @@ export default function SupplierClaimsTab({
                         <span>Reset to Pending</span>
                       </button>
                     )}
-                    {effectiveArchiveReport && (
+                    {canOperateWorkflow && effectiveArchiveReport && (
                       <button
                         type="button"
                         onClick={() => {
@@ -2428,6 +2442,7 @@ export default function SupplierClaimsTab({
           }).catch(() => {});
         }}
         isTestMode={isTestMode}
+        currentUser={currentUser}
       />
 
     </div>

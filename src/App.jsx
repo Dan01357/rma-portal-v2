@@ -1052,6 +1052,10 @@ export default function App() {
   const [pickupFormReports, setPickupFormReports] = useState([]);
 
   const openSimpleWizardModal = (reportOrList, initialMode = 'wizard') => {
+    if (isAdminView && isViewer) {
+      showToast('Viewers have read-only access.', 'error');
+      return;
+    }
     if (Array.isArray(reportOrList)) {
       const list = reportOrList.filter(Boolean);
       if (list.length === 0) return;
@@ -1269,18 +1273,28 @@ export default function App() {
         scheduleBackgroundRefresh();
       }
     };
+    const handleEmployeesChanged = () => {
+      authService.getEmployees(true).then((staff) => {
+        if (Array.isArray(staff)) {
+          setStaffList(staff);
+          syncCurrentUserFromStaffList(staff);
+        }
+      }).catch(() => {});
+    };
     window.addEventListener('storage', handleSyncTestMode);
     window.addEventListener('rma-data-changed', handleRmaDataEvent);
+    window.addEventListener('rma-employees-changed', handleEmployeesChanged);
     return () => {
       window.removeEventListener('storage', handleSyncTestMode);
       window.removeEventListener('rma-data-changed', handleRmaDataEvent);
+      window.removeEventListener('rma-employees-changed', handleEmployeesChanged);
     };
   }, [currentUser]);
 
   const toggleTestMode = () => {
-    const isAllowed = currentUser?.role === 'super_admin' || currentUser?.role === 'admin' || currentUser?.role === 'inventory_staff';
+    const isAllowed = currentUser?.role === 'super_admin';
     if (!isAllowed) {
-      showToast('Simulation / Test Mode is restricted to authorized staff.', 'error');
+      showToast('Simulation / Test Mode is strictly restricted to Super Admin.', 'error');
       setIsTestMode(false);
       try {
         localStorage.setItem('rma_portal_test_mode', 'false');
@@ -1389,11 +1403,14 @@ export default function App() {
   };
 
   // Role Permissions
+  const isViewer = currentUser?.role === 'viewer';
+  const canOperateWorkflow = Boolean(currentUser?.role && !isViewer);
   const canManageRoles = currentUser?.role === 'super_admin';
   const canEditProducts = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
   const canDeleteProducts = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
   const canDeleteReports = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
-  const canVerifyBarcodes = currentUser?.role !== 'viewer';
+  const canManageCreditMemos = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
+  const canVerifyBarcodes = ['super_admin', 'admin', 'inventory_staff'].includes(currentUser?.role);
 
   // Dedicated Confirmation Modal State for Deletions
   const [deleteModalState, setDeleteModalState] = useState(null); // { type, item, id, rmaNumber, title, itemName, itemDetails, itemType }
@@ -1434,6 +1451,10 @@ export default function App() {
   };
 
   const handleArchiveReport = async (id, rmaNumber, item) => {
+    if (!canOperateWorkflow) {
+      showToast('Viewers have read-only access.', 'error');
+      return;
+    }
     mutationEpochRef.current += 1;
     try {
       setRecentReportsList(prev => prev.map(r => {
@@ -1462,6 +1483,10 @@ export default function App() {
   };
 
   const handleBulkArchiveReports = async (reportsList) => {
+    if (!canOperateWorkflow) {
+      showToast('Viewers have read-only access.', 'error');
+      return;
+    }
     mutationEpochRef.current += 1;
     try {
       const idSet = new Set(reportsList.map(r => r.id).filter(Boolean));
@@ -1493,6 +1518,10 @@ export default function App() {
   };
 
   const handleRestoreFromTrashOrArchive = async (item) => {
+    if (!canDeleteReports) {
+      showToast('You do not have permission to restore archived or trashed reports.', 'error');
+      return;
+    }
     if (!item) return;
     mutationEpochRef.current += 1;
     setRecentReportsList(prev => prev.map(r => {
@@ -1521,6 +1550,10 @@ export default function App() {
   };
 
   const handlePermanentlyDeleteReport = async (item) => {
+    if (!canDeleteReports) {
+      showToast('You do not have permission to permanently delete reports.', 'error');
+      return;
+    }
     if (!item) return;
     mutationEpochRef.current += 1;
     try {
@@ -1540,6 +1573,10 @@ export default function App() {
   };
 
   const handleEmptyTrash = async () => {
+    if (!canDeleteReports) {
+      showToast('You do not have permission to empty the trash bin.', 'error');
+      return;
+    }
     if (trashedReportsList.length === 0) {
       showToast('Trash Bin is already empty.', 'info');
       return;
@@ -1600,6 +1637,10 @@ export default function App() {
 
   // Credit Memo Handlers
   const handleOpenCreditMemoForReport = (reportOrList) => {
+    if (!canManageCreditMemos) {
+      showToast('Only Admin or Super Admin can issue Finance Credit Memos.', 'error');
+      return;
+    }
     const list = Array.isArray(reportOrList)
       ? reportOrList.filter(Boolean)
       : (reportOrList ? [reportOrList] : []);
@@ -1628,6 +1669,10 @@ export default function App() {
   };
 
   const handleOpenCreateCreditMemo = () => {
+    if (!canManageCreditMemos) {
+      showToast('Only Admin or Super Admin can issue Finance Credit Memos.', 'error');
+      return;
+    }
     setSelectedCreditMemoReport(null);
     setSelectedCreditMemoReports([]);
     setEditingCreditMemo(null);
@@ -1635,6 +1680,10 @@ export default function App() {
   };
 
   const handleEditCreditMemo = (memo) => {
+    if (!canManageCreditMemos) {
+      showToast('Only Admin or Super Admin can edit Finance Credit Memos.', 'error');
+      return;
+    }
     setSelectedCreditMemoReport(null);
     setSelectedCreditMemoReports([]);
     setEditingCreditMemo(memo);
@@ -1643,6 +1692,10 @@ export default function App() {
 
   // Edit item from Return Reports to save into Products catalog
   const handleEditProductFromReport = (reportOrChild) => {
+    if (!canVerifyBarcodes) {
+      showToast('Viewers have read-only access and cannot assign SKUs.', 'error');
+      return;
+    }
     if (!reportOrChild) return;
     const isChild = Boolean(reportOrChild.is_manifest_child);
     const barcodeStr = String(reportOrChild.barcode || '').trim();
@@ -2088,6 +2141,10 @@ export default function App() {
   }, [adminActiveTab, sandboxSubTab]);
 
   const handleResetReportToPending = async (item) => {
+    if (!canOperateWorkflow) {
+      showToast('Viewers have read-only access.', 'error');
+      return;
+    }
     if (!item) return;
     try {
       setUpdatingQueueId(item.id || item.rma_number);
@@ -2168,6 +2225,10 @@ export default function App() {
 
   // 1-Click Coworker Action Handler: Mark as Stocked in WMS ('restocked') or Mark Re-ordered from Supplier ('scrapped')
   const handleConfirmCoworkerAction = async (item, targetStatus) => {
+    if (!canOperateWorkflow) {
+      showToast('Viewers have read-only access.', 'error');
+      return;
+    }
     if (!item || updatingQueueId) return;
     const rowKey = item.id || item.rma_number;
     setUpdatingQueueId(rowKey);
@@ -2739,6 +2800,40 @@ export default function App() {
     } catch (e) { }
   };
 
+  const syncCurrentUserFromStaffList = React.useCallback((staff) => {
+    if (!Array.isArray(staff) || staff.length === 0) return;
+    const activeSessionUser = authService.getCurrentUser();
+    const targetEmail = String(activeSessionUser?.email || '').toLowerCase().trim();
+    if (!targetEmail) return;
+    const matched = staff.find(e => String(e?.email || '').toLowerCase().trim() === targetEmail);
+    if (!matched) return;
+    if (matched.is_active === false) {
+      authService.logout();
+      setCurrentUser(null);
+      showToast('Your account was marked inactive. You have been signed out.', 'error');
+      return;
+    }
+    const nextRole = matched.role || activeSessionUser.role;
+    const nextName = matched.name || activeSessionUser.name;
+    const nextDept = matched.department || activeSessionUser.department;
+    if (
+      nextRole !== activeSessionUser.role ||
+      nextName !== activeSessionUser.name ||
+      nextDept !== activeSessionUser.department
+    ) {
+      const updatedUser = {
+        ...activeSessionUser,
+        name: nextName,
+        role: nextRole,
+        department: nextDept
+      };
+      try {
+        localStorage.setItem('rma_portal_admin_session', JSON.stringify(updatedUser));
+      } catch {}
+      setCurrentUser(updatedUser);
+    }
+  }, []);
+
   const executeRefreshBatch = async () => {
     const batchEpoch = mutationEpochRef.current;
     let sawStaleMutation = false;
@@ -2762,7 +2857,10 @@ export default function App() {
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
         setSavedProductsList(saved || []);
       }),
-      authService.getEmployees().then(staff => setStaffList(staff || [])),
+      authService.getEmployees().then(staff => {
+        setStaffList(staff || []);
+        syncCurrentUserFromStaffList(staff || []);
+      }),
       creditMemoService.getCreditMemos().then(memos => {
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
         setCreditMemosList(memos || []);
@@ -5633,6 +5731,7 @@ export default function App() {
                       isOpen={true}
                       isEmbeddedPage={true}
                       isTestMode={isTestMode}
+                      currentUser={currentUser}
                       onClose={() => setAdminActiveTab('supplier_claims')}
                       onShowToast={showToast}
                     />

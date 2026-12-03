@@ -2889,6 +2889,7 @@ export default function SettingsTab({
         isOpen={isDirectoryOpen}
         onClose={() => setIsDirectoryOpen(false)}
         isTestMode={isTestMode}
+        currentUser={currentUser}
       />
 
       {/* Second Party Audit Matrix Reconciliation Counts Modal */}

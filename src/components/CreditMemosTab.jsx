@@ -28,7 +28,8 @@ import {
   formatDateYmd,
   formatSaveFileTimestamp,
   getCreditMemoConsolidatedItems,
-  getCreditMemoRmaNumbers
+  getCreditMemoRmaNumbers,
+  compareRmaNumbers
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 
@@ -134,15 +135,15 @@ export default function CreditMemosTab({
     });
 
     list.sort((a, b) => {
+      if (sortField === 'rma_number') {
+        const cmp = compareRmaNumbers(a, b);
+        return sortDirection === 'asc' ? cmp : -cmp;
+      }
       let valA, valB;
       switch (sortField) {
         case 'credit_memo_number':
           valA = String(a.credit_memo_number || '').toLowerCase();
           valB = String(b.credit_memo_number || '').toLowerCase();
-          break;
-        case 'rma_number':
-          valA = String(a.rma_number || '').toLowerCase();
-          valB = String(b.rma_number || '').toLowerCase();
           break;
         case 'supplier_name':
           valA = String(a.supplier_name || '').toLowerCase();

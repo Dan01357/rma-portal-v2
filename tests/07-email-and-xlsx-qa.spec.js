@@ -114,8 +114,8 @@ function assertStrictOoxmlWorkbook(buf, { expectMatrixPanes = true } = {}) {
 
   const sheetXml = entries.get('xl/worksheets/sheet1.xml');
   if (expectMatrixPanes) {
-    // Unfrozen & unmerged strict layout rule: zero frozen panes and zero merged cells
-    expect(sheetXml).not.toContain('state="frozen"');
+    // Overall Matrix freezes Columns A..E and Rows 1..5 (F6) with zero merged cells
+    expect(sheetXml).toContain('topLeftCell="F6" activePane="bottomRight" state="frozen"');
     expect(sheetXml).not.toContain('<mergeCell');
   }
 
@@ -1082,11 +1082,11 @@ test.describe('Suite 07: Emails (Intake + 4 Lifecycle Events w/ PDF), mgan@pingc
             },
             isTestMode: true
           });
-          expect(built.subject).toMatch(/^\[TEST\] \[RMA-TEST-DAY-\d+\]/);
+          expect(built.subject).toMatch(/^\[TEST\] (?:RMA|RMASTATUS)-TEST-DAY-\d+$/);
           expect(built.html).toContain('Status:');
           expect(built.html).toContain(`Day ${dayNum} of 10`);
           expect(built.html).toContain(streamSpec.expectedHeader);
-          expect(built.html).toContain('4-Step Workflow');
+          expect(built.html).toContain('Each succeeding step may begin earlier');
           expect(built.html).toContain('Step 1 – RMA Filed');
           expect(built.html).toContain(`Day ${dayNum} of 10`);
           expect(built.html).toContain('10 calendar days');

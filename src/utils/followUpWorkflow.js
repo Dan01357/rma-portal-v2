@@ -1267,17 +1267,80 @@ export function buildFollowUpEmailStatusLine({ report, calendarDay, now = new Da
   return `${monthDayYr} - Day ${clampedDay} of ${FOLLOW_UP_MAX_DAYS} ${actionPhrase}`;
 }
 
-export function buildFollowUpEmailSubject({ report, supplierName, calendarDay, prefix = 'RMA', isTestMode = false, internalOnly = false, now = new Date() }) {
-  const rmaNumber = report?.rma_number || report?.rmaNumber || 'RMA-PENDING';
+export function buildFollowUpEmailSubject({ report, supplierName, prefix = 'RMA', isTestMode = false }) {
+  const rmaNumber = report?.rma_number || report?.rmaNumber || supplierName || 'RMA-PENDING';
   const taggedRma = formatPrefixedRmaTag(rmaNumber, prefix);
-  const productLabel = resolvePrimaryProductName(report, supplierName || 'RMA Follow-Up');
-  const clampedDay = Math.max(1, Math.min(FOLLOW_UP_MAX_DAYS, Number(calendarDay || 1)));
-  const isSupplier = report?.rma_type === 'supplier_outbound';
-  const internalSuffix = internalOnly
-    ? (isSupplier ? ' [Internal Reminder - Day ' + clampedDay + ' of ' + FOLLOW_UP_MAX_DAYS + ']' : ' [Internal Reminder]')
+  return formatTestEmailSubject(taggedRma, isTestMode);
+}
+
+/**
+ * Shared Incident-style email layout (white card on light-gray canvas, greeting,
+ * left-blue-bordered callout box, itemized details, closing note, and official notice footer).
+ */
+export function renderIncidentEmailShell({
+  testBannerHtml = '',
+  internalNoticeHtml = '',
+  greeting = 'Hello,',
+  introHtml = '',
+  calloutHtml = '',
+  attachmentHtml = '',
+  itemsHtml = '',
+  extraHtml = '',
+  closingHtml = '',
+  footerNote = 'This is an official system-generated notice. Keep it for your records.'
+} = {}) {
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"></head>
+    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b;">
+      <div style="max-width: 660px; margin: 0 auto; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; padding: 28px 30px;">
+        ${testBannerHtml}
+        ${internalNoticeHtml}
+        <p style="margin: 0 0 12px; font-size: 14px; color: #1e293b;">${greeting}</p>
+        ${introHtml ? `<div style="font-size: 13.5px; line-height: 1.55; color: #334155; margin-bottom: 16px;">${introHtml}</div>` : ''}
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3px solid #2563eb; border-radius: 8px; padding: 16px 18px; margin: 16px 0; font-size: 13px; line-height: 1.55; color: #1e293b;">
+          ${calloutHtml}
+        </div>
+        ${attachmentHtml}
+        ${itemsHtml}
+        ${extraHtml}
+        ${closingHtml ? `<div style="margin-top: 18px; font-size: 13.5px; line-height: 1.55; color: #334155;">${closingHtml}</div>` : ''}
+        <div style="margin-top: 22px; padding-top: 14px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #64748b;">
+          ${footerNote}
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+}
+
+export function renderIncidentWorkflowBulletsHtml(wf) {
+  const step1Ymd = wf?.step1?.dateYmd || getManilaDateYmd(wf?.startedAtIso || new Date());
+  const step1DateLabel = formatMonthDayYear(step1Ymd) || wf?.step1?.dateDisplay || 'N/A';
+  const step2StartYmd = addManilaCalendarDaysYmd(step1Ymd, 1);
+  const step2EndYmd = addManilaCalendarDaysYmd(step1Ymd, FOLLOW_UP_MAX_DAYS);
+  const step2Range = step2StartYmd && step2EndYmd
+    ? `${formatMonthDayYear(step2StartYmd)} to ${formatMonthDayYear(step2EndYmd)}`
     : '';
-  const base = `[${taggedRma}] ${productLabel}${internalSuffix}`;
-  return formatTestEmailSubject(base, isTestMode);
+  const step2Suffix = wf?.step2?.text ? ` — ${wf.step2.text}` : '';
+  const step3Label = wf?.step3?.dateDisplay || 'Pending Pickup';
+  const step4Label = wf?.step4?.dateDisplay || 'Open';
+
+  return `
+    <div style="border-top: 1px solid #e2e8f0; margin: 14px 0 0; padding-top: 12px;">
+      <div style="font-weight: 700; color: #0f172a; margin-bottom: 4px;">Workflow</div>
+      <div style="font-size: 12.5px; color: #334155; margin-bottom: 8px;">
+        Each succeeding step may begin earlier if the maximum allotted number of days for the current step is not fully utilized.
+      </div>
+      <ul style="margin: 0; padding-left: 18px; font-size: 12.5px; color: #1e293b; line-height: 1.6;">
+        <li><strong>Step 1 – RMA Filed</strong> ${escapeHtml(step1DateLabel)}</li>
+        <li><strong>Step 2 – Approval</strong> ${escapeHtml(step2Range)}${escapeHtml(step2Suffix)}</li>
+        <li><strong>Step 3 – Health Hazard, Finished Picked Up</strong> ${escapeHtml(step3Label)}</li>
+        <li><strong>Step 4 – RMA Closed</strong> ${escapeHtml(step4Label)}</li>
+      </ul>
+    </div>
+  `;
 }
 
 export function renderWorkflowStepsHtml(wf) {
@@ -1455,14 +1518,12 @@ export function buildFollowUpEmailContent({
     ? Boolean(internalOnly)
     : Boolean(supplierGroup ? supplierGroup.internalOnly : (wf.party.toEmails.length === 0));
 
+  const taggedRma = formatPrefixedRmaTag(rmaNumber, prefix);
   const subject = buildFollowUpEmailSubject({
     report: scopedReport,
     supplierName: partyName,
-    calendarDay: wf.calendarDay,
     prefix,
-    isTestMode,
-    internalOnly: isInternalReminder,
-    now
+    isTestMode
   });
   const statusLine = buildFollowUpEmailStatusLine({
     report: scopedReport,
@@ -1483,57 +1544,68 @@ export function buildFollowUpEmailContent({
   const savedSupplierCc = supplierGroup ? supplierGroup.ccEmails : wf.party.ccEmails;
 
   const daysRemaining = Math.max(0, FOLLOW_UP_MAX_DAYS - wf.calendarDay);
-  const html = `
-    <!DOCTYPE html>
-    <html>
-    <head><meta charset="utf-8"></head>
-    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b;">
-      <div style="max-width: 660px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden;">
-        <div style="background: #92400e; padding: 22px 26px; color: #ffffff;">
-          <div style="display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: uppercase; background: rgba(255,255,255,0.2); margin-bottom: 8px;">
-            ${isTestMode ? `[TEST] DAY ${wf.calendarDay} OF 10 FOLLOW-UP` : `DAY ${wf.calendarDay} OF 10 PICKUP FOLLOW-UP`}${isInternalReminder ? ' • INTERNAL ONLY (SUPPLIER EMAIL PENDING)' : ''}
-          </div>
-          <h1 style="margin: 0; font-size: 19px; font-weight: 800;">${isTestMode ? '[TEST] ' : ''}Bad Order Pickup Follow-Up: ${escapeHtml(rmaNumber)}</h1>
-          <div style="font-size: 12px; opacity: 0.9; margin-top: 4px;">
-            ${wf.isSupplierStream ? 'Supplier / Vendor' : 'Customer / Party'}: <strong>${escapeHtml(partyName)}</strong> • ${daysRemaining} calendar day(s) remaining in 10-day window
-          </div>
-        </div>
-        <div style="padding: 24px;">
-          <div style="background: #fef3c7; border-left: 4px solid #d97706; color: #78350f; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px;">
-            <strong>Status:</strong> ${escapeHtml(statusLine)}
-          </div>
+  const step1Ymd = wf.step1.dateYmd || getManilaDateYmd(wf.startedAtIso || now);
+  const step2EndYmd = addManilaCalendarDaysYmd(step1Ymd, FOLLOW_UP_MAX_DAYS);
+  const dueDateDisplay = formatMonthDayYear(step2EndYmd) || 'the 10-day deadline';
 
-          ${isTestMode ? `
-          <div style="background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; font-weight: 700; line-height: 1.5;">
-            🧪 TEST MODE ACTIVE${wf.isAcceleratedTestSla ? ` (Accelerated SLA: 1 Simulated Day = ${escapeHtml(formatDurationCompact(wf.testStepIntervalSeconds))})` : ''} — Live vendor directory bypassed.<br/>
-            Routed TO: <span style="font-family: monospace;">${escapeHtml(routedToList.join(', '))}</span>${routedCcList.length > 0 ? ` • CC: <span style="font-family: monospace;">${escapeHtml(routedCcList.join(', '))}</span>` : ''}<br/>
-            ${savedSupplierTo.length > 0 ? `Saved Test Supplier Email(s): <span style="font-family: monospace;">${escapeHtml(savedSupplierTo.join(', '))}</span>${savedSupplierCc.length > 0 ? ` (CC: ${escapeHtml(savedSupplierCc.join(', '))})` : ''}` : `Supplier Email: Pending Assignment (Internal/Sandbox Recipients Only)`}
-          </div>` : ''}
+  const testBannerHtml = isTestMode
+    ? `
+      <div style="background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; font-weight: 700; line-height: 1.5;">
+        🧪 TEST MODE ACTIVE${wf.isAcceleratedTestSla ? ` (Accelerated SLA: 1 Simulated Day = ${escapeHtml(formatDurationCompact(wf.testStepIntervalSeconds))})` : ''} — Live vendor directory bypassed.<br/>
+        Routed TO: <span style="font-family: monospace;">${escapeHtml(routedToList.join(', '))}</span>${routedCcList.length > 0 ? ` • CC: <span style="font-family: monospace;">${escapeHtml(routedCcList.join(', '))}</span>` : ''}<br/>
+        ${savedSupplierTo.length > 0 ? `Saved Test Supplier Email(s): <span style="font-family: monospace;">${escapeHtml(savedSupplierTo.join(', '))}</span>${savedSupplierCc.length > 0 ? ` (CC: ${escapeHtml(savedSupplierCc.join(', '))})` : ''}` : `Supplier Email: Pending Assignment (Internal/Sandbox Recipients Only)`}
+      </div>`
+    : '';
 
-          ${isInternalReminder ? `
-          <div style="background: #eff6ff; border: 1px solid #93c5fd; color: #1e3a8a; padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; line-height: 1.5;">
-            <strong>📋 Internal Action Needed — Supplier Email Pending:</strong> No external supplier email is assigned to <strong>${escapeHtml(partyName)}</strong> yet, so this reminder was sent strictly to your internal team. Save a Supplier Email in the Portal or reply to the initial New RMA Alert email with its edited <code>.xlsx</code> worksheet to automatically include the supplier on upcoming follow-ups.
-          </div>` : ''}
+  const internalNoticeHtml = isInternalReminder
+    ? `
+      <div style="background: #eff6ff; border: 1px solid #93c5fd; color: #1e3a8a; padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; line-height: 1.5;">
+        <strong>Internal Action Needed — Supplier Email Pending:</strong> No external supplier email is assigned to <strong>${escapeHtml(partyName)}</strong> yet, so this reminder was sent strictly to your internal team. Save a Supplier Email in the Portal or reply with an updated worksheet to include the supplier automatically.
+      </div>`
+    : '';
 
-          <div style="background: #fff1f2; border: 2px solid #fda4af; color: #881337; padding: 14px 16px; border-radius: 12px; margin-bottom: 18px; font-size: 13px; line-height: 1.5;">
-            <div style="font-weight: 900; text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; margin-bottom: 4px;">⚠️ 10-Calendar-Day Health &amp; Sanitation Disposal Notice</div>
-            <strong>${escapeHtml(warningText)}</strong>
-          </div>
+  const introHtml = wf.isSupplierStream
+    ? `This is a daily follow-up for RMA <strong>${escapeHtml(taggedRma)}</strong> (${daysRemaining} calendar day(s) remaining in the 10-day pickup window).`
+    : `This is a daily follow-up for RMA <strong>${escapeHtml(taggedRma)}</strong> (${daysRemaining} calendar day(s) remaining in the 10-day handover window).`;
 
-          <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #475569; margin-bottom: 4px;">4-Step Workflow &amp; Dates (${escapeHtml(rmaNumber)})</div>
-          ${renderWorkflowStepsHtml(wf)}
-
-          <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 18px 0 4px;">Item Details (${rows.length})</div>
-          ${tableHtml}
-          ${photosHtml}
-        </div>
-        <div style="background: #f1f5f9; padding: 14px 24px; font-size: 11px; color: #64748b; text-align: center; border-top: 1px solid #e2e8f0;">
-          Pingcon Marketing Operations • Automated 10-Calendar-Day RMA Follow-Up Reminder (${escapeHtml(getManilaDateYmd(now))} Asia/Manila)
-        </div>
-      </div>
-    </body>
-    </html>
+  const calloutHtml = `
+    <div style="margin-bottom: 8px;"><strong>Status:</strong> ${escapeHtml(statusLine)}</div>
+    <div style="margin-bottom: 6px;"><strong>${wf.isSupplierStream ? 'Supplier / Vendor' : 'Customer / Party'}:</strong> ${escapeHtml(partyName)}</div>
+    <div style="margin-bottom: 10px;"><strong>RMA Reference:</strong> <span style="font-family: monospace;">${escapeHtml(taggedRma)}</span></div>
+    <div style="color: #881337; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 6px; padding: 10px 12px; font-size: 12.5px;">
+      <strong>10-Calendar-Day Health &amp; Sanitation Notice:</strong> ${escapeHtml(warningText)}
+    </div>
+    ${renderIncidentWorkflowBulletsHtml(wf)}
   `;
+
+  const attachmentHtml = attachFilename
+    ? `<div style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 12px;">
+        📎 Attached RMA Worksheet (<code>.xlsx</code>): <strong style="font-family: monospace;">${escapeHtml(attachFilename)}</strong>
+       </div>`
+    : '';
+
+  const itemsHtml = `
+    <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 16px 0 4px;">Items for Return (${rows.length})</div>
+    ${tableHtml}
+  `;
+
+  const closingHtml = `
+    <p style="margin: 0 0 10px;">Please coordinate pickup on or before <strong>${escapeHtml(dueDateDisplay)}</strong>.</p>
+    <p style="margin: 0;">Thank you for your cooperation.</p>
+  `;
+
+  const html = renderIncidentEmailShell({
+    testBannerHtml,
+    internalNoticeHtml,
+    greeting: `Hello ${escapeHtml(partyName)},`,
+    introHtml,
+    calloutHtml,
+    attachmentHtml,
+    itemsHtml,
+    extraHtml: photosHtml,
+    closingHtml,
+    footerNote: `This is an official system-generated notice. Keep it for your records. • Pingcon Marketing Operations (${escapeHtml(getManilaDateYmd(now))} Asia/Manila)`
+  });
 
   const timelineText = Array.isArray(wf.timelineDays)
     ? wf.timelineDays.map((d) => (
@@ -1655,10 +1727,9 @@ export function buildCaseClosedThankYouEmailContent({
   const partyName = wf.isSupplierStream
     ? wf.party.supplierName
     : (wf.party.supplierName !== 'Pending Assignment' ? wf.party.supplierName : wf.party.customerBranch);
-  const productLabel = resolvePrimaryProductName(report, partyName || 'Returned Item');
   const monthDayYr = formatMonthDayYear(now);
   const statusLine = `${monthDayYr} - Case Closed (Finished Picked Up)`;
-  const subject = formatTestEmailSubject(`[${taggedRma}] ${productLabel} — Case Closed (Thank You)`, isTestMode);
+  const subject = formatTestEmailSubject(taggedRma, isTestMode);
 
   const { rows, photos, tableHtml, photosHtml } = renderItemsAndPhotosHtml(report, allReports, catalogProducts);
   const routedToStr = Array.isArray(actualRecipients?.toList) && actualRecipients.toList.length > 0
@@ -1670,50 +1741,45 @@ export function buildCaseClosedThankYouEmailContent({
 
   const closureDetail = closeReason || (pickedUpBy ? `Picked up by ${pickedUpBy}` : 'Pickup completed and confirmed by Warehouse Operations');
 
-  const html = `
-    <!DOCTYPE html>
-    <html>
-    <head><meta charset="utf-8"></head>
-    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b;">
-      <div style="max-width: 660px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden;">
-        <div style="background: #065f46; padding: 22px 26px; color: #ffffff;">
-          <div style="display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: uppercase; background: rgba(255,255,255,0.2); margin-bottom: 8px;">
-            ${isTestMode ? '[TEST] CASE CLOSED • THANK YOU' : 'PICKUP COMPLETED • CASE CLOSED'}
-          </div>
-          <h1 style="margin: 0; font-size: 19px; font-weight: 800;">${isTestMode ? '[TEST] ' : ''}Thank You — RMA Case Closed: ${escapeHtml(rmaNumber)}</h1>
-          <div style="font-size: 12px; opacity: 0.92; margin-top: 4px;">
-            ${wf.isSupplierStream ? 'Supplier / Vendor' : 'Customer / Party'}: <strong>${escapeHtml(partyName)}</strong> • Closed on ${escapeHtml(formatDateTimeYmdHm(now))} (Asia/Manila)
-          </div>
-        </div>
-        <div style="padding: 24px;">
-          <div style="background: #ecfdf5; border-left: 4px solid #10b981; color: #065f46; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px;">
-            <strong>Status:</strong> ${escapeHtml(statusLine)}
-          </div>
+  const testBannerHtml = isTestMode
+    ? `
+      <div style="background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; font-weight: 700;">
+        🧪 TEST MODE ACTIVE — Routed TO: <span style="font-family: monospace;">${escapeHtml(routedToStr)}</span>${routedCcStr ? ` (CC: ${escapeHtml(routedCcStr)})` : ''}.
+      </div>`
+    : '';
 
-          ${isTestMode ? `
-          <div style="background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; font-weight: 700;">
-            🧪 TEST MODE ACTIVE — Routed TO: <span style="font-family: monospace;">${escapeHtml(routedToStr)}</span>${routedCcStr ? ` (CC: ${escapeHtml(routedCcStr)})` : ''}.
-          </div>` : ''}
+  const introHtml = `The pickup for RMA <strong>${escapeHtml(taggedRma)}</strong> has been completed and this case is now <strong>Case Closed</strong>.`;
 
-          <div style="background: #f0fdf4; border: 1px solid #86efac; color: #14532d; padding: 14px 16px; border-radius: 12px; margin-bottom: 18px; font-size: 13px; line-height: 1.55;">
-            <strong>Thank you for your prompt coordination and pickup!</strong><br/>
-            This notice confirms that the return/pickup under <strong>${escapeHtml(rmaNumber)}</strong> has been completed (${escapeHtml(closureDetail)}), and <strong>Case Closed</strong> is now recorded. No further daily follow-up reminders will be sent for this reference number.
-          </div>
-
-          <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #475569; margin-bottom: 4px;">4-Step Workflow &amp; Closure Summary</div>
-          ${renderWorkflowStepsHtml(wf)}
-
-          <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 18px 0 4px;">Closed Item Details (${rows.length})</div>
-          ${tableHtml}
-          ${photosHtml}
-        </div>
-        <div style="background: #f1f5f9; padding: 14px 24px; font-size: 11px; color: #64748b; text-align: center; border-top: 1px solid #e2e8f0;">
-          Pingcon Marketing Operations • Thank You &amp; Case Closed Confirmation (${escapeHtml(getManilaDateYmd(now))} Asia/Manila)
-        </div>
-      </div>
-    </body>
-    </html>
+  const calloutHtml = `
+    <div style="margin-bottom: 8px;"><strong>Status:</strong> ${escapeHtml(statusLine)}</div>
+    <div style="margin-bottom: 6px;"><strong>${wf.isSupplierStream ? 'Supplier / Vendor' : 'Customer / Party'}:</strong> ${escapeHtml(partyName)}</div>
+    <div style="margin-bottom: 10px;"><strong>Closure Details:</strong> ${escapeHtml(closureDetail)}</div>
+    <div style="background: #ecfdf5; border: 1px solid #86efac; color: #065f46; border-radius: 6px; padding: 10px 12px; font-size: 12.5px;">
+      <strong>Thank you!</strong> Pickup is complete and <strong>Case Closed</strong> is now recorded. No further daily follow-up reminders will be sent for ${escapeHtml(taggedRma)}.
+    </div>
+    ${renderIncidentWorkflowBulletsHtml(wf)}
   `;
+
+  const itemsHtml = `
+    <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 16px 0 4px;">Closed Item Details (${rows.length})</div>
+    ${tableHtml}
+  `;
+
+  const closingHtml = `
+    <p style="margin: 0 0 8px;"><strong>Case Closed.</strong></p>
+    <p style="margin: 0;">Thank you for your prompt coordination and cooperation.</p>
+  `;
+
+  const html = renderIncidentEmailShell({
+    testBannerHtml,
+    greeting: `Hello ${escapeHtml(partyName)},`,
+    introHtml,
+    calloutHtml,
+    itemsHtml,
+    extraHtml: photosHtml,
+    closingHtml,
+    footerNote: `This is an official system-generated notice. Keep it for your records. • Pingcon Marketing Operations (${escapeHtml(getManilaDateYmd(now))} Asia/Manila)`
+  });
 
   const text = [
     subject,

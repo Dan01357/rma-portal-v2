@@ -345,6 +345,24 @@ export const authService = {
         return { count: 0, message: 'No employees found in HR Center response.' };
       }
 
+      // Load existing roles so HR sync does not overwrite customized admin/viewer roles
+      const existingRoleByEmail = new Map();
+      try {
+        const { data: existingRows } = await supabase
+          .from('admin_users')
+          .select('email, role');
+        if (Array.isArray(existingRows)) {
+          for (const existing of existingRows) {
+            const em = String(existing?.email || '').toLowerCase().trim();
+            if (em && existing?.role) {
+              existingRoleByEmail.set(em, existing.role);
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Could not read existing admin_users roles before HR sync:', e);
+      }
+
       // Upsert into Supabase admin_users with COMPANY EMAIL PRIORITY
       const rows = [];
       for (const emp of hrList) {
@@ -381,10 +399,11 @@ export const authService = {
           continue; // Skip employees without a valid company email
         }
 
+        const preservedRole = existingRoleByEmail.get(chosenEmail);
         rows.push({
           name: isDanilo ? 'Danilo Alvaro Jr. (Super Admin)' : empName,
           email: chosenEmail,
-          role: isDanilo ? 'super_admin' : (emp.role || 'inventory_staff'),
+          role: isDanilo ? 'super_admin' : (emp.role || preservedRole || 'inventory_staff'),
           is_active: emp.status !== 'resigned' && emp.status !== 'inactive' && emp.is_active !== false,
           department: emp.department || emp.department_name || (isDanilo ? 'Finance Systems / IT' : 'General')
         });
@@ -399,6 +418,9 @@ export const authService = {
 
       this.setHrApiKey(key);
       invalidateEmployeesCache();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('rma-employees-changed'));
+      }
       return { 
         count: rows.length, 
         message: `Successfully synchronized ${rows.length} company employee accounts with official company emails!` 
@@ -412,14 +434,23 @@ export const authService = {
    * Super Admin action: Toggle active vs resigned status
    */
   async setEmployeeStatus(id, email, isActive) {
+    const actor = this.getCurrentUser();
+    if (actor && actor.role !== 'super_admin') {
+      throw new Error('Only Super Admin can change employee active status.');
+    }
+    const cleanEmail = String(email || '').toLowerCase().trim();
+    if (!cleanEmail) throw new Error('Employee email is required.');
     try {
       const { error } = await supabase
         .from('admin_users')
-        .update({ is_active: isActive, updated_at: new Date().toISOString() })
-        .eq('email', email);
+        .update({ is_active: Boolean(isActive), updated_at: new Date().toISOString() })
+        .eq('email', cleanEmail);
 
       if (error) throw error;
       invalidateEmployeesCache();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('rma-employees-changed'));
+      }
       return { success: true };
     } catch (e) {
       throw new Error(`Failed to update employee status: ${e.message}`);
@@ -430,14 +461,27 @@ export const authService = {
    * Super Admin action: Update role (super_admin, admin, inventory_staff, viewer)
    */
   async setEmployeeRole(email, role) {
+    const actor = this.getCurrentUser();
+    if (actor && actor.role !== 'super_admin') {
+      throw new Error('Only Super Admin can update member roles.');
+    }
+    const cleanEmail = String(email || '').toLowerCase().trim();
+    const validRoles = ['super_admin', 'admin', 'inventory_staff', 'viewer'];
+    if (!cleanEmail) throw new Error('Employee email is required.');
+    if (!validRoles.includes(role)) {
+      throw new Error(`Invalid role "${role}". Allowed roles: ${validRoles.join(', ')}.`);
+    }
     try {
       const { error } = await supabase
         .from('admin_users')
         .update({ role, updated_at: new Date().toISOString() })
-        .eq('email', email);
+        .eq('email', cleanEmail);
 
       if (error) throw error;
       invalidateEmployeesCache();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('rma-employees-changed'));
+      }
       return { success: true };
     } catch (e) {
       throw new Error(`Failed to update employee role: ${e.message}`);
@@ -448,7 +492,15 @@ export const authService = {
    * Super Admin action: Add new employee with company email
    */
   async addEmployee({ name, email, role = 'inventory_staff', department = 'General' }) {
-    const cleanEmail = email.toLowerCase().trim();
+    const actor = this.getCurrentUser();
+    if (actor && actor.role !== 'super_admin') {
+      throw new Error('Only Super Admin can add employees.');
+    }
+    const cleanEmail = String(email || '').toLowerCase().trim();
+    const validRoles = ['super_admin', 'admin', 'inventory_staff', 'viewer'];
+    if (!validRoles.includes(role)) {
+      throw new Error(`Invalid role "${role}". Allowed roles: ${validRoles.join(', ')}.`);
+    }
     const row = {
       name: name.trim(),
       email: cleanEmail,
@@ -463,6 +515,9 @@ export const authService = {
 
     if (error) throw new Error(`Failed to add employee: ${error.message}`);
     invalidateEmployeesCache();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('rma-employees-changed'));
+    }
     return { success: true };
   },
 

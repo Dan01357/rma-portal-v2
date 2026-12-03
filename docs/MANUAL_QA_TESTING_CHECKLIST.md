@@ -2068,4 +2068,5 @@ Each test scenario defines:
 | **Phase 26: Mirror `.xlsx` 2-Way Replies, Reverse-Geocode & Watermark, Day 0..10, Supplier Directory** | Live Production & Full E2E | `VERIFIED (PLAYWRIGHT 01-08)` | *Lead QA Director* |
 | **Phase 27: `Serial No.` Exports, Test Mode Recipients/Sync, Multi-QR Sheet, Full Reset, Pinpoint GPS & Live Cam** | Live Production & Full E2E | `VERIFIED (PLAYWRIGHT 01-09)` | *Lead QA Director* |
 | **Phase 28: QR Consolidated vs Per-Item Toggle, Zero `store_branch` on RTV, `13:00` Auto Follow-Up & Per-Item `.xlsx` Sync** | Live Production & Full E2E | `VERIFIED (PLAYWRIGHT 01-10)` | *Lead QA Director* |
+| **Phase 29: Incident Email Theme, `RMASTATUS` Follow-Ups, Encrypted Scoped `.xlsx` & Natural RMA Sorting** | Emails, Exports & Admin Tables | `VERIFIED (UNIT + PLAYWRIGHT)` | *Lead QA Director* |
 

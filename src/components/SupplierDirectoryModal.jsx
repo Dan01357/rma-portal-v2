@@ -18,6 +18,7 @@ import {
   supplierDirectoryService,
   SUPPLIER_DIRECTORY_EVENT
 } from '../services/supplierDirectoryService';
+import { authService } from '../services/authService';
 import { formatDateTimeYmdHm } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 
@@ -40,10 +41,15 @@ export default function SupplierDirectoryModal({
   onClose,
   onShowToast = null,
   isEmbeddedPage = false,
-  isTestMode = false
+  isTestMode = false,
+  currentUser = null
 }) {
   // Always declare ALL React hooks unconditionally before any early returns
   const isDesktopMd = useIsDesktopMd();
+  const effectiveUser = currentUser || authService.getCurrentUser();
+  const isViewer = effectiveUser?.role === 'viewer';
+  const canEditDirectory = Boolean(effectiveUser?.role && !isViewer);
+  const canDeleteDirectory = effectiveUser?.role === 'super_admin' || effectiveUser?.role === 'admin';
   const modeIsTest = Boolean(isTestMode);
   const [contacts, setContacts] = useState(() => supplierDirectoryService.getCachedDirectory({ isTestMode: modeIsTest }));
   const [isLoading, setIsLoading] = useState(false);
@@ -110,15 +116,17 @@ export default function SupplierDirectoryModal({
     });
   }, [contacts, searchTerm]);
 
-  if (!isOpen) return null;
+  if (!isOpen && !isEmbeddedPage) return null;
 
   const handleStartAdd = () => {
+    if (!canEditDirectory) return;
     setForm(EMPTY_FORM);
     setFeedback(null);
     setShowForm(true);
   };
 
   const handleStartEdit = (contact) => {
+    if (!canEditDirectory) return;
     setForm({
       id: contact.id || '',
       supplier_name: contact.supplier_name || '',
@@ -133,6 +141,10 @@ export default function SupplierDirectoryModal({
 
   const handleSaveForm = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
+    if (!canEditDirectory) {
+      setFeedback({ type: 'error', message: 'Viewers have read-only access and cannot modify supplier contacts.' });
+      return;
+    }
     const cleanName = form.supplier_name.trim();
     if (!cleanName) {
       setFeedback({ type: 'error', message: 'Supplier / Vendor Name is required.' });
@@ -163,6 +175,10 @@ export default function SupplierDirectoryModal({
   };
 
   const handleDelete = async (contact) => {
+    if (!canDeleteDirectory) {
+      setFeedback({ type: 'error', message: 'Only Admin or Super Admin can delete supplier contacts.' });
+      return;
+    }
     if (!window.confirm(`Delete "${contact.supplier_name}" from ${modeIsTest ? 'Sandbox ' : ''}Supplier Emails Directory?`)) return;
     setDeletingId(contact.id || contact.supplier_name);
     setFeedback(null);
@@ -265,14 +281,20 @@ export default function SupplierDirectoryModal({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={handleStartAdd}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Supplier Contact</span>
-          </button>
+          {canEditDirectory ? (
+            <button
+              type="button"
+              onClick={handleStartAdd}
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Supplier Contact</span>
+            </button>
+          ) : (
+            <span className="px-3 py-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold shrink-0">
+              👁️ Read-Only Access
+            </span>
+          )}
         </div>
 
         {/* Body */}
@@ -289,7 +311,7 @@ export default function SupplierDirectoryModal({
           )}
 
           {/* Add / Edit Contact Form */}
-          {showForm && (
+          {canEditDirectory && showForm && (
             <form
               onSubmit={handleSaveForm}
               className="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border-2 border-indigo-300 dark:border-indigo-700 space-y-3"
@@ -442,29 +464,37 @@ export default function SupplierDirectoryModal({
                           {c.updated_at ? formatDateTimeYmdHm(c.updated_at) : '—'}
                         </td>
                         <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleStartEdit(c)}
-                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 dark:bg-slate-800 dark:hover:bg-indigo-900 text-slate-700 dark:text-slate-200 cursor-pointer"
-                              title={`Edit ${c.supplier_name}`}
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={deletingId === (c.id || c.supplier_name)}
-                              onClick={() => handleDelete(c)}
-                              className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-300 cursor-pointer disabled:opacity-50"
-                              title={`Delete ${c.supplier_name}`}
-                            >
-                              {deletingId === (c.id || c.supplier_name) ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <Trash2 className="w-3.5 h-3.5" />
+                          {(canEditDirectory || canDeleteDirectory) ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              {canEditDirectory && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEdit(c)}
+                                  className="p-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 dark:bg-slate-800 dark:hover:bg-indigo-900 text-slate-700 dark:text-slate-200 cursor-pointer"
+                                  title={`Edit ${c.supplier_name}`}
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
                               )}
-                            </button>
-                          </div>
+                              {canDeleteDirectory && (
+                                <button
+                                  type="button"
+                                  disabled={deletingId === (c.id || c.supplier_name)}
+                                  onClick={() => handleDelete(c)}
+                                  className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-300 cursor-pointer disabled:opacity-50"
+                                  title={`Delete ${c.supplier_name}`}
+                                >
+                                  {deletingId === (c.id || c.supplier_name) ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-[10px] font-bold text-slate-400">Read-Only</span>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -488,29 +518,35 @@ export default function SupplierDirectoryModal({
                           </div>
                         )}
                       </div>
-                      <div className="inline-flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleStartEdit(c)}
-                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 dark:bg-slate-800 dark:hover:bg-indigo-900 text-slate-700 dark:text-slate-200 cursor-pointer"
-                          title={`Edit ${c.supplier_name}`}
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={deletingId === (c.id || c.supplier_name)}
-                          onClick={() => handleDelete(c)}
-                          className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-300 cursor-pointer disabled:opacity-50"
-                          title={`Delete ${c.supplier_name}`}
-                        >
-                          {deletingId === (c.id || c.supplier_name) ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Trash2 className="w-3.5 h-3.5" />
+                      {(canEditDirectory || canDeleteDirectory) && (
+                        <div className="inline-flex items-center gap-1.5 shrink-0">
+                          {canEditDirectory && (
+                            <button
+                              type="button"
+                              onClick={() => handleStartEdit(c)}
+                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 dark:bg-slate-800 dark:hover:bg-indigo-900 text-slate-700 dark:text-slate-200 cursor-pointer"
+                              title={`Edit ${c.supplier_name}`}
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
                           )}
-                        </button>
-                      </div>
+                          {canDeleteDirectory && (
+                            <button
+                              type="button"
+                              disabled={deletingId === (c.id || c.supplier_name)}
+                              onClick={() => handleDelete(c)}
+                              className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-300 cursor-pointer disabled:opacity-50"
+                              title={`Delete ${c.supplier_name}`}
+                            >
+                              {deletingId === (c.id || c.supplier_name) ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Trash2 className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <div className="space-y-1 text-[11px]">
                       <div>

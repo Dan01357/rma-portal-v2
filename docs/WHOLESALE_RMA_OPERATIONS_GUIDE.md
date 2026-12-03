@@ -691,6 +691,14 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 - **Full Timeline & Outcome Reset (`resetReportToPending`)**: Clicking `🔄 Reset Timeline` or `↩️ Reset to Pending` clears 4-Choice `disposition`, `supplier_pickup` photos/driver metadata, `picked_up_at`, `case_closed_at`, and `auto_disposed_at`, restoring `Pending (YYYY-MM-DD HH:mm)` (`Step 2 Day 0`, `Step 3 Pending Pickup`, `Step 4 Open`) while keeping saved Supplier Name and Email To/CC intact.
 - **Supplier Directory & Prepared Timestamps**: `rma_settings.supplier_directory_store` (`SupplierDirectoryModal.jsx`) auto-fills supplier emails across Wizard, Quick Actions, and Follow-Up emails; US Letter B&W forms display manual `Prepared By` + `Prepared Date & Time`, print reliably offline (`iframe.srcdoc` inline styles), and save all exports/PDFs/PNGs with unique `formatSaveFileTimestamp()` names.
 
+---
+
+## Chapter 14: Incident Email Theme, `RMASTATUS` Supplier Follow-Ups, Encrypted `.xlsx` Attachments & Natural RMA Sorting
+
+- **Unified Incident Email Theme (`followUpWorkflow.js`, `notificationService.js`)**: Initial RMA Alerts (`RMA-...`), 10-Day Supplier Follow-Ups (`RMASTATUS-...`), and Post-Pickup Closure emails (`Thank You & Case Closed`) use a clean white card with a left-blue-bordered callout box containing a dedicated `Status:` line (`MMM DD, YYYY - Day X of 10 Waiting for Supplier Pickup` or `Case Closed (Finished Picked Up)`), the rule *"Each succeeding step may begin earlier if the maximum allotted number of days for the current step is not fully utilized."*, the 4-step 10-day timeline, and the itemized return table (RMA serial #, product, quantity).
+- **Scoped Follow-Up `.xlsx` & Outbound Password Protection (`rmaAlertXlsx.js`, `xlsxCrypto.js`)**: Every daily follow-up attaches a minimal, unfrozen, unmerged `.xlsx` workbook (`buildFollowUpScopedXlsxAttachment`) containing **only** the relevant RMA reference number and items to be returned. When `rma_settings.xlsx_protection_config` is enabled, **all** outbound `.xlsx` attachments across Initial RMA Alerts (`api/send-email.js`), Daily Follow-Ups (`dailyFollowUpHandler.js`), and Daily Summary / Matrix / Audit Matrix (`dailyMatrixEmailHandler.js`) are ECMA-376 password-encrypted before dispatch.
+- **Natural Numeric RMA Sorting (`compareRmaNumbers` in `rmaHelpers.js`)**: All Admin RMA tables (`SupplierClaimsTab`, `CustomerHubTab`, `CreditMemosTab`, `RMAReportsModal`) sort mixed 4-digit (`RMA-2026-0149-...`) and 5-digit (`RMA-2026-00150-...`) sequence numbers numerically rather than alphabetically.
+
 
 
 

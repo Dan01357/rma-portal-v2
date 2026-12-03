@@ -1,5 +1,5 @@
 import { escapeXml, colToLetter, buildStoredZip } from './exportXlsx.js';
-import { createSupplierScopedReportView } from './followUpWorkflow.js';
+import { createSupplierScopedReportView, formatPrefixedRmaTag } from './followUpWorkflow.js';
 import {
   isTestRecord,
   formatDateYmd,
@@ -478,6 +478,166 @@ function uint8ToBase64(bytes) {
 export function buildRmaAlertXlsxAttachment(report = {}, options = {}) {
   const filename = options.filename || buildRmaAlertFilename(options.subject || report.rma_number || 'RMA Alert');
   const bytes = buildRmaAlertXlsxBytes(report, options);
+  return {
+    filename,
+    content: uint8ToBase64(bytes),
+    encoding: 'base64',
+    contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    byteLength: bytes.length
+  };
+}
+
+/**
+ * Builds a minimal, unfrozen, unmerged `.xlsx` workbook strictly for Follow-Up emails:
+ * includes ONLY the relevant RMA reference number and the items to be returned.
+ */
+export function buildFollowUpScopedXlsxBytes(
+  report = {},
+  {
+    allReports = [],
+    supplierGroup = null,
+    prefix = 'RMA'
+  } = {}
+) {
+  const activeReport = supplierGroup ? createSupplierScopedReportView(report, supplierGroup) : report;
+  const rawRma = String(activeReport.rma_number || activeReport.rmaNumber || 'RMA-PENDING').trim();
+  const rmaNumber = formatPrefixedRmaTag(rawRma, prefix);
+  const items = supplierGroup?.items?.length
+    ? supplierGroup.items
+    : getReportManifestItems(activeReport, allReports);
+  const returnItems = items.length > 0 ? items : [activeReport];
+
+  const colWidths = [12, 26, 44, 20, 22, 12, 16, 28];
+  const headers = [
+    'Serial No.',
+    'RMA Reference Number',
+    'Product Description',
+    'Assigned SKU',
+    'Barcode',
+    'Quantity',
+    'Packaging Unit',
+    'Defect Reason'
+  ];
+
+  const rowsXml = [];
+  let rIdx = 1;
+
+  // Title Row (no merged cells, no frozen panes)
+  rowsXml.push(
+    `<row r="${rIdx}" ht="26" customHeight="1">` +
+    headers.map((_, i) => makeCellXml(`${colToLetter(i)}${rIdx}`, i === 0 ? `RMA RETURN ITEMS — ${rmaNumber}` : '', 1, 'text')).join('') +
+    `</row>`
+  );
+  rIdx += 1;
+
+  // RMA Reference Row
+  rowsXml.push(
+    `<row r="${rIdx}" ht="22" customHeight="1">` +
+    makeCellXml(`A${rIdx}`, 'RMA Ref #', 4, 'text') +
+    makeCellXml(`B${rIdx}`, rmaNumber, 3, 'text') +
+    headers.slice(2).map((_, i) => makeCellXml(`${colToLetter(i + 2)}${rIdx}`, '', 2, 'text')).join('') +
+    `</row>`
+  );
+  rIdx += 1;
+
+  // Table Headers
+  rowsXml.push(
+    `<row r="${rIdx}" ht="24" customHeight="1">` +
+    headers.map((h, i) => makeCellXml(`${colToLetter(i)}${rIdx}`, h, 3, 'text')).join('') +
+    `</row>`
+  );
+  rIdx += 1;
+
+  // Return Item Rows
+  returnItems.forEach((it, idx) => {
+    const qty = Math.max(1, Number(it?.quantity ?? it?.qty) || 1);
+    const vals = [
+      [idx + 1, 'number', 2],
+      [rmaNumber, 'text', 2],
+      [it?.name || it?.productName || it?.product_name || activeReport.name || 'Returned Item', 'text', 2],
+      [it?.code || it?.sku || '', 'text', 2],
+      [it?.barcode || '', 'text', 2],
+      [qty, 'number', 2],
+      [it?.unit_name || it?.unit || activeReport.unit_name || 'pc', 'text', 2],
+      [it?.reason || activeReport.reason || 'Damaged / Defective', 'text', 2]
+    ];
+    const rowHt = estimateRowHeight(vals.map(([v], i) => [v, colWidths[i]]), 22);
+    rowsXml.push(
+      `<row r="${rIdx}" ht="${rowHt}" customHeight="1">` +
+      vals.map(([v, t, s], i) => makeCellXml(`${colToLetter(i)}${rIdx}`, v, s, t)).join('') +
+      `</row>`
+    );
+    rIdx += 1;
+  });
+
+  const maxCols = headers.length;
+  const maxRow = rIdx - 1;
+  const colsXml = `<cols>${colWidths.map((w, idx) => `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
+
+  const sheetXml = [
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
+    `<dimension ref="A1:${colToLetter(maxCols - 1)}${maxRow}"/>`,
+    '<sheetViews><sheetView tabSelected="1" workbookViewId="0"/></sheetViews>',
+    '<sheetFormatPr defaultRowHeight="20"/>',
+    colsXml,
+    `<sheetData>${rowsXml.join('')}</sheetData>`,
+    '</worksheet>'
+  ].join('');
+
+  const contentTypes = [
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">',
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>',
+    '<Default Extension="xml" ContentType="application/xml"/>',
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>',
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>',
+    '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>',
+    '</Types>'
+  ].join('');
+
+  const relsRoot = [
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>',
+    '</Relationships>'
+  ].join('');
+
+  const workbookXml = [
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">',
+    '<sheets><sheet name="RMA Return Items" sheetId="1" r:id="rId1"/></sheets>',
+    '</workbook>'
+  ].join('');
+
+  const workbookRels = [
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>',
+    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>',
+    '</Relationships>'
+  ].join('');
+
+  return buildStoredZip([
+    { name: '[Content_Types].xml', content: contentTypes },
+    { name: '_rels/.rels', content: relsRoot },
+    { name: 'xl/workbook.xml', content: workbookXml },
+    { name: 'xl/_rels/workbook.xml.rels', content: workbookRels },
+    { name: 'xl/styles.xml', content: buildMirrorStylesXml() },
+    { name: 'xl/worksheets/sheet1.xml', content: sheetXml }
+  ]);
+}
+
+/**
+ * Generates an email-ready base64 `.xlsx` attachment scoped strictly to the RMA reference
+ * and items to be returned for follow-up dispatches.
+ */
+export function buildFollowUpScopedXlsxAttachment(report = {}, options = {}) {
+  const rawRma = String(report.rma_number || report.rmaNumber || 'RMA-PENDING').trim();
+  const taggedRma = formatPrefixedRmaTag(rawRma, options.prefix || 'RMA');
+  const testPrefix = options.isTestMode ? 'TEST ' : '';
+  const filename = options.filename || buildRmaAlertFilename(`${testPrefix}${taggedRma}`, options.now || new Date());
+  const bytes = buildFollowUpScopedXlsxBytes(report, options);
   return {
     filename,
     content: uint8ToBase64(bytes),

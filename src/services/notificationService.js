@@ -24,6 +24,8 @@ import {
   normalizeTimeHhmm,
   computeFourStepWorkflow,
   renderWorkflowStepsHtml,
+  renderIncidentEmailShell,
+  renderIncidentWorkflowBulletsHtml,
   buildCaseClosedThankYouEmailContent,
   resolvePrimaryProductName,
   formatMonthDayYear
@@ -1029,13 +1031,14 @@ export const notificationService = {
     const itemName = report.name || `Unidentified Item (${report.barcode})`;
     const reporter = report.reporter_name || report.reported_by || 'Warehouse Staff';
     const contact = report.reporter_contact || 'N/A';
-    const aeName = report.ae_name || 'Unassigned';
-    const aeEmail = report.ae_email || '';
     const expiryInfo = this.formatExpiryForEmail(report);
-    const photos = Array.isArray(report.photos) 
-      ? report.photos 
+    const photos = Array.isArray(report.photos)
+      ? report.photos
       : (typeof report.photos === 'string' ? JSON.parse(report.photos || '[]') : []);
     const manifestItems = Array.isArray(report.items) ? report.items : [];
+    const wf = computeFourStepWorkflow(report, [], {
+      customerFollowUpDefaultEnabled: this.getDailyFollowUpConfig().customerFollowUpDefaultEnabled
+    });
 
     const gpsAddress = getGpsAddressDisplay(report);
     const mapUrl = getGpsMapUrl(report);
@@ -1047,220 +1050,181 @@ export const notificationService = {
       ? editorContext.editorAuthorizedEmails
       : (editorAuthorizedEmail ? [editorAuthorizedEmail] : [config.toEmail]);
 
-    return `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="utf-8">
-        <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b; }
-          .container { max-width: 620px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
-          .header { background: #1e3a8a; padding: 24px 28px; color: #ffffff; }
-          .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; background: #3b82f6; color: #ffffff; margin-bottom: 8px; }
-          .title { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.3; }
-          .content { padding: 28px; }
-          .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 20px; }
-          .grid { display: table; width: 100%; border-collapse: collapse; }
-          .row { display: table-row; }
-          .col-label { display: table-cell; width: 35%; padding: 6px 0; font-size: 12px; color: #64748b; font-weight: 600; }
-          .col-val { display: table-cell; padding: 6px 0; font-size: 13px; color: #0f172a; font-weight: 700; }
-          .section-title { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin: 20px 0 10px; border-bottom: 2px solid #f1f5f9; padding-bottom: 6px; }
-          .reason-box { background: #fff1f2; border: 1px solid #fecdd3; color: #be123c; border-radius: 10px; padding: 12px 16px; margin: 12px 0; font-size: 13px; font-weight: 700; }
-          .footer { background: #f1f5f9; padding: 16px 28px; font-size: 11px; color: #64748b; text-align: center; border-top: 1px solid #e2e8f0; }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <div class="header">
-            <span class="badge">${isTestMode ? `[TEST] ${config.companyName}` : config.companyName}</span>
-            <h1 class="title">${isTestMode ? '[TEST] ' : ''}New RMA Return Report: ${rmaNumber}</h1>
-            <div style="font-size: 12px; opacity: 0.85; margin-top: 4px;">Automated Warehouse Intake Notification</div>
-          </div>
-          
-          <div class="content">
-            ${isTestMode ? `
-            <div style="background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 12px 16px; border-radius: 12px; margin-bottom: 20px; font-weight: 700; font-size: 13px;">
-              🧪 TEST MODE ACTIVE: Safe Sandbox Delivery. Live delivery to real staff and customers was safely bypassed.
-            </div>
-            ` : ''}
+    const testBannerHtml = isTestMode
+      ? `
+        <div style="background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-weight: 700; font-size: 13px;">
+          🧪 TEST MODE ACTIVE: Safe Sandbox Delivery. Live delivery to real staff and customers was safely bypassed.
+        </div>`
+      : '';
 
-            <div class="reason-box">
-              🚨 Return Defect: ${report.reason || 'Damaged / Defective'}
-              ${report.explanation ? `<div style="font-weight: 400; font-size: 12px; margin-top: 4px; color: #9f1239;">${report.explanation}</div>` : ''}
-            </div>
+    const statusDate = formatMonthDayYear(report.created_at || new Date());
+    const greetingTarget = report.supplier_name && isRealSupplierName(report.supplier_name)
+      ? report.supplier_name
+      : (config.companyName || 'Team');
 
-            <div class="section-title">Item Details</div>
-            <div class="card">
-              <div class="grid">
-                <div class="row">
-                  <div class="col-label">RMA Number:</div>
-                  <div class="col-val" style="font-family: monospace; font-size: 14px; font-weight: 800; color: #1e3a8a;">${rmaNumber}</div>
-                </div>
-                <div class="row">
-                  <div class="col-label">Product Name:</div>
-                  <div class="col-val">${itemName}</div>
-                </div>
-                <div class="row">
-                  <div class="col-label">Barcode / QR:</div>
-                  <div class="col-val" style="font-family: monospace;">${report.barcode}</div>
-                </div>
-                ${report.code ? `
-                <div class="row">
-                  <div class="col-label">SKU / Item Code:</div>
-                  <div class="col-val" style="font-family: monospace;">${report.code}</div>
-                </div>` : ''}
-                <div class="row">
-                  <div class="col-label">Return Quantity:</div>
-                  <div class="col-val" style="font-size: 14px; font-weight: 800; color: #0f172a;">${report.quantity || 1} ${report.unit_name || report.unit || 'pc'}</div>
-                </div>
-                <div class="row">
-                  <div class="col-label">Expiry Date (YYYY-MM-DD):</div>
-                  <div class="col-val">${expiryInfo.html}</div>
-                </div>
-                <div class="row">
-                  <div class="col-label">Supplier / Brand:</div>
-                  <div class="col-val">${escapeEmailHtml(report.supplier_name || report.supplierName || 'Pending Assignment')}</div>
-                </div>
-                ${(report.si_number || report.dr_number || report.po_number) ? `
-                <div class="row">
-                  <div class="col-label">Commercial Docs:</div>
-                  <div class="col-val" style="font-family: monospace; font-size: 12px;">
-                    ${[
-                      report.si_number ? `SI: ${escapeEmailHtml(report.si_number)}` : '',
-                      report.dr_number ? `DR: ${escapeEmailHtml(report.dr_number)}` : '',
-                      report.po_number ? `PO: ${escapeEmailHtml(report.po_number)}` : ''
-                    ].filter(Boolean).join(' • ')}
-                  </div>
-                </div>` : ''}
-                ${report.rma_type !== 'supplier_outbound' && report.store_branch ? `
-                <div class="row">
-                  <div class="col-label">Store / Branch:</div>
-                  <div class="col-val">${escapeEmailHtml(report.store_branch)}</div>
-                </div>` : ''}
-                ${report.warehouse_location ? `
-                <div class="row">
-                  <div class="col-label">Warehouse Location:</div>
-                  <div class="col-val">${escapeEmailHtml(report.warehouse_location)}</div>
-                </div>` : ''}
-                ${report.batch_lot_number ? `
-                <div class="row">
-                  <div class="col-label">Batch / Lot #:</div>
-                  <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(report.batch_lot_number)}</div>
-                </div>` : ''}
-                ${(report.ae_name || report.ae_email) ? `
-                <div class="row">
-                  <div class="col-label">Customer AE:</div>
-                  <div class="col-val" style="color: #1e40af; font-weight: 800;">
-                    ${report.ae_name || 'Assigned AE'} ${report.ae_email ? `<span style="font-family: monospace; font-size: 11px; font-weight: 600; color: #475569;">(${report.ae_email})</span>` : ''}
-                  </div>
-                </div>` : `
-                <div class="row">
-                  <div class="col-label">Customer AE:</div>
-                  <div class="col-val" style="color: #94a3b8; font-style: italic;">Pending Admin Assignment (1st Intake)</div>
-                </div>`}
-              </div>
-            </div>
+    const introHtml = `A new RMA return report <strong>${escapeEmailHtml(rmaNumber)}</strong> has been filed (${escapeEmailHtml(formatDateTimeYmdHm(report.created_at || new Date()))}).`;
 
-            <div class="section-title">Reporter Information</div>
-            <div class="card">
-              <div class="grid">
-                <div class="row">
-                  <div class="col-label">Reported By:</div>
-                  <div class="col-val">${reporter}</div>
-                </div>
-                <div class="row">
-                  <div class="col-label">Contact Number/Email:</div>
-                  <div class="col-val" style="font-family: monospace;">${contact}</div>
-                </div>
-                <div class="row">
-                  <div class="col-label">Submission Date (YYYY-MM-DD HH:mm):</div>
-                  <div class="col-val">${formatDateTimeYmdHm(report.created_at || new Date())}</div>
-                </div>
-                ${hasGps ? `
-                <div class="row">
-                  <div class="col-label">GPS Location:</div>
-                  <div class="col-val">
-                    ${mapUrl
-                      ? `<a href="${mapUrl}" target="_blank" style="color: #2563eb; text-decoration: underline;">📍 ${escapeEmailHtml(gpsAddress || 'View on Google Maps')}${escapeEmailHtml(gpsAccNote)} ↗</a>`
-                      : `<span>📍 ${escapeEmailHtml(gpsAddress)}${escapeEmailHtml(gpsAccNote)}</span>`
-                    }
-                  </div>
-                </div>` : ''}
-              </div>
-            </div>
+    const detailRows = [
+      ['Status', `${escapeEmailHtml(statusDate)} - Step 1 RMA Filed`],
+      ['RMA Number', `<span style="font-family: monospace; font-weight: 800; color: #1e3a8a;">${escapeEmailHtml(rmaNumber)}</span>`],
+      ['Return Defect', `<span style="color: #be123c; font-weight: 700;">${escapeEmailHtml(report.reason || 'Damaged / Defective')}</span>${report.explanation ? ` — ${escapeEmailHtml(report.explanation)}` : ''}`],
+      ['Product Name', escapeEmailHtml(itemName)],
+      ['Barcode / QR', `<span style="font-family: monospace;">${escapeEmailHtml(report.barcode || 'N/A')}</span>`],
+      ...(report.code ? [['SKU / Item Code', `<span style="font-family: monospace;">${escapeEmailHtml(report.code)}</span>`]] : []),
+      ['Return Quantity', `<strong>${escapeEmailHtml(String(report.quantity || 1))} ${escapeEmailHtml(report.unit_name || report.unit || 'pc')}</strong>`],
+      ['Expiry Date (YYYY-MM-DD)', expiryInfo.html],
+      ['Supplier / Brand', escapeEmailHtml(report.supplier_name || report.supplierName || 'Pending Assignment')],
+      ...((report.si_number || report.dr_number || report.po_number)
+        ? [['Commercial Docs', `<span style="font-family: monospace; font-size: 12px;">${[
+            report.si_number ? `SI: ${escapeEmailHtml(report.si_number)}` : '',
+            report.dr_number ? `DR: ${escapeEmailHtml(report.dr_number)}` : '',
+            report.po_number ? `PO: ${escapeEmailHtml(report.po_number)}` : ''
+          ].filter(Boolean).join(' • ')}</span>`]]
+        : []),
+      ...(report.rma_type !== 'supplier_outbound' && report.store_branch
+        ? [['Store / Branch', escapeEmailHtml(report.store_branch)]]
+        : []),
+      ...(report.warehouse_location
+        ? [['Warehouse Location', escapeEmailHtml(report.warehouse_location)]]
+        : []),
+      ...(report.batch_lot_number
+        ? [['Batch / Lot #', `<span style="font-family: monospace;">${escapeEmailHtml(report.batch_lot_number)}</span>`]]
+        : []),
+      ['Customer AE', (report.ae_name || report.ae_email)
+        ? `<strong style="color: #1e40af;">${escapeEmailHtml(report.ae_name || 'Assigned AE')}</strong>${report.ae_email ? ` <span style="font-family: monospace; font-size: 11px; color: #475569;">(${escapeEmailHtml(report.ae_email)})</span>` : ''}`
+        : '<span style="color: #94a3b8; font-style: italic;">Pending Admin Assignment (1st Intake)</span>'],
+      ['Reported By', `${escapeEmailHtml(reporter)} (<span style="font-family: monospace;">${escapeEmailHtml(contact)}</span>)`],
+      ['Submission Date (YYYY-MM-DD HH:mm)', escapeEmailHtml(formatDateTimeYmdHm(report.created_at || new Date()))],
+      ...(hasGps
+        ? [['GPS Location', mapUrl
+            ? `<a href="${escapeEmailHtml(mapUrl)}" target="_blank" style="color: #2563eb; text-decoration: underline;">📍 ${escapeEmailHtml(gpsAddress || 'View on Google Maps')}${escapeEmailHtml(gpsAccNote)} ↗</a>`
+            : `<span>📍 ${escapeEmailHtml(gpsAddress)}${escapeEmailHtml(gpsAccNote)}</span>`]]
+        : [])
+    ];
 
-            ${manifestItems.length > 1 ? `
-            <div class="section-title">Manifest Items Breakdown (${manifestItems.length} Lines)</div>
-            <div class="card" style="padding: 12px;">
-              ${manifestItems.map((it, idx) => {
-                const itSup = it.supplier_name || it.supplierName || it.supplier || '';
-                const supBadge = isRealSupplierName(itSup) ? ` • Supplier: ${escapeEmailHtml(itSup)}` : '';
-                const itSku = it.code && it.code !== it.barcode ? ` • SKU: ${escapeEmailHtml(it.code)}` : '';
-                const itBc = it.barcode ? ` • BC: ${escapeEmailHtml(it.barcode)}` : '';
-                const itLot = it.batch_lot_number ? ` • Lot: ${escapeEmailHtml(it.batch_lot_number)}` : '';
-                const itDocs = [
-                  it.si_number ? `SI: ${escapeEmailHtml(it.si_number)}` : '',
-                  it.dr_number ? `DR: ${escapeEmailHtml(it.dr_number)}` : '',
-                  it.po_number ? `PO: ${escapeEmailHtml(it.po_number)}` : ''
-                ].filter(Boolean).join(' • ');
-                const itVatPrice = Number(it.price_with_vat || it.price || 0);
-                const itQty = Number(it.quantity) || 1;
-                const priceBadge = itVatPrice > 0 ? ` • ₱${(itVatPrice * itQty).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '';
-                return `
-                <div style="padding: 8px 0; ${idx > 0 ? 'border-top: 1px solid #e2e8f0;' : ''} font-size: 12px;">
-                  <strong>${idx + 1}. ${escapeEmailHtml(it.name || it.productName || it.barcode || 'Item')}</strong>
-                  <div style="color: #475569; font-family: monospace; font-size: 11px; margin-top: 2px;">
-                    Qty: ${itQty} ${escapeEmailHtml(it.unit_name || it.unit || 'pc')}${priceBadge}${supBadge}${itSku}${itBc} • Exp (YYYY-MM-DD): ${escapeEmailHtml(formatDateYmd(it.expiry_date) || 'N/A')}${itLot}
-                  </div>
-                  ${itDocs ? `<div style="color: #4f46e5; font-family: monospace; font-size: 11px; margin-top: 2px;">${itDocs}</div>` : ''}
-                  ${(it.reason || it.explanation) ? `<div style="color: #be123c; font-size: 11px; margin-top: 2px;">${escapeEmailHtml(it.reason || '')}${it.explanation ? ` — ${escapeEmailHtml(it.explanation)}` : ''}</div>` : ''}
-                </div>`;
-              }).join('')}
-            </div>` : ''}
-
-            ${editUrl ? `
-            <div style="text-align: center; margin: 22px 0 18px; padding: 18px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px;">
-              <div style="font-size: 11px; font-weight: 800; color: #1e40af; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px;">
-                Update Supplier, Pricing, Expiry Date, or Commercial Documents (SI / DR / PO)
-              </div>
-              <a href="${escapeEmailHtml(editUrl)}" target="_blank" style="display: inline-block; padding: 12px 24px; background: #2563eb; color: #ffffff !important; text-decoration: none; border-radius: 10px; font-size: 13px; font-weight: 800; box-shadow: 0 3px 10px rgba(37,99,235,0.25);">
-                ✏️ Edit RMA Details &amp; Documents
-              </a>
-              <div style="font-size: 11px; color: #475569; margin-top: 10px; line-height: 1.4;">
-                🔒 Protected by Pingcon Google Identity Lock for ${
-                  editorAuthorizedEmails.length > 1
-                    ? `all authorized To &amp; CC recipients (<strong style="font-family: monospace; color: #0f172a;">${escapeEmailHtml(editorAuthorizedEmails.join(', '))}</strong>)`
-                    : `<strong style="font-family: monospace; color: #0f172a;">${escapeEmailHtml(editorAuthorizedEmails[0] || config.toEmail)}</strong>`
-                } • No expiry (revocable anytime by Admin)
-              </div>
-            </div>` : ''}
-
-            ${photos.length > 0 ? `
-            <div class="section-title">Proof Photos (${photos.length})</div>
-            <div style="margin-top: 14px;">
-              ${photos.map((p, idx) => `
-                <div style="margin-bottom: 18px; text-align: center;">
-                  <img 
-                    src="${p}" 
-                    alt="Proof Photo ${idx + 1}" 
-                    style="max-width: 100%; max-height: 420px; width: auto; height: auto; border-radius: 12px; border: 1px solid #cbd5e1; display: inline-block; box-shadow: 0 4px 10px rgba(0,0,0,0.06);" 
-                  />
-                  <div style="font-size: 11px; color: #64748b; margin-top: 6px; font-weight: 700;">
-                    Photo ${idx + 1} of ${photos.length}
-                  </div>
-                </div>
-              `).join('')}
-            </div>` : ''}
-          </div>
-
-          <div class="footer">
-            This automated alert was dispatched by the Pingcon RMA Return Portal.<br>
-            Sender: ${config.senderEmail} • Intended Recipient: ${config.toEmail}
-          </div>
-        </div>
-      </body>
-      </html>
+    const calloutHtml = `
+      <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+        <tbody>
+          ${detailRows.map(([lbl, valHtml]) => `
+            <tr>
+              <td style="padding: 4px 10px 4px 0; color: #64748b; font-weight: 600; width: 36%; vertical-align: top;">${lbl}:</td>
+              <td style="padding: 4px 0; color: #0f172a;">${valHtml}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      ${renderIncidentWorkflowBulletsHtml(wf)}
     `;
+
+    const itemsRows = manifestItems.length > 0 ? manifestItems : [{
+      name: itemName,
+      code: report.code,
+      barcode: report.barcode,
+      quantity: report.quantity || 1,
+      unit_name: report.unit_name || report.unit || 'pc',
+      reason: report.reason || 'Damaged / Defective',
+      explanation: report.explanation || '',
+      expiry_date: report.expiry_date,
+      supplier_name: report.supplier_name || report.supplierName || '',
+      batch_lot_number: report.batch_lot_number,
+      si_number: report.si_number,
+      dr_number: report.dr_number,
+      po_number: report.po_number
+    }];
+
+    const itemsHtml = `
+      <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 16px 0 6px;">
+        Items for Return (${itemsRows.length} ${itemsRows.length === 1 ? 'Line' : 'Lines'})
+      </div>
+      <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+        <thead>
+          <tr>
+            <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px;">RMA Serial / Ref #</th>
+            <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px;">Item / SKU / Barcode</th>
+            <th style="background: #0f172a; color: #ffffff; text-align: right; padding: 8px; font-size: 11px;">Qty</th>
+            <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px;">Reason &amp; Docs</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${itemsRows.map((it) => {
+            const itSup = it.supplier_name || it.supplierName || it.supplier || '';
+            const supBadge = isRealSupplierName(itSup) ? ` • Supplier: ${escapeEmailHtml(itSup)}` : '';
+            const itSku = it.code && it.code !== it.barcode ? `SKU: ${escapeEmailHtml(it.code)}` : '';
+            const itBc = it.barcode ? `BC: ${escapeEmailHtml(it.barcode)}` : '';
+            const itExp = formatDateYmd(it.expiry_date) || 'N/A';
+            const itLot = it.batch_lot_number ? ` • Lot: ${escapeEmailHtml(it.batch_lot_number)}` : '';
+            const itDocs = [
+              it.si_number ? `SI: ${escapeEmailHtml(it.si_number)}` : '',
+              it.dr_number ? `DR: ${escapeEmailHtml(it.dr_number)}` : '',
+              it.po_number ? `PO: ${escapeEmailHtml(it.po_number)}` : ''
+            ].filter(Boolean).join(' • ');
+            const itVatPrice = Number(it.price_with_vat || it.price || 0);
+            const itQty = Number(it.quantity) || 1;
+            const priceBadge = itVatPrice > 0 ? `₱${(itVatPrice * itQty).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '';
+            return `
+              <tr>
+                <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; font-family: monospace; font-size: 11px; font-weight: 700; color: #334155; white-space: nowrap;">${escapeEmailHtml(rmaNumber)}</td>
+                <td style="padding: 8px; border-bottom: 1px solid #e2e8f0;">
+                  <div style="font-weight: 700; color: #0f172a;">${escapeEmailHtml(it.name || it.productName || it.barcode || 'Item')}</div>
+                  <div style="font-size: 11px; color: #64748b; font-family: monospace;">
+                    ${[itSku, itBc].filter(Boolean).join(' • ')}${supBadge} • Exp: ${escapeEmailHtml(itExp)}${itLot}
+                  </div>
+                </td>
+                <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: right; font-weight: 800; font-family: monospace; white-space: nowrap;">
+                  <div>${itQty} ${escapeEmailHtml(it.unit_name || it.unit || 'pc')}</div>
+                  ${priceBadge ? `<div style="font-size: 11px; color: #047857;">${escapeEmailHtml(priceBadge)}</div>` : ''}
+                </td>
+                <td style="padding: 8px; border-bottom: 1px solid #e2e8f0;">
+                  <div style="font-weight: 700; color: #be123c;">${escapeEmailHtml(it.reason || report.reason || 'Damaged')}</div>
+                  ${it.explanation ? `<div style="font-size: 11px; color: #475569; margin-top: 2px;">${escapeEmailHtml(it.explanation)}</div>` : ''}
+                  ${itDocs ? `<div style="font-size: 11px; color: #4f46e5; font-family: monospace; margin-top: 2px;">${itDocs}</div>` : ''}
+                </td>
+              </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+
+    const editBoxHtml = editUrl
+      ? `
+        <div style="text-align: center; margin: 20px 0 16px; padding: 16px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px;">
+          <div style="font-size: 11px; font-weight: 800; color: #1e40af; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px;">
+            Update Supplier, Pricing, Expiry Date, or Commercial Documents (SI / DR / PO)
+          </div>
+          <a href="${escapeEmailHtml(editUrl)}" target="_blank" style="display: inline-block; padding: 11px 22px; background: #2563eb; color: #ffffff !important; text-decoration: none; border-radius: 8px; font-size: 13px; font-weight: 800;">
+            ✏️ Edit RMA Details &amp; Documents
+          </a>
+          <div style="font-size: 11px; color: #475569; margin-top: 10px; line-height: 1.4;">
+            🔒 Protected by Pingcon Google Identity Lock for ${
+              editorAuthorizedEmails.length > 1
+                ? `all authorized To &amp; CC recipients (<strong style="font-family: monospace; color: #0f172a;">${escapeEmailHtml(editorAuthorizedEmails.join(', '))}</strong>)`
+                : `<strong style="font-family: monospace; color: #0f172a;">${escapeEmailHtml(editorAuthorizedEmails[0] || config.toEmail)}</strong>`
+            } • No expiry (revocable anytime by Admin)
+          </div>
+        </div>`
+      : '';
+
+    const photosSectionHtml = photos.length > 0
+      ? `
+        <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 18px 0 8px;">Proof Photos (${photos.length})</div>
+        ${photos.map((p, idx) => `
+          <div style="margin-bottom: 14px; text-align: center;">
+            <img src="${escapeEmailHtml(p)}" alt="Proof Photo ${idx + 1}" style="max-width: 100%; max-height: 360px; width: auto; height: auto; border-radius: 10px; border: 1px solid #cbd5e1; display: inline-block;" />
+            <div style="font-size: 11px; color: #64748b; margin-top: 4px; font-weight: 700;">Photo ${idx + 1} of ${photos.length}</div>
+          </div>
+        `).join('')}`
+      : '';
+
+    return renderIncidentEmailShell({
+      testBannerHtml,
+      greeting: `Hello ${escapeEmailHtml(greetingTarget)},`,
+      introHtml,
+      calloutHtml,
+      itemsHtml,
+      extraHtml: editBoxHtml + photosSectionHtml,
+      closingHtml: '<p style="margin: 0;">Thank you for your cooperation.</p>',
+      footerNote: `This is an official system-generated notice. Keep it for your records. • Sender: ${escapeEmailHtml(config.senderEmail)} • Intended Recipient: ${escapeEmailHtml(config.toEmail)}`
+    });
   },
 
   /**
@@ -1350,8 +1314,7 @@ export const notificationService = {
         }
       }
 
-      const productLabel = resolvePrimaryProductName(report, report.name || report.barcode || 'New Return');
-      const rawSubject = `[${report.rma_number || 'New Return'}] ${productLabel}`;
+      const rawSubject = `${report.rma_number || 'RMA-PENDING'}`;
       const subject = formatTestEmailSubject(rawSubject, testActive);
 
       const htmlBody = this.generateEmailHtml(report, config, testActive, { editUrl, editorAuthorizedEmail, editorAuthorizedEmails });
@@ -2546,6 +2509,7 @@ export const notificationService = {
         catalogProducts,
         workflow: wf,
         actualRecipients: { toList: finalToList, ccList },
+        prefix: report?.rma_type === 'supplier_outbound' ? 'RMASTATUS' : 'RMA',
         isTestMode: testActive,
         sandboxEmail,
         pickedUpBy: pickedUpBy || actorName,

@@ -29,7 +29,7 @@ import ImageLightboxModal from './ImageLightboxModal';
 import TablePagination from './TablePagination';
 import TableRowActionsMenu from './TableRowActionsMenu';
 import { exportRMAReportsToXlsx } from '../utils/exportCsv';
-import { formatFourChoiceOutcome, formatLifecycleStage, getRealPhotos, normalizeWarehouseLocation, formatDateYmd, formatDateTimeYmdHm, getGpsAddressDisplay, getGpsMapUrl, resolveReorderStatus } from '../utils/rmaHelpers';
+import { formatFourChoiceOutcome, formatLifecycleStage, getRealPhotos, normalizeWarehouseLocation, formatDateYmd, formatDateTimeYmdHm, getGpsAddressDisplay, getGpsMapUrl, resolveReorderStatus, compareRmaNumbers } from '../utils/rmaHelpers';
 import { computeFourStepWorkflow } from '../utils/followUpWorkflow';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 
@@ -74,6 +74,7 @@ export default function RMAReportsModal({
   });
 
   const canAdmin = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
+  const canUpdateItemDetails = ['super_admin', 'admin', 'inventory_staff'].includes(currentUser?.role);
   const canDeleteReports = canAdmin;
 
   // Filtering & Sorting State
@@ -180,15 +181,15 @@ export default function RMAReportsModal({
     });
 
     list.sort((a, b) => {
+      if (sortField === 'rma_number') {
+        const cmp = compareRmaNumbers(a, b);
+        return sortDirection === 'asc' ? cmp : -cmp;
+      }
       let valA, valB;
       switch (sortField) {
         case 'id':
           valA = Number(a.id) || 0;
           valB = Number(b.id) || 0;
-          break;
-        case 'rma_number':
-          valA = String(a.rma_number || '').toLowerCase();
-          valB = String(b.rma_number || '').toLowerCase();
           break;
         case 'barcode':
           valA = String(a.barcode || '').toLowerCase();
@@ -801,7 +802,7 @@ export default function RMAReportsModal({
                         <td className="py-2.5 px-1.5 text-right w-[132px] align-top">
                           {(() => {
                             const existingMemo = activeCreditMemosSource.find(m => m.rma_number === item.rma_number || m.report_id === item.id);
-                            const needsSku = canAdmin && onEditProductFromReport && !savedProductsList.some(p => p.barcode && String(p.barcode) === String(item.barcode));
+                            const needsSku = canUpdateItemDetails && onEditProductFromReport && !savedProductsList.some(p => p.barcode && String(p.barcode) === String(item.barcode));
 
                             const primaryAction = existingMemo
                               ? {
@@ -1001,7 +1002,7 @@ export default function RMAReportsModal({
                       </div>
 
                       <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-slate-200/70 dark:border-slate-700/70">
-                        {canAdmin && onEditProductFromReport && !savedProductsList.some(p => p.barcode && String(p.barcode) === String(item.barcode)) && (
+                        {canUpdateItemDetails && onEditProductFromReport && !savedProductsList.some(p => p.barcode && String(p.barcode) === String(item.barcode)) && (
                           <button
                             type="button"
                             onClick={() => onEditProductFromReport(item)}

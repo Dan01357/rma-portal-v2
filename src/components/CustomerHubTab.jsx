@@ -71,7 +71,8 @@ import {
   isRealSupplierName,
   isMixedSuppliersSummary,
   sumManifestQuantity,
-  resolveReorderStatus
+  resolveReorderStatus,
+  compareRmaNumbers
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 
@@ -114,7 +115,10 @@ export default function CustomerHubTab({
   externalStatusFilter = null
 }) {
   const isDesktopMd = useIsDesktopMd();
-  const canEditProducts = currentUser?.role === 'super_admin' || currentUser?.role === 'admin' || currentUser?.role === 'staff';
+  const isViewer = currentUser?.role === 'viewer';
+  const canOperateWorkflow = Boolean(currentUser?.role && !isViewer);
+  const canUpdateItemDetails = ['super_admin', 'admin', 'inventory_staff'].includes(currentUser?.role);
+  const canManageCreditMemos = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
   const canDeleteReports = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
 
   const [activeSubTab, setActiveSubTab] = useState(() => (
@@ -132,6 +136,7 @@ export default function CustomerHubTab({
   }, []);
 
   const handleCustomerCloseCase = async (item) => {
+    if (!canOperateWorkflow) return;
     const key = item.id || item.rma_number;
     setCustomerRowBusyId(key);
     setCustomerFollowUpBanner(null);
@@ -154,7 +159,7 @@ export default function CustomerHubTab({
   };
 
   const handleMarkReordered = async (item, nextStatus = 'reordered') => {
-    if (!item || customerRowBusyId) return;
+    if (!canOperateWorkflow || !item || customerRowBusyId) return;
     const key = item.id || item.rma_number;
     setCustomerRowBusyId(key);
     setCustomerFollowUpBanner(null);
@@ -440,15 +445,15 @@ export default function CustomerHubTab({
     });
 
     list.sort((a, b) => {
+      if (reportsSortField === 'rma_number') {
+        const cmp = compareRmaNumbers(a, b);
+        return reportsSortDirection === 'asc' ? cmp : -cmp;
+      }
       let valA, valB;
       switch (reportsSortField) {
         case 'id':
           valA = Number(a.id) || 0;
           valB = Number(b.id) || 0;
-          break;
-        case 'rma_number':
-          valA = String(a.rma_number || '').toLowerCase();
-          valB = String(b.rma_number || '').toLowerCase();
           break;
         case 'barcode':
           valA = String(a.barcode || '').toLowerCase();
@@ -599,7 +604,7 @@ export default function CustomerHubTab({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {canEditProducts && onOpenCreditMemo && eligibleForCm.length > 0 && (
+          {canManageCreditMemos && onOpenCreditMemo && eligibleForCm.length > 0 && (
             <button
               type="button"
               onClick={() => onOpenCreditMemo(eligibleForCm.length > 1 ? eligibleForCm : eligibleForCm[0])}
@@ -610,7 +615,7 @@ export default function CustomerHubTab({
               <span>+ Consolidated Credit Memo ({eligibleForCm.length} RMA{eligibleForCm.length > 1 ? 's' : ''})</span>
             </button>
           )}
-          {onOpenSimpleWizard && (
+          {canOperateWorkflow && onOpenSimpleWizard && (
             <button
               type="button"
               onClick={() => onOpenSimpleWizard(selectedReportsList.length > 1 ? selectedReportsList : selectedReportsList[0])}
@@ -638,14 +643,16 @@ export default function CustomerHubTab({
           >
             Deselect
           </button>
-          <button
-            type="button"
-            onClick={() => onBulkArchiveReports(selectedReportsList)}
-            className="px-3.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-          >
-            <Archive className="w-3.5 h-3.5 text-slate-300" />
-            <span>Archive Selected ({selectedReportIds.size})</span>
-          </button>
+          {canOperateWorkflow && (
+            <button
+              type="button"
+              onClick={() => onBulkArchiveReports(selectedReportsList)}
+              className="px-3.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+            >
+              <Archive className="w-3.5 h-3.5 text-slate-300" />
+              <span>Archive Selected ({selectedReportIds.size})</span>
+            </button>
+          )}
           {canDeleteReports && (
             <button
               type="button"
@@ -1254,16 +1261,18 @@ export default function CustomerHubTab({
                             <span className="font-semibold text-slate-700 dark:text-slate-300 line-clamp-1 break-words" title={(!isPlaceholderSupplier(item.supplier_name) ? item.supplier_name : matchedProduct?.supplier_name)}>
                               {(!isPlaceholderSupplier(item.supplier_name) ? item.supplier_name : matchedProduct?.supplier_name)}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => setFollowUpModalReport(item)}
-                              className="text-[9.5px] font-semibold text-slate-500 hover:text-indigo-700 dark:text-slate-400 dark:hover:text-indigo-300 underline decoration-slate-300 dark:decoration-slate-600 underline-offset-2 cursor-pointer whitespace-nowrap"
-                              title="Configure Supplier Email & 10-Day Countdown SLA"
-                            >
-                              📧 SLA
-                            </button>
+                            {canOperateWorkflow && (
+                              <button
+                                type="button"
+                                onClick={() => setFollowUpModalReport(item)}
+                                className="text-[9.5px] font-semibold text-slate-500 hover:text-indigo-700 dark:text-slate-400 dark:hover:text-indigo-300 underline decoration-slate-300 dark:decoration-slate-600 underline-offset-2 cursor-pointer whitespace-nowrap"
+                                title="Configure Supplier Email & 10-Day Countdown SLA"
+                              >
+                                📧 SLA
+                              </button>
+                            )}
                           </div>
-                        ) : (
+                        ) : canOperateWorkflow ? (
                           <div className="mt-0.5">
                             <button
                               type="button"
@@ -1274,7 +1283,7 @@ export default function CustomerHubTab({
                               + Set Supplier &amp; Email
                             </button>
                           </div>
-                        )}
+                        ) : null}
                         {(item.batch_lot_number || item.expiry_date) && (
                           <div className="flex items-center gap-1 flex-wrap mt-0.5 font-normal">
                             {item.batch_lot_number && (
@@ -1486,9 +1495,9 @@ export default function CustomerHubTab({
                             String(item.status || 'pending').toLowerCase() !== 'pending' ||
                             item.ai_document_metadata?.follow_up?.case_closed_at
                           );
-                          const isUnassignedSku = !isManifest && canEditProducts && !savedProductsList.some(p => p.barcode && String(p.barcode) === String(item.barcode));
+                          const isUnassignedSku = !isManifest && canUpdateItemDetails && !savedProductsList.some(p => p.barcode && String(p.barcode) === String(item.barcode));
 
-                          const primaryAction = onOpenSimpleWizard
+                          const primaryAction = canOperateWorkflow && onOpenSimpleWizard
                             ? {
                                 label: outcome.hasDecision ? 'Edit Claim' : '4-Choice',
                                 ariaLabel: outcome.hasDecision ? 'Edit Claim / 4-Choice' : '4-Choice / Pickup',
@@ -1503,12 +1512,12 @@ export default function CustomerHubTab({
                                 }
                               }
                             : {
-                                label: !isManifest && Number(item.quantity) > 1 ? 'Split Qty' : 'Details',
-                                title: !isManifest && Number(item.quantity) > 1
+                                label: (!isManifest && Number(item.quantity) > 1 && canOperateWorkflow) ? 'Split Qty' : 'Details',
+                                title: (!isManifest && Number(item.quantity) > 1 && canOperateWorkflow)
                                   ? `Split Qty or edit details for ${item.rma_number}`
                                   : `View details, documents, or audit trail for ${item.rma_number}`,
                                 variant: 'slateSubtle',
-                                icon: !isManifest && Number(item.quantity) > 1 ? <Scissors className="w-3 h-3 shrink-0" /> : <FileText className="w-3 h-3 shrink-0" />,
+                                icon: (!isManifest && Number(item.quantity) > 1 && canOperateWorkflow) ? <Scissors className="w-3 h-3 shrink-0" /> : <FileText className="w-3 h-3 shrink-0" />,
                                 onClick: () => onInspectTriage(item)
                               };
 
@@ -1524,7 +1533,7 @@ export default function CustomerHubTab({
                                 icon: <Receipt className="w-3.5 h-3.5" />,
                                 onClick: () => onViewCreditMemoVoucher(linkedMemos.length === 1 ? linkedMemos[0] : linkedMemos)
                               };
-                            } else {
+                            } else if (canManageCreditMemos) {
                               creditMemoMenuItem = {
                                 key: 'cm_in_drawer',
                                 label: 'CM in Drawer',
@@ -1545,7 +1554,7 @@ export default function CustomerHubTab({
                                 icon: <Receipt className="w-3.5 h-3.5" />,
                                 onClick: () => onViewCreditMemoVoucher(existingMemo)
                               };
-                            } else if (canEditProducts) {
+                            } else if (canManageCreditMemos) {
                               const isReportOnHold = isItemOnHold(item, reportsList);
                               const isReportRejected = isItemRejected(item, reportsList);
                               creditMemoMenuItem = {
@@ -1569,7 +1578,7 @@ export default function CustomerHubTab({
                           }
 
                           const menuItems = [
-                            onOpenSimpleWizard && {
+                            canOperateWorkflow && onOpenSimpleWizard && {
                               key: 'details',
                               label: !isManifest && Number(item.quantity) > 1 ? 'Split Qty' : 'Details',
                               title: !isManifest && Number(item.quantity) > 1
@@ -1578,7 +1587,7 @@ export default function CustomerHubTab({
                               icon: !isManifest && Number(item.quantity) > 1 ? <Scissors className="w-3.5 h-3.5 text-slate-500" /> : <FileText className="w-3.5 h-3.5 text-slate-500" />,
                               onClick: () => onInspectTriage(item)
                             },
-                            !isClosed && {
+                            canOperateWorkflow && !isClosed && {
                               key: 'case_close',
                               label: 'Case Close',
                               title: 'Close 4-Step Workflow Case & Stop 10-Day Countdown',
@@ -1601,7 +1610,7 @@ export default function CustomerHubTab({
                               }
                             },
                             creditMemoMenuItem,
-                            isItemReadyToRestock(item, reportsList) && {
+                            canOperateWorkflow && isItemReadyToRestock(item, reportsList) && {
                               key: 'restocked_wms',
                               label: 'Restocked in WMS',
                               title: '1-click confirm that this item has been stocked in WMS (updates status to 6- Restocked)',
@@ -1610,7 +1619,7 @@ export default function CustomerHubTab({
                               icon: <CheckCircle2 className="w-3.5 h-3.5" />,
                               onClick: () => onConfirmCoworkerAction(item, 'restocked')
                             },
-                            !resolveReorderStatus(item).isReordered && !['rejected', 'deleted', 'trashed'].includes(String(item.status || '').toLowerCase()) && {
+                            canOperateWorkflow && !resolveReorderStatus(item).isReordered && !['rejected', 'deleted', 'trashed'].includes(String(item.status || '').toLowerCase()) && {
                               key: 'mark_reordered',
                               label: 'Mark Reordered',
                               title: 'Mark replacement PO as Reordered (keeps 4-Choice Outcome & 10-Day SLA unchanged)',
@@ -1619,7 +1628,7 @@ export default function CustomerHubTab({
                               icon: <RotateCcw className="w-3.5 h-3.5" />,
                               onClick: () => handleMarkReordered(item, 'reordered')
                             },
-                            isItemScrappedNoReorder(item, reportsList) && {
+                            canOperateWorkflow && isItemScrappedNoReorder(item, reportsList) && {
                               key: 'written_off',
                               label: 'Written Off',
                               title: '1-click confirm that this total loss is written off without re-ordering',
@@ -1628,7 +1637,7 @@ export default function CustomerHubTab({
                               icon: <CheckCircle2 className="w-3.5 h-3.5" />,
                               onClick: () => onConfirmCoworkerAction(item, 'scrapped')
                             },
-                            isItemOnHold(item, reportsList) && {
+                            canOperateWorkflow && isItemOnHold(item, reportsList) && {
                               key: 'release_hold',
                               label: 'Release Hold',
                               title: 'Release hold via 4-Choice window',
@@ -1644,7 +1653,7 @@ export default function CustomerHubTab({
                               icon: <Package className="w-3.5 h-3.5" />,
                               onClick: () => onEditProductFromReport(item)
                             },
-                            canResetPending && {
+                            canOperateWorkflow && canResetPending && {
                               key: 'reset_pending',
                               label: 'Reset to Pending',
                               title: 'Re-open item and reset to pending so coworker queues can test restocking/reordering again',
@@ -1652,7 +1661,7 @@ export default function CustomerHubTab({
                               icon: <RotateCcw className="w-3.5 h-3.5 text-slate-500" />,
                               onClick: () => onResetToPending && onResetToPending(item)
                             },
-                            {
+                            canOperateWorkflow && {
                               key: 'archive',
                               label: 'Archive to Vault',
                               title: `Archive RMA #${item.rma_number} to Enterprise Vault`,
@@ -1702,14 +1711,16 @@ export default function CustomerHubTab({
                                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
                                   Total manifest breakdown: <strong className="text-slate-900 dark:text-white font-bold">{formatManifestBreakdown(manifestChildren, true)}</strong>
                                 </span>
-                                <button
-                                  type="button"
-                                  onClick={() => onInspectTriage(item)}
-                                  className="text-xs text-blue-700 dark:text-blue-300 hover:text-blue-900 font-bold px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 border border-blue-200 dark:border-blue-800 transition-colors cursor-pointer"
-                                  title="Edit individual batch line item quantities and suppliers"
-                                >
-                                  ✏️ Edit Qty / Suppliers
-                                </button>
+                                {canOperateWorkflow && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onInspectTriage(item)}
+                                    className="text-xs text-blue-700 dark:text-blue-300 hover:text-blue-900 font-bold px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 border border-blue-200 dark:border-blue-800 transition-colors cursor-pointer"
+                                    title="Edit individual batch line item quantities and suppliers"
+                                  >
+                                    ✏️ Edit Qty / Suppliers
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => toggleManifestExpand(manifestKey)}
@@ -1936,7 +1947,7 @@ export default function CustomerHubTab({
                                           {/* Actions: 170px */}
                                           <td className="py-2 px-2 text-center w-[170px]">
                                             <div className="flex items-center justify-center gap-1 flex-wrap">
-                                              {String(childDisposition || '').toLowerCase().includes('restock') && !['restocked', 'closed', 'resolved', 'scrapped', 'disposed'].includes(String(child.status || '').toLowerCase()) && (
+                                              {canOperateWorkflow && String(childDisposition || '').toLowerCase().includes('restock') && !['restocked', 'closed', 'resolved', 'scrapped', 'disposed'].includes(String(child.status || '').toLowerCase()) && (
                                                 <button
                                                   type="button"
                                                   disabled={updatingQueueId === (childReportObject.id || item.rma_number)}
@@ -1947,7 +1958,7 @@ export default function CustomerHubTab({
                                                   <span>✓ Restocked in WMS</span>
                                                 </button>
                                               )}
-                                              {!resolveReorderStatus(child).isReordered && !resolveReorderStatus(item).isReordered && !['rejected', 'deleted', 'trashed'].includes(String(child.status || '').toLowerCase()) && (
+                                              {canOperateWorkflow && !resolveReorderStatus(child).isReordered && !resolveReorderStatus(item).isReordered && !['rejected', 'deleted', 'trashed'].includes(String(child.status || '').toLowerCase()) && (
                                                 <button
                                                   type="button"
                                                   disabled={customerRowBusyId === (item.id || item.rma_number)}
@@ -1958,7 +1969,7 @@ export default function CustomerHubTab({
                                                   <span>🔄 Mark Reordered</span>
                                                 </button>
                                               )}
-                                              {(String(childDisposition || '').toLowerCase().includes('quarantine') || String(childDisposition || '').toLowerCase().includes('hold') || String(child.status || '').toLowerCase() === 'quarantine') && (
+                                              {canOperateWorkflow && (String(childDisposition || '').toLowerCase().includes('quarantine') || String(childDisposition || '').toLowerCase().includes('hold') || String(child.status || '').toLowerCase() === 'quarantine') && (
                                                 <button
                                                   type="button"
                                                   onClick={() => onInspectTriage(item)}
@@ -1969,7 +1980,7 @@ export default function CustomerHubTab({
                                                   <span>🔓 Release Hold</span>
                                                 </button>
                                               )}
-                                              {canEditProducts && (
+                                              {canUpdateItemDetails && (
                                                 <button
                                                   type="button"
                                                   onClick={() => {
@@ -2012,7 +2023,7 @@ export default function CustomerHubTab({
                                                   <span>CM Voucher</span>
                                                 </button>
                                               ) : (
-                                                canEditProducts && (() => {
+                                                canManageCreditMemos && (() => {
                                                   const isChildOnHold = Boolean(String(childDisposition || '').toLowerCase().includes('quarantine') || String(childDisposition || '').toLowerCase().includes('hold') || String(child.status || '').toLowerCase() === 'quarantine');
                                                   return (
                                                     <button
@@ -2218,7 +2229,7 @@ export default function CustomerHubTab({
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-slate-200/70 dark:border-slate-700/70">
                     {/* 4-Choice Outcome & Pickup Verification */}
-                    {onOpenSimpleWizard && (
+                    {canOperateWorkflow && onOpenSimpleWizard && (
                       <button
                         type="button"
                         onClick={() => {
@@ -2252,7 +2263,7 @@ export default function CustomerHubTab({
                     )}
 
                     {/* Follow-Up SLA & Case Close Controls (Card View) */}
-                    {!computeFourStepWorkflow(item, savedProductsList, { customerFollowUpDefaultEnabled: followUpConfig.customerFollowUpDefaultEnabled, testStepIntervalSeconds: isTestMode ? followUpConfig.testStepIntervalSeconds : 0 }).isClosed && (
+                    {canOperateWorkflow && !computeFourStepWorkflow(item, savedProductsList, { customerFollowUpDefaultEnabled: followUpConfig.customerFollowUpDefaultEnabled, testStepIntervalSeconds: isTestMode ? followUpConfig.testStepIntervalSeconds : 0 }).isClosed && (
                       <>
                         {isPlaceholderSupplier(item.supplier_name || matchedProduct?.supplier_name) && (
                           <button
@@ -2279,13 +2290,13 @@ export default function CustomerHubTab({
                       type="button"
                       onClick={() => onInspectTriage(item)}
                       className="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                      title={!isManifest && Number(item.quantity) > 1 ? `Split Qty or edit details for ${item.rma_number}` : `View details, documents, or audit trail for ${item.rma_number}`}
+                      title={(!isManifest && Number(item.quantity) > 1 && canOperateWorkflow) ? `Split Qty or edit details for ${item.rma_number}` : `View details, documents, or audit trail for ${item.rma_number}`}
                     >
-                      <span>{!isManifest && Number(item.quantity) > 1 ? '✂️ Split Qty' : '📋 Details'}</span>
+                      <span>{(!isManifest && Number(item.quantity) > 1 && canOperateWorkflow) ? '✂️ Split Qty' : '📋 Details'}</span>
                     </button>
 
                     {/* 1-Click Coworker WMS Restock Action */}
-                    {isItemReadyToRestock(item, reportsList) && (
+                    {canOperateWorkflow && isItemReadyToRestock(item, reportsList) && (
                       <button
                         type="button"
                         disabled={updatingQueueId === (item.id || item.rma_number)}
@@ -2298,7 +2309,7 @@ export default function CustomerHubTab({
                     )}
 
                     {/* 1-Click Mark Reordered Action (Independent of 4-Choice Outcome & 10-Day SLA) */}
-                    {!resolveReorderStatus(item).isReordered && !['rejected', 'deleted', 'trashed'].includes(String(item.status || '').toLowerCase()) && (
+                    {canOperateWorkflow && !resolveReorderStatus(item).isReordered && !['rejected', 'deleted', 'trashed'].includes(String(item.status || '').toLowerCase()) && (
                       <button
                         type="button"
                         disabled={customerRowBusyId === (item.id || item.rma_number)}
@@ -2311,7 +2322,7 @@ export default function CustomerHubTab({
                     )}
 
                     {/* 1-Click Coworker Scrapped - No Re-Order Action */}
-                    {isItemScrappedNoReorder(item, reportsList) && (
+                    {canOperateWorkflow && isItemScrappedNoReorder(item, reportsList) && (
                       <button
                         type="button"
                         disabled={updatingQueueId === (item.id || item.rma_number)}
@@ -2324,7 +2335,7 @@ export default function CustomerHubTab({
                     )}
 
                     {/* Re-open / Reset to Pending Action */}
-                    {Boolean(outcome.hasDecision || String(item.status || 'pending').toLowerCase() !== 'pending' || item.ai_document_metadata?.follow_up?.case_closed_at) && (
+                    {canOperateWorkflow && Boolean(outcome.hasDecision || String(item.status || 'pending').toLowerCase() !== 'pending' || item.ai_document_metadata?.follow_up?.case_closed_at) && (
                       <button
                         type="button"
                         disabled={updatingQueueId === (item.id || item.rma_number)}
@@ -2338,7 +2349,7 @@ export default function CustomerHubTab({
                     )}
 
                     {/* Release Hold Action */}
-                    {isItemOnHold(item, reportsList) && (
+                    {canOperateWorkflow && isItemOnHold(item, reportsList) && (
                       <button
                         type="button"
                         onClick={() => (onOpenSimpleWizard ? onOpenSimpleWizard(item) : onInspectTriage(item))}
@@ -2350,7 +2361,7 @@ export default function CustomerHubTab({
                       </button>
                     )}
 
-                    {canEditProducts && !isManifest && !savedProductsList.some(p => p.barcode && String(p.barcode) === String(item.barcode)) && (
+                    {canUpdateItemDetails && !isManifest && !savedProductsList.some(p => p.barcode && String(p.barcode) === String(item.barcode)) && (
                       <button
                         type="button"
                         onClick={() => onEditProductFromReport(item)}
@@ -2405,7 +2416,7 @@ export default function CustomerHubTab({
                         );
                       }
                       const isCardOnHold = isItemOnHold(item, reportsList);
-                      if (canEditProducts) {
+                      if (canManageCreditMemos) {
                         return (
                           <button
                             type="button"
@@ -2434,14 +2445,16 @@ export default function CustomerHubTab({
                     <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300">
                       {item.reason || 'Damaged'}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => onArchiveReport(item.id, item.rma_number, item)}
-                      className="p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors cursor-pointer"
-                      title={`Archive RMA #${item.rma_number} to Enterprise Vault`}
-                    >
-                      <Archive className="w-3.5 h-3.5 text-slate-500 hover:text-slate-700" />
-                    </button>
+                    {canOperateWorkflow && (
+                      <button
+                        type="button"
+                        onClick={() => onArchiveReport(item.id, item.rma_number, item)}
+                        className="p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors cursor-pointer"
+                        title={`Archive RMA #${item.rma_number} to Enterprise Vault`}
+                      >
+                        <Archive className="w-3.5 h-3.5 text-slate-500 hover:text-slate-700" />
+                      </button>
+                    )}
                     {canDeleteReports && (
                       <button
                         type="button"
@@ -2658,7 +2671,7 @@ export default function CustomerHubTab({
                                 <span className="text-blue-600 dark:text-blue-400 font-semibold">{formatFourChoiceOutcome(child).label}</span>
                               </div>
                               <div className="flex items-center gap-1.5">
-                                {canEditProducts && (
+                                {canUpdateItemDetails && (
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -2699,7 +2712,7 @@ export default function CustomerHubTab({
                                     <span>Voucher</span>
                                   </button>
                                 ) : (
-                                  canEditProducts && (
+                                  canManageCreditMemos && (
                                     <button
                                       type="button"
                                       onClick={() => onOpenCreditMemo(childReportObject)}
