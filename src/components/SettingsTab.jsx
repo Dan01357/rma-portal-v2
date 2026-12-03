@@ -1155,7 +1155,7 @@ export default function SettingsTab({
         </div>
       </div>
 
-      {/* CARD 1B: PER-EMAIL RECIPIENT MANAGER (ALL 9 SYSTEM EMAIL TYPES) */}
+      {/* CARD 1B: PER-EMAIL RECIPIENT MANAGER (ALL SYSTEM EMAIL TYPES) */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-7 shadow-sm space-y-5 w-full min-w-0 box-border">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div className="flex items-center space-x-3">
@@ -1271,9 +1271,11 @@ export default function SettingsTab({
                 ? 'Addresses added here are included as extra CCs on generated Portal/Editor Invite emails.'
                 : activeEmailProfileType === 'supplier_followup'
                   ? 'Extra internal CCs copied on automated 10-Calendar-Day pickup follow-up emails (Primary TO comes from each RMA’s Supplier Email).'
-                  : activeEmailProfileType === 'pickup_debit_claim' || activeEmailProfileType === 'pickup_replacement'
-                    ? 'Supplier To/CC fields entered in Driver Pickup Verification merge automatically with these base recipients.'
-                    : 'Product Account Executive (AE) email is also CC’d automatically when applicable.'
+                  : activeEmailProfileType === 'rma_auto_disposed'
+                    ? 'Strictly internal employees only (external supplier emails are automatically blocked). Dispatched when unclaimed RMAs expire after 10 days.'
+                    : activeEmailProfileType === 'pickup_debit_claim' || activeEmailProfileType === 'pickup_replacement'
+                      ? 'Supplier To/CC fields entered in Driver Pickup Verification merge automatically with these base recipients.'
+                      : 'Product Account Executive (AE) email is also CC’d automatically when applicable.'
           }
         />
       </div>
@@ -2252,6 +2254,14 @@ export default function SettingsTab({
             defaultExpanded={false}
             isTestMode={isTestMode}
             title="Supplier Follow-Up Extra Internal CCs"
+          />
+
+          <EmailRecipientsEditor
+            emailType="rma_auto_disposed"
+            compact={true}
+            defaultExpanded={false}
+            isTestMode={isTestMode}
+            title="10-Day Auto-Dispose Recipients (Internal Only)"
           />
 
           {/* TEST MODE SANDBOX ACCELERATED 10-DAY SLA TIMER (STRICTLY ISOLATED TO TEST SANDBOX) */}

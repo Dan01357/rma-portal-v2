@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-03T07:37:19.496Z
+Generated At: 2026-12-03T08:19:05.364Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -1334,7 +1334,7 @@ The system operates across several affiliated wholesale distribution and manufac
 
 ### B. Admin & Streamlined Operational Hubs (`/admin`)
 - **Gate Authentication & Admin-Only Test Recipients**: Super Admin Test Mode / Live Mode OTP verification and Google Identity Lock invite gatekeeper (`GatekeeperPinModal.jsx`). Admin-only Test Mode recipients (`rma_settings.test_email_recipients` & `test_email_recipients_by_type`, editable in Settings & Matrix Modal, never exposed on `/`) route Sandbox dispatches with **`[TEST] `** as the first subject word (`RMA-TEST-`, `CM-TEST-`, `RTV-TEST-`, `[TEST_MODE]`, default Sandbox `mgan@pingconmarketing.com`). **`store_branch` is strictly `null`/omitted across all Supplier RTV (`supplier_outbound`) submissions, UI (`SupplierClaimsTab`, `QuickRMAActionModal`, `RmaEmailEditorView`), emails, and `.xlsx` exports.**
-- **4-Step Workflow, 10-Calendar-Day SLA & Automatic Per-Item `.xlsx` Sync (`followUpWorkflow.js` + `dailyFollowUpHandler.js` + `imapReplySyncHandler.js`)**: Tracks Step 1 Report Date, Step 2 Waiting for Pickup/Handover (`Day N of 10` Asia/Manila), Step 3 Picked Up/Handover Date, and Step 4 Case Close across both Supplier RTV and Customer Hub; auto-disposes unclaimed >10-day items (`status: 'resolved'`, `5- Scrap / Dispose`, `Disposal / Scrap Area`); automatically sends daily follow-ups & matrices at configurable `HH:mm Asia/Manila` schedules (default **`13:00` PHT**; zero manual `Send Follow-Up`, `Upload Edited .xlsx`, or `Check Email .xlsx Replies` UI buttons); provides **`resetReportToPending`** (`🔄 Reset Timeline` / `↩️ Reset to Pending`) preserving Supplier Name & Emails; uses `'Serial No.'` as Column A plus per-item **`Supplier Name`** inside `MANIFEST LINE ITEMS`; and polls Gmail every 60s in Admin & via cron (`UID SEARCH SINCE` 2-day window, recursive nested MIME `.xlsx` extractor) updating only each edited item's `supplier_name` across `parent.items[idx]`, child `rma_reports`, and `rma_items` with strict Test (`RMA-TEST-`) vs Live isolation.
+- **4-Step Workflow, 10-Calendar-Day SLA & Automatic Per-Item `.xlsx` Sync (`followUpWorkflow.js` + `dailyFollowUpHandler.js` + `imapReplySyncHandler.js`)**: Tracks Step 1 Report Date, Step 2 Waiting for Pickup/Handover (`Day N of 10` Asia/Manila), Step 3 Picked Up/Handover Date, and Step 4 Case Close across both Supplier RTV and Customer Hub; auto-disposes unclaimed >10-day items (`status: 'resolved'`, `5- Scrap / Dispose`, `Disposal / Scrap Area`) routing internal-only alerts via the dedicated **`rma_auto_disposed`** profile in Settings (`email_recipients_by_type` / `test_email_recipients_by_type`, falling back to `rma_scrapped` → `new_rma` → global/sandbox with all external supplier emails stripped); automatically sends daily follow-ups & matrices at configurable `HH:mm Asia/Manila` schedules (default **`13:00` PHT**; zero manual `Send Follow-Up`, `Upload Edited .xlsx`, or `Check Email .xlsx Replies` UI buttons); provides **`resetReportToPending`** (`🔄 Reset Timeline` / `↩️ Reset to Pending`) preserving Supplier Name & Emails; uses `'Serial No.'` as Column A plus per-item **`Supplier Name`** inside `MANIFEST LINE ITEMS`; and polls Gmail every 60s in Admin & via cron (`UID SEARCH SINCE` 2-day window, recursive nested MIME `.xlsx` extractor) updating only each edited item's `supplier_name` across `parent.items[idx]`, child `rma_reports`, and `rma_items` with strict Test (`RMA-TEST-`) vs Live isolation. `RMA Restocked` and `RMA Scrapped` lifecycle emails include all damaged item intake photos (`collectIntakePhotosFromReports`) inline and attached.
 - **Streamlined Quick Actions Modal (`QuickRMAActionModal.jsx`)**:
   - Focused strictly on **Stream Switcher** (`Customer Hub` <-> `Supplier RTV`), prominent **4-Choice Outcome & Pickup Banner** (`Open 4-Choice / Pickup Window`), **Split Qty** (`-B`, `-C` tickets), **Edit Details & Documents** (with real-time `ProductAutoSuggest`), **Credit Memo Launch**, and **RMA Audit Trail** (deprecated Condition Grade, Quarantine locks, 5/6 triage cards, Buffer Slips, Driver QR Widget, and Gate Passes removed).
 - **Customer Hub 4-Choice, 5x10 Multi-Photo Pickup, Plate OCR & US Letter Copy Controls (`SimpleSupplierRtvWizardModal.jsx` + `SupplierPickupFormModal.jsx`)**:
@@ -4810,6 +4810,8 @@ Each test scenario defines:
 - [ ] **TC-20261203-05 (Public Portal Case Pack Count & 7 Defect Reasons)**: Verify selecting `Unit = case` displays the required `Pieces per Case` input, live piece total, and physical count reminder, and verify the Defect Reason dropdown shows the exact 7 approved items starting with `1- Damaged Box / Damaged Packaging` and `2- Crushed / Dented Can`.
 - [ ] **TC-20261203-06 (3 Daily Excel Toggles & Split IMAP / Follow-Up Logs)**: Verify **Settings → Schedules** shows 3 independent checkboxes (`Overall RMA Matrix`, `Daily RMA Summary`, `3-Tab Audit Matrix`) and two clearly separated diagnostic cards: **Inbound Edited Excel Reply Sync (IMAP)** vs. **Outbound 10-Day Daily Follow-Up & Auto-Dispose**.
 - [ ] **TC-20261203-07 (Multi-Item Per-Item Warehouse Location, AE Name, & AE Email)**: Verify multi-item RMAs expose per-item `Warehouse Location`, `Account Executive (AE)`, and `AE Email` inputs in `QuickRMAActionModal`, `RmaEmailEditorView`, and `MANIFEST LINE ITEMS` of the RMA Alert `.xlsx` mirror (with whole-RMA editable rows omitted from the top summary), and persist distinct values per item.
+- [ ] **TC-20261203-08 (Dedicated `10-Day SLA Auto-Disposed` Email Profile in Settings & Routing)**: Verify Settings → Per-Email Recipient Manager (11 Email Profiles) and the 10-Calendar-Day Pickup Follow-Up Schedule card both expose `10-Day SLA Auto-Disposed (>10 Days)` (`rma_auto_disposed`) in Live Mode and Test Mode, and verify Auto-Dispose (>10 Days) sends to `rma_auto_disposed` recipients instead of falling back to `mgan@pingconmarketing.com` while still blocking any external supplier emails.
+- [ ] **TC-20261203-09 (`RMA Restocked` Email Includes Damaged Item Photos)**: Mark a single or batch RMA with uploaded intake photos as **Restocked to Good Stock** (via Coworker Queue or 4-Choice Wizard) and verify the `[RMA Restocked]` email includes the `Damaged / Returned Item Photos` section inline (CID-inlined) and attaches the images in `POST /api/send-email`.
 
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
@@ -4930,6 +4932,29 @@ Each test scenario defines:
   3. Generate the multi-item RMA Alert `.xlsx` (`buildRmaAlertXlsxBytes`):
      - Assert the top summary table keeps `Batch Suppliers` as a read-only summary (`Auto-summarized from item suppliers below`) and does **not** render whole-RMA yellow editable `Warehouse Location`, `Account Executive (AE)`, or `AE Email` rows at the top.
      - Assert `MANIFEST LINE ITEMS` includes per-item **`Warehouse Location`**, **`Account Executive (AE)`**, and **`AE Email`** columns with each item's distinct values, and verify `extractRmaUpdatesFromXlsxBuffer` parses them back per item.
+
+---
+
+## 11. Dedicated `10-Day SLA Auto-Disposed (>10 Days)` Email Routing in Settings
+- **Files Changed:** `src/services/notificationService.js`, `src/components/SettingsTab.jsx`, `api/_lib/dailyFollowUpHandler.js`, `api/send-email.js`
+- **What to Verify with Playwright:**
+  1. Navigate to **System Settings → Email Notifications → Per-Email Recipient Manager** and confirm the badge shows **`11 Email Profiles`** with **`10-Day SLA Auto-Disposed (>10 Days)`** (`rma_auto_disposed`) selectable in both **🟢 Live Mode** and **🧪 Test Mode**.
+  2. Verify **`10-Day Auto-Dispose Recipients (Internal Only)`** (`[data-email-recipients-editor="rma_auto_disposed"]`) also renders inside **System Settings → Schedules → 10-Calendar-Day Pickup Follow-Up Schedule**.
+  3. Switch to **🧪 Test Mode**, add a custom Test recipient (e.g., `qa-autodispose@pingconmarketing.com`) and CC to `rma_auto_disposed`, click **Save Test Recipients**, reload the page, and assert persistence.
+  4. Trigger Auto-Dispose (`POST /api/send-email?action=daily-followup` with `isTestMode: true` on an expired >10-day Test RMA) and assert the email routes to `qa-autodispose@pingconmarketing.com` (NOT falling back solely to `mgan@pingconmarketing.com`), displays the Live Production preview in the banner, and still strips any external supplier emails.
+
+---
+
+## 12. `RMA Restocked` Email Includes Damaged Item Photos
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/services/notificationService.js`, `src/utils/followUpWorkflow.js`
+- **What to Verify with Playwright:**
+  1. Prepare or submit a Test RMA (single item and/or multi-item batch) containing uploaded damaged item intake photo(s).
+  2. Mark the RMA as **Restocked to Good Stock** (via Coworker Queue `✓ Confirm Restocked in WMS` or the 4-Choice Wizard `Put Back on Good Shelf`), intercepting `POST /api/send-email`.
+  3. Assert the intercepted payload (`emailType: "rma_restocked"`):
+     - `html` contains **`Damaged / Returned Item Photos (N)`** and renders `<img src="...">` tags for every real intake photo (excluding fake Unsplash placeholders).
+     - `attachments` includes `rma_intake_photo_1.jpg` (up to 15) so the server CID-inlines and attaches the damaged item photos.
+     - `text` includes `Damaged / Intake Photos: N photo(s) included`.
+  4. Repeat a quick check for **Scrapped / Disposed** (`emailType: "rma_scrapped"`) to confirm intake photos are likewise included while external supplier emails remain excluded.
 
 --- END FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
 
@@ -5666,6 +5691,9 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 
 - **Per-Item Multi-Item `Warehouse Location`, `Account Executive (AE)`, & `AE Email` (`rmaAlertXlsx.js`, `imapReplySyncHandler.js`, `QuickRMAActionModal.jsx`, `RmaEmailEditorView.jsx`, `rmaEmailEditHandler.js`, `followUpWorkflow.js`)**:
   - On multi-item RMAs (2+ line items), `Warehouse Location`, `Account Executive (AE)`, and `AE Email` are now tracked and editable **per item** inside `MANIFEST LINE ITEMS` (both in the RMA Alert `.xlsx` mirror and in the Quick Actions / Email Editor UIs), while `Batch Suppliers` remains a read-only summary at the top and whole-RMA editable location/AE rows are omitted.
+- **Dedicated `10-Day SLA Auto-Disposed (>10 Days)` Email Routing & `RMA Restocked` Damaged Item Photos (`notificationService.js`, `SettingsTab.jsx`, `dailyFollowUpHandler.js`, `send-email.js`, `rmaHelpers.js`)**:
+  - **Per-Email Recipient Manager** (and the **10-Calendar-Day Pickup Follow-Up Schedule** card) now exposes **`10-Day SLA Auto-Disposed (>10 Days)` (`rma_auto_disposed`)** separately for both Live Mode and Test Mode, with strict supplier-email stripping (`rma_auto_disposed` → `rma_scrapped` → `new_rma` → global/sandbox fallback).
+  - **`RMA Restocked to Good Stock`** (and **`RMA Scrapped / Disposed`**) lifecycle emails now collect all real damaged-item intake photos via `collectIntakePhotosFromReports` (single, batch, and child items), embed them inline in the HTML email, and attach them up to the 15-image cap.
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -5750,7 +5778,7 @@ export default function handler(req, res) {
     <title>Wholesale RMA Portal v2 | Interactive REST API & SLA Automation Docs</title>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="OpenAPI 3.1 interactive reference covering Multi-System REST API v1, 4-Choice Customer Hub & Supplier RTV workflows (zero store_branch on Supplier RTV), strict DR/PO separation, per-item Warehouse Location & AE fields on multi-item RMAs, Public Case Pack Count validation, 7 standardized defect reasons, Consolidated vs Per-Item QR Studio (#rma-qr-batch-sheet-root), Incident-themed RMA / RMASTATUS emails with Live recipient audit previews in Test Mode, 13:00 PHT 10-Day SLA Follow-Ups (?action=followup-logs), 3 independently toggled Daily Matrix/Summary/AuditMatrix (.xlsx) reports, system-wide ECMA-376 .xlsx password protection (/api/send-email?action=encrypt-xlsx), and Automatic Per-Item Mirror .xlsx Reply Sync (?action=reply-sync-logs)." />
+    <meta name="description" content="OpenAPI 3.1 interactive reference covering Multi-System REST API v1, 4-Choice Customer Hub & Supplier RTV workflows (zero store_branch on Supplier RTV), strict DR/PO separation, per-item Warehouse Location & AE fields on multi-item RMAs, Public Case Pack Count validation, 7 standardized defect reasons, Consolidated vs Per-Item QR Studio (#rma-qr-batch-sheet-root), Incident-themed RMA / RMASTATUS emails with Live recipient audit previews in Test Mode, dedicated rma_auto_disposed routing, damaged item photos on rma_restocked/scrapped emails, 13:00 PHT 10-Day SLA Follow-Ups (?action=followup-logs), 3 independently toggled Daily Matrix/Summary/AuditMatrix (.xlsx) reports, system-wide ECMA-376 .xlsx password protection (/api/send-email?action=encrypt-xlsx), and Automatic Per-Item Mirror .xlsx Reply Sync (?action=reply-sync-logs)." />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d6fce' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 7V5a2 2 0 0 1 2-2h2'/><path d='M17 3h2a2 2 0 0 1 2 2v2'/><path d='M21 17v2a2 2 0 0 1-2 2h-2'/><path d='M7 21H5a2 2 0 0 1-2-2v-2'/><rect width='10' height='8' x='7' y='8' rx='1'/></svg>" />
     <style>
       body {
@@ -6052,6 +6080,7 @@ export default async function handler(req, res) {
       const previewLiveSupCc = previewInput ? normalizeEmailArray(previewInput.supplierCcList) : [];
       const isScrapTypePreview =
         cleanTypeKey.toLowerCase() === 'rma_scrapped' ||
+        cleanTypeKey.toLowerCase() === 'rma_auto_disposed' ||
         /\[(?:rma scrapped|auto-disposed)\b/i.test(String(finalSubject || ''));
 
       finalTo = testToList.join(', ');
@@ -6086,6 +6115,7 @@ export default async function handler(req, res) {
     // Strict defense-in-depth guard: Scrap / Auto-Dispose emails must NEVER go to external suppliers
     const isScrapDispatch =
       String(emailType || '').trim().toLowerCase() === 'rma_scrapped' ||
+      String(emailType || '').trim().toLowerCase() === 'rma_auto_disposed' ||
       /\[(?:rma scrapped|auto-disposed)\b/i.test(String(finalSubject || ''));
     if (isScrapDispatch) {
       const blockedSupplierSet = new Set(normalizeEmailArray(excludedSupplierEmails));
@@ -10060,15 +10090,23 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   // 2. Resolve recipient profiles
   const legacyRecipients = settingsMap.get(EMAIL_RECIPIENTS_KEY);
   const recipientsByType = settingsMap.get(EMAIL_RECIPIENTS_BY_TYPE_KEY);
-  const defaultTo = Array.isArray(DEFAULT_EMAIL_RECIPIENTS?.to) ? DEFAULT_EMAIL_RECIPIENTS.to : [];
-  const defaultCc = Array.isArray(DEFAULT_EMAIL_RECIPIENTS?.cc) ? DEFAULT_EMAIL_RECIPIENTS.cc : [];
+  const defaultTo = splitEmailStringOrList(
+    DEFAULT_EMAIL_RECIPIENTS?.toList ?? DEFAULT_EMAIL_RECIPIENTS?.toEmail ?? DEFAULT_EMAIL_RECIPIENTS?.to
+  );
+  const defaultCc = splitEmailStringOrList(
+    DEFAULT_EMAIL_RECIPIENTS?.baseCcList ?? DEFAULT_EMAIL_RECIPIENTS?.ccList ?? DEFAULT_EMAIL_RECIPIENTS?.cc
+  );
 
   const newRmaProfile = recipientsByType?.new_rma || legacyRecipients || {};
   const rawNewRmaTo = splitEmailStringOrList(newRmaProfile?.to ?? newRmaProfile?.toList ?? newRmaProfile?.toEmail);
-  const newRmaToList = rawNewRmaTo.length > 0 ? rawNewRmaTo : splitEmailStringOrList(defaultTo);
+  const newRmaToList = rawNewRmaTo.length > 0 ? rawNewRmaTo : defaultTo;
   const rawNewRmaCc = splitEmailStringOrList(newRmaProfile?.cc ?? newRmaProfile?.ccList ?? newRmaProfile?.baseCcList);
-  const newRmaCcList = (rawNewRmaCc.length > 0 || rawNewRmaTo.length > 0 ? rawNewRmaCc : splitEmailStringOrList(defaultCc))
+  const newRmaCcList = (rawNewRmaCc.length > 0 || rawNewRmaTo.length > 0 ? rawNewRmaCc : defaultCc)
     .filter((e) => !newRmaToList.includes(e));
+
+  const rmaAutoDisposedProfile = recipientsByType?.rma_auto_disposed || {};
+  const rmaAutoDisposedTo = splitEmailStringOrList(rmaAutoDisposedProfile?.to ?? rmaAutoDisposedProfile?.toList ?? rmaAutoDisposedProfile?.toEmail);
+  const rmaAutoDisposedCc = splitEmailStringOrList(rmaAutoDisposedProfile?.cc ?? rmaAutoDisposedProfile?.ccList);
 
   const rmaScrappedProfile = recipientsByType?.rma_scrapped || {};
   const rmaScrappedTo = splitEmailStringOrList(rmaScrappedProfile?.to ?? rmaScrappedProfile?.toList ?? rmaScrappedProfile?.toEmail);
@@ -10331,21 +10369,37 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
 
         // Strictly internal employee recipients ONLY — never send Auto-Dispose / Scrap notices to external suppliers
         const blockedSupplierEmails = collectReportSupplierEmailsSet(report, activeRows, catalogProducts, activeDirMap);
+        const testAutoDisposeProf = effectiveTestRecord ? (testRecipientsByType?.rma_auto_disposed || {}) : {};
+        const testHasCustomAutoDispose = effectiveTestRecord && Boolean(
+          splitEmailStringOrList(testAutoDisposeProf?.toList ?? testAutoDisposeProf?.toEmail ?? testAutoDisposeProf?.to).length > 0
+        );
         const testScrappedProf = effectiveTestRecord ? (testRecipientsByType?.rma_scrapped || {}) : {};
         const testHasCustomScrapped = effectiveTestRecord && Boolean(
           splitEmailStringOrList(testScrappedProf?.toList ?? testScrappedProf?.toEmail ?? testScrappedProf?.to).length > 0
         );
+        const testDisposeProfileKey = testHasCustomAutoDispose
+          ? 'rma_auto_disposed'
+          : (testHasCustomScrapped ? 'rma_scrapped' : 'new_rma');
         const testDisposeRec = effectiveTestRecord
-          ? resolveTestRecipients(testHasCustomScrapped ? 'rma_scrapped' : 'new_rma')
+          ? resolveTestRecipients(testDisposeProfileKey)
           : null;
+
+        const hasLiveAutoDispose = rmaAutoDisposedTo.length > 0;
+        const hasLiveScrapped = rmaScrappedTo.length > 0;
+        const liveBaseDisposeTo = hasLiveAutoDispose
+          ? rmaAutoDisposedTo
+          : (hasLiveScrapped ? rmaScrappedTo : newRmaToList);
+        const liveBaseDisposeCc = hasLiveAutoDispose
+          ? rmaAutoDisposedCc
+          : (hasLiveScrapped ? rmaScrappedCc : newRmaCcList);
 
         const rawDisposeTo = effectiveTestRecord
           ? testDisposeRec.toList
-          : (rmaScrappedTo.length > 0 ? rmaScrappedTo : newRmaToList);
+          : liveBaseDisposeTo;
         const rawDisposeCc = effectiveTestRecord
           ? testDisposeRec.ccList
           : Array.from(new Set([
-              ...(rmaScrappedCc.length > 0 || rmaScrappedTo.length > 0 ? rmaScrappedCc : newRmaCcList),
+              ...liveBaseDisposeCc,
               ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
             ]));
 
@@ -10356,18 +10410,17 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
               ? [sandboxEmail].filter((e) => !blockedSupplierEmails.has(e) || e === sandboxEmail)
               : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
                   ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
-                  : splitEmailStringOrList(defaultTo).filter((e) => !blockedSupplierEmails.has(e))));
+                  : defaultTo.filter((e) => !blockedSupplierEmails.has(e))));
         const finalCc = rawDisposeCc.filter((e) => !blockedSupplierEmails.has(e) && !finalTo.includes(e));
 
-        const liveDisposeToRaw = rmaScrappedTo.length > 0 ? rmaScrappedTo : newRmaToList;
-        const liveDisposeTo = liveDisposeToRaw.filter((e) => !blockedSupplierEmails.has(e));
+        const liveDisposeTo = liveBaseDisposeTo.filter((e) => !blockedSupplierEmails.has(e));
         const liveDisposeToFinal = liveDisposeTo.length > 0
           ? liveDisposeTo
           : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
               ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
-              : splitEmailStringOrList(defaultTo).filter((e) => !blockedSupplierEmails.has(e)));
+              : defaultTo.filter((e) => !blockedSupplierEmails.has(e)));
         const liveDisposeCcFinal = Array.from(new Set([
-          ...(rmaScrappedCc.length > 0 || rmaScrappedTo.length > 0 ? rmaScrappedCc : newRmaCcList),
+          ...liveBaseDisposeCc,
           ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
         ])).filter((e) => !blockedSupplierEmails.has(e) && !liveDisposeToFinal.includes(e));
 
@@ -16118,7 +16171,7 @@ Retained for backwards-compatible REST API clients only; the streamlined portal 
 - **Per-Email Recipient Profiles, 4-Step 10-Day Pickup Follow-Up & Editable Schedules (\`/api/send-email?action=daily-matrix\`, \`?action=daily-followup\`)**:
   - Supports Admin-only customizable per-type **To** and **CC** lists under \`rma_settings.email_recipients_by_type\` (Live) & \`rma_settings.test_email_recipients_by_type\` (Test Sandbox — **never exposed on public \`/\`**), editable \`rma_settings.daily_matrix_config\` (Rolling or Custom \`YYYY-MM-DD\`, scope, \`includeZeroCatalogSkus\`), and adjustable \`autoSendTimePht\` (\`HH:mm Asia/Manila\`, defaulting to **\`13:00\` (1:00 PM PHT)** for both Daily Matrix and Daily Follow-Up while honoring \`respectSchedule=true\`). Manual \`Send Follow-Up\` UI buttons are removed; follow-ups dispatch automatically via scheduler/cron.
   - **Strict 4-Choice Statuses, Day 0..10 Timeline & Full Outcome Reset**: Returns default strictly to \`Pending\` (\`pending\`) upon intake (never false \`Scrapped\`), render \`Status (YYYY-MM-DD HH:mm)\` badges alongside explicit **Day 0..10 Step 1–4 Workflow Timelines**, support bundling additional RMAs directly inside the 4-Choice Wizard, allow optional 5 pickup photos with persistent \`rma_settings.supplier_directory_store\` auto-fill, record mandatory \`Prepared Date & Time\` below \`Prepared By\`, append \`formatSaveFileTimestamp\` (\`MMM DD, YYYY HHmm Asia/Manila\`) onto downloaded XLSX/PDF/PNG artifacts, and support **Full Timeline & Outcome Reset** (\`resetReportToPending\` via \`🔄 Reset Timeline\` / \`↩️ Reset to Pending\`, clearing 4-Choice outcome, pickup/scrap/restock/closed state & restarting the 10-day clock back to \`Pending\` while preserving Supplier Name & Emails).
-  - Tracks **4-Step SLA Lifecycle**: \`Step 1 – RMA Filed\` -> \`Step 2 – Approval (Day 1..10 Follow-Up)\` -> \`Step 3 – Health Hazard, Finished Picked Up\` -> \`Step 4 – RMA Closed\` (auto-stops on pickup/\`✓ Case Close\`, sending a **Thank You & Case Closed** email, or auto-disposes after Day 10 to \`Disposal / Scrap Area\` w/ \`workflow_resolution: "scrapped_no_reorder"\` and notifies \`new_rma\` recipients).
+  - Tracks **4-Step SLA Lifecycle**: \`Step 1 – RMA Filed\` -> \`Step 2 – Approval (Day 1..10 Follow-Up)\` -> \`Step 3 – Health Hazard, Finished Picked Up\` -> \`Step 4 – RMA Closed\` (auto-stops on pickup/\`✓ Case Close\`, sending a **Thank You & Case Closed** email, or auto-disposes after Day 10 to \`Disposal / Scrap Area\` w/ \`workflow_resolution: "scrapped_no_reorder"\`, routing internal-only alerts via the dedicated **\`rma_auto_disposed\`** profile in \`email_recipients_by_type\` / \`test_email_recipients_by_type\` with fallback to \`rma_scrapped\` -> \`new_rma\` -> global/sandbox while stripping all external supplier emails). \`rma_restocked\` and \`rma_scrapped\` lifecycle emails also include all damaged item intake photos (\`collectIntakePhotosFromReports\`) inline & attached.
   - **Incident Email Theme, \`RMA\` / \`RMASTATUS\` Subjects & System-Wide Encrypted \`.xlsx\` Protection**: Initial RMA alerts (\`RMA-YYYY-...\`), 10-day supplier follow-ups (\`RMASTATUS-YYYY-...\`), and Case Closed emails render with the unified Incident white-card + left-blue-bordered callout layout (\`Status: MMM DD, YYYY - Day X of 10 Waiting for Supplier Pickup\`, \`"Each succeeding step may begin earlier..."\` 4-step list, and itemized return rows). Daily follow-ups attach a minimal, unfrozen, unmerged \`.xlsx\` scoped strictly to the RMA reference and return items. When \`rma_settings.xlsx_protection_config\` is enabled, **all** generated \`.xlsx\` workbooks across the entire RMA system — including all outbound email attachments (\`/api/send-email\`, \`daily-followup\`, \`daily-matrix\`, \`daily-summary\`, \`daily-audit-matrix\`, supplier \`RMASTATUS-\` reports, and \`includeAttachmentBase64\` payloads) as well as all browser portal Excel downloads (\`POST /api/send-email?action=encrypt-xlsx\` via \`downloadXlsxBytes\`) — are ECMA-376 password-protected using the Admin-configured password via \`xlsxCrypto.js\`.
   - **Natural Numeric RMA Sorting**: Admin tables (\`SupplierClaimsTab\`, \`CustomerHubTab\`, \`CreditMemosTab\`, \`RMAReportsModal\`) use \`compareRmaNumbers\` so mixed 4-digit (\`0149\`) and 5-digit (\`00150\`+) sequence numbers sort in true numeric order.
   - **2026-12-03 Operational Enhancements**:
@@ -16128,7 +16181,7 @@ Retained for backwards-compatible REST API clients only; the streamlined portal 
     - **Strict DR vs. PO / SI Separation**: \`resolveStrictDrNumber\` prevents \`PO\` / \`SI\` values from bleeding into \`Delivery Receipt (DR) #\` via legacy \`invoice_dr_number\`, and clearing DR persists cleanly across \`QuickRMAActionModal\`, \`RmaEmailEditorView\`, \`rmaEmailEditHandler\`, \`imapReplySyncHandler\`, and \`catalogService\`.
     - **Public Intake Case Pack Count & Standardized 7 Defect Reasons**: Selecting \`case\` on the Public Intake Portal requires entering verified \`pieces_per_case\` with live total-piece calculation and a physical count verification notice. Standardized 7-item \`DEFECT_REASONS\` starts with \`1- Damaged Box / Damaged Packaging\` and \`2- Crushed / Dented Can\`.
     - **3 Granular Daily Excel Toggles & Separated Scheduler Logs**: \`daily_matrix_config\` exposes independent \`autoMatrixEnabled\`, \`autoSummaryEnabled\`, and \`autoAuditMatrixEnabled\` switches. Settings clearly separates **Inbound Edited Excel Reply Sync (IMAP)** (\`GET /api/send-email?action=reply-sync-logs\`) from **Outbound 10-Day Daily Follow-Up & Auto-Dispose** (\`GET /api/send-email?action=followup-logs\`).
-    - **Per-Item Multi-Item \`Warehouse Location\`, \`Account Executive (AE)\`, & \`AE Email\`**: For multi-item RMAs, \`Warehouse Location\`, \`Account Executive (AE)\`, and \`AE Email\` live per line item inside \`MANIFEST LINE ITEMS\` (\`rmaAlertXlsx.js\`, \`imapReplySyncHandler.js\`, \`QuickRMAActionModal\`, \`RmaEmailEditorView\`, and \`/api/v1/rma-email-edit\`), while top-level \`Batch Suppliers\` remains a read-only summary and whole-RMA editable location/AE rows are omitted.
+    - **Dedicated \`rma_auto_disposed\` Email Profile & \`RMA Restocked\` Damaged Item Photos**: Added **\`10-Day SLA Auto-Disposed (>10 Days)\`** (\`rma_auto_disposed\`) to Settings (**Per-Email Recipient Manager** + Follow-Up SLA card, Live & Test isolated, supplier-blocked) and fixed \`sendRmaLifecycleNotification\` so **RMA Restocked** (and **RMA Scrapped**) emails include all damaged item intake photos inline & attached.
 - **Standardized \`Serial No.\` Exports, 2-Way RMA Alert Mirror \`.xlsx\` & Email Reply Sync (\`/api/send-email?action=sync-email-replies\`, \`?action=ingest-xlsx-reply\`)**:
   - All non-Matrix Excel tables (\`Customer Inbound\`, \`Supplier Claims\`, \`Credit Memos\`, \`Tickets Vault\`) and every New RMA Alert mirror \`.xlsx\` workbook (\`Serial No. | Field | Value | Format / Notes\` plus \`MANIFEST LINE ITEMS\` including per-item **\`Supplier Name\`**) enforce **\`'Serial No.'\`** as **Column A** (1-indexed integer sequence) and set \`replyTo\`.
   - **Fully Automatic \`.xlsx\` Reply Ingestion & Diagnostics (\`?action=sync-email-replies\`, \`?action=reply-sync-logs\`)**: Manual \`Upload Edited .xlsx\` and \`Check Email .xlsx Replies\` UI buttons are removed; replies are ingested automatically via 1-minute external cron, GitHub Actions backup, and 60s Admin background polling using TLS SNI (\`servername\`), a 45s concurrency lock (\`email_reply_sync_lock\`), \`UID SEARCH SINCE\` (2-day window, recursive nested MIME \`.xlsx\` extractor), and non-burning deduplication (\`processed_reply_message_ids\` only records cleanly processed messages—never failed or \`UNAUTHORIZED_SENDER\` replies). All sync outcomes and errors persist to \`rma_settings.email_reply_sync_logs\` and \`email_reply_sync_status\`. \`imapReplySyncHandler.js\` matches \`MANIFEST LINE ITEMS\` rows by Barcode, SKU, or 1-based \`Serial No.\` index (and keeps single-item \`items[0]\` in sync), honors \`customer_rma_invites_store\` per-RMA \`allowed_emails\`, enforces strict Live vs Test (\`RMA-TEST-...\` / \`[TEST_MODE]\`) isolation, and appends \`EMAIL_XLSX_REPLY_UPDATE\` to \`audit_trail\`.
@@ -38486,7 +38539,7 @@ export default function HowItWorksModal({ isOpen, onClose }) {
                     <span>Settings</span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    Toggle <strong>Test Mode</strong> ON/OFF (all Test Mode emails show a read-only Live Production recipient preview banner while keeping live stakeholders isolated), configure individual auto-email toggles for all <strong>3 Daily Excel Reports</strong> (<code>RMA-MATRIX</code>, <code>RMA-SUMMARY</code>, <code>RMA-AUDITMATRIX</code>), monitor separated <strong>Inbound Excel Reply Sync (IMAP)</strong> vs. <strong>Outbound 10-Day Follow-Up Scheduler</strong> logs, and test SMTP/Supabase connectivity.
+                    Toggle <strong>Test Mode</strong> ON/OFF (all Test Mode emails show a read-only Live Production recipient preview banner while keeping live stakeholders isolated), customize all <strong>11 Per-Email Recipient Profiles</strong> (including dedicated <strong>10-Day SLA Auto-Disposed</strong> routing), configure individual auto-email toggles for all <strong>3 Daily Excel Reports</strong> (<code>RMA-MATRIX</code>, <code>RMA-SUMMARY</code>, <code>RMA-AUDITMATRIX</code>), monitor separated <strong>Inbound Excel Reply Sync (IMAP)</strong> vs. <strong>Outbound 10-Day Follow-Up Scheduler</strong> logs, and test SMTP/Supabase connectivity.
                   </p>
                 </div>
 
@@ -55357,7 +55410,7 @@ export default function SettingsTab({
         </div>
       </div>
 
-      {/* CARD 1B: PER-EMAIL RECIPIENT MANAGER (ALL 9 SYSTEM EMAIL TYPES) */}
+      {/* CARD 1B: PER-EMAIL RECIPIENT MANAGER (ALL SYSTEM EMAIL TYPES) */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-7 shadow-sm space-y-5 w-full min-w-0 box-border">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div className="flex items-center space-x-3">
@@ -55473,9 +55526,11 @@ export default function SettingsTab({
                 ? 'Addresses added here are included as extra CCs on generated Portal/Editor Invite emails.'
                 : activeEmailProfileType === 'supplier_followup'
                   ? 'Extra internal CCs copied on automated 10-Calendar-Day pickup follow-up emails (Primary TO comes from each RMA’s Supplier Email).'
-                  : activeEmailProfileType === 'pickup_debit_claim' || activeEmailProfileType === 'pickup_replacement'
-                    ? 'Supplier To/CC fields entered in Driver Pickup Verification merge automatically with these base recipients.'
-                    : 'Product Account Executive (AE) email is also CC’d automatically when applicable.'
+                  : activeEmailProfileType === 'rma_auto_disposed'
+                    ? 'Strictly internal employees only (external supplier emails are automatically blocked). Dispatched when unclaimed RMAs expire after 10 days.'
+                    : activeEmailProfileType === 'pickup_debit_claim' || activeEmailProfileType === 'pickup_replacement'
+                      ? 'Supplier To/CC fields entered in Driver Pickup Verification merge automatically with these base recipients.'
+                      : 'Product Account Executive (AE) email is also CC’d automatically when applicable.'
           }
         />
       </div>
@@ -56454,6 +56509,14 @@ export default function SettingsTab({
             defaultExpanded={false}
             isTestMode={isTestMode}
             title="Supplier Follow-Up Extra Internal CCs"
+          />
+
+          <EmailRecipientsEditor
+            emailType="rma_auto_disposed"
+            compact={true}
+            defaultExpanded={false}
+            isTestMode={isTestMode}
+            title="10-Day Auto-Dispose Recipients (Internal Only)"
           />
 
           {/* TEST MODE SANDBOX ACCELERATED 10-DAY SLA TIMER (STRICTLY ISOLATED TO TEST SANDBOX) */}
@@ -75410,6 +75473,7 @@ import {
   formatDateTimeYmdHm,
   formatTestEmailSubject,
   getRealPhotos,
+  collectIntakePhotosFromReports,
   getConsolidatedPickupItems,
   formatPeso,
   cleanExplanationText,
@@ -75449,6 +75513,7 @@ export const EMAIL_PROFILE_TYPES = [
   { id: 'pickup_replacement', label: 'Driver Pickup — Replacement', badge: 'Pickup + PDF', description: 'Vendor exchange verification with signed Replacement Form PDF & photos.' },
   { id: 'rma_scrapped', label: 'RMA Scrapped / Disposed', badge: 'Lifecycle', description: 'Triggered when an item is marked Scrapped / Disposed (with Re-Order YES/NO).' },
   { id: 'rma_restocked', label: 'RMA Restocked to Good Stock', badge: 'Lifecycle', description: 'Triggered when an item is returned undamaged to Good Stock Shelf.' },
+  { id: 'rma_auto_disposed', label: '10-Day SLA Auto-Disposed (>10 Days)', badge: '10-Day SLA', description: 'Strictly internal-only notice dispatched when an unclaimed RMA expires after 10 days and is automatically disposed (never sent to suppliers).' },
   { id: 'daily_matrix_auto', label: 'Auto Daily PHT Overall Matrix', badge: 'Cron (.xlsx)', description: 'Scheduled daily Asia/Manila (.xlsx) report recipients, window & HH:mm time (default 1:00 PM PHT).' },
   { id: 'manual_matrix', label: 'Manual Overall Matrix Email', badge: 'Manual (.xlsx)', description: 'On-demand Overall/Hub Matrix (.xlsx) email dispatch recipients.' },
   { id: 'supplier_followup', label: 'Daily 10-Day Pickup Follow-Up Extra CCs', badge: '10-Day SLA', description: 'Optional internal CCs added on daily supplier/customer pickup follow-up emails (default 1:00 PM PHT).' },
@@ -75488,6 +75553,7 @@ function resolveEmailProfileKey(emailType) {
   const key = String(emailType || '').trim();
   if (key === 'scrapped') return 'rma_scrapped';
   if (key === 'restocked') return 'rma_restocked';
+  if (key === 'auto_disposed' || key === 'auto_dispose') return 'rma_auto_disposed';
   return key || 'new_rma';
 }
 
@@ -77476,12 +77542,12 @@ export const notificationService = {
             </div>` : ''}
 
             ${intakePhotos.length > 0 ? `
-            <div class="section-title">Uploaded RMA Intake Photos (${intakePhotos.length})</div>
+            <div class="section-title">${eventType === 'restocked' ? `Damaged / Returned Item Photos (${intakePhotos.length})` : `Uploaded RMA Intake Photos (${intakePhotos.length})`}</div>
             <div style="margin-top: 12px;">
               ${intakePhotos.map((url, idx) => `
               <div style="margin-bottom: 16px; text-align: center;">
-                <img src="${escapeEmailHtml(url)}" alt="RMA Intake Photo ${idx + 1}" style="max-width: 100%; max-height: 360px; width: auto; height: auto; border-radius: 10px; border: 1px solid #cbd5e1;" />
-                <div style="font-size: 11px; color: #64748b; margin-top: 4px; font-weight: 700;">Intake Photo ${idx + 1} of ${intakePhotos.length}</div>
+                <img src="${escapeEmailHtml(url)}" alt="${eventType === 'restocked' ? 'Damaged Item Photo' : 'RMA Intake Photo'} ${idx + 1}" style="max-width: 100%; max-height: 360px; width: auto; height: auto; border-radius: 10px; border: 1px solid #cbd5e1;" />
+                <div style="font-size: 11px; color: #64748b; margin-top: 4px; font-weight: 700;">${eventType === 'restocked' ? 'Item Photo' : 'Intake Photo'} ${idx + 1} of ${intakePhotos.length}</div>
               </div>`).join('')}
             </div>` : ''}
           </div>
@@ -77691,13 +77757,7 @@ export const notificationService = {
       );
 
       const pickupUrlSet = new Set(pickupPhotoEntries.map((e) => e.url));
-      const intakePhotoSet = new Set();
-      effectiveReports.forEach((r) => {
-        getRealPhotos(r).forEach((u) => {
-          if (u && !pickupUrlSet.has(u)) intakePhotoSet.add(u);
-        });
-      });
-      const allIntakePhotos = Array.from(intakePhotoSet);
+      const allIntakePhotos = collectIntakePhotosFromReports(effectiveReports, allReports, pickupUrlSet);
 
       const attachments = [];
       let pdfAttachedFilename = null;
@@ -77747,11 +77807,11 @@ export const notificationService = {
             tryPushRemoteImage(url, `${grp.key || 'pickup'}_${idx + 2}.jpg`);
           });
         });
-        // Pass 3: intake photos up to cap
-        allIntakePhotos.forEach((url, idx) => {
-          tryPushRemoteImage(url, `rma_intake_photo_${idx + 1}.jpg`);
-        });
       }
+      // Attach RMA intake / damaged item photos across all lifecycle events (including restocked & scrapped) up to cap
+      allIntakePhotos.forEach((url, idx) => {
+        tryPushRemoteImage(url, `rma_intake_photo_${idx + 1}.jpg`);
+      });
 
       const { items: itemsTable } = getConsolidatedPickupItems({
         report: primaryReport,
@@ -77773,7 +77833,7 @@ export const notificationService = {
         isTestMode: testActive,
         pickupPhotoGroups: isPickupEvent ? pickupPhotoGroups : [],
         pickupPhotoEntries: isPickupEvent ? pickupPhotoEntries : [],
-        intakePhotos: isPickupEvent ? allIntakePhotos : [],
+        intakePhotos: allIntakePhotos,
         pdfAttachedFilename
       });
 
@@ -77826,6 +77886,7 @@ export const notificationService = {
               })
             ]
           : []),
+        ...(allIntakePhotos.length > 0 ? [`Damaged / Intake Photos: ${allIntakePhotos.length} photo(s) included`] : []),
         `Processed By: ${effectiveActor || 'Not specified'}`,
         `Event Time (YYYY-MM-DD HH:mm): ${eventTimeStr}`
       ];
@@ -84265,6 +84326,7 @@ import {
   cleanExplanationText,
   getConsolidatedPickupItems,
   getRealPhotos,
+  collectIntakePhotosFromReports,
   hasAssignedSku,
   isTestRecord,
   isMixedSuppliersSummary,
@@ -85749,7 +85811,7 @@ function renderItemsAndPhotosHtml(report, allReports, catalogProducts) {
   }];
 
   const rmaRefFallback = report?.rma_number || report?.rmaNumber || 'RMA-PENDING';
-  const photos = getRealPhotos(report?.photos || []);
+  const photos = collectIntakePhotosFromReports([report], allReports || [report]);
   const tableHtml = `
     <table style="width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px;">
       <thead>
@@ -90568,6 +90630,60 @@ export function getRealPhotos(photosInput) {
     }
   }
   return list.filter(url => typeof url === 'string' && url.trim().length > 0 && !url.includes('images.unsplash.com'));
+}
+
+/**
+ * Collect deduplicated real intake/damage photo URLs across single reports, batch manifests,
+ * child rows, and parent fallback records (excluding any provided URLs such as pickup photos).
+ */
+export function collectIntakePhotosFromReports(reports = [], allReports = [], excludedUrls = []) {
+  const excluded = excludedUrls instanceof Set
+    ? excludedUrls
+    : new Set(Array.isArray(excludedUrls) ? excludedUrls : []);
+  const seen = new Set();
+  const pushPhotos = (raw) => {
+    getRealPhotos(raw).forEach((u) => {
+      if (u && !excluded.has(u) && !seen.has(u)) {
+        seen.add(u);
+      }
+    });
+  };
+
+  const reportList = Array.isArray(reports) ? reports : (reports ? [reports] : []);
+  const catalogList = Array.isArray(allReports) ? allReports : [];
+
+  reportList.forEach((r) => {
+    if (!r || typeof r !== 'object') return;
+    const beforeCount = seen.size;
+    pushPhotos(r.photos);
+
+    if (Array.isArray(r.items)) {
+      r.items.forEach((it) => pushPhotos(it?.photos));
+    } else if (typeof r.items === 'string' && r.items.trim()) {
+      try {
+        const parsed = JSON.parse(r.items);
+        if (Array.isArray(parsed)) parsed.forEach((it) => pushPhotos(it?.photos));
+      } catch {}
+    }
+
+    const manifestChildren = getReportManifestItems(r, catalogList);
+    manifestChildren.forEach((child) => pushPhotos(child?.photos));
+
+    if (r.id && catalogList.length > 0) {
+      catalogList.forEach((child) => {
+        if (child && String(child.parent_rma_id) === String(r.id) && String(child.id) !== String(r.id)) {
+          pushPhotos(child.photos);
+        }
+      });
+    }
+
+    if (seen.size === beforeCount && r.parent_rma_id && catalogList.length > 0) {
+      const parent = catalogList.find((p) => p && String(p.id) === String(r.parent_rma_id));
+      if (parent) pushPhotos(parent.photos);
+    }
+  });
+
+  return Array.from(seen);
 }
 
 /**

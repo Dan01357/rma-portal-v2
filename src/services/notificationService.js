@@ -39,6 +39,7 @@ import {
   formatDateTimeYmdHm,
   formatTestEmailSubject,
   getRealPhotos,
+  collectIntakePhotosFromReports,
   getConsolidatedPickupItems,
   formatPeso,
   cleanExplanationText,
@@ -78,6 +79,7 @@ export const EMAIL_PROFILE_TYPES = [
   { id: 'pickup_replacement', label: 'Driver Pickup — Replacement', badge: 'Pickup + PDF', description: 'Vendor exchange verification with signed Replacement Form PDF & photos.' },
   { id: 'rma_scrapped', label: 'RMA Scrapped / Disposed', badge: 'Lifecycle', description: 'Triggered when an item is marked Scrapped / Disposed (with Re-Order YES/NO).' },
   { id: 'rma_restocked', label: 'RMA Restocked to Good Stock', badge: 'Lifecycle', description: 'Triggered when an item is returned undamaged to Good Stock Shelf.' },
+  { id: 'rma_auto_disposed', label: '10-Day SLA Auto-Disposed (>10 Days)', badge: '10-Day SLA', description: 'Strictly internal-only notice dispatched when an unclaimed RMA expires after 10 days and is automatically disposed (never sent to suppliers).' },
   { id: 'daily_matrix_auto', label: 'Auto Daily PHT Overall Matrix', badge: 'Cron (.xlsx)', description: 'Scheduled daily Asia/Manila (.xlsx) report recipients, window & HH:mm time (default 1:00 PM PHT).' },
   { id: 'manual_matrix', label: 'Manual Overall Matrix Email', badge: 'Manual (.xlsx)', description: 'On-demand Overall/Hub Matrix (.xlsx) email dispatch recipients.' },
   { id: 'supplier_followup', label: 'Daily 10-Day Pickup Follow-Up Extra CCs', badge: '10-Day SLA', description: 'Optional internal CCs added on daily supplier/customer pickup follow-up emails (default 1:00 PM PHT).' },
@@ -117,6 +119,7 @@ function resolveEmailProfileKey(emailType) {
   const key = String(emailType || '').trim();
   if (key === 'scrapped') return 'rma_scrapped';
   if (key === 'restocked') return 'rma_restocked';
+  if (key === 'auto_disposed' || key === 'auto_dispose') return 'rma_auto_disposed';
   return key || 'new_rma';
 }
 
@@ -2105,12 +2108,12 @@ export const notificationService = {
             </div>` : ''}
 
             ${intakePhotos.length > 0 ? `
-            <div class="section-title">Uploaded RMA Intake Photos (${intakePhotos.length})</div>
+            <div class="section-title">${eventType === 'restocked' ? `Damaged / Returned Item Photos (${intakePhotos.length})` : `Uploaded RMA Intake Photos (${intakePhotos.length})`}</div>
             <div style="margin-top: 12px;">
               ${intakePhotos.map((url, idx) => `
               <div style="margin-bottom: 16px; text-align: center;">
-                <img src="${escapeEmailHtml(url)}" alt="RMA Intake Photo ${idx + 1}" style="max-width: 100%; max-height: 360px; width: auto; height: auto; border-radius: 10px; border: 1px solid #cbd5e1;" />
-                <div style="font-size: 11px; color: #64748b; margin-top: 4px; font-weight: 700;">Intake Photo ${idx + 1} of ${intakePhotos.length}</div>
+                <img src="${escapeEmailHtml(url)}" alt="${eventType === 'restocked' ? 'Damaged Item Photo' : 'RMA Intake Photo'} ${idx + 1}" style="max-width: 100%; max-height: 360px; width: auto; height: auto; border-radius: 10px; border: 1px solid #cbd5e1;" />
+                <div style="font-size: 11px; color: #64748b; margin-top: 4px; font-weight: 700;">${eventType === 'restocked' ? 'Item Photo' : 'Intake Photo'} ${idx + 1} of ${intakePhotos.length}</div>
               </div>`).join('')}
             </div>` : ''}
           </div>
@@ -2320,13 +2323,7 @@ export const notificationService = {
       );
 
       const pickupUrlSet = new Set(pickupPhotoEntries.map((e) => e.url));
-      const intakePhotoSet = new Set();
-      effectiveReports.forEach((r) => {
-        getRealPhotos(r).forEach((u) => {
-          if (u && !pickupUrlSet.has(u)) intakePhotoSet.add(u);
-        });
-      });
-      const allIntakePhotos = Array.from(intakePhotoSet);
+      const allIntakePhotos = collectIntakePhotosFromReports(effectiveReports, allReports, pickupUrlSet);
 
       const attachments = [];
       let pdfAttachedFilename = null;
@@ -2376,11 +2373,11 @@ export const notificationService = {
             tryPushRemoteImage(url, `${grp.key || 'pickup'}_${idx + 2}.jpg`);
           });
         });
-        // Pass 3: intake photos up to cap
-        allIntakePhotos.forEach((url, idx) => {
-          tryPushRemoteImage(url, `rma_intake_photo_${idx + 1}.jpg`);
-        });
       }
+      // Attach RMA intake / damaged item photos across all lifecycle events (including restocked & scrapped) up to cap
+      allIntakePhotos.forEach((url, idx) => {
+        tryPushRemoteImage(url, `rma_intake_photo_${idx + 1}.jpg`);
+      });
 
       const { items: itemsTable } = getConsolidatedPickupItems({
         report: primaryReport,
@@ -2402,7 +2399,7 @@ export const notificationService = {
         isTestMode: testActive,
         pickupPhotoGroups: isPickupEvent ? pickupPhotoGroups : [],
         pickupPhotoEntries: isPickupEvent ? pickupPhotoEntries : [],
-        intakePhotos: isPickupEvent ? allIntakePhotos : [],
+        intakePhotos: allIntakePhotos,
         pdfAttachedFilename
       });
 
@@ -2455,6 +2452,7 @@ export const notificationService = {
               })
             ]
           : []),
+        ...(allIntakePhotos.length > 0 ? [`Damaged / Intake Photos: ${allIntakePhotos.length} photo(s) included`] : []),
         `Processed By: ${effectiveActor || 'Not specified'}`,
         `Event Time (YYYY-MM-DD HH:mm): ${eventTimeStr}`
       ];

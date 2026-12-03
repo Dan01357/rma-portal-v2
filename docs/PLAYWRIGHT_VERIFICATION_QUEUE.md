@@ -114,3 +114,26 @@
   3. Generate the multi-item RMA Alert `.xlsx` (`buildRmaAlertXlsxBytes`):
      - Assert the top summary table keeps `Batch Suppliers` as a read-only summary (`Auto-summarized from item suppliers below`) and does **not** render whole-RMA yellow editable `Warehouse Location`, `Account Executive (AE)`, or `AE Email` rows at the top.
      - Assert `MANIFEST LINE ITEMS` includes per-item **`Warehouse Location`**, **`Account Executive (AE)`**, and **`AE Email`** columns with each item's distinct values, and verify `extractRmaUpdatesFromXlsxBuffer` parses them back per item.
+
+---
+
+## 11. Dedicated `10-Day SLA Auto-Disposed (>10 Days)` Email Routing in Settings
+- **Files Changed:** `src/services/notificationService.js`, `src/components/SettingsTab.jsx`, `api/_lib/dailyFollowUpHandler.js`, `api/send-email.js`
+- **What to Verify with Playwright:**
+  1. Navigate to **System Settings → Email Notifications → Per-Email Recipient Manager** and confirm the badge shows **`11 Email Profiles`** with **`10-Day SLA Auto-Disposed (>10 Days)`** (`rma_auto_disposed`) selectable in both **🟢 Live Mode** and **🧪 Test Mode**.
+  2. Verify **`10-Day Auto-Dispose Recipients (Internal Only)`** (`[data-email-recipients-editor="rma_auto_disposed"]`) also renders inside **System Settings → Schedules → 10-Calendar-Day Pickup Follow-Up Schedule**.
+  3. Switch to **🧪 Test Mode**, add a custom Test recipient (e.g., `qa-autodispose@pingconmarketing.com`) and CC to `rma_auto_disposed`, click **Save Test Recipients**, reload the page, and assert persistence.
+  4. Trigger Auto-Dispose (`POST /api/send-email?action=daily-followup` with `isTestMode: true` on an expired >10-day Test RMA) and assert the email routes to `qa-autodispose@pingconmarketing.com` (NOT falling back solely to `mgan@pingconmarketing.com`), displays the Live Production preview in the banner, and still strips any external supplier emails.
+
+---
+
+## 12. `RMA Restocked` Email Includes Damaged Item Photos
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/services/notificationService.js`, `src/utils/followUpWorkflow.js`
+- **What to Verify with Playwright:**
+  1. Prepare or submit a Test RMA (single item and/or multi-item batch) containing uploaded damaged item intake photo(s).
+  2. Mark the RMA as **Restocked to Good Stock** (via Coworker Queue `✓ Confirm Restocked in WMS` or the 4-Choice Wizard `Put Back on Good Shelf`), intercepting `POST /api/send-email`.
+  3. Assert the intercepted payload (`emailType: "rma_restocked"`):
+     - `html` contains **`Damaged / Returned Item Photos (N)`** and renders `<img src="...">` tags for every real intake photo (excluding fake Unsplash placeholders).
+     - `attachments` includes `rma_intake_photo_1.jpg` (up to 15) so the server CID-inlines and attaches the damaged item photos.
+     - `text` includes `Damaged / Intake Photos: N photo(s) included`.
+  4. Repeat a quick check for **Scrapped / Disposed** (`emailType: "rma_scrapped"`) to confirm intake photos are likewise included while external supplier emails remain excluded.

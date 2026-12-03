@@ -924,3 +924,111 @@ test('follow-up .xlsx attachment is encrypted with xlsx_protection_config, Case 
   assert.match(closedMail.html, /border-left:\s*3px solid #2563eb/i);
 });
 
+test('rma_auto_disposed profile takes precedence over rma_scrapped/new_rma in Test & Live and collectIntakePhotosFromReports extracts single/batch photos', async () => {
+  const { collectIntakePhotosFromReports } = await import('../../src/utils/rmaHelpers.js');
+
+  const singlePhotos = collectIntakePhotosFromReports([
+    {
+      id: 1,
+      photos: ['https://cdn.example.com/dmg1.jpg', 'https://images.unsplash.com/photo-fake.jpg', 'https://cdn.example.com/pickup1.jpg']
+    }
+  ], [], ['https://cdn.example.com/pickup1.jpg']);
+  assert.deepEqual(singlePhotos, ['https://cdn.example.com/dmg1.jpg']);
+
+  const batchPhotos = collectIntakePhotosFromReports([
+    {
+      id: 10,
+      is_parent: true,
+      rma_number: 'RMA-2026-0999',
+      photos: JSON.stringify(['https://cdn.example.com/parent-dmg.jpg']),
+      items: [{ barcode: '111', photos: ['https://cdn.example.com/item1-dmg.jpg'] }]
+    }
+  ], [
+    { id: 10, is_parent: true, rma_number: 'RMA-2026-0999' },
+    { id: 11, parent_rma_id: 10, rma_number: 'RMA-2026-0999', barcode: '222', photos: ['https://cdn.example.com/child-dmg.jpg'] }
+  ]);
+  assert.deepEqual(batchPhotos, [
+    'https://cdn.example.com/parent-dmg.jpg',
+    'https://cdn.example.com/item1-dmg.jpg',
+    'https://cdn.example.com/child-dmg.jpg'
+  ]);
+
+  const sentEmails = [];
+  const now = new Date('2026-11-28T05:30:00.000Z');
+  const db = createSupabaseStub({
+    settings: [
+      {
+        key: 'daily_followup_config',
+        value: {
+          autoEnabled: true,
+          autoSendTimePht: '13:00',
+          customerFollowUpDefaultEnabled: true,
+          testStepIntervalSeconds: 60,
+          testAutoCronEnabled: false
+        }
+      },
+      { key: 'test_sandbox_email', value: 'sandbox@pingcon.ph' },
+      {
+        key: 'test_email_recipients_by_type',
+        value: {
+          new_rma: { toList: ['newrma-test@pingcon.ph'], ccList: [] },
+          rma_scrapped: { toList: ['scrap-test@pingcon.ph'], ccList: [] },
+          rma_auto_disposed: { toList: ['autodisp-test@pingcon.ph', 'vendor@suysing.ph'], ccList: ['autodisp-cc@pingcon.ph'] }
+        }
+      },
+      {
+        key: 'email_recipients_by_type',
+        value: {
+          new_rma: { toList: ['newrma-live@pingcon.ph'], ccList: [] },
+          rma_scrapped: { toList: ['scrap-live@pingcon.ph'], ccList: [] },
+          rma_auto_disposed: { toList: ['autodisp-live@pingcon.ph'], ccList: ['autodisp-live-cc@pingcon.ph'] }
+        }
+      }
+    ],
+    reports: [
+      {
+        id: 980,
+        rma_number: 'RMA-TEST-2026-0980-ADSP',
+        rma_type: 'supplier_outbound',
+        status: 'pending',
+        supplier_name: 'Suysing',
+        created_at: '2026-11-28T05:00:00.000Z',
+        notes: '[TEST_MODE]',
+        ai_document_metadata: {
+          is_test: true,
+          test_mode: true,
+          follow_up: {
+            enabled: true,
+            started_at: '2026-11-28T05:00:00.000Z',
+            supplier_email_to: 'vendor@suysing.ph'
+          }
+        },
+        audit_trail: []
+      }
+    ]
+  });
+
+  const res = createMockRes();
+  await handleDailyFollowUp(
+    { method: 'POST', query: {}, body: {} },
+    res,
+    { action: 'daily-followup', isTestMode: true, dryRun: false, rmaNumber: 'RMA-TEST-2026-0980-ADSP' },
+    {
+      supabaseClient: db,
+      authorizeCronOrAdmin: async () => ({ authorized: true, callerType: 'admin', actor: 'QA' }),
+      createSmtpTransport: () => ({
+        configured: true,
+        smtpUser: 'mailer@pingconmarketing.com',
+        transporter: { async sendMail(mail) { sentEmails.push(mail); return { messageId: 'adsp-1' }; } }
+      }),
+      now
+    }
+  );
+  assert.equal(res.statusCode, 200);
+  assert.equal(sentEmails.length, 1);
+  assert.equal(sentEmails[0].to, 'autodisp-test@pingcon.ph');
+  assert.equal(sentEmails[0].cc, 'autodisp-cc@pingcon.ph');
+  assert.doesNotMatch(sentEmails[0].to, /vendor@suysing\.ph/);
+  assert.match(sentEmails[0].html, /autodisp-live@pingcon\.ph/);
+});
+

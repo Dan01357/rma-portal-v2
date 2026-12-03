@@ -273,6 +273,7 @@ export default async function handler(req, res) {
       const previewLiveSupCc = previewInput ? normalizeEmailArray(previewInput.supplierCcList) : [];
       const isScrapTypePreview =
         cleanTypeKey.toLowerCase() === 'rma_scrapped' ||
+        cleanTypeKey.toLowerCase() === 'rma_auto_disposed' ||
         /\[(?:rma scrapped|auto-disposed)\b/i.test(String(finalSubject || ''));
 
       finalTo = testToList.join(', ');
@@ -307,6 +308,7 @@ export default async function handler(req, res) {
     // Strict defense-in-depth guard: Scrap / Auto-Dispose emails must NEVER go to external suppliers
     const isScrapDispatch =
       String(emailType || '').trim().toLowerCase() === 'rma_scrapped' ||
+      String(emailType || '').trim().toLowerCase() === 'rma_auto_disposed' ||
       /\[(?:rma scrapped|auto-disposed)\b/i.test(String(finalSubject || ''));
     if (isScrapDispatch) {
       const blockedSupplierSet = new Set(normalizeEmailArray(excludedSupplierEmails));

@@ -447,15 +447,23 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   // 2. Resolve recipient profiles
   const legacyRecipients = settingsMap.get(EMAIL_RECIPIENTS_KEY);
   const recipientsByType = settingsMap.get(EMAIL_RECIPIENTS_BY_TYPE_KEY);
-  const defaultTo = Array.isArray(DEFAULT_EMAIL_RECIPIENTS?.to) ? DEFAULT_EMAIL_RECIPIENTS.to : [];
-  const defaultCc = Array.isArray(DEFAULT_EMAIL_RECIPIENTS?.cc) ? DEFAULT_EMAIL_RECIPIENTS.cc : [];
+  const defaultTo = splitEmailStringOrList(
+    DEFAULT_EMAIL_RECIPIENTS?.toList ?? DEFAULT_EMAIL_RECIPIENTS?.toEmail ?? DEFAULT_EMAIL_RECIPIENTS?.to
+  );
+  const defaultCc = splitEmailStringOrList(
+    DEFAULT_EMAIL_RECIPIENTS?.baseCcList ?? DEFAULT_EMAIL_RECIPIENTS?.ccList ?? DEFAULT_EMAIL_RECIPIENTS?.cc
+  );
 
   const newRmaProfile = recipientsByType?.new_rma || legacyRecipients || {};
   const rawNewRmaTo = splitEmailStringOrList(newRmaProfile?.to ?? newRmaProfile?.toList ?? newRmaProfile?.toEmail);
-  const newRmaToList = rawNewRmaTo.length > 0 ? rawNewRmaTo : splitEmailStringOrList(defaultTo);
+  const newRmaToList = rawNewRmaTo.length > 0 ? rawNewRmaTo : defaultTo;
   const rawNewRmaCc = splitEmailStringOrList(newRmaProfile?.cc ?? newRmaProfile?.ccList ?? newRmaProfile?.baseCcList);
-  const newRmaCcList = (rawNewRmaCc.length > 0 || rawNewRmaTo.length > 0 ? rawNewRmaCc : splitEmailStringOrList(defaultCc))
+  const newRmaCcList = (rawNewRmaCc.length > 0 || rawNewRmaTo.length > 0 ? rawNewRmaCc : defaultCc)
     .filter((e) => !newRmaToList.includes(e));
+
+  const rmaAutoDisposedProfile = recipientsByType?.rma_auto_disposed || {};
+  const rmaAutoDisposedTo = splitEmailStringOrList(rmaAutoDisposedProfile?.to ?? rmaAutoDisposedProfile?.toList ?? rmaAutoDisposedProfile?.toEmail);
+  const rmaAutoDisposedCc = splitEmailStringOrList(rmaAutoDisposedProfile?.cc ?? rmaAutoDisposedProfile?.ccList);
 
   const rmaScrappedProfile = recipientsByType?.rma_scrapped || {};
   const rmaScrappedTo = splitEmailStringOrList(rmaScrappedProfile?.to ?? rmaScrappedProfile?.toList ?? rmaScrappedProfile?.toEmail);
@@ -718,21 +726,37 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
 
         // Strictly internal employee recipients ONLY — never send Auto-Dispose / Scrap notices to external suppliers
         const blockedSupplierEmails = collectReportSupplierEmailsSet(report, activeRows, catalogProducts, activeDirMap);
+        const testAutoDisposeProf = effectiveTestRecord ? (testRecipientsByType?.rma_auto_disposed || {}) : {};
+        const testHasCustomAutoDispose = effectiveTestRecord && Boolean(
+          splitEmailStringOrList(testAutoDisposeProf?.toList ?? testAutoDisposeProf?.toEmail ?? testAutoDisposeProf?.to).length > 0
+        );
         const testScrappedProf = effectiveTestRecord ? (testRecipientsByType?.rma_scrapped || {}) : {};
         const testHasCustomScrapped = effectiveTestRecord && Boolean(
           splitEmailStringOrList(testScrappedProf?.toList ?? testScrappedProf?.toEmail ?? testScrappedProf?.to).length > 0
         );
+        const testDisposeProfileKey = testHasCustomAutoDispose
+          ? 'rma_auto_disposed'
+          : (testHasCustomScrapped ? 'rma_scrapped' : 'new_rma');
         const testDisposeRec = effectiveTestRecord
-          ? resolveTestRecipients(testHasCustomScrapped ? 'rma_scrapped' : 'new_rma')
+          ? resolveTestRecipients(testDisposeProfileKey)
           : null;
+
+        const hasLiveAutoDispose = rmaAutoDisposedTo.length > 0;
+        const hasLiveScrapped = rmaScrappedTo.length > 0;
+        const liveBaseDisposeTo = hasLiveAutoDispose
+          ? rmaAutoDisposedTo
+          : (hasLiveScrapped ? rmaScrappedTo : newRmaToList);
+        const liveBaseDisposeCc = hasLiveAutoDispose
+          ? rmaAutoDisposedCc
+          : (hasLiveScrapped ? rmaScrappedCc : newRmaCcList);
 
         const rawDisposeTo = effectiveTestRecord
           ? testDisposeRec.toList
-          : (rmaScrappedTo.length > 0 ? rmaScrappedTo : newRmaToList);
+          : liveBaseDisposeTo;
         const rawDisposeCc = effectiveTestRecord
           ? testDisposeRec.ccList
           : Array.from(new Set([
-              ...(rmaScrappedCc.length > 0 || rmaScrappedTo.length > 0 ? rmaScrappedCc : newRmaCcList),
+              ...liveBaseDisposeCc,
               ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
             ]));
 
@@ -743,18 +767,17 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
               ? [sandboxEmail].filter((e) => !blockedSupplierEmails.has(e) || e === sandboxEmail)
               : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
                   ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
-                  : splitEmailStringOrList(defaultTo).filter((e) => !blockedSupplierEmails.has(e))));
+                  : defaultTo.filter((e) => !blockedSupplierEmails.has(e))));
         const finalCc = rawDisposeCc.filter((e) => !blockedSupplierEmails.has(e) && !finalTo.includes(e));
 
-        const liveDisposeToRaw = rmaScrappedTo.length > 0 ? rmaScrappedTo : newRmaToList;
-        const liveDisposeTo = liveDisposeToRaw.filter((e) => !blockedSupplierEmails.has(e));
+        const liveDisposeTo = liveBaseDisposeTo.filter((e) => !blockedSupplierEmails.has(e));
         const liveDisposeToFinal = liveDisposeTo.length > 0
           ? liveDisposeTo
           : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
               ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
-              : splitEmailStringOrList(defaultTo).filter((e) => !blockedSupplierEmails.has(e)));
+              : defaultTo.filter((e) => !blockedSupplierEmails.has(e)));
         const liveDisposeCcFinal = Array.from(new Set([
-          ...(rmaScrappedCc.length > 0 || rmaScrappedTo.length > 0 ? rmaScrappedCc : newRmaCcList),
+          ...liveBaseDisposeCc,
           ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
         ])).filter((e) => !blockedSupplierEmails.has(e) && !liveDisposeToFinal.includes(e));
 

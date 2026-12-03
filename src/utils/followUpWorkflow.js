@@ -12,6 +12,7 @@ import {
   cleanExplanationText,
   getConsolidatedPickupItems,
   getRealPhotos,
+  collectIntakePhotosFromReports,
   hasAssignedSku,
   isTestRecord,
   isMixedSuppliersSummary,
@@ -1496,7 +1497,7 @@ function renderItemsAndPhotosHtml(report, allReports, catalogProducts) {
   }];
 
   const rmaRefFallback = report?.rma_number || report?.rmaNumber || 'RMA-PENDING';
-  const photos = getRealPhotos(report?.photos || []);
+  const photos = collectIntakePhotosFromReports([report], allReports || [report]);
   const tableHtml = `
     <table style="width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px;">
       <thead>

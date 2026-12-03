@@ -1523,6 +1523,60 @@ export function getRealPhotos(photosInput) {
 }
 
 /**
+ * Collect deduplicated real intake/damage photo URLs across single reports, batch manifests,
+ * child rows, and parent fallback records (excluding any provided URLs such as pickup photos).
+ */
+export function collectIntakePhotosFromReports(reports = [], allReports = [], excludedUrls = []) {
+  const excluded = excludedUrls instanceof Set
+    ? excludedUrls
+    : new Set(Array.isArray(excludedUrls) ? excludedUrls : []);
+  const seen = new Set();
+  const pushPhotos = (raw) => {
+    getRealPhotos(raw).forEach((u) => {
+      if (u && !excluded.has(u) && !seen.has(u)) {
+        seen.add(u);
+      }
+    });
+  };
+
+  const reportList = Array.isArray(reports) ? reports : (reports ? [reports] : []);
+  const catalogList = Array.isArray(allReports) ? allReports : [];
+
+  reportList.forEach((r) => {
+    if (!r || typeof r !== 'object') return;
+    const beforeCount = seen.size;
+    pushPhotos(r.photos);
+
+    if (Array.isArray(r.items)) {
+      r.items.forEach((it) => pushPhotos(it?.photos));
+    } else if (typeof r.items === 'string' && r.items.trim()) {
+      try {
+        const parsed = JSON.parse(r.items);
+        if (Array.isArray(parsed)) parsed.forEach((it) => pushPhotos(it?.photos));
+      } catch {}
+    }
+
+    const manifestChildren = getReportManifestItems(r, catalogList);
+    manifestChildren.forEach((child) => pushPhotos(child?.photos));
+
+    if (r.id && catalogList.length > 0) {
+      catalogList.forEach((child) => {
+        if (child && String(child.parent_rma_id) === String(r.id) && String(child.id) !== String(r.id)) {
+          pushPhotos(child.photos);
+        }
+      });
+    }
+
+    if (seen.size === beforeCount && r.parent_rma_id && catalogList.length > 0) {
+      const parent = catalogList.find((p) => p && String(p.id) === String(r.parent_rma_id));
+      if (parent) pushPhotos(parent.photos);
+    }
+  });
+
+  return Array.from(seen);
+}
+
+/**
  * Standardized, Plain-English Warehouse Locations
  */
 export const DEFAULT_WAREHOUSE_LOCATIONS = [
