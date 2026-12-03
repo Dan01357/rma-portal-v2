@@ -2093,3 +2093,17 @@ Each test scenario defines:
 | **Phase 29: Incident Email Theme, `RMASTATUS` Follow-Ups, Encrypted Scoped `.xlsx` & Natural RMA Sorting** | Emails, Exports & Admin Tables | `VERIFIED (UNIT + PLAYWRIGHT)` | *Lead QA Director* |
 | **Phase 30: System-Wide `.xlsx` Password Protection (All Emails + All Browser Downloads)** | `xlsxCrypto`, `send-email`, & All Exporters | `VERIFIED (UNIT + BUILD)` | *Lead QA Director* |
 
+
+
+---
+
+## Addendum (2026-12-03): 10-Day Follow-Up, Driver Pickup, Test Live Previews, Strict DR/PO, Case Pack Count, & Separated Scheduler Logs
+
+> Full end-of-day Playwright verification queue is maintained in `docs/PLAYWRIGHT_VERIFICATION_QUEUE.md`.
+
+- [ ] **TC-20261203-01 (Auto-Dispose Dates & Closed Status)**: Verify Auto-Dispose email includes `MMM DD, YYYY` dates in Day 0–Day 10 rows (with header `Day & Manila Date (MMM DD, YYYY)`) and renders `Step 4 – RMA Closed` as `Case Closed (MMM DD, YYYY HH:mm)` | `Auto-Scrapped (>10 Days)` (never `Open`).
+- [ ] **TC-20261203-02 (Driver Pickup Recipients & Day-N Accuracy)**: Verify Driver Pickup (Debit Claim & Replacement) sends to the exact same Supplier + Internal recipients as 10-day follow-ups, highlights the recorded `picked_up_at` timestamp, and marks Day 5 pickup in `1 min / day` Test Mode on **Day 5** (preserving Days 1–4 follow-up history and halting Days 6–10).
+- [ ] **TC-20261203-03 (Test Mode Live Production Recipient Preview)**: Verify all Test Mode emails (New RMA, Pickup Debit/Replacement, Restock, Scrap, Follow-Up, Auto-Dispose, Daily Matrix/Summary/Audit Matrix, Invites) show **Would Send in LIVE Production — TO / CC** inside the yellow banner without emailing live recipients.
+- [ ] **TC-20261203-04 (DR Overwrite & Delete Bug Fix)**: Verify a PO-only RMA (`PO-30832`) leaves `Delivery Receipt (DR) #` blank in `QuickRMAActionModal`, `RmaEmailEditorView`, and `.xlsx` alerts, and deleting DR persists cleanly after saving and reloading.
+- [ ] **TC-20261203-05 (Public Portal Case Pack Count & 7 Defect Reasons)**: Verify selecting `Unit = case` displays the required `Pieces per Case` input, live piece total, and physical count reminder, and verify the Defect Reason dropdown shows the exact 7 approved items starting with `1- Damaged Box / Damaged Packaging` and `2- Crushed / Dented Can`.
+- [ ] **TC-20261203-06 (3 Daily Excel Toggles & Split IMAP / Follow-Up Logs)**: Verify **Settings → Schedules** shows 3 independent checkboxes (`Overall RMA Matrix`, `Daily RMA Summary`, `3-Tab Audit Matrix`) and two clearly separated diagnostic cards: **Inbound Edited Excel Reply Sync (IMAP)** vs. **Outbound 10-Day Daily Follow-Up & Auto-Dispose**.

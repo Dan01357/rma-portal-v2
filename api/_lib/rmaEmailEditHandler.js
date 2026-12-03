@@ -390,10 +390,8 @@ export async function handleRmaEmailEdit(req, res) {
   if (u.po_number !== undefined) updates.po_number = String(u.po_number || '').trim() || null;
 
   const effectiveDr = updates.dr_number !== undefined ? updates.dr_number : report.dr_number;
-  const effectiveSi = updates.si_number !== undefined ? updates.si_number : report.si_number;
-  const effectivePo = updates.po_number !== undefined ? updates.po_number : report.po_number;
-  if (u.si_number !== undefined || u.dr_number !== undefined || u.po_number !== undefined) {
-    updates.invoice_dr_number = effectiveDr || effectiveSi || effectivePo || null;
+  if (u.dr_number !== undefined) {
+    updates.invoice_dr_number = effectiveDr || null;
   }
 
   if (u.notes !== undefined) {
@@ -448,7 +446,7 @@ export async function handleRmaEmailEdit(req, res) {
       updates.si_number = batchSiSummary;
       updates.dr_number = batchDrSummary;
       updates.po_number = batchPoSummary;
-      updates.invoice_dr_number = batchDrSummary || batchSiSummary || batchPoSummary || null;
+      updates.invoice_dr_number = batchDrSummary || null;
     }
   } else if (Array.isArray(report.items) && report.items.length > 0 && (updates.supplier_name || updates.expiry_date !== undefined || u.supplier_email_to !== undefined || u.supplier_email_cc !== undefined)) {
     const existingDistinctSups = extractDistinctSuppliersFromItems(report.items);
@@ -490,8 +488,14 @@ export async function handleRmaEmailEdit(req, res) {
   const singleSupTo = u.supplier_email_to !== undefined ? String(u.supplier_email_to || '').trim() : prevFollowUp.supplier_email_to;
   const singleSupCc = u.supplier_email_cc !== undefined ? String(u.supplier_email_cc || '').trim() : prevFollowUp.supplier_email_cc;
 
+  const nextEffectiveDr = updates.dr_number !== undefined ? updates.dr_number : report.dr_number;
   updates.ai_document_metadata = {
     ...prevMeta,
+    ...(updates.dr_number !== undefined ? {
+      dr_number: nextEffectiveDr || null,
+      invoice_dr_number: nextEffectiveDr || null,
+      dr_cleared: !nextEffectiveDr
+    } : {}),
     ...(recordIsTest ? { is_test: true, test_mode: true } : {}),
     follow_up: {
       ...prevFollowUp,
@@ -590,7 +594,7 @@ export async function handleRmaEmailEdit(req, res) {
             rowPatch.si_number = chSi;
             rowPatch.dr_number = chDr;
             rowPatch.po_number = chPo;
-            rowPatch.invoice_dr_number = chDr || chSi || chPo || null;
+            rowPatch.invoice_dr_number = chDr || null;
           }
         }
         if (Object.keys(rowPatch).length > 0 && ch.id) {

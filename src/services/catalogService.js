@@ -1288,7 +1288,7 @@ export const catalogService = {
     quantity = 1, 
     reporterName,
     reporterContact,
-    reason = 'Damaged Box / Crushed Packaging',
+    reason = '1- Damaged Box / Damaged Packaging',
     explanation = '',
     photos = [],
     paperwork_photos = [],
@@ -1496,8 +1496,15 @@ export const catalogService = {
       unit_name: hasItems
         ? (items.every(it => (it.unit_name || it.unit) === (items[0].unit_name || items[0].unit)) ? (items[0].unit_name || items[0].unit || 'pc') : 'mixed')
         : (isKnown ? (resolvedProduct.unit_name || resolvedProduct.unitName || 'pc') : (resolvedProduct?.unit_name || 'pc')),
+      pieces_per_case: pieces_per_case
+        ? Number(pieces_per_case)
+        : (hasItems && items.length === 1 && items[0]?.pieces_per_case
+            ? Number(items[0].pieces_per_case)
+            : (isKnown && (resolvedProduct.pieces_per_case || resolvedProduct.piecesPerCase)
+                ? Number(resolvedProduct.pieces_per_case || resolvedProduct.piecesPerCase)
+                : null)),
       status: 'pending',
-      reason: reason || (hasItems && items.length > 1 ? `Multi-Item Defect (${items.length} items)` : 'Damaged Box / Crushed Packaging'),
+      reason: reason || (hasItems && items.length > 1 ? `Multi-Item Defect (${items.length} items)` : '1- Damaged Box / Damaged Packaging'),
       explanation: explanation || null,
       photos: allPhotos,
       paperwork_photos: Array.isArray(paperwork_photos) ? paperwork_photos : (paperwork_photos ? [paperwork_photos] : []),
@@ -1512,8 +1519,8 @@ export const catalogService = {
         : (po_number ? String(po_number).trim() : null),
       invoice_dr_number: invoice_dr_number ||
         (hasItems && items.length > 1
-          ? (summarizeBatchDocNumbers(items, 'dr_number', dr_number) || summarizeBatchDocNumbers(items, 'si_number', si_number) || summarizeBatchDocNumbers(items, 'po_number', po_number))
-          : (dr_number || si_number || po_number)) || null,
+          ? summarizeBatchDocNumbers(items, 'dr_number', dr_number)
+          : (dr_number ? String(dr_number).trim() : null)) || null,
       store_branch: store_branch || null,
       expiry_date: expiry_date || null,
       batch_lot_number: batch_lot_number ? String(batch_lot_number).trim() : null,
@@ -1582,6 +1589,7 @@ export const catalogService = {
       if (errMsg.includes('total_items')) delete fallbackRow.total_items;
       if (errMsg.includes('total_quantity')) delete fallbackRow.total_quantity;
       if (errMsg.includes('gps_address')) delete fallbackRow.gps_address;
+      if (errMsg.includes('pieces_per_case')) delete fallbackRow.pieces_per_case;
 
       const retry = await supabase.from('rma_reports').insert([fallbackRow]).select().single();
       if (!retry.error) {
@@ -1629,7 +1637,7 @@ export const catalogService = {
           price: Number(it.price || 0),
           price_with_vat: Number(it.price_with_vat || it.priceWithVat || it.price || 0),
           supplier_name: this._pickRealSupplier(it.supplier_name, it.supplierName, it.supplier, childFallbackSupplier),
-          reason: it.reason || 'Damaged Box / Crushed Packaging',
+          reason: it.reason || '1- Damaged Box / Damaged Packaging',
           explanation: it.explanation || null,
           expiry_date: it.expiry_date || null,
           photos: Array.isArray(it.photos) ? it.photos : (it.photos ? [it.photos] : [])
@@ -1645,7 +1653,7 @@ export const catalogService = {
           const childDr = String(it.dr_number || '').trim() || (!String(reportRow.dr_number || '').includes(',') ? reportRow.dr_number : null) || null;
           const childPo = String(it.po_number || '').trim() || (!String(reportRow.po_number || '').includes(',') ? reportRow.po_number : null) || null;
           const childLot = String(it.batch_lot_number || '').trim() || (!String(reportRow.batch_lot_number || '').includes(',') ? reportRow.batch_lot_number : null) || null;
-          const childReason = it.reason || 'Damaged Box / Crushed Packaging';
+          const childReason = it.reason || '1- Damaged Box / Damaged Packaging';
           return {
             rma_number: rmaNumber,
             parent_rma_id: finalReport.id,
@@ -1667,7 +1675,7 @@ export const catalogService = {
             si_number: childSi,
             dr_number: childDr,
             po_number: childPo,
-            invoice_dr_number: childDr || childSi || childPo || null,
+            invoice_dr_number: childDr || null,
             batch_lot_number: childLot,
             store_branch: reportRow.store_branch,
             expiry_date: it.expiry_date || null,

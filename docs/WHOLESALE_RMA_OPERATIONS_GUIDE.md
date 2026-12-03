@@ -705,3 +705,25 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 
 
 
+
+
+---
+
+## Chapter 15: Unambiguous SLA Timelines, Unified Driver Pickup Recipients, Strict DR/PO Separation, Public Case Pack Count, & Separated Scheduler Logs (2026-12-03)
+
+- **Unambiguous Named-Month Dates (`MMM DD, YYYY`) & Auto-Dispose Closure (`followUpWorkflow.js`, `dailyFollowUpHandler.js`)**:
+  - Every Day 0–Day 10 row in the Step 2 Daily Pickup Tracker now includes the full named-month Manila date (`Dec 03, 2026`, or `Dec 03, 2026 09:24:35 (+1m)` in accelerated Test Mode) and declares `(MMM DD, YYYY)` in the table header so Month vs. Day is never ambiguous.
+  - Auto-Disposed (>10 Days) and manually Scrapped RMAs recompute the post-closure workflow state before rendering emails so **Step 4 – RMA Closed** reliably shows **`Case Closed (MMM DD, YYYY HH:mm)`** (`Auto-Scrapped (>10 Days)` or `Scrapped / Disposed`)—never `Open`.
+- **Unified Driver Pickup Recipients & Accurate Day-N Closure History (`notificationService.js`, `SimpleSupplierRtvWizardModal.jsx`, `followUpWorkflow.js`)**:
+  - Driver Pickup emails (`pickup_debit_claim` and `pickup_replacement`) now inherit the exact same recipients as the 10-day follow-up emails (Supplier TO/CC from `pickup`, `follow_up`, `by_supplier`, `item_emails`, items, and active Supplier Directory + internal `new_rma` & `supplier_followup` recipients, including Test Supplier emails in Test Mode).
+  - All lifecycle emails (`pickup_debit_claim`, `pickup_replacement`, `restocked`, `scrapped`, `followup_closed`, `new_rma`) pass `testStepIntervalSeconds`, highlight the recorded `picked_up_at` timestamp prominently, preserve pre-pickup/pre-closure follow-up history on Days `1 .. N-1`, highlight Day `N`, and mark Days `N+1 .. 10` as `Halted`.
+- **Read-Only Live Production Preview in ALL Test Mode Emails (`api/send-email.js`, `dailyFollowUpHandler.js`, `dailyMatrixEmailHandler.js`, `notificationService.js`, `inviteService.js`)**:
+  - Every Test Mode email banner displays both **Actual Test Mode TO / CC** and **Would Send in LIVE Production — TO / CC** (including Live Supplier emails when applicable, or *Excluded — Internal Only* for Scrap) for management review while keeping Live recipients 100% isolated from actual SMTP delivery.
+- **Strict Delivery Receipt (DR) vs. Purchase Order (PO) Separation (`rmaHelpers.js`, `QuickRMAActionModal.jsx`, `RmaEmailEditorView.jsx`, `rmaEmailEditHandler.js`, `catalogService.js`, `imapReplySyncHandler.js`, `rmaAlertXlsx.js`)**:
+  - Saving a PO-only RMA no longer copies `po_number` or `si_number` into legacy `invoice_dr_number`, and clearing DR sets `dr_number = null`, `invoice_dr_number = null`, and `ai_document_metadata.dr_cleared = true` so deleted DRs never reappear.
+- **Public Intake Portal Case Pack Count & Updated 7 Defect Reasons (`App.jsx`, `rmaHelpers.js`)**:
+  - Selecting `Unit = case` displays a required **`Pieces per Case (pcs/case)`** input with live total-piece calculation (`Qty × pcs/case`) and a prominent **Count Check Required** physical counting reminder.
+  - Standardized 7-item `DEFECT_REASONS`: `1- Damaged Box / Damaged Packaging`, `2- Crushed / Dented Can`, `3- Expired / Near Expiry Date`, `4- Spoiled / Broken Seal / Leaking`, `5- Wrong Item / Incorrect Shipment`, `6- Customer Pull-out / Unsold`, `7- Other Defect`.
+- **3 Independent Daily Excel Toggles & Separated IMAP vs. Follow-Up Health Logs (`SettingsTab.jsx`, `dailyMatrixEmailHandler.js`, `dailyFollowUpHandler.js`, `api/send-email.js`)**:
+  - **Auto Daily Excel Reports** now offers 3 distinct switches (`1. Overall RMA Matrix`, `2. Daily RMA Summary`, `3. 3-Tab Audit Matrix`) that can be enabled/disabled independently.
+  - **Settings → Schedules** now separates **Panel 1: Inbound Edited Excel Reply Sync (IMAP) — Health & Logs** (`?action=reply-sync-logs`, incoming `.xlsx` DB updates with human-friendly trigger labels) from **Panel 2: Outbound 10-Day Daily Follow-Up & Auto-Dispose — Health & Logs** (`?action=followup-logs`, outgoing Day 1–10 reminders & >10-day Auto-Dispose closures).

@@ -13,7 +13,8 @@ import {
   summarizeBatchDocNumbers,
   extractDistinctSuppliersFromItems,
   isMixedSuppliersSummary,
-  isRealSupplierName
+  isRealSupplierName,
+  resolveStrictDrNumber
 } from './rmaHelpers.js';
 
 function sanitizeFilenameSegment(raw) {
@@ -249,7 +250,7 @@ export function buildRmaAlertXlsxBytes(
         ['Batch / Lot #', activeReport.batch_lot_number || '', 'Editable batch / lot number'],
         ['Expiry Date (YYYY-MM-DD)', formatDateYmd(activeReport.expiry_date) || '', 'Format: YYYY-MM-DD'],
         ['Sales Invoice (SI) #', activeReport.si_number || '', 'Editable SI number'],
-        ['Delivery Receipt (DR) #', activeReport.dr_number || activeReport.invoice_dr_number || '', 'Editable DR number'],
+        ['Delivery Receipt (DR) #', resolveStrictDrNumber(activeReport), 'Editable DR number'],
         ['Purchase Order (PO) #', activeReport.po_number || '', 'Editable Original PO number']
       ];
 

@@ -1969,6 +1969,7 @@ export default function App() {
   const [isCheckingBarcode, setIsCheckingBarcode] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [unitName, setUnitName] = useState('pc');
+  const [piecesPerCaseInput, setPiecesPerCaseInput] = useState('');
   const [selectedReason, setSelectedReason] = useState(DEFECT_REASONS[0]);
   const [explanation, setExplanation] = useState('');
   const [reporterName, setReporterName] = useState(() => {
@@ -2701,6 +2702,12 @@ export default function App() {
           const u = (found.unit_name || found.unitName).toLowerCase();
           setUnitName(u.includes('case') ? 'case' : 'pc');
         }
+        const foundPcs = Number(found?.pieces_per_case || found?.piecesPerCase || 0);
+        if (foundPcs > 0) {
+          setPiecesPerCaseInput(String(foundPcs));
+        } else {
+          setPiecesPerCaseInput('');
+        }
         // Supplier RTV mode intentionally defaults supplier_name to "Pending Assignment"
         // rather than auto-filling from catalog/erply_products lookups.
         if (isSupplierRtvPortal) {
@@ -3113,6 +3120,14 @@ export default function App() {
     const effectiveItemName = customItemName.trim() || detectedProduct?.name || (cleanBarcode ? `Unidentified Item (${cleanBarcode})` : 'General Return Item');
     const submitQty = Math.max(1, parseInt(quantity, 10) || 1);
     const finalUnit = unitName || detectedProduct?.unit_name || 'pc';
+    const parsedPcsPerCase = parseInt(piecesPerCaseInput, 10);
+    if (finalUnit === 'case' && (!Number.isFinite(parsedPcsPerCase) || parsedPcsPerCase < 1)) {
+      showToast('Please count and enter the exact number of pieces per case (minimum 1 pc/case) before adding to manifest.', 'warning');
+      return;
+    }
+    const resolvedPiecesPerCase = finalUnit === 'case'
+      ? parsedPcsPerCase
+      : (Number(detectedProduct?.pieces_per_case || detectedProduct?.piecesPerCase || 0) || null);
 
     const cleanSku = (detectedProduct?.code && detectedProduct.code !== cleanBarcode)
       ? detectedProduct.code
@@ -3141,7 +3156,7 @@ export default function App() {
       quantity: submitQty,
       unit_name: finalUnit,
       unit: finalUnit,
-      pieces_per_case: detectedProduct?.pieces_per_case || detectedProduct?.piecesPerCase || null,
+      pieces_per_case: resolvedPiecesPerCase,
       supplier_name: resolvedDetectedSupplier,
       supplierName: resolvedDetectedSupplier,
       supplier: resolvedDetectedSupplier,
@@ -3171,6 +3186,7 @@ export default function App() {
     setDetectedProduct(null);
     setQuantity(1);
     setUnitName('pc');
+    setPiecesPerCaseInput('');
     setSelectedReason(DEFECT_REASONS[0]);
     setExplanation('');
     setExpiryDate('');
@@ -3186,6 +3202,10 @@ export default function App() {
       const next = { ...it, ...patch };
       if (patch.quantity !== undefined) {
         next.quantity = Math.max(1, parseInt(patch.quantity, 10) || 1);
+      }
+      if (patch.pieces_per_case !== undefined) {
+        const parsedPcs = parseInt(patch.pieces_per_case, 10);
+        next.pieces_per_case = Number.isFinite(parsedPcs) && parsedPcs >= 1 ? parsedPcs : null;
       }
       if (patch.supplier_name !== undefined) {
         const cleanSup = String(patch.supplier_name || '').trim() || 'Pending Assignment';
@@ -3262,6 +3282,14 @@ export default function App() {
       const effectiveItemName = customItemName.trim() || detectedProduct?.name || (activeBarcode ? `Unidentified Item (${activeBarcode})` : 'General Return Item');
       const submitQty = Math.max(1, parseInt(quantity, 10) || 1);
       const finalUnit = unitName || detectedProduct?.unit_name || 'pc';
+      const activeParsedPcs = parseInt(piecesPerCaseInput, 10);
+      if (finalUnit === 'case' && (!Number.isFinite(activeParsedPcs) || activeParsedPcs < 1)) {
+        showToast('Please count and enter the exact number of pieces per case (minimum 1 pc/case) before submitting.', 'warning');
+        return;
+      }
+      const activeResolvedPiecesPerCase = finalUnit === 'case'
+        ? activeParsedPcs
+        : (Number(detectedProduct?.pieces_per_case || detectedProduct?.piecesPerCase || 0) || null);
 
       const cleanActiveSku = (detectedProduct?.code && detectedProduct.code !== activeBarcode)
         ? detectedProduct.code
@@ -3290,7 +3318,7 @@ export default function App() {
         quantity: submitQty,
         unit_name: finalUnit,
         unit: finalUnit,
-        pieces_per_case: detectedProduct?.pieces_per_case || detectedProduct?.piecesPerCase || null,
+        pieces_per_case: activeResolvedPiecesPerCase,
         supplier_name: resolvedActiveSupplier,
         supplierName: resolvedActiveSupplier,
         supplier: resolvedActiveSupplier,
@@ -3315,9 +3343,13 @@ export default function App() {
       return;
     }
 
-    // Strictly enforce at least 1 photo per item and mandatory expiration date for regular-barcode Supplier RTV items
+    // Strictly enforce at least 1 photo per item, valid pieces_per_case for 'case' items, and mandatory expiration date for regular-barcode Supplier RTV items
     for (let i = 0; i < itemsToSubmit.length; i++) {
       const it = itemsToSubmit[i];
+      if ((it.unit_name || it.unit) === 'case' && (!Number.isFinite(Number(it.pieces_per_case)) || Number(it.pieces_per_case) < 1)) {
+        showToast(`Item #${i + 1} (${it.name || it.barcode}) uses "case" unit — please enter how many pieces are per case.`, 'warning');
+        return;
+      }
       if (!it.photoFiles || it.photoFiles.length === 0) {
         showToast(`Photo of damaged product is required for item "${it.name || it.barcode}". Please attach proof photo.`, 'warning');
         return;
@@ -3380,7 +3412,7 @@ export default function App() {
     const primaryExplanation = isBatchManifestTicket
       ? (itemsToSubmit.map(it => (it.explanation || '').trim()).filter(Boolean).join(' | ') || null)
       : ((itemsToSubmit[0]?.explanation || '').trim() || null);
-    const primaryDocNumber = cleanDr || cleanSi || cleanPo || invoiceDrNumber.trim() || null;
+    const primaryDocNumber = cleanDr || null;
     const sortedExpiries = itemsToSubmit.map(it => it.expiry_date).filter(Boolean).sort();
     const earliestExpiry = sortedExpiries[0] || null;
     const batchNetTotal = Number(itemsToSubmit.reduce((acc, it) => acc + ((Number(it.price) || 0) * (Number(it.quantity) || 1)), 0).toFixed(2));
@@ -3406,6 +3438,7 @@ export default function App() {
       quantity: totalQuantityCount,
       unit_name: commonUnit,
       unit: commonUnit,
+      pieces_per_case: !isBatchManifestTicket ? (itemsToSubmit[0]?.pieces_per_case || null) : null,
       price: batchNetTotal,
       price_with_vat: batchVatTotal,
       total_items: totalItemsCount,
@@ -3467,6 +3500,7 @@ export default function App() {
     setDetectedProduct(null);
     setQuantity(1);
     setUnitName('pc');
+    setPiecesPerCaseInput('');
     setSelectedReason(DEFECT_REASONS[0]);
     setExplanation('');
     setPhotoFiles([]);
@@ -3586,6 +3620,7 @@ export default function App() {
           is_parent: isBatchManifestTicket,
           product: isBatchManifestTicket ? null : (capturedItems[0]?.detectedProduct || null),
           quantity: totalQuantityCount,
+          pieces_per_case: !isBatchManifestTicket ? (capturedItems[0]?.pieces_per_case || null) : null,
           total_items: totalItemsCount,
           total_quantity: totalQuantityCount,
           items: capturedItems.map(it => ({
@@ -3597,6 +3632,7 @@ export default function App() {
             quantity: it.quantity,
             unit_name: it.unit_name,
             unit: it.unit_name,
+            pieces_per_case: it.pieces_per_case || null,
             price: it.price,
             price_with_vat: it.price_with_vat,
             supplier_name: it.supplier_name,
@@ -4323,7 +4359,13 @@ export default function App() {
                         <span className="text-xs font-bold text-slate-600 dark:text-slate-400 shrink-0">Unit:</span>
                         <select
                           value={unitName}
-                          onChange={(e) => setUnitName(e.target.value)}
+                          onChange={(e) => {
+                            const nextUnit = e.target.value;
+                            setUnitName(nextUnit);
+                            if (nextUnit === 'case' && !piecesPerCaseInput && (detectedProduct?.pieces_per_case || detectedProduct?.piecesPerCase)) {
+                              setPiecesPerCaseInput(String(detectedProduct.pieces_per_case || detectedProduct.piecesPerCase));
+                            }
+                          }}
                           className="min-w-0 max-w-full px-3 py-2 bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 cursor-pointer shadow-2xs h-[44px]"
                           title="Select unit: pc (piece) or case"
                         >
@@ -4332,6 +4374,75 @@ export default function App() {
                         </select>
                       </div>
                     </div>
+
+                    {/* Conditional Pieces-Per-Case Input & Physical Count Verification Notice (Shown ONLY when Unit = case) */}
+                    {unitName === 'case' && (() => {
+                      const caseQty = Math.max(1, parseInt(quantity, 10) || 1);
+                      const pcsVal = parseInt(piecesPerCaseInput, 10);
+                      const validPcs = Number.isFinite(pcsVal) && pcsVal >= 1 ? pcsVal : 0;
+                      const totalCalculatedPcs = validPcs > 0 ? caseQty * validPcs : 0;
+                      return (
+                        <div
+                          data-testid="public-case-pack-section"
+                          className="mt-2 p-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border-2 border-amber-400 dark:border-amber-700 space-y-2.5 animate-in fade-in"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label
+                              htmlFor="public-pieces-per-case-input"
+                              className="text-xs font-black uppercase tracking-wider text-amber-950 dark:text-amber-100 flex items-center gap-1.5"
+                            >
+                              <Package className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                              <span>Pieces per Case (pcs/case) <span className="text-rose-600">*</span></span>
+                            </label>
+                            {totalCalculatedPcs > 0 ? (
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-600 text-white font-mono">
+                                Total: {caseQty} {caseQty === 1 ? 'case' : 'cases'} × {validPcs} pcs = {totalCalculatedPcs.toLocaleString()} pcs
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800 uppercase">
+                                Required for Case Unit
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <input
+                              id="public-pieces-per-case-input"
+                              data-testid="public-pieces-per-case-input"
+                              type="number"
+                              inputMode="numeric"
+                              min="1"
+                              max="10000"
+                              required={unitName === 'case' && Boolean(barcodeInput.trim())}
+                              value={piecesPerCaseInput}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                if (raw === '') {
+                                  setPiecesPerCaseInput('');
+                                } else {
+                                  const parsed = parseInt(raw, 10);
+                                  if (!Number.isNaN(parsed) && parsed >= 0) {
+                                    setPiecesPerCaseInput(String(parsed));
+                                  }
+                                }
+                              }}
+                              placeholder="e.g. 24"
+                              className="w-full sm:w-44 min-w-[130px] px-3.5 py-2.5 bg-white dark:bg-slate-900 border-2 border-amber-400 dark:border-amber-600 rounded-xl text-sm font-black font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                            />
+                            <span className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                              pieces inside 1 case
+                            </span>
+                          </div>
+
+                          <div className="flex items-start gap-2 p-2.5 rounded-xl bg-white/85 dark:bg-slate-900/75 border border-amber-300 dark:border-amber-800 text-[11.5px] text-amber-950 dark:text-amber-100 leading-snug">
+                            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                            <span>
+                              <strong>Count Check Required:</strong> Please physically count how many pieces are inside each case and enter the exact amount per case so inventory and claim quantities are accurate.
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Item Description / Name Input (Auto-populated if recognized, user-customizable if uncatalogued) */}
@@ -4755,6 +4866,20 @@ export default function App() {
                                   <Plus className="w-3 h-3" />
                                 </button>
                               </div>
+                              {(item.unit_name || item.unit) === 'case' && (
+                                <label className="inline-flex items-center gap-1 ml-1 text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                                  <span>Pcs/Case:</span>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    max="10000"
+                                    aria-label={`Pieces per case for ${item.name}`}
+                                    value={item.pieces_per_case ?? ''}
+                                    onChange={(e) => handleUpdateManifestItem(item.id, { pieces_per_case: e.target.value })}
+                                    className="w-14 px-1.5 py-0.5 rounded-lg border border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-slate-900 text-xs font-mono font-black text-center text-slate-900 dark:text-white"
+                                  />
+                                </label>
+                              )}
                               <span className="text-[10px] font-bold text-slate-500">{item.unit_name || item.unit || 'pc'}</span>
                             </div>
 

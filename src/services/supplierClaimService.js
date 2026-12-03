@@ -200,7 +200,7 @@ export const supplierClaimService = {
         unit_name: item.unit_name || 'pc',
         price: Number(item.price_with_vat || item.price || 0),
         total: (Number(item.quantity) || 1) * Number(item.price_with_vat || item.price || 0),
-        reason: item.reason || 'Damaged Box / Crushed Packaging'
+        reason: item.reason || '1- Damaged Box / Damaged Packaging'
       }))
     };
 

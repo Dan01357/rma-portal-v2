@@ -25,7 +25,8 @@ import {
   summarizeBatchSuppliers,
   summarizeBatchDocNumbers,
   isMixedSuppliersSummary,
-  isRealSupplierName
+  isRealSupplierName,
+  resolveStrictDrNumber
 } from '../utils/rmaHelpers';
 
 async function resolveBearerToken() {
@@ -127,9 +128,10 @@ export default function RmaEmailEditorView({
     const parentSiFb = rawItems.length === 1
       ? String(rep.si_number || '').trim()
       : (!String(rep.si_number || '').includes(',') ? String(rep.si_number || '').trim() : '');
+    const strictParentDr = resolveStrictDrNumber(rep, rep.ai_document_metadata);
     const parentDrFb = rawItems.length === 1
-      ? String(rep.dr_number || rep.invoice_dr_number || '').trim()
-      : (!String(rep.dr_number || '').includes(',') ? String(rep.dr_number || '').trim() : '');
+      ? strictParentDr
+      : (!strictParentDr.includes(',') ? strictParentDr : '');
     const parentPoFb = rawItems.length === 1
       ? String(rep.po_number || '').trim()
       : (!String(rep.po_number || '').includes(',') ? String(rep.po_number || '').trim() : '');
@@ -169,7 +171,7 @@ export default function RmaEmailEditorView({
     setExpiryDate(rep.expiry_date ? String(rep.expiry_date).slice(0, 10) : '');
     setStoreBranch(rep.store_branch || '');
     setSiNumber(rep.si_number || '');
-    setDrNumber(rep.dr_number || rep.invoice_dr_number || '');
+    setDrNumber(resolveStrictDrNumber(rep, rep.ai_document_metadata));
     setPoNumber(rep.po_number || '');
     setNotes(String(rep.notes || '').replace(/\[TEST_MODE\]/gi, '').trim());
     setManifestItems(mappedItems);

@@ -1,0 +1,102 @@
+# Playwright End-of-Day Verification Queue — 2026-12-03
+
+> **Purpose:** Consolidated checklist of all new implementations & bug fixes completed on **2026-12-03**, prepared so Playwright E2E/visual tests can be executed in a single end-of-day batch to conserve tokens during development.
+
+---
+
+## 1. Auto-Dispose Email Dates & Unambiguous Date Format (`MMM DD, YYYY`)
+- **Files Changed:** `src/utils/followUpWorkflow.js`, `api/_lib/dailyFollowUpHandler.js`
+- **What to Verify with Playwright:**
+  1. Trigger a dry-run or Test Sandbox Auto-Dispose (`POST /api/send-email?action=daily-followup` with `isTestMode: true`, `testStepIntervalSeconds: 60` on a >10-minute-old Test RMA) or inspect rendered `FollowUpTimelineCard` in Test Mode Sandbox.
+  2. Assert the Step 2 Daily Pickup Tracker table header displays `Day & Manila Date (MMM DD, YYYY)`.
+  3. Assert **every** row (`Day 0` through `Day 10`) includes a named-month calendar date (e.g., `Dec 03, 2026 09:23:35 (+0s)` in accelerated Test Mode or `Dec 03, 2026` in Normal mode) — never bare time-only values or ambiguous numeric `MM/DD` vs `DD/MM`.
+
+## 2. Auto-Dispose & Scrapped `Step 4 – RMA Closed` Status
+- **Files Changed:** `api/_lib/dailyFollowUpHandler.js`, `src/utils/followUpWorkflow.js`
+- **What to Verify with Playwright:**
+  1. Trigger Auto-Dispose on a Test Sandbox RMA (or manually mark a Test RMA as **Scrap / Dispose** with or without Re-Order).
+  2. Assert `Step 4 – RMA Closed` in both the emailed HTML and the portal `FollowUpTimelineCard` displays **`Case Closed (MMM DD, YYYY HH:mm)`** with reason **`Auto-Scrapped (>10 Days)`** or **`Scrapped / Disposed`** — **never** `Open`.
+
+## 3. Driver Pickup Recipients, Pickup Date Display, & Day 0 vs. Day 5 Timeline Accuracy
+- **Files Changed:** `src/utils/followUpWorkflow.js`, `src/services/notificationService.js`, `src/components/SimpleSupplierRtvWizardModal.jsx`
+- **What to Verify with Playwright:**
+  1. In Test Mode Sandbox with `Test Speed = 1 min / day`, create a Test Supplier RTV RMA with a Test Supplier Email saved in Follow-Up / Supplier Directory.
+  2. Advance past Day 1–Day 5 (5 minutes elapsed) so follow-ups are dispatched, then open **Complete Pickup** (`SimpleSupplierRtvWizardModal`).
+  3. Assert `Supplier Email TO` & `Supplier Email CC` are automatically prefilled from the follow-up recipients.
+  4. Intercept `POST /api/send-email` when completing Driver Pickup (`pickup_debit_claim` and `pickup_replacement`):
+     - Assert `testToList` / `to` includes the Test Supplier Email (and internal recipients in `cc`), matching the 10-day follow-up recipients.
+     - Assert the rendered HTML green status banner shows the exact recorded pickup timestamp (`Picked Up on MMM DD, YYYY HH:mm PHT (Format: MMM DD, YYYY) — Case Closed`).
+     - Assert the Step 2 Daily Pickup Tracker highlights **Day 5** as `Yes — Picked up on ... (Day 5)` (NOT `Day 0`), Days 1–4 retain `No — Simulated follow-up dispatched` / `No — Not picked up yet`, and Days 6–10 show `Halted — Picked up on ... (Day 5)`.
+  5. Repeat a quick check on **Restock** (`rma_restocked`) and **Scrap** (`rma_scrapped`):
+     - Assert Scrap still excludes external suppliers (`External Suppliers (Live): Excluded (Strictly Internal Only)`).
+     - Assert pre-closure days retain follow-up history and the exact closure day shows `Closed — Restocked` / `Closed — Scrapped / Disposed`.
+
+## 4. Live Production Recipient Preview in ALL Test Mode Emails
+- **Files Changed:** `api/send-email.js`, `src/services/notificationService.js`, `src/services/inviteService.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/dailyMatrixEmailHandler.js`, `src/utils/followUpWorkflow.js`
+- **What to Verify with Playwright:**
+  1. Trigger Test Mode emails (intercepting `/api/send-email`, `?action=daily-followup`, `?action=daily-matrix`, `?action=daily-summary`, `?action=daily-audit-matrix`) across:
+     - New RMA Alert
+     - Driver Pickup (Debit Claim & Replacement)
+     - Restock & Scrap
+     - 10-Day Follow-Up & Auto-Dispose
+     - Daily Matrix / Daily Summary / 3-Tab Audit Matrix
+     - Test Portal Invite
+  2. Assert the yellow `TEST MODE ACTIVE` banner **never** prints `Bypassed (Using Test Mode Profile)`.
+  3. Assert it displays both **Actual Test Mode TO / CC** AND **Would Send in LIVE Production — TO / CC** (plus Live Supplier Email(s) when applicable), while actual SMTP delivery remains 100% isolated to Test Mode recipients.
+
+## 5. Delivery Receipt (DR) Overwrite & Clear Persistence Bug Fix
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/components/QuickRMAActionModal.jsx`, `src/components/RmaEmailEditorView.jsx`, `api/_lib/rmaEmailEditHandler.js`, `api/_lib/imapReplySyncHandler.js`, `src/services/catalogService.js`, `src/utils/rmaAlertXlsx.js`, `src/App.jsx`
+- **What to Verify with Playwright:**
+  1. Create a Test RMA with **only** `Purchase Order (PO) # = PO-30832` (leave SI and DR blank).
+  2. Open **Quick Actions → Edit Details** (`QuickRMAActionModal`):
+     - Assert `Purchase Order (PO) #` shows `PO-30832`.
+     - Assert `Delivery Receipt (DR) #` is **blank** (NOT `PO-30832`).
+  3. Enter a DR number, Save, reopen, **delete/clear** the DR number, Save, and reload the page / reopen the modal:
+     - Assert `Delivery Receipt (DR) #` stays **blank** and `PO-30832` remains intact.
+  4. Verify the same in `RmaEmailEditorView` (Edit RMA Details link) and in generated RMA Alert `.xlsx` worksheets.
+
+## 6. Public Portal: `Pieces per Case` Input & Count Reminder When Unit = `case`
+- **Files Changed:** `src/App.jsx`, `src/services/catalogService.js`
+- **What to Verify with Playwright:**
+  1. Open the Public Intake Portal (both Desktop `1440×900` and Mobile `390×844` viewports).
+  2. With `Unit = pc (piece)`, assert `[data-testid="public-case-pack-section"]` is **hidden**.
+  3. Switch `Unit` dropdown to `case`:
+     - Assert `[data-testid="public-case-pack-section"]` and `[data-testid="public-pieces-per-case-input"]` appear cleanly without text clipping or horizontal overflow.
+     - Assert the **Count Check Required** physical counting reminder is clearly visible.
+  4. Attempt to add/submit without entering `Pieces per Case` → assert validation toast blocks submission.
+  5. Enter `Qty = 2` and `Pieces per Case = 24` → assert live badge displays `Total: 2 cases × 24 pcs = 48 pcs`.
+  6. Add to manifest and submit → assert `pieces_per_case: 24` persists in the queued manifest card (with inline editable `Pcs/Case`) and on the submitted RMA payload.
+
+## 7. Updated Return / Defect Reasons List
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/services/catalogService.js`, `src/services/supplierClaimService.js`, `api/_lib/rmaApiSerializer.js`, `api/_lib/openapiRegistry.js`
+- **What to Verify with Playwright:**
+  1. Open Public Intake Portal → inspect the `Defect / Return Reason *` `<select>` options.
+  2. Assert exact 7 options in order (and zero occurrence of `"Crushed Packaging"`):
+     1. `1- Damaged Box / Damaged Packaging`
+     2. `2- Crushed / Dented Can`
+     3. `3- Expired / Near Expiry Date`
+     4. `4- Spoiled / Broken Seal / Leaking`
+     5. `5- Wrong Item / Incorrect Shipment`
+     6. `6- Customer Pull-out / Unsold`
+     7. `7- Other Defect`
+  3. Open Admin Customer Hub filter dropdown and verify the same 7 options filter cleanly.
+
+## 8. Individual Auto-Email Toggles for All 3 Daily Excel Reports
+- **Files Changed:** `src/components/SettingsTab.jsx`, `src/services/notificationService.js`, `api/_lib/dailyMatrixEmailHandler.js`
+- **What to Verify with Playwright:**
+  1. Navigate to **Settings → Schedules** (`[data-testid="daily-excel-reports-toggles"]`).
+  2. Assert 3 distinct checkboxes render cleanly on Desktop and Mobile:
+     - `[data-testid="toggle-auto-matrix"]` (`1. Overall RMA Matrix`)
+     - `[data-testid="toggle-auto-summary"]` (`2. Daily RMA Summary`)
+     - `[data-testid="toggle-auto-audit-matrix"]` (`3. 3-Tab Audit Matrix`)
+  3. Uncheck `1. Overall RMA Matrix`, keep `2` & `3` checked, verify badge updates to `2/3 Scheduled`, click **Save Matrix Config**, reload page, and confirm persistence.
+  4. Test dry-run/scheduled API behavior (`respectSchedule=true`) confirming disabled reports return `reason: 'REPORT_AUTO_DISABLED'` while enabled companion reports still execute.
+
+## 9. Separated Health & Logs Panels: Inbound IMAP Excel Sync vs. Outbound 10-Day Follow-Ups
+- **Files Changed:** `src/components/SettingsTab.jsx`, `api/_lib/dailyFollowUpHandler.js`, `api/send-email.js`, `src/services/notificationService.js`
+- **What to Verify with Playwright:**
+  1. Navigate to **Settings → Schedules**.
+  2. Assert **two distinct panels** are visible with clear operational headings and badges:
+     - `[data-testid="reply-sync-diagnostics-panel"]`: **Inbound Edited Excel Reply Sync (IMAP) — Health & Logs** (`INBOUND EXCEL EDITS`) displaying human-readable trigger names (`External Cron`, `Admin Auto-Poll`, `Manual Sync`, `Cron Follow-Up Sweep`).
+     - `[data-testid="followup-scheduler-logs-panel"]`: **Outbound 10-Day Daily Follow-Up & Auto-Dispose — Health & Logs** (`OUTBOUND 10-DAY SLA`) fetching from `GET /api/send-email?action=followup-logs`.
+  3. Click **Refresh Follow-Up Logs** and verify 200 OK response and clean table/mobile card rendering without nested double scrollbars.

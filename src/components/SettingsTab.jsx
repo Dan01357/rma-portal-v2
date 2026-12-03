@@ -138,6 +138,13 @@ export default function SettingsTab({
   const [followUpConfigFeedback, setFollowUpConfigFeedback] = useState(null);
   const [isDirectoryOpen, setIsDirectoryOpen] = useState(false);
 
+  const [followUpLogsState, setFollowUpLogsState] = useState({
+    loading: false,
+    statusSummary: null,
+    logs: [],
+    error: ''
+  });
+
   const [xlsxProtection, setXlsxProtection] = useState(() => notificationService.getXlsxProtectionConfig());
   const [showXlsxPassword, setShowXlsxPassword] = useState(false);
   const [isSavingXlsxProt, setIsSavingXlsxProt] = useState(false);
@@ -307,6 +314,7 @@ export default function SettingsTab({
     };
     window.addEventListener('rma-reply-sync-updated', handleReplySyncUpdated);
     loadReplySyncLogs(true);
+    loadFollowUpLogs(true);
     return () => {
       window.removeEventListener('rma-settings-changed', handleSyncRecipients);
       window.removeEventListener('rma-reply-sync-updated', handleReplySyncUpdated);
@@ -505,6 +513,40 @@ export default function SettingsTab({
       setIsSavingPoKey(false);
       setTimeout(() => setPoKeyFeedback(null), 4000);
     }
+  };
+
+  const formatImapTriggerLabel = (raw) => {
+    const k = String(raw || '').trim().toLowerCase();
+    if (!k) return '—';
+    if (k === 'cron_job_org' || k === 'external_cron') return 'External Cron';
+    if (k === 'admin_auto_poll') return 'Admin Auto-Poll';
+    if (k === 'admin_settings_diagnostic' || k === 'admin_manual_or_poll') return 'Manual Sync';
+    if (k === 'cron_followup_sweep') return 'Cron Follow-Up Sweep';
+    if (k === 'admin_followup') return 'Admin Follow-Up Sync';
+    return raw;
+  };
+
+  const formatFollowUpTriggerLabel = (raw) => {
+    const k = String(raw || '').trim().toLowerCase();
+    if (!k) return '—';
+    if (k === 'cron_auto_sweep') return 'Scheduled Cron';
+    if (k === 'admin_manual_sweep') return 'Admin Manual Sweep';
+    if (k === 'admin_single_rma') return 'Single-RMA Send';
+    return raw;
+  };
+
+  const loadFollowUpLogs = async (showSpinner = true) => {
+    if (showSpinner) {
+      setFollowUpLogsState((prev) => ({ ...prev, loading: true, error: '' }));
+    }
+    const res = await notificationService.getDailyFollowUpLogs();
+    setFollowUpLogsState((prev) => ({
+      ...prev,
+      loading: false,
+      statusSummary: res?.statusSummary || null,
+      logs: Array.isArray(res?.logs) ? res.logs : [],
+      error: res?.success ? '' : (res?.error || 'Unable to load 10-day follow-up scheduler logs.')
+    }));
   };
 
   const loadReplySyncLogs = async (showSpinner = true) => {
@@ -1728,7 +1770,7 @@ export default function SettingsTab({
         <div className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
-              Auto Daily ({formatTime12hFromHhmm(matrixConfig.autoSendTimePht || '13:00')} PHT) &amp; Manual Overall Matrix Settings
+              Auto Daily ({formatTime12hFromHhmm(matrixConfig.autoSendTimePht || '13:00')} PHT) Excel Reports &amp; Manual Matrix Settings
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -1888,28 +1930,115 @@ export default function SettingsTab({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
-              <input
-                type="checkbox"
-                aria-label="Auto Daily Matrix Email Enabled"
-                checked={matrixConfig.autoEnabled !== false}
-                onChange={(e) => setMatrixConfig((p) => ({ ...p, autoEnabled: e.target.checked }))}
-                className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-              />
-              <span>Auto-Email Matrix Daily at Scheduled Time</span>
-            </label>
-            <label className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200">
-              <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-emerald-600" /> Auto-Send Time (Asia/Manila):</span>
-              <input
-                type="time"
-                aria-label="Matrix Auto-Send Time (Asia/Manila HH:mm)"
-                value={matrixConfig.autoSendTimePht || '13:00'}
-                onChange={(e) => setMatrixConfig((p) => ({ ...p, autoSendTimePht: e.target.value || '13:00' }))}
-                className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono font-bold text-xs text-slate-900 dark:text-white"
-              />
-            </label>
-          </div>
+          {(() => {
+            const mOn = matrixConfig.autoMatrixEnabled !== undefined ? Boolean(matrixConfig.autoMatrixEnabled) : matrixConfig.autoEnabled !== false;
+            const sOn = matrixConfig.autoSummaryEnabled !== undefined ? Boolean(matrixConfig.autoSummaryEnabled) : matrixConfig.autoEnabled !== false;
+            const aOn = matrixConfig.autoAuditMatrixEnabled !== undefined ? Boolean(matrixConfig.autoAuditMatrixEnabled) : matrixConfig.autoEnabled !== false;
+            const activeCount = [mOn, sOn, aOn].filter(Boolean).length;
+            const updateReportToggle = (field, checked) => {
+              setMatrixConfig((p) => {
+                const next = {
+                  ...p,
+                  autoMatrixEnabled: p.autoMatrixEnabled !== undefined ? Boolean(p.autoMatrixEnabled) : p.autoEnabled !== false,
+                  autoSummaryEnabled: p.autoSummaryEnabled !== undefined ? Boolean(p.autoSummaryEnabled) : p.autoEnabled !== false,
+                  autoAuditMatrixEnabled: p.autoAuditMatrixEnabled !== undefined ? Boolean(p.autoAuditMatrixEnabled) : p.autoEnabled !== false,
+                  [field]: checked
+                };
+                next.autoEnabled = Boolean(next.autoMatrixEnabled || next.autoSummaryEnabled || next.autoAuditMatrixEnabled);
+                return next;
+              });
+            };
+            return (
+              <div
+                data-testid="daily-excel-reports-toggles"
+                className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                      Auto-Email Daily Excel Workbooks (3 Reports)
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                      activeCount > 0
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                        : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                    }`}>
+                      {activeCount}/3 Scheduled
+                    </span>
+                  </div>
+                  <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                    <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-emerald-600" /> Auto-Send Time (Asia/Manila):</span>
+                    <input
+                      type="time"
+                      aria-label="Matrix Auto-Send Time (Asia/Manila HH:mm)"
+                      value={matrixConfig.autoSendTimePht || '13:00'}
+                      onChange={(e) => setMatrixConfig((p) => ({ ...p, autoSendTimePht: e.target.value || '13:00' }))}
+                      className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono font-bold text-xs text-slate-900 dark:text-white"
+                    />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                  <label className="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700">
+                    <input
+                      type="checkbox"
+                      aria-label="Auto-Email 1: Overall RMA Matrix (RMA-MATRIX)"
+                      data-testid="toggle-auto-matrix"
+                      checked={mOn}
+                      onChange={(e) => updateReportToggle('autoMatrixEnabled', e.target.checked)}
+                      className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-black text-slate-900 dark:text-white leading-tight">
+                        1. Overall RMA Matrix
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                        <code>RMA-MATRIX.xlsx</code> — Cumulative SKU matrix &amp; totals
+                      </div>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700">
+                    <input
+                      type="checkbox"
+                      aria-label="Auto-Email 2: Daily RMA Summary (RMA-SUMMARY)"
+                      data-testid="toggle-auto-summary"
+                      checked={sOn}
+                      onChange={(e) => updateReportToggle('autoSummaryEnabled', e.target.checked)}
+                      className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-black text-slate-900 dark:text-white leading-tight">
+                        2. Daily RMA Summary
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                        <code>RMA-SUMMARY.xlsx</code> — 00:00–23:59 daily snapshot
+                      </div>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700">
+                    <input
+                      type="checkbox"
+                      aria-label="Auto-Email 3: 3-Tab Audit Matrix (RMA-AUDITMATRIX)"
+                      data-testid="toggle-auto-audit-matrix"
+                      checked={aOn}
+                      onChange={(e) => updateReportToggle('autoAuditMatrixEnabled', e.target.checked)}
+                      className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-black text-slate-900 dark:text-white leading-tight">
+                        3. 3-Tab Audit Matrix
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                        <code>RMA-AUDITMATRIX.xlsx</code> — Result (= Self − 2nd Party)
+                      </div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+            );
+          })()}
 
           <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
             <input
@@ -2225,19 +2354,22 @@ export default function SettingsTab({
           </div>
         </div>
 
-        {/* 2-Way Email Reply Sync (IMAP) Health & Persistent Logs */}
+        {/* PANEL 1: Inbound Edited Excel Reply Sync (IMAP) Health & Persistent Logs */}
         <div
           data-testid="reply-sync-diagnostics-panel"
           className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 text-xs"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+              <div className="font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-1.5 flex-wrap">
                 <RefreshCw className={`w-3.5 h-3.5 text-indigo-600 ${replySyncDiagnostics.runningSync ? 'animate-spin' : ''}`} />
-                <span>2-Way Email Reply Sync (IMAP) Health &amp; Logs</span>
+                <span>Inbound Edited Excel Reply Sync (IMAP) — Health &amp; Logs</span>
+                <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300 uppercase">
+                  Incoming .xlsx DB Updates
+                </span>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Monitors automatic background Gmail IMAP syncs, unauthorized sender skips, and TLS/auth failures (failed &amp; unauthorized replies are never burned).
+                Monitors incoming Gmail replies containing edited <code>.xlsx</code> attachments that automatically update RMA database records (unauthorized or failed replies are never burned).
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -2278,7 +2410,7 @@ export default function SettingsTab({
                     : 'Never'}
                 </div>
                 <div className="text-[10px] text-slate-500 mt-0.5 truncate">
-                  Source: {replySyncDiagnostics.statusSummary.lastTriggerSource || '—'}
+                  Source: {formatImapTriggerLabel(replySyncDiagnostics.statusSummary.lastTriggerSource)}
                 </div>
               </div>
               <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
@@ -2362,8 +2494,8 @@ export default function SettingsTab({
                             {formatDateTimeYmdHm(entry.lastSeenAt || entry.timestamp)}
                             {Number(entry.attemptCount) > 1 ? ` (×${entry.attemptCount})` : ''}
                           </td>
-                          <td className="px-2.5 py-1.5 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                            {entry.triggerSource || '—'}
+                          <td className="px-2.5 py-1.5 font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                            {formatImapTriggerLabel(entry.triggerSource)}
                           </td>
                           <td className="px-2.5 py-1.5 whitespace-nowrap">
                             <span className={`px-1.5 py-0.5 rounded font-black text-[10px] uppercase ${
@@ -2399,7 +2531,7 @@ export default function SettingsTab({
                         <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
                           {formatDateTimeYmdHm(entry.lastSeenAt || entry.timestamp)}
                           {Number(entry.attemptCount) > 1 ? ` (×${entry.attemptCount})` : ''}
-                          {entry.triggerSource ? ` • ${entry.triggerSource}` : ''}
+                          {entry.triggerSource ? ` • ${formatImapTriggerLabel(entry.triggerSource)}` : ''}
                         </span>
                         <span className={`px-1.5 py-0.5 rounded font-black text-[9.5px] uppercase ${
                           entry.status === 'error'
@@ -2415,6 +2547,193 @@ export default function SettingsTab({
                       </div>
                       <div className="text-slate-700 dark:text-slate-200 break-words leading-snug">
                         {detailSummary}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              )
+            )}
+          </div>
+        </div>
+
+        {/* PANEL 2: Outbound 10-Day Daily Follow-Up & Auto-Dispose Scheduler Health & Logs */}
+        <div
+          data-testid="followup-scheduler-logs-panel"
+          className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/70 shadow-sm space-y-3 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="font-black uppercase tracking-wider text-amber-950 dark:text-amber-100 flex items-center gap-1.5 flex-wrap">
+                <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <span>Outbound 10-Day Daily Follow-Up &amp; Auto-Dispose — Health &amp; Logs</span>
+                <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300 uppercase">
+                  Outgoing SLA Reminders
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Monitors scheduled and manual outbound Day 1–Day 10 pickup follow-up emails and &gt;10-day Auto-Dispose closures (completely separate from incoming IMAP Excel reply updates above).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => loadFollowUpLogs(true)}
+              disabled={followUpLogsState.loading}
+              className="px-2.5 py-1 rounded-xl bg-white hover:bg-amber-50 dark:bg-slate-900 dark:hover:bg-slate-800 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3 h-3 ${followUpLogsState.loading ? 'animate-spin' : ''}`} />
+              <span>Refresh Follow-Up Logs</span>
+            </button>
+          </div>
+
+          {followUpLogsState.error && (
+            <div className="p-2.5 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200 text-[11px] font-semibold">
+              {followUpLogsState.error}
+            </div>
+          )}
+
+          {followUpLogsState.statusSummary && (
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-amber-50/40 dark:bg-slate-950/50 border border-amber-200/70 dark:border-slate-800">
+                <div className="text-[10px] font-bold uppercase text-slate-400">Last Sweep Run</div>
+                <div className="font-mono font-bold text-slate-800 dark:text-slate-100 mt-0.5">
+                  {followUpLogsState.statusSummary.lastRunAt
+                    ? formatDateTimeYmdHm(followUpLogsState.statusSummary.lastRunAt)
+                    : 'Never'}
+                </div>
+                <div className="text-[10px] text-slate-500 mt-0.5 truncate">
+                  Trigger: {formatFollowUpTriggerLabel(followUpLogsState.statusSummary.lastTriggerSource)}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-amber-50/40 dark:bg-slate-950/50 border border-amber-200/70 dark:border-slate-800">
+                <div className="text-[10px] font-bold uppercase text-slate-400">Latest Status</div>
+                <div className="mt-0.5">
+                  <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                    followUpLogsState.statusSummary.lastStatus === 'error'
+                      ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                      : followUpLogsState.statusSummary.lastStatus === 'auto_disposed' || followUpLogsState.statusSummary.lastStatus === 'partial'
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                        : followUpLogsState.statusSummary.lastStatus === 'dispatched'
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                          : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  }`}>
+                    {followUpLogsState.statusSummary.lastStatus || 'idle'}
+                  </span>
+                </div>
+                <div className="text-[10px] text-slate-500 mt-0.5 truncate">
+                  Mode: {followUpLogsState.statusSummary.lastMode || '—'}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-amber-50/40 dark:bg-slate-950/50 border border-amber-200/70 dark:border-slate-800">
+                <div className="text-[10px] font-bold uppercase text-slate-400">Last Email Sent</div>
+                <div className="font-mono font-bold text-slate-800 dark:text-slate-100 mt-0.5">
+                  {followUpLogsState.statusSummary.lastDispatchAt
+                    ? formatDateTimeYmdHm(followUpLogsState.statusSummary.lastDispatchAt)
+                    : 'None yet'}
+                </div>
+                <div className="text-[10px] text-slate-500 mt-0.5">
+                  Duration: {followUpLogsState.statusSummary.durationMs || 0} ms
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-amber-50/40 dark:bg-slate-950/50 border border-amber-200/70 dark:border-slate-800">
+                <div className="text-[10px] font-bold uppercase text-slate-400">Last Run Counts</div>
+                <div className="font-mono font-bold text-slate-800 dark:text-slate-100 mt-0.5">
+                  {followUpLogsState.statusSummary.lastStats?.followUpsSent ?? 0} sent / {followUpLogsState.statusSummary.lastStats?.autoDisposed ?? 0} disposed
+                </div>
+                <div className="text-[10px] text-slate-500 mt-0.5">
+                  Scanned: {followUpLogsState.statusSummary.lastStats?.scanned ?? 0} • Err: {followUpLogsState.statusSummary.lastStats?.errorCount ?? 0}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            {followUpLogsState.logs.length === 0 ? (
+              <div className="p-3 text-[11px] text-slate-500 italic text-center">
+                No outbound 10-day follow-up sweeps recorded yet (sent reminders, auto-disposals, and errors will appear here automatically).
+              </div>
+            ) : (
+              isDesktopMd ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-[11px]">
+                  <thead>
+                    <tr className="bg-amber-50/80 dark:bg-slate-800/70 text-[10px] font-black uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                      <th className="px-2.5 py-1.5">Time (PHT)</th>
+                      <th className="px-2.5 py-1.5">Trigger / Mode</th>
+                      <th className="px-2.5 py-1.5">Status</th>
+                      <th className="px-2.5 py-1.5">Dispatched RMAs / Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {followUpLogsState.logs.slice(0, 25).map((entry) => {
+                      const summaryText = Array.isArray(entry.details) && entry.details.length > 0
+                        ? entry.details.map((d) => {
+                            if (d.type === 'auto_dispose') return `${d.rmaNumber} (Auto-Disposed >10 Days → ${d.to || 'Internal'})`;
+                            if (d.type === 'error') return `${d.rmaNumber || 'RMA'} (Error: ${d.error || 'Failed'})`;
+                            return `${d.rmaNumber} (Day ${d.calendarDay} → ${d.to || 'Internal'})`;
+                          }).join('; ')
+                        : (entry.error || (entry.skipReason ? `Skipped: ${entry.skipReason}` : `${entry.scanned || 0} RMAs scanned — 0 due`));
+                      return (
+                        <tr key={entry.id || entry.timestamp} className="align-top">
+                          <td className="px-2.5 py-1.5 font-mono whitespace-nowrap text-slate-700 dark:text-slate-300">
+                            {formatDateTimeYmdHm(entry.timestamp)}
+                          </td>
+                          <td className="px-2.5 py-1.5 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                            <span className="font-semibold">{formatFollowUpTriggerLabel(entry.triggerSource)}</span>
+                            {entry.mode ? <span className="text-[10px] text-slate-400 block">{entry.mode}</span> : null}
+                          </td>
+                          <td className="px-2.5 py-1.5 whitespace-nowrap">
+                            <span className={`px-1.5 py-0.5 rounded font-black text-[10px] uppercase ${
+                              entry.status === 'error'
+                                ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                                : entry.status === 'auto_disposed' || entry.status === 'partial'
+                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                                  : entry.status === 'dispatched'
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                    : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                            }`}>
+                              {entry.status}
+                            </span>
+                          </td>
+                          <td className="px-2.5 py-1.5 text-slate-700 dark:text-slate-200 break-words">
+                            {summaryText}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {followUpLogsState.logs.slice(0, 25).map((entry) => {
+                  const summaryText = Array.isArray(entry.details) && entry.details.length > 0
+                    ? entry.details.map((d) => {
+                        if (d.type === 'auto_dispose') return `${d.rmaNumber} (Auto-Disposed >10 Days → ${d.to || 'Internal'})`;
+                        if (d.type === 'error') return `${d.rmaNumber || 'RMA'} (Error: ${d.error || 'Failed'})`;
+                        return `${d.rmaNumber} (Day ${d.calendarDay} → ${d.to || 'Internal'})`;
+                      }).join('; ')
+                    : (entry.error || (entry.skipReason ? `Skipped: ${entry.skipReason}` : `${entry.scanned || 0} RMAs scanned — 0 due`));
+                  return (
+                    <div key={`fu-mob-${entry.id || entry.timestamp}`} className="p-2.5 space-y-1 text-[11px]">
+                      <div className="flex items-center justify-between flex-wrap gap-1.5">
+                        <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                          {formatDateTimeYmdHm(entry.timestamp)} • {formatFollowUpTriggerLabel(entry.triggerSource)}{entry.mode ? ` (${entry.mode})` : ''}
+                        </span>
+                        <span className={`px-1.5 py-0.5 rounded font-black text-[9.5px] uppercase ${
+                          entry.status === 'error'
+                            ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                            : entry.status === 'auto_disposed' || entry.status === 'partial'
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                              : entry.status === 'dispatched'
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                        }`}>
+                          {entry.status}
+                        </span>
+                      </div>
+                      <div className="text-slate-700 dark:text-slate-200 break-words leading-snug">
+                        {summaryText}
                       </div>
                     </div>
                   );

@@ -4,7 +4,7 @@ import {
   handleDailyAuditMatrixEmail,
   handleSecondPartyCounts
 } from './_lib/dailyMatrixEmailHandler.js';
-import { handleDailyFollowUp } from './_lib/dailyFollowUpHandler.js';
+import { handleDailyFollowUp, handleGetDailyFollowUpLogs } from './_lib/dailyFollowUpHandler.js';
 import {
   handleSyncEmailReplies,
   handleIngestXlsxReply,
@@ -70,6 +70,9 @@ export default async function handler(req, res) {
     }
     if (requestedAction === 'daily-followup') {
       return await handleDailyFollowUp(req, res, payload);
+    }
+    if (requestedAction === 'followup-logs') {
+      return await handleGetDailyFollowUpLogs(req, res);
     }
     if (requestedAction === 'sync-email-replies') {
       return await handleSyncEmailReplies(req, res, payload);
@@ -174,30 +177,37 @@ export default async function handler(req, res) {
     //   3. Saved global Test Mode recipients (test_email_recipients)
     //   4. Sandbox fallback (test_sandbox_email -> DEFAULT_SANDBOX_EMAIL)
     if (isTestMode) {
-      const originalTo = isTestModeExplicitRecipients ? 'Bypassed (Using Test Mode Profile)' : normalizedTo;
-      const originalCc = isTestModeExplicitRecipients ? 'Bypassed (Using Test Mode Profile)' : validCc.join(', ');
       let resolvedSandboxEmail = payload?.sandboxEmail
         ? normalizeSandboxEmail(payload.sandboxEmail)
         : DEFAULT_SANDBOX_EMAIL;
       let savedTestGlobal = null;
       let savedTestByType = null;
+      let savedLiveGlobal = null;
+      let savedLiveByType = null;
 
       try {
         const { data: testSettingRows } = await supabase
           .from('rma_settings')
           .select('key, value')
-          .in('key', ['test_sandbox_email', 'test_email_recipients', 'test_email_recipients_by_type']);
+          .in('key', [
+            'test_sandbox_email',
+            'test_email_recipients',
+            'test_email_recipients_by_type',
+            'email_recipients',
+            'email_recipients_by_type'
+          ]);
+        const parseMaybeJson = (v) => (typeof v === 'string' ? (() => { try { return JSON.parse(v); } catch { return null; } })() : v);
         for (const row of testSettingRows || []) {
           if (row.key === 'test_sandbox_email' && row.value && !payload?.sandboxEmail) {
             resolvedSandboxEmail = normalizeSandboxEmail(row.value);
           } else if (row.key === 'test_email_recipients') {
-            savedTestGlobal = typeof row.value === 'string'
-              ? (() => { try { return JSON.parse(row.value); } catch { return null; } })()
-              : row.value;
+            savedTestGlobal = parseMaybeJson(row.value);
           } else if (row.key === 'test_email_recipients_by_type') {
-            savedTestByType = typeof row.value === 'string'
-              ? (() => { try { return JSON.parse(row.value); } catch { return null; } })()
-              : row.value;
+            savedTestByType = parseMaybeJson(row.value);
+          } else if (row.key === 'email_recipients') {
+            savedLiveGlobal = parseMaybeJson(row.value);
+          } else if (row.key === 'email_recipients_by_type') {
+            savedLiveByType = parseMaybeJson(row.value);
           }
         }
       } catch {}
@@ -233,25 +243,64 @@ export default async function handler(req, res) {
         testCcList = [];
       }
 
+      // Resolve exact Live Production TO / CC / Supplier emails for read-only audit display (NEVER emailed in Test Mode)
+      const previewInput = (payload?.liveRecipientsPreview && typeof payload.liveRecipientsPreview === 'object')
+        ? payload.liveRecipientsPreview
+        : null;
+      const liveTypeProf = cleanTypeKey && savedLiveByType && typeof savedLiveByType === 'object'
+        ? savedLiveByType[cleanTypeKey]
+        : null;
+      const liveTypeTo = normalizeEmailArray(liveTypeProf?.toList ?? liveTypeProf?.toEmail ?? liveTypeProf?.to);
+      const liveTypeCc = normalizeEmailArray(liveTypeProf?.ccList ?? liveTypeProf?.cc);
+      const liveGlobalTo = normalizeEmailArray(savedLiveGlobal?.toList ?? savedLiveGlobal?.toEmail);
+      const liveGlobalCc = normalizeEmailArray(savedLiveGlobal?.baseCcList ?? savedLiveGlobal?.ccList);
+      const defaultLiveTo = normalizeEmailArray(DEFAULT_EMAIL_RECIPIENTS?.toList ?? DEFAULT_EMAIL_RECIPIENTS?.toEmail ?? DEFAULT_EMAIL_RECIPIENTS?.to);
+      const defaultLiveCc = normalizeEmailArray(DEFAULT_EMAIL_RECIPIENTS?.baseCcList ?? DEFAULT_EMAIL_RECIPIENTS?.cc);
+
+      const fallbackLiveTo = liveTypeTo.length > 0
+        ? liveTypeTo
+        : (liveGlobalTo.length > 0 ? liveGlobalTo : (defaultLiveTo.length > 0 ? defaultLiveTo : ['azgodev@gmail.com']));
+      const fallbackLiveCc = (liveTypeTo.length > 0 ? liveTypeCc : (liveGlobalTo.length > 0 ? liveGlobalCc : defaultLiveCc))
+        .filter((e) => !fallbackLiveTo.includes(e));
+
+      const previewLiveTo = previewInput && normalizeEmailArray(previewInput.toList).length > 0
+        ? normalizeEmailArray(previewInput.toList)
+        : (!isTestModeExplicitRecipients && validToList.length > 0 ? validToList : fallbackLiveTo);
+      const previewLiveCc = previewInput
+        ? normalizeEmailArray(previewInput.ccList).filter((e) => !previewLiveTo.includes(e))
+        : (!isTestModeExplicitRecipients && validCc.length > 0 ? validCc : fallbackLiveCc).filter((e) => !previewLiveTo.includes(e));
+      const previewLiveSupTo = previewInput ? normalizeEmailArray(previewInput.supplierToList) : [];
+      const previewLiveSupCc = previewInput ? normalizeEmailArray(previewInput.supplierCcList) : [];
+      const isScrapTypePreview =
+        cleanTypeKey.toLowerCase() === 'rma_scrapped' ||
+        /\[(?:rma scrapped|auto-disposed)\b/i.test(String(finalSubject || ''));
+
       finalTo = testToList.join(', ');
       finalCc = testCcList;
       finalSubject = formatTestEmailSubject(finalSubject, true);
 
+      const escBanner = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const testBanner = `
         <div style="background-color: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 14px 18px; border-radius: 12px; margin-bottom: 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px;">
           <div style="font-weight: 800; font-size: 14px; margin-bottom: 6px;">🧪 TEST MODE ACTIVE (Safe Sandbox Delivery)</div>
-          <div>This test email was safely routed exclusively to Test Mode recipient(s) <strong>${finalTo}</strong>${finalCc.length ? ` (CC: <strong>${finalCc.join(', ')}</strong>)` : ''} — Live production stakeholders remain completely isolated.</div>
-          <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #fde68a; font-size: 11px; color: #78350f;">
-            <strong>Test Isolation Audit (Sandbox Fallback: ${resolvedSandboxEmail}):</strong><br/>
-            • <strong>Test Mode TO:</strong> ${finalTo}<br/>
-            • <strong>Test Mode CC:</strong> ${finalCc.length ? finalCc.join(', ') : 'None'}<br/>
-            • <strong>Bypassed / Suppressed Live Target:</strong> ${originalTo}${originalCc && originalCc !== 'Bypassed (Using Test Mode Profile)' ? ` (CC: ${originalCc})` : ''}
+          <div>This test email was safely routed exclusively to Test Mode recipient(s) <strong>${escBanner(finalTo)}</strong>${finalCc.length ? ` (CC: <strong>${escBanner(finalCc.join(', '))}</strong>)` : ''} — Live production stakeholders remain completely isolated and were NOT emailed.</div>
+          <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #fde68a; font-size: 11px; color: #78350f; line-height: 1.55;">
+            <strong>Test Isolation Audit (Sandbox Fallback: ${escBanner(resolvedSandboxEmail)}):</strong><br/>
+            • <strong>Actual Test Mode TO:</strong> <span style="font-family: monospace;">${escBanner(finalTo)}</span><br/>
+            • <strong>Actual Test Mode CC:</strong> <span style="font-family: monospace;">${finalCc.length ? escBanner(finalCc.join(', ')) : 'None'}</span><br/>
+            • <strong>Would Send in LIVE Production — TO:</strong> <span style="font-family: monospace;">${escBanner(previewLiveTo.join(', ') || 'None configured')}</span><br/>
+            • <strong>Would Send in LIVE Production — CC:</strong> <span style="font-family: monospace;">${previewLiveCc.length ? escBanner(previewLiveCc.join(', ')) : 'None'}</span>
+            ${isScrapTypePreview
+              ? '<br/>• <strong>External Suppliers (Live):</strong> Excluded (Strictly Internal Only)'
+              : (previewLiveSupTo.length > 0 || previewLiveSupCc.length > 0
+                  ? `<br/>• <strong>Additional / Supplier Email(s) (Live):</strong> <span style="font-family: monospace;">${escBanner(previewLiveSupTo.join(', ') || 'Pending Assignment')}</span>${previewLiveSupCc.length ? ` (CC: <span style="font-family: monospace;">${escBanner(previewLiveSupCc.join(', '))}</span>)` : ''}`
+                  : '')}
           </div>
         </div>
       `;
 
       finalHtml = testBanner + finalHtml;
-      finalText = `[TEST MODE ACTIVE - Safe Sandbox Delivery -> TO: ${finalTo}${finalCc.length ? ` | CC: ${finalCc.join(', ')}` : ''} | Sandbox: ${resolvedSandboxEmail}]\n\n${finalText}`;
+      finalText = `[TEST MODE ACTIVE - Safe Sandbox Delivery -> TO: ${finalTo}${finalCc.length ? ` | CC: ${finalCc.join(', ')}` : ''} | Sandbox: ${resolvedSandboxEmail}]\n[IF LIVE PRODUCTION (Not emailed) -> TO: ${previewLiveTo.join(', ') || 'None'}${previewLiveCc.length ? ` | CC: ${previewLiveCc.join(', ')}` : ''}]\n\n${finalText}`;
       console.log(`🧪 [TEST MODE] Dispatched safely via SMTP to ${finalTo} (CC: ${finalCc.join(', ') || 'none'})`);
     }
 

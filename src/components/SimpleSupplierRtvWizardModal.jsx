@@ -31,6 +31,10 @@ import {
   isRealSupplierName
 } from '../utils/rmaHelpers';
 import { stampWatermarkOnFiles } from '../utils/cameraWatermark';
+import {
+  groupReportItemsBySupplierForFollowUp,
+  resolveReportPartyAndEmails
+} from '../utils/followUpWorkflow';
 import SupplierPickupFormModal from './SupplierPickupFormModal';
 import CameraCaptureModal from './CameraCaptureModal';
 import EmailRecipientsEditor from './EmailRecipientsEditor';
@@ -419,13 +423,49 @@ export default function SimpleSupplierRtvWizardModal({
     const initialSupplier = partyCandidates.find((s) => !isPendingSupplierName(s)) || '';
     const cleanInitSupplier = String(initialSupplier).trim();
     const modalIsTest = activeBatchSnapshot.some((r) => isTestRecord(r));
+    const cachedDirList = supplierDirectoryService.getCachedDirectory({ isTestMode: modalIsTest });
     const dirInitial = (reportIsSupplier && cleanInitSupplier)
       ? supplierDirectoryService.findBySupplierName(cleanInitSupplier, { isTestMode: modalIsTest })
       : null;
-    setDirectoryContacts(supplierDirectoryService.getCachedDirectory({ isTestMode: modalIsTest }));
+    const followUpGroups = groupReportItemsBySupplierForFollowUp(targetReport, allReports, catalogProducts, {
+      directory: cachedDirList
+    });
+    const followUpParty = resolveReportPartyAndEmails(targetReport, catalogProducts, {
+      directory: cachedDirList
+    });
+    const initFollowUpToSet = new Set();
+    const initFollowUpCcSet = new Set();
+    const pushRawEmails = (set, raw) => {
+      String(raw || '')
+        .split(/[,;\s]+/)
+        .map((s) => s.trim().toLowerCase())
+        .filter((s) => s && s.includes('@'))
+        .forEach((s) => set.add(s));
+    };
+    pushRawEmails(initFollowUpToSet, pickup.supplier_email_to);
+    pushRawEmails(initFollowUpCcSet, pickup.supplier_email_cc);
+    if (followUpGroups.length > 0) {
+      followUpGroups.forEach((g) => {
+        (g.toEmails || []).forEach((e) => initFollowUpToSet.add(e));
+        (g.ccEmails || []).forEach((e) => initFollowUpCcSet.add(e));
+      });
+    } else {
+      (followUpParty.toEmails || []).forEach((e) => initFollowUpToSet.add(e));
+      (followUpParty.ccEmails || []).forEach((e) => initFollowUpCcSet.add(e));
+    }
+    if (initFollowUpToSet.size === 0 && dirInitial?.email_to) {
+      pushRawEmails(initFollowUpToSet, dirInitial.email_to);
+    }
+    if (initFollowUpCcSet.size === 0 && dirInitial?.email_cc) {
+      pushRawEmails(initFollowUpCcSet, dirInitial.email_cc);
+    }
+    const initToArr = Array.from(initFollowUpToSet);
+    const initCcArr = Array.from(initFollowUpCcSet).filter((e) => !initFollowUpToSet.has(e));
+
+    setDirectoryContacts(cachedDirList);
     setSupplierName(cleanInitSupplier);
-    setSupplierEmailTo(pickup.supplier_email_to || dirInitial?.email_to || '');
-    setSupplierEmailCc(pickup.supplier_email_cc || dirInitial?.email_cc || '');
+    setSupplierEmailTo(initToArr.join(', '));
+    setSupplierEmailCc(initCcArr.join(', '));
     setConfirmUnifySupplier(false);
 
     supplierDirectoryService.loadDirectory({ isTestMode: modalIsTest }).then((dirList) => {

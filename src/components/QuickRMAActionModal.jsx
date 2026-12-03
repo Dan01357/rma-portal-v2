@@ -69,7 +69,8 @@ import {
   isRealSupplierName,
   computeItemPiecesAndValue,
   formatManifestBreakdown,
-  formatPeso
+  formatPeso,
+  resolveStrictDrNumber
 } from '../utils/rmaHelpers';
 import { copyTextSafe } from '../utils/clipboard';
 import RMATimelineAudit from './RMATimelineAudit';
@@ -861,7 +862,7 @@ export default function QuickRMAActionModal({
       ].find((cand) => !isPlaceholderSup(cand)) || '';
 
       setAdminSiNumber(report.si_number || meta.si_number || '');
-      setAdminDrNumber(report.dr_number || report.invoice_dr_number || meta.dr_number || meta.invoice_dr_number || '');
+      setAdminDrNumber(resolveStrictDrNumber(report, meta));
       setAdminPoNumber(report.po_number || meta.po_number || '');
       setAdminStoreBranch(report.store_branch || '');
       setAdminSupplierName(resolvedInitSupplier);
@@ -932,9 +933,10 @@ export default function QuickRMAActionModal({
         const parentSiFallback = baseManifestList.length === 1
           ? String(report.si_number || meta.si_number || '').trim()
           : (!String(report.si_number || '').includes(',') ? String(report.si_number || '').trim() : '');
+        const strictParentDr = resolveStrictDrNumber(report, meta);
         const parentDrFallback = baseManifestList.length === 1
-          ? String(report.dr_number || report.invoice_dr_number || meta.dr_number || meta.invoice_dr_number || '').trim()
-          : (!String(report.dr_number || '').includes(',') ? String(report.dr_number || '').trim() : '');
+          ? strictParentDr
+          : (!strictParentDr.includes(',') ? strictParentDr : '');
         const parentPoFallback = baseManifestList.length === 1
           ? String(report.po_number || meta.po_number || '').trim()
           : (!String(report.po_number || '').includes(',') ? String(report.po_number || '').trim() : '');
@@ -1142,7 +1144,7 @@ export default function QuickRMAActionModal({
       const cleanSi = adminSiNumber.trim();
       const cleanDr = adminDrNumber.trim();
       const cleanPo = adminPoNumber.trim();
-      const primaryDoc = cleanDr || cleanSi || cleanPo || null;
+      const primaryDoc = cleanDr || null;
       const cleanStoreBranch = isSupplierEditStream ? null : (adminStoreBranch.trim() || null);
       const cleanSupplier = adminSupplierName.trim();
       const cleanSupplierEmailTo = adminSupplierEmailTo.trim();
@@ -1188,6 +1190,10 @@ export default function QuickRMAActionModal({
       const baseMeta = (report.ai_document_metadata && typeof report.ai_document_metadata === 'object')
         ? { ...report.ai_document_metadata }
         : {};
+      baseMeta.dr_number = cleanDr || null;
+      baseMeta.invoice_dr_number = cleanDr || null;
+      baseMeta.dr_cleared = !cleanDr;
+      updates.ai_document_metadata = baseMeta;
       const prevFu = (baseMeta.follow_up && typeof baseMeta.follow_up === 'object') ? baseMeta.follow_up : {};
       const prevPu = (baseMeta.supplier_pickup && typeof baseMeta.supplier_pickup === 'object') ? baseMeta.supplier_pickup : {};
 
@@ -1381,7 +1387,11 @@ export default function QuickRMAActionModal({
           updates.si_number = batchSiSummary;
           updates.dr_number = batchDrSummary;
           updates.po_number = batchPoSummary;
-          updates.invoice_dr_number = batchDrSummary || batchSiSummary || batchPoSummary || null;
+          updates.invoice_dr_number = batchDrSummary || null;
+          baseMeta.dr_number = batchDrSummary || null;
+          baseMeta.invoice_dr_number = batchDrSummary || null;
+          baseMeta.dr_cleared = !batchDrSummary;
+          updates.ai_document_metadata = baseMeta;
           updates.name = formatManifestBreakdown(updatedItems, true) || `${updatedItems.length} Batch Items`;
           updates.code = null;
           updates.unit_name = updatedItems.every((i) => i.unit_name === updatedItems[0].unit_name)
@@ -1511,7 +1521,7 @@ export default function QuickRMAActionModal({
                 childPatch.si_number = chSi;
                 childPatch.dr_number = chDr;
                 childPatch.po_number = chPo;
-                childPatch.invoice_dr_number = chDr || chSi || chPo || null;
+                childPatch.invoice_dr_number = chDr || null;
               }
               if (updates.store_branch !== undefined) {
                 childPatch.store_branch = updates.store_branch;

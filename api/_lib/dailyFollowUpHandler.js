@@ -53,8 +53,165 @@ const EMAIL_RECIPIENTS_BY_TYPE_KEY = 'email_recipients_by_type';
 const TEST_EMAIL_RECIPIENTS_KEY = 'test_email_recipients';
 const TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY = 'test_email_recipients_by_type';
 const DAILY_FOLLOWUP_CONFIG_KEY = 'daily_followup_config';
+const DAILY_FOLLOWUP_STATUS_KEY = 'daily_followup_run_status';
+const DAILY_FOLLOWUP_LOGS_KEY = 'daily_followup_run_logs';
+const MAX_FOLLOWUP_LOG_ENTRIES = 40;
 const TEST_SANDBOX_EMAIL_KEY = 'test_sandbox_email';
 const SUPPLIER_DIRECTORY_KEY = SUPPLIER_DIRECTORY_SETTINGS_KEY;
+
+function parseSettingJson(raw, fallback) {
+  if (raw === null || raw === undefined) return fallback;
+  if (typeof raw === 'string') {
+    try { return JSON.parse(raw); } catch { return fallback; }
+  }
+  return raw;
+}
+
+async function persistFollowUpRunOutcome({
+  db,
+  nowIso,
+  durationMs,
+  triggerSource,
+  caller,
+  modeLabel,
+  runStatus,
+  scannedCount = 0,
+  followUpsSent = [],
+  autoDisposed = [],
+  skippedItems = [],
+  errors = [],
+  skipReason = null
+}) {
+  try {
+    const { data: rows } = await db
+      .from('rma_settings')
+      .select('key, value')
+      .in('key', [DAILY_FOLLOWUP_STATUS_KEY, DAILY_FOLLOWUP_LOGS_KEY]);
+    const map = new Map((rows || []).map((r) => [r.key, r.value]));
+    const prevStatus = parseSettingJson(map.get(DAILY_FOLLOWUP_STATUS_KEY), {});
+    const prevLogs = parseSettingJson(map.get(DAILY_FOLLOWUP_LOGS_KEY), []);
+    const logs = Array.isArray(prevLogs) ? [...prevLogs] : [];
+
+    const sentCount = followUpsSent.length;
+    const disposedCount = autoDisposed.length;
+    const errCount = errors.length;
+    const firstErr = errCount > 0
+      ? `${errors[0]?.rmaNumber ? `${errors[0].rmaNumber}: ` : ''}${errors[0]?.message || 'Follow-up dispatch failed'}`
+      : null;
+
+    const nextStatus = {
+      lastRunAt: nowIso,
+      lastStatus: runStatus,
+      lastTriggerSource: triggerSource,
+      lastCaller: caller,
+      lastMode: modeLabel,
+      durationMs,
+      lastDispatchAt: (sentCount > 0 || disposedCount > 0) ? nowIso : (prevStatus?.lastDispatchAt || null),
+      lastErrorAt: errCount > 0 ? nowIso : (prevStatus?.lastErrorAt || null),
+      lastErrorMessage: firstErr,
+      lastStats: {
+        scanned: scannedCount,
+        followUpsSent: sentCount,
+        autoDisposed: disposedCount,
+        skippedCount: skippedItems.length,
+        errorCount: errCount
+      }
+    };
+
+    await db
+      .from('rma_settings')
+      .upsert({ key: DAILY_FOLLOWUP_STATUS_KEY, value: nextStatus, updated_at: nowIso }, { onConflict: 'key' });
+
+    const shouldRecordLog = sentCount > 0 || disposedCount > 0 || errCount > 0 || triggerSource !== 'cron_auto_sweep';
+    if (!shouldRecordLog) return;
+
+    const compactDetails = [
+      ...followUpsSent.slice(0, 12).map((s) => ({
+        type: 'followup',
+        rmaNumber: s.rmaNumber,
+        supplierName: s.supplierName,
+        calendarDay: s.calendarDay,
+        to: Array.isArray(s.to) ? s.to.join(', ') : '',
+        status: 'sent'
+      })),
+      ...autoDisposed.slice(0, 12).map((d) => ({
+        type: 'auto_dispose',
+        rmaNumber: d.rmaNumber,
+        supplierName: d.supplierName,
+        calendarDay: d.calendarDay,
+        to: Array.isArray(d.to) ? d.to.join(', ') : '',
+        status: 'auto_disposed'
+      })),
+      ...errors.slice(0, 8).map((e) => ({
+        type: 'error',
+        rmaNumber: e.rmaNumber || null,
+        supplierName: e.supplierName || null,
+        status: 'error',
+        error: e.message || 'Dispatch failed'
+      }))
+    ];
+
+    logs.unshift({
+      id: `fu_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      timestamp: nowIso,
+      triggerSource,
+      caller,
+      mode: modeLabel,
+      status: runStatus,
+      durationMs,
+      scanned: scannedCount,
+      followUpsSent: sentCount,
+      autoDisposed: disposedCount,
+      skippedCount: skippedItems.length,
+      errorCount: errCount,
+      skipReason: skipReason || null,
+      error: firstErr,
+      details: compactDetails
+    });
+
+    await db
+      .from('rma_settings')
+      .upsert({ key: DAILY_FOLLOWUP_LOGS_KEY, value: logs.slice(0, MAX_FOLLOWUP_LOG_ENTRIES), updated_at: nowIso }, { onConflict: 'key' });
+  } catch (err) {
+    console.warn('[dailyFollowUpHandler] Non-blocking telemetry log error:', err?.message || err);
+  }
+}
+
+export async function handleGetDailyFollowUpLogs(req, res, deps = {}) {
+  const db = deps.supabaseClient || supabase;
+  const authorize = deps.authorizeCronOrAdmin || authorizeCronOrAdmin;
+  const auth = await authorize(req);
+  if (!auth?.authorized) {
+    return res.status(401).json({
+      success: false,
+      error: 'UNAUTHORIZED',
+      message: 'Unauthorized caller. Provide CRON_SECRET or Admin Bearer JWT.'
+    });
+  }
+
+  try {
+    const { data: rows } = await db
+      .from('rma_settings')
+      .select('key, value')
+      .in('key', [DAILY_FOLLOWUP_STATUS_KEY, DAILY_FOLLOWUP_LOGS_KEY]);
+    const map = new Map((rows || []).map((r) => [r.key, r.value]));
+    const statusSummary = parseSettingJson(map.get(DAILY_FOLLOWUP_STATUS_KEY), null);
+    const rawLogs = parseSettingJson(map.get(DAILY_FOLLOWUP_LOGS_KEY), []);
+    const logs = Array.isArray(rawLogs) ? rawLogs : [];
+    return res.status(200).json({
+      success: true,
+      statusSummary,
+      logs
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      error: err?.message || 'Failed loading daily follow-up logs.',
+      statusSummary: null,
+      logs: []
+    });
+  }
+}
 
 function normalizeDirKey(name) {
   return normalizeSupplierDirectoryKey(name);
@@ -176,10 +333,14 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     req.query?.respectSchedule === '1'
   );
 
+  const startedWallMs = Date.now();
   const nowDate = deps.now instanceof Date ? deps.now : new Date();
   const nowIso = nowDate.toISOString();
   const todayManila = getManilaDateYmd(nowDate);
   const currentHhmm = getManilaTimeHhmm(nowDate);
+  const triggerSourceLabel = auth.callerType === 'cron'
+    ? 'cron_auto_sweep'
+    : (targetRmaNumber ? 'admin_single_rma' : 'admin_manual_sweep');
 
   // 1. Load configuration from rma_settings
   const settingsMap = new Map();
@@ -258,6 +419,18 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     : isTestMode && !liveSkipReason;
 
   if (!runLiveLane && !runTestLane && liveSkipReason) {
+    if (!dryRun) {
+      await persistFollowUpRunOutcome({
+        db,
+        nowIso,
+        durationMs: Math.max(0, Date.now() - startedWallMs),
+        triggerSource: triggerSourceLabel,
+        caller: auth.actor || auth.callerType || 'system',
+        modeLabel: isTestMode ? 'Test Sandbox' : 'Live Production',
+        runStatus: 'skipped',
+        skipReason: liveSkipReason
+      });
+    }
     return res.status(200).json({
       success: true,
       skipped: true,
@@ -573,12 +746,34 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
                   : splitEmailStringOrList(defaultTo).filter((e) => !blockedSupplierEmails.has(e))));
         const finalCc = rawDisposeCc.filter((e) => !blockedSupplierEmails.has(e) && !finalTo.includes(e));
 
+        const liveDisposeToRaw = rmaScrappedTo.length > 0 ? rmaScrappedTo : newRmaToList;
+        const liveDisposeTo = liveDisposeToRaw.filter((e) => !blockedSupplierEmails.has(e));
+        const liveDisposeToFinal = liveDisposeTo.length > 0
+          ? liveDisposeTo
+          : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
+              ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
+              : splitEmailStringOrList(defaultTo).filter((e) => !blockedSupplierEmails.has(e)));
+        const liveDisposeCcFinal = Array.from(new Set([
+          ...(rmaScrappedCc.length > 0 || rmaScrappedTo.length > 0 ? rmaScrappedCc : newRmaCcList),
+          ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
+        ])).filter((e) => !blockedSupplierEmails.has(e) && !liveDisposeToFinal.includes(e));
+
+        const disposedWf = computeFourStepWorkflow(updatedReportPreview, catalogProducts, {
+          now: nowDate,
+          customerFollowUpDefaultEnabled,
+          testStepIntervalSeconds: effectiveTestRecord ? laneStepSeconds : 0,
+          directory: activeDirRaw
+        });
+
         const emailPayload = buildAutoDisposedEmailContent({
           report: updatedReportPreview,
           allReports: activeRows,
           catalogProducts,
-          workflow: wf,
+          workflow: disposedWf,
           actualRecipients: { toList: finalTo, ccList: finalCc },
+          liveRecipientsPreview: effectiveTestRecord
+            ? { toList: liveDisposeToFinal, ccList: liveDisposeCcFinal }
+            : null,
           isTestMode: effectiveTestRecord,
           sandboxEmail,
           now: nowDate
@@ -796,6 +991,25 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           scopedXlsxAttachment = await protectXlsxAttachment(scopedXlsxAttachment, xlsxProtCfg);
         }
 
+        let liveFollowUpPreview = null;
+        if (effectiveTestRecord) {
+          const liveDirHit = (!group.isUnassignedBucket && liveDirectoryMap.get(normalizeDirKey(group.supplierName))) || null;
+          const liveSupTo = Array.from(new Set(liveDirHit?.emailToList || []));
+          const liveSupCc = Array.from(new Set(liveDirHit?.emailCcList || [])).filter((e) => !liveSupTo.includes(e));
+          const previewLiveTo = liveSupTo.length > 0
+            ? liveSupTo
+            : (liveInternalTo.length > 0 ? liveInternalTo : liveInternalCc);
+          const previewLiveCc = liveSupTo.length > 0
+            ? Array.from(new Set([...liveSupCc, ...liveInternalTo, ...liveInternalCc])).filter((e) => !previewLiveTo.includes(e))
+            : liveInternalCc.filter((e) => !previewLiveTo.includes(e));
+          liveFollowUpPreview = {
+            toList: previewLiveTo,
+            ccList: previewLiveCc,
+            supplierToList: liveSupTo,
+            supplierCcList: liveSupCc
+          };
+        }
+
         const emailPayload = buildFollowUpEmailContent({
           report,
           allReports: activeRows,
@@ -803,6 +1017,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           workflow: gWf,
           supplierGroup: effectiveGroup,
           actualRecipients: { toList: finalTo, ccList: finalCc },
+          liveRecipientsPreview: liveFollowUpPreview,
           internalOnly,
           attachFilename: scopedXlsxAttachment?.filename || '',
           prefix: rmaPrefix,
@@ -940,6 +1155,35 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   }
   if (runTestLane) {
     candidatesScanned += await executeFollowUpLane(true);
+  }
+
+  if (!dryRun) {
+    const modeLabel = runLiveLane && runTestLane
+      ? 'Live + Test Sandbox'
+      : (runTestLane ? 'Test Sandbox' : 'Live Production');
+    const runStatus = errors.length > 0 && (followUpsSent.length > 0 || autoDisposed.length > 0)
+      ? 'partial'
+      : errors.length > 0
+        ? 'error'
+        : autoDisposed.length > 0 && followUpsSent.length === 0
+          ? 'auto_disposed'
+          : followUpsSent.length > 0
+            ? 'dispatched'
+            : 'idle';
+    await persistFollowUpRunOutcome({
+      db,
+      nowIso,
+      durationMs: Math.max(0, Date.now() - startedWallMs),
+      triggerSource: triggerSourceLabel,
+      caller: auth.actor || auth.callerType || 'system',
+      modeLabel,
+      runStatus,
+      scannedCount: candidatesScanned,
+      followUpsSent,
+      autoDisposed,
+      skippedItems,
+      errors
+    });
   }
 
   return res.status(200).json({

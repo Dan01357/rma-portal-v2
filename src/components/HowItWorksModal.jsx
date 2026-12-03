@@ -200,7 +200,7 @@ export default function HowItWorksModal({ isOpen, onClose }) {
                     <span>Submit Return</span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    High-contrast mobile-friendly intake form. Tap <strong>"Launch Camera Barcode Scanner"</strong> to scan physical boxes, use <strong>[ - ] [ 20 ] [ + ]</strong> to set quantities, grab dock GPS, and upload defect photos.
+                    High-contrast mobile-friendly intake form. Tap <strong>"Launch Camera Barcode Scanner"</strong> to scan physical boxes, choose <strong>pc</strong> or <strong>case</strong> (selecting <strong>case</strong> requires entering exact <strong>Pieces per Case</strong> after counting physical units), pick from the 7 standardized return reasons (including <em>Damaged Box / Damaged Packaging</em> and <em>Crushed / Dented Can</em>), grab dock GPS, and upload timestamped defect photos.
                   </p>
                 </div>
 
@@ -250,7 +250,7 @@ export default function HowItWorksModal({ isOpen, onClose }) {
                     <span>Settings</span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    Toggle <strong>Test Mode</strong> ON/OFF, test Supabase backend connectivity, review email recipient routing matrices, or reset demonstration sample data.
+                    Toggle <strong>Test Mode</strong> ON/OFF (all Test Mode emails show a read-only Live Production recipient preview banner while keeping live stakeholders isolated), configure individual auto-email toggles for all <strong>3 Daily Excel Reports</strong> (<code>RMA-MATRIX</code>, <code>RMA-SUMMARY</code>, <code>RMA-AUDITMATRIX</code>), monitor separated <strong>Inbound Excel Reply Sync (IMAP)</strong> vs. <strong>Outbound 10-Day Follow-Up Scheduler</strong> logs, and test SMTP/Supabase connectivity.
                   </p>
                 </div>
 

@@ -246,7 +246,7 @@ export function normalizeRmaLineItem(item = {}, {
     dr_number: resolveDocField('dr_number'),
     expiry_date: item?.expiry_date || childRow?.expiry_date || parent?.expiry_date || null,
     batch_lot_number: item?.batch_lot_number || childRow?.batch_lot_number || parent?.batch_lot_number || null,
-    reason: item?.reason || childRow?.reason || parent?.reason || '1- Damaged Box / Crushed Packaging',
+    reason: item?.reason || childRow?.reason || parent?.reason || '1- Damaged Box / Damaged Packaging',
     explanation: item?.explanation ?? childRow?.explanation ?? parent?.explanation ?? '',
     supplier_name: supplierName,
     condition_grade: item?.condition_grade || childRow?.condition_grade || parent?.condition_grade || 'B - Damaged Packaging Only',

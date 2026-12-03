@@ -1622,22 +1622,59 @@ export function isTestRecord(item) {
 }
 
 export const DEFECT_REASONS = [
-  '1- Damaged Box / Crushed Packaging',
-  '2- Expired / Near Expiry Date',
-  '3- Spoiled / Broken Seal / Leaking',
-  '4- Wrong Item / Incorrect Shipment',
-  '5- Customer Pull-out / Unsold',
-  '6- Other Defect'
+  '1- Damaged Box / Damaged Packaging',
+  '2- Crushed / Dented Can',
+  '3- Expired / Near Expiry Date',
+  '4- Spoiled / Broken Seal / Leaking',
+  '5- Wrong Item / Incorrect Shipment',
+  '6- Customer Pull-out / Unsold',
+  '7- Other Defect'
 ];
 
 /**
- * Resolve cleanly separated SI / DR / PO document numbers with legacy fallback.
+ * Strictly resolves the Delivery Receipt (DR) # without bleeding PO or SI numbers
+ * from legacy `invoice_dr_number` or stale OCR metadata.
+ */
+export function resolveStrictDrNumber(item, metaOverride = null) {
+  if (!item && !metaOverride) return '';
+  const meta = (metaOverride && typeof metaOverride === 'object')
+    ? metaOverride
+    : ((item?.ai_document_metadata && typeof item.ai_document_metadata === 'object') ? item.ai_document_metadata : {});
+
+  const explicitDr = item?.dr_number !== undefined && item?.dr_number !== null
+    ? String(item.dr_number).trim()
+    : '';
+  if (explicitDr) return explicitDr;
+  if (meta.dr_cleared === true) return '';
+
+  const cleanSi = String(item?.si_number || meta.si_number || '').trim();
+  const cleanPo = String(item?.po_number || meta.po_number || '').trim();
+
+  const legacyCandidates = [
+    item?.invoice_dr_number,
+    meta.dr_number,
+    meta.invoice_dr_number
+  ];
+  for (const raw of legacyCandidates) {
+    const cand = String(raw || '').trim();
+    if (!cand) continue;
+    if (/^(?:PO|SI)(?:[\s#-]|$)/i.test(cand)) continue;
+    if (cleanPo && cand.toLowerCase() === cleanPo.toLowerCase()) continue;
+    if (cleanSi && cand.toLowerCase() === cleanSi.toLowerCase()) continue;
+    if ((cleanSi || cleanPo) && item?.dr_number === null) continue;
+    return cand;
+  }
+  return '';
+}
+
+/**
+ * Resolve cleanly separated SI / DR / PO document numbers with strict legacy fallback.
  */
 export function getDocumentNumbers(item) {
   if (!item) return { si: 'N/A', dr: 'N/A', po: 'N/A' };
 
   let si = item.si_number ? String(item.si_number).trim() : null;
-  let dr = item.dr_number ? String(item.dr_number).trim() : null;
+  let dr = resolveStrictDrNumber(item) || null;
   let po = item.po_number ? String(item.po_number).trim() : null;
 
   const legacy = item.invoice_dr_number ? String(item.invoice_dr_number).trim() : null;
@@ -1646,7 +1683,7 @@ export function getDocumentNumbers(item) {
       si = legacy;
     } else if (!po && /^PO/i.test(legacy)) {
       po = legacy;
-    } else if (!dr && !si && !po) {
+    } else if (!dr && !si && !po && item?.ai_document_metadata?.dr_cleared !== true) {
       dr = legacy;
     }
   }

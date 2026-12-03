@@ -100,6 +100,7 @@ function buildReportEmailHtml({
   filename,
   toEmail,
   ccList,
+  liveRecipientsPreview = null,
   isTestMode,
   triggeredBy,
   sandboxEmail = DEFAULT_SANDBOX_EMAIL,
@@ -143,8 +144,14 @@ function buildReportEmailHtml({
         </div>
         <div class="content">
           ${isTestMode ? `
-          <div style="background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-weight: 700; font-size: 12px;">
-            [TEST] Sandbox Simulation Run — Routed exclusively to ${escapeEmailHtml(toEmail)}${ccList.length > 0 ? ` (CC: ${escapeEmailHtml(ccList.join(', '))})` : ''} (Sandbox: ${escapeEmailHtml(sandboxEmail)}). Live recipients bypassed.
+          <div style="background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; font-weight: 700; font-size: 12px; line-height: 1.55;">
+            🧪 [TEST] Sandbox Simulation Run — Routed exclusively to <span style="font-family: monospace;">${escapeEmailHtml(toEmail)}</span>${ccList.length > 0 ? ` (CC: <span style="font-family: monospace;">${escapeEmailHtml(ccList.join(', '))}</span>)` : ''} (Sandbox: ${escapeEmailHtml(sandboxEmail)}). Live production stakeholders were NOT emailed.
+            ${liveRecipientsPreview ? `
+            <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #f59e0b; font-size: 11px; color: #78350f; font-weight: 600;">
+              <strong>📋 If Live Production — Would Send To:</strong><br/>
+              • <strong>Live Production TO:</strong> <span style="font-family: monospace;">${escapeEmailHtml((liveRecipientsPreview.toList || []).join(', ') || 'None configured')}</span><br/>
+              • <strong>Live Production CC:</strong> <span style="font-family: monospace;">${escapeEmailHtml((liveRecipientsPreview.ccList || []).join(', ') || 'None')}</span>
+            </div>` : ''}
           </div>` : ''}
 
           <div style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-size: 13px; font-weight: 700;">
@@ -341,7 +348,7 @@ function collectSupplierStatusGroups(scopedReports = [], supplierDirEntries = []
     .filter((g) => g.toList.length > 0);
 }
 
-async function loadReportRuntimeContext(req, body, lastSentKey) {
+async function loadReportRuntimeContext(req, body, lastSentKey, reportType = 'matrix') {
   const force = req.query?.force === 'true' || req.query?.force === '1' || body.force === true;
   const dryRun = req.query?.dryRun === 'true' || req.query?.dryRun === '1' || body.dryRun === true;
   const respectSchedule = req.query?.respectSchedule === 'true' || req.query?.respectSchedule === '1' || body.respectSchedule === true;
@@ -390,7 +397,16 @@ async function loadReportRuntimeContext(req, body, lastSentKey) {
   const sandboxEmail = normalizeSandboxEmail(
     body.sandboxEmail || settingsMap.get(TEST_SANDBOX_EMAIL_KEY) || DEFAULT_SANDBOX_EMAIL
   );
-  const autoEnabled = matrixConfig.autoEnabled !== false;
+  const legacyAutoEnabled = matrixConfig.autoEnabled !== false;
+  const autoMatrixEnabled = matrixConfig.autoMatrixEnabled !== undefined ? Boolean(matrixConfig.autoMatrixEnabled) : legacyAutoEnabled;
+  const autoSummaryEnabled = matrixConfig.autoSummaryEnabled !== undefined ? Boolean(matrixConfig.autoSummaryEnabled) : legacyAutoEnabled;
+  const autoAuditMatrixEnabled = matrixConfig.autoAuditMatrixEnabled !== undefined ? Boolean(matrixConfig.autoAuditMatrixEnabled) : legacyAutoEnabled;
+  const autoEnabled = Boolean(autoMatrixEnabled || autoSummaryEnabled || autoAuditMatrixEnabled);
+  const thisReportAutoEnabled = reportType === 'summary'
+    ? autoSummaryEnabled
+    : reportType === 'audit_matrix'
+      ? autoAuditMatrixEnabled
+      : autoMatrixEnabled;
   const targetTimePht = normalizeTimeHhmm(matrixConfig.autoSendTimePht, '13:00');
   const lastSentPhtDate = String(settingsMap.get(lastSentKey) || '').trim();
   const secondPartyCounts = parseJsonSetting(settingsMap.get(SECOND_PARTY_COUNTS_KEY), []);
@@ -401,8 +417,18 @@ async function loadReportRuntimeContext(req, body, lastSentKey) {
 
   if (respectSchedule && !force && !dryRun && !requestedTestMode) {
     const currentPhtTime = getManilaTimeHhmm(new Date());
-    if (!autoEnabled) {
-      return { skipResponse: { success: true, skipped: true, reason: 'AUTO_DISABLED', phtDate: todayManila, phtTime: currentPhtTime, targetTimePht } };
+    if (!thisReportAutoEnabled) {
+      return {
+        skipResponse: {
+          success: true,
+          skipped: true,
+          reason: autoEnabled ? 'REPORT_AUTO_DISABLED' : 'AUTO_DISABLED',
+          reportType,
+          phtDate: todayManila,
+          phtTime: currentPhtTime,
+          targetTimePht
+        }
+      };
     }
     if (!hasReachedManilaSchedule(targetTimePht, new Date())) {
       return { skipResponse: { success: true, skipped: true, reason: 'BEFORE_SCHEDULED_TIME', phtDate: todayManila, phtTime: currentPhtTime, targetTimePht } };
@@ -450,6 +476,23 @@ async function loadReportRuntimeContext(req, body, lastSentKey) {
     sandboxEmail
   });
 
+  const liveRecipientsPreview = requestedTestMode
+    ? (() => {
+        const liveRes = resolveRecipientsForReport({
+          requestedTestMode: false,
+          caller: { callerType: 'cron' },
+          body: {},
+          savedRecipients,
+          profilesByType,
+          testSavedRecipients,
+          testProfilesByType,
+          matrixConfig,
+          sandboxEmail
+        });
+        return { toList: liveRes.finalToList, ccList: liveRes.finalCc };
+      })()
+    : null;
+
   const validStreams = ['overall', 'customer_inbound', 'supplier_outbound'];
   const requestedStreamRaw = String(body.stream || req.query?.stream || '').trim();
   const resolvedStream = validStreams.includes(requestedStreamRaw)
@@ -472,6 +515,9 @@ async function loadReportRuntimeContext(req, body, lastSentKey) {
     matrixConfig,
     sandboxEmail,
     autoEnabled,
+    autoMatrixEnabled,
+    autoSummaryEnabled,
+    autoAuditMatrixEnabled,
     targetTimePht,
     secondPartyCounts: Array.isArray(secondPartyCounts) ? secondPartyCounts : [],
     supplierDirEntries,
@@ -481,6 +527,7 @@ async function loadReportRuntimeContext(req, body, lastSentKey) {
     resolvedStream,
     sendSupplierStatusReports,
     xlsxProtCfg,
+    liveRecipientsPreview,
     ...recipients
   };
 }
@@ -497,7 +544,7 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
   const requestedEndDate = sanitizeYmd(body.endDate || req.query?.endDate);
 
   try {
-    const ctx = await loadReportRuntimeContext(req, body, LAST_SENT_PHT_KEY);
+    const ctx = await loadReportRuntimeContext(req, body, LAST_SENT_PHT_KEY, 'matrix');
     if (ctx.authError) return sendJson(res, ctx.authError.status, { success: false, error: ctx.authError.error, message: ctx.authError.message }, req);
     if (ctx.settingsErr) return sendJson(res, 500, { success: false, error: 'SETTINGS_QUERY_FAILED', message: ctx.settingsErr.message }, req);
     if (ctx.reportsErr) return sendJson(res, 500, { success: false, error: 'REPORTS_QUERY_FAILED', message: ctx.reportsErr.message }, req);
@@ -529,7 +576,7 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
     };
 
     if (ctx.skipResponse) {
-      if (ctx.skipResponse.reason === 'ALREADY_SENT_TODAY' && shouldRunAllDailyReports) {
+      if ((ctx.skipResponse.reason === 'ALREADY_SENT_TODAY' || ctx.skipResponse.reason === 'REPORT_AUTO_DISABLED') && shouldRunAllDailyReports) {
         const companionReports = await runCompanionReports();
         return sendJson(res, 200, { ...ctx.skipResponse, companionReports }, req);
       }
@@ -540,7 +587,7 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
       caller, dryRun, includeAttachmentBase64, requestedTestMode, todayManila,
       matrixConfig, sandboxEmail, autoEnabled, targetTimePht, allProducts,
       scopedReports, scopedMemos, resolvedStream, finalTo, finalToList, finalCc,
-      supplierDirEntries, sendSupplierStatusReports
+      supplierDirEntries, sendSupplierStatusReports, liveRecipientsPreview
     } = ctx;
 
     const explicitZeroFlag = body.includeZeroCatalogSkus !== undefined
@@ -612,10 +659,13 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
 
     const htmlBody = buildDailyMatrixEmailHtml({
       dataset, startDate, endDate, generatedManila, filename,
-      toEmail: finalTo, ccList: finalCc, isTestMode: requestedTestMode,
+      toEmail: finalTo, ccList: finalCc, liveRecipientsPreview, isTestMode: requestedTestMode,
       triggeredBy: caller.actor, sandboxEmail, targetTimePht
     });
-    const textBody = `${finalSubject}\nLine Items: ${dataset.lineCount}, SKUs: ${dataset.monitoredSkuCount}, Total Pcs: ${dataset.grandTotalPcs}, Not Returned: ${Number(dataset.grandNotReturnedPcs || 0)}, Total Value: PHP ${dataset.grandTotalValue.toFixed(2)}\nGenerated (PHT): ${generatedManila}\nTo: ${finalTo}${finalCc.length ? `\nCC: ${finalCc.join(', ')}` : ''}`;
+    const livePreviewLine = requestedTestMode && liveRecipientsPreview
+      ? `\n[IF LIVE PRODUCTION -> TO: ${(liveRecipientsPreview.toList || []).join(', ') || 'None'}${(liveRecipientsPreview.ccList || []).length ? ` | CC: ${liveRecipientsPreview.ccList.join(', ')}` : ''}]`
+      : '';
+    const textBody = `${finalSubject}\nLine Items: ${dataset.lineCount}, SKUs: ${dataset.monitoredSkuCount}, Total Pcs: ${dataset.grandTotalPcs}, Not Returned: ${Number(dataset.grandNotReturnedPcs || 0)}, Total Value: PHP ${dataset.grandTotalValue.toFixed(2)}\nGenerated (PHT): ${generatedManila}\nTo: ${finalTo}${finalCc.length ? `\nCC: ${finalCc.join(', ')}` : ''}${livePreviewLine}`;
 
     const smtp = createSmtpTransport();
     let emailMessageId = null;
@@ -722,7 +772,7 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
 async function executeDailySummaryEmail(req, payload = {}) {
   const body = (payload && typeof payload === 'object') ? payload : {};
   try {
-    const ctx = await loadReportRuntimeContext(req, body, LAST_SUMMARY_SENT_PHT_KEY);
+    const ctx = await loadReportRuntimeContext(req, body, LAST_SUMMARY_SENT_PHT_KEY, 'summary');
     if (ctx.authError) return { status: ctx.authError.status, data: { success: false, error: ctx.authError.error, message: ctx.authError.message } };
     if (ctx.settingsErr) return { status: 500, data: { success: false, error: 'SETTINGS_QUERY_FAILED', message: ctx.settingsErr.message } };
     if (ctx.reportsErr) return { status: 500, data: { success: false, error: 'REPORTS_QUERY_FAILED', message: ctx.reportsErr.message } };
@@ -731,7 +781,7 @@ async function executeDailySummaryEmail(req, payload = {}) {
     const {
       caller, dryRun, includeAttachmentBase64, requestedTestMode, todayManila,
       sandboxEmail, targetTimePht, scopedReports, resolvedStream, finalTo, finalToList, finalCc,
-      supplierDirEntries, sendSupplierStatusReports
+      supplierDirEntries, sendSupplierStatusReports, liveRecipientsPreview
     } = ctx;
 
     const summaryDateYmd = sanitizeYmd(body.dateYmd || req.query?.dateYmd) || todayManila;
@@ -766,12 +816,13 @@ async function executeDailySummaryEmail(req, payload = {}) {
       filename,
       toEmail: finalTo,
       ccList: finalCc,
+      liveRecipientsPreview,
       isTestMode: requestedTestMode,
       triggeredBy: caller.actor,
       sandboxEmail,
       footerLabel: 'Pingcon Marketing Operations • Automated Daily RMA-SUMMARY (.xlsx)'
     });
-    const textBody = `${finalSubject}\nScope: ${summaryDateYmd} 00:00–23:59\nLines: ${dataset.lineCount}, Total Pcs: ${dataset.totalReturnedPcs}, Not Returned: ${dataset.totalNotReturnedPcs}\nTo: ${finalTo}`;
+    const textBody = `${finalSubject}\nScope: ${summaryDateYmd} 00:00–23:59\nLines: ${dataset.lineCount}, Total Pcs: ${dataset.totalReturnedPcs}, Not Returned: ${dataset.totalNotReturnedPcs}\nTo: ${finalTo}${requestedTestMode && liveRecipientsPreview ? `\n[IF LIVE PRODUCTION -> TO: ${(liveRecipientsPreview.toList || []).join(', ') || 'None'}${(liveRecipientsPreview.ccList || []).length ? ` | CC: ${liveRecipientsPreview.ccList.join(', ')}` : ''}]` : ''}`;
 
     const smtp = createSmtpTransport();
     let emailMessageId = null;
@@ -867,7 +918,7 @@ export async function handleDailySummaryEmail(req, res, payload = {}) {
 async function executeDailyAuditMatrixEmail(req, payload = {}) {
   const body = (payload && typeof payload === 'object') ? payload : {};
   try {
-    const ctx = await loadReportRuntimeContext(req, body, LAST_AUDIT_SENT_PHT_KEY);
+    const ctx = await loadReportRuntimeContext(req, body, LAST_AUDIT_SENT_PHT_KEY, 'audit_matrix');
     if (ctx.authError) return { status: ctx.authError.status, data: { success: false, error: ctx.authError.error, message: ctx.authError.message } };
     if (ctx.settingsErr) return { status: 500, data: { success: false, error: 'SETTINGS_QUERY_FAILED', message: ctx.settingsErr.message } };
     if (ctx.reportsErr) return { status: 500, data: { success: false, error: 'REPORTS_QUERY_FAILED', message: ctx.reportsErr.message } };
@@ -877,7 +928,7 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
       caller, dryRun, includeAttachmentBase64, requestedTestMode, todayManila,
       sandboxEmail, targetTimePht, secondPartyCounts, allProducts,
       scopedReports, resolvedStream, finalTo, finalCc,
-      supplierDirEntries, sendSupplierStatusReports
+      supplierDirEntries, sendSupplierStatusReports, liveRecipientsPreview
     } = ctx;
 
     const startDate = sanitizeYmd(body.startDate || req.query?.startDate) || DEFAULT_MATRIX_START_DATE;
@@ -918,12 +969,13 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
       filename,
       toEmail: finalTo,
       ccList: finalCc,
+      liveRecipientsPreview,
       isTestMode: requestedTestMode,
       triggeredBy: caller.actor,
       sandboxEmail,
       footerLabel: 'Pingcon Marketing Operations • Automated Daily RMA-AUDITMATRIX (.xlsx)'
     });
-    const textBody = `${finalSubject}\n3 Tabs: Result (=Self - Second Party), Self, Second Party\nLines: ${dataset.lineCount}, Self Pcs: ${dataset.selfTotals.returned}, Second Party Pcs: ${dataset.secondPartyTotals.returned}, Variance: ${dataset.resultTotals.returned}\nTo: ${finalTo}`;
+    const textBody = `${finalSubject}\n3 Tabs: Result (=Self - Second Party), Self, Second Party\nLines: ${dataset.lineCount}, Self Pcs: ${dataset.selfTotals.returned}, Second Party Pcs: ${dataset.secondPartyTotals.returned}, Variance: ${dataset.resultTotals.returned}\nTo: ${finalTo}${requestedTestMode && liveRecipientsPreview ? `\n[IF LIVE PRODUCTION -> TO: ${(liveRecipientsPreview.toList || []).join(', ') || 'None'}${(liveRecipientsPreview.ccList || []).length ? ` | CC: ${liveRecipientsPreview.ccList.join(', ')}` : ''}]` : ''}`;
 
     const smtp = createSmtpTransport();
     let emailMessageId = null;

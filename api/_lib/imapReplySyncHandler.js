@@ -1220,7 +1220,7 @@ export async function applyRmaXlsxUpdates({
           updates.po_number = nextPoSummary;
           if (!changedFields.includes('po_number')) changedFields.push('po_number');
         }
-        const nextPrimaryDoc = nextDrSummary || nextSiSummary || nextPoSummary || null;
+        const nextPrimaryDoc = nextDrSummary || null;
         if (String(nextPrimaryDoc || '') !== String(existing.invoice_dr_number || '')) {
           updates.invoice_dr_number = nextPrimaryDoc;
         }

@@ -28,7 +28,10 @@ import {
   renderIncidentWorkflowBulletsHtml,
   buildCaseClosedThankYouEmailContent,
   resolvePrimaryProductName,
-  formatMonthDayYear
+  formatMonthDayYear,
+  formatMonthDayYearHm,
+  groupReportItemsBySupplierForFollowUp,
+  resolveReportPartyAndEmails
 } from '../utils/followUpWorkflow';
 import {
   isTestRecord,
@@ -545,6 +548,11 @@ export const notificationService = {
       ? saved.stream
       : 'overall';
 
+    const legacyAuto = saved?.autoEnabled !== false;
+    const autoMatrixEnabled = saved?.autoMatrixEnabled !== undefined ? Boolean(saved.autoMatrixEnabled) : legacyAuto;
+    const autoSummaryEnabled = saved?.autoSummaryEnabled !== undefined ? Boolean(saved.autoSummaryEnabled) : legacyAuto;
+    const autoAuditMatrixEnabled = saved?.autoAuditMatrixEnabled !== undefined ? Boolean(saved.autoAuditMatrixEnabled) : legacyAuto;
+
     return {
       toList,
       ccList,
@@ -561,7 +569,10 @@ export const notificationService = {
         ? saved?.includeAllRecords !== false
         : true,
       includeZeroCatalogSkus: Boolean(saved?.includeZeroCatalogSkus),
-      autoEnabled: saved?.autoEnabled !== false,
+      autoMatrixEnabled,
+      autoSummaryEnabled,
+      autoAuditMatrixEnabled,
+      autoEnabled: Boolean(autoMatrixEnabled || autoSummaryEnabled || autoAuditMatrixEnabled),
       autoSendTimePht: normalizeTimeHhmm(saved?.autoSendTimePht, DEFAULT_MATRIX_SEND_TIME_PHT),
       supplierStatusReportsEnabled: Boolean(saved?.supplierStatusReportsEnabled)
     };
@@ -589,6 +600,16 @@ export const notificationService = {
     const finalToSet = new Set(finalTo);
     const ccList = splitEmailList(cfg.ccList !== undefined ? cfg.ccList : prev.ccList).filter((e) => !finalToSet.has(e));
 
+    const nextMatrixEnabled = cfg.autoMatrixEnabled !== undefined
+      ? Boolean(cfg.autoMatrixEnabled)
+      : (cfg.autoEnabled !== undefined ? Boolean(cfg.autoEnabled) : prev.autoMatrixEnabled !== false);
+    const nextSummaryEnabled = cfg.autoSummaryEnabled !== undefined
+      ? Boolean(cfg.autoSummaryEnabled)
+      : (cfg.autoEnabled !== undefined ? Boolean(cfg.autoEnabled) : prev.autoSummaryEnabled !== false);
+    const nextAuditEnabled = cfg.autoAuditMatrixEnabled !== undefined
+      ? Boolean(cfg.autoAuditMatrixEnabled)
+      : (cfg.autoEnabled !== undefined ? Boolean(cfg.autoEnabled) : prev.autoAuditMatrixEnabled !== false);
+
     const nextCfg = {
       defaultPolicyVersion: 2,
       toList: finalTo,
@@ -604,7 +625,10 @@ export const notificationService = {
       includeZeroCatalogSkus: cfg.includeZeroCatalogSkus !== undefined
         ? Boolean(cfg.includeZeroCatalogSkus)
         : Boolean(prev.includeZeroCatalogSkus),
-      autoEnabled: cfg.autoEnabled !== undefined ? Boolean(cfg.autoEnabled) : prev.autoEnabled !== false,
+      autoMatrixEnabled: nextMatrixEnabled,
+      autoSummaryEnabled: nextSummaryEnabled,
+      autoAuditMatrixEnabled: nextAuditEnabled,
+      autoEnabled: Boolean(nextMatrixEnabled || nextSummaryEnabled || nextAuditEnabled),
       autoSendTimePht: normalizeTimeHhmm(cfg.autoSendTimePht ?? prev.autoSendTimePht, DEFAULT_MATRIX_SEND_TIME_PHT),
       supplierStatusReportsEnabled: cfg.supplierStatusReportsEnabled !== undefined
         ? Boolean(cfg.supplierStatusReportsEnabled)
@@ -969,6 +993,170 @@ export const notificationService = {
   },
 
   /**
+   * Read cached Live or Test Supplier Directory entries from localStorage
+   */
+  _readCachedSupplierDirectory(isTestMode = false) {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(isTestMode ? TEST_SUPPLIER_DIRECTORY_STORAGE_KEY : SUPPLIER_DIRECTORY_STORAGE_KEY);
+      return parseSupplierDirectoryValue(raw);
+    } catch {
+      return [];
+    }
+  },
+
+  /**
+   * Collect supplier/follow-up TO & CC emails across one or more reports using the same resolution as 10-Day Follow-Ups
+   */
+  _collectFollowUpSupplierEmails(effectiveReports = [], allReports = [], catalogProducts = [], { isTestMode = false } = {}) {
+    const dirEntries = this._readCachedSupplierDirectory(Boolean(isTestMode));
+    const toSet = new Set();
+    const ccSet = new Set();
+    const addTo = (raw) => splitEmailList(raw).forEach((e) => toSet.add(e));
+    const addCc = (raw) => splitEmailList(raw).forEach((e) => ccSet.add(e));
+
+    (effectiveReports || []).forEach((rep) => {
+      if (!rep) return;
+      const meta = (rep.ai_document_metadata && typeof rep.ai_document_metadata === 'object') ? rep.ai_document_metadata : {};
+      const pu = (meta.supplier_pickup && typeof meta.supplier_pickup === 'object') ? meta.supplier_pickup : {};
+      addTo(pu.supplier_email_to);
+      addCc(pu.supplier_email_cc);
+
+      const groups = groupReportItemsBySupplierForFollowUp(rep, allReports, catalogProducts, {
+        directory: dirEntries
+      });
+      if (groups.length > 0) {
+        groups.forEach((g) => {
+          (g.toEmails || []).forEach((e) => toSet.add(e));
+          (g.ccEmails || []).forEach((e) => ccSet.add(e));
+        });
+      } else {
+        const party = resolveReportPartyAndEmails(rep, catalogProducts, { directory: dirEntries });
+        (party.toEmails || []).forEach((e) => toSet.add(e));
+        (party.ccEmails || []).forEach((e) => ccSet.add(e));
+      }
+    });
+
+    const toList = Array.from(toSet);
+    const ccList = Array.from(ccSet).filter((e) => !toSet.has(e));
+    return { toList, ccList };
+  },
+
+  /**
+   * Compute read-only preview of what Live Production recipients would receive (displayed in Test Mode banners only; never emailed)
+   */
+  resolveLiveRecipientsPreview({
+    emailType = 'new_rma',
+    report = null,
+    reports = [],
+    allReports = [],
+    catalogProducts = [],
+    includeFollowUpRecipients = false,
+    excludeSuppliers = false,
+    blockedSupplierEmails = null
+  } = {}) {
+    const effectiveReports = Array.isArray(reports) && reports.length > 0 ? reports : (report ? [report] : []);
+    const primaryReport = report || effectiveReports[0] || {};
+    const profileKey = resolveEmailProfileKey(emailType);
+    const liveCfg = this.resolveCompanyConfig(primaryReport, profileKey, false);
+    const blocked = blockedSupplierEmails instanceof Set ? blockedSupplierEmails : new Set();
+
+    let liveInternalTo = [...(liveCfg.toList || [])];
+    let liveInternalCc = [...(liveCfg.baseCcList || [])];
+
+    if (includeFollowUpRecipients) {
+      const liveNewRma = this.resolveCompanyConfig(primaryReport, 'new_rma', false);
+      const liveFollowUp = this.getEmailProfile('supplier_followup', false);
+      liveInternalTo = Array.from(new Set([
+        ...liveInternalTo,
+        ...(liveNewRma.toList || []),
+        ...splitEmailList(liveFollowUp?.toList ?? liveFollowUp?.toEmail)
+      ]));
+      liveInternalCc = Array.from(new Set([
+        ...liveInternalCc,
+        ...(liveNewRma.baseCcList || []),
+        ...splitEmailList(liveFollowUp?.ccList)
+      ]));
+    }
+
+    const aeEmails = [];
+    effectiveReports.forEach((r) => {
+      const ae = String(r?.ae_email || r?.aeEmail || '').trim().toLowerCase();
+      if (ae && ae.includes('@')) aeEmails.push(ae);
+    });
+
+    let supplierToList = [];
+    let supplierCcList = [];
+    if (includeFollowUpRecipients && !excludeSuppliers) {
+      // Look up Live Supplier Directory contacts for the supplier names on the report (never using Test Supplier emails)
+      const liveDir = this._readCachedSupplierDirectory(false);
+      const liveDirMap = new Map();
+      liveDir.forEach((ent) => {
+        const k = normalizeSupplierDirectoryKey(ent?.supplier_name || ent?.supplierName);
+        if (k) {
+          liveDirMap.set(k, {
+            to: splitEmailList(ent.email_to),
+            cc: splitEmailList(ent.email_cc)
+          });
+        }
+      });
+      const supNames = new Set();
+      effectiveReports.forEach((rep) => {
+        const puSup = rep?.ai_document_metadata?.supplier_pickup?.supplier_name;
+        if (puSup && isRealSupplierName(puSup)) supNames.add(puSup);
+        if (rep?.supplier_name && !isMixedSuppliersSummary(rep.supplier_name) && isRealSupplierName(rep.supplier_name)) {
+          supNames.add(rep.supplier_name);
+        }
+        getReportManifestItems(rep, allReports).forEach((it) => {
+          if (it?.supplier_name && isRealSupplierName(it.supplier_name)) supNames.add(it.supplier_name);
+        });
+      });
+      const sTo = new Set();
+      const sCc = new Set();
+      supNames.forEach((name) => {
+        const hit = liveDirMap.get(normalizeSupplierDirectoryKey(name));
+        if (hit) {
+          hit.to.forEach((e) => sTo.add(e));
+          hit.cc.forEach((e) => sCc.add(e));
+        }
+      });
+      supplierToList = Array.from(sTo);
+      supplierCcList = Array.from(sCc).filter((e) => !sTo.has(e));
+    }
+
+    if (excludeSuppliers) {
+      liveInternalTo = liveInternalTo.filter((e) => !blocked.has(e));
+      if (liveInternalTo.length === 0) {
+        liveInternalTo = DEFAULT_RECIPIENTS.toList.filter((e) => !blocked.has(e));
+      }
+      liveInternalCc = [...liveInternalCc, ...aeEmails].filter((e) => !blocked.has(e) && !liveInternalTo.includes(e));
+      return {
+        toList: Array.from(new Set(liveInternalTo)),
+        ccList: Array.from(new Set(liveInternalCc)),
+        supplierToList: [],
+        supplierCcList: []
+      };
+    }
+
+    const finalLiveTo = supplierToList.length > 0
+      ? supplierToList
+      : (liveInternalTo.length > 0 ? liveInternalTo : [...DEFAULT_RECIPIENTS.toList]);
+    const liveToSet = new Set(finalLiveTo);
+    const finalLiveCc = Array.from(new Set([
+      ...(supplierToList.length > 0 ? [...supplierCcList, ...liveInternalTo] : []),
+      ...liveInternalCc,
+      ...aeEmails
+    ])).filter((e) => !liveToSet.has(e));
+
+    return {
+      toList: finalLiveTo,
+      ccList: finalLiveCc,
+      supplierToList,
+      supplierCcList
+    };
+  },
+
+  /**
    * Determine if Test Mode Sandbox delivery must be enforced for a record or current session
    */
   resolveTestModeActive(record, explicitIsTestMode = false) {
@@ -1036,8 +1224,11 @@ export const notificationService = {
       ? report.photos
       : (typeof report.photos === 'string' ? JSON.parse(report.photos || '[]') : []);
     const manifestItems = Array.isArray(report.items) ? report.items : [];
+    const followUpCfg = this.getDailyFollowUpConfig();
     const wf = computeFourStepWorkflow(report, [], {
-      customerFollowUpDefaultEnabled: this.getDailyFollowUpConfig().customerFollowUpDefaultEnabled
+      customerFollowUpDefaultEnabled: followUpCfg.customerFollowUpDefaultEnabled,
+      testStepIntervalSeconds: (isTestMode || isTestRecord(report)) ? followUpCfg.testStepIntervalSeconds : 0,
+      directory: this._readCachedSupplierDirectory(Boolean(isTestMode || isTestRecord(report)))
     });
 
     const gpsAddress = getGpsAddressDisplay(report);
@@ -1361,6 +1552,12 @@ export const notificationService = {
           html: htmlBody,
           isTestMode: testActive,
           isTestModeExplicitRecipients: testActive,
+          ...(testActive ? {
+            liveRecipientsPreview: this.resolveLiveRecipientsPreview({
+              emailType: 'new_rma',
+              report
+            })
+          } : {}),
           emailType: 'new_rma',
           sandboxEmail,
           attachments,
@@ -1559,6 +1756,12 @@ export const notificationService = {
           html: htmlBody,
           isTestMode: testActive,
           isTestModeExplicitRecipients: testActive,
+          ...(testActive ? {
+            liveRecipientsPreview: this.resolveLiveRecipientsPreview({
+              emailType: 'product_update',
+              report: product
+            })
+          } : {}),
           emailType: 'product_update',
           sandboxEmail,
           text: `${testActive ? '[TEST] ' : ''}Product ${isNew ? 'Added' : 'Updated'}: ${product.name} (${product.barcode}). SKU: ${product.code || 'N/A'}. AE: ${product.aeName || product.ae_name || 'N/A'}`
@@ -1672,12 +1875,21 @@ export const notificationService = {
     const partyDisplayName = isCustomerStream
       ? (pickup.customer_name || pickup.supplier_name || primaryReport.store_branch || primaryReport.reporter_name || 'Wholesale Customer')
       : (pickup.supplier_name || primaryReport.supplier_name || primaryReport.supplierName || 'Pending Assignment');
-    const eventTimeStr = formatDateTimeYmdHm(
+    const rawEventDateObj =
       (isPickupEvent && pickup.picked_up_at) ||
       meta.resolved_at ||
       meta.simple_rtv_updated_at ||
-      new Date()
-    );
+      new Date();
+    const eventTimeStr = formatDateTimeYmdHm(rawEventDateObj);
+    const eventTimeMdyHm = formatMonthDayYearHm(rawEventDateObj) || eventTimeStr;
+    const eventDateIso = formatDateYmd(rawEventDateObj) || '';
+    const followUpCfg = this.getDailyFollowUpConfig();
+    const effectiveTestWorkflow = Boolean(isTestMode || isTestRecord(primaryReport));
+    const lifecycleWf = computeFourStepWorkflow(primaryReport, catalogProducts, {
+      customerFollowUpDefaultEnabled: followUpCfg.customerFollowUpDefaultEnabled,
+      testStepIntervalSeconds: effectiveTestWorkflow ? followUpCfg.testStepIntervalSeconds : 0,
+      directory: this._readCachedSupplierDirectory(effectiveTestWorkflow)
+    });
     const driveUrl = primaryReport.google_drive_folder_url || pickup.drive_folder_url || '';
     const needsReorderFlag = primaryReport.needs_reorder === true || meta.needs_reorder === true || String(primaryReport.notes || '').includes('[REORDER: YES]');
     const hubLabel = primaryReport.rma_type === 'supplier_outbound' ? 'Supplier RTV' : 'Customer Hub';
@@ -1725,7 +1937,7 @@ export const notificationService = {
           <div class="content">
             ${isPickupEvent ? `
             <div style="background: #ecfdf5; border: 1px solid #86efac; border-left: 4px solid #10b981; color: #065f46; padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-size: 13px; line-height: 1.5;">
-              <strong>Status:</strong> ${escapeEmailHtml(formatMonthDayYear(new Date()))} - Case Closed (Finished Picked Up)<br/>
+              <strong>Status:</strong> Picked Up on <strong>${escapeEmailHtml(eventTimeMdyHm)} PHT</strong> (Format: MMM DD, YYYY) — Case Closed<br/>
               <strong>Thank you!</strong> Return pickup is complete and this RMA case is now closed. No further follow-up reminders will be sent.
             </div>` : ''}
 
@@ -1782,8 +1994,8 @@ export const notificationService = {
                   <div class="col-val">${needsReorderFlag ? 'YES — Purchase Re-Order Requested' : 'NO — Scrap Write-Off Only'}</div>
                 </div>` : ''}
                 <div class="row">
-                  <div class="col-label">${isPickupEvent ? 'Pickup Date &amp; Time (YYYY-MM-DD HH:mm):' : 'Action Date &amp; Time (YYYY-MM-DD HH:mm):'}</div>
-                  <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(eventTimeStr)}</div>
+                  <div class="col-label">${isPickupEvent ? 'Pickup Date &amp; Time (MMM DD, YYYY):' : 'Action Date &amp; Time (MMM DD, YYYY):'}</div>
+                  <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(eventTimeMdyHm)} PHT${eventDateIso ? ` <span style="color:#64748b;font-weight:600;">(ISO: ${escapeEmailHtml(eventDateIso)})</span>` : ''}</div>
                 </div>
                 <div class="row">
                   <div class="col-label">Processed By:</div>
@@ -1833,9 +2045,7 @@ export const notificationService = {
 
             <div class="section-title">Full 4-Step &amp; 10-Calendar-Day Pickup Timeline</div>
             <div class="card" style="padding: 12px 14px;">
-              ${renderWorkflowStepsHtml(computeFourStepWorkflow(primaryReport, catalogProducts, {
-                customerFollowUpDefaultEnabled: this.getDailyFollowUpConfig().customerFollowUpDefaultEnabled
-              }))}
+              ${renderWorkflowStepsHtml(lifecycleWf)}
             </div>
 
             <div class="section-title">Itemized Return Breakdown (${itemsTable.length} line${itemsTable.length > 1 ? 's' : ''})</div>
@@ -1959,8 +2169,15 @@ export const notificationService = {
 
       const isScrapEvent = eventType === 'scrapped' || profileKey === 'rma_scrapped';
       const isPickupEvent = !isScrapEvent && (isDebitClaimEvent || eventType === 'pickup_replacement');
-      const supplierToList = isPickupEvent ? splitEmailList(pickup.supplier_email_to) : [];
-      const supplierCcList = isPickupEvent ? splitEmailList(pickup.supplier_email_cc) : [];
+      const followUpCollected = isPickupEvent
+        ? this._collectFollowUpSupplierEmails(effectiveReports, allReports, catalogProducts, { isTestMode: testActive })
+        : { toList: [], ccList: [] };
+      const supplierToList = isPickupEvent
+        ? Array.from(new Set([...splitEmailList(pickup.supplier_email_to), ...followUpCollected.toList]))
+        : [];
+      const supplierCcList = isPickupEvent
+        ? Array.from(new Set([...splitEmailList(pickup.supplier_email_cc), ...followUpCollected.ccList])).filter((e) => !supplierToList.includes(e))
+        : [];
 
       const blockedSupplierEmails = new Set();
       if (isScrapEvent) {
@@ -2016,12 +2233,25 @@ export const notificationService = {
         }
       }
 
+      // For Driver Pickup events, also include the same internal recipients used by the 10-Day Follow-Up emails
+      // (new_rma + supplier_followup Extra Internal CCs) so supplier & internal stakeholders stay 100% aligned!
+      const followUpNewRmaCfg = isPickupEvent ? this.resolveCompanyConfig(primaryReport, 'new_rma', testActive) : null;
+      const followUpExtraProf = isPickupEvent ? this.getEmailProfile('supplier_followup', testActive) : null;
+      const followUpExtraTo = isPickupEvent ? splitEmailList(followUpExtraProf?.toList ?? followUpExtraProf?.toEmail) : [];
+      const followUpExtraCc = isPickupEvent ? splitEmailList(followUpExtraProf?.ccList) : [];
+
       const rawBaseToList = customRecipients && (Array.isArray(customRecipients.toList) || customRecipients.toEmail)
         ? splitEmailList(customRecipients.toList ?? customRecipients.toEmail)
-        : config.toList;
+        : Array.from(new Set([
+            ...config.toList,
+            ...(isPickupEvent ? [...(followUpNewRmaCfg?.toList || []), ...followUpExtraTo] : [])
+          ]));
       const rawBaseCcList = customRecipients && Array.isArray(customRecipients.ccList)
         ? splitEmailList(customRecipients.ccList)
-        : config.baseCcList;
+        : Array.from(new Set([
+            ...config.baseCcList,
+            ...(isPickupEvent ? [...(followUpNewRmaCfg?.baseCcList || []), ...followUpExtraCc] : [])
+          ]));
 
       const baseToList = isScrapEvent
         ? rawBaseToList.filter((e) => !blockedSupplierEmails.has(e) || (testActive && e === sandboxEmail))
@@ -2030,10 +2260,13 @@ export const notificationService = {
         ? rawBaseCcList.filter((e) => !blockedSupplierEmails.has(e))
         : rawBaseCcList;
 
-      const mergedTo = Array.from(new Set([
-        ...baseToList,
-        ...supplierToList
-      ]));
+      // For Driver Pickup: when supplier emails exist, put supplier emails in TO and internal recipients in CC (matching 10-Day Follow-Ups!)
+      const mergedTo = isPickupEvent && supplierToList.length > 0
+        ? supplierToList
+        : Array.from(new Set([
+            ...baseToList,
+            ...supplierToList
+          ]));
       const fallbackInternalTo = testActive
         ? [sandboxEmail]
         : (config.toList.filter((e) => !isScrapEvent || !blockedSupplierEmails.has(e)).length > 0
@@ -2044,6 +2277,7 @@ export const notificationService = {
 
       const toSet = new Set(toList);
       const ccSet = new Set([
+        ...(isPickupEvent && supplierToList.length > 0 ? baseToList : []),
         ...baseCcList,
         ...supplierCcList
       ].filter((e) => !toSet.has(e) && (!isScrapEvent || !blockedSupplierEmails.has(e))));
@@ -2180,13 +2414,17 @@ export const notificationService = {
         effectiveReports.map((r) => String(r.store_branch || '').trim()).filter(Boolean)
       )).join(', ') || 'Warehouse / N/A';
 
+      const followUpCfgForText = this.getDailyFollowUpConfig();
       const wfForText = computeFourStepWorkflow(primaryReport, catalogProducts, {
-        customerFollowUpDefaultEnabled: this.getDailyFollowUpConfig().customerFollowUpDefaultEnabled
+        customerFollowUpDefaultEnabled: followUpCfgForText.customerFollowUpDefaultEnabled,
+        testStepIntervalSeconds: testActive ? followUpCfgForText.testStepIntervalSeconds : 0,
+        directory: this._readCachedSupplierDirectory(testActive)
       });
+      const pickupDateTextMdy = formatMonthDayYearHm(pickup.picked_up_at || meta.resolved_at || new Date());
       const plainTextLines = [
         `${testActive ? '[TEST] ' : ''}${baseSubject}`,
         ...(isPickupEvent ? [
-          `Status: ${formatMonthDayYear(new Date())} - Case Closed (Finished Picked Up)`,
+          `Status: Picked Up on ${pickupDateTextMdy} PHT (Format: MMM DD, YYYY) — Case Closed`,
           'Thank you! Return pickup is complete and this RMA case is now closed.'
         ] : []),
         `${isCustomerStream && isPickupEvent ? 'Customer / Outlet' : 'Supplier / Vendor'}: ${partyDisplay}`,
@@ -2232,11 +2470,23 @@ export const notificationService = {
           subject,
           html: htmlBody,
           isTestMode: testActive,
-          isTestModeExplicitRecipients: testActive && !isPickupEvent,
+          isTestModeExplicitRecipients: testActive,
           ...(testActive && isPickupEvent ? {
-            hasCustomTestRecipients: hasCustomTestProfileOrGlobal,
-            testToList: baseToList,
-            testCcList: baseCcList
+            hasCustomTestRecipients: Boolean(hasCustomTestProfileOrGlobal || supplierToList.length > 0 || supplierCcList.length > 0),
+            testToList: toList,
+            testCcList: finalCcList
+          } : {}),
+          ...(testActive ? {
+            liveRecipientsPreview: this.resolveLiveRecipientsPreview({
+              emailType: profileKey,
+              report: primaryReport,
+              reports: effectiveReports,
+              allReports,
+              catalogProducts,
+              includeFollowUpRecipients: isPickupEvent,
+              excludeSuppliers: isScrapEvent,
+              blockedSupplierEmails
+            })
           } : {}),
           emailType: profileKey,
           sandboxEmail,
@@ -2493,8 +2743,11 @@ export const notificationService = {
       const profileKey = 'supplier_followup';
       const config = this.resolveCompanyConfig(report, profileKey, testActive);
       const sandboxEmail = this.getTestSandboxEmail();
+      const followUpCfg = this.getDailyFollowUpConfig();
       const wf = computeFourStepWorkflow(report, catalogProducts, {
-        customerFollowUpDefaultEnabled: this.getDailyFollowUpConfig().customerFollowUpDefaultEnabled
+        customerFollowUpDefaultEnabled: followUpCfg.customerFollowUpDefaultEnabled,
+        testStepIntervalSeconds: testActive ? followUpCfg.testStepIntervalSeconds : 0,
+        directory: this._readCachedSupplierDirectory(testActive)
       });
       const partyTo = Array.isArray(wf?.party?.toEmails) ? wf.party.toEmails : [];
       const partyCc = Array.isArray(wf?.party?.ccEmails) ? wf.party.ccEmails : [];
@@ -2502,6 +2755,15 @@ export const notificationService = {
       const finalToList = toList.length > 0 ? toList : [sandboxEmail];
       const toSet = new Set(finalToList);
       const ccList = Array.from(new Set([...(config.baseCcList || []), ...partyCc].filter((e) => e && !toSet.has(e))));
+      const liveClosedPreview = testActive
+        ? this.resolveLiveRecipientsPreview({
+            emailType: 'supplier_followup',
+            report,
+            allReports,
+            catalogProducts,
+            includeFollowUpRecipients: true
+          })
+        : null;
 
       const content = buildCaseClosedThankYouEmailContent({
         report,
@@ -2509,6 +2771,7 @@ export const notificationService = {
         catalogProducts,
         workflow: wf,
         actualRecipients: { toList: finalToList, ccList },
+        liveRecipientsPreview: liveClosedPreview,
         prefix: report?.rma_type === 'supplier_outbound' ? 'RMASTATUS' : 'RMA',
         isTestMode: testActive,
         sandboxEmail,
@@ -2529,6 +2792,7 @@ export const notificationService = {
           text: content.text,
           isTestMode: testActive,
           isTestModeExplicitRecipients: testActive,
+          ...(liveClosedPreview ? { liveRecipientsPreview: liveClosedPreview } : {}),
           emailType: 'followup_closed',
           sandboxEmail,
           attachments: []
@@ -2654,6 +2918,40 @@ export const notificationService = {
       if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
       const res = await fetch('/api/send-email?action=reply-sync-logs', {
+        method: 'GET',
+        headers
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        return {
+          success: false,
+          status: res.status,
+          error: data?.message || data?.error || `HTTP ${res.status}`,
+          statusSummary: null,
+          logs: []
+        };
+      }
+      return data || { success: false, error: 'Empty response from server.', statusSummary: null, logs: [] };
+    } catch (err) {
+      return { success: false, error: err.message, statusSummary: null, logs: [] };
+    }
+  },
+
+  /**
+   * Fetch persisted Outbound 10-Day Daily Follow-Up & Auto-Dispose scheduler health & run logs
+   */
+  async getDailyFollowUpLogs() {
+    try {
+      let accessToken = '';
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        accessToken = session?.access_token || '';
+      } catch {}
+
+      const headers = {};
+      if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+      const res = await fetch('/api/send-email?action=followup-logs', {
         method: 'GET',
         headers
       });

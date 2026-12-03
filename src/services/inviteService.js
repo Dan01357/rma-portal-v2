@@ -934,6 +934,12 @@ export const inviteService = {
         html,
         isTestMode: isTestInv,
         isTestModeExplicitRecipients: explicitTestRecipients,
+        ...(isTestInv ? {
+          liveRecipientsPreview: {
+            toList: [primaryEmail].filter(Boolean),
+            ccList: ccEmails
+          }
+        } : {}),
         emailType: 'invite_email',
         text: `Pingcon RMA Portal Link: ${inviteUrl}\n\nAuthorized for: ${recipientsText}\nValidity: ${expDateStr}\n\nThis link is locked to authorized Google account(s). Forwarding to unauthorized users is prohibited.`
       })

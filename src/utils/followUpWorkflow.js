@@ -775,8 +775,12 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
   const isScrapped =
     isAutoDisposed ||
     workflowRes === 'scrapped_no_reorder' ||
+    workflowRes === 'scrapped_reorder' ||
+    workflowRes === 'scrapped' ||
     statusLower === 'scrapped' ||
-    statusLower === 'disposed';
+    statusLower === 'disposed' ||
+    dispLower.includes('scrap') ||
+    dispLower.includes('dispose');
   const isCreditMemoIssued =
     statusLower === 'credit_memo_issued' ||
     Boolean(report?.credit_memo_number || report?.credit_memo_no);
@@ -837,9 +841,14 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
   // (1) isTestRecord(report) === true, AND (2) testStepIntervalSeconds > 0.
   // Live Production RMAs unconditionally stay on Asia/Manila 1-calendar-day logic.
   const isReportTest = isTestRecord(report);
-  const requestedStepSeconds = normalizeTestStepIntervalSeconds(
-    options.testStepIntervalSeconds ?? options.followUpConfig?.testStepIntervalSeconds ?? 0
-  );
+  const rawStepOpt = options.testStepIntervalSeconds !== undefined
+    ? options.testStepIntervalSeconds
+    : (options.followUpConfig?.testStepIntervalSeconds !== undefined
+        ? options.followUpConfig.testStepIntervalSeconds
+        : (isReportTest && Number(followUpMeta.last_sent_sim_interval_sec || 0) > 0
+            ? Number(followUpMeta.last_sent_sim_interval_sec)
+            : 0));
+  const requestedStepSeconds = normalizeTestStepIntervalSeconds(rawStepOpt);
   const testStepIntervalSeconds = isReportTest && requestedStepSeconds > 0 ? requestedStepSeconds : 0;
   const isAcceleratedTestSla = testStepIntervalSeconds > 0;
 
@@ -914,6 +923,27 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
         : (day0Ymd ? diffManilaCalendarDays(`${day0Ymd}T00:00:00+08:00`, pickedUpAtIso) : null))
     : null;
   const pickedUpDisplayHm = pickedUpAtIso ? formatMonthDayYearHm(pickedUpAtIso) : '';
+
+  const effectiveCloseIso = caseClosedAtIso || (isClosed ? (meta.resolved_at || report?.updated_at || nowDate.toISOString()) : null);
+  const parsedClosedMs = effectiveCloseIso ? new Date(effectiveCloseIso).getTime() : NaN;
+  const closedDayIdx = isClosed && effectiveCloseIso
+    ? (isAcceleratedTestSla
+        ? (!Number.isNaN(parsedClosedMs)
+            ? Math.max(0, Math.floor((parsedClosedMs - startedMs) / (testStepIntervalSeconds * 1000)))
+            : null)
+        : (day0Ymd ? diffManilaCalendarDays(`${day0Ymd}T00:00:00+08:00`, effectiveCloseIso) : null))
+    : null;
+  const closedDisplayHm = effectiveCloseIso ? formatMonthDayYearHm(effectiveCloseIso) : '';
+  const nonPickupCloseLabel = isRestocked
+    ? 'Restocked'
+    : isScrapped
+      ? 'Scrapped / Disposed'
+      : isRejected
+        ? 'Claim Rejected'
+        : isCreditMemoIssued
+          ? 'Credit Memo Issued'
+          : 'Case Closed';
+
   const currentDayFromReport = isAcceleratedTestSla
     ? calendarDay
     : (day0Ymd ? diffManilaCalendarDays(`${day0Ymd}T00:00:00+08:00`, nowDate) : calendarDay);
@@ -921,27 +951,41 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
 
   const timelineDays = [];
   if (day0Ymd) {
+    const day0DateMdy = formatMonthDayYear(startedMs) || formatMonthDayYear(day0Ymd) || day0Ymd;
     const day0Display = isAcceleratedTestSla
-      ? `${formatManilaTimeHms(startedMs)} (+0s)`
-      : (formatMonthDayYearHm(reportDateIso) || formatMonthDayYear(day0Ymd));
+      ? `${day0DateMdy} ${formatManilaTimeHms(startedMs)} (+0s)`
+      : (formatMonthDayYearHm(reportDateIso) || day0DateMdy);
+    const closedOnDay0NonPickup = !pickedUpAtIso && isClosed && !exceededAfter10 && closedDayIdx === 0;
     timelineDays.push({
       day: 0,
       dateYmd: day0Ymd,
       dateLabel: day0Display,
       statusText: pickedUpAtIso && pickedUpDayIdx === 0
-        ? `Yes — Picked up on ${pickedUpDisplayHm}`
-        : `Report Logged (${day0Display})`,
-      state: pickedUpAtIso && pickedUpDayIdx === 0 ? 'picked_up' : 'reported'
+        ? `Yes — Picked up on ${pickedUpDisplayHm} (Day 0)`
+        : closedOnDay0NonPickup
+          ? `Closed — ${nonPickupCloseLabel} on ${closedDisplayHm} (Day 0)`
+          : `Report Logged (${day0Display})`,
+      state: pickedUpAtIso && pickedUpDayIdx === 0
+        ? 'picked_up'
+        : closedOnDay0NonPickup
+          ? (isScrapped ? 'expired' : 'picked_up')
+          : 'reported'
     });
 
     for (let d = 1; d <= FOLLOW_UP_MAX_DAYS; d++) {
       const simStepMs = startedMs + d * testStepIntervalSeconds * 1000;
       const dYmd = isAcceleratedTestSla ? getManilaDateYmd(simStepMs) : addManilaCalendarDaysYmd(day0Ymd, d);
-      const dDateLabel = isAcceleratedTestSla
-        ? `${formatManilaTimeHms(simStepMs)} (+${formatDurationCompact(d * testStepIntervalSeconds)})`
+      const dDateMdy = isAcceleratedTestSla
+        ? (formatMonthDayYear(simStepMs) || dYmd)
         : (formatMonthDayYear(`${dYmd}T12:00:00+08:00`) || dYmd);
+      const dDateLabel = isAcceleratedTestSla
+        ? `${dDateMdy} ${formatManilaTimeHms(simStepMs)} (+${formatDurationCompact(d * testStepIntervalSeconds)})`
+        : dDateMdy;
       const wasPickedUpOnDay = Boolean(pickedUpAtIso) && pickedUpDayIdx === d;
       const wasPickedUpEarlier = Boolean(pickedUpAtIso) && pickedUpDayIdx !== null && pickedUpDayIdx < d;
+      const wasPickedUpLater = Boolean(pickedUpAtIso) && pickedUpDayIdx !== null && pickedUpDayIdx > d;
+      const wasClosedNonPickupOnDay = !pickedUpAtIso && isClosed && !exceededAfter10 && closedDayIdx === d;
+      const wasClosedNonPickupLater = !pickedUpAtIso && isClosed && !exceededAfter10 && closedDayIdx !== null && closedDayIdx > d;
       const wasDispatched = isAcceleratedTestSla
         ? dispatchedDays.has(d)
         : (dispatchedPhtDates.has(dYmd) || dispatchedDays.has(d));
@@ -950,14 +994,20 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
       let state = 'upcoming';
 
       if (wasPickedUpOnDay) {
-        statusText = `Yes — Picked up on ${pickedUpDisplayHm}`;
+        statusText = `Yes — Picked up on ${pickedUpDisplayHm} (Day ${d})`;
         state = 'picked_up';
       } else if (wasPickedUpEarlier) {
-        statusText = `Halted — Picked up on ${pickedUpDisplayHm}`;
+        statusText = `Halted — Picked up on ${pickedUpDisplayHm} (Day ${pickedUpDayIdx})`;
         state = 'halted';
+      } else if (wasPickedUpLater) {
+        statusText = wasDispatched
+          ? (isAcceleratedTestSla ? 'No — Simulated follow-up dispatched' : 'No — Daily follow-up dispatched')
+          : 'No — Not picked up yet';
+        state = wasDispatched ? 'dispatched' : 'past';
       } else if (exceededAfter10) {
         if (d === FOLLOW_UP_MAX_DAYS) {
-          statusText = 'Exceeded Day 10 — Auto-Scrapped & Case Closed';
+          const dispTimeSuffix = autoDisposedAtIso ? ` (${formatMonthDayYearHm(autoDisposedAtIso)})` : '';
+          statusText = `Exceeded Day 10 — Auto-Scrapped & Case Closed${dispTimeSuffix}`;
           state = 'expired';
         } else {
           statusText = wasDispatched
@@ -965,6 +1015,14 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
             : 'No — Not picked up';
           state = 'past';
         }
+      } else if (wasClosedNonPickupOnDay) {
+        statusText = `Closed — ${nonPickupCloseLabel} on ${closedDisplayHm} (Day ${d})`;
+        state = isScrapped ? 'expired' : 'picked_up';
+      } else if (wasClosedNonPickupLater) {
+        statusText = wasDispatched
+          ? (isAcceleratedTestSla ? 'No — Simulated follow-up dispatched' : 'No — Daily follow-up dispatched')
+          : 'No — Not picked up';
+        state = wasDispatched ? 'dispatched' : 'past';
       } else if (isClosed) {
         statusText = `Halted — Case closed (${formatMonthDayYearHm(caseClosedAtIso || nowDate)})`;
         state = 'halted';
@@ -1344,10 +1402,13 @@ export function renderIncidentWorkflowBulletsHtml(wf) {
 }
 
 export function renderWorkflowStepsHtml(wf) {
+  const step2ModeNote = wf.isAcceleratedTestSla
+    ? `Simulated Day ${Math.min(wf.calendarDay, wf.maxDays)} of ${wf.maxDays} (${formatDurationCompact(wf.testStepIntervalSeconds)}/day • Asia/Manila)`
+    : `Day ${Math.min(wf.calendarDay, wf.maxDays)} of ${wf.maxDays} Calendar Days (Asia/Manila)`;
   const rows = [
-    { step: wf.step1.label || 'Step 1 – RMA Filed', status: wf.step1.dateDisplay, detail: `ISO (YYYY-MM-DD): ${wf.step1.dateYmd || 'N/A'}` },
-    { step: `${wf.step2.label || 'Step 2 – Approval (Waiting for Supplier Pickup)'} (10 Calendar Days Max)`, status: wf.step2.text, detail: `Day ${Math.min(wf.calendarDay, wf.maxDays)} of ${wf.maxDays} Calendar Days (Asia/Manila)` },
-    { step: wf.step3.label || 'Step 3 – Health Hazard, Finished Picked Up', status: wf.step3.dateDisplay, detail: wf.step3.dateYmd ? `ISO (YYYY-MM-DD): ${wf.step3.dateYmd}` : 'Did the RMA get picked up yet?' },
+    { step: wf.step1.label || 'Step 1 – RMA Filed', status: wf.step1.dateDisplay, detail: `Date Format: MMM DD, YYYY • ISO: ${wf.step1.dateYmd || 'N/A'}` },
+    { step: `${wf.step2.label || 'Step 2 – Approval (Waiting for Supplier Pickup)'} (10 Calendar Days Max)`, status: wf.step2.text, detail: step2ModeNote },
+    { step: wf.step3.label || 'Step 3 – Health Hazard, Finished Picked Up', status: wf.step3.dateDisplay, detail: wf.step3.dateYmd ? `Date Format: MMM DD, YYYY • ISO: ${wf.step3.dateYmd}` : 'Did the RMA get picked up yet?' },
     { step: wf.step4.label || 'Step 4 – RMA Closed', status: wf.step4.dateDisplay, detail: wf.step4.reason }
   ];
 
@@ -1358,7 +1419,7 @@ export function renderWorkflowStepsHtml(wf) {
       <thead>
         <tr>
           <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px; text-transform: uppercase;">4-Step Workflow Stage</th>
-          <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px; text-transform: uppercase;">Status / Date &amp; Time</th>
+          <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px; text-transform: uppercase;">Status / Date &amp; Time (MMM DD, YYYY)</th>
           <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px; text-transform: uppercase;">Details</th>
         </tr>
       </thead>
@@ -1374,11 +1435,11 @@ export function renderWorkflowStepsHtml(wf) {
     </table>
 
     ${days.length > 0 ? `
-    <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 14px 0 6px;">Step 2 Daily Pickup Tracker — Day 0 to Day 10 (Did the RMA get picked up?)</div>
+    <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 14px 0 6px;">Step 2 Daily Pickup Tracker — Day 0 to Day 10 (Format: MMM DD, YYYY • Asia/Manila)</div>
     <table style="width: 100%; border-collapse: collapse; font-size: 11px; border: 1px solid #e2e8f0;">
       <thead>
         <tr>
-          <th style="background: #f1f5f9; color: #334155; text-align: left; padding: 6px 8px; border-bottom: 1px solid #cbd5e1;">Day &amp; Manila Date</th>
+          <th style="background: #f1f5f9; color: #334155; text-align: left; padding: 6px 8px; border-bottom: 1px solid #cbd5e1;">Day &amp; Manila Date (MMM DD, YYYY)</th>
           <th style="background: #f1f5f9; color: #334155; text-align: left; padding: 6px 8px; border-bottom: 1px solid #cbd5e1;">Did the RMA get picked up?</th>
         </tr>
       </thead>
@@ -1494,6 +1555,38 @@ function renderItemsAndPhotosHtml(report, allReports, catalogProducts) {
   return { rows, photos, tableHtml, photosHtml };
 }
 
+function renderLivePreviewBlockHtml(liveRecipientsPreview, { internalOnlyScrap = false } = {}) {
+  if (!liveRecipientsPreview || typeof liveRecipientsPreview !== 'object') return '';
+  const liveTo = Array.isArray(liveRecipientsPreview.toList) ? liveRecipientsPreview.toList.filter(Boolean) : [];
+  const liveCc = Array.isArray(liveRecipientsPreview.ccList) ? liveRecipientsPreview.ccList.filter(Boolean) : [];
+  const liveSupTo = Array.isArray(liveRecipientsPreview.supplierToList) ? liveRecipientsPreview.supplierToList.filter(Boolean) : [];
+  const liveSupCc = Array.isArray(liveRecipientsPreview.supplierCcList) ? liveRecipientsPreview.supplierCcList.filter(Boolean) : [];
+  if (liveTo.length === 0 && liveCc.length === 0 && liveSupTo.length === 0 && liveSupCc.length === 0) return '';
+
+  return `
+    <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #f59e0b; font-size: 11px; color: #78350f; font-weight: 600; line-height: 1.5;">
+      <div style="font-weight: 800; color: #92400e; margin-bottom: 2px;">📋 If Live Production — Would Send To (Not Actually Emailed During Test):</div>
+      • <strong>Live Production TO:</strong> <span style="font-family: monospace;">${escapeHtml(liveTo.length > 0 ? liveTo.join(', ') : 'None configured')}</span><br/>
+      • <strong>Live Production CC:</strong> <span style="font-family: monospace;">${escapeHtml(liveCc.length > 0 ? liveCc.join(', ') : 'None')}</span>
+      ${internalOnlyScrap
+        ? '<br/>• <strong>External Suppliers:</strong> Excluded (Strictly Internal Only)'
+        : (liveSupTo.length > 0 || liveSupCc.length > 0
+            ? `<br/>• <strong>Live Supplier Email(s) Included:</strong> <span style="font-family: monospace;">${escapeHtml(liveSupTo.join(', ') || 'Pending Assignment')}</span>${liveSupCc.length > 0 ? ` (CC: <span style="font-family: monospace;">${escapeHtml(liveSupCc.join(', '))}</span>)` : ''}`
+            : '')}
+    </div>
+  `;
+}
+
+function formatLivePreviewPlainText(liveRecipientsPreview) {
+  if (!liveRecipientsPreview || typeof liveRecipientsPreview !== 'object') return [];
+  const liveTo = Array.isArray(liveRecipientsPreview.toList) ? liveRecipientsPreview.toList.filter(Boolean) : [];
+  const liveCc = Array.isArray(liveRecipientsPreview.ccList) ? liveRecipientsPreview.ccList.filter(Boolean) : [];
+  if (liveTo.length === 0 && liveCc.length === 0) return [];
+  return [
+    `LIVE PRODUCTION PREVIEW (Not sent in Test Mode) — TO: ${liveTo.join(', ') || 'None'}${liveCc.length > 0 ? ` | CC: ${liveCc.join(', ')}` : ''}`
+  ];
+}
+
 export function buildFollowUpEmailContent({
   report,
   allReports = [],
@@ -1501,6 +1594,7 @@ export function buildFollowUpEmailContent({
   workflow = null,
   supplierGroup = null,
   actualRecipients = null,
+  liveRecipientsPreview = null,
   internalOnly = null,
   attachFilename = '',
   prefix = 'RMA',
@@ -1551,9 +1645,10 @@ export function buildFollowUpEmailContent({
   const testBannerHtml = isTestMode
     ? `
       <div style="background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; font-weight: 700; line-height: 1.5;">
-        🧪 TEST MODE ACTIVE${wf.isAcceleratedTestSla ? ` (Accelerated SLA: 1 Simulated Day = ${escapeHtml(formatDurationCompact(wf.testStepIntervalSeconds))})` : ''} — Live vendor directory bypassed.<br/>
-        Routed TO: <span style="font-family: monospace;">${escapeHtml(routedToList.join(', '))}</span>${routedCcList.length > 0 ? ` • CC: <span style="font-family: monospace;">${escapeHtml(routedCcList.join(', '))}</span>` : ''}<br/>
-        ${savedSupplierTo.length > 0 ? `Saved Test Supplier Email(s): <span style="font-family: monospace;">${escapeHtml(savedSupplierTo.join(', '))}</span>${savedSupplierCc.length > 0 ? ` (CC: ${escapeHtml(savedSupplierCc.join(', '))})` : ''}` : `Supplier Email: Pending Assignment (Internal/Sandbox Recipients Only)`}
+        🧪 TEST MODE ACTIVE${wf.isAcceleratedTestSla ? ` (Accelerated SLA: 1 Simulated Day = ${escapeHtml(formatDurationCompact(wf.testStepIntervalSeconds))})` : ''} — Safe Sandbox Delivery (Live production emails were NOT emailed).<br/>
+        Test Delivery TO: <span style="font-family: monospace;">${escapeHtml(routedToList.join(', '))}</span>${routedCcList.length > 0 ? ` • CC: <span style="font-family: monospace;">${escapeHtml(routedCcList.join(', '))}</span>` : ''}<br/>
+        ${savedSupplierTo.length > 0 ? `Saved Test Supplier Email(s): <span style="font-family: monospace;">${escapeHtml(savedSupplierTo.join(', '))}</span>${savedSupplierCc.length > 0 ? ` (CC: ${escapeHtml(savedSupplierCc.join(', '))})` : ''}` : `Test Supplier Email: Pending Assignment (Internal/Sandbox Recipients Only)`}
+        ${renderLivePreviewBlockHtml(liveRecipientsPreview)}
       </div>`
     : '';
 
@@ -1619,7 +1714,10 @@ export function buildFollowUpEmailContent({
     subject,
     `Status: ${statusLine}`,
     `${wf.isSupplierStream ? 'Supplier' : 'Party'}: ${partyName}${isInternalReminder ? ' [Internal Reminder — Supplier Email Pending]' : ''}`,
-    ...(isTestMode ? [`TEST MODE — Routed TO: ${routedToList.join(', ')}${routedCcList.length > 0 ? ` | CC: ${routedCcList.join(', ')}` : ''}`] : []),
+    ...(isTestMode ? [
+      `TEST MODE — Routed TO: ${routedToList.join(', ')}${routedCcList.length > 0 ? ` | CC: ${routedCcList.join(', ')}` : ''}`,
+      ...formatLivePreviewPlainText(liveRecipientsPreview)
+    ] : []),
     warningText,
     `Step 1 (RMA Filed): ${wf.step1.dateDisplay} | Step 2: ${wf.step2.text} | Step 3 (Finished Picked Up): ${wf.step3.dateDisplay} | Step 4 (RMA Closed): ${wf.step4.dateDisplay}`,
     ...timelineText,
@@ -1636,6 +1734,7 @@ export function buildAutoDisposedEmailContent({
   catalogProducts = [],
   workflow = null,
   actualRecipients = null,
+  liveRecipientsPreview = null,
   isTestMode = false,
   sandboxEmail = DEFAULT_SANDBOX_EMAIL,
   now = new Date()
@@ -1655,6 +1754,9 @@ export function buildAutoDisposedEmailContent({
   const routedCcStr = Array.isArray(actualRecipients?.ccList) && actualRecipients.ccList.length > 0
     ? actualRecipients.ccList.join(', ')
     : '';
+  const closedAtMdyHm = formatMonthDayYearHm(wf.caseClosedAtIso || now) || formatDateTimeYmdHm(now);
+  const step1Mdy = formatMonthDayYear(wf.step1.dateYmd || wf.startedAtIso) || wf.step1.dateYmd;
+  const step4Mdy = formatMonthDayYear(wf.step4.dateYmd || now) || getManilaDateYmd(now);
 
   const html = `
     <!DOCTYPE html>
@@ -1668,17 +1770,18 @@ export function buildAutoDisposedEmailContent({
           </div>
           <h1 style="margin: 0; font-size: 19px; font-weight: 800;">${isTestMode ? '[TEST] ' : ''}RMA Auto-Disposed After 10 Calendar Days: ${escapeHtml(rmaNumber)}</h1>
           <div style="font-size: 12px; opacity: 0.9; margin-top: 4px;">
-            ${wf.isSupplierStream ? 'Supplier / Vendor' : 'Customer / Party'}: <strong>${escapeHtml(partyName)}</strong> • Case automatically closed on ${escapeHtml(formatDateTimeYmdHm(now))} (Asia/Manila)
+            ${wf.isSupplierStream ? 'Supplier / Vendor' : 'Customer / Party'}: <strong>${escapeHtml(partyName)}</strong> • Case automatically closed on <strong>${escapeHtml(closedAtMdyHm)} PHT</strong> (Format: MMM DD, YYYY)
           </div>
         </div>
         <div style="padding: 24px;">
           ${isTestMode ? `
-          <div style="background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; font-weight: 700;">
-            🧪 TEST MODE ACTIVE${wf.isAcceleratedTestSla ? ` (Accelerated SLA: 1 Simulated Day = ${escapeHtml(formatDurationCompact(wf.testStepIntervalSeconds))})` : ''} — Routed strictly to Test internal recipients: <span style="font-family: monospace;">${escapeHtml(routedToStr)}</span>${routedCcStr ? ` (CC: ${escapeHtml(routedCcStr)})` : ''}.
+          <div style="background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; font-weight: 700; line-height: 1.5;">
+            🧪 TEST MODE ACTIVE${wf.isAcceleratedTestSla ? ` (Accelerated SLA: 1 Simulated Day = ${escapeHtml(formatDurationCompact(wf.testStepIntervalSeconds))})` : ''} — Routed strictly to Test internal recipients: <span style="font-family: monospace;">${escapeHtml(routedToStr)}</span>${routedCcStr ? ` (CC: <span style="font-family: monospace;">${escapeHtml(routedCcStr)}</span>)` : ''}.
+            ${renderLivePreviewBlockHtml(liveRecipientsPreview, { internalOnlyScrap: true })}
           </div>` : ''}
 
           <div style="background: #fff1f2; border: 1px solid #fecdd3; color: #881337; padding: 14px 16px; border-radius: 12px; margin-bottom: 18px; font-size: 13px;">
-            <strong>Internal Employees Only (Never Sent to External Suppliers):</strong> The 10-calendar-day pickup window (${wf.step1.dateYmd} to ${wf.step4.dateYmd || getManilaDateYmd(now)}) expired with no pickup recorded. This item has been automatically marked <strong>Scrapped / Disposed</strong> (<strong>Disposal / Scrap Area</strong>) due to health and sanitation risks, and the case is now closed.
+            <strong>Internal Employees Only (Never Sent to External Suppliers):</strong> The 10-calendar-day pickup window (<strong>${escapeHtml(step1Mdy)}</strong> to <strong>${escapeHtml(step4Mdy)}</strong> • Format: MMM DD, YYYY) expired with no pickup recorded. This item has been automatically marked <strong>Scrapped / Disposed</strong> (<strong>Disposal / Scrap Area</strong>) due to health and sanitation risks, and <strong>Step 4 – RMA Closed</strong> is now marked <strong>Case Closed</strong>.
           </div>
 
           <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #475569; margin-bottom: 4px;">4-Step Workflow &amp; Closure Audit</div>
@@ -1696,12 +1799,25 @@ export function buildAutoDisposedEmailContent({
     </html>
   `;
 
+  const timelineText = Array.isArray(wf.timelineDays)
+    ? wf.timelineDays.map((d) => (
+        d.day === 0
+          ? `  - Day 0 (Report Date): ${d.dateLabel} => ${d.statusText}`
+          : `  - Day ${d.day} (${d.dateLabel}) => ${d.statusText}`
+      ))
+    : [];
+
   const text = [
     subject,
     'INTERNAL OPERATIONS NOTICE — Employees Only (Never Sent to External Suppliers)',
     `Party: ${partyName}`,
-    `10-calendar-day pickup window expired on ${getManilaDateYmd(now)} (Asia/Manila). Item automatically disposed / case closed.`,
-    `Step 1 (RMA Filed): ${wf.step1.dateYmd} | Step 2: Expired (Day ${wf.calendarDay}) | Step 3 (Finished Picked Up): ${wf.step3.dateDisplay} | Step 4 (RMA Closed): ${wf.step4.dateDisplay} (${wf.step4.reason})`,
+    ...(isTestMode ? [
+      `TEST MODE — Routed TO: ${routedToStr}${routedCcStr ? ` | CC: ${routedCcStr}` : ''}`,
+      ...formatLivePreviewPlainText(liveRecipientsPreview)
+    ] : []),
+    `10-calendar-day pickup window (${step1Mdy} to ${step4Mdy}, Format: MMM DD, YYYY) expired on ${closedAtMdyHm} PHT. Item automatically disposed & Case Closed.`,
+    `Step 1 (RMA Filed): ${wf.step1.dateDisplay} | Step 2: ${wf.step2.text} | Step 3 (Finished Picked Up): ${wf.step3.dateDisplay} | Step 4 (RMA Closed): ${wf.step4.dateDisplay} (${wf.step4.reason})`,
+    ...timelineText,
     ...rows.map((it) => `- [${it.rmaNumber || it.rma_number || rmaNumber}] ${it.name} (${it.totalPieces} ${it.unitName}) • ${it.reason || 'Damaged'}`)
   ].join('\n');
 
@@ -1714,6 +1830,7 @@ export function buildCaseClosedThankYouEmailContent({
   catalogProducts = [],
   workflow = null,
   actualRecipients = null,
+  liveRecipientsPreview = null,
   prefix = 'RMA',
   isTestMode = false,
   sandboxEmail = DEFAULT_SANDBOX_EMAIL,
@@ -1743,8 +1860,9 @@ export function buildCaseClosedThankYouEmailContent({
 
   const testBannerHtml = isTestMode
     ? `
-      <div style="background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; font-weight: 700;">
-        🧪 TEST MODE ACTIVE — Routed TO: <span style="font-family: monospace;">${escapeHtml(routedToStr)}</span>${routedCcStr ? ` (CC: ${escapeHtml(routedCcStr)})` : ''}.
+      <div style="background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; font-weight: 700; line-height: 1.5;">
+        🧪 TEST MODE ACTIVE — Routed TO: <span style="font-family: monospace;">${escapeHtml(routedToStr)}</span>${routedCcStr ? ` (CC: <span style="font-family: monospace;">${escapeHtml(routedCcStr)}</span>)` : ''}.
+        ${renderLivePreviewBlockHtml(liveRecipientsPreview)}
       </div>`
     : '';
 
