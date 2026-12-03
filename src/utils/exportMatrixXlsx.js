@@ -27,7 +27,7 @@ import {
   parseCreditMemoMeta,
   resolveReorderStatus
 } from './rmaHelpers.js';
-import { buildStoredZip, colToLetter, escapeXml } from './exportXlsx.js';
+import { buildStoredZip, colToLetter, escapeXml, downloadXlsxBytes } from './exportXlsx.js';
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const DEFAULT_MATRIX_START_DATE = '2026-10-01';
@@ -966,13 +966,11 @@ export function buildRmaMatrixXlsxBytes({
 }
 
 /**
- * Generates and downloads the real Overall RMA Matrix .xlsx file in the browser.
+ * Generates and downloads the real Overall RMA Matrix .xlsx file in the browser
+ * (password-protected when Admin `.xlsx` protection is enabled).
  */
-export function downloadRmaMatrixXlsx(options) {
+export async function downloadRmaMatrixXlsx(options) {
   const { bytes, dataset } = buildRmaMatrixXlsxBytes(options);
-  const blob = new Blob([bytes], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-  });
 
   const prefix = options.isTestMode ? 'TEST_' : '';
   const ts = formatSaveFileTimestamp(new Date());
@@ -983,14 +981,6 @@ export function downloadRmaMatrixXlsx(options) {
       : 'Overall_RMA_Matrix_Report';
   const filename = `${prefix}${streamTag}_${dataset.startDate}_to_${dataset.endDate} ${ts}.xlsx`;
 
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-
+  await downloadXlsxBytes(bytes, filename);
   return { filename, dataset };
 }

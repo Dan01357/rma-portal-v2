@@ -2052,6 +2052,28 @@ Each test scenario defines:
 
 ---
 
+## Section 30: Phase 30 — System-Wide Excel (`.xlsx`) Password Protection Across All Emails & Downloads
+
+- [ ] **TC-P30-01 (System-Wide `.xlsx` Password Protection Settings UI)**
+  * **Location**: Admin -> `System Settings` -> `[data-testid="xlsx-password-protection-card"]` (`SettingsTab.jsx`)
+  * **Action**:
+    1. Verify the card title reads **`System-Wide Excel (.xlsx) Password Protection`** and the checkbox reads **`Require Password to Open All Generated .xlsx Files`**.
+    2. Enable the checkbox, enter a password, and click **`Save .xlsx Password`**.
+  * **Expected Behavior**: Persists `{ enabled: true, password }` to `rma_settings.xlsx_protection_config` and displays `Protected` badge + system-wide confirmation banner.
+
+- [ ] **TC-P30-02 (All Outbound Email `.xlsx` Attachments & `includeAttachmentBase64` Encrypted)**
+  * **Location**: `api/send-email.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/dailyMatrixEmailHandler.js`, `api/_lib/xlsxCrypto.js`
+  * **Expected Behavior**:
+    1. All `.xlsx` attachments dispatched through `/api/send-email` (regardless of `emailType`), `daily-followup`, `daily-matrix`, `daily-summary`, `daily-audit-matrix`, and supplier `RMASTATUS-` emails start with OLE2 magic bytes (`0xD0 0xCF 0x11 0xE0`) and decrypt cleanly using the Admin password.
+    2. `includeAttachmentBase64=true` responses from `dailyMatrixEmailHandler.js` also return encrypted bytes when protection is enabled.
+
+- [ ] **TC-P30-03 (All Browser Portal `.xlsx` Downloads Encrypted via `/api/send-email?action=encrypt-xlsx`)**
+  * **Location**: `src/utils/exportXlsx.js` (`downloadXlsxBytes`, `downloadTableXlsx`), `exportMatrixXlsx.js`, `exportSummaryXlsx.js`, `exportAuditMatrixXlsx.js`, `exportCsv.js`, `RMAMatrixExportModal.jsx`, `CustomerHubTab.jsx`, `SupplierClaimsTab.jsx`, `CreditMemosTab.jsx`, `TicketsVaultTab.jsx`, `RMAReportsModal.jsx`
+  * **Action**: With password protection enabled, click any Excel download button (`Download Excel Matrix (.xlsx)`, `Download Daily Summary (.xlsx)`, `Download 3-Tab Audit Matrix (.xlsx)`, `Export Inbound (.xlsx)`, `Export Supplier Claims (.xlsx)`, `Export Excel (.xlsx)` in Credit Memos / Full Audit Log, `Export Vault (.xlsx)`).
+  * **Expected Behavior**: Every downloaded `.xlsx` file is encrypted server-side via `POST /api/send-email?action=encrypt-xlsx` using the Admin-configured password (never exposing the password in API responses) and opens in Excel/LibreOffice only when that password is entered. When protection is disabled, files download unencrypted (`PK` ZIP header).
+
+---
+
 ## QA Director Sign-Off & Verification Protocol
 
 | Verification Stage | Target System | Status | Lead QA Signature |
@@ -2069,4 +2091,5 @@ Each test scenario defines:
 | **Phase 27: `Serial No.` Exports, Test Mode Recipients/Sync, Multi-QR Sheet, Full Reset, Pinpoint GPS & Live Cam** | Live Production & Full E2E | `VERIFIED (PLAYWRIGHT 01-09)` | *Lead QA Director* |
 | **Phase 28: QR Consolidated vs Per-Item Toggle, Zero `store_branch` on RTV, `13:00` Auto Follow-Up & Per-Item `.xlsx` Sync** | Live Production & Full E2E | `VERIFIED (PLAYWRIGHT 01-10)` | *Lead QA Director* |
 | **Phase 29: Incident Email Theme, `RMASTATUS` Follow-Ups, Encrypted Scoped `.xlsx` & Natural RMA Sorting** | Emails, Exports & Admin Tables | `VERIFIED (UNIT + PLAYWRIGHT)` | *Lead QA Director* |
+| **Phase 30: System-Wide `.xlsx` Password Protection (All Emails + All Browser Downloads)** | `xlsxCrypto`, `send-email`, & All Exporters | `VERIFIED (UNIT + BUILD)` | *Lead QA Director* |
 

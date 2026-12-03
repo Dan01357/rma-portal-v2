@@ -20,7 +20,7 @@ import {
   isTrashedRecord
 } from './rmaHelpers.js';
 import { DEFAULT_MATRIX_START_DATE, toManilaDateKey } from './exportMatrixXlsx.js';
-import { buildMultiSheetWorkbookBytes, buildTableStylesXml, colToLetter, escapeXml } from './exportXlsx.js';
+import { buildMultiSheetWorkbookBytes, buildTableStylesXml, colToLetter, escapeXml, downloadXlsxBytes } from './exportXlsx.js';
 
 function normalizeSupKey(val) {
   return String(val || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
@@ -332,23 +332,13 @@ export function buildRmaAuditMatrixXlsxBytes(options = {}) {
   return { bytes, dataset };
 }
 
-export function downloadRmaAuditMatrixXlsx(options = {}) {
+export async function downloadRmaAuditMatrixXlsx(options = {}) {
   const { bytes, dataset } = buildRmaAuditMatrixXlsxBytes(options);
   const prefix = options.isTestMode ? 'TEST_' : '';
   const code = options.supplierKeyFilter ? 'RMASTATUS-AUDITMATRIX' : 'RMA-AUDITMATRIX';
   const ts = formatSaveFileTimestamp(new Date());
   const filename = `${prefix}${code}_${dataset.startDate}_to_${dataset.endDate} ${ts}.xlsx`;
 
-  const blob = new Blob([bytes], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  await downloadXlsxBytes(bytes, filename);
   return { filename, dataset };
 }

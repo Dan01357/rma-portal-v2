@@ -320,10 +320,85 @@ export function buildMultiSheetWorkbookBytes({ sheets = [], stylesXml = buildTab
   return buildStoredZip(zipFiles);
 }
 
+function uint8ToBase64(u8) {
+  let bin = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < u8.length; i += chunkSize) {
+    bin += String.fromCharCode(...u8.subarray(i, i + chunkSize));
+  }
+  return btoa(bin);
+}
+
+function base64ToUint8(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    out[i] = bin.charCodeAt(i);
+  }
+  return out;
+}
+
 /**
- * Download a genuine .xlsx file in the browser.
+ * Encrypts `.xlsx` bytes via `/api/send-email?action=encrypt-xlsx` when Admin password
+ * protection (`rma_settings.xlsx_protection_config`) is enabled, then triggers browser download.
  */
-export function downloadTableXlsx({ sheetName = 'Export', title = '', subtitle = '', filename, columns = [], rows = [] }) {
+export async function downloadXlsxBytes(bytes, filename) {
+  const rawU8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let finalU8 = rawU8;
+
+  if (typeof window !== 'undefined' && typeof fetch === 'function') {
+    let localProtEnabled = false;
+    try {
+      const rawCfg = localStorage.getItem('rma_portal_xlsx_protection_config');
+      if (rawCfg) {
+        const parsed = JSON.parse(rawCfg);
+        localProtEnabled = Boolean(parsed?.enabled && String(parsed?.password || '').length > 0);
+      }
+    } catch {}
+
+    try {
+      const res = await fetch('/api/send-email?action=encrypt-xlsx', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fileBase64: uint8ToBase64(rawU8) })
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = await res.json().catch(() => null);
+      if (data?.success && data.encrypted && data.fileBase64) {
+        finalU8 = base64ToUint8(data.fileBase64);
+      } else if (!data?.success) {
+        throw new Error(data?.message || data?.error || 'Encryption endpoint returned failure');
+      }
+    } catch (encErr) {
+      if (localProtEnabled) {
+        throw new Error(`Unable to password-protect .xlsx download (${encErr?.message || 'network error'}). Please check your connection and try again.`);
+      }
+    }
+  }
+
+  const blob = new Blob([finalU8], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 1000);
+
+  return filename;
+}
+
+/**
+ * Download a genuine .xlsx file in the browser (password-protected when configured).
+ */
+export async function downloadTableXlsx({ sheetName = 'Export', title = '', subtitle = '', filename, columns = [], rows = [] }) {
   const bytes = buildTableXlsxBytes({ sheetName, title, subtitle, columns, rows });
   const rawBase = String(filename || 'Export.xlsx').replace(/\.(csv|xlsx)$/i, '');
   let safeFilename = `${rawBase}.xlsx`;
@@ -346,20 +421,5 @@ export function downloadTableXlsx({ sheetName = 'Export', title = '', subtitle =
       safeFilename = `${rawBase}.xlsx`;
     }
   }
-  const blob = new Blob([bytes], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-  });
-
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = safeFilename;
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => {
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  }, 1000);
-
-  return safeFilename;
+  return await downloadXlsxBytes(bytes, safeFilename);
 }

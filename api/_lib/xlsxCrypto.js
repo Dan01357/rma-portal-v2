@@ -28,7 +28,8 @@ export function parseXlsxProtectionValue(rawValue) {
 }
 
 /**
- * Loads the New RMA Alert `.xlsx` password-protection configuration strictly from Supabase `rma_settings`.
+ * Loads the system-wide `.xlsx` password-protection configuration strictly from Supabase `rma_settings`.
+ * Applies to all generated `.xlsx` files (alerts, follow-ups, matrices, summaries, and downloads).
  * Never reads hardcoded passwords or environment variables.
  */
 export async function resolveXlsxProtectionConfig(dbClient = supabase) {
@@ -49,16 +50,86 @@ export async function resolveXlsxProtectionConfig(dbClient = supabase) {
   }
 }
 
+function isBufferEncrypted(buf) {
+  if (!buf || buf.length < 4) return false;
+  if (buf[0] !== 0xd0 || buf[1] !== 0xcf || buf[2] !== 0x11 || buf[3] !== 0xe0) {
+    return false;
+  }
+  try {
+    return Boolean(officeCrypto.isEncrypted(buf));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Encrypts a `.xlsx` Buffer with ECMA-376 password protection when a password is provided.
- * Skips encryption cleanly if password is empty.
+ * Skips encryption cleanly if password is empty or the buffer is already OLE2-encrypted.
  */
 export async function encryptXlsxBuffer(buffer, password) {
   const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
   const pwd = String(password ?? '');
-  if (!pwd) return buf;
+  if (!pwd || isBufferEncrypted(buf)) return buf;
   const encrypted = await officeCrypto.encrypt(buf, { password: pwd });
   return Buffer.isBuffer(encrypted) ? encrypted : Buffer.from(encrypted);
+}
+
+/**
+ * Serverless endpoint handler (`POST /api/send-email?action=encrypt-xlsx`) that encrypts
+ * client-generated `.xlsx` bytes with the Admin-configured password from `rma_settings.xlsx_protection_config`.
+ */
+export async function handleEncryptXlsx(req, res, payload = {}, dbClient = supabase) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({
+      success: false,
+      error: 'METHOD_NOT_ALLOWED',
+      message: 'Use POST with { fileBase64 }.'
+    });
+  }
+
+  const rawB64 = typeof payload?.fileBase64 === 'string' ? payload.fileBase64.trim() : '';
+  if (!rawB64) {
+    return res.status(400).json({
+      success: false,
+      error: 'MISSING_FILE_BASE64',
+      message: 'Provide base64-encoded .xlsx bytes under fileBase64.'
+    });
+  }
+
+  const rawBuf = Buffer.from(rawB64, 'base64');
+  const maxBytes = 15 * 1024 * 1024;
+  if (rawBuf.length < 4 || rawBuf.length > maxBytes) {
+    return res.status(400).json({
+      success: false,
+      error: 'INVALID_XLSX_SIZE',
+      message: 'Invalid or oversized .xlsx payload.'
+    });
+  }
+
+  const isZip = rawBuf[0] === 0x50 && rawBuf[1] === 0x4b;
+  const isOle2 = isBufferEncrypted(rawBuf);
+  if (!isZip && !isOle2) {
+    return res.status(400).json({
+      success: false,
+      error: 'INVALID_XLSX_FORMAT',
+      message: 'Payload must be a valid .xlsx workbook.'
+    });
+  }
+
+  const protCfg = await resolveXlsxProtectionConfig(dbClient);
+  if (!protCfg?.enabled || !protCfg?.password) {
+    return res.status(200).json({
+      success: true,
+      encrypted: false
+    });
+  }
+
+  const encBuf = isOle2 ? rawBuf : await encryptXlsxBuffer(rawBuf, protCfg.password);
+  return res.status(200).json({
+    success: true,
+    encrypted: true,
+    fileBase64: encBuf.toString('base64')
+  });
 }
 
 /**

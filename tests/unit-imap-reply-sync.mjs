@@ -1004,6 +1004,98 @@ test('bare RMA and RMASTATUS subjects parse cleanly in IMAP reply sync', async (
   }
 });
 
+test('handleEncryptXlsx encrypts Matrix/Summary/Table .xlsx payloads via xlsx_protection_config and skips when disabled', async () => {
+  const { handleEncryptXlsx, decryptXlsxBufferIfNeeded } = await import('../api/_lib/xlsxCrypto.js');
+  const { buildRmaMatrixXlsxBytes } = await import('../src/utils/exportMatrixXlsx.js');
+  const { buildRmaDailySummaryXlsxBytes } = await import('../src/utils/exportSummaryXlsx.js');
+  const { buildRmaAuditMatrixXlsxBytes } = await import('../src/utils/exportAuditMatrixXlsx.js');
+
+  const todayYmd = new Date().toISOString().slice(0, 10);
+  const sampleReports = [
+    {
+      id: 2,
+      rma_number: 'RMA-2026-00002-ENC01',
+      rma_type: 'supplier_outbound',
+      status: 'pending',
+      supplier_name: 'Crypto Supplier',
+      barcode: '4809998887771',
+      code: 'SKU-ENC-1',
+      name: 'Encrypted Test Item',
+      quantity: 3,
+      unit_name: 'pc',
+      price: 50,
+      created_at: `${todayYmd}T01:00:00.000Z`
+    }
+  ];
+
+  const makeMockRes = () => {
+    const out = { statusCode: 200, body: null };
+    return {
+      out,
+      status(code) {
+        out.statusCode = code;
+        return this;
+      },
+      json(data) {
+        out.body = data;
+        return this;
+      }
+    };
+  };
+
+  // Disabled config returns encrypted: false
+  const disabledDb = createMockSupabase({
+    xlsx_protection_config: { enabled: false, password: 'SecretPassword#1' }
+  });
+  const matrixRaw = Buffer.from(
+    buildRmaMatrixXlsxBytes({ reports: sampleReports, startDate: '2026-10-01', endDate: todayYmd }).bytes
+  );
+  const resOff = makeMockRes();
+  await handleEncryptXlsx({ method: 'POST' }, resOff, { fileBase64: matrixRaw.toString('base64') }, disabledDb);
+  assert.equal(resOff.out.statusCode, 200);
+  assert.equal(resOff.out.body.success, true);
+  assert.equal(resOff.out.body.encrypted, false);
+
+  // Enabled config encrypts Matrix, Daily Summary, and 3-Tab Audit Matrix into valid OLE2 containers
+  const enabledDb = createMockSupabase({
+    xlsx_protection_config: { enabled: true, password: 'SystemWideSecret#2026' }
+  });
+  const workbooks = [
+    matrixRaw,
+    Buffer.from(buildRmaDailySummaryXlsxBytes({ reports: sampleReports, dateYmd: todayYmd }).bytes),
+    Buffer.from(buildRmaAuditMatrixXlsxBytes({ reports: sampleReports, startDate: '2026-10-01', endDate: todayYmd }).bytes)
+  ];
+
+  for (const wbBuf of workbooks) {
+    const resOn = makeMockRes();
+    await handleEncryptXlsx({ method: 'POST' }, resOn, { fileBase64: wbBuf.toString('base64') }, enabledDb);
+    assert.equal(resOn.out.statusCode, 200);
+    assert.equal(resOn.out.body.success, true);
+    assert.equal(resOn.out.body.encrypted, true);
+    const encBuf = Buffer.from(resOn.out.body.fileBase64, 'base64');
+    assert.equal(encBuf[0], 0xd0);
+    assert.equal(encBuf[1], 0xcf);
+    assert.equal(encBuf[2], 0x11);
+    assert.equal(encBuf[3], 0xe0);
+
+    const dec = await decryptXlsxBufferIfNeeded(encBuf, ['SystemWideSecret#2026']);
+    assert.equal(dec.wasEncrypted, true);
+    assert.equal(dec.buffer[0], 0x50);
+    assert.equal(dec.buffer[1], 0x4b);
+  }
+
+  // Rejects non-xlsx binary payload
+  const badRes = makeMockRes();
+  await handleEncryptXlsx(
+    { method: 'POST' },
+    badRes,
+    { fileBase64: Buffer.from('not-an-xlsx-file').toString('base64') },
+    enabledDb
+  );
+  assert.equal(badRes.out.statusCode, 400);
+  assert.equal(badRes.out.body.error, 'INVALID_XLSX_FORMAT');
+});
+
 
 
 

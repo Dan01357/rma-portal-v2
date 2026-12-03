@@ -48,6 +48,7 @@ export default function RMAMatrixExportModal({
   const [endDate, setEndDate] = useState(todayManila);
   const [includeZeroCatalogSkus, setIncludeZeroCatalogSkus] = useState(false);
   const [downloadMsg, setDownloadMsg] = useState('');
+  const [isDownloading, setIsDownloading] = useState(false);
 
   // Email Matrix Tab / Expandable State
   const [showEmailPanel, setShowEmailPanel] = useState(false);
@@ -117,46 +118,53 @@ export default function RMAMatrixExportModal({
     setEndDate(end);
   };
 
-  const handleDownload = () => {
-    if (isInvalidRange) return;
-    if (reportType === 'summary') {
-      const { filename } = downloadRmaDailySummaryXlsx({
-        reports,
-        dateYmd: endDate || todayManila,
-        stream: selectedScope,
-        isTestMode
-      });
-      setDownloadMsg(`Downloaded ${filename}`);
-      setTimeout(() => setDownloadMsg(''), 4000);
-      return;
-    }
-    if (reportType === 'audit_matrix') {
-      const secondPartyCounts = notificationService.getSecondPartyAuditCounts();
-      const { filename } = downloadRmaAuditMatrixXlsx({
+  const handleDownload = async () => {
+    if (isInvalidRange || isDownloading) return;
+    setIsDownloading(true);
+    try {
+      if (reportType === 'summary') {
+        const { filename } = await downloadRmaDailySummaryXlsx({
+          reports,
+          dateYmd: endDate || todayManila,
+          stream: selectedScope,
+          isTestMode
+        });
+        setDownloadMsg(`Downloaded ${filename}`);
+        setTimeout(() => setDownloadMsg(''), 4000);
+        return;
+      }
+      if (reportType === 'audit_matrix') {
+        const secondPartyCounts = notificationService.getSecondPartyAuditCounts();
+        const { filename } = await downloadRmaAuditMatrixXlsx({
+          reports,
+          catalogProducts,
+          secondPartyCounts,
+          stream: selectedScope,
+          isTestMode,
+          startDate,
+          endDate
+        });
+        setDownloadMsg(`Downloaded ${filename}`);
+        setTimeout(() => setDownloadMsg(''), 4000);
+        return;
+      }
+      const { filename } = await downloadRmaMatrixXlsx({
         reports,
         catalogProducts,
-        secondPartyCounts,
+        creditMemos,
         stream: selectedScope,
         isTestMode,
         startDate,
-        endDate
+        endDate,
+        includeZeroCatalogSkus
       });
       setDownloadMsg(`Downloaded ${filename}`);
       setTimeout(() => setDownloadMsg(''), 4000);
-      return;
+    } catch (err) {
+      setDownloadMsg(err?.message || 'Failed to generate Excel download.');
+    } finally {
+      setIsDownloading(false);
     }
-    const { filename } = downloadRmaMatrixXlsx({
-      reports,
-      catalogProducts,
-      creditMemos,
-      stream: selectedScope,
-      isTestMode,
-      startDate,
-      endDate,
-      includeZeroCatalogSkus
-    });
-    setDownloadMsg(`Downloaded ${filename}`);
-    setTimeout(() => setDownloadMsg(''), 4000);
   };
 
   const handleSyncToAutoProfile = async (recipientsOverride = null) => {
@@ -572,17 +580,19 @@ export default function RMAMatrixExportModal({
           ) : (
             <button
               type="button"
-              disabled={isInvalidRange}
+              disabled={isInvalidRange || isDownloading}
               onClick={handleDownload}
               className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black flex items-center gap-2 shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
             >
-              <Download className="w-4 h-4" />
+              {isDownloading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
               <span>
-                {reportType === 'summary'
-                  ? 'Download Daily Summary (.xlsx)'
-                  : reportType === 'audit_matrix'
-                    ? 'Download 3-Tab Audit Matrix (.xlsx)'
-                    : 'Download Excel Matrix (.xlsx)'}
+                {isDownloading
+                  ? 'Preparing (.xlsx)...'
+                  : reportType === 'summary'
+                    ? 'Download Daily Summary (.xlsx)'
+                    : reportType === 'audit_matrix'
+                      ? 'Download 3-Tab Audit Matrix (.xlsx)'
+                      : 'Download Excel Matrix (.xlsx)'}
               </span>
             </button>
           )}

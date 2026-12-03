@@ -62,7 +62,7 @@ export default function TicketsVaultTab({
   }, [tickets, searchTerm, statusFilter, selectedGroup]);
 
   // Export to genuine Excel (.xlsx)
-  const handleExportXlsx = () => {
+  const handleExportXlsx = async () => {
     const columns = [
       { header: 'Serial No.', width: 11, type: 'number' },
       { header: 'Ticket ID', width: 18, type: 'text' },
@@ -103,7 +103,7 @@ export default function TicketsVaultTab({
       t.supplier || ''
     ]);
 
-    downloadTableXlsx({
+    await downloadTableXlsx({
       sheetName: 'RMA Vault',
       filename: `RMA_Vault_Export ${formatSaveFileTimestamp(new Date())}.xlsx`,
       columns,

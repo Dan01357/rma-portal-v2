@@ -10,7 +10,11 @@ import {
   handleIngestXlsxReply,
   handleGetReplySyncLogs
 } from './_lib/imapReplySyncHandler.js';
-import { resolveXlsxProtectionConfig, encryptXlsxBuffer } from './_lib/xlsxCrypto.js';
+import {
+  resolveXlsxProtectionConfig,
+  encryptXlsxBuffer,
+  handleEncryptXlsx
+} from './_lib/xlsxCrypto.js';
 import { inlineCidEmailImages } from './_lib/emailCidImages.js';
 import { supabase } from './_lib/supabase.js';
 import {
@@ -75,6 +79,9 @@ export default async function handler(req, res) {
     }
     if (requestedAction === 'ingest-xlsx-reply') {
       return await handleIngestXlsxReply(req, res, payload);
+    }
+    if (requestedAction === 'encrypt-xlsx') {
+      return await handleEncryptXlsx(req, res, payload);
     }
 
     const smtp = createSmtpTransport();
@@ -289,8 +296,7 @@ export default async function handler(req, res) {
     }
 
     let processedAttachments = Array.isArray(attachments) ? attachments.filter(Boolean) : [];
-    const normalizedEmailType = String(emailType || '').trim().toLowerCase();
-    if (normalizedEmailType === 'new_rma' && processedAttachments.length > 0) {
+    if (processedAttachments.length > 0) {
       try {
         const protCfg = await resolveXlsxProtectionConfig(supabase);
         if (protCfg?.enabled && protCfg?.password) {
@@ -302,7 +308,9 @@ export default async function handler(req, res) {
             if (!isXlsx || !att.content) return att;
             const rawBuf = Buffer.isBuffer(att.content)
               ? att.content
-              : Buffer.from(String(att.content), att.encoding === 'base64' ? 'base64' : 'utf8');
+              : (att.content instanceof Uint8Array
+                  ? Buffer.from(att.content)
+                  : Buffer.from(String(att.content), att.encoding === 'base64' ? 'base64' : 'utf8'));
             const encBuf = await encryptXlsxBuffer(rawBuf, protCfg.password);
             return {
               ...att,
@@ -312,7 +320,7 @@ export default async function handler(req, res) {
           }));
         }
       } catch (encErr) {
-        console.warn('[New RMA XLSX Encryption Warning]:', encErr?.message || encErr);
+        console.warn('[Outbound XLSX Encryption Warning]:', encErr?.message || encErr);
       }
     }
 

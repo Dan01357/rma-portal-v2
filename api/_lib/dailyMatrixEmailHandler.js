@@ -35,7 +35,8 @@ import {
 import {
   XLSX_PROTECTION_SETTINGS_KEY,
   parseXlsxProtectionValue,
-  protectXlsxAttachment
+  protectXlsxAttachment,
+  encryptXlsxBuffer
 } from './xlsxCrypto.js';
 
 const EMAIL_RECIPIENTS_KEY = 'email_recipients';
@@ -688,6 +689,11 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
 
     const companionReports = await runCompanionReports();
 
+    const rawAttachmentBuf = Buffer.from(bytes);
+    const exportAttachmentBuf = (includeAttachmentBase64 && ctx.xlsxProtCfg?.enabled && ctx.xlsxProtCfg?.password)
+      ? await encryptXlsxBuffer(rawAttachmentBuf, ctx.xlsxProtCfg.password)
+      : rawAttachmentBuf;
+
     return sendJson(res, 200, {
       success: true, dryRun, isTestMode: requestedTestMode, stream: resolvedStream,
       includeAllRecords: useAllRecords, includeZeroCatalogSkus: resolvedIncludeZero,
@@ -705,7 +711,7 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
         grandNotReturnedPcs: Number(dataset.grandNotReturnedPcs || 0),
         grandTotalValue: dataset.grandTotalValue
       },
-      ...(includeAttachmentBase64 ? { attachmentBase64: Buffer.from(bytes).toString('base64') } : {})
+      ...(includeAttachmentBase64 ? { attachmentBase64: exportAttachmentBuf.toString('base64') } : {})
     }, req);
   } catch (err) {
     console.error('[Daily Matrix Handler Error]:', err);
@@ -828,13 +834,18 @@ async function executeDailySummaryEmail(req, payload = {}) {
       }
     }
 
+    const rawSummaryBuf = Buffer.from(bytes);
+    const exportSummaryBuf = (includeAttachmentBase64 && ctx.xlsxProtCfg?.enabled && ctx.xlsxProtCfg?.password)
+      ? await encryptXlsxBuffer(rawSummaryBuf, ctx.xlsxProtCfg.password)
+      : rawSummaryBuf;
+
     return {
       status: 200,
       data: {
         success: true, dryRun, isTestMode: requestedTestMode, dateYmd: summaryDateYmd,
         subject: finalSubject, filename, to: finalTo, cc: finalCc, messageId: emailMessageId,
         supplierDispatches, dataset,
-        ...(includeAttachmentBase64 ? { attachmentBase64: Buffer.from(bytes).toString('base64') } : {})
+        ...(includeAttachmentBase64 ? { attachmentBase64: exportSummaryBuf.toString('base64') } : {})
       }
     };
   } catch (err) {
@@ -978,13 +989,18 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
       }
     }
 
+    const rawAuditBuf = Buffer.from(bytes);
+    const exportAuditBuf = (includeAttachmentBase64 && ctx.xlsxProtCfg?.enabled && ctx.xlsxProtCfg?.password)
+      ? await encryptXlsxBuffer(rawAuditBuf, ctx.xlsxProtCfg.password)
+      : rawAuditBuf;
+
     return {
       status: 200,
       data: {
         success: true, dryRun, isTestMode: requestedTestMode, startDate, endDate,
         subject: finalSubject, filename, to: finalTo, cc: finalCc, messageId: emailMessageId,
         supplierDispatches, dataset,
-        ...(includeAttachmentBase64 ? { attachmentBase64: Buffer.from(bytes).toString('base64') } : {})
+        ...(includeAttachmentBase64 ? { attachmentBase64: exportAuditBuf.toString('base64') } : {})
       }
     };
   } catch (err) {

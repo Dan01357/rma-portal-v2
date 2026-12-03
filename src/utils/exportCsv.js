@@ -205,7 +205,7 @@ function inferTestMode(records, explicitIsTestMode) {
 /**
  * Export RMA Reports to genuine .xlsx
  */
-export function exportRMAReportsToXlsx(reports, filename = null, savedProducts = [], isTestMode = undefined) {
+export async function exportRMAReportsToXlsx(reports, filename = null, savedProducts = [], isTestMode = undefined) {
   if (!reports || reports.length === 0) {
     alert('No reports available to export.');
     return;
@@ -317,7 +317,7 @@ export function exportRMAReportsToXlsx(reports, filename = null, savedProducts =
   });
 
   const actualFilename = resolveFilenameWithTimestamp('Pingcon_RMA_Reports', filename, testActive);
-  downloadTableXlsx({
+  return await downloadTableXlsx({
     sheetName: testActive ? 'Test RMA Audit Log' : 'RMA Audit Log',
     title: `${testActive ? 'TEST MODE SANDBOX — ' : ''}PINGCON RMA FULL AUDIT LOG REPORT`,
     subtitle: `Generated: ${formatFilenameDateTime()} (Asia/Manila) | Total Records: ${rows.length}`,
@@ -330,7 +330,7 @@ export function exportRMAReportsToXlsx(reports, filename = null, savedProducts =
 /**
  * Export Customer Inbound RMAs to genuine .xlsx
  */
-export function exportCustomerInboundRMAsToXlsx(reports, filename = null, savedProducts = [], isTestMode = undefined) {
+export async function exportCustomerInboundRMAsToXlsx(reports, filename = null, savedProducts = [], isTestMode = undefined) {
   if (!reports || reports.length === 0) {
     alert('No customer return reports available to export.');
     return;
@@ -433,7 +433,7 @@ export function exportCustomerInboundRMAsToXlsx(reports, filename = null, savedP
   });
 
   const actualFilename = resolveFilenameWithTimestamp('Pingcon_Customer_Inbound_RMAs', filename, testActive);
-  downloadTableXlsx({
+  return await downloadTableXlsx({
     sheetName: testActive ? 'Test Customer RMAs' : 'Customer Inbound RMAs',
     title: `${testActive ? 'TEST MODE SANDBOX — ' : ''}CUSTOMER RMA HUB — INBOUND RETURNS REPORT`,
     subtitle: `Generated: ${formatFilenameDateTime()} (Asia/Manila) | Total Inbound RMAs: ${rows.length}`,
@@ -446,7 +446,7 @@ export function exportCustomerInboundRMAsToXlsx(reports, filename = null, savedP
 /**
  * Export Supplier Outbound / RTV Debit Claims to genuine .xlsx
  */
-export function exportSupplierOutboundClaimsToXlsx(reports, filename = null, savedProducts = [], isTestMode = undefined) {
+export async function exportSupplierOutboundClaimsToXlsx(reports, filename = null, savedProducts = [], isTestMode = undefined) {
   if (!reports || reports.length === 0) {
     alert('No supplier outbound claims available to export.');
     return;
@@ -546,7 +546,7 @@ export function exportSupplierOutboundClaimsToXlsx(reports, filename = null, sav
   });
 
   const actualFilename = resolveFilenameWithTimestamp('Pingcon_Supplier_Outbound_Claims', filename, testActive);
-  downloadTableXlsx({
+  return await downloadTableXlsx({
     sheetName: testActive ? 'Test Supplier RTV' : 'Supplier Outbound Claims',
     title: `${testActive ? 'TEST MODE SANDBOX — ' : ''}SUPPLIER RTV HUB — OUTBOUND VENDOR CLAIMS REPORT`,
     subtitle: `Generated: ${formatFilenameDateTime()} (Asia/Manila) | Total Supplier RTV Claims: ${rows.length}`,
@@ -559,7 +559,7 @@ export function exportSupplierOutboundClaimsToXlsx(reports, filename = null, sav
 /**
  * Export Credit Memos to genuine .xlsx
  */
-export function exportCreditMemosToXlsx(memos, filename = null, isTestMode = undefined) {
+export async function exportCreditMemosToXlsx(memos, filename = null, isTestMode = undefined) {
   if (!memos || memos.length === 0) {
     alert('No credit memos available to export.');
     return;
@@ -619,7 +619,7 @@ export function exportCreditMemosToXlsx(memos, filename = null, isTestMode = und
   });
 
   const actualFilename = resolveFilenameWithTimestamp('Pingcon_Credit_Memos_Export', filename, testActive);
-  downloadTableXlsx({
+  return await downloadTableXlsx({
     sheetName: testActive ? 'Test Credit Memos' : 'Credit Memos',
     title: `${testActive ? 'TEST MODE SANDBOX — ' : ''}PINGCON FINANCE CREDIT MEMOS REPORT`,
     subtitle: `Generated: ${formatFilenameDateTime()} (Asia/Manila) | Total Credit Memos: ${rows.length}`,

@@ -268,7 +268,7 @@ export default function CreditMemosTab({
   };
 
   // Genuine Excel (.xlsx) Export with numeric/currency formatting and plain-text barcodes/IDs
-  const handleExportXlsx = () => {
+  const handleExportXlsx = async () => {
     if (!processedMemos.length) return;
     const columns = [
       { header: 'Serial No.', width: 11, type: 'number' },
@@ -318,7 +318,7 @@ export default function CreditMemosTab({
     });
 
     const saveTs = formatSaveFileTimestamp(new Date());
-    downloadTableXlsx({
+    await downloadTableXlsx({
       sheetName: isTestMode ? 'Test Credit Memos' : 'Finance Credit Memos',
       title: `${isTestMode ? 'TEST MODE SANDBOX — ' : ''}PINGCON FINANCE CREDIT MEMOS REPORT`,
       subtitle: `Generated: ${saveTs} (Asia/Manila) | Total Credit Memos: ${rows.length}`,

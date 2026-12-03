@@ -715,8 +715,8 @@ export default function SettingsTab({
       setXlsxProtFeedback({
         type: 'success',
         message: saved.enabled && saved.password
-          ? 'New RMA Alert .xlsx password protection enabled and saved to Admin Settings.'
-          : 'New RMA Alert .xlsx password protection disabled (attachments will remain unencrypted).'
+          ? 'System-wide Excel (.xlsx) password protection enabled and saved to Admin Settings.'
+          : 'System-wide Excel (.xlsx) password protection disabled (generated .xlsx files will remain unencrypted).'
       });
       setTimeout(() => setXlsxProtFeedback(null), 4000);
     } catch (err) {
@@ -1950,7 +1950,7 @@ export default function SettingsTab({
           />
         </div>
 
-        {/* New RMA Alert .xlsx Password Protection (Admin-Managed) */}
+        {/* System-Wide Excel (.xlsx) Password Protection (Admin-Managed) */}
         <div
           data-testid="xlsx-password-protection-card"
           className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3 text-xs"
@@ -1959,7 +1959,7 @@ export default function SettingsTab({
             <div>
               <div className="font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
                 <KeyRound className="w-4 h-4 text-indigo-600 shrink-0" />
-                <span>New RMA Alert Excel (.xlsx) Password Protection</span>
+                <span>System-Wide Excel (.xlsx) Password Protection</span>
                 <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase ${
                   xlsxProtection.enabled && xlsxProtection.password
                     ? 'bg-emerald-600 text-white'
@@ -1969,7 +1969,7 @@ export default function SettingsTab({
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Encrypts attached New RMA Alert worksheets only (Matrix/Summary stay unencrypted). IMAP sync automatically decrypts replies with this password.
+                Encrypts all generated .xlsx files across the RMA system (New RMA Alerts, 10-Day Follow-Ups, Daily Matrix / Summary / Audit Matrix emails, and all portal Excel downloads). IMAP sync automatically decrypts replies with this password.
               </p>
             </div>
             <button
@@ -1998,12 +1998,12 @@ export default function SettingsTab({
             <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
-                aria-label="Enable New RMA Excel Password Protection"
+                aria-label="Enable System-Wide Excel Password Protection"
                 checked={Boolean(xlsxProtection.enabled)}
                 onChange={(e) => setXlsxProtection((p) => ({ ...p, enabled: e.target.checked }))}
                 className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
               />
-              <span>Require Password to Open New RMA Alert .xlsx Attachments</span>
+              <span>Require Password to Open All Generated .xlsx Files</span>
             </label>
             <div className="flex items-center gap-1.5 min-w-0">
               <input
