@@ -283,7 +283,10 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
       batch_lot_number: headerRow.findIndex((h) => h.includes('batch') || h.includes('lot')),
       si_number: headerRow.findIndex((h) => h === 'si #' || h === 'si#' || h.includes('sales invoice') || h.includes('si #')),
       dr_number: headerRow.findIndex((h) => h === 'dr #' || h === 'dr#' || h.includes('delivery receipt') || h.includes('dr #')),
-      po_number: headerRow.findIndex((h) => h === 'po #' || h === 'po#' || h.includes('purchase order') || h.includes('po #'))
+      po_number: headerRow.findIndex((h) => h === 'po #' || h === 'po#' || h.includes('purchase order') || h.includes('po #')),
+      warehouse_location: headerRow.findIndex((h) => h.includes('warehouse location') || h === 'location' || h.includes('rack')),
+      ae_name: headerRow.findIndex((h) => h.includes('account executive') || h === 'ae' || h === 'ae name'),
+      ae_email: headerRow.findIndex((h) => h.includes('ae email') || h === 'ae_email')
     };
 
     for (let r = manifestHeaderRowIdx + 1; r < rows.length; r += 1) {
@@ -322,7 +325,10 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
         batch_lot_number: colMap.batch_lot_number >= 0 ? String(row[colMap.batch_lot_number] ?? '').trim() : '',
         si_number: colMap.si_number >= 0 ? String(row[colMap.si_number] ?? '').trim() : undefined,
         dr_number: colMap.dr_number >= 0 ? String(row[colMap.dr_number] ?? '').trim() : undefined,
-        po_number: colMap.po_number >= 0 ? String(row[colMap.po_number] ?? '').trim() : undefined
+        po_number: colMap.po_number >= 0 ? String(row[colMap.po_number] ?? '').trim() : undefined,
+        warehouse_location: colMap.warehouse_location >= 0 ? String(row[colMap.warehouse_location] ?? '').trim() : undefined,
+        ae_name: colMap.ae_name >= 0 ? String(row[colMap.ae_name] ?? '').trim() : undefined,
+        ae_email: colMap.ae_email >= 0 ? cleanEmailAddr(row[colMap.ae_email]) : undefined
       });
     }
   }
@@ -440,7 +446,7 @@ export function extractInviteEmailsForReport(settingsRows = [], targetRma = '', 
   try {
     const parsed = typeof inviteRow.value === 'string' ? JSON.parse(inviteRow.value) : inviteRow.value;
     if (Array.isArray(parsed)) list = parsed;
-  } catch {}
+  } catch { }
 
   for (const inv of list) {
     if (!inv || typeof inv !== 'object') continue;
@@ -527,7 +533,7 @@ export function extractAuthorizedEmailsFromSettings(settingsRows = []) {
           addEmailsToSet(testEmailsSet, prof.cc);
         });
       }
-    } catch {}
+    } catch { }
   }
   return { liveEmailsSet, testEmailsSet };
 }
@@ -719,8 +725,8 @@ export async function applyRmaXlsxUpdates({
   const baseItemsList = Array.isArray(existing.items) && existing.items.length > 0
     ? existing.items
     : (Array.isArray(childReportRows) && childReportRows.length > 0
-        ? childReportRows
-        : (Array.isArray(rmaItemRows) && rmaItemRows.length > 0 ? rmaItemRows : []));
+      ? childReportRows
+      : (Array.isArray(rmaItemRows) && rmaItemRows.length > 0 ? rmaItemRows : []));
 
   const scopeLineRefs = Array.isArray(parsed.batchScope?.lineRefs) ? parsed.batchScope.lineRefs : [];
   const hasExplicitScope = Boolean(
@@ -772,6 +778,9 @@ export async function applyRmaXlsxUpdates({
     compareAssignStr('dr_number', patch.dr_number);
     compareAssignStr('po_number', patch.po_number);
     compareAssignStr('batch_lot_number', patch.batch_lot_number);
+    compareAssignStr('warehouse_location', patch.warehouse_location);
+    compareAssignStr('ae_name', patch.ae_name);
+    compareAssignStr('ae_email', patch.ae_email);
     if (patch.dr_number !== undefined && String(patch.dr_number).trim()) {
       const cleanDr = String(patch.dr_number).trim();
       if (cleanDr !== String(existing.invoice_dr_number || '').trim()) {
@@ -779,9 +788,6 @@ export async function applyRmaXlsxUpdates({
       }
     }
   }
-  compareAssignStr('warehouse_location', patch.warehouse_location);
-  compareAssignStr('ae_name', patch.ae_name);
-  compareAssignStr('ae_email', patch.ae_email);
 
   if (!isScopedMultiItemReply && !isMultiItemParent && patch.expiry_date !== undefined && String(patch.expiry_date).trim()) {
     const ymd = normalizeYmdInput(patch.expiry_date);
@@ -1130,6 +1136,15 @@ export async function applyRmaXlsxUpdates({
       if (m.po_number !== undefined && m.po_number !== String(origItem.po_number || '').trim()) {
         itemPatch.po_number = m.po_number || null;
       }
+      if (m.warehouse_location !== undefined && m.warehouse_location !== String(origItem.warehouse_location || '').trim()) {
+        itemPatch.warehouse_location = m.warehouse_location || null;
+      }
+      if (m.ae_name !== undefined && m.ae_name !== String(origItem.ae_name || '').trim()) {
+        itemPatch.ae_name = m.ae_name || null;
+      }
+      if (m.ae_email !== undefined && m.ae_email !== String(origItem.ae_email || '').trim().toLowerCase()) {
+        itemPatch.ae_email = m.ae_email || null;
+      }
 
       if (Object.keys(itemPatch).length > 0) {
         const updatedItem = { ...origItem, ...itemPatch };
@@ -1226,6 +1241,27 @@ export async function applyRmaXlsxUpdates({
         }
       }
 
+      const anyLocOrAeEdited = editedManifestEntries.some(
+        (e) => e.itemPatch.warehouse_location !== undefined || e.itemPatch.ae_name !== undefined || e.itemPatch.ae_email !== undefined
+      );
+      if (anyLocOrAeEdited) {
+        const nextLocSummary = summarizeBatchDocNumbers(nextItems, 'warehouse_location');
+        const nextAeNameSummary = summarizeBatchDocNumbers(nextItems, 'ae_name');
+        const nextAeEmailSummary = summarizeBatchDocNumbers(nextItems, 'ae_email');
+        if (String(nextLocSummary || '') !== String(existing.warehouse_location || '')) {
+          updates.warehouse_location = nextLocSummary;
+          if (!changedFields.includes('warehouse_location')) changedFields.push('warehouse_location');
+        }
+        if (String(nextAeNameSummary || '') !== String(existing.ae_name || '')) {
+          updates.ae_name = nextAeNameSummary;
+          if (!changedFields.includes('ae_name')) changedFields.push('ae_name');
+        }
+        if (String(nextAeEmailSummary || '') !== String(existing.ae_email || '')) {
+          updates.ae_email = nextAeEmailSummary;
+          if (!changedFields.includes('ae_email')) changedFields.push('ae_email');
+        }
+      }
+
       if (!changedFields.includes('items')) changedFields.push('items');
       if (batchTotalQty !== Number(existing.total_quantity ?? existing.quantity ?? 0)) {
         if (!changedFields.includes('total_quantity')) changedFields.push('total_quantity');
@@ -1248,6 +1284,9 @@ export async function applyRmaXlsxUpdates({
         if (e.itemPatch.si_number !== undefined) changedFields.push(`item_${e.serialNo}_si_number`);
         if (e.itemPatch.dr_number !== undefined) changedFields.push(`item_${e.serialNo}_dr_number`);
         if (e.itemPatch.po_number !== undefined) changedFields.push(`item_${e.serialNo}_po_number`);
+        if (e.itemPatch.warehouse_location !== undefined) changedFields.push(`item_${e.serialNo}_warehouse_location`);
+        if (e.itemPatch.ae_name !== undefined) changedFields.push(`item_${e.serialNo}_ae_name`);
+        if (e.itemPatch.ae_email !== undefined) changedFields.push(`item_${e.serialNo}_ae_email`);
       });
     }
   } else if (Array.isArray(existing.items) && existing.items.length === 1 && !isScopedMultiItemReply) {
@@ -1287,6 +1326,9 @@ export async function applyRmaXlsxUpdates({
     if (updates.si_number !== undefined) singleItemPatch.si_number = updates.si_number;
     if (updates.dr_number !== undefined) singleItemPatch.dr_number = updates.dr_number;
     if (updates.po_number !== undefined) singleItemPatch.po_number = updates.po_number;
+    if (updates.warehouse_location !== undefined) singleItemPatch.warehouse_location = updates.warehouse_location;
+    if (updates.ae_name !== undefined) singleItemPatch.ae_name = updates.ae_name;
+    if (updates.ae_email !== undefined) singleItemPatch.ae_email = updates.ae_email;
     if (Object.keys(singleItemPatch).length > 0) {
       updates.items = [{ ...origSingle, ...singleItemPatch }];
       if (updates.quantity !== undefined) updates.total_quantity = updates.quantity;
@@ -1342,12 +1384,12 @@ export async function applyRmaXlsxUpdates({
   if (editedManifestEntries.length === 0) {
     if (Array.isArray(childReportRows) && childReportRows.length === 1 && childReportRows[0]?.id) {
       const childPatch = {};
-      for (const k of ['supplier_name', 'code', 'name', 'quantity', 'unit_name', 'price', 'price_with_vat', 'expiry_date', 'reason', 'explanation']) {
+      for (const k of ['supplier_name', 'code', 'name', 'quantity', 'unit_name', 'price', 'price_with_vat', 'expiry_date', 'reason', 'explanation', 'warehouse_location', 'ae_name', 'ae_email']) {
         if (updates[k] !== undefined) childPatch[k] = updates[k];
       }
       if (Object.keys(childPatch).length > 0) {
         if ('updated_at' in childReportRows[0]) childPatch.updated_at = nowIso;
-        await safeUpdateTableRow('rma_reports', childReportRows[0].id, childPatch).catch(() => {});
+        await safeUpdateTableRow('rma_reports', childReportRows[0].id, childPatch).catch(() => { });
       }
     }
     if (Array.isArray(rmaItemRows) && rmaItemRows.length === 1 && rmaItemRows[0]?.id) {
@@ -1365,7 +1407,7 @@ export async function applyRmaXlsxUpdates({
       if (updates.reason) riPatch.reason = updates.reason;
       if (updates.explanation) riPatch.explanation = updates.explanation;
       if (Object.keys(riPatch).length > 0) {
-        await safeUpdateTableRow('rma_items', rmaItemRows[0].id, riPatch).catch(() => {});
+        await safeUpdateTableRow('rma_items', rmaItemRows[0].id, riPatch).catch(() => { });
       }
     }
   }
@@ -1409,6 +1451,9 @@ export async function applyRmaXlsxUpdates({
         if (itemPatch.si_number !== undefined) childUpdate.si_number = itemPatch.si_number;
         if (itemPatch.dr_number !== undefined) childUpdate.dr_number = itemPatch.dr_number;
         if (itemPatch.po_number !== undefined) childUpdate.po_number = itemPatch.po_number;
+        if (itemPatch.warehouse_location !== undefined) childUpdate.warehouse_location = itemPatch.warehouse_location;
+        if (itemPatch.ae_name !== undefined) childUpdate.ae_name = itemPatch.ae_name;
+        if (itemPatch.ae_email !== undefined) childUpdate.ae_email = itemPatch.ae_email;
         if (itemPatch.si_number !== undefined || itemPatch.dr_number !== undefined || itemPatch.po_number !== undefined) {
           const effChDr = itemPatch.dr_number !== undefined ? itemPatch.dr_number : matchedChild.dr_number;
           const effChSi = itemPatch.si_number !== undefined ? itemPatch.si_number : matchedChild.si_number;
@@ -1438,7 +1483,7 @@ export async function applyRmaXlsxUpdates({
             if (!cNotes.includes('[TEST_MODE]')) childUpdate.notes = cNotes ? `[TEST_MODE] ${cNotes}` : '[TEST_MODE]';
           }
         }
-        await safeUpdateTableRow('rma_reports', matchedChild.id, childUpdate).catch(() => {});
+        await safeUpdateTableRow('rma_reports', matchedChild.id, childUpdate).catch(() => { });
       }
 
       // 2. Matching child row in rma_items (`rma_report_id = existing.id`)
@@ -1470,8 +1515,11 @@ export async function applyRmaXlsxUpdates({
         if (itemPatch.si_number !== undefined && 'si_number' in matchedRmaItem) rmaItemUpdate.si_number = itemPatch.si_number;
         if (itemPatch.dr_number !== undefined && 'dr_number' in matchedRmaItem) rmaItemUpdate.dr_number = itemPatch.dr_number;
         if (itemPatch.po_number !== undefined && 'po_number' in matchedRmaItem) rmaItemUpdate.po_number = itemPatch.po_number;
+        if (itemPatch.warehouse_location !== undefined && 'warehouse_location' in matchedRmaItem) rmaItemUpdate.warehouse_location = itemPatch.warehouse_location;
+        if (itemPatch.ae_name !== undefined && 'ae_name' in matchedRmaItem) rmaItemUpdate.ae_name = itemPatch.ae_name;
+        if (itemPatch.ae_email !== undefined && 'ae_email' in matchedRmaItem) rmaItemUpdate.ae_email = itemPatch.ae_email;
         if (Object.keys(rmaItemUpdate).length > 0) {
-          await safeUpdateTableRow('rma_items', matchedRmaItem.id, rmaItemUpdate).catch(() => {});
+          await safeUpdateTableRow('rma_items', matchedRmaItem.id, rmaItemUpdate).catch(() => { });
         }
       }
     }
@@ -1526,7 +1574,7 @@ export async function applyRmaXlsxUpdates({
         else dirList.push(nextEntry);
       });
       await supabase.from('rma_settings').upsert({ key: dirKey, value: dirList, updated_at: nowIso }, { onConflict: 'key' });
-    } catch {}
+    } catch { }
   }
 
   return {
@@ -1815,7 +1863,7 @@ async function readSettingsMap(dbClient, keys) {
         if (row?.key) map.set(row.key, row.value);
       }
     }
-  } catch {}
+  } catch { }
   return map;
 }
 
@@ -1824,7 +1872,7 @@ async function upsertSetting(dbClient, key, value) {
     await dbClient
       .from('rma_settings')
       .upsert({ key, value }, { onConflict: 'key' });
-  } catch {}
+  } catch { }
 }
 
 export async function fetchRecentImapXlsxReplies({ host, port, user, pass, processedSet, onProcessMessages }) {
@@ -1838,7 +1886,7 @@ export async function fetchRecentImapXlsxReplies({ host, port, user, pass, proce
     let connectedGreeted = false;
 
     const cleanup = () => {
-      try { socket.destroy(); } catch {}
+      try { socket.destroy(); } catch { }
     };
 
     socket.on('timeout', () => {
@@ -1985,9 +2033,9 @@ export async function fetchRecentImapXlsxReplies({ host, port, user, pass, proce
 
       const processedUids = await onProcessMessages(messages, scannedNonXlsxKeys, diagnosticNoXlsx);
       if (processedUids.length > 0) {
-        await sendCommand(`UID STORE ${processedUids.join(',')} +FLAGS.SILENT (\\Seen)`).catch(() => {});
+        await sendCommand(`UID STORE ${processedUids.join(',')} +FLAGS.SILENT (\\Seen)`).catch(() => { });
       }
-      await sendCommand('LOGOUT').catch(() => {});
+      await sendCommand('LOGOUT').catch(() => { });
       cleanup();
       return {
         scannedRecentMessages: scannedCount,
@@ -2167,8 +2215,8 @@ async function persistSyncOutcome({
     status: r.success
       ? (r.noChanges ? 'no_changes' : 'updated')
       : (r.reason === 'UNAUTHORIZED_SENDER'
-          ? 'unauthorized'
-          : (isSkippedReason(r) ? 'skipped' : 'error')),
+        ? 'unauthorized'
+        : (isSkippedReason(r) ? 'skipped' : 'error')),
     changedFields: Array.isArray(r.changedFields) ? r.changedFields : [],
     reason: r.reason || null,
     error: r.error || null
@@ -2438,7 +2486,7 @@ export async function syncEmailRepliesInternal({
           releasedAt: new Date().toISOString()
         });
       }
-    } catch {}
+    } catch { }
   }
 }
 

@@ -135,6 +135,15 @@ export default function RmaEmailEditorView({
     const parentPoFb = rawItems.length === 1
       ? String(rep.po_number || '').trim()
       : (!String(rep.po_number || '').includes(',') ? String(rep.po_number || '').trim() : '');
+    const parentLocFb = rawItems.length === 1
+      ? String(rep.warehouse_location || '').trim()
+      : (!String(rep.warehouse_location || '').includes(',') ? String(rep.warehouse_location || '').trim() : '');
+    const parentAeNameFb = rawItems.length === 1
+      ? String(rep.ae_name || '').trim()
+      : (!String(rep.ae_name || '').includes(',') ? String(rep.ae_name || '').trim() : '');
+    const parentAeEmailFb = rawItems.length === 1
+      ? String(rep.ae_email || '').trim()
+      : (!String(rep.ae_email || '').includes(',') ? String(rep.ae_email || '').trim() : '');
     const mappedItems = rawItems.map((it) => {
       const itemSup = it.supplier_name || it.supplierName || it.supplier || (!isMixedSuppliersSummary(repSup) ? repSup : '') || '';
       return {
@@ -152,7 +161,10 @@ export default function RmaEmailEditorView({
         batch_lot_number: String(it.batch_lot_number ?? '').trim(),
         si_number: String(it.si_number ?? '').trim() || parentSiFb,
         dr_number: String(it.dr_number ?? '').trim() || parentDrFb,
-        po_number: String(it.po_number ?? '').trim() || parentPoFb
+        po_number: String(it.po_number ?? '').trim() || parentPoFb,
+        warehouse_location: String(it.warehouse_location ?? '').trim() || parentLocFb,
+        ae_name: String(it.ae_name ?? '').trim() || parentAeNameFb,
+        ae_email: String(it.ae_email ?? '').trim() || parentAeEmailFb
       };
     });
     setSupplierName(mappedItems.length > 1 ? summarizeBatchSuppliers(mappedItems, isMixedSuppliersSummary(repSup) ? '' : repSup) : repSup);
@@ -849,6 +861,41 @@ export default function RmaEmailEditorView({
                           value={it.batch_lot_number || ''}
                           onChange={(e) => handleUpdateManifestRow(idx, { batch_lot_number: e.target.value })}
                           placeholder="e.g. LOT-B42"
+                          className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
+                        />
+                      </div>
+                    </div>
+                    <div className="col-span-2 sm:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                      <div>
+                        <label className="text-[9.5px] font-bold text-slate-600 dark:text-slate-300 block">Warehouse Location</label>
+                        <input
+                          type="text"
+                          aria-label={`Item #${idx + 1} Warehouse Location`}
+                          value={it.warehouse_location || ''}
+                          onChange={(e) => handleUpdateManifestRow(idx, { warehouse_location: e.target.value })}
+                          placeholder="e.g. Rack B2 / Receiving"
+                          className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[9.5px] font-bold text-slate-600 dark:text-slate-300 block">Account Executive (AE)</label>
+                        <input
+                          type="text"
+                          aria-label={`Item #${idx + 1} AE Name`}
+                          value={it.ae_name || ''}
+                          onChange={(e) => handleUpdateManifestRow(idx, { ae_name: e.target.value })}
+                          placeholder="Optional AE Name"
+                          className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[9.5px] font-bold text-slate-600 dark:text-slate-300 block">AE Email</label>
+                        <input
+                          type="email"
+                          aria-label={`Item #${idx + 1} AE Email`}
+                          value={it.ae_email || ''}
+                          onChange={(e) => handleUpdateManifestRow(idx, { ae_email: e.target.value })}
+                          placeholder="Optional AE Email"
                           className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
                         />
                       </div>

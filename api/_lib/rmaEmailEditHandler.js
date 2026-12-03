@@ -290,7 +290,7 @@ export async function handleRmaEmailEdit(req, res) {
         if (Array.isArray(riRows) && riRows.length > 0) {
           manifestItems = riRows;
         }
-      } catch {}
+      } catch { }
     }
 
     const totalQty = manifestItems.length > 1
@@ -430,7 +430,10 @@ export async function handleRmaEmailEdit(req, res) {
         expiry_date: it.expiry_date ? String(it.expiry_date).slice(0, 10) : null,
         si_number: String(it.si_number ?? '').trim() || null,
         dr_number: String(it.dr_number ?? '').trim() || null,
-        po_number: String(it.po_number ?? '').trim() || null
+        po_number: String(it.po_number ?? '').trim() || null,
+        warehouse_location: String(it.warehouse_location ?? '').trim() || null,
+        ae_name: String(it.ae_name ?? '').trim() || null,
+        ae_email: String(it.ae_email ?? '').trim().toLowerCase() || null
       };
     });
     const totalBatchQty = sumManifestQuantity(sanitizedItems, 1);
@@ -447,6 +450,12 @@ export async function handleRmaEmailEdit(req, res) {
       updates.dr_number = batchDrSummary;
       updates.po_number = batchPoSummary;
       updates.invoice_dr_number = batchDrSummary || null;
+      const batchLocSummary = summarizeBatchDocNumbers(sanitizedItems, 'warehouse_location');
+      const batchAeNameSummary = summarizeBatchDocNumbers(sanitizedItems, 'ae_name');
+      const batchAeEmailSummary = summarizeBatchDocNumbers(sanitizedItems, 'ae_email');
+      if (batchLocSummary !== null) updates.warehouse_location = batchLocSummary;
+      if (batchAeNameSummary !== null) updates.ae_name = batchAeNameSummary;
+      if (batchAeEmailSummary !== null) updates.ae_email = batchAeEmailSummary;
     }
   } else if (Array.isArray(report.items) && report.items.length > 0 && (updates.supplier_name || updates.expiry_date !== undefined || u.supplier_email_to !== undefined || u.supplier_email_cc !== undefined)) {
     const existingDistinctSups = extractDistinctSuppliersFromItems(report.items);
@@ -595,10 +604,13 @@ export async function handleRmaEmailEdit(req, res) {
             rowPatch.dr_number = chDr;
             rowPatch.po_number = chPo;
             rowPatch.invoice_dr_number = chDr || null;
+            rowPatch.warehouse_location = String(matchedItem.warehouse_location || '').trim() || null;
+            rowPatch.ae_name = String(matchedItem.ae_name || '').trim() || null;
+            rowPatch.ae_email = String(matchedItem.ae_email || '').trim().toLowerCase() || null;
           }
         }
         if (Object.keys(rowPatch).length > 0 && ch.id) {
-          await supabase.from('rma_reports').update(rowPatch).eq('id', ch.id).catch(() => {});
+          await supabase.from('rma_reports').update(rowPatch).eq('id', ch.id).catch(() => { });
         }
       }
     } else {
@@ -607,7 +619,7 @@ export async function handleRmaEmailEdit(req, res) {
         childUpdates.supplier_name = updates.supplier_name;
       }
       if (Object.keys(childUpdates).length > 0) {
-        await supabase.from('rma_reports').update(childUpdates).eq('parent_rma_id', report.id).catch(() => {});
+        await supabase.from('rma_reports').update(childUpdates).eq('parent_rma_id', report.id).catch(() => { });
       }
     }
   }
@@ -636,10 +648,10 @@ export async function handleRmaEmailEdit(req, res) {
             ...('dr_number' in ri ? { dr_number: String(matchedItem.dr_number || '').trim() || null } : {}),
             ...('po_number' in ri ? { po_number: String(matchedItem.po_number || '').trim() || null } : {})
           };
-          await supabase.from('rma_items').update(riPatch).eq('id', ri.id).catch(() => {});
+          await supabase.from('rma_items').update(riPatch).eq('id', ri.id).catch(() => { });
         }
       }
-    } catch {}
+    } catch { }
   }
 
   return sendJson(res, 200, {

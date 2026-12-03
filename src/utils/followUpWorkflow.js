@@ -454,6 +454,9 @@ function buildScopedReportFromGroup(report, group) {
   const scopedDr = group.items.map((it) => String(it?.dr_number || '').trim()).filter(Boolean);
   const scopedPo = group.items.map((it) => String(it?.po_number || '').trim()).filter(Boolean);
   const scopedLot = group.items.map((it) => String(it?.batch_lot_number || '').trim()).filter(Boolean);
+  const scopedLoc = group.items.map((it) => String(it?.warehouse_location || '').trim()).filter(Boolean);
+  const scopedAeName = group.items.map((it) => String(it?.ae_name || '').trim()).filter(Boolean);
+  const scopedAeEmail = group.items.map((it) => String(it?.ae_email || '').trim().toLowerCase()).filter(Boolean);
   const uniqueJoin = (arr) => Array.from(new Set(arr)).join(', ');
 
   return {
@@ -466,6 +469,9 @@ function buildScopedReportFromGroup(report, group) {
     si_number: scopedSi.length > 0 ? uniqueJoin(scopedSi) : (!String(report.si_number || '').includes(',') ? (report.si_number || null) : null),
     dr_number: scopedDr.length > 0 ? uniqueJoin(scopedDr) : (!String(report.dr_number || '').includes(',') ? (report.dr_number || null) : null),
     po_number: scopedPo.length > 0 ? uniqueJoin(scopedPo) : (!String(report.po_number || '').includes(',') ? (report.po_number || null) : null),
+    warehouse_location: scopedLoc.length > 0 ? uniqueJoin(scopedLoc) : (!String(report.warehouse_location || '').includes(',') ? (report.warehouse_location || null) : null),
+    ae_name: scopedAeName.length > 0 ? uniqueJoin(scopedAeName) : (!String(report.ae_name || '').includes(',') ? (report.ae_name || null) : null),
+    ae_email: scopedAeEmail.length > 0 ? uniqueJoin(scopedAeEmail) : (!String(report.ae_email || '').includes(',') ? (report.ae_email || null) : null),
     batch_lot_number: singleItem ? (singleItem.batch_lot_number || null) : (scopedLot.length > 0 ? uniqueJoin(scopedLot) : null),
     quantity: scopedTotalQty,
     total_quantity: scopedTotalQty,

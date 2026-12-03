@@ -940,6 +940,15 @@ export default function QuickRMAActionModal({
         const parentPoFallback = baseManifestList.length === 1
           ? String(report.po_number || meta.po_number || '').trim()
           : (!String(report.po_number || '').includes(',') ? String(report.po_number || '').trim() : '');
+        const parentLocFallback = baseManifestList.length === 1
+          ? String(report.warehouse_location || '').trim()
+          : (!String(report.warehouse_location || '').includes(',') ? String(report.warehouse_location || '').trim() : '');
+        const parentAeNameFallback = baseManifestList.length === 1
+          ? String(report.ae_name || '').trim()
+          : (!String(report.ae_name || '').includes(',') ? String(report.ae_name || '').trim() : '');
+        const parentAeEmailFallback = baseManifestList.length === 1
+          ? String(report.ae_email || '').trim()
+          : (!String(report.ae_email || '').includes(',') ? String(report.ae_email || '').trim() : '');
         return {
           ...it,
           name: it.name || it.productName || '',
@@ -958,7 +967,10 @@ export default function QuickRMAActionModal({
           batch_lot_number: String(it.batch_lot_number ?? '').trim(),
           si_number: String(it.si_number ?? '').trim() || parentSiFallback,
           dr_number: String(it.dr_number ?? '').trim() || parentDrFallback,
-          po_number: String(it.po_number ?? '').trim() || parentPoFallback
+          po_number: String(it.po_number ?? '').trim() || parentPoFallback,
+          warehouse_location: String(it.warehouse_location ?? '').trim() || parentLocFallback,
+          ae_name: String(it.ae_name ?? '').trim() || parentAeNameFallback,
+          ae_email: String(it.ae_email ?? '').trim() || parentAeEmailFallback
         };
       });
       setEditableManifestItems(mappedManifest);
@@ -1343,6 +1355,9 @@ export default function QuickRMAActionModal({
           const itemDr = isSingleOverlay ? (cleanDr || null) : (String(it.dr_number || '').trim() || null);
           const itemPo = isSingleOverlay ? (cleanPo || null) : (String(it.po_number || '').trim() || null);
           const itemLot = isSingleOverlay ? (String(it.batch_lot_number || '').trim() || null) : (String(it.batch_lot_number || '').trim() || null);
+          const itemWhLoc = String(it.warehouse_location || '').trim() || null;
+          const itemAeName = String(it.ae_name || '').trim() || null;
+          const itemAeEmail = String(it.ae_email || '').trim().toLowerCase() || null;
 
           return {
             ...it,
@@ -1367,7 +1382,10 @@ export default function QuickRMAActionModal({
             batch_lot_number: itemLot,
             si_number: itemSi,
             dr_number: itemDr,
-            po_number: itemPo
+            po_number: itemPo,
+            warehouse_location: itemWhLoc,
+            ae_name: itemAeName,
+            ae_email: itemAeEmail
           };
         });
 
@@ -1388,6 +1406,12 @@ export default function QuickRMAActionModal({
           updates.dr_number = batchDrSummary;
           updates.po_number = batchPoSummary;
           updates.invoice_dr_number = batchDrSummary || null;
+          const batchLocSummary = summarizeBatchDocNumbers(updatedItems, 'warehouse_location');
+          const batchAeNameSummary = summarizeBatchDocNumbers(updatedItems, 'ae_name');
+          const batchAeEmailSummary = summarizeBatchDocNumbers(updatedItems, 'ae_email');
+          if (batchLocSummary !== null) updates.warehouse_location = batchLocSummary;
+          if (batchAeNameSummary !== null) updates.ae_name = batchAeNameSummary;
+          if (batchAeEmailSummary !== null) updates.ae_email = batchAeEmailSummary;
           baseMeta.dr_number = batchDrSummary || null;
           baseMeta.invoice_dr_number = batchDrSummary || null;
           baseMeta.dr_cleared = !batchDrSummary;
@@ -1522,6 +1546,9 @@ export default function QuickRMAActionModal({
                 childPatch.dr_number = chDr;
                 childPatch.po_number = chPo;
                 childPatch.invoice_dr_number = chDr || null;
+                childPatch.warehouse_location = String(matched.warehouse_location || '').trim() || null;
+                childPatch.ae_name = String(matched.ae_name || '').trim() || null;
+                childPatch.ae_email = String(matched.ae_email || '').trim().toLowerCase() || null;
               }
               if (updates.store_branch !== undefined) {
                 childPatch.store_branch = updates.store_branch;
@@ -2409,6 +2436,43 @@ export default function QuickRMAActionModal({
                                         onChange={(e) => handleUpdateEditableManifestItem(idx, { batch_lot_number: e.target.value })}
                                         placeholder="e.g. LOT-B42"
                                         className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                                      />
+                                    </div>
+                                  </div>
+
+                                  {/* Per-item Warehouse Location, Account Executive (AE), & AE Email */}
+                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                    <div>
+                                      <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-0.5">Warehouse Location</label>
+                                      <input
+                                        type="text"
+                                        aria-label={`Batch item ${idx + 1} warehouse location`}
+                                        value={it.warehouse_location || ''}
+                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { warehouse_location: e.target.value })}
+                                        placeholder="e.g. Rack B2 / Receiving"
+                                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-0.5">Account Executive (AE)</label>
+                                      <input
+                                        type="text"
+                                        aria-label={`Batch item ${idx + 1} AE name`}
+                                        value={it.ae_name || ''}
+                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { ae_name: e.target.value })}
+                                        placeholder="Optional AE Name"
+                                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-0.5">AE Email</label>
+                                      <input
+                                        type="email"
+                                        aria-label={`Batch item ${idx + 1} AE email`}
+                                        value={it.ae_email || ''}
+                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { ae_email: e.target.value })}
+                                        placeholder="Optional AE Email"
+                                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                                       />
                                     </div>
                                   </div>

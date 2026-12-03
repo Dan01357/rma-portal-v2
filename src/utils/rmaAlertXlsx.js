@@ -171,7 +171,7 @@ export function buildRmaAlertXlsxBytes(
   const ccSummary = Array.isArray(resolvedRecipients?.ccList) ? resolvedRecipients.ccList.join(', ') : '';
 
   const isBatchSummaryMode = isMultiItemBatch;
-  const colWidths = [11, 30, 44, 38, 36, 20, 22, 12, 16, 18, 18, 20, 22, 26, 34, 20, 18, 18, 18, 16];
+  const colWidths = [11, 30, 44, 38, 36, 20, 22, 12, 16, 18, 18, 20, 22, 26, 34, 20, 18, 18, 18, 24, 24, 28, 16];
 
   const batchTotalVatCached = Number(items.reduce((sum, it) => {
     const qty = Math.max(1, Number(it.quantity ?? it.qty) || 1);
@@ -187,9 +187,13 @@ export function buildRmaAlertXlsxBytes(
   ];
 
   const suffixRows = [
-    ['Warehouse Location', activeReport.warehouse_location || '', 'Editable rack / bin location'],
-    ['Account Executive (AE)', activeReport.ae_name || '', 'Optional AE Name'],
-    ['AE Email', activeReport.ae_email || '', 'Optional AE Email'],
+    ...(!showManifestTable
+      ? [
+          ['Warehouse Location', activeReport.warehouse_location || '', 'Editable rack / bin location'],
+          ['Account Executive (AE)', activeReport.ae_name || '', 'Optional AE Name'],
+          ['AE Email', activeReport.ae_email || '', 'Optional AE Email']
+        ]
+      : []),
     ['Reported By', activeReport.reporter_name || activeReport.reported_by || '', 'Reporter full name', 'text', true],
     ['Contact Number/Email', activeReport.reporter_contact || '', 'Phone number or email', 'text', true],
     ['Submission Date (YYYY-MM-DD HH:mm)', formatDateTimeYmdHm(activeReport.created_at || new Date()), 'Asia/Manila timestamp', 'text', true],
@@ -327,6 +331,9 @@ export function buildRmaAlertXlsxBytes(
       'SI #',
       'DR #',
       'PO #',
+      'Warehouse Location',
+      'Account Executive (AE)',
+      'AE Email',
       'Parent Line Ref #'
     ];
     rowsXml.push(
@@ -338,6 +345,9 @@ export function buildRmaAlertXlsxBytes(
     const singleParentSiFb = !String(activeReport.si_number || '').includes(',') ? String(activeReport.si_number || '').trim() : '';
     const singleParentDrFb = !String(activeReport.dr_number || '').includes(',') ? String(activeReport.dr_number || '').trim() : '';
     const singleParentPoFb = !String(activeReport.po_number || '').includes(',') ? String(activeReport.po_number || '').trim() : '';
+    const singleParentLocFb = !String(activeReport.warehouse_location || '').includes(',') ? String(activeReport.warehouse_location || '').trim() : '';
+    const singleParentAeNameFb = !String(activeReport.ae_name || '').includes(',') ? String(activeReport.ae_name || '').trim() : '';
+    const singleParentAeEmailFb = !String(activeReport.ae_email || '').includes(',') ? String(activeReport.ae_email || '').trim() : '';
     const singleParentLotFb = items.length === 1 && !String(activeReport.batch_lot_number || '').includes(',')
       ? String(activeReport.batch_lot_number || '').trim()
       : '';
@@ -369,6 +379,9 @@ export function buildRmaAlertXlsxBytes(
       const itemSi = String(it.si_number ?? '').trim() || singleParentSiFb;
       const itemDr = String(it.dr_number ?? '').trim() || singleParentDrFb;
       const itemPo = String(it.po_number ?? '').trim() || singleParentPoFb;
+      const itemLoc = String(it.warehouse_location ?? '').trim() || singleParentLocFb;
+      const itemAeName = String(it.ae_name ?? '').trim() || singleParentAeNameFb;
+      const itemAeEmail = String(it.ae_email ?? '').trim() || singleParentAeEmailFb;
       const itemLot = String(it.batch_lot_number ?? '').trim() || singleParentLotFb;
       const vals = [
         [idx + 1, 'number', 2],
@@ -390,6 +403,9 @@ export function buildRmaAlertXlsxBytes(
         [itemSi, 'text', 5],
         [itemDr, 'text', 5],
         [itemPo, 'text', 5],
+        [itemLoc, 'text', 5],
+        [itemAeName, 'text', 5],
+        [itemAeEmail, 'text', 5],
         [parentLineRef, 'number', 2]
       ];
       const mRowHt = estimateRowHeight(vals.map(([v], i) => [v, colWidths[i]]), 22);
@@ -402,7 +418,7 @@ export function buildRmaAlertXlsxBytes(
     });
   }
 
-  const maxCols = showManifestTable ? 20 : 4;
+  const maxCols = showManifestTable ? 23 : 4;
   const maxRow = rIdx - 1;
   const activeColWidths = colWidths.slice(0, maxCols);
   const colsXml = `<cols>${activeColWidths.map((w, idx) => `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;

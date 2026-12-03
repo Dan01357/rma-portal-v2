@@ -100,3 +100,17 @@
      - `[data-testid="reply-sync-diagnostics-panel"]`: **Inbound Edited Excel Reply Sync (IMAP) — Health & Logs** (`INBOUND EXCEL EDITS`) displaying human-readable trigger names (`External Cron`, `Admin Auto-Poll`, `Manual Sync`, `Cron Follow-Up Sweep`).
      - `[data-testid="followup-scheduler-logs-panel"]`: **Outbound 10-Day Daily Follow-Up & Auto-Dispose — Health & Logs** (`OUTBOUND 10-DAY SLA`) fetching from `GET /api/send-email?action=followup-logs`.
   3. Click **Refresh Follow-Up Logs** and verify 200 OK response and clean table/mobile card rendering without nested double scrollbars.
+
+---
+
+## 10. Multi-Item Per-Item `Warehouse Location`, `Account Executive (AE)`, & `AE Email`
+- **Files Changed:** `src/utils/rmaAlertXlsx.js`, `api/_lib/imapReplySyncHandler.js`, `src/components/QuickRMAActionModal.jsx`, `src/components/RmaEmailEditorView.jsx`, `api/_lib/rmaEmailEditHandler.js`, `src/utils/followUpWorkflow.js`
+- **What to Verify with Playwright:**
+  1. Open a multi-item (2+ line items) Test RMA in **Quick Actions → Edit Details** (`QuickRMAActionModal`):
+     - Assert each item card inside `Batch Line Items` renders its own **Warehouse Location**, **Account Executive (AE)**, and **AE Email** inputs (`Batch item 1 warehouse location`, `Batch item 1 AE name`, `Batch item 1 AE email`, etc.).
+     - Set distinct values for Item #1 (`Rack A1`, `AE One`, `ae1@pingconmarketing.com`) vs Item #2 (`Rack B4`, `AE Two`, `ae2@pingconmarketing.com`), save, reopen, and verify each item retains its own values.
+  2. Open the same multi-item RMA in **Edit RMA Details & Documents** (`RmaEmailEditorView` via `/intake?token=...&editRma=...`):
+     - Assert per-item **Warehouse Location**, **Account Executive (AE)**, and **AE Email** inputs appear inside each `Manifest Line Items` row (`Item #1 Warehouse Location`, `Item #1 AE Name`, `Item #1 AE Email`) and save cleanly via `PATCH /api/v1/rma-email-edit`.
+  3. Generate the multi-item RMA Alert `.xlsx` (`buildRmaAlertXlsxBytes`):
+     - Assert the top summary table keeps `Batch Suppliers` as a read-only summary (`Auto-summarized from item suppliers below`) and does **not** render whole-RMA yellow editable `Warehouse Location`, `Account Executive (AE)`, or `AE Email` rows at the top.
+     - Assert `MANIFEST LINE ITEMS` includes per-item **`Warehouse Location`**, **`Account Executive (AE)`**, and **`AE Email`** columns with each item's distinct values, and verify `extractRmaUpdatesFromXlsxBuffer` parses them back per item.

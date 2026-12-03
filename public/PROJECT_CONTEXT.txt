@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-03T03:48:46.147Z
+Generated At: 2026-12-03T07:30:36.169Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -4908,6 +4908,20 @@ Each test scenario defines:
      - `[data-testid="reply-sync-diagnostics-panel"]`: **Inbound Edited Excel Reply Sync (IMAP) — Health & Logs** (`INBOUND EXCEL EDITS`) displaying human-readable trigger names (`External Cron`, `Admin Auto-Poll`, `Manual Sync`, `Cron Follow-Up Sweep`).
      - `[data-testid="followup-scheduler-logs-panel"]`: **Outbound 10-Day Daily Follow-Up & Auto-Dispose — Health & Logs** (`OUTBOUND 10-DAY SLA`) fetching from `GET /api/send-email?action=followup-logs`.
   3. Click **Refresh Follow-Up Logs** and verify 200 OK response and clean table/mobile card rendering without nested double scrollbars.
+
+---
+
+## 10. Multi-Item Per-Item `Warehouse Location`, `Account Executive (AE)`, & `AE Email`
+- **Files Changed:** `src/utils/rmaAlertXlsx.js`, `api/_lib/imapReplySyncHandler.js`, `src/components/QuickRMAActionModal.jsx`, `src/components/RmaEmailEditorView.jsx`, `api/_lib/rmaEmailEditHandler.js`, `src/utils/followUpWorkflow.js`
+- **What to Verify with Playwright:**
+  1. Open a multi-item (2+ line items) Test RMA in **Quick Actions → Edit Details** (`QuickRMAActionModal`):
+     - Assert each item card inside `Batch Line Items` renders its own **Warehouse Location**, **Account Executive (AE)**, and **AE Email** inputs (`Batch item 1 warehouse location`, `Batch item 1 AE name`, `Batch item 1 AE email`, etc.).
+     - Set distinct values for Item #1 (`Rack A1`, `AE One`, `ae1@pingconmarketing.com`) vs Item #2 (`Rack B4`, `AE Two`, `ae2@pingconmarketing.com`), save, reopen, and verify each item retains its own values.
+  2. Open the same multi-item RMA in **Edit RMA Details & Documents** (`RmaEmailEditorView` via `/intake?token=...&editRma=...`):
+     - Assert per-item **Warehouse Location**, **Account Executive (AE)**, and **AE Email** inputs appear inside each `Manifest Line Items` row (`Item #1 Warehouse Location`, `Item #1 AE Name`, `Item #1 AE Email`) and save cleanly via `PATCH /api/v1/rma-email-edit`.
+  3. Generate the multi-item RMA Alert `.xlsx` (`buildRmaAlertXlsxBytes`):
+     - Assert the top summary table keeps `Batch Suppliers` as a read-only summary (`Auto-summarized from item suppliers below`) and does **not** render whole-RMA yellow editable `Warehouse Location`, `Account Executive (AE)`, or `AE Email` rows at the top.
+     - Assert `MANIFEST LINE ITEMS` includes per-item **`Warehouse Location`**, **`Account Executive (AE)`**, and **`AE Email`** columns with each item's distinct values, and verify `extractRmaUpdatesFromXlsxBuffer` parses them back per item.
 
 --- END FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
 
@@ -9883,8 +9897,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const body = (preParsedBody && typeof preParsedBody === 'object')
     ? preParsedBody
     : (typeof req.body === 'string'
-        ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })()
-        : (req.body || {}));
+      ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })()
+      : (req.body || {}));
 
   const operation = String(body.operation || req.query?.operation || 'run_all').trim().toLowerCase();
   const targetRmaNumber = String(body.rmaNumber || req.query?.rmaNumber || '').trim();
@@ -10320,18 +10334,18 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         const rawDisposeCc = effectiveTestRecord
           ? testDisposeRec.ccList
           : Array.from(new Set([
-              ...(rmaScrappedCc.length > 0 || rmaScrappedTo.length > 0 ? rmaScrappedCc : newRmaCcList),
-              ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
-            ]));
+            ...(rmaScrappedCc.length > 0 || rmaScrappedTo.length > 0 ? rmaScrappedCc : newRmaCcList),
+            ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
+          ]));
 
         const safeToFiltered = rawDisposeTo.filter((e) => !blockedSupplierEmails.has(e));
         const finalTo = safeToFiltered.length > 0
           ? safeToFiltered
           : (effectiveTestRecord
-              ? [sandboxEmail].filter((e) => !blockedSupplierEmails.has(e) || e === sandboxEmail)
-              : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
-                  ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
-                  : splitEmailStringOrList(defaultTo).filter((e) => !blockedSupplierEmails.has(e))));
+            ? [sandboxEmail].filter((e) => !blockedSupplierEmails.has(e) || e === sandboxEmail)
+            : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
+              ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
+              : splitEmailStringOrList(defaultTo).filter((e) => !blockedSupplierEmails.has(e))));
         const finalCc = rawDisposeCc.filter((e) => !blockedSupplierEmails.has(e) && !finalTo.includes(e));
 
         const liveDisposeToRaw = rmaScrappedTo.length > 0 ? rmaScrappedTo : newRmaToList;
@@ -10339,8 +10353,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         const liveDisposeToFinal = liveDisposeTo.length > 0
           ? liveDisposeTo
           : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
-              ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
-              : splitEmailStringOrList(defaultTo).filter((e) => !blockedSupplierEmails.has(e)));
+            ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
+            : splitEmailStringOrList(defaultTo).filter((e) => !blockedSupplierEmails.has(e)));
         const liveDisposeCcFinal = Array.from(new Set([
           ...(rmaScrappedCc.length > 0 || rmaScrappedTo.length > 0 ? rmaScrappedCc : newRmaCcList),
           ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
@@ -10386,7 +10400,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
                   warehouse_location: 'Disposal / Scrap Area'
                 })
                 .eq('parent_rma_id', report.id);
-            } catch {}
+            } catch { }
 
             if (finalTo.length > 0 && transporter) {
               const cidPayload = await inlineCidEmailImages({
@@ -12706,7 +12720,10 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
       batch_lot_number: headerRow.findIndex((h) => h.includes('batch') || h.includes('lot')),
       si_number: headerRow.findIndex((h) => h === 'si #' || h === 'si#' || h.includes('sales invoice') || h.includes('si #')),
       dr_number: headerRow.findIndex((h) => h === 'dr #' || h === 'dr#' || h.includes('delivery receipt') || h.includes('dr #')),
-      po_number: headerRow.findIndex((h) => h === 'po #' || h === 'po#' || h.includes('purchase order') || h.includes('po #'))
+      po_number: headerRow.findIndex((h) => h === 'po #' || h === 'po#' || h.includes('purchase order') || h.includes('po #')),
+      warehouse_location: headerRow.findIndex((h) => h.includes('warehouse location') || h === 'location' || h.includes('rack')),
+      ae_name: headerRow.findIndex((h) => h.includes('account executive') || h === 'ae' || h === 'ae name'),
+      ae_email: headerRow.findIndex((h) => h.includes('ae email') || h === 'ae_email')
     };
 
     for (let r = manifestHeaderRowIdx + 1; r < rows.length; r += 1) {
@@ -12745,7 +12762,10 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
         batch_lot_number: colMap.batch_lot_number >= 0 ? String(row[colMap.batch_lot_number] ?? '').trim() : '',
         si_number: colMap.si_number >= 0 ? String(row[colMap.si_number] ?? '').trim() : undefined,
         dr_number: colMap.dr_number >= 0 ? String(row[colMap.dr_number] ?? '').trim() : undefined,
-        po_number: colMap.po_number >= 0 ? String(row[colMap.po_number] ?? '').trim() : undefined
+        po_number: colMap.po_number >= 0 ? String(row[colMap.po_number] ?? '').trim() : undefined,
+        warehouse_location: colMap.warehouse_location >= 0 ? String(row[colMap.warehouse_location] ?? '').trim() : undefined,
+        ae_name: colMap.ae_name >= 0 ? String(row[colMap.ae_name] ?? '').trim() : undefined,
+        ae_email: colMap.ae_email >= 0 ? cleanEmailAddr(row[colMap.ae_email]) : undefined
       });
     }
   }
@@ -12863,7 +12883,7 @@ export function extractInviteEmailsForReport(settingsRows = [], targetRma = '', 
   try {
     const parsed = typeof inviteRow.value === 'string' ? JSON.parse(inviteRow.value) : inviteRow.value;
     if (Array.isArray(parsed)) list = parsed;
-  } catch {}
+  } catch { }
 
   for (const inv of list) {
     if (!inv || typeof inv !== 'object') continue;
@@ -12950,7 +12970,7 @@ export function extractAuthorizedEmailsFromSettings(settingsRows = []) {
           addEmailsToSet(testEmailsSet, prof.cc);
         });
       }
-    } catch {}
+    } catch { }
   }
   return { liveEmailsSet, testEmailsSet };
 }
@@ -13142,8 +13162,8 @@ export async function applyRmaXlsxUpdates({
   const baseItemsList = Array.isArray(existing.items) && existing.items.length > 0
     ? existing.items
     : (Array.isArray(childReportRows) && childReportRows.length > 0
-        ? childReportRows
-        : (Array.isArray(rmaItemRows) && rmaItemRows.length > 0 ? rmaItemRows : []));
+      ? childReportRows
+      : (Array.isArray(rmaItemRows) && rmaItemRows.length > 0 ? rmaItemRows : []));
 
   const scopeLineRefs = Array.isArray(parsed.batchScope?.lineRefs) ? parsed.batchScope.lineRefs : [];
   const hasExplicitScope = Boolean(
@@ -13195,6 +13215,9 @@ export async function applyRmaXlsxUpdates({
     compareAssignStr('dr_number', patch.dr_number);
     compareAssignStr('po_number', patch.po_number);
     compareAssignStr('batch_lot_number', patch.batch_lot_number);
+    compareAssignStr('warehouse_location', patch.warehouse_location);
+    compareAssignStr('ae_name', patch.ae_name);
+    compareAssignStr('ae_email', patch.ae_email);
     if (patch.dr_number !== undefined && String(patch.dr_number).trim()) {
       const cleanDr = String(patch.dr_number).trim();
       if (cleanDr !== String(existing.invoice_dr_number || '').trim()) {
@@ -13202,9 +13225,6 @@ export async function applyRmaXlsxUpdates({
       }
     }
   }
-  compareAssignStr('warehouse_location', patch.warehouse_location);
-  compareAssignStr('ae_name', patch.ae_name);
-  compareAssignStr('ae_email', patch.ae_email);
 
   if (!isScopedMultiItemReply && !isMultiItemParent && patch.expiry_date !== undefined && String(patch.expiry_date).trim()) {
     const ymd = normalizeYmdInput(patch.expiry_date);
@@ -13553,6 +13573,15 @@ export async function applyRmaXlsxUpdates({
       if (m.po_number !== undefined && m.po_number !== String(origItem.po_number || '').trim()) {
         itemPatch.po_number = m.po_number || null;
       }
+      if (m.warehouse_location !== undefined && m.warehouse_location !== String(origItem.warehouse_location || '').trim()) {
+        itemPatch.warehouse_location = m.warehouse_location || null;
+      }
+      if (m.ae_name !== undefined && m.ae_name !== String(origItem.ae_name || '').trim()) {
+        itemPatch.ae_name = m.ae_name || null;
+      }
+      if (m.ae_email !== undefined && m.ae_email !== String(origItem.ae_email || '').trim().toLowerCase()) {
+        itemPatch.ae_email = m.ae_email || null;
+      }
 
       if (Object.keys(itemPatch).length > 0) {
         const updatedItem = { ...origItem, ...itemPatch };
@@ -13649,6 +13678,27 @@ export async function applyRmaXlsxUpdates({
         }
       }
 
+      const anyLocOrAeEdited = editedManifestEntries.some(
+        (e) => e.itemPatch.warehouse_location !== undefined || e.itemPatch.ae_name !== undefined || e.itemPatch.ae_email !== undefined
+      );
+      if (anyLocOrAeEdited) {
+        const nextLocSummary = summarizeBatchDocNumbers(nextItems, 'warehouse_location');
+        const nextAeNameSummary = summarizeBatchDocNumbers(nextItems, 'ae_name');
+        const nextAeEmailSummary = summarizeBatchDocNumbers(nextItems, 'ae_email');
+        if (String(nextLocSummary || '') !== String(existing.warehouse_location || '')) {
+          updates.warehouse_location = nextLocSummary;
+          if (!changedFields.includes('warehouse_location')) changedFields.push('warehouse_location');
+        }
+        if (String(nextAeNameSummary || '') !== String(existing.ae_name || '')) {
+          updates.ae_name = nextAeNameSummary;
+          if (!changedFields.includes('ae_name')) changedFields.push('ae_name');
+        }
+        if (String(nextAeEmailSummary || '') !== String(existing.ae_email || '')) {
+          updates.ae_email = nextAeEmailSummary;
+          if (!changedFields.includes('ae_email')) changedFields.push('ae_email');
+        }
+      }
+
       if (!changedFields.includes('items')) changedFields.push('items');
       if (batchTotalQty !== Number(existing.total_quantity ?? existing.quantity ?? 0)) {
         if (!changedFields.includes('total_quantity')) changedFields.push('total_quantity');
@@ -13671,6 +13721,9 @@ export async function applyRmaXlsxUpdates({
         if (e.itemPatch.si_number !== undefined) changedFields.push(`item_${e.serialNo}_si_number`);
         if (e.itemPatch.dr_number !== undefined) changedFields.push(`item_${e.serialNo}_dr_number`);
         if (e.itemPatch.po_number !== undefined) changedFields.push(`item_${e.serialNo}_po_number`);
+        if (e.itemPatch.warehouse_location !== undefined) changedFields.push(`item_${e.serialNo}_warehouse_location`);
+        if (e.itemPatch.ae_name !== undefined) changedFields.push(`item_${e.serialNo}_ae_name`);
+        if (e.itemPatch.ae_email !== undefined) changedFields.push(`item_${e.serialNo}_ae_email`);
       });
     }
   } else if (Array.isArray(existing.items) && existing.items.length === 1 && !isScopedMultiItemReply) {
@@ -13710,6 +13763,9 @@ export async function applyRmaXlsxUpdates({
     if (updates.si_number !== undefined) singleItemPatch.si_number = updates.si_number;
     if (updates.dr_number !== undefined) singleItemPatch.dr_number = updates.dr_number;
     if (updates.po_number !== undefined) singleItemPatch.po_number = updates.po_number;
+    if (updates.warehouse_location !== undefined) singleItemPatch.warehouse_location = updates.warehouse_location;
+    if (updates.ae_name !== undefined) singleItemPatch.ae_name = updates.ae_name;
+    if (updates.ae_email !== undefined) singleItemPatch.ae_email = updates.ae_email;
     if (Object.keys(singleItemPatch).length > 0) {
       updates.items = [{ ...origSingle, ...singleItemPatch }];
       if (updates.quantity !== undefined) updates.total_quantity = updates.quantity;
@@ -13765,12 +13821,12 @@ export async function applyRmaXlsxUpdates({
   if (editedManifestEntries.length === 0) {
     if (Array.isArray(childReportRows) && childReportRows.length === 1 && childReportRows[0]?.id) {
       const childPatch = {};
-      for (const k of ['supplier_name', 'code', 'name', 'quantity', 'unit_name', 'price', 'price_with_vat', 'expiry_date', 'reason', 'explanation']) {
+      for (const k of ['supplier_name', 'code', 'name', 'quantity', 'unit_name', 'price', 'price_with_vat', 'expiry_date', 'reason', 'explanation', 'warehouse_location', 'ae_name', 'ae_email']) {
         if (updates[k] !== undefined) childPatch[k] = updates[k];
       }
       if (Object.keys(childPatch).length > 0) {
         if ('updated_at' in childReportRows[0]) childPatch.updated_at = nowIso;
-        await safeUpdateTableRow('rma_reports', childReportRows[0].id, childPatch).catch(() => {});
+        await safeUpdateTableRow('rma_reports', childReportRows[0].id, childPatch).catch(() => { });
       }
     }
     if (Array.isArray(rmaItemRows) && rmaItemRows.length === 1 && rmaItemRows[0]?.id) {
@@ -13788,7 +13844,7 @@ export async function applyRmaXlsxUpdates({
       if (updates.reason) riPatch.reason = updates.reason;
       if (updates.explanation) riPatch.explanation = updates.explanation;
       if (Object.keys(riPatch).length > 0) {
-        await safeUpdateTableRow('rma_items', rmaItemRows[0].id, riPatch).catch(() => {});
+        await safeUpdateTableRow('rma_items', rmaItemRows[0].id, riPatch).catch(() => { });
       }
     }
   }
@@ -13832,6 +13888,9 @@ export async function applyRmaXlsxUpdates({
         if (itemPatch.si_number !== undefined) childUpdate.si_number = itemPatch.si_number;
         if (itemPatch.dr_number !== undefined) childUpdate.dr_number = itemPatch.dr_number;
         if (itemPatch.po_number !== undefined) childUpdate.po_number = itemPatch.po_number;
+        if (itemPatch.warehouse_location !== undefined) childUpdate.warehouse_location = itemPatch.warehouse_location;
+        if (itemPatch.ae_name !== undefined) childUpdate.ae_name = itemPatch.ae_name;
+        if (itemPatch.ae_email !== undefined) childUpdate.ae_email = itemPatch.ae_email;
         if (itemPatch.si_number !== undefined || itemPatch.dr_number !== undefined || itemPatch.po_number !== undefined) {
           const effChDr = itemPatch.dr_number !== undefined ? itemPatch.dr_number : matchedChild.dr_number;
           const effChSi = itemPatch.si_number !== undefined ? itemPatch.si_number : matchedChild.si_number;
@@ -13861,7 +13920,7 @@ export async function applyRmaXlsxUpdates({
             if (!cNotes.includes('[TEST_MODE]')) childUpdate.notes = cNotes ? `[TEST_MODE] ${cNotes}` : '[TEST_MODE]';
           }
         }
-        await safeUpdateTableRow('rma_reports', matchedChild.id, childUpdate).catch(() => {});
+        await safeUpdateTableRow('rma_reports', matchedChild.id, childUpdate).catch(() => { });
       }
 
       // 2. Matching child row in rma_items (`rma_report_id = existing.id`)
@@ -13893,8 +13952,11 @@ export async function applyRmaXlsxUpdates({
         if (itemPatch.si_number !== undefined && 'si_number' in matchedRmaItem) rmaItemUpdate.si_number = itemPatch.si_number;
         if (itemPatch.dr_number !== undefined && 'dr_number' in matchedRmaItem) rmaItemUpdate.dr_number = itemPatch.dr_number;
         if (itemPatch.po_number !== undefined && 'po_number' in matchedRmaItem) rmaItemUpdate.po_number = itemPatch.po_number;
+        if (itemPatch.warehouse_location !== undefined && 'warehouse_location' in matchedRmaItem) rmaItemUpdate.warehouse_location = itemPatch.warehouse_location;
+        if (itemPatch.ae_name !== undefined && 'ae_name' in matchedRmaItem) rmaItemUpdate.ae_name = itemPatch.ae_name;
+        if (itemPatch.ae_email !== undefined && 'ae_email' in matchedRmaItem) rmaItemUpdate.ae_email = itemPatch.ae_email;
         if (Object.keys(rmaItemUpdate).length > 0) {
-          await safeUpdateTableRow('rma_items', matchedRmaItem.id, rmaItemUpdate).catch(() => {});
+          await safeUpdateTableRow('rma_items', matchedRmaItem.id, rmaItemUpdate).catch(() => { });
         }
       }
     }
@@ -13949,7 +14011,7 @@ export async function applyRmaXlsxUpdates({
         else dirList.push(nextEntry);
       });
       await supabase.from('rma_settings').upsert({ key: dirKey, value: dirList, updated_at: nowIso }, { onConflict: 'key' });
-    } catch {}
+    } catch { }
   }
 
   return {
@@ -14238,7 +14300,7 @@ async function readSettingsMap(dbClient, keys) {
         if (row?.key) map.set(row.key, row.value);
       }
     }
-  } catch {}
+  } catch { }
   return map;
 }
 
@@ -14247,7 +14309,7 @@ async function upsertSetting(dbClient, key, value) {
     await dbClient
       .from('rma_settings')
       .upsert({ key, value }, { onConflict: 'key' });
-  } catch {}
+  } catch { }
 }
 
 export async function fetchRecentImapXlsxReplies({ host, port, user, pass, processedSet, onProcessMessages }) {
@@ -14261,7 +14323,7 @@ export async function fetchRecentImapXlsxReplies({ host, port, user, pass, proce
     let connectedGreeted = false;
 
     const cleanup = () => {
-      try { socket.destroy(); } catch {}
+      try { socket.destroy(); } catch { }
     };
 
     socket.on('timeout', () => {
@@ -14408,9 +14470,9 @@ export async function fetchRecentImapXlsxReplies({ host, port, user, pass, proce
 
       const processedUids = await onProcessMessages(messages, scannedNonXlsxKeys, diagnosticNoXlsx);
       if (processedUids.length > 0) {
-        await sendCommand(`UID STORE ${processedUids.join(',')} +FLAGS.SILENT (\\Seen)`).catch(() => {});
+        await sendCommand(`UID STORE ${processedUids.join(',')} +FLAGS.SILENT (\\Seen)`).catch(() => { });
       }
-      await sendCommand('LOGOUT').catch(() => {});
+      await sendCommand('LOGOUT').catch(() => { });
       cleanup();
       return {
         scannedRecentMessages: scannedCount,
@@ -14590,8 +14652,8 @@ async function persistSyncOutcome({
     status: r.success
       ? (r.noChanges ? 'no_changes' : 'updated')
       : (r.reason === 'UNAUTHORIZED_SENDER'
-          ? 'unauthorized'
-          : (isSkippedReason(r) ? 'skipped' : 'error')),
+        ? 'unauthorized'
+        : (isSkippedReason(r) ? 'skipped' : 'error')),
     changedFields: Array.isArray(r.changedFields) ? r.changedFields : [],
     reason: r.reason || null,
     error: r.error || null
@@ -14861,7 +14923,7 @@ export async function syncEmailRepliesInternal({
           releasedAt: new Date().toISOString()
         });
       }
-    } catch {}
+    } catch { }
   }
 }
 
@@ -17026,7 +17088,7 @@ export async function handleRmaEmailEdit(req, res) {
         if (Array.isArray(riRows) && riRows.length > 0) {
           manifestItems = riRows;
         }
-      } catch {}
+      } catch { }
     }
 
     const totalQty = manifestItems.length > 1
@@ -17166,7 +17228,10 @@ export async function handleRmaEmailEdit(req, res) {
         expiry_date: it.expiry_date ? String(it.expiry_date).slice(0, 10) : null,
         si_number: String(it.si_number ?? '').trim() || null,
         dr_number: String(it.dr_number ?? '').trim() || null,
-        po_number: String(it.po_number ?? '').trim() || null
+        po_number: String(it.po_number ?? '').trim() || null,
+        warehouse_location: String(it.warehouse_location ?? '').trim() || null,
+        ae_name: String(it.ae_name ?? '').trim() || null,
+        ae_email: String(it.ae_email ?? '').trim().toLowerCase() || null
       };
     });
     const totalBatchQty = sumManifestQuantity(sanitizedItems, 1);
@@ -17183,6 +17248,12 @@ export async function handleRmaEmailEdit(req, res) {
       updates.dr_number = batchDrSummary;
       updates.po_number = batchPoSummary;
       updates.invoice_dr_number = batchDrSummary || null;
+      const batchLocSummary = summarizeBatchDocNumbers(sanitizedItems, 'warehouse_location');
+      const batchAeNameSummary = summarizeBatchDocNumbers(sanitizedItems, 'ae_name');
+      const batchAeEmailSummary = summarizeBatchDocNumbers(sanitizedItems, 'ae_email');
+      if (batchLocSummary !== null) updates.warehouse_location = batchLocSummary;
+      if (batchAeNameSummary !== null) updates.ae_name = batchAeNameSummary;
+      if (batchAeEmailSummary !== null) updates.ae_email = batchAeEmailSummary;
     }
   } else if (Array.isArray(report.items) && report.items.length > 0 && (updates.supplier_name || updates.expiry_date !== undefined || u.supplier_email_to !== undefined || u.supplier_email_cc !== undefined)) {
     const existingDistinctSups = extractDistinctSuppliersFromItems(report.items);
@@ -17331,10 +17402,13 @@ export async function handleRmaEmailEdit(req, res) {
             rowPatch.dr_number = chDr;
             rowPatch.po_number = chPo;
             rowPatch.invoice_dr_number = chDr || null;
+            rowPatch.warehouse_location = String(matchedItem.warehouse_location || '').trim() || null;
+            rowPatch.ae_name = String(matchedItem.ae_name || '').trim() || null;
+            rowPatch.ae_email = String(matchedItem.ae_email || '').trim().toLowerCase() || null;
           }
         }
         if (Object.keys(rowPatch).length > 0 && ch.id) {
-          await supabase.from('rma_reports').update(rowPatch).eq('id', ch.id).catch(() => {});
+          await supabase.from('rma_reports').update(rowPatch).eq('id', ch.id).catch(() => { });
         }
       }
     } else {
@@ -17343,7 +17417,7 @@ export async function handleRmaEmailEdit(req, res) {
         childUpdates.supplier_name = updates.supplier_name;
       }
       if (Object.keys(childUpdates).length > 0) {
-        await supabase.from('rma_reports').update(childUpdates).eq('parent_rma_id', report.id).catch(() => {});
+        await supabase.from('rma_reports').update(childUpdates).eq('parent_rma_id', report.id).catch(() => { });
       }
     }
   }
@@ -17372,10 +17446,10 @@ export async function handleRmaEmailEdit(req, res) {
             ...('dr_number' in ri ? { dr_number: String(matchedItem.dr_number || '').trim() || null } : {}),
             ...('po_number' in ri ? { po_number: String(matchedItem.po_number || '').trim() || null } : {})
           };
-          await supabase.from('rma_items').update(riPatch).eq('id', ri.id).catch(() => {});
+          await supabase.from('rma_items').update(riPatch).eq('id', ri.id).catch(() => { });
         }
       }
-    } catch {}
+    } catch { }
   }
 
   return sendJson(res, 200, {
@@ -45504,6 +45578,15 @@ export default function QuickRMAActionModal({
         const parentPoFallback = baseManifestList.length === 1
           ? String(report.po_number || meta.po_number || '').trim()
           : (!String(report.po_number || '').includes(',') ? String(report.po_number || '').trim() : '');
+        const parentLocFallback = baseManifestList.length === 1
+          ? String(report.warehouse_location || '').trim()
+          : (!String(report.warehouse_location || '').includes(',') ? String(report.warehouse_location || '').trim() : '');
+        const parentAeNameFallback = baseManifestList.length === 1
+          ? String(report.ae_name || '').trim()
+          : (!String(report.ae_name || '').includes(',') ? String(report.ae_name || '').trim() : '');
+        const parentAeEmailFallback = baseManifestList.length === 1
+          ? String(report.ae_email || '').trim()
+          : (!String(report.ae_email || '').includes(',') ? String(report.ae_email || '').trim() : '');
         return {
           ...it,
           name: it.name || it.productName || '',
@@ -45522,7 +45605,10 @@ export default function QuickRMAActionModal({
           batch_lot_number: String(it.batch_lot_number ?? '').trim(),
           si_number: String(it.si_number ?? '').trim() || parentSiFallback,
           dr_number: String(it.dr_number ?? '').trim() || parentDrFallback,
-          po_number: String(it.po_number ?? '').trim() || parentPoFallback
+          po_number: String(it.po_number ?? '').trim() || parentPoFallback,
+          warehouse_location: String(it.warehouse_location ?? '').trim() || parentLocFallback,
+          ae_name: String(it.ae_name ?? '').trim() || parentAeNameFallback,
+          ae_email: String(it.ae_email ?? '').trim() || parentAeEmailFallback
         };
       });
       setEditableManifestItems(mappedManifest);
@@ -45907,6 +45993,9 @@ export default function QuickRMAActionModal({
           const itemDr = isSingleOverlay ? (cleanDr || null) : (String(it.dr_number || '').trim() || null);
           const itemPo = isSingleOverlay ? (cleanPo || null) : (String(it.po_number || '').trim() || null);
           const itemLot = isSingleOverlay ? (String(it.batch_lot_number || '').trim() || null) : (String(it.batch_lot_number || '').trim() || null);
+          const itemWhLoc = String(it.warehouse_location || '').trim() || null;
+          const itemAeName = String(it.ae_name || '').trim() || null;
+          const itemAeEmail = String(it.ae_email || '').trim().toLowerCase() || null;
 
           return {
             ...it,
@@ -45931,7 +46020,10 @@ export default function QuickRMAActionModal({
             batch_lot_number: itemLot,
             si_number: itemSi,
             dr_number: itemDr,
-            po_number: itemPo
+            po_number: itemPo,
+            warehouse_location: itemWhLoc,
+            ae_name: itemAeName,
+            ae_email: itemAeEmail
           };
         });
 
@@ -45952,6 +46044,12 @@ export default function QuickRMAActionModal({
           updates.dr_number = batchDrSummary;
           updates.po_number = batchPoSummary;
           updates.invoice_dr_number = batchDrSummary || null;
+          const batchLocSummary = summarizeBatchDocNumbers(updatedItems, 'warehouse_location');
+          const batchAeNameSummary = summarizeBatchDocNumbers(updatedItems, 'ae_name');
+          const batchAeEmailSummary = summarizeBatchDocNumbers(updatedItems, 'ae_email');
+          if (batchLocSummary !== null) updates.warehouse_location = batchLocSummary;
+          if (batchAeNameSummary !== null) updates.ae_name = batchAeNameSummary;
+          if (batchAeEmailSummary !== null) updates.ae_email = batchAeEmailSummary;
           baseMeta.dr_number = batchDrSummary || null;
           baseMeta.invoice_dr_number = batchDrSummary || null;
           baseMeta.dr_cleared = !batchDrSummary;
@@ -46086,6 +46184,9 @@ export default function QuickRMAActionModal({
                 childPatch.dr_number = chDr;
                 childPatch.po_number = chPo;
                 childPatch.invoice_dr_number = chDr || null;
+                childPatch.warehouse_location = String(matched.warehouse_location || '').trim() || null;
+                childPatch.ae_name = String(matched.ae_name || '').trim() || null;
+                childPatch.ae_email = String(matched.ae_email || '').trim().toLowerCase() || null;
               }
               if (updates.store_branch !== undefined) {
                 childPatch.store_branch = updates.store_branch;
@@ -46973,6 +47074,43 @@ export default function QuickRMAActionModal({
                                         onChange={(e) => handleUpdateEditableManifestItem(idx, { batch_lot_number: e.target.value })}
                                         placeholder="e.g. LOT-B42"
                                         className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                                      />
+                                    </div>
+                                  </div>
+
+                                  {/* Per-item Warehouse Location, Account Executive (AE), & AE Email */}
+                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                    <div>
+                                      <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-0.5">Warehouse Location</label>
+                                      <input
+                                        type="text"
+                                        aria-label={`Batch item ${idx + 1} warehouse location`}
+                                        value={it.warehouse_location || ''}
+                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { warehouse_location: e.target.value })}
+                                        placeholder="e.g. Rack B2 / Receiving"
+                                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-0.5">Account Executive (AE)</label>
+                                      <input
+                                        type="text"
+                                        aria-label={`Batch item ${idx + 1} AE name`}
+                                        value={it.ae_name || ''}
+                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { ae_name: e.target.value })}
+                                        placeholder="Optional AE Name"
+                                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-0.5">AE Email</label>
+                                      <input
+                                        type="email"
+                                        aria-label={`Batch item ${idx + 1} AE email`}
+                                        value={it.ae_email || ''}
+                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { ae_email: e.target.value })}
+                                        placeholder="Optional AE Email"
+                                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                                       />
                                     </div>
                                   </div>
@@ -49954,6 +50092,15 @@ export default function RmaEmailEditorView({
     const parentPoFb = rawItems.length === 1
       ? String(rep.po_number || '').trim()
       : (!String(rep.po_number || '').includes(',') ? String(rep.po_number || '').trim() : '');
+    const parentLocFb = rawItems.length === 1
+      ? String(rep.warehouse_location || '').trim()
+      : (!String(rep.warehouse_location || '').includes(',') ? String(rep.warehouse_location || '').trim() : '');
+    const parentAeNameFb = rawItems.length === 1
+      ? String(rep.ae_name || '').trim()
+      : (!String(rep.ae_name || '').includes(',') ? String(rep.ae_name || '').trim() : '');
+    const parentAeEmailFb = rawItems.length === 1
+      ? String(rep.ae_email || '').trim()
+      : (!String(rep.ae_email || '').includes(',') ? String(rep.ae_email || '').trim() : '');
     const mappedItems = rawItems.map((it) => {
       const itemSup = it.supplier_name || it.supplierName || it.supplier || (!isMixedSuppliersSummary(repSup) ? repSup : '') || '';
       return {
@@ -49971,7 +50118,10 @@ export default function RmaEmailEditorView({
         batch_lot_number: String(it.batch_lot_number ?? '').trim(),
         si_number: String(it.si_number ?? '').trim() || parentSiFb,
         dr_number: String(it.dr_number ?? '').trim() || parentDrFb,
-        po_number: String(it.po_number ?? '').trim() || parentPoFb
+        po_number: String(it.po_number ?? '').trim() || parentPoFb,
+        warehouse_location: String(it.warehouse_location ?? '').trim() || parentLocFb,
+        ae_name: String(it.ae_name ?? '').trim() || parentAeNameFb,
+        ae_email: String(it.ae_email ?? '').trim() || parentAeEmailFb
       };
     });
     setSupplierName(mappedItems.length > 1 ? summarizeBatchSuppliers(mappedItems, isMixedSuppliersSummary(repSup) ? '' : repSup) : repSup);
@@ -50668,6 +50818,41 @@ export default function RmaEmailEditorView({
                           value={it.batch_lot_number || ''}
                           onChange={(e) => handleUpdateManifestRow(idx, { batch_lot_number: e.target.value })}
                           placeholder="e.g. LOT-B42"
+                          className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
+                        />
+                      </div>
+                    </div>
+                    <div className="col-span-2 sm:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                      <div>
+                        <label className="text-[9.5px] font-bold text-slate-600 dark:text-slate-300 block">Warehouse Location</label>
+                        <input
+                          type="text"
+                          aria-label={`Item #${idx + 1} Warehouse Location`}
+                          value={it.warehouse_location || ''}
+                          onChange={(e) => handleUpdateManifestRow(idx, { warehouse_location: e.target.value })}
+                          placeholder="e.g. Rack B2 / Receiving"
+                          className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[9.5px] font-bold text-slate-600 dark:text-slate-300 block">Account Executive (AE)</label>
+                        <input
+                          type="text"
+                          aria-label={`Item #${idx + 1} AE Name`}
+                          value={it.ae_name || ''}
+                          onChange={(e) => handleUpdateManifestRow(idx, { ae_name: e.target.value })}
+                          placeholder="Optional AE Name"
+                          className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[9.5px] font-bold text-slate-600 dark:text-slate-300 block">AE Email</label>
+                        <input
+                          type="email"
+                          aria-label={`Item #${idx + 1} AE Email`}
+                          value={it.ae_email || ''}
+                          onChange={(e) => handleUpdateManifestRow(idx, { ae_email: e.target.value })}
+                          placeholder="Optional AE Email"
                           className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
                         />
                       </div>
@@ -84510,6 +84695,9 @@ function buildScopedReportFromGroup(report, group) {
   const scopedDr = group.items.map((it) => String(it?.dr_number || '').trim()).filter(Boolean);
   const scopedPo = group.items.map((it) => String(it?.po_number || '').trim()).filter(Boolean);
   const scopedLot = group.items.map((it) => String(it?.batch_lot_number || '').trim()).filter(Boolean);
+  const scopedLoc = group.items.map((it) => String(it?.warehouse_location || '').trim()).filter(Boolean);
+  const scopedAeName = group.items.map((it) => String(it?.ae_name || '').trim()).filter(Boolean);
+  const scopedAeEmail = group.items.map((it) => String(it?.ae_email || '').trim().toLowerCase()).filter(Boolean);
   const uniqueJoin = (arr) => Array.from(new Set(arr)).join(', ');
 
   return {
@@ -84522,6 +84710,9 @@ function buildScopedReportFromGroup(report, group) {
     si_number: scopedSi.length > 0 ? uniqueJoin(scopedSi) : (!String(report.si_number || '').includes(',') ? (report.si_number || null) : null),
     dr_number: scopedDr.length > 0 ? uniqueJoin(scopedDr) : (!String(report.dr_number || '').includes(',') ? (report.dr_number || null) : null),
     po_number: scopedPo.length > 0 ? uniqueJoin(scopedPo) : (!String(report.po_number || '').includes(',') ? (report.po_number || null) : null),
+    warehouse_location: scopedLoc.length > 0 ? uniqueJoin(scopedLoc) : (!String(report.warehouse_location || '').includes(',') ? (report.warehouse_location || null) : null),
+    ae_name: scopedAeName.length > 0 ? uniqueJoin(scopedAeName) : (!String(report.ae_name || '').includes(',') ? (report.ae_name || null) : null),
+    ae_email: scopedAeEmail.length > 0 ? uniqueJoin(scopedAeEmail) : (!String(report.ae_email || '').includes(',') ? (report.ae_email || null) : null),
     batch_lot_number: singleItem ? (singleItem.batch_lot_number || null) : (scopedLot.length > 0 ? uniqueJoin(scopedLot) : null),
     quantity: scopedTotalQty,
     total_quantity: scopedTotalQty,
@@ -88347,7 +88538,7 @@ export function buildRmaAlertXlsxBytes(
   const ccSummary = Array.isArray(resolvedRecipients?.ccList) ? resolvedRecipients.ccList.join(', ') : '';
 
   const isBatchSummaryMode = isMultiItemBatch;
-  const colWidths = [11, 30, 44, 38, 36, 20, 22, 12, 16, 18, 18, 20, 22, 26, 34, 20, 18, 18, 18, 16];
+  const colWidths = [11, 30, 44, 38, 36, 20, 22, 12, 16, 18, 18, 20, 22, 26, 34, 20, 18, 18, 18, 24, 24, 28, 16];
 
   const batchTotalVatCached = Number(items.reduce((sum, it) => {
     const qty = Math.max(1, Number(it.quantity ?? it.qty) || 1);
@@ -88363,9 +88554,13 @@ export function buildRmaAlertXlsxBytes(
   ];
 
   const suffixRows = [
-    ['Warehouse Location', activeReport.warehouse_location || '', 'Editable rack / bin location'],
-    ['Account Executive (AE)', activeReport.ae_name || '', 'Optional AE Name'],
-    ['AE Email', activeReport.ae_email || '', 'Optional AE Email'],
+    ...(!showManifestTable
+      ? [
+          ['Warehouse Location', activeReport.warehouse_location || '', 'Editable rack / bin location'],
+          ['Account Executive (AE)', activeReport.ae_name || '', 'Optional AE Name'],
+          ['AE Email', activeReport.ae_email || '', 'Optional AE Email']
+        ]
+      : []),
     ['Reported By', activeReport.reporter_name || activeReport.reported_by || '', 'Reporter full name', 'text', true],
     ['Contact Number/Email', activeReport.reporter_contact || '', 'Phone number or email', 'text', true],
     ['Submission Date (YYYY-MM-DD HH:mm)', formatDateTimeYmdHm(activeReport.created_at || new Date()), 'Asia/Manila timestamp', 'text', true],
@@ -88503,6 +88698,9 @@ export function buildRmaAlertXlsxBytes(
       'SI #',
       'DR #',
       'PO #',
+      'Warehouse Location',
+      'Account Executive (AE)',
+      'AE Email',
       'Parent Line Ref #'
     ];
     rowsXml.push(
@@ -88514,6 +88712,9 @@ export function buildRmaAlertXlsxBytes(
     const singleParentSiFb = !String(activeReport.si_number || '').includes(',') ? String(activeReport.si_number || '').trim() : '';
     const singleParentDrFb = !String(activeReport.dr_number || '').includes(',') ? String(activeReport.dr_number || '').trim() : '';
     const singleParentPoFb = !String(activeReport.po_number || '').includes(',') ? String(activeReport.po_number || '').trim() : '';
+    const singleParentLocFb = !String(activeReport.warehouse_location || '').includes(',') ? String(activeReport.warehouse_location || '').trim() : '';
+    const singleParentAeNameFb = !String(activeReport.ae_name || '').includes(',') ? String(activeReport.ae_name || '').trim() : '';
+    const singleParentAeEmailFb = !String(activeReport.ae_email || '').includes(',') ? String(activeReport.ae_email || '').trim() : '';
     const singleParentLotFb = items.length === 1 && !String(activeReport.batch_lot_number || '').includes(',')
       ? String(activeReport.batch_lot_number || '').trim()
       : '';
@@ -88545,6 +88746,9 @@ export function buildRmaAlertXlsxBytes(
       const itemSi = String(it.si_number ?? '').trim() || singleParentSiFb;
       const itemDr = String(it.dr_number ?? '').trim() || singleParentDrFb;
       const itemPo = String(it.po_number ?? '').trim() || singleParentPoFb;
+      const itemLoc = String(it.warehouse_location ?? '').trim() || singleParentLocFb;
+      const itemAeName = String(it.ae_name ?? '').trim() || singleParentAeNameFb;
+      const itemAeEmail = String(it.ae_email ?? '').trim() || singleParentAeEmailFb;
       const itemLot = String(it.batch_lot_number ?? '').trim() || singleParentLotFb;
       const vals = [
         [idx + 1, 'number', 2],
@@ -88566,6 +88770,9 @@ export function buildRmaAlertXlsxBytes(
         [itemSi, 'text', 5],
         [itemDr, 'text', 5],
         [itemPo, 'text', 5],
+        [itemLoc, 'text', 5],
+        [itemAeName, 'text', 5],
+        [itemAeEmail, 'text', 5],
         [parentLineRef, 'number', 2]
       ];
       const mRowHt = estimateRowHeight(vals.map(([v], i) => [v, colWidths[i]]), 22);
@@ -88578,7 +88785,7 @@ export function buildRmaAlertXlsxBytes(
     });
   }
 
-  const maxCols = showManifestTable ? 20 : 4;
+  const maxCols = showManifestTable ? 23 : 4;
   const maxRow = rIdx - 1;
   const activeColWidths = colWidths.slice(0, maxCols);
   const colsXml = `<cols>${activeColWidths.map((w, idx) => `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
