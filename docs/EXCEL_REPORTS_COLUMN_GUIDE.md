@@ -198,3 +198,10 @@ Used to reconcile **our warehouse records (`Self`)** against **the counterparty'
 | **H** | `Qty Returned (Pcs)` / `Variance Returned (Self - 2nd Party)` | Pieces customer requested to return (Our record vs. Customer's record). | `Self - Second Party` variance in returned pieces. |
 | **I** | `Picked Up (Pcs)` / `Variance Picked Up (Self - 2nd Party)` | Pieces picked up from customer (Our record vs. Customer's record). | `Self - Second Party` variance in picked-up pieces. |
 | **J** | `Pcs Not Returned` / `Variance Not Returned (Self - 2nd Party)` | Pieces still awaiting pickup from customer (Our record vs. Customer's record). | `Self - Second Party` variance in unreturned pieces. |
+
+
+---
+
+## Addendum: RMA Alert Mirror `.xlsx` (`MANIFEST LINE ITEMS` Per-Item Columns)
+- On multi-item RMAs (2+ items), the top summary table keeps `Batch Suppliers` as a read-only summary (`Auto-summarized from item suppliers below`) and omits whole-RMA `Warehouse Location`, `Account Executive (AE)`, and `AE Email` rows.
+- Instead, **`Supplier Name`**, **`Supplier Email (To)`**, **`Supplier Email (CC)`**, **`SI #`**, **`DR #`**, **`PO #`**, **`Warehouse Location`**, **`Account Executive (AE)`**, and **`AE Email`** are all editable **per line item** inside the `MANIFEST LINE ITEMS` table and synced back individually via 2-way IMAP `.xlsx` reply sync.

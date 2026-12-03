@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-03T07:30:36.169Z
+Generated At: 2026-12-03T07:37:19.496Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -2690,6 +2690,13 @@ Used to reconcile **our warehouse records (`Self`)** against **the counterparty'
 | **I** | `Picked Up (Pcs)` / `Variance Picked Up (Self - 2nd Party)` | Pieces picked up from customer (Our record vs. Customer's record). | `Self - Second Party` variance in picked-up pieces. |
 | **J** | `Pcs Not Returned` / `Variance Not Returned (Self - 2nd Party)` | Pieces still awaiting pickup from customer (Our record vs. Customer's record). | `Self - Second Party` variance in unreturned pieces. |
 
+
+---
+
+## Addendum: RMA Alert Mirror `.xlsx` (`MANIFEST LINE ITEMS` Per-Item Columns)
+- On multi-item RMAs (2+ items), the top summary table keeps `Batch Suppliers` as a read-only summary (`Auto-summarized from item suppliers below`) and omits whole-RMA `Warehouse Location`, `Account Executive (AE)`, and `AE Email` rows.
+- Instead, **`Supplier Name`**, **`Supplier Email (To)`**, **`Supplier Email (CC)`**, **`SI #`**, **`DR #`**, **`PO #`**, **`Warehouse Location`**, **`Account Executive (AE)`**, and **`AE Email`** are all editable **per line item** inside the `MANIFEST LINE ITEMS` table and synced back individually via 2-way IMAP `.xlsx` reply sync.
+
 --- END FILE: docs/EXCEL_REPORTS_COLUMN_GUIDE.md ---
 
 --- START FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
@@ -4802,6 +4809,7 @@ Each test scenario defines:
 - [ ] **TC-20261203-04 (DR Overwrite & Delete Bug Fix)**: Verify a PO-only RMA (`PO-30832`) leaves `Delivery Receipt (DR) #` blank in `QuickRMAActionModal`, `RmaEmailEditorView`, and `.xlsx` alerts, and deleting DR persists cleanly after saving and reloading.
 - [ ] **TC-20261203-05 (Public Portal Case Pack Count & 7 Defect Reasons)**: Verify selecting `Unit = case` displays the required `Pieces per Case` input, live piece total, and physical count reminder, and verify the Defect Reason dropdown shows the exact 7 approved items starting with `1- Damaged Box / Damaged Packaging` and `2- Crushed / Dented Can`.
 - [ ] **TC-20261203-06 (3 Daily Excel Toggles & Split IMAP / Follow-Up Logs)**: Verify **Settings → Schedules** shows 3 independent checkboxes (`Overall RMA Matrix`, `Daily RMA Summary`, `3-Tab Audit Matrix`) and two clearly separated diagnostic cards: **Inbound Edited Excel Reply Sync (IMAP)** vs. **Outbound 10-Day Daily Follow-Up & Auto-Dispose**.
+- [ ] **TC-20261203-07 (Multi-Item Per-Item Warehouse Location, AE Name, & AE Email)**: Verify multi-item RMAs expose per-item `Warehouse Location`, `Account Executive (AE)`, and `AE Email` inputs in `QuickRMAActionModal`, `RmaEmailEditorView`, and `MANIFEST LINE ITEMS` of the RMA Alert `.xlsx` mirror (with whole-RMA editable rows omitted from the top summary), and persist distinct values per item.
 
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
@@ -5656,6 +5664,9 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
   - **Auto Daily Excel Reports** now offers 3 distinct switches (`1. Overall RMA Matrix`, `2. Daily RMA Summary`, `3. 3-Tab Audit Matrix`) that can be enabled/disabled independently.
   - **Settings → Schedules** now separates **Panel 1: Inbound Edited Excel Reply Sync (IMAP) — Health & Logs** (`?action=reply-sync-logs`, incoming `.xlsx` DB updates with human-friendly trigger labels) from **Panel 2: Outbound 10-Day Daily Follow-Up & Auto-Dispose — Health & Logs** (`?action=followup-logs`, outgoing Day 1–10 reminders & >10-day Auto-Dispose closures).
 
+- **Per-Item Multi-Item `Warehouse Location`, `Account Executive (AE)`, & `AE Email` (`rmaAlertXlsx.js`, `imapReplySyncHandler.js`, `QuickRMAActionModal.jsx`, `RmaEmailEditorView.jsx`, `rmaEmailEditHandler.js`, `followUpWorkflow.js`)**:
+  - On multi-item RMAs (2+ line items), `Warehouse Location`, `Account Executive (AE)`, and `AE Email` are now tracked and editable **per item** inside `MANIFEST LINE ITEMS` (both in the RMA Alert `.xlsx` mirror and in the Quick Actions / Email Editor UIs), while `Batch Suppliers` remains a read-only summary at the top and whole-RMA editable location/AE rows are omitted.
+
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
 --- START FILE: api/docs.js ---
@@ -5739,7 +5750,7 @@ export default function handler(req, res) {
     <title>Wholesale RMA Portal v2 | Interactive REST API & SLA Automation Docs</title>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="OpenAPI 3.1 interactive reference covering Multi-System REST API v1, 4-Choice Customer Hub & Supplier RTV workflows (zero store_branch on Supplier RTV), strict DR/PO separation, Public Case Pack Count validation, 7 standardized defect reasons, Consolidated vs Per-Item QR Studio (#rma-qr-batch-sheet-root), Incident-themed RMA / RMASTATUS emails with Live recipient audit previews in Test Mode, 13:00 PHT 10-Day SLA Follow-Ups (?action=followup-logs), 3 independently toggled Daily Matrix/Summary/AuditMatrix (.xlsx) reports, system-wide ECMA-376 .xlsx password protection (/api/send-email?action=encrypt-xlsx), and Automatic Per-Item Mirror .xlsx Reply Sync (?action=reply-sync-logs)." />
+    <meta name="description" content="OpenAPI 3.1 interactive reference covering Multi-System REST API v1, 4-Choice Customer Hub & Supplier RTV workflows (zero store_branch on Supplier RTV), strict DR/PO separation, per-item Warehouse Location & AE fields on multi-item RMAs, Public Case Pack Count validation, 7 standardized defect reasons, Consolidated vs Per-Item QR Studio (#rma-qr-batch-sheet-root), Incident-themed RMA / RMASTATUS emails with Live recipient audit previews in Test Mode, 13:00 PHT 10-Day SLA Follow-Ups (?action=followup-logs), 3 independently toggled Daily Matrix/Summary/AuditMatrix (.xlsx) reports, system-wide ECMA-376 .xlsx password protection (/api/send-email?action=encrypt-xlsx), and Automatic Per-Item Mirror .xlsx Reply Sync (?action=reply-sync-logs)." />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d6fce' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 7V5a2 2 0 0 1 2-2h2'/><path d='M17 3h2a2 2 0 0 1 2 2v2'/><path d='M21 17v2a2 2 0 0 1-2 2h-2'/><path d='M7 21H5a2 2 0 0 1-2-2v-2'/><rect width='10' height='8' x='7' y='8' rx='1'/></svg>" />
     <style>
       body {
@@ -9897,8 +9908,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const body = (preParsedBody && typeof preParsedBody === 'object')
     ? preParsedBody
     : (typeof req.body === 'string'
-      ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })()
-      : (req.body || {}));
+        ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })()
+        : (req.body || {}));
 
   const operation = String(body.operation || req.query?.operation || 'run_all').trim().toLowerCase();
   const targetRmaNumber = String(body.rmaNumber || req.query?.rmaNumber || '').trim();
@@ -10334,18 +10345,18 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         const rawDisposeCc = effectiveTestRecord
           ? testDisposeRec.ccList
           : Array.from(new Set([
-            ...(rmaScrappedCc.length > 0 || rmaScrappedTo.length > 0 ? rmaScrappedCc : newRmaCcList),
-            ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
-          ]));
+              ...(rmaScrappedCc.length > 0 || rmaScrappedTo.length > 0 ? rmaScrappedCc : newRmaCcList),
+              ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
+            ]));
 
         const safeToFiltered = rawDisposeTo.filter((e) => !blockedSupplierEmails.has(e));
         const finalTo = safeToFiltered.length > 0
           ? safeToFiltered
           : (effectiveTestRecord
-            ? [sandboxEmail].filter((e) => !blockedSupplierEmails.has(e) || e === sandboxEmail)
-            : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
-              ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
-              : splitEmailStringOrList(defaultTo).filter((e) => !blockedSupplierEmails.has(e))));
+              ? [sandboxEmail].filter((e) => !blockedSupplierEmails.has(e) || e === sandboxEmail)
+              : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
+                  ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
+                  : splitEmailStringOrList(defaultTo).filter((e) => !blockedSupplierEmails.has(e))));
         const finalCc = rawDisposeCc.filter((e) => !blockedSupplierEmails.has(e) && !finalTo.includes(e));
 
         const liveDisposeToRaw = rmaScrappedTo.length > 0 ? rmaScrappedTo : newRmaToList;
@@ -10353,8 +10364,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         const liveDisposeToFinal = liveDisposeTo.length > 0
           ? liveDisposeTo
           : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
-            ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
-            : splitEmailStringOrList(defaultTo).filter((e) => !blockedSupplierEmails.has(e)));
+              ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
+              : splitEmailStringOrList(defaultTo).filter((e) => !blockedSupplierEmails.has(e)));
         const liveDisposeCcFinal = Array.from(new Set([
           ...(rmaScrappedCc.length > 0 || rmaScrappedTo.length > 0 ? rmaScrappedCc : newRmaCcList),
           ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
@@ -10400,7 +10411,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
                   warehouse_location: 'Disposal / Scrap Area'
                 })
                 .eq('parent_rma_id', report.id);
-            } catch { }
+            } catch {}
 
             if (finalTo.length > 0 && transporter) {
               const cidPayload = await inlineCidEmailImages({
@@ -16117,6 +16128,7 @@ Retained for backwards-compatible REST API clients only; the streamlined portal 
     - **Strict DR vs. PO / SI Separation**: \`resolveStrictDrNumber\` prevents \`PO\` / \`SI\` values from bleeding into \`Delivery Receipt (DR) #\` via legacy \`invoice_dr_number\`, and clearing DR persists cleanly across \`QuickRMAActionModal\`, \`RmaEmailEditorView\`, \`rmaEmailEditHandler\`, \`imapReplySyncHandler\`, and \`catalogService\`.
     - **Public Intake Case Pack Count & Standardized 7 Defect Reasons**: Selecting \`case\` on the Public Intake Portal requires entering verified \`pieces_per_case\` with live total-piece calculation and a physical count verification notice. Standardized 7-item \`DEFECT_REASONS\` starts with \`1- Damaged Box / Damaged Packaging\` and \`2- Crushed / Dented Can\`.
     - **3 Granular Daily Excel Toggles & Separated Scheduler Logs**: \`daily_matrix_config\` exposes independent \`autoMatrixEnabled\`, \`autoSummaryEnabled\`, and \`autoAuditMatrixEnabled\` switches. Settings clearly separates **Inbound Edited Excel Reply Sync (IMAP)** (\`GET /api/send-email?action=reply-sync-logs\`) from **Outbound 10-Day Daily Follow-Up & Auto-Dispose** (\`GET /api/send-email?action=followup-logs\`).
+    - **Per-Item Multi-Item \`Warehouse Location\`, \`Account Executive (AE)\`, & \`AE Email\`**: For multi-item RMAs, \`Warehouse Location\`, \`Account Executive (AE)\`, and \`AE Email\` live per line item inside \`MANIFEST LINE ITEMS\` (\`rmaAlertXlsx.js\`, \`imapReplySyncHandler.js\`, \`QuickRMAActionModal\`, \`RmaEmailEditorView\`, and \`/api/v1/rma-email-edit\`), while top-level \`Batch Suppliers\` remains a read-only summary and whole-RMA editable location/AE rows are omitted.
 - **Standardized \`Serial No.\` Exports, 2-Way RMA Alert Mirror \`.xlsx\` & Email Reply Sync (\`/api/send-email?action=sync-email-replies\`, \`?action=ingest-xlsx-reply\`)**:
   - All non-Matrix Excel tables (\`Customer Inbound\`, \`Supplier Claims\`, \`Credit Memos\`, \`Tickets Vault\`) and every New RMA Alert mirror \`.xlsx\` workbook (\`Serial No. | Field | Value | Format / Notes\` plus \`MANIFEST LINE ITEMS\` including per-item **\`Supplier Name\`**) enforce **\`'Serial No.'\`** as **Column A** (1-indexed integer sequence) and set \`replyTo\`.
   - **Fully Automatic \`.xlsx\` Reply Ingestion & Diagnostics (\`?action=sync-email-replies\`, \`?action=reply-sync-logs\`)**: Manual \`Upload Edited .xlsx\` and \`Check Email .xlsx Replies\` UI buttons are removed; replies are ingested automatically via 1-minute external cron, GitHub Actions backup, and 60s Admin background polling using TLS SNI (\`servername\`), a 45s concurrency lock (\`email_reply_sync_lock\`), \`UID SEARCH SINCE\` (2-day window, recursive nested MIME \`.xlsx\` extractor), and non-burning deduplication (\`processed_reply_message_ids\` only records cleanly processed messages—never failed or \`UNAUTHORIZED_SENDER\` replies). All sync outcomes and errors persist to \`rma_settings.email_reply_sync_logs\` and \`email_reply_sync_status\`. \`imapReplySyncHandler.js\` matches \`MANIFEST LINE ITEMS\` rows by Barcode, SKU, or 1-based \`Serial No.\` index (and keeps single-item \`items[0]\` in sync), honors \`customer_rma_invites_store\` per-RMA \`allowed_emails\`, enforces strict Live vs Test (\`RMA-TEST-...\` / \`[TEST_MODE]\`) isolation, and appends \`EMAIL_XLSX_REPLY_UPDATE\` to \`audit_trail\`.
@@ -38434,7 +38446,7 @@ export default function HowItWorksModal({ isOpen, onClose }) {
                     <span>Tickets Vault</span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    The central audit log of all filed RMAs. Filter by status (Pending, Approved, In Transit, Credit Issued, Rejected) or search by Ticket ID, Customer, or SKU. Click <strong>"Return QR"</strong> to reprint return labels.
+                    The central audit log of all filed RMAs. Filter by status (Pending, Approved, In Transit, Credit Issued, Rejected) or search by Ticket ID, Customer, or SKU. Multi-item RMAs support per-item <strong>Supplier</strong>, <strong>SI/DR/PO</strong>, <strong>Warehouse Location</strong>, and <strong>Account Executive (AE / AE Email)</strong> editing. Click <strong>"Return QR"</strong> to reprint return labels.
                   </p>
                 </div>
 

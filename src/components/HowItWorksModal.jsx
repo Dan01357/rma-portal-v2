@@ -210,7 +210,7 @@ export default function HowItWorksModal({ isOpen, onClose }) {
                     <span>Tickets Vault</span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    The central audit log of all filed RMAs. Filter by status (Pending, Approved, In Transit, Credit Issued, Rejected) or search by Ticket ID, Customer, or SKU. Click <strong>"Return QR"</strong> to reprint return labels.
+                    The central audit log of all filed RMAs. Filter by status (Pending, Approved, In Transit, Credit Issued, Rejected) or search by Ticket ID, Customer, or SKU. Multi-item RMAs support per-item <strong>Supplier</strong>, <strong>SI/DR/PO</strong>, <strong>Warehouse Location</strong>, and <strong>Account Executive (AE / AE Email)</strong> editing. Click <strong>"Return QR"</strong> to reprint return labels.
                   </p>
                 </div>
 
