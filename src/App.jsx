@@ -79,7 +79,6 @@ import { authService } from './services/authService';
 import { supabase } from './supabaseClient';
 import ScannerModal from './components/ScannerModal';
 import PendingBarcodesModal from './components/PendingBarcodesModal';
-import RMAReportsModal from './components/RMAReportsModal';
 import AdminLoginModal from './components/AdminLoginModal';
 import EmployeeManagementModal from './components/EmployeeManagementModal';
 import SavedProductsTab from './components/SavedProductsTab';
@@ -359,9 +358,18 @@ export default function App() {
     }
   }, [sandboxSubTab]);
 
-  // Strict role gate: Super Admin exclusive admin pages
+  // Strict role gates: Super Admin exclusive admin pages + Admin/Super Admin invites + legacy rma_reports redirect
   useEffect(() => {
-    if (['settings', 'warehouse_locations', 'api_keys', 'roles_access'].includes(adminActiveTab) && currentUser?.role !== 'super_admin') {
+    const role = currentUser?.role;
+    if (adminActiveTab === 'rma_reports') {
+      setAdminActiveTab('customer_reports');
+      return;
+    }
+    if (['settings', 'warehouse_locations', 'api_keys', 'roles_access', 'sandbox'].includes(adminActiveTab) && role !== 'super_admin') {
+      setAdminActiveTab('products');
+      return;
+    }
+    if (adminActiveTab === 'rma_invites' && role !== 'super_admin' && role !== 'admin') {
       setAdminActiveTab('products');
     }
   }, [adminActiveTab, currentUser]);
@@ -4814,7 +4822,6 @@ export default function App() {
             supplier_claims: 'Supplier Claims (RTV)',
             credit_memos: 'Credit Memos Ledger',
             pending_barcodes: 'Awaiting SKU Queue',
-            rma_reports: 'Full Audit & Reports',
             archive_trash: 'Archive & 30-Day Trash Bin',
             supplier_directory: 'Supplier Emails Directory',
             warehouse_locations: 'Warehouse Locations & GPS',
@@ -4825,7 +4832,7 @@ export default function App() {
             settings: 'System Settings'
           }[adminActiveTab] || 'Operations Dashboard';
 
-          const normalizedTab = adminActiveTab === 'reports' ? 'customer_reports' : adminActiveTab;
+          const normalizedTab = (adminActiveTab === 'reports' || adminActiveTab === 'rma_reports') ? 'customer_reports' : adminActiveTab;
 
           return (
             <div className="h-full w-full flex overflow-hidden bg-slate-100 dark:bg-slate-950 animate-in fade-in duration-200 print:h-auto print:overflow-visible">
@@ -4838,6 +4845,7 @@ export default function App() {
                 onCloseMobile={() => setIsMobileSidebarOpen(false)}
                 onGoToPublicPortal={() => navigateTo('/')}
                 isSuperAdmin={currentUser?.role === 'super_admin'}
+                userRole={currentUser?.role || ''}
                 isTestMode={Boolean(isTestMode || normalizedTab === 'sandbox' || (normalizedTab === 'credit_memos' && creditMemoScopeIsTest))}
                 counts={{
                   customerInbound: customerInboundReports.length,
@@ -5192,35 +5200,37 @@ export default function App() {
                   {/* OPERATIONS: DEDICATED CREDIT MEMOS LEDGER */}
                   {normalizedTab === 'credit_memos' && (
                     <div className="space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-2.5 shadow-2xs">
-                        <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                          Ledger Environment Scope:
+                      {currentUser?.role === 'super_admin' && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-2.5 shadow-2xs">
+                          <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                            Ledger Environment Scope:
+                          </div>
+                          <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700" role="group" aria-label="Credit Memos Environment Scope">
+                            <button
+                              type="button"
+                              onClick={() => setCreditMemoScopeIsTest(false)}
+                              className={`px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-all ${
+                                !creditMemoScopeIsTest
+                                  ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-2xs'
+                                  : 'text-slate-600 dark:text-slate-400'
+                              }`}
+                            >
+                              🟢 Live Credit Memos ({liveCreditMemosList.length})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setCreditMemoScopeIsTest(true)}
+                              className={`px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-all ${
+                                creditMemoScopeIsTest
+                                  ? 'bg-amber-500 text-slate-950 shadow-2xs'
+                                  : 'text-slate-600 dark:text-slate-400'
+                              }`}
+                            >
+                              🧪 Sandbox Credit Memos ({testCreditMemosList.length})
+                            </button>
+                          </div>
                         </div>
-                        <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700" role="group" aria-label="Credit Memos Environment Scope">
-                          <button
-                            type="button"
-                            onClick={() => setCreditMemoScopeIsTest(false)}
-                            className={`px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-all ${
-                              !creditMemoScopeIsTest
-                                ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-2xs'
-                                : 'text-slate-600 dark:text-slate-400'
-                            }`}
-                          >
-                            🟢 Live Credit Memos ({liveCreditMemosList.length})
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setCreditMemoScopeIsTest(true)}
-                            className={`px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-all ${
-                              creditMemoScopeIsTest
-                                ? 'bg-amber-500 text-slate-950 shadow-2xs'
-                                : 'text-slate-600 dark:text-slate-400'
-                            }`}
-                          >
-                            🧪 Sandbox Credit Memos ({testCreditMemosList.length})
-                          </button>
-                        </div>
-                      </div>
+                      )}
                       <CreditMemosTab
                         creditMemosList={creditMemoScopeIsTest ? testCreditMemosList : liveCreditMemosList}
                         onOpenCreateModal={handleOpenCreateCreditMemo}
@@ -5248,30 +5258,6 @@ export default function App() {
                         refreshAllData();
                         showToast('Barcode details and reference photo updated!', 'success');
                       }}
-                    />
-                  )}
-
-                  {/* CATALOG & RECORDS: FULL AUDIT & REPORTS (EMBEDDED NATIVE PAGE) */}
-                  {normalizedTab === 'rma_reports' && (
-                    <RMAReportsModal
-                      isOpen={true}
-                      isEmbeddedPage={true}
-                      onClose={() => setAdminActiveTab('customer_reports')}
-                      reports={liveReportsList}
-                      liveReportsList={liveReportsList}
-                      testReportsList={testReportsList}
-                      liveCreditMemosList={liveCreditMemosList}
-                      testCreditMemosList={testCreditMemosList}
-                      currentUser={currentUser}
-                      onDeleteReport={requestDeleteReport}
-                      onBulkDeleteReport={requestBulkDeleteReports}
-                      creditMemosList={liveCreditMemosList}
-                      savedProductsList={savedProductsList}
-                      isTestMode={false}
-                      onEditProductFromReport={handleEditProductFromReport}
-                      onViewReportQR={(repOrList) => openQrModal(repOrList)}
-                      onOpenCreditMemo={(rep) => handleOpenCreditMemoForReport(rep)}
-                      onViewCreditMemoVoucher={(memo) => handleViewCreditMemoVoucher(memo)}
                     />
                   )}
 
@@ -5317,7 +5303,7 @@ export default function App() {
                   )}
 
                   {/* ACCESS & INTEGRATIONS: CUSTOMER & RMA INVITES (EMBEDDED NATIVE PAGE) */}
-                  {normalizedTab === 'rma_invites' && (
+                  {normalizedTab === 'rma_invites' && (currentUser?.role === 'super_admin' || currentUser?.role === 'admin') && (
                     <CustomerRMAInvitesModal
                       isOpen={true}
                       isEmbeddedPage={true}
@@ -5348,8 +5334,8 @@ export default function App() {
                     />
                   )}
 
-                  {/* QA & SYSTEM: TEST MODE SANDBOX */}
-                  {normalizedTab === 'sandbox' && (
+                  {/* QA & SYSTEM: TEST MODE SANDBOX (SUPER ADMIN ONLY) */}
+                  {normalizedTab === 'sandbox' && currentUser?.role === 'super_admin' && (
                     <TestModeSandboxTab
                       testReportsList={testReportsList}
                       testCreditMemosList={testCreditMemosList}
@@ -5463,29 +5449,6 @@ export default function App() {
         onUpdated={() => {
           refreshAllData();
           showToast('Barcode details and reference photo updated!', 'success');
-        }}
-      />
-
-      {/* Full Reports Modal */}
-      <RMAReportsModal
-        isOpen={isReportsModalOpen}
-        onClose={() => setIsReportsModalOpen(false)}
-        reports={adminActiveTab === 'sandbox' ? testReportsList : liveReportsList}
-        currentUser={currentUser}
-        onDeleteReport={requestDeleteReport}
-        onBulkDeleteReport={requestBulkDeleteReports}
-        creditMemosList={adminActiveTab === 'sandbox' ? testCreditMemosList : liveCreditMemosList}
-        savedProductsList={savedProductsList}
-        isTestMode={adminActiveTab === 'sandbox'}
-        onEditProductFromReport={handleEditProductFromReport}
-        onViewReportQR={(repOrList) => openQrModal(repOrList)}
-        onOpenCreditMemo={(rep) => {
-          setIsReportsModalOpen(false);
-          handleOpenCreditMemoForReport(rep);
-        }}
-        onViewCreditMemoVoucher={(memo) => {
-          setIsReportsModalOpen(false);
-          handleViewCreditMemoVoucher(memo);
         }}
       />
 

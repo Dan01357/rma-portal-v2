@@ -49,7 +49,7 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
   const isDesktopMd = useIsDesktopMd();
   const isSuperAdmin = currentUser?.role === 'super_admin';
   const isViewer = currentUser?.role === 'viewer';
-  const canManageInvites = Boolean(currentUser?.role && !isViewer);
+  const canManageInvites = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
   const canDeleteInvites = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
   const [invites, setInvites] = useState([]);
   const [isLoading, setIsLoading] = useState(false);

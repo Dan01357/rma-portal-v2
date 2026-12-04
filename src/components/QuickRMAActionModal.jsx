@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import VatPriceInput from './VatPriceInput';
 import {
   X,
   ShieldCheck,
@@ -1798,21 +1799,19 @@ export default function QuickRMAActionModal({
                             />
                           </div>
                         </div>
-                        <div>
-                          <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Net Purchase Unit Price (PHP)</label>
-                          <input
-                            type="number"
-                            step="0.01"
-                            value={adminPrice}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setAdminPrice(val);
-                              const num = parseFloat(val);
-                              if (!Number.isNaN(num)) {
-                                setAdminPriceWithVat(Number((num * 1.12).toFixed(2)));
-                              }
+                        <div className="sm:col-span-2">
+                          <VatPriceInput
+                            price={adminPrice}
+                            priceWithVat={adminPriceWithVat}
+                            onChange={({ price: nextNonVat, priceWithVat: nextWithVat }) => {
+                              setAdminPrice(nextNonVat);
+                              setAdminPriceWithVat(nextWithVat);
                             }}
-                            className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
+                            defaultMode="non_vat"
+                            label="Unit Price (PHP)"
+                            quantityPcs={Number(adminQuantity) || 0}
+                            compact
+                            testIdPrefix="quick-rma-vat-price"
                           />
                         </div>
                       </div>

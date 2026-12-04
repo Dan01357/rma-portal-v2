@@ -65,9 +65,9 @@ export function toManilaDateKey(dateInput) {
   return formatDateYmd(dateInput);
 }
 
-/** Unambiguous YYYY-MM-DD HH:mm (Asia/Manila) timestamp display */
+/** Unambiguous YYYY-MM-DD HH:mm timestamp display (anchored to Philippine Time) */
 export function formatManilaTimestampDisplay(date = new Date()) {
-  return `${formatDateTimeYmdHm(date)} (Asia/Manila)`;
+  return `${formatDateTimeYmdHm(date)}`;
 }
 
 /** Format HHMM in Asia/Manila timezone for spreadsheet filename suffix */
@@ -293,7 +293,14 @@ export function buildRmaMatrixDataset({
       '';
 
     effectiveLines.forEach((line) => {
-      const { totalPieces, lineTotal } = computeItemPiecesAndValue(line, catalogProducts);
+      const {
+        totalPieces,
+        lineTotal,
+        unitPriceNonVat,
+        unitPriceWithVat,
+        totalNonVat,
+        totalWithVat
+      } = computeItemPiecesAndValue(line, catalogProducts);
       if (totalPieces <= 0) return;
 
       const bc = String(line.barcode || report.barcode || '').trim();
@@ -424,7 +431,10 @@ export function buildRmaMatrixDataset({
         pickupDateTime,
         driverAndPlate,
         claimOrMemoNo,
-        totalValue: Number(lineTotal.toFixed(2)),
+        unitPriceNonVat: Number(unitPriceNonVat.toFixed(2)),
+        unitPriceWithVat: Number(unitPriceWithVat.toFixed(2)),
+        totalNonVat: Number(totalNonVat.toFixed(2)),
+        totalValue: Number(totalWithVat.toFixed(2)),
         _sortTs: new Date(report.created_at || report.updated_at || 0).getTime() || 0
       });
     });
@@ -477,6 +487,9 @@ export function buildRmaMatrixDataset({
         pickupDateTime: '',
         driverAndPlate: '',
         claimOrMemoNo: '',
+        unitPriceNonVat: Number((Number(p.price) || (Number(p.price_with_vat) ? Number(p.price_with_vat) / 1.12 : 0)).toFixed(2)),
+        unitPriceWithVat: Number((Number(p.price_with_vat) || (Number(p.price) ? Number(p.price) * 1.12 : 0)).toFixed(2)),
+        totalNonVat: 0,
         totalValue: 0,
         _sortTs: Number.MAX_SAFE_INTEGER
       });
@@ -491,6 +504,7 @@ export function buildRmaMatrixDataset({
   const totalBadStockPcs = rows.reduce((sum, r) => sum + r.badStockPcs, 0);
   const totalGoodStockPcs = rows.reduce((sum, r) => sum + r.goodStockPcs, 0);
   const totalNotReturnedPcs = rows.reduce((sum, r) => sum + (Number(r.notReturnedPcs) || 0), 0);
+  const grandTotalNonVat = Number(rows.reduce((sum, r) => sum + (Number(r.totalNonVat) || 0), 0).toFixed(2));
   const grandTotalValue = Number(rows.reduce((sum, r) => sum + r.totalValue, 0).toFixed(2));
 
   return {
@@ -506,6 +520,7 @@ export function buildRmaMatrixDataset({
     totalBadStockPcs,
     totalGoodStockPcs,
     totalNotReturnedPcs,
+    grandTotalNonVat,
     grandTotalValue
   };
 }
@@ -711,7 +726,10 @@ export function buildRmaMatrixXlsxBytes({
     { kind: 'detail', field: 'pickupDateTime', header: 'Driver Pickup Date & Time (YYYY-MM-DD HH:mm)', width: 28, align: 'left' },
     { kind: 'detail', field: 'driverAndPlate', header: 'Driver Name & Truck Plate #', width: 28, align: 'left' },
     { kind: 'detail', field: 'claimOrMemoNo', header: 'Debit Claim / Credit Memo #', width: 24, align: 'left' },
-    { kind: 'totalValue', field: 'totalValue', header: 'Total Value (PHP)', width: 18, align: 'right' }
+    { kind: 'unitPriceNonVat', field: 'unitPriceNonVat', header: 'Unit Price (Non-VAT, PHP)', width: 22, align: 'right' },
+    { kind: 'unitPriceWithVat', field: 'unitPriceWithVat', header: 'Unit Price (w/ 12% VAT, PHP)', width: 24, align: 'right' },
+    { kind: 'totalNonVat', field: 'totalNonVat', header: 'Total Price (Non-VAT, PHP)', width: 24, align: 'right' },
+    { kind: 'totalValue', field: 'totalValue', header: 'Total Price (w/ 12% VAT, PHP)', width: 26, align: 'right' }
   ];
   columns.push(...detailCols);
 
@@ -843,6 +861,12 @@ export function buildRmaMatrixXlsxBytes({
         cells.push(numCell(ref, entry.goodStockPcs > 0 ? 10 : 9, entry.goodStockPcs));
       } else if (col.kind === 'notReturned') {
         cells.push(numCell(ref, entry.notReturnedPcs > 0 ? 10 : 9, entry.notReturnedPcs));
+      } else if (col.kind === 'unitPriceNonVat') {
+        cells.push(numCell(ref, 19, Number(entry.unitPriceNonVat) || 0));
+      } else if (col.kind === 'unitPriceWithVat') {
+        cells.push(numCell(ref, 19, Number(entry.unitPriceWithVat) || 0));
+      } else if (col.kind === 'totalNonVat') {
+        cells.push(numCell(ref, 19, Number(entry.totalNonVat) || 0));
       } else if (col.kind === 'totalValue') {
         cells.push(numCell(ref, 19, entry.totalValue));
       } else if (col.kind === 'detail') {
@@ -868,7 +892,14 @@ export function buildRmaMatrixXlsxBytes({
     if (col.kind === 'desc') {
       return inlineStrCell(ref, 14, `${lineCount} Line Item(s) • ${monitoredSkuCount} SKU(s) (${sDate} to ${eDate})`);
     }
-    if (col.kind === 'category' || col.kind === 'supplier' || col.kind === 'sku' || col.kind === 'detail') {
+    if (
+      col.kind === 'category' ||
+      col.kind === 'supplier' ||
+      col.kind === 'sku' ||
+      col.kind === 'detail' ||
+      col.kind === 'unitPriceNonVat' ||
+      col.kind === 'unitPriceWithVat'
+    ) {
       return `<c r="${ref}" s="14"/>`;
     }
 
@@ -889,12 +920,15 @@ export function buildRmaMatrixXlsxBytes({
       cachedColSum = dataset.totalGoodStockPcs;
     } else if (col.kind === 'notReturned') {
       cachedColSum = dataset.totalNotReturnedPcs || 0;
+    } else if (col.kind === 'totalNonVat') {
+      cachedColSum = dataset.grandTotalNonVat || 0;
     } else if (col.kind === 'totalValue') {
       cachedColSum = grandTotalValue;
     }
 
     const formula = rows.length > 0 ? `SUM(${L}${firstDataRow}:${L}${lastDataRow})` : '0';
-    return formulaNumCell(ref, col.kind === 'totalValue' ? 20 : 13, formula, cachedColSum);
+    const isCurrencyTotal = col.kind === 'totalValue' || col.kind === 'totalNonVat';
+    return formulaNumCell(ref, isCurrencyTotal ? 20 : 13, formula, cachedColSum);
   });
   sheetRows.push(`<row r="${footerRowNum}" ht="22" customHeight="1">${footerCells.join('')}</row>`);
 

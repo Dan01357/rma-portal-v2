@@ -509,7 +509,6 @@ export default function TestModeSandboxTab({
           onClearCoworkerQueueFilter={onClearCoworkerQueueFilter}
           updatingQueueId={updatingQueueId}
           isTestMode={true}
-          onOpenReportsModal={() => onOpenReportsModal && onOpenReportsModal()}
           onOpenMatrixExport={() => onOpenMatrixExport && onOpenMatrixExport('overall')}
           onInspectTriage={onInspectTriage}
           onOpenSimpleWizard={onOpenSimpleWizard}

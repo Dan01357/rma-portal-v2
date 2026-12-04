@@ -166,11 +166,12 @@ export async function exportRMAReportsToXlsx(reports, filename = null, savedProd
     { header: 'Barcode', width: 18, type: 'text' },
     { header: 'Assigned SKU', width: 16, type: 'text' },
     { header: 'Product Description', width: 38, type: 'text' },
-    { header: 'Quantity', width: 11, type: 'number' },
+    { header: 'Quantity (Pcs)', width: 14, type: 'number' },
     { header: 'Packaging Unit', width: 14, type: 'text' },
-    { header: 'Net Unit Price (PHP)', width: 18, type: 'currency' },
-    { header: 'Price w/ VAT (PHP)', width: 18, type: 'currency' },
-    { header: 'Total Claim Value (PHP)', width: 20, type: 'currency' },
+    { header: 'Unit Price (Non-VAT, PHP)', width: 22, type: 'currency' },
+    { header: 'Unit Price (w/ 12% VAT, PHP)', width: 24, type: 'currency' },
+    { header: 'Total Price (Non-VAT, PHP)', width: 24, type: 'currency' },
+    { header: 'Total Price (w/ 12% VAT, PHP)', width: 26, type: 'currency' },
     { header: 'Reporter Name', width: 20, type: 'text' },
     { header: 'Reported By', width: 20, type: 'text' },
     { header: 'Inspected By', width: 20, type: 'text' },
@@ -194,10 +195,8 @@ export async function exportRMAReportsToXlsx(reports, filename = null, savedProd
 
   const exportLines = expandReportsForLineExport(reports);
   const rows = exportLines.map((r, index) => {
-    const qty = Number(r.quantity || 1);
-    const unitPrice = Number(r.price_with_vat || r.price || 0);
-    const { lineTotal } = computeItemPiecesAndValue(r, savedProducts);
-    const totalVal = lineTotal > 0 ? Number(lineTotal.toFixed(2)) : Number((qty * unitPrice).toFixed(2));
+    const { totalPieces, unitPriceNonVat, unitPriceWithVat, totalNonVat, totalWithVat } = computeItemPiecesAndValue(r, savedProducts);
+    const qty = totalPieces || Number(r.quantity || 1);
     const dateStr = formatMilitaryDateTime(r.created_at);
     const photoLink = extractPhotoLink(r);
     const cleanExpiry = formatCleanDateOnly(r.expiry_date);
@@ -226,9 +225,10 @@ export async function exportRMAReportsToXlsx(reports, filename = null, savedProd
       r.name || '',
       qty,
       r.unit_name || 'pc',
-      Number(Number(r.price || 0).toFixed(2)),
-      Number(Number(r.price_with_vat || 0).toFixed(2)),
-      totalVal,
+      Number(unitPriceNonVat.toFixed(2)),
+      Number(unitPriceWithVat.toFixed(2)),
+      Number(totalNonVat.toFixed(2)),
+      Number(totalWithVat.toFixed(2)),
       r.reporter_name || '',
       r.reported_by || '',
       r.inspected_by || '',
@@ -255,7 +255,7 @@ export async function exportRMAReportsToXlsx(reports, filename = null, savedProd
   return await downloadTableXlsx({
     sheetName: testActive ? 'Test RMA Audit Log' : 'RMA Audit Log',
     title: `${testActive ? 'TEST MODE SANDBOX — ' : ''}PINGCON RMA FULL AUDIT LOG REPORT`,
-    subtitle: `Generated: ${formatFilenameDateTime()} (Asia/Manila) | Total Records: ${rows.length}`,
+    subtitle: `Generated: ${formatFilenameDateTime()} | Total Records: ${rows.length}`,
     filename: actualFilename,
     columns,
     rows
@@ -288,10 +288,12 @@ export async function exportCustomerInboundRMAsToXlsx(reports, filename = null, 
     { header: 'Barcode', width: 18, type: 'text' },
     { header: 'Assigned SKU', width: 16, type: 'text' },
     { header: 'Product Description', width: 38, type: 'text' },
-    { header: 'Quantity', width: 11, type: 'number' },
+    { header: 'Quantity (Pcs)', width: 14, type: 'number' },
     { header: 'Packaging Unit', width: 14, type: 'text' },
-    { header: 'Unit Price (PHP)', width: 16, type: 'currency' },
-    { header: 'Total Credit Claim (PHP)', width: 20, type: 'currency' },
+    { header: 'Unit Price (Non-VAT, PHP)', width: 22, type: 'currency' },
+    { header: 'Unit Price (w/ 12% VAT, PHP)', width: 24, type: 'currency' },
+    { header: 'Total Price (Non-VAT, PHP)', width: 24, type: 'currency' },
+    { header: 'Total Price (w/ 12% VAT, PHP)', width: 26, type: 'currency' },
     { header: 'Lifecycle Stage / Status', width: 28, type: 'text' },
     { header: 'Disposition', width: 26, type: 'text' },
     { header: 'Condition Grade', width: 18, type: 'text' },
@@ -316,10 +318,8 @@ export async function exportCustomerInboundRMAsToXlsx(reports, filename = null, 
 
   const exportLines = expandReportsForLineExport(reports);
   const rows = exportLines.map((r, index) => {
-    const qty = Number(r.quantity || 1);
-    const unitPrice = Number(r.price_with_vat || r.price || 0);
-    const { lineTotal } = computeItemPiecesAndValue(r, savedProducts);
-    const totalVal = lineTotal > 0 ? Number(lineTotal.toFixed(2)) : Number((qty * unitPrice).toFixed(2));
+    const { totalPieces, unitPriceNonVat, unitPriceWithVat, totalNonVat, totalWithVat } = computeItemPiecesAndValue(r, savedProducts);
+    const qty = totalPieces || Number(r.quantity || 1);
     const dateStr = formatMilitaryDateTime(r.created_at);
     const photoLink = extractPhotoLink(r);
     const wfExport = getWorkflowExportFields(r, savedProducts);
@@ -342,8 +342,10 @@ export async function exportCustomerInboundRMAsToXlsx(reports, filename = null, 
       r.name || '',
       qty,
       r.unit_name || 'pc',
-      Number(unitPrice.toFixed(2)),
-      totalVal,
+      Number(unitPriceNonVat.toFixed(2)),
+      Number(unitPriceWithVat.toFixed(2)),
+      Number(totalNonVat.toFixed(2)),
+      Number(totalWithVat.toFixed(2)),
       wfExport.cleanStatusLabel,
       outcome.label,
       r.condition_grade || 'Unassessed',
@@ -371,7 +373,7 @@ export async function exportCustomerInboundRMAsToXlsx(reports, filename = null, 
   return await downloadTableXlsx({
     sheetName: testActive ? 'Test Customer RMAs' : 'Customer Inbound RMAs',
     title: `${testActive ? 'TEST MODE SANDBOX — ' : ''}CUSTOMER RMA HUB — INBOUND RETURNS REPORT`,
-    subtitle: `Generated: ${formatFilenameDateTime()} (Asia/Manila) | Total Inbound RMAs: ${rows.length}`,
+    subtitle: `Generated: ${formatFilenameDateTime()} | Total Inbound RMAs: ${rows.length}`,
     filename: actualFilename,
     columns,
     rows
@@ -400,10 +402,12 @@ export async function exportSupplierOutboundClaimsToXlsx(reports, filename = nul
     { header: 'Barcode', width: 18, type: 'text' },
     { header: 'Assigned SKU', width: 16, type: 'text' },
     { header: 'Product Description', width: 38, type: 'text' },
-    { header: 'Quantity', width: 11, type: 'number' },
+    { header: 'Quantity (Pcs)', width: 14, type: 'number' },
     { header: 'Packaging Unit', width: 14, type: 'text' },
-    { header: 'Net Purchase Price (PHP)', width: 20, type: 'currency' },
-    { header: 'Total Debit Value (PHP)', width: 20, type: 'currency' },
+    { header: 'Unit Price (Non-VAT, PHP)', width: 22, type: 'currency' },
+    { header: 'Unit Price (w/ 12% VAT, PHP)', width: 24, type: 'currency' },
+    { header: 'Total Price (Non-VAT, PHP)', width: 24, type: 'currency' },
+    { header: 'Total Price (w/ 12% VAT, PHP)', width: 26, type: 'currency' },
     { header: 'Condition Grade', width: 18, type: 'text' },
     { header: 'Disposition', width: 26, type: 'text' },
     { header: 'Debit Claim Status', width: 28, type: 'text' },
@@ -429,10 +433,8 @@ export async function exportSupplierOutboundClaimsToXlsx(reports, filename = nul
 
   const exportLines = expandReportsForLineExport(reports);
   const rows = exportLines.map((r, index) => {
-    const qty = Number(r.quantity || 1);
-    const unitPrice = Number(r.price || r.price_with_vat || 0);
-    const { lineTotal } = computeItemPiecesAndValue(r, savedProducts);
-    const totalVal = lineTotal > 0 ? Number(lineTotal.toFixed(2)) : Number((qty * unitPrice).toFixed(2));
+    const { totalPieces, unitPriceNonVat, unitPriceWithVat, totalNonVat, totalWithVat } = computeItemPiecesAndValue(r, savedProducts);
+    const qty = totalPieces || Number(r.quantity || 1);
     const dateStr = formatMilitaryDateTime(r.created_at);
     const photoLink = extractPhotoLink(r);
     const cleanExpiry = formatCleanDateOnly(r.expiry_date);
@@ -454,8 +456,10 @@ export async function exportSupplierOutboundClaimsToXlsx(reports, filename = nul
       r.name || '',
       qty,
       r.unit_name || 'pc',
-      Number(unitPrice.toFixed(2)),
-      totalVal,
+      Number(unitPriceNonVat.toFixed(2)),
+      Number(unitPriceWithVat.toFixed(2)),
+      Number(totalNonVat.toFixed(2)),
+      Number(totalWithVat.toFixed(2)),
       r.condition_grade || 'Unassessed',
       outcome.label,
       wfExport.cleanStatusLabel,
@@ -484,7 +488,7 @@ export async function exportSupplierOutboundClaimsToXlsx(reports, filename = nul
   return await downloadTableXlsx({
     sheetName: testActive ? 'Test Supplier RTV' : 'Supplier Outbound Claims',
     title: `${testActive ? 'TEST MODE SANDBOX — ' : ''}SUPPLIER RTV HUB — OUTBOUND VENDOR CLAIMS REPORT`,
-    subtitle: `Generated: ${formatFilenameDateTime()} (Asia/Manila) | Total Supplier RTV Claims: ${rows.length}`,
+    subtitle: `Generated: ${formatFilenameDateTime()} | Total Supplier RTV Claims: ${rows.length}`,
     filename: actualFilename,
     columns,
     rows

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import VatPriceInput from './VatPriceInput';
 import { 
   X, 
   CheckCircle, 
@@ -753,34 +754,22 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1">Base Price (₱)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="0.00"
-                    value={formData.price}
-                    onChange={(e) => {
-                      const p = e.target.value;
-                      setFormData({ 
-                        ...formData, 
-                        price: p, 
-                        priceWithVat: p ? (Number(p) * 1.12).toFixed(2) : '' 
-                      });
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+                <div className="sm:col-span-2">
+                  <VatPriceInput
+                    price={formData.price}
+                    priceWithVat={formData.priceWithVat}
+                    onChange={({ price: nextNonVat, priceWithVat: nextWithVat }) => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        price: nextNonVat,
+                        priceWithVat: nextWithVat
+                      }));
                     }}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-slate-800"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1">Price w/ VAT (₱)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="0.00"
-                    value={formData.priceWithVat}
-                    onChange={(e) => setFormData({ ...formData, priceWithVat: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-slate-800"
+                    defaultMode="non_vat"
+                    label="Unit Price (PHP)"
+                    compact
+                    testIdPrefix="pending-barcode-vat-price"
                   />
                 </div>
                 <div>

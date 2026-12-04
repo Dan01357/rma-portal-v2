@@ -449,8 +449,8 @@ export default function SupplierPickupFormModal({
               <th className="py-1 px-1.5 border-r border-black">Item Description / SKU</th>
               <th className="py-1 px-1.5 border-r border-black text-center whitespace-nowrap">Expiry Date (YYYY-MM-DD)</th>
               <th className="py-1 px-1.5 border-r border-black text-right whitespace-nowrap">Qty (Converted to Pcs)</th>
-              <th className="py-1 px-1.5 border-r border-black text-right whitespace-nowrap">Unit Price</th>
-              <th className="py-1 px-1.5 text-right whitespace-nowrap">Line Total</th>
+              <th className="py-1 px-1.5 border-r border-black text-right whitespace-nowrap">Unit Price (w/ 12% VAT)</th>
+              <th className="py-1 px-1.5 text-right whitespace-nowrap">Line Total (w/ 12% VAT)</th>
             </tr>
           </thead>
           <tbody>

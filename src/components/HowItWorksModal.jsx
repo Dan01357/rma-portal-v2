@@ -200,7 +200,7 @@ export default function HowItWorksModal({ isOpen, onClose }) {
                     <span>Submit Return</span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    High-contrast mobile-friendly intake form. Tap <strong>"Launch Camera Barcode Scanner"</strong> to scan physical boxes, choose <strong>pc</strong> or <strong>case</strong> (selecting <strong>case</strong> requires entering exact <strong>Pieces per Case</strong> after counting physical units), pick from the 7 standardized return reasons (including <em>Damaged Box / Damaged Packaging</em> and <em>Crushed / Dented Can</em>), grab dock GPS, and upload timestamped defect photos.
+                    High-contrast mobile-friendly intake form. Tap <strong>"Launch Camera Barcode Scanner"</strong> to scan physical boxes, choose <strong>pc</strong> or <strong>case</strong> (selecting <strong>case</strong> requires entering exact <strong>Pieces per Case</strong> after counting physical units), pick from the 8 standardized return reasons (including <em>Damaged Box / Damaged Packaging</em>, <em>Crushed / Dented Can</em>, and <em>No Label / Damaged Label</em>), grab dock GPS, and upload timestamped defect photos.
                   </p>
                 </div>
 

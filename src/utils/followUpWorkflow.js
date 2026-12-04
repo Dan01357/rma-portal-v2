@@ -572,7 +572,7 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
   if (day0Ymd) {
     const day0DateMdy = formatMonthDayYear(startedMs) || formatMonthDayYear(day0Ymd) || day0Ymd;
     const day0Display = isAcceleratedTestSla
-      ? `${day0DateMdy} ${formatManilaTimeHms(startedMs)} (+0s)`
+      ? `${day0DateMdy} ${formatManilaTimeHms(startedMs)}`
       : (formatMonthDayYearHm(reportDateIso) || day0DateMdy);
     const closedOnDay0NonPickup = !pickedUpAtIso && isClosed && !exceededAfter10 && closedDayIdx === 0;
     timelineDays.push({
@@ -598,7 +598,7 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
         ? (formatMonthDayYear(simStepMs) || dYmd)
         : (formatMonthDayYear(`${dYmd}T12:00:00+08:00`) || dYmd);
       const dDateLabel = isAcceleratedTestSla
-        ? `${dDateMdy} ${formatManilaTimeHms(simStepMs)} (+${formatDurationCompact(d * testStepIntervalSeconds)})`
+        ? `${dDateMdy} ${formatManilaTimeHms(simStepMs)}`
         : dDateMdy;
       const wasPickedUpOnDay = Boolean(pickedUpAtIso) && pickedUpDayIdx === d;
       const wasPickedUpEarlier = Boolean(pickedUpAtIso) && pickedUpDayIdx !== null && pickedUpDayIdx < d;
@@ -1022,8 +1022,8 @@ export function renderIncidentWorkflowBulletsHtml(wf) {
 
 export function renderWorkflowStepsHtml(wf) {
   const step2ModeNote = wf.isAcceleratedTestSla
-    ? `Simulated Day ${Math.min(wf.calendarDay, wf.maxDays)} of ${wf.maxDays} (${formatDurationCompact(wf.testStepIntervalSeconds)}/day • Asia/Manila)`
-    : `Day ${Math.min(wf.calendarDay, wf.maxDays)} of ${wf.maxDays} Calendar Days (Asia/Manila)`;
+    ? `Simulated Day ${Math.min(wf.calendarDay, wf.maxDays)} of ${wf.maxDays} (${formatDurationCompact(wf.testStepIntervalSeconds)}/day)`
+    : `Day ${Math.min(wf.calendarDay, wf.maxDays)} of ${wf.maxDays} Calendar Days`;
   const rows = [
     { step: wf.step1.label || 'Step 1 – RMA Filed', status: wf.step1.dateDisplay, detail: `Date Format: MMM DD, YYYY • ISO: ${wf.step1.dateYmd || 'N/A'}` },
     { step: `${wf.step2.label || 'Step 2 – Approval (Waiting for Supplier Pickup)'} (10 Calendar Days Max)`, status: wf.step2.text, detail: step2ModeNote },
@@ -1054,11 +1054,11 @@ export function renderWorkflowStepsHtml(wf) {
     </table>
 
     ${days.length > 0 ? `
-    <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 14px 0 6px;">Step 2 Daily Pickup Tracker — Day 0 to Day 10 (Format: MMM DD, YYYY • Asia/Manila)</div>
+    <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 14px 0 6px;">Step 2 Daily Pickup Tracker — Day 0 to Day 10 (Format: MMM DD, YYYY • HH:MM)</div>
     <table style="width: 100%; border-collapse: collapse; font-size: 11px; border: 1px solid #e2e8f0;">
       <thead>
         <tr>
-          <th style="background: #f1f5f9; color: #334155; text-align: left; padding: 6px 8px; border-bottom: 1px solid #cbd5e1;">Day &amp; Manila Date (MMM DD, YYYY)</th>
+          <th style="background: #f1f5f9; color: #334155; text-align: left; padding: 6px 8px; border-bottom: 1px solid #cbd5e1;">Day Date (MMM DD, YYYY)</th>
           <th style="background: #f1f5f9; color: #334155; text-align: left; padding: 6px 8px; border-bottom: 1px solid #cbd5e1;">Did the RMA get picked up?</th>
         </tr>
       </thead>
@@ -1076,7 +1076,7 @@ export function renderWorkflowStepsHtml(wf) {
           return `
             <tr>
               <td style="padding: 6px 8px; border-bottom: 1px solid #e2e8f0; font-family: monospace; font-weight: 700; color: #0f172a;">
-                ${escapeHtml(d.day === 0 ? `Day 0 (Report Date): ${d.dateLabel}` : `Day ${d.day} (${d.dateLabel})`)}
+                ${escapeHtml(d.day === 0 ? `Day 0 (Report Date): ${d.dateLabel}` : `Day ${d.day}: ${d.dateLabel}`)}
               </td>
               <td style="padding: 6px 8px; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: ${badgeColor};">
                 ${escapeHtml(d.statusText)}
@@ -1316,14 +1316,14 @@ export function buildFollowUpEmailContent({
     itemsHtml,
     extraHtml: photosHtml,
     closingHtml,
-    footerNote: `This is an official system-generated notice. Keep it for your records. • Pingcon Marketing Operations (${escapeHtml(getManilaDateYmd(now))} Asia/Manila)`
+    footerNote: `This is an official system-generated notice. Keep it for your records. • Pingcon Marketing Operations (${escapeHtml(getManilaDateYmd(now))})`
   });
 
   const timelineText = Array.isArray(wf.timelineDays)
     ? wf.timelineDays.map((d) => (
         d.day === 0
           ? `  - Day 0 (Report Date): ${d.dateLabel} => ${d.statusText}`
-          : `  - Day ${d.day} (${d.dateLabel}) => ${d.statusText}`
+          : `  - Day ${d.day}: ${d.dateLabel} => ${d.statusText}`
       ))
     : [];
 
@@ -1420,7 +1420,7 @@ export function buildAutoDisposedEmailContent({
     ? wf.timelineDays.map((d) => (
         d.day === 0
           ? `  - Day 0 (Report Date): ${d.dateLabel} => ${d.statusText}`
-          : `  - Day ${d.day} (${d.dateLabel}) => ${d.statusText}`
+          : `  - Day ${d.day}: ${d.dateLabel} => ${d.statusText}`
       ))
     : [];
 
@@ -1513,7 +1513,7 @@ export function buildCaseClosedThankYouEmailContent({
     itemsHtml,
     extraHtml: photosHtml,
     closingHtml,
-    footerNote: `This is an official system-generated notice. Keep it for your records. • Pingcon Marketing Operations (${escapeHtml(getManilaDateYmd(now))} Asia/Manila)`
+    footerNote: `This is an official system-generated notice. Keep it for your records. • Pingcon Marketing Operations (${escapeHtml(getManilaDateYmd(now))})`
   });
 
   const text = [

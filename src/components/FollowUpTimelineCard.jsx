@@ -239,7 +239,7 @@ export default function FollowUpTimelineCard({
           {isDaysExpanded && (
             <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-slate-200 dark:border-slate-700">
               <div className="px-3 py-1 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                <span>{wf.isAcceleratedTestSla ? 'Simulated Step & Time (PHT)' : 'Day & Manila Calendar Date'}</span>
+                <span>{wf.isAcceleratedTestSla ? 'Simulated Step & Time' : 'Day Date (MMM DD, YYYY)'}</span>
                 <span>Pickup Check</span>
               </div>
               {days.map((row) => (
@@ -249,8 +249,8 @@ export default function FollowUpTimelineCard({
                 >
                   <div className="font-mono font-bold text-slate-800 dark:text-slate-200">
                     {row.day === 0
-                      ? `Day 0 (Report): ${row.dateLabel}`
-                      : `Day ${row.day} (${row.dateLabel})`}
+                      ? `Day 0 (Report Date): ${row.dateLabel}`
+                      : `Day ${row.day}: ${row.dateLabel}`}
                   </div>
                   <span className={`px-2 py-0.5 rounded-md border text-[10px] font-bold inline-flex items-center gap-1 ${getBadgeClasses(row.state)}`}>
                     {row.state === 'picked_up' && <CheckCircle2 className="w-3 h-3 shrink-0" />}

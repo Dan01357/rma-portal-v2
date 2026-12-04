@@ -299,3 +299,13 @@ When answering prompts about this project in Google AI Studio:
 - **Single Source of Truth**: `docs/MANUAL_QA_TESTING_CHECKLIST.md` is our binding Quality Assurance contract.
 - **Mandatory Simultaneous Update**: WHENEVER any developer or AI assistant modifies, adds, or removes any UI button, modal, form input, or API endpoint in this project, they MUST simultaneously update `docs/MANUAL_QA_TESTING_CHECKLIST.md` with the corresponding test cases, location details, actions, expected behaviors, and checkable verification boxes `[ ]`.
 
+
+---
+
+### 2026-12-04 Upgrades & Critical Security Fixes
+- **8 Standardized Defect Reasons**: Added `7- No Label / Damaged Label` and shifted `8- Other Defect` across `DEFECT_REASONS`, API schemas, and docs.
+- **Clean Step 2 Email Timelines & Timezone Labels**: Removed relative offset suffixes (`(+0s)`, `(+1m)`) and `Asia/Manila` / `& Manila` text from all email templates; Step 2 header is `STEP 2 DAILY PICKUP TRACKER — DAY 0 TO DAY 10 (FORMAT: MMM DD, YYYY • HH:MM)` with `Day Date (MMM DD, YYYY)` and `Day N: ...` labels.
+- **VAT-Aware Price Input & Standardized Excel Price Columns**: Added reusable `VatPriceInput` (`Non-VAT` vs `With 12% VAT` toggle with live `1.12` sync) across all 5 price-editing modals, clarified `Non-VAT` / `w/ 12% VAT` displays, and standardized `Unit Price (Non-VAT, PHP)`, `Unit Price (w/ 12% VAT, PHP)`, `Total Price (Non-VAT, PHP)`, and `Total Price (w/ 12% VAT, PHP)` (with `=SUM(...)` footers) across all Excel workbooks.
+- **RBAC & Tab Cleanup**: Restricted `Test Mode Sandbox` (and Sandbox Credit Memos toggle) to `super_admin` only; restricted `Customer & RMA Invites` to `admin` + `super_admin` only; removed the duplicate `Full Audit & Reports` (`rma_reports`) tab.
+- **Critical Test Mode Email Isolation Fix**: Hardened `SimpleSupplierRtvWizardModal`, `ProductEditModal`, `notificationService`, and `api/send-email` so Global Test Mode never leaks `[TEST]` emails to Live recipients or Live external suppliers when operating on a Live RMA.
+- **Daily Summary Single-Date Picker**: `RMAMatrixExportModal` Daily Summary mode uses a single `Summary Date` picker (`Today` / `Yesterday`), single-day preview stats, and fixed `targetDate` / `dateYmd` handoff.

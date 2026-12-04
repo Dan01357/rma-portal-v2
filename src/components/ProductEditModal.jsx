@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import VatPriceInput from './VatPriceInput';
 import { 
   X, 
   Save, 
@@ -65,6 +66,13 @@ export default function ProductEditModal({ isOpen, onClose, product, onSaved, on
     const prof = notificationService.getEmailProfile('product_update', isProductTestActive);
     return { toList: prof.toList || [], ccList: prof.ccList || [] };
   });
+
+  useEffect(() => {
+    if (isOpen) {
+      const prof = notificationService.getEmailProfile('product_update', isProductTestActive);
+      setProductRecipients({ toList: prof.toList || [], ccList: prof.ccList || [] });
+    }
+  }, [isOpen, isProductTestActive]);
 
 
   // Fetch employees from authService directory on open
@@ -653,36 +661,19 @@ export default function ProductEditModal({ isOpen, onClose, product, onSaved, on
 
 
             {/* Price & Price with VAT */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Net Price (₱)
-                </label>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={price}
-                  onFocus={(e) => e.target.select()}
-                  onChange={(e) => handlePriceChange(e.target.value)}
-                  onBlur={handlePriceBlur}
-                  placeholder="0.00"
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-slate-800"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Price w/ VAT (₱)
-                </label>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={priceWithVat}
-                  onFocus={(e) => e.target.select()}
-                  onChange={(e) => handlePriceWithVatChange(e.target.value)}
-                  onBlur={handlePriceWithVatBlur}
-                  placeholder="0.00"
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-400 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-slate-800"
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+              <div className="sm:col-span-2">
+                <VatPriceInput
+                  price={price}
+                  priceWithVat={priceWithVat}
+                  onChange={({ price: nextNonVat, priceWithVat: nextWithVat }) => {
+                    setPrice(nextNonVat);
+                    setPriceWithVat(nextWithVat);
+                  }}
+                  defaultMode="non_vat"
+                  label="Unit Price (PHP)"
+                  compact
+                  testIdPrefix="product-edit-vat-price"
                 />
               </div>
 

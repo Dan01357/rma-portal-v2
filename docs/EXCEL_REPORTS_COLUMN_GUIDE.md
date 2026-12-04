@@ -205,3 +205,14 @@ Used to reconcile **our warehouse records (`Self`)** against **the counterparty'
 ## Addendum: Single-Item RMA Alert Mirror `.xlsx` (2-Way Editable Worksheet)
 - Every RMA is strictly **1 RMA = 1 Product Line Item = 1 Unique QR Code** (multi-item Batch RMAs and the legacy `MANIFEST LINE ITEMS` table have been permanently removed).
 - Each New RMA Alert & Follow-Up mirror `.xlsx` renders a clean 4-column table (`Serial No. | Field | Value | Format / Notes`) where **`Supplier Name`**, **`Supplier Email (To)`**, **`Supplier Email (CC)`**, **`SI #`**, **`DR #`**, **`PO #`**, **`Expiry Date`**, **`Batch / Lot #`**, **`Warehouse Location`**, **`Account Executive (AE)`**, and **`AE Email`** are editable directly in **Column C** and synced back automatically via 2-way IMAP `.xlsx` reply sync.
+
+---
+
+## 2026-12-04 Standardized VAT Price Columns & Daily Summary Single-Date Picker
+- **All Excel Exports** (`RMA-MATRIX`, `RMA-SUMMARY`, `RMA-AUDITMATRIX` 3 tabs, `RMA Alert .xlsx`, and table exports) now explicitly include:
+  - Quantity (`Pcs`)
+  - `Unit Price (Non-VAT, PHP)`
+  - `Unit Price (w/ 12% VAT, PHP)`
+  - `Total Price (Non-VAT, PHP)` (with `=SUM(...)` footer)
+  - `Total Price (w/ 12% VAT, PHP)` (with `=SUM(...)` footer)
+- **Daily Summary Date Picker**: In `RMAMatrixExportModal`, selecting `Daily Summary` displays a single `Summary Date` picker (`Today` / `Yesterday`) and passes both `targetDate` and `dateYmd` cleanly to `exportSummaryXlsx.js` and `dailyMatrixEmailHandler.js` (automated daily cron defaults to Today in Philippine Time).

@@ -697,17 +697,6 @@ export default function CustomerHubTab({
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto min-w-0">
           <button
             type="button"
-            onClick={() => onOpenReportsModal && onOpenReportsModal()}
-            className="w-full sm:w-auto justify-center px-3 py-2 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-            title="Open Full Audit Log"
-          >
-            <FileText className="w-3.5 h-3.5 shrink-0" />
-            <span>Full Audit Log</span>
-            <ChevronRight className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
-          </button>
-
-          <button
-            type="button"
             onClick={() => onOpenMatrixExport && onOpenMatrixExport('overall')}
             className="w-full sm:w-auto justify-center px-3 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-extrabold rounded-xl text-xs flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
             title="Download Overall RMA Matrix (.xlsx) combining Customer Hub & Supplier RTV"

@@ -2141,15 +2141,16 @@ export const notificationService = {
       const effectiveActor = String(actorName || pickup.processed_by || meta.simple_rtv_updated_by || '').trim();
       const claimNo = pickup.claim_number || (String(primaryReport.notes || '').match(/\[(?:RTV|BUF):\s*([^\]]+)\]/i)?.[1]?.trim()) || '';
 
+      const isLiveRecordInGlobalTest = testActive && !effectiveReports.some((r) => isTestRecord(r));
       const isScrapEvent = eventType === 'scrapped' || profileKey === 'rma_scrapped';
       const isPickupEvent = !isScrapEvent && (isDebitClaimEvent || eventType === 'pickup_replacement');
-      const followUpCollected = isPickupEvent
+      const followUpCollected = (isPickupEvent && !isLiveRecordInGlobalTest)
         ? this._collectFollowUpSupplierEmails(effectiveReports, allReports, catalogProducts, { isTestMode: testActive })
         : { toList: [], ccList: [] };
-      const supplierToList = isPickupEvent
+      const supplierToList = (isPickupEvent && !isLiveRecordInGlobalTest)
         ? Array.from(new Set([...splitEmailList(pickup.supplier_email_to), ...followUpCollected.toList]))
         : [];
-      const supplierCcList = isPickupEvent
+      const supplierCcList = (isPickupEvent && !isLiveRecordInGlobalTest)
         ? Array.from(new Set([...splitEmailList(pickup.supplier_email_cc), ...followUpCollected.ccList])).filter((e) => !supplierToList.includes(e))
         : [];
 
@@ -2194,13 +2195,18 @@ export const notificationService = {
       const followUpExtraTo = isPickupEvent ? splitEmailList(followUpExtraProf?.toList ?? followUpExtraProf?.toEmail) : [];
       const followUpExtraCc = isPickupEvent ? splitEmailList(followUpExtraProf?.ccList) : [];
 
-      const rawBaseToList = customRecipients && (Array.isArray(customRecipients.toList) || customRecipients.toEmail)
+      // Defense-in-depth: when testActive === true, never let Live-mode customRecipients override Test Mode recipients.
+      const allowCustomRecipients = Boolean(
+        customRecipients &&
+        (!testActive || Boolean(isTestMode) || customRecipients?.isTestMode === true)
+      );
+      const rawBaseToList = allowCustomRecipients && (Array.isArray(customRecipients.toList) || customRecipients.toEmail)
         ? splitEmailList(customRecipients.toList ?? customRecipients.toEmail)
         : Array.from(new Set([
             ...config.toList,
             ...(isPickupEvent ? [...(followUpNewRmaCfg?.toList || []), ...followUpExtraTo] : [])
           ]));
-      const rawBaseCcList = customRecipients && Array.isArray(customRecipients.ccList)
+      const rawBaseCcList = allowCustomRecipients && Array.isArray(customRecipients.ccList)
         ? splitEmailList(customRecipients.ccList)
         : Array.from(new Set([
             ...config.baseCcList,
@@ -2391,7 +2397,7 @@ export const notificationService = {
           ? wfForText.timelineDays.map((d) => (
               d.day === 0
                 ? `  - Day 0 (Report Date): ${d.dateLabel} => ${d.statusText}`
-                : `  - Day ${d.day} (${d.dateLabel}) => ${d.statusText}`
+                : `  - Day ${d.day}: ${d.dateLabel} => ${d.statusText}`
             ))
           : []),
         ...(itemsTable.length > 0
@@ -2698,8 +2704,9 @@ export const notificationService = {
         testStepIntervalSeconds: testActive ? followUpCfg.testStepIntervalSeconds : 0,
         directory: this._readCachedSupplierDirectory(testActive)
       });
-      const partyTo = Array.isArray(wf?.party?.toEmails) ? wf.party.toEmails : [];
-      const partyCc = Array.isArray(wf?.party?.ccEmails) ? wf.party.ccEmails : [];
+      const isLiveRecordInGlobalTest = testActive && !isTestRecord(report);
+      const partyTo = !isLiveRecordInGlobalTest && Array.isArray(wf?.party?.toEmails) ? wf.party.toEmails : [];
+      const partyCc = !isLiveRecordInGlobalTest && Array.isArray(wf?.party?.ccEmails) ? wf.party.ccEmails : [];
       const toList = Array.from(new Set([...partyTo, ...(config.toList || [])].filter(Boolean)));
       const finalToList = toList.length > 0 ? toList : [sandboxEmail];
       const toSet = new Set(finalToList);

@@ -18,7 +18,7 @@ import {
   downloadRmaMatrixXlsx,
   toManilaDateKey
 } from '../utils/exportMatrixXlsx';
-import { downloadRmaDailySummaryXlsx } from '../utils/exportSummaryXlsx';
+import { buildRmaDailySummaryDataset, downloadRmaDailySummaryXlsx } from '../utils/exportSummaryXlsx';
 import { downloadRmaAuditMatrixXlsx } from '../utils/exportAuditMatrixXlsx';
 import { formatPeso } from '../utils/rmaHelpers';
 import { notificationService } from '../services/notificationService';
@@ -40,12 +40,18 @@ export default function RMAMatrixExportModal({
 }) {
   // Always declare React hooks unconditionally before any early returns
   const todayManila = useMemo(() => toManilaDateKey(new Date()), []);
+  const yesterdayManila = useMemo(() => {
+    const d = new Date(`${toManilaDateKey(new Date())}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().slice(0, 10);
+  }, []);
   const defaultStart = DEFAULT_MATRIX_START_DATE || '2026-10-01';
 
   const [reportType, setReportType] = useState('matrix'); // 'matrix' | 'summary' | 'audit_matrix'
   const [selectedScope, setSelectedScope] = useState(stream || 'overall');
   const [startDate, setStartDate] = useState(defaultStart);
   const [endDate, setEndDate] = useState(todayManila);
+  const [summaryDate, setSummaryDate] = useState(todayManila);
   const [includeZeroCatalogSkus, setIncludeZeroCatalogSkus] = useState(false);
   const [downloadMsg, setDownloadMsg] = useState('');
   const [isDownloading, setIsDownloading] = useState(false);
@@ -89,6 +95,17 @@ export default function RMAMatrixExportModal({
     });
   }, [isOpen, reports, catalogProducts, creditMemos, selectedScope, isTestMode, startDate, endDate, includeZeroCatalogSkus]);
 
+  const summaryPreview = useMemo(() => {
+    if (!isOpen || reportType !== 'summary') return null;
+    return buildRmaDailySummaryDataset({
+      reports,
+      catalogProducts,
+      targetDate: summaryDate || todayManila,
+      stream: selectedScope,
+      isTestMode
+    });
+  }, [isOpen, reportType, reports, catalogProducts, summaryDate, todayManila, selectedScope, isTestMode]);
+
   if (!isOpen || !preview) return null;
 
   const isInvalidRange = reportType !== 'summary' && preview.allDates.length === 0;
@@ -123,9 +140,12 @@ export default function RMAMatrixExportModal({
     setIsDownloading(true);
     try {
       if (reportType === 'summary') {
+        const chosenDate = summaryDate || todayManila;
         const { filename } = await downloadRmaDailySummaryXlsx({
           reports,
-          dateYmd: endDate || todayManila,
+          catalogProducts,
+          targetDate: chosenDate,
+          dateYmd: chosenDate,
           stream: selectedScope,
           isTestMode
         });
@@ -199,7 +219,8 @@ export default function RMAMatrixExportModal({
       }
       const res = reportType === 'summary'
         ? await notificationService.sendDailySummaryEmailNow({
-            dateYmd: endDate || todayManila,
+            targetDate: summaryDate || todayManila,
+            dateYmd: summaryDate || todayManila,
             stream: selectedScope,
             toList: manualRecipients.toList,
             ccList: manualRecipients.ccList,
@@ -373,110 +394,200 @@ export default function RMAMatrixExportModal({
             </div>
           </div>
 
-          {/* Quick Presets */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-bold uppercase text-slate-400 mr-1">Quick Range:</span>
-            <button
-              type="button"
-              onClick={applyAllTimeRange}
-              className="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950/70 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-200 text-xs font-black transition-colors cursor-pointer"
-            >
-              All Time (Start to Finish)
-            </button>
-            {[
-              { label: 'Last 7 Days', days: 6 },
-              { label: 'Last 14 Days', days: 13 },
-              { label: 'Last 30 Days', days: 29 },
-              { label: 'Last 60 Days', days: 59 },
-              { label: 'Last 90 Days', days: 89 }
-            ].map((p) => (
-              <button
-                key={p.days}
-                type="button"
-                onClick={() => applyQuickRange(p.days)}
-                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer"
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Date Range Inputs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
-                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300">
+          {reportType === 'summary' ? (
+            /* Single-Day Summary Date Picker */
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="daily-summary-date-input"
+                  className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300"
+                >
                   <Calendar className="w-3.5 h-3.5 text-emerald-600" />
-                  Start Date
+                  Summary Date (Single Day: 00:00–23:59)
                 </label>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="summary-date-today"
+                    onClick={() => setSummaryDate(todayManila)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      summaryDate === todayManila
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="summary-date-yesterday"
+                    onClick={() => setSummaryDate(yesterdayManila)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      summaryDate === yesterdayManila
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    Yesterday
+                  </button>
+                </div>
               </div>
               <input
+                id="daily-summary-date-input"
                 type="date"
-                aria-label="Export Start Date"
-                value={startDate}
-                max={endDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                aria-label="Summary Date"
+                data-testid="summary-date-input"
+                value={summaryDate}
+                max={todayManila}
+                onChange={(e) => setSummaryDate(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm font-mono font-bold text-slate-900 dark:text-white"
               />
             </div>
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
-                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300">
-                  <Calendar className="w-3.5 h-3.5 text-emerald-600" />
-                  End Date
-                </label>
+          ) : (
+            <>
+              {/* Quick Presets */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold uppercase text-slate-400 mr-1">Quick Range:</span>
+                <button
+                  type="button"
+                  onClick={applyAllTimeRange}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950/70 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-200 text-xs font-black transition-colors cursor-pointer"
+                >
+                  All Time (Start to Finish)
+                </button>
+                {[
+                  { label: 'Last 7 Days', days: 6 },
+                  { label: 'Last 14 Days', days: 13 },
+                  { label: 'Last 30 Days', days: 29 },
+                  { label: 'Last 60 Days', days: 59 },
+                  { label: 'Last 90 Days', days: 89 }
+                ].map((p) => (
+                  <button
+                    key={p.days}
+                    type="button"
+                    onClick={() => applyQuickRange(p.days)}
+                    className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    {p.label}
+                  </button>
+                ))}
               </div>
-              <input
-                type="date"
-                aria-label="Export End Date"
-                value={endDate}
-                min={startDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm font-mono font-bold text-slate-900 dark:text-white"
-              />
-            </div>
-          </div>
 
-          {/* Option Toggle */}
-          <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer text-xs">
-            <input
-              type="checkbox"
-              checked={includeZeroCatalogSkus}
-              onChange={(e) => setIncludeZeroCatalogSkus(e.target.checked)}
-              className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-            />
-            <span className="text-slate-700 dark:text-slate-200 font-semibold">
-              Include catalog SKUs with 0 returns during this period (blank RMA workflow columns)
-            </span>
-          </label>
+              {/* Date Range Inputs */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
+                    <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300">
+                      <Calendar className="w-3.5 h-3.5 text-emerald-600" />
+                      Start Date
+                    </label>
+                  </div>
+                  <input
+                    type="date"
+                    aria-label="Export Start Date"
+                    value={startDate}
+                    max={endDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm font-mono font-bold text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
+                    <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300">
+                      <Calendar className="w-3.5 h-3.5 text-emerald-600" />
+                      End Date
+                    </label>
+                  </div>
+                  <input
+                    type="date"
+                    aria-label="Export End Date"
+                    value={endDate}
+                    min={startDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm font-mono font-bold text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              {/* Option Toggle (Matrix only) */}
+              {reportType === 'matrix' && (
+                <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer text-xs">
+                  <input
+                    type="checkbox"
+                    checked={includeZeroCatalogSkus}
+                    onChange={(e) => setIncludeZeroCatalogSkus(e.target.checked)}
+                    className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span className="text-slate-700 dark:text-slate-200 font-semibold">
+                    Include catalog SKUs with 0 returns during this period (blank RMA workflow columns)
+                  </span>
+                </label>
+              )}
+            </>
+          )}
 
           {/* Preview Summary Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center">
-              <div className="text-[10px] font-bold uppercase text-slate-400">Days / Weeks</div>
-              <div className="text-sm font-black text-slate-900 dark:text-white mt-0.5">
-                {preview.allDates.length}d / {preview.weekBlocks.length}w
+          {reportType === 'summary' && summaryPreview ? (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" data-testid="summary-preview-stats">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center">
+                <div className="text-[10px] font-bold uppercase text-slate-400">Summary Date</div>
+                <div className="text-sm font-black font-mono text-slate-900 dark:text-white mt-0.5">
+                  {summaryPreview.targetDate}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center">
+                <div className="text-[10px] font-bold uppercase text-slate-400">RMA Lines</div>
+                <div className="text-sm font-black text-slate-900 dark:text-white mt-0.5">
+                  {summaryPreview.lineCount.toLocaleString()}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-center">
+                <div className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Returned Pcs</div>
+                <div className="text-sm font-black text-emerald-800 dark:text-emerald-200 mt-0.5">
+                  {summaryPreview.totalReturnedPcs.toLocaleString()} pcs
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-center">
+                <div className="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">Total (w/ 12% VAT)</div>
+                <div className="text-sm font-black text-blue-800 dark:text-blue-200 mt-0.5">
+                  {formatPeso(summaryPreview.totalValue)}
+                </div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                  Non-VAT: {formatPeso(summaryPreview.totalNonVat || 0)}
+                </div>
               </div>
             </div>
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center">
-              <div className="text-[10px] font-bold uppercase text-slate-400">RMA Lines</div>
-              <div className="text-sm font-black text-slate-900 dark:text-white mt-0.5">
-                {preview.lineCount.toLocaleString()}
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center">
+                <div className="text-[10px] font-bold uppercase text-slate-400">Days / Weeks</div>
+                <div className="text-sm font-black text-slate-900 dark:text-white mt-0.5">
+                  {preview.allDates.length}d / {preview.weekBlocks.length}w
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center">
+                <div className="text-[10px] font-bold uppercase text-slate-400">RMA Lines</div>
+                <div className="text-sm font-black text-slate-900 dark:text-white mt-0.5">
+                  {preview.lineCount.toLocaleString()}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-center">
+                <div className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Total Pieces</div>
+                <div className="text-sm font-black text-emerald-800 dark:text-emerald-200 mt-0.5">
+                  {preview.grandTotalPcs.toLocaleString()} pcs
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-center">
+                <div className="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">Total (w/ 12% VAT)</div>
+                <div className="text-sm font-black text-blue-800 dark:text-blue-200 mt-0.5">
+                  {formatPeso(preview.grandTotalValue)}
+                </div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                  Non-VAT: {formatPeso(preview.grandTotalNonVat || 0)}
+                </div>
               </div>
             </div>
-            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-center">
-              <div className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Total Pieces</div>
-              <div className="text-sm font-black text-emerald-800 dark:text-emerald-200 mt-0.5">
-                {preview.grandTotalPcs.toLocaleString()} pcs
-              </div>
-            </div>
-            <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-center">
-              <div className="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">Total Value</div>
-              <div className="text-sm font-black text-blue-800 dark:text-blue-200 mt-0.5">
-                {formatPeso(preview.grandTotalValue)}
-              </div>
-            </div>
-          </div>
+          )}
 
           {/* Expandable Email Matrix Section */}
           {showEmailPanel && (

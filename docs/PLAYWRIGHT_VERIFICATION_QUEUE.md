@@ -163,3 +163,32 @@
   5. **Single-Item Mirror `.xlsx` & REST API `400 BATCH_RMA_REMOVED`**:
      - Confirm generated RMA Alert `.xlsx` renders the clean 4-column Field|Value mirror (including `Warehouse Location`, `Account Executive (AE)`, `AE Email`) with zero `MANIFEST LINE ITEMS` section.
      - Send `POST /api/v1/rma` with `items: [{...}, {...}]` (2 items) and assert HTTP `400` with `{ error: "BATCH_RMA_REMOVED" }`.
+
+---
+
+## 2026-12-04 Batch (Items #15–#22)
+
+### 15. Public Portal: 8 Standardized Defect Reasons (`7- No Label / Damaged Label` & `8- Other Defect`)
+- Verify the Public Intake Portal defect reason dropdown contains all 8 exact options in order, including `7- No Label / Damaged Label` and `8- Other Defect`.
+
+### 16. Clean Step 2 Email Timeline Format (No `(+0s)`/`(+1m)` Suffixes & Colon Format)
+- Verify Step 2 timeline HTML & plain-text builders and `FollowUpTimelineCard` render `Day 0 (Report Date): ...` and `Day 1: ...` (no parentheses around Day N dates, no `(+0s)`/`(+1m)` relative offset suffixes).
+
+### 17. Removal of `Asia/Manila` & `& Manila` + `HH:MM` Step 2 Header
+- Verify Step 2 email header reads `STEP 2 DAILY PICKUP TRACKER — DAY 0 TO DAY 10 (FORMAT: MMM DD, YYYY • HH:MM)` and column header reads `Day Date (MMM DD, YYYY)`, with zero `Asia/Manila` or `& Manila` strings in any outbound email HTML/text.
+
+### 18. VAT-Aware Price Input (`VatPriceInput`) & Standardized 4-Column Excel Price Block
+- Verify `QuickRMAActionModal`, `ProductEditModal`, `PendingBarcodesModal`, `RmaEmailEditorView`, and `CreditMemoModal` toggle cleanly between `Non-VAT` and `With 12% VAT` and auto-sync `× 1.12` / `÷ 1.12`.
+- Verify `exportMatrixXlsx`, `exportSummaryXlsx`, `exportAuditMatrixXlsx`, `rmaAlertXlsx`, and `exportCsv` emit `Unit Price (Non-VAT, PHP)`, `Unit Price (w/ 12% VAT, PHP)`, `Total Price (Non-VAT, PHP)`, and `Total Price (w/ 12% VAT, PHP)` with `=SUM(...)` footers.
+
+### 19. RBAC Enforcement: Sandbox (`super_admin` only) & Invites (`admin` + `super_admin` only)
+- Verify `inventory_staff` cannot see or navigate to `sandbox` or `rma_invites`, `admin` can access `rma_invites` but NOT `sandbox`, and `super_admin` can access both.
+
+### 20. Complete Removal of `Full Audit & Reports` (`rma_reports`) Duplicate Tab
+- Verify `Full Audit & Reports` is absent from `AdminSidebar`, `"Full Audit Log"` button is absent from `CustomerHubTab`, and any legacy `rma_reports` state redirects cleanly to `customer_reports`.
+
+### 21. CRITICAL: Test Mode Debit Claim / Lifecycle Email Isolation on Live RMAs
+- With Global Test Mode ON, trigger a Debit Claim / lifecycle email on a Live RMA (`!isTestRecord`) and verify the intercepted `/api/send-email` payload routes strictly to Test Mode recipients (0 Live recipients / 0 Live external suppliers).
+
+### 22. Daily Summary Single-Date Picker (`RMAMatrixExportModal`) & `targetDate`/`dateYmd` Fix
+- Verify selecting `Daily Summary` hides multi-day range presets & Start/End Date inputs, displays the single `Summary Date` picker (`Today` / `Yesterday`), updates preview stats to that single day, and passes the chosen past date accurately to `buildRmaDailySummaryDataset` and `sendDailySummaryEmailNow`.

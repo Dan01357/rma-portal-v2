@@ -411,8 +411,8 @@ function getTableColumns(width) {
     { x: w0, w: w1, label: 'ITEM DESCRIPTION / SKU', align: 'left' },
     { x: w0 + w1, w: w2, label: 'EXPIRY DATE (YYYY-MM-DD)', align: 'center' },
     { x: w0 + w1 + w2, w: w3, label: 'QTY (CONVERTED TO PCS)', align: 'right' },
-    { x: w0 + w1 + w2 + w3, w: w4, label: 'UNIT PRICE', align: 'right' },
-    { x: w0 + w1 + w2 + w3 + w4, w: w5, label: 'LINE TOTAL', align: 'right' }
+    { x: w0 + w1 + w2 + w3, w: w4, label: 'UNIT PRICE (W/ VAT)', align: 'right' },
+    { x: w0 + w1 + w2 + w3 + w4, w: w5, label: 'LINE TOTAL (W/ VAT)', align: 'right' }
   ];
 }
 

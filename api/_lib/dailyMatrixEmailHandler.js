@@ -165,7 +165,7 @@ function buildReportEmailHtml({
 
           <div class="meta-card">
             <div><strong>Reporting Window (YYYY-MM-DD):</strong> ${escapeEmailHtml(startDate)} to ${escapeEmailHtml(endDate)}</div>
-            <div><strong>Generated At (Asia/Manila YYYY-MM-DD HH:mm):</strong> ${escapeEmailHtml(generatedManila)}</div>
+            <div><strong>Generated At (YYYY-MM-DD HH:mm):</strong> ${escapeEmailHtml(generatedManila)}</div>
             <div><strong>Dispatched To:</strong> <span style="font-family: monospace;">${escapeEmailHtml(toEmail)}</span></div>
             ${ccList.length > 0 ? `<div><strong>CC Recipients:</strong> <span style="font-family: monospace;">${escapeEmailHtml(ccList.join(', '))}</span></div>` : ''}
             <div><strong>Triggered By:</strong> ${escapeEmailHtml(triggeredBy)}</div>
@@ -773,9 +773,11 @@ async function executeDailySummaryEmail(req, payload = {}) {
       supplierDirEntries, sendSupplierStatusReports, liveRecipientsPreview
     } = ctx;
 
-    const summaryDateYmd = sanitizeYmd(body.dateYmd || req.query?.dateYmd) || todayManila;
+    const summaryDateYmd = sanitizeYmd(body.targetDate || body.dateYmd || req.query?.targetDate || req.query?.dateYmd) || todayManila;
     const { bytes, dataset } = buildRmaDailySummaryXlsxBytes({
       reports: scopedReports,
+      catalogProducts: ctx.allProducts || [],
+      targetDate: summaryDateYmd,
       dateYmd: summaryDateYmd,
       stream: resolvedStream,
       isTestMode: requestedTestMode
@@ -798,7 +800,7 @@ async function executeDailySummaryEmail(req, payload = {}) {
         { label: 'Returned Pcs', value: dataset.totalReturnedPcs.toLocaleString() },
         { label: 'Not Returned Pcs', value: dataset.totalNotReturnedPcs.toLocaleString() }
       ],
-      breakdownHtml: `<strong>Scope:</strong> ${summaryDateYmd} 00:00 to ${summaryDateYmd} 23:59 (Asia/Manila) • Total Value: <strong>PHP ${dataset.totalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>`,
+      breakdownHtml: `<strong>Scope:</strong> ${summaryDateYmd} 00:00 to ${summaryDateYmd} 23:59 • Total Value (w/ 12% VAT): <strong>PHP ${dataset.totalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>`,
       startDate: summaryDateYmd,
       endDate: summaryDateYmd,
       generatedManila,
@@ -841,6 +843,8 @@ async function executeDailySummaryEmail(req, payload = {}) {
         for (const sg of supGroups) {
           const supRes = buildRmaDailySummaryXlsxBytes({
             reports: scopedReports,
+            catalogProducts: ctx.allProducts || [],
+            targetDate: summaryDateYmd,
             dateYmd: summaryDateYmd,
             stream: 'supplier_outbound',
             supplierKeyFilter: sg.supplierKey,

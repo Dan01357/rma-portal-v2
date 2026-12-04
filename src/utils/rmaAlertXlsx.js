@@ -127,8 +127,12 @@ export function buildRmaAlertXlsxBytes(
   const effectiveTopSupplier = String(activeReport.supplier_name || activeReport.supplierName || '').trim();
   const topSupplierEmailTo = String(followUpMeta.supplier_email_to || activeReport.supplier_email_to || '').trim();
   const topSupplierEmailCc = String(followUpMeta.supplier_email_cc || activeReport.supplier_email_cc || '').trim();
-  const effectiveUnitPrice = Number(activeReport.price || 0);
-  const effectivePriceVat = Number(activeReport.price_with_vat || activeReport.priceWithVat || 0);
+  const rawUnitPrice = Number(activeReport.price || 0);
+  const rawPriceVat = Number(activeReport.price_with_vat || activeReport.priceWithVat || 0);
+  const effectiveUnitPrice = rawUnitPrice > 0 ? Number(rawUnitPrice.toFixed(2)) : (rawPriceVat > 0 ? Number((rawPriceVat / 1.12).toFixed(2)) : 0);
+  const effectivePriceVat = rawPriceVat > 0 ? Number(rawPriceVat.toFixed(2)) : (rawUnitPrice > 0 ? Number((rawUnitPrice * 1.12).toFixed(2)) : 0);
+  const effectiveTotalNonVat = Number((effectiveQuantity * effectiveUnitPrice).toFixed(2));
+  const effectiveTotalWithVat = Number((effectiveQuantity * effectivePriceVat).toFixed(2));
 
   const gpsAddress = getGpsAddressDisplay(activeReport) || '';
   const gpsMapUrl = getGpsMapUrl(activeReport) || '';
@@ -151,8 +155,10 @@ export function buildRmaAlertXlsxBytes(
     ['Product Description', activeReport.name || activeReport.productName || activeReport.product_name || '', 'Editable product name'],
     ['Quantity', effectiveQuantity, 'Numeric quantity', 'number'],
     ['Packaging Unit', activeReport.unit_name || activeReport.unitName || 'pc', 'pc / pack / box / case'],
-    ['Unit Price (PHP)', effectiveUnitPrice, 'Net unit price', 'currency'],
-    ['Price w/ VAT (PHP)', effectivePriceVat, 'VAT-inclusive unit price', 'currency'],
+    ['Unit Price (Non-VAT, PHP)', effectiveUnitPrice, 'Editable Non-VAT unit price', 'currency'],
+    ['Unit Price (w/ 12% VAT, PHP)', effectivePriceVat, 'Editable VAT-inclusive unit price', 'currency'],
+    ['Total Price (Non-VAT, PHP)', effectiveTotalNonVat, 'Computed Qty x Unit Price (Non-VAT)', 'currency', true],
+    ['Total Price (w/ 12% VAT, PHP)', effectiveTotalWithVat, 'Computed Qty x Unit Price (w/ 12% VAT)', 'currency', true],
     ['Defect / Return Reason', activeReport.reason || '', 'Editable defect reason'],
     ['Explanation / Notes', activeReport.explanation || activeReport.notes || '', 'Editable detailed explanation / notes'],
     ['Batch / Lot #', activeReport.batch_lot_number || '', 'Editable batch / lot number'],
@@ -165,7 +171,7 @@ export function buildRmaAlertXlsxBytes(
     ['AE Email', activeReport.ae_email || '', 'Optional AE Email'],
     ['Reported By', activeReport.reporter_name || activeReport.reported_by || '', 'Reporter full name', 'text', true],
     ['Contact Number/Email', activeReport.reporter_contact || '', 'Phone number or email', 'text', true],
-    ['Submission Date (YYYY-MM-DD HH:mm)', formatDateTimeYmdHm(activeReport.created_at || new Date()), 'Asia/Manila timestamp', 'text', true],
+    ['Submission Date (YYYY-MM-DD HH:mm)', formatDateTimeYmdHm(activeReport.created_at || new Date()), 'Submission timestamp', 'text', true],
     ['GPS Location', gpsAddress || (activeReport.gps_latitude && activeReport.gps_longitude ? `${activeReport.gps_latitude}, ${activeReport.gps_longitude}` : 'No GPS'), 'Clear Street / Barangay / City / ZIP', 'text', true],
     ['GPS Maps Link', gpsMapUrl, 'Google Maps search URL', 'text', true],
     ['Google Drive Folder', activeReport.google_drive_folder_url || '', 'Attached photos & paperwork folder', 'text', true],

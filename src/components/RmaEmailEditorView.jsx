@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import VatPriceInput from './VatPriceInput';
 import {
   FileEdit,
   Lock,
@@ -500,40 +501,19 @@ export default function RmaEmailEditorView({
                   className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
                 />
               </div>
-              <div>
-                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Net Price (PHP)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={price}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setPrice(val);
-                    const num = parseFloat(val);
-                    if (Number.isFinite(num)) {
-                      setPriceWithVat(Number((num * 1.12).toFixed(2)));
-                    }
+              <div className="sm:col-span-2">
+                <VatPriceInput
+                  price={price}
+                  priceWithVat={priceWithVat}
+                  onChange={({ price: nextNonVat, priceWithVat: nextWithVat }) => {
+                    setPrice(nextNonVat);
+                    setPriceWithVat(nextWithVat);
                   }}
-                  className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Price w/ VAT (PHP)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={priceWithVat}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setPriceWithVat(val);
-                    const num = parseFloat(val);
-                    if (Number.isFinite(num)) {
-                      setPrice(Number((num / 1.12).toFixed(2)));
-                    }
-                  }}
-                  className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
+                  defaultMode="non_vat"
+                  label="Unit Price (PHP)"
+                  quantityPcs={Number(quantity) || 0}
+                  compact
+                  testIdPrefix="email-editor-vat-price"
                 />
               </div>
             </div>

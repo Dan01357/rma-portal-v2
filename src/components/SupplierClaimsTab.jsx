@@ -1438,10 +1438,10 @@ export default function SupplierClaimsTab({
                         {/* Total Claim + Subtle Unit Price */}
                         <td className="py-2.5 px-1 text-right whitespace-nowrap font-mono text-[11px] align-top">
                           <div className={`font-black text-amber-700 dark:text-amber-400 ${res.total <= 0 ? 'text-amber-600 dark:text-amber-400' : ''}`}>
-                            ₱{res.total.toFixed(2)}
+                            ₱{res.total.toFixed(2)} <span className="text-[8.5px] font-bold text-slate-400">w/ VAT</span>
                           </div>
                           <div className={`text-[9.5px] ${res.price <= 0 ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400'}`}>
-                            @ ₱{res.price.toFixed(2)}
+                            @ ₱{res.price.toFixed(2)} (Non-VAT: ₱{(res.price / 1.12).toFixed(2)})
                           </div>
                         </td>
 

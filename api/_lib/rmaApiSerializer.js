@@ -115,19 +115,10 @@ function cleanValidSku(rawSku, barcode) {
 }
 
 function computeNormalizedUnitPrices(source, matchedProd = null) {
-  const unitExcl = Number(
-    source?.price ??
-    matchedProd?.price ??
-    source?.price_with_vat ??
-    matchedProd?.price_with_vat ??
-    0
-  ) || 0;
-  const unitIncl = Number(
-    source?.price_with_vat ??
-    source?.priceWithVat ??
-    matchedProd?.price_with_vat ??
-    unitExcl
-  ) || 0;
+  const rawExcl = Number(source?.price ?? matchedProd?.price ?? 0) || 0;
+  const rawIncl = Number(source?.price_with_vat ?? source?.priceWithVat ?? matchedProd?.price_with_vat ?? 0) || 0;
+  const unitExcl = rawExcl > 0 ? rawExcl : (rawIncl > 0 ? rawIncl / 1.12 : 0);
+  const unitIncl = rawIncl > 0 ? rawIncl : (rawExcl > 0 ? rawExcl * 1.12 : 0);
   return {
     price: Number(unitExcl.toFixed(2)),
     price_with_vat: Number(unitIncl.toFixed(2))

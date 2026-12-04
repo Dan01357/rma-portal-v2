@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import VatPriceInput from './VatPriceInput';
 import {
   X,
   Receipt,
@@ -787,8 +788,8 @@ export default function CreditMemoModal({
                           <th className="py-1.5 px-2.5">RMA #</th>
                           <th className="py-1.5 px-2.5">Product / Barcode / SKU</th>
                           <th className="py-1.5 px-2.5 text-center">Qty</th>
-                          <th className="py-1.5 px-2.5 text-right">Unit Price</th>
-                          <th className="py-1.5 px-2.5 text-right">Line Amount</th>
+                          <th className="py-1.5 px-2.5 text-right">Unit Price (w/ 12% VAT)</th>
+                          <th className="py-1.5 px-2.5 text-right">Line Amount (w/ 12% VAT)</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -966,19 +967,18 @@ export default function CreditMemoModal({
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Unit Price (₱ w/ VAT)
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={unitPrice}
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) => handleUnitPriceChange(e.target.value)}
-                    onBlur={handleUnitPriceBlur}
-                    placeholder="0.00"
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600 focus:bg-white dark:focus:bg-slate-800 h-9"
+                <div className="sm:col-span-2">
+                  <VatPriceInput
+                    price={unitPrice ? (Number(unitPrice) / 1.12).toFixed(2) : ''}
+                    priceWithVat={unitPrice}
+                    onChange={({ priceWithVat: nextWithVat }) => {
+                      handleUnitPriceChange(nextWithVat);
+                    }}
+                    defaultMode="with_vat"
+                    label="Unit Price (PHP)"
+                    quantityPcs={Number(quantity) || 0}
+                    compact
+                    testIdPrefix="credit-memo-vat-price"
                   />
                 </div>
 

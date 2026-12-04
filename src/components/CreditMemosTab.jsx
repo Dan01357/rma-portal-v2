@@ -306,7 +306,7 @@ export default function CreditMemosTab({
         m.product_name || '',
         Number(m.quantity || 1),
         m.unit_name || 'pc',
-        Number((Number(m.unit_price) || (netPrice / (m.quantity || 1))).toFixed(2)),
+        Number(((Number(m.unit_price) || (totalAmt / (m.quantity || 1))) / 1.12).toFixed(2)),
         Number(vatAmt.toFixed(2)),
         Number(totalAmt.toFixed(2)),
         Number((Number(m.amount) || 0).toFixed(2)),
@@ -321,7 +321,7 @@ export default function CreditMemosTab({
     await downloadTableXlsx({
       sheetName: isTestMode ? 'Test Credit Memos' : 'Finance Credit Memos',
       title: `${isTestMode ? 'TEST MODE SANDBOX — ' : ''}PINGCON FINANCE CREDIT MEMOS REPORT`,
-      subtitle: `Generated: ${saveTs} (Asia/Manila) | Total Credit Memos: ${rows.length}`,
+      subtitle: `Generated: ${saveTs} | Total Credit Memos: ${rows.length}`,
       filename: `${isTestMode ? 'Sandbox_' : ''}Finance_Credit_Memos ${saveTs}.xlsx`,
       columns,
       rows

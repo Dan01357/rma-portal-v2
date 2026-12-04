@@ -40,12 +40,14 @@ export function buildRmaDailySummaryDataset({
   reports = [],
   catalogProducts = [],
   targetDate = '',
+  dateYmd = '',
   stream = 'overall',
   isTestMode = false,
   supplierKeyFilter = ''
 } = {}) {
-  const targetYmd = /^\d{4}-\d{2}-\d{2}$/.test(String(targetDate || '').trim())
-    ? String(targetDate).trim()
+  const rawDate = String(targetDate || dateYmd || '').trim();
+  const targetYmd = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
+    ? rawDate
     : toManilaDateKey(new Date());
   const normalizedSupFilter = normalizeSupKey(supplierKeyFilter);
 
@@ -74,7 +76,13 @@ export function buildRmaDailySummaryDataset({
     const pickup = (meta.supplier_pickup && typeof meta.supplier_pickup === 'object') ? meta.supplier_pickup : {};
 
     effectiveLines.forEach((line) => {
-      const { totalPieces, lineTotal } = computeItemPiecesAndValue(line, catalogProducts);
+      const {
+        totalPieces,
+        unitPriceNonVat,
+        unitPriceWithVat,
+        totalNonVat,
+        totalWithVat
+      } = computeItemPiecesAndValue(line, catalogProducts);
       if (totalPieces <= 0) return;
 
       const bc = String(line.barcode || report.barcode || '').trim();
@@ -142,7 +150,10 @@ export function buildRmaDailySummaryDataset({
         statusLabel: outcome.hasDecision ? outcome.label : 'Pending Decision',
         followUpSentCount: fu.sentCount,
         lastFollowUpSentAt: fu.lastSentAt,
-        totalValue: Number(lineTotal.toFixed(2))
+        unitPriceNonVat: Number(unitPriceNonVat.toFixed(2)),
+        unitPriceWithVat: Number(unitPriceWithVat.toFixed(2)),
+        totalNonVat: Number(totalNonVat.toFixed(2)),
+        totalValue: Number(totalWithVat.toFixed(2))
       });
     });
   });
@@ -153,11 +164,12 @@ export function buildRmaDailySummaryDataset({
 
   return {
     targetDate: targetYmd,
-    windowDisplay: `${targetYmd} 00:00 to ${targetYmd} 23:59 (Asia/Manila)`,
+    windowDisplay: `${targetYmd} 00:00 to ${targetYmd} 23:59`,
     lineCount: rows.length,
     totalReturnedPcs: rows.reduce((s, r) => s + r.qtyReturnedPcs, 0),
     totalPickedUpPcs: rows.reduce((s, r) => s + r.pickedUpPcs, 0),
     totalNotReturnedPcs: rows.reduce((s, r) => s + r.notReturnedPcs, 0),
+    totalNonVat: Number(rows.reduce((s, r) => s + (Number(r.totalNonVat) || 0), 0).toFixed(2)),
     totalValue: Number(rows.reduce((s, r) => s + r.totalValue, 0).toFixed(2)),
     rows
   };
@@ -189,7 +201,10 @@ export function buildRmaDailySummaryXlsxBytes(options = {}) {
     { key: 'statusLabel', header: 'Status / Workflow Outcome', width: 28, type: 'text' },
     { key: 'followUpSentCount', header: 'Follow-Up Sent Count', width: 20, type: 'number' },
     { key: 'lastFollowUpSentAt', header: 'Last Follow-Up Sent (YYYY-MM-DD HH:mm)', width: 28, type: 'text' },
-    { key: 'totalValue', header: 'Total Value (PHP)', width: 18, type: 'currency', sumFooter: true }
+    { key: 'unitPriceNonVat', header: 'Unit Price (Non-VAT, PHP)', width: 22, type: 'currency' },
+    { key: 'unitPriceWithVat', header: 'Unit Price (w/ 12% VAT, PHP)', width: 24, type: 'currency' },
+    { key: 'totalNonVat', header: 'Total Price (Non-VAT, PHP)', width: 24, type: 'currency', sumFooter: true },
+    { key: 'totalValue', header: 'Total Price (w/ 12% VAT, PHP)', width: 26, type: 'currency', sumFooter: true }
   ];
 
   const sheetRows = [];
@@ -233,7 +248,9 @@ export function buildRmaDailySummaryXlsxBytes(options = {}) {
           ? dataset.totalPickedUpPcs
           : col.key === 'notReturnedPcs'
             ? dataset.totalNotReturnedPcs
-            : dataset.totalValue;
+            : col.key === 'totalNonVat'
+              ? dataset.totalNonVat
+              : dataset.totalValue;
       const sIdx = col.type === 'currency' ? 6 : 4;
       return `<c r="${ref}" s="${sIdx}"><f>${formula}</f><v>${cached}</v></c>`;
     }

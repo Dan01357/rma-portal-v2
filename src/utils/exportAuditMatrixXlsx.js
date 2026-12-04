@@ -80,7 +80,11 @@ export function buildRmaAuditMatrixDataset({
     const pickup = (meta.supplier_pickup && typeof meta.supplier_pickup === 'object') ? meta.supplier_pickup : {};
 
     effectiveLines.forEach((line, lIdx) => {
-      const { totalPieces } = computeItemPiecesAndValue(line, catalogProducts);
+      const {
+        totalPieces,
+        unitPriceNonVat,
+        unitPriceWithVat
+      } = computeItemPiecesAndValue(line, catalogProducts);
       if (totalPieces <= 0) return;
 
       const bc = String(line.barcode || report.barcode || '').trim();
@@ -141,6 +145,11 @@ export function buildRmaAuditMatrixDataset({
         ? Math.max(0, Number(spEntry.notReturnedPcs ?? spEntry.not_returned_pcs ?? spEntry.pcsNotReturned ?? 0) || 0)
         : Math.max(0, spReturnedPcs - spPickedUpPcs);
 
+      const selfTotalNonVat = Number((selfReturnedPcs * unitPriceNonVat).toFixed(2));
+      const selfTotalWithVat = Number((selfReturnedPcs * unitPriceWithVat).toFixed(2));
+      const spTotalNonVat = Number((spReturnedPcs * unitPriceNonVat).toFixed(2));
+      const spTotalWithVat = Number((spReturnedPcs * unitPriceWithVat).toFixed(2));
+
       rows.push({
         serialNo: 0,
         auditKey,
@@ -159,6 +168,14 @@ export function buildRmaAuditMatrixDataset({
         diffReturnedPcs: selfReturnedPcs - spReturnedPcs,
         diffPickedUpPcs: selfPickedUpPcs - spPickedUpPcs,
         diffNotReturnedPcs: selfNotReturnedPcs - spNotReturnedPcs,
+        unitPriceNonVat: Number(unitPriceNonVat.toFixed(2)),
+        unitPriceWithVat: Number(unitPriceWithVat.toFixed(2)),
+        selfTotalNonVat,
+        selfTotalWithVat,
+        spTotalNonVat,
+        spTotalWithVat,
+        diffTotalNonVat: Number((selfTotalNonVat - spTotalNonVat).toFixed(2)),
+        diffTotalWithVat: Number((selfTotalWithVat - spTotalWithVat).toFixed(2)),
         _sortTs: new Date(report.created_at || report.updated_at || 0).getTime() || 0
       });
     });
@@ -176,17 +193,23 @@ export function buildRmaAuditMatrixDataset({
     selfTotals: {
       returned: rows.reduce((s, r) => s + r.selfReturnedPcs, 0),
       pickedUp: rows.reduce((s, r) => s + r.selfPickedUpPcs, 0),
-      notReturned: rows.reduce((s, r) => s + r.selfNotReturnedPcs, 0)
+      notReturned: rows.reduce((s, r) => s + r.selfNotReturnedPcs, 0),
+      totalNonVat: Number(rows.reduce((s, r) => s + (r.selfTotalNonVat || 0), 0).toFixed(2)),
+      totalWithVat: Number(rows.reduce((s, r) => s + (r.selfTotalWithVat || 0), 0).toFixed(2))
     },
     secondPartyTotals: {
       returned: rows.reduce((s, r) => s + r.spReturnedPcs, 0),
       pickedUp: rows.reduce((s, r) => s + r.spPickedUpPcs, 0),
-      notReturned: rows.reduce((s, r) => s + r.spNotReturnedPcs, 0)
+      notReturned: rows.reduce((s, r) => s + r.spNotReturnedPcs, 0),
+      totalNonVat: Number(rows.reduce((s, r) => s + (r.spTotalNonVat || 0), 0).toFixed(2)),
+      totalWithVat: Number(rows.reduce((s, r) => s + (r.spTotalWithVat || 0), 0).toFixed(2))
     },
     resultTotals: {
       returned: rows.reduce((s, r) => s + r.diffReturnedPcs, 0),
       pickedUp: rows.reduce((s, r) => s + r.diffPickedUpPcs, 0),
-      notReturned: rows.reduce((s, r) => s + r.diffNotReturnedPcs, 0)
+      notReturned: rows.reduce((s, r) => s + r.diffNotReturnedPcs, 0),
+      totalNonVat: Number(rows.reduce((s, r) => s + (r.diffTotalNonVat || 0), 0).toFixed(2)),
+      totalWithVat: Number(rows.reduce((s, r) => s + (r.diffTotalWithVat || 0), 0).toFixed(2))
     },
     rows
   };
@@ -213,11 +236,13 @@ function buildAuditSheetXml({ title, subtitle, columns, rows, firstDataRow = 4, 
       if (col.formulaCol && tabMode === 'result') {
         const formula = `Self!${L}${rowNum}-'Second Party'!${L}${rowNum}`;
         const cached = Number(rowObj[col.key]) || 0;
-        return `<c r="${ref}" s="${isAlt ? 5 : 4}"><f>${escapeXml(formula)}</f><v>${cached}</v></c>`;
+        const sIdx = col.type === 'currency' ? (isAlt ? 7 : 6) : (isAlt ? 5 : 4);
+        return `<c r="${ref}" s="${sIdx}"><f>${escapeXml(formula)}</f><v>${cached}</v></c>`;
       }
-      if (col.type === 'number') {
+      if (col.type === 'number' || col.type === 'currency') {
         const num = Number(rowObj[col.key]) || 0;
-        return `<c r="${ref}" s="${isAlt ? 5 : 4}"><v>${num}</v></c>`;
+        const sIdx = col.type === 'currency' ? (isAlt ? 7 : 6) : (isAlt ? 5 : 4);
+        return `<c r="${ref}" s="${sIdx}"><v>${num}</v></c>`;
       }
       return `<c r="${ref}" s="${isAlt ? 3 : 2}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(rowObj[col.key] ?? '')}</t></is></c>`;
     });
@@ -233,7 +258,8 @@ function buildAuditSheetXml({ title, subtitle, columns, rows, firstDataRow = 4, 
     if (col.sumFooter) {
       const formula = rows.length > 0 ? `SUM(${L}${firstDataRow}:${L}${lastDataRow})` : '0';
       const cached = Number(totals[col.totalKey]) || 0;
-      return `<c r="${ref}" s="4"><f>${formula}</f><v>${cached}</v></c>`;
+      const sIdx = col.type === 'currency' ? 6 : 4;
+      return `<c r="${ref}" s="${sIdx}"><f>${formula}</f><v>${cached}</v></c>`;
     }
     return `<c r="${ref}" s="2"/>`;
   });
@@ -284,6 +310,36 @@ export function buildRmaAuditMatrixXlsxBytes(options = {}) {
       formulaCol: mode === 'result',
       sumFooter: true,
       totalKey: 'notReturned'
+    },
+    {
+      key: 'unitPriceNonVat',
+      header: 'Unit Price (Non-VAT, PHP)',
+      width: 22,
+      type: 'currency'
+    },
+    {
+      key: 'unitPriceWithVat',
+      header: 'Unit Price (w/ 12% VAT, PHP)',
+      width: 24,
+      type: 'currency'
+    },
+    {
+      key: mode === 'result' ? 'diffTotalNonVat' : mode === 'self' ? 'selfTotalNonVat' : 'spTotalNonVat',
+      header: mode === 'result' ? 'Variance Total Price (Non-VAT, PHP)' : 'Total Price (Non-VAT, PHP)',
+      width: 26,
+      type: 'currency',
+      formulaCol: mode === 'result',
+      sumFooter: true,
+      totalKey: 'totalNonVat'
+    },
+    {
+      key: mode === 'result' ? 'diffTotalWithVat' : mode === 'self' ? 'selfTotalWithVat' : 'spTotalWithVat',
+      header: mode === 'result' ? 'Variance Total Price (w/ 12% VAT, PHP)' : 'Total Price (w/ 12% VAT, PHP)',
+      width: 28,
+      type: 'currency',
+      formulaCol: mode === 'result',
+      sumFooter: true,
+      totalKey: 'totalWithVat'
     }
   ];
 

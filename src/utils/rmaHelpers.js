@@ -54,7 +54,7 @@ export function mapReasonToConditionGrade(reason) {
   if (r.includes('factory defect') || r.includes('not working') || r.includes('parts only') || r.includes('other defect') || r.includes('defective')) {
     return 'C - Defective / Parts Only';
   }
-  if (r.includes('box') || r.includes('packaging') || r.includes('crushed') || r.includes('dent') || r.includes('damaged box')) {
+  if (r.includes('box') || r.includes('packaging') || r.includes('crushed') || r.includes('dent') || r.includes('damaged box') || r.includes('label')) {
     return 'B - Damaged Packaging Only';
   }
   return 'B - Damaged Packaging Only';
@@ -1288,7 +1288,8 @@ export const DEFECT_REASONS = [
   '4- Spoiled / Broken Seal / Leaking',
   '5- Wrong Item / Incorrect Shipment',
   '6- Customer Pull-out / Unsold',
-  '7- Other Defect'
+  '7- No Label / Damaged Label',
+  '8- Other Defect'
 ];
 
 /**
@@ -1490,6 +1491,39 @@ export function getTrashDaysRemaining(item) {
  * Resolve piece conversion & monetary totals for a single RMA item or manifest child.
  * Converts case/box/carton quantities to pieces using pieces_per_case (or pack-size patterns like x24).
  */
+export const VAT_RATE = 1.12;
+
+/**
+ * Resolves a consistent (Non-VAT, With 12% VAT) unit price pair.
+ * If only one side is present (> 0), derives the other using exact 12% VAT math.
+ */
+export function resolveVatPricePair({ price = 0, priceWithVat = 0 } = {}) {
+  const rawNonVat = Number(price);
+  const rawWithVat = Number(priceWithVat);
+  const hasNonVat = Number.isFinite(rawNonVat) && rawNonVat > 0;
+  const hasWithVat = Number.isFinite(rawWithVat) && rawWithVat > 0;
+
+  if (hasNonVat && hasWithVat) {
+    return {
+      unitPriceNonVat: Number(rawNonVat.toFixed(2)),
+      unitPriceWithVat: Number(rawWithVat.toFixed(2))
+    };
+  }
+  if (hasNonVat) {
+    return {
+      unitPriceNonVat: Number(rawNonVat.toFixed(2)),
+      unitPriceWithVat: Number((rawNonVat * VAT_RATE).toFixed(2))
+    };
+  }
+  if (hasWithVat) {
+    return {
+      unitPriceNonVat: Number((rawWithVat / VAT_RATE).toFixed(2)),
+      unitPriceWithVat: Number(rawWithVat.toFixed(2))
+    };
+  }
+  return { unitPriceNonVat: 0, unitPriceWithVat: 0 };
+}
+
 export function computeItemPiecesAndValue(item, catalogProducts = []) {
   if (!item) {
     return {
@@ -1500,7 +1534,11 @@ export function computeItemPiecesAndValue(item, catalogProducts = []) {
       totalPieces: 0,
       recordedUnitPrice: 0,
       pricePerPiece: 0,
-      lineTotal: 0
+      lineTotal: 0,
+      unitPriceNonVat: 0,
+      unitPriceWithVat: 0,
+      totalNonVat: 0,
+      totalWithVat: 0
     };
   }
 
@@ -1548,16 +1586,17 @@ export function computeItemPiecesAndValue(item, catalogProducts = []) {
     ? rawQty * piecesPerCase
     : rawQty;
 
-  const recordedUnitPrice = Number(
-    item.price_with_vat ??
-    item.price ??
-    item.unit_price ??
-    matchedProduct?.price_with_vat ??
-    matchedProduct?.price ??
-    0
-  ) || 0;
+  const rawPrice = Number(item.price || matchedProduct?.price || 0) || 0;
+  const rawPriceWithVat = Number(item.price_with_vat || item.unit_price || matchedProduct?.price_with_vat || 0) || 0;
+  const { unitPriceNonVat, unitPriceWithVat } = resolveVatPricePair({
+    price: rawPrice,
+    priceWithVat: rawPriceWithVat
+  });
 
-  const lineTotal = Number((rawQty * recordedUnitPrice).toFixed(2));
+  const recordedUnitPrice = unitPriceWithVat || unitPriceNonVat || 0;
+  const totalNonVat = Number((rawQty * unitPriceNonVat).toFixed(2));
+  const totalWithVat = Number((rawQty * unitPriceWithVat).toFixed(2));
+  const lineTotal = totalWithVat;
   const pricePerPiece = totalPieces > 0
     ? Number((lineTotal / totalPieces).toFixed(4))
     : recordedUnitPrice;
@@ -1570,7 +1609,11 @@ export function computeItemPiecesAndValue(item, catalogProducts = []) {
     totalPieces,
     recordedUnitPrice,
     pricePerPiece,
-    lineTotal
+    lineTotal,
+    unitPriceNonVat,
+    unitPriceWithVat,
+    totalNonVat,
+    totalWithVat
   };
 }
 

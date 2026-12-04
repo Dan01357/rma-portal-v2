@@ -18,7 +18,7 @@ function mapReasonToConditionGrade(reason) {
   if (r.includes('factory defect') || r.includes('not working') || r.includes('parts only') || r.includes('other defect') || r.includes('defective')) {
     return 'C - Defective / Parts Only';
   }
-  if (r.includes('box') || r.includes('packaging') || r.includes('crushed') || r.includes('dent') || r.includes('damaged box')) {
+  if (r.includes('box') || r.includes('packaging') || r.includes('crushed') || r.includes('dent') || r.includes('damaged box') || r.includes('label')) {
     return 'B - Damaged Packaging Only';
   }
   return 'B - Damaged Packaging Only';

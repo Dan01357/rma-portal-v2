@@ -35,9 +35,11 @@ export default function AdminSidebar({
   onCloseMobile,
   onGoToPublicPortal = null,
   isSuperAdmin = false,
+  userRole = '',
   isTestMode = false,
   counts = {}
 }) {
+  const canManageInvites = isSuperAdmin || userRole === 'admin';
   const navGroups = [
     {
       id: 'operations',
@@ -97,15 +99,6 @@ export default function AdminSidebar({
           badgeClass: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300'
         },
         {
-          id: 'rma_reports',
-          label: 'Full Audit & Reports',
-          shortLabel: 'Audit Log',
-          icon: ClipboardCheck,
-          count: counts.allLiveReports,
-          accent: 'text-sky-600 dark:text-sky-400',
-          badgeClass: 'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300'
-        },
-        {
           id: 'archive_trash',
           label: 'Archive & Trash Bin',
           shortLabel: 'Archive & Trash',
@@ -148,14 +141,18 @@ export default function AdminSidebar({
       id: 'access_integrations',
       label: 'Access & Integrations',
       items: [
-        {
-          id: 'rma_invites',
-          label: 'Customer & RMA Invites',
-          shortLabel: 'RMA Invites',
-          icon: Ticket,
-          accent: 'text-blue-600 dark:text-blue-400',
-          badgeClass: 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300'
-        },
+        ...(canManageInvites
+          ? [
+              {
+                id: 'rma_invites',
+                label: 'Customer & RMA Invites',
+                shortLabel: 'RMA Invites',
+                icon: Ticket,
+                accent: 'text-blue-600 dark:text-blue-400',
+                badgeClass: 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300'
+              }
+            ]
+          : []),
         ...(isSuperAdmin
           ? [
               {
@@ -183,17 +180,17 @@ export default function AdminSidebar({
       id: 'qa_system',
       label: 'QA & System',
       items: [
-        {
-          id: 'sandbox',
-          label: 'Test Mode Sandbox',
-          shortLabel: 'Sandbox',
-          icon: FlaskConical,
-          count: counts.sandbox,
-          accent: 'text-amber-600 dark:text-amber-400',
-          badgeClass: 'bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
-        },
         ...(isSuperAdmin
           ? [
+              {
+                id: 'sandbox',
+                label: 'Test Mode Sandbox',
+                shortLabel: 'Sandbox',
+                icon: FlaskConical,
+                count: counts.sandbox,
+                accent: 'text-amber-600 dark:text-amber-400',
+                badgeClass: 'bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
+              },
               {
                 id: 'settings',
                 label: 'System Settings',

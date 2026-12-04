@@ -221,15 +221,20 @@ export default async function handler(req, res) {
       const globalTestToList = normalizeEmailArray(savedTestGlobal?.toList ?? savedTestGlobal?.toEmail);
       const globalTestCcList = normalizeEmailArray(savedTestGlobal?.baseCcList ?? savedTestGlobal?.ccList);
 
-      const payloadTestToList = payload?.hasCustomTestRecipients ? normalizeEmailArray(payload?.testToList) : [];
-      const payloadTestCcList = payload?.hasCustomTestRecipients ? normalizeEmailArray(payload?.testCcList) : [];
+      const allowPayloadTestRecipients = payload?.allowCustomTestRecipients !== false;
+      const payloadTestToList = (allowPayloadTestRecipients && payload?.hasCustomTestRecipients)
+        ? normalizeEmailArray(payload?.testToList)
+        : [];
+      const payloadTestCcList = (allowPayloadTestRecipients && payload?.hasCustomTestRecipients)
+        ? normalizeEmailArray(payload?.testCcList)
+        : [];
 
       let testToList = [];
       let testCcList = [];
       if (payloadTestToList.length > 0) {
         testToList = payloadTestToList;
         testCcList = payloadTestCcList.filter((e) => !testToList.includes(e));
-      } else if (isTestModeExplicitRecipients && validToList.length > 0) {
+      } else if (allowPayloadTestRecipients && isTestModeExplicitRecipients && validToList.length > 0) {
         testToList = validToList;
         testCcList = validCc.filter((e) => !testToList.includes(e));
       } else if (typeToList.length > 0) {

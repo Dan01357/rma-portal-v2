@@ -419,7 +419,7 @@ export default function SimpleSupplierRtvWizardModal({
       ];
     const initialSupplier = partyCandidates.find((s) => !isPendingSupplierName(s)) || '';
     const cleanInitSupplier = String(initialSupplier).trim();
-    const modalIsTest = activeBatchSnapshot.some((r) => isTestRecord(r));
+    const modalIsTest = activeBatchSnapshot.some((r) => notificationService.resolveTestModeActive(r, false));
     const cachedDirList = supplierDirectoryService.getCachedDirectory({ isTestMode: modalIsTest });
     const dirInitial = (reportIsSupplier && cleanInitSupplier)
       ? supplierDirectoryService.findBySupplierName(cleanInitSupplier, { isTestMode: modalIsTest })
@@ -581,7 +581,7 @@ export default function SimpleSupplierRtvWizardModal({
   }, [workingBatchReports]);
 
   const wizardCurrentIsTest = useMemo(
-    () => workingBatchReports.some((r) => isTestRecord(r)),
+    () => workingBatchReports.some((r) => notificationService.resolveTestModeActive(r, false)),
     [workingBatchReports]
   );
 
@@ -714,7 +714,7 @@ export default function SimpleSupplierRtvWizardModal({
   const isConsolidatedBatch = activeBatchReports.length > 1;
   const batchRmaNumbers = activeBatchReports.map((r) => r.rma_number || r.rmaNumber || String(r.id || '')).filter(Boolean);
   const rmaNumber = activeReport.rma_number || activeReport.rmaNumber || activeReport.id || 'N/A';
-  const isTest = workingBatchReports.some((r) => isTestRecord(r));
+  const isTest = workingBatchReports.some((r) => notificationService.resolveTestModeActive(r, false));
   const isSupplierStream = activeReport.rma_type === 'supplier_outbound';
   const optionsList = getFourOptions(isSupplierStream);
 
@@ -1036,7 +1036,8 @@ export default function SimpleSupplierRtvWizardModal({
             catalogProducts,
             actorName: cleanProcessedBy,
             isTestMode: isTest,
-            customRecipients: wizardCustomRecipients
+            customRecipients: wizardCustomRecipients,
+            customRecipientsIsTest: isTest
           });
         } catch (mailErr) {
           console.warn('Non-blocking error sending 4-Choice lifecycle email:', mailErr);
@@ -1408,7 +1409,8 @@ export default function SimpleSupplierRtvWizardModal({
             catalogProducts,
             actorName: cleanProcessedBy,
             isTestMode: isTest,
-            customRecipients: wizardCustomRecipients
+            customRecipients: wizardCustomRecipients,
+            customRecipientsIsTest: isTest
           });
         } catch (mailErr) {
           console.warn('Non-blocking error sending pickup notification email:', mailErr);
