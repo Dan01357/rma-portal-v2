@@ -72,7 +72,8 @@ import {
   isRealSupplierName,
   isMixedSuppliersSummary,
   resolveReorderStatus,
-  compareRmaNumbers
+  compareRmaNumbers,
+  buildItemScopedReportView
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 
@@ -445,9 +446,9 @@ export default function SupplierClaimsTab({
           const childPo = String(child.po_number || '').trim() || (!String(r.po_number || '').includes(',') ? (r.po_number || null) : null);
           const childLot = String(child.batch_lot_number || '').trim() || null;
 
+          const scopedChildView = buildItemScopedReportView(child, r, cIdx);
           rawItems.push({
-            ...r,
-            ...child,
+            ...scopedChildView,
             id: child.id || `${r.id || r.rma_number}_item_${cIdx}_${childBarcode || cIdx}`,
             parent_rma_id: r.id,
             is_parent: false,
@@ -478,8 +479,9 @@ export default function SupplierClaimsTab({
             invoice_dr_number: childDr || childSi || childPo || null,
             batch_lot_number: childLot,
             expiry_date: child.expiry_date || null,
-            warehouse_location: child.warehouse_location || r.warehouse_location || 'DOCK',
-            disposition: child.disposition || r.disposition || 'Pending',
+            warehouse_location: scopedChildView.warehouse_location || child.warehouse_location || r.warehouse_location || 'DOCK',
+            disposition: scopedChildView.disposition || 'Pending',
+            status: scopedChildView.status || 'pending',
             reason: child.reason || r.reason || 'Damaged',
             explanation: child.explanation || child.notes || r.explanation || null,
             photos: childPhotos
@@ -789,17 +791,26 @@ export default function SupplierClaimsTab({
     if (!report) return null;
     const rma = report.rma_number;
     
-    // 1. Search in saved claims items (match barcode too for unpacked manifest items)
+    // 1. Search in saved claims items (match item_key or barcode for unpacked manifest items)
     const found = savedClaims.find(c => 
       Array.isArray(c.items) && c.items.some(i => {
         if (i.rma_number !== rma) return false;
-        if (report.is_unpacked_manifest_item && report.barcode && i.barcode) {
-          return String(i.barcode).trim() === String(report.barcode).trim();
+        if (report.is_unpacked_manifest_item) {
+          if (i.item_key && report._itemKey) {
+            return String(i.item_key).trim() === String(report._itemKey).trim();
+          }
+          if (report.barcode && i.barcode) {
+            return String(i.barcode).trim() === String(report.barcode).trim();
+          }
         }
         return true;
       })
     );
     if (found) return found;
+
+    if (report.is_unpacked_manifest_item && report.ai_document_metadata?.has_partial_item_outcomes && !report.claim_number) {
+      return null;
+    }
 
     // 2. Search in report's notes tag [RTV: RTV-YYYY-XXXX-RAND]
     const notes = String(report.notes || '');

@@ -879,7 +879,7 @@ export function formatFourChoiceOutcome(item) {
   const auditRtv = Array.isArray(item?.audit_trail)
     ? item.audit_trail.find((a) => a?.rtv_number || a?.buf_number)
     : null;
-  const claimNumber = pickup.claim_number || (notesMatch && notesMatch[1]?.trim()) || auditRtv?.rtv_number || auditRtv?.buf_number || null;
+  const claimNumber = pickup.claim_number || item?.claim_number || meta.claim_number || (notesMatch && notesMatch[1]?.trim()) || auditRtv?.rtv_number || auditRtv?.buf_number || null;
 
   const decisionTs =
     pickedUpAt ||
@@ -1559,7 +1559,7 @@ export function collectIntakePhotosFromReports(reports = [], allReports = [], ex
     const manifestChildren = getReportManifestItems(r, catalogList);
     manifestChildren.forEach((child) => pushPhotos(child?.photos));
 
-    if (r.id && catalogList.length > 0) {
+    if (!r._isPartialBatchSelection && r.id && catalogList.length > 0) {
       catalogList.forEach((child) => {
         if (child && String(child.parent_rma_id) === String(r.id) && String(child.id) !== String(r.id)) {
           pushPhotos(child.photos);
@@ -2063,7 +2063,279 @@ export function doesCreditMemoLinkReport(memo, report) {
 }
 
 /**
+ * Deterministic key for an individual line item within an RMA batch manifest.
+ */
+export function getReportLineItemKey(item, idx = 0) {
+  const lineRef = Number(item?._parentLineRef || (idx + 1));
+  return String(item?._itemKey || item?.id || item?.item_id || `line_${lineRef}`).trim();
+}
+
+/**
+ * Deterministic selection key scoped to an RMA number + line item key.
+ */
+export function getBatchItemSelectionKey(rmaNumber, item, idx = 0) {
+  return `${String(rmaNumber || '').trim()}::${getReportLineItemKey(item, idx)}`;
+}
+
+/**
+ * Look up per-item outcome metadata for a single batch line item without leaking sibling/parent outcomes
+ * when the batch has per-item partial updates (`has_partial_item_outcomes` or `item_outcomes`).
+ */
+export function resolveBatchItemOutcomeMeta(item, parentReport = null, idx = 0) {
+  const parentMeta = (parentReport?.ai_document_metadata && typeof parentReport.ai_document_metadata === 'object')
+    ? parentReport.ai_document_metadata
+    : {};
+  const itemOutcomesMap = (parentMeta.item_outcomes && typeof parentMeta.item_outcomes === 'object')
+    ? parentMeta.item_outcomes
+    : {};
+  const key = getReportLineItemKey(item, idx);
+  const lineKey = `line_${Number(item?._parentLineRef || (idx + 1))}`;
+  const storedOutcome = itemOutcomesMap[key] || itemOutcomesMap[lineKey] || null;
+  const itemOwnMeta = (item?.ai_document_metadata && typeof item.ai_document_metadata === 'object')
+    ? item.ai_document_metadata
+    : {};
+
+  const hasPartialTracking = Boolean(
+    parentMeta.has_partial_item_outcomes ||
+    Object.keys(itemOutcomesMap).length > 0
+  );
+
+  const itemPickup =
+    (item?.supplier_pickup && typeof item.supplier_pickup === 'object' ? item.supplier_pickup : null) ||
+    (storedOutcome?.supplier_pickup && typeof storedOutcome.supplier_pickup === 'object' ? storedOutcome.supplier_pickup : null) ||
+    (itemOwnMeta.supplier_pickup && typeof itemOwnMeta.supplier_pickup === 'object' ? itemOwnMeta.supplier_pickup : null) ||
+    (!hasPartialTracking && parentMeta.supplier_pickup && typeof parentMeta.supplier_pickup === 'object' ? parentMeta.supplier_pickup : null);
+
+  const simpleDisp = String(
+    item?.simple_rtv_disposition ||
+    storedOutcome?.simple_rtv_disposition ||
+    itemOwnMeta.simple_rtv_disposition ||
+    (!hasPartialTracking ? (parentMeta.simple_rtv_disposition || '') : '')
+  ).trim();
+
+  const simpleLabel = String(
+    item?.simple_rtv_label ||
+    storedOutcome?.simple_rtv_label ||
+    itemOwnMeta.simple_rtv_label ||
+    (!hasPartialTracking ? (parentMeta.simple_rtv_label || '') : '')
+  ).trim();
+
+  const workflowResolution = String(
+    item?.workflow_resolution ||
+    storedOutcome?.workflow_resolution ||
+    itemOwnMeta.workflow_resolution ||
+    (!hasPartialTracking ? (parentMeta.workflow_resolution || '') : '')
+  ).trim();
+
+  const status = String(
+    storedOutcome?.status ||
+    item?.status ||
+    (!hasPartialTracking ? (parentReport?.status || 'pending') : 'pending')
+  ).trim() || 'pending';
+
+  const disposition = String(
+    storedOutcome?.disposition ||
+    item?.disposition ||
+    simpleDisp ||
+    (!hasPartialTracking ? (parentReport?.disposition || 'Pending') : 'Pending')
+  ).trim() || 'Pending';
+
+  const claimNumber = String(
+    item?.claim_number ||
+    storedOutcome?.claim_number ||
+    itemPickup?.claim_number ||
+    (!hasPartialTracking ? (parentMeta.supplier_pickup?.claim_number || '') : '')
+  ).trim() || null;
+
+  const pickedUpAt =
+    item?.picked_up_at ||
+    storedOutcome?.picked_up_at ||
+    itemPickup?.picked_up_at ||
+    (!hasPartialTracking ? (parentMeta.supplier_pickup?.picked_up_at || parentMeta.follow_up?.picked_up_at || null) : null);
+
+  const updatedAt =
+    storedOutcome?.simple_rtv_updated_at ||
+    storedOutcome?.updated_at ||
+    item?.simple_rtv_updated_at ||
+    item?.updated_at ||
+    pickedUpAt ||
+    (!hasPartialTracking ? (parentMeta.simple_rtv_updated_at || parentReport?.inspected_at || parentReport?.updated_at || parentReport?.created_at || null) : (parentReport?.created_at || null));
+
+  return {
+    key,
+    lineKey,
+    hasPartialTracking,
+    hasOwnOutcome: Boolean(storedOutcome || item?.supplier_pickup || item?.simple_rtv_disposition || item?.workflow_resolution || item?.picked_up_at || (item?.status && String(item.status).toLowerCase() !== 'pending')),
+    status,
+    disposition,
+    simple_rtv_disposition: simpleDisp,
+    simple_rtv_label: simpleLabel,
+    workflow_resolution: workflowResolution,
+    supplier_pickup: itemPickup,
+    claim_number: claimNumber,
+    picked_up_at: pickedUpAt,
+    updated_at: updatedAt,
+    needs_reorder: item?.needs_reorder ?? storedOutcome?.needs_reorder ?? (!hasPartialTracking ? parentMeta.needs_reorder : false),
+    warehouse_location: storedOutcome?.warehouse_location || item?.warehouse_location || parentReport?.warehouse_location || null
+  };
+}
+
+/**
+ * Construct an isolated single-item report-like view for a batch line item so outcome formatters,
+ * tables, and modals evaluate that item independently from its batch siblings.
+ */
+export function buildItemScopedReportView(item, parentReport = null, idx = 0) {
+  const info = resolveBatchItemOutcomeMeta(item, parentReport, idx);
+  const parentMeta = (parentReport?.ai_document_metadata && typeof parentReport.ai_document_metadata === 'object')
+    ? parentReport.ai_document_metadata
+    : {};
+  const effectivePickupMeta = info.supplier_pickup
+    ? {
+        ...info.supplier_pickup,
+        ...(info.claim_number && !info.supplier_pickup.claim_number ? { claim_number: info.claim_number } : {}),
+        ...(info.picked_up_at && !info.supplier_pickup.picked_up_at ? { picked_up_at: info.picked_up_at } : {})
+      }
+    : ((info.claim_number || info.picked_up_at)
+        ? {
+            ...(info.claim_number ? { claim_number: info.claim_number } : {}),
+            ...(info.picked_up_at ? { picked_up_at: info.picked_up_at } : {})
+          }
+        : undefined);
+  const scopedMeta = {
+    ...parentMeta,
+    simple_rtv_disposition: info.simple_rtv_disposition || undefined,
+    simple_rtv_label: info.simple_rtv_label || undefined,
+    simple_rtv_updated_at: info.updated_at || undefined,
+    workflow_resolution: info.workflow_resolution || undefined,
+    needs_reorder: info.needs_reorder,
+    ...(info.claim_number ? { claim_number: info.claim_number } : {}),
+    supplier_pickup: effectivePickupMeta
+  };
+  if (!info.simple_rtv_disposition) delete scopedMeta.simple_rtv_disposition;
+  if (!info.simple_rtv_label) delete scopedMeta.simple_rtv_label;
+  if (!info.workflow_resolution) delete scopedMeta.workflow_resolution;
+  if (!effectivePickupMeta) delete scopedMeta.supplier_pickup;
+
+  return {
+    ...(parentReport || {}),
+    ...(item || {}),
+    rma_type: item?.rma_type || parentReport?.rma_type,
+    rma_number: item?.rma_number || parentReport?.rma_number,
+    created_at: item?.created_at || parentReport?.created_at,
+    status: info.status,
+    disposition: info.disposition,
+    warehouse_location: info.warehouse_location,
+    notes: info.hasPartialTracking && !info.claim_number
+      ? String(parentReport?.notes || '').replace(/\[(?:RTV|BUF):[^\]]+\]/gi, '').trim()
+      : (item?.notes ?? parentReport?.notes ?? ''),
+    ai_document_metadata: scopedMeta
+  };
+}
+
+/**
+ * Computes an individual batch line item's 4-Choice outcome independently of its siblings.
+ */
+export function getBatchItemOutcome(item, parentReport = null, idx = 0) {
+  return formatFourChoiceOutcome(buildItemScopedReportView(item, parentReport, idx));
+}
+
+/**
+ * Returns true if an individual batch line item has been picked up, restocked, scrapped, or closed.
+ */
+export function isBatchItemClosed(item, parentReport = null, idx = 0) {
+  const info = resolveBatchItemOutcomeMeta(item, parentReport, idx);
+  const statusLower = String(info.status || '').toLowerCase().trim();
+  const wfRes = String(info.workflow_resolution || '').toLowerCase().trim();
+  return Boolean(
+    info.picked_up_at ||
+    ['picked_up', 'picked_up_by_supplier', 'buffer_replacement_dispatched', 'buffer_dispatched', 'restocked', 'scrapped', 'disposed', 'resolved', 'closed', 'rejected'].includes(statusLower) ||
+    ['restocked', 'scrapped_no_reorder', 'scrapped'].includes(wfRes)
+  );
+}
+
+/**
+ * Build a scoped view of a batch RMA containing strictly the selected line items (by key or 1-based line ref).
+ * Single-item RMAs are returned unchanged unless explicitly excluded.
+ */
+export function buildScopedBatchReport(report, selectedKeysInput = null, allReports = []) {
+  if (!report) return null;
+  const manifestChildren = getReportManifestItems(report, allReports);
+  if (manifestChildren.length <= 1) {
+    if (selectedKeysInput && selectedKeysInput.size === 0) return null;
+    return report;
+  }
+
+  const keySet = selectedKeysInput instanceof Set
+    ? selectedKeysInput
+    : (Array.isArray(selectedKeysInput) ? new Set(selectedKeysInput) : null);
+
+  if (!keySet) return report;
+
+  const selectedEntries = [];
+  manifestChildren.forEach((it, idx) => {
+    const key = getReportLineItemKey(it, idx);
+    const lineKey = `line_${idx + 1}`;
+    if (keySet.has(key) || keySet.has(lineKey) || keySet.has(String(idx + 1))) {
+      selectedEntries.push({
+        item: {
+          ...it,
+          _itemKey: key,
+          _parentLineRef: Number(it?._parentLineRef || (idx + 1))
+        },
+        key,
+        lineRef: Number(it?._parentLineRef || (idx + 1)),
+        idx
+      });
+    }
+  });
+
+  if (selectedEntries.length === 0) return null;
+
+  const selectedLines = selectedEntries.map((e) => e.item);
+  const isPartial = selectedLines.length < manifestChildren.length;
+  const single = selectedLines.length === 1 ? selectedLines[0] : null;
+  const singleScopedMeta = single
+    ? buildItemScopedReportView(single, report, selectedEntries[0].idx).ai_document_metadata
+    : report.ai_document_metadata;
+  const selectedSups = extractDistinctSuppliersFromItems(selectedLines);
+
+  return {
+    ...report,
+    is_parent: selectedLines.length > 1,
+    items: selectedLines,
+    total_items: selectedLines.length,
+    quantity: sumManifestQuantity(selectedLines, 1),
+    total_quantity: sumManifestQuantity(selectedLines, 1),
+    ...(selectedSups.length === 1 ? { supplier_name: selectedSups[0] } : {}),
+    ...(single ? {
+      name: single.name || single.productName || single.product_name || report.name,
+      barcode: single.barcode || report.barcode,
+      code: single.code || single.sku || '',
+      sku: single.sku || single.code || '',
+      unit_name: single.unit_name || single.unit || report.unit_name || 'pc',
+      pieces_per_case: single.pieces_per_case || single.piecesPerCase || null,
+      price: single.price ?? report.price,
+      price_with_vat: single.price_with_vat ?? single.priceWithVat ?? report.price_with_vat,
+      expiry_date: single.expiry_date || report.expiry_date || null,
+      reason: single.reason || report.reason,
+      explanation: single.explanation || report.explanation,
+      warehouse_location: single.warehouse_location || report.warehouse_location,
+      si_number: single.si_number || (!String(report.si_number || '').includes(',') ? report.si_number : null),
+      dr_number: single.dr_number || (!String(report.dr_number || '').includes(',') ? report.dr_number : null),
+      po_number: single.po_number || (!String(report.po_number || '').includes(',') ? report.po_number : null),
+      ai_document_metadata: singleScopedMeta
+    } : {}),
+    _selectedItemKeys: selectedEntries.map((e) => e.key),
+    _selectedLineRefs: selectedEntries.map((e) => e.lineRef),
+    _isPartialBatchSelection: isPartial,
+    _totalBatchItemsCount: manifestChildren.length,
+    _fullBatchReport: report
+  };
+}
+
+/**
  * Find all RMA reports sharing the same consolidated Debit Claim / Replacement batch.
+ * Respects per-item claim scoping on partial batch RMAs so unrelated sibling items are never pulled in.
  */
 export function findConsolidatedRtvBatchReports(targetReport, allReports = []) {
   if (!targetReport) return [];
@@ -2071,11 +2343,20 @@ export function findConsolidatedRtvBatchReports(targetReport, allReports = []) {
   const targetIsTest = isTestRecord(targetReport);
   const pickup = targetReport.ai_document_metadata?.supplier_pickup || {};
 
+  const targetHasPartial = Boolean(
+    targetReport.is_unpacked_manifest_item ||
+    targetReport.ai_document_metadata?.has_partial_item_outcomes
+  );
+
   const targetClaim = String(
     pickup.claim_number ||
-    String(targetReport.notes || '').match(/\[RTV:\s*([^\]]+)\]/i)?.[1] ||
-    ''
+    targetReport.claim_number ||
+    (!targetHasPartial ? (String(targetReport.notes || '').match(/\[RTV:\s*([^\]]+)\]/i)?.[1] || '') : '')
   ).trim();
+
+  if (targetReport.is_unpacked_manifest_item && !targetClaim) {
+    return [targetReport];
+  }
 
   const listedRmas = new Set(
     (Array.isArray(pickup.consolidated_rma_numbers) ? pickup.consolidated_rma_numbers : [])
@@ -2085,6 +2366,23 @@ export function findConsolidatedRtvBatchReports(targetReport, allReports = []) {
   if (targetReport.rma_number) {
     listedRmas.add(String(targetReport.rma_number).trim());
   }
+
+  const scopeCandidateToClaim = (cand) => {
+    if (!targetClaim) return cand;
+    const children = getReportManifestItems(cand, list);
+    if (children.length <= 1) return cand;
+    const matchingKeys = new Set();
+    children.forEach((it, idx) => {
+      const meta = resolveBatchItemOutcomeMeta(it, cand, idx);
+      if (meta.claim_number && meta.claim_number === targetClaim) {
+        matchingKeys.add(meta.key);
+      }
+    });
+    if (matchingKeys.size > 0 && matchingKeys.size < children.length) {
+      return buildScopedBatchReport(cand, matchingKeys, list) || cand;
+    }
+    return cand;
+  };
 
   const matched = list.filter((cand) => {
     if (!cand || isTrashedRecord(cand) || isTestRecord(cand) !== targetIsTest) return false;
@@ -2101,6 +2399,12 @@ export function findConsolidatedRtvBatchReports(targetReport, allReports = []) {
         ''
       ).trim();
       if (candClaim && candClaim === targetClaim) return true;
+      const candOutcomes = cand.ai_document_metadata?.item_outcomes;
+      if (candOutcomes && typeof candOutcomes === 'object') {
+        if (Object.values(candOutcomes).some((ov) => String(ov?.claim_number || ov?.supplier_pickup?.claim_number || '').trim() === targetClaim)) {
+          return true;
+        }
+      }
     }
     return false;
   });
@@ -2109,12 +2413,13 @@ export function findConsolidatedRtvBatchReports(targetReport, allReports = []) {
   // Deduplicate by rma_number/id while keeping targetReport's freshest snapshot
   const byKey = new Map();
   matched.forEach((r) => {
-    const key = String(r.rma_number || r.id || '');
-    if (key) byKey.set(key, r);
+    const scoped = scopeCandidateToClaim(r);
+    const key = String(scoped.rma_number || scoped.id || '');
+    if (key) byKey.set(key, scoped);
   });
   const targetKey = String(targetReport.rma_number || targetReport.id || '');
-  if (targetKey && !byKey.has(targetKey)) {
-    byKey.set(targetKey, targetReport);
+  if (targetKey && (!byKey.has(targetKey) || targetReport.is_unpacked_manifest_item)) {
+    byKey.set(targetKey, targetReport.is_unpacked_manifest_item ? scopeCandidateToClaim(byKey.get(targetKey) || targetReport) : targetReport);
   }
   return Array.from(byKey.values());
 }

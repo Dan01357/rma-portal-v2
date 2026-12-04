@@ -137,3 +137,16 @@
      - `attachments` includes `rma_intake_photo_1.jpg` (up to 15) so the server CID-inlines and attaches the damaged item photos.
      - `text` includes `Damaged / Intake Photos: N photo(s) included`.
   4. Repeat a quick check for **Scrapped / Disposed** (`emailType: "rma_scrapped"`) to confirm intake photos are likewise included while external supplier emails remain excluded.
+
+---
+
+## 13. Per-Item Batch Selection for Debit Claim / Replacement Forms & Independent Item Status
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/services/catalogService.js`, `src/services/supplierClaimService.js`, `src/utils/followUpWorkflow.js`, `src/components/SupplierClaimsTab.jsx`, `src/components/CustomerHubTab.jsx`
+- **What to Verify with Playwright:**
+  1. Create or open a multi-item Test Batch RMA (e.g., 2+ items under one `RMA-TEST-...` ticket), then open the 4-Choice / Driver Pickup Wizard (or scan a single RMA and add/bundle a Batch RMA).
+  2. Assert `[data-testid="batch-per-item-selector"]` renders checkboxes for each individual item inside the batch RMA (with quick buttons `Match <Supplier>`, `Open Only`, `All`, `Clear`).
+  3. Uncheck Item #2 so **only Item #1** (plus any single-item RMA) is checked, verify the `Per-Item Scoped` badge and line-item summary update to include **only** the checked item(s), and complete **Return to supplier for Debit Claim** (or **Replacement / Exchange**).
+  4. Verify the generated **Debit Claim / Replacement Form** (`SupplierPickupFormModal`), PDF attachment, `POST /api/send-email` payload, and saved `RTV-` claim record contain **only Item #1** (never Item #2).
+  5. Reload the portal and check **Supplier Hub** / **Customer Hub** / **FollowUpTimelineCard**:
+     - Assert **Item #1** shows `Picked Up — Debit Claim` / `RTV-...`.
+     - Assert **Item #2** remains **`Pending`** (`Open` for 10-day SLA follow-up), without inheriting Item #1's picked-up status or `RTV-` claim ID.

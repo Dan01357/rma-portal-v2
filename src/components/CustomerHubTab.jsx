@@ -45,6 +45,7 @@ import {
   DEFECT_REASONS,
   cleanExplanationText,
   formatFourChoiceOutcome,
+  getBatchItemOutcome,
   formatLifecycleStage,
   formatManifestBreakdown,
   formatQuantityWithPackSize,
@@ -1908,7 +1909,7 @@ export default function CustomerHubTab({
                                                 </span>
                                               </div>
                                               {(() => {
-                                                const childOutcome = formatFourChoiceOutcome(child);
+                                                const childOutcome = getBatchItemOutcome(child, item, cIdx);
                                                 return (
                                                   <div className="truncate" title={childOutcome.label}>
                                                     <span className={`px-1.5 py-0.5 rounded border font-semibold text-[10px] inline-block truncate max-w-[160px] ${childOutcome.badgeColor}`}>

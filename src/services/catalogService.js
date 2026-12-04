@@ -14,7 +14,9 @@ import {
   summarizeBatchSuppliers,
   summarizeBatchDocNumbers,
   isMixedSuppliersSummary,
-  extractDistinctSuppliersFromItems
+  extractDistinctSuppliersFromItems,
+  getReportLineItemKey,
+  isBatchItemClosed
 } from '../utils/rmaHelpers';
 import { isPlaceholderSupplier, normalizeSupplierGroupKey } from '../utils/followUpWorkflow';
 import { supplierDirectoryService } from './supplierDirectoryService';
@@ -2300,6 +2302,8 @@ export const catalogService = {
     delete currentMeta.needs_reorder;
     delete currentMeta.credit_memo_no;
     delete currentMeta.credit_memo_date;
+    delete currentMeta.item_outcomes;
+    delete currentMeta.has_partial_item_outcomes;
 
     const prevPickup = (currentMeta.supplier_pickup && typeof currentMeta.supplier_pickup === 'object')
       ? currentMeta.supplier_pickup
@@ -2366,8 +2370,12 @@ export const catalogService = {
         delete cleanChild.reorder_notes;
         delete cleanChild.simple_rtv_disposition;
         delete cleanChild.simple_rtv_label;
+        delete cleanChild.simple_rtv_updated_at;
+        delete cleanChild.simple_rtv_updated_by;
         delete cleanChild.needs_reorder;
         delete cleanChild.supplier_pickup;
+        delete cleanChild.claim_number;
+        delete cleanChild.picked_up_at;
         return cleanChild;
       });
     }
@@ -3392,24 +3400,198 @@ export const catalogService = {
       updates.photos = [...new Set([...prevPhotos, ...payload.appendPhotoUrls.filter(Boolean)])];
     }
 
-    const existingItemsArr = Array.isArray(existing?.items) ? existing.items : [];
+    const existingItemsArr = Array.isArray(existing?.items)
+      ? existing.items
+      : (typeof existing?.items === 'string' && existing.items.trim()
+          ? (() => { try { const p = JSON.parse(existing.items); return Array.isArray(p) ? p : []; } catch { return []; } })()
+          : []);
+
+    // Determine whether this save targets a strict subset of items in a multi-item batch RMA
+    const rawSelectedKeys = Array.isArray(payload.selectedItemKeys) && payload.selectedItemKeys.length > 0
+      ? payload.selectedItemKeys
+      : (report?.is_unpacked_manifest_item && report?._itemKey ? [report._itemKey] : []);
+    const rawSelectedRefs = Array.isArray(payload.selectedLineRefs) && payload.selectedLineRefs.length > 0
+      ? payload.selectedLineRefs
+      : (report?.is_unpacked_manifest_item && report?._parentLineRef ? [Number(report._parentLineRef)] : []);
+    const selectedKeySet = new Set(rawSelectedKeys.map((k) => String(k || '').trim()).filter(Boolean));
+    const selectedRefSet = new Set(rawSelectedRefs.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0));
+    const hasExplicitSubsetFilter = existingItemsArr.length > 1 && (selectedKeySet.size > 0 || selectedRefSet.size > 0);
+
+    const itemMatchesSelection = (it, idx) => {
+      if (!hasExplicitSubsetFilter) return true;
+      const k = getReportLineItemKey(it, idx);
+      const lineRef = Number(it?._parentLineRef || (idx + 1));
+      return (
+        selectedKeySet.has(k) ||
+        selectedKeySet.has(`line_${lineRef}`) ||
+        selectedRefSet.has(lineRef)
+      );
+    };
+
+    const matchedSelectionIndices = hasExplicitSubsetFilter
+      ? existingItemsArr.map((it, idx) => (itemMatchesSelection(it, idx) ? idx : -1)).filter((idx) => idx >= 0)
+      : existingItemsArr.map((_, idx) => idx);
+    const isPartialBatch = Boolean(
+      hasExplicitSubsetFilter &&
+      matchedSelectionIndices.length > 0 &&
+      matchedSelectionIndices.length < existingItemsArr.length
+    );
+
     const existingItemSups = extractDistinctSuppliersFromItems(existingItemsArr);
     const hasMixedItemSuppliers = existingItemSups.length > 1;
     const allowCascadeSupplier = Boolean(updates.supplier_name) && (!hasMixedItemSuppliers || Boolean(payload.unifyMixedSuppliers));
 
-    // Update manifest item array if batch manifest (never clobbering mixed suppliers unless explicitly unifying)
+    // Update manifest item array: in Partial Batch mode ONLY selected items are mutated; unselected siblings remain untouched!
+    const selectedBarcodesForChildSync = new Set();
+    const selectedIdsForChildSync = new Set();
+    const selectedNamesForChildSync = new Set();
+    let allBatchItemsNowClosed = true;
+
     if (existingItemsArr.length > 0) {
-      updates.items = existingItemsArr.map(it => {
+      const nextItemOutcomes = (existingMeta.item_outcomes && typeof existingMeta.item_outcomes === 'object')
+        ? { ...existingMeta.item_outcomes }
+        : {};
+      const itemDispLower = String(payload.disposition || '').toLowerCase();
+      const itemWorkflowRes = itemDispLower === 'restock_good' || itemDispLower.includes('restock')
+        ? 'restocked'
+        : (itemDispLower === 'scrap' || itemDispLower.includes('scrap') || itemDispLower.includes('dispose')
+            ? 'scrapped_no_reorder'
+            : undefined);
+
+      updates.items = existingItemsArr.map((it, idx) => {
+        if (!itemMatchesSelection(it, idx)) {
+          return it;
+        }
+        const key = getReportLineItemKey(it, idx);
+        const lineRef = Number(it?._parentLineRef || (idx + 1));
+        if (it?.id) selectedIdsForChildSync.add(String(it.id));
+        if (it?.barcode) selectedBarcodesForChildSync.add(String(it.barcode).trim());
+        if (it?.name || it?.productName) selectedNamesForChildSync.add(String(it.name || it.productName).trim().toLowerCase());
+
         const itemHasRealSup = !this._isPlaceholderSupplier(it?.supplier_name) && !isMixedSuppliersSummary(it?.supplier_name);
-        const shouldSetSup = Boolean(updates.supplier_name) && !isMixedSuppliersSummary(updates.supplier_name) && (allowCascadeSupplier || !itemHasRealSup);
-        return {
+        const shouldSetSup = Boolean(updates.supplier_name) && !isMixedSuppliersSummary(updates.supplier_name) && (isPartialBatch || allowCascadeSupplier || !itemHasRealSup);
+
+        const scopedPickupForItem = payload.metadataPatch?.supplier_pickup
+          ? {
+              ...payload.metadataPatch.supplier_pickup,
+              item_keys: Array.from(selectedKeySet.size > 0 ? selectedKeySet : [key]),
+              line_refs: Array.from(selectedRefSet.size > 0 ? selectedRefSet : [lineRef])
+            }
+          : it?.supplier_pickup;
+        const itemPickedUpAt = isPickupRecorded
+          ? (payload.metadataPatch?.supplier_pickup?.picked_up_at || it?.picked_up_at || nowIso)
+          : (it?.picked_up_at || null);
+        const itemClaimNumber = payload.metadataPatch?.supplier_pickup?.claim_number || it?.claim_number || null;
+
+        const nextItem = {
           ...it,
           ...(shouldSetSup ? { supplier_name: updates.supplier_name, supplier: updates.supplier_name } : {}),
           ...(payload.disposition ? { disposition: payload.disposition } : {}),
-          ...(payload.status ? { status: payload.status } : {})
+          ...(payload.status ? { status: payload.status } : {}),
+          ...(payload.warehouse_location ? { warehouse_location: payload.warehouse_location } : {}),
+          simple_rtv_disposition: payload.metadataPatch?.simple_rtv_disposition || payload.disposition || it?.simple_rtv_disposition,
+          simple_rtv_label: payload.metadataPatch?.simple_rtv_label || it?.simple_rtv_label,
+          simple_rtv_updated_at: nowIso,
+          simple_rtv_updated_by: payload.actorName || payload.inspected_by || 'Staff',
+          needs_reorder: payload.metadataPatch?.needs_reorder !== undefined ? Boolean(payload.metadataPatch.needs_reorder) : it?.needs_reorder,
+          ...(scopedPickupForItem ? { supplier_pickup: scopedPickupForItem } : {}),
+          ...(itemClaimNumber ? { claim_number: itemClaimNumber } : {}),
+          ...(itemPickedUpAt ? { picked_up_at: itemPickedUpAt } : {}),
+          updated_at: nowIso
         };
+        if (itemWorkflowRes) {
+          nextItem.workflow_resolution = itemWorkflowRes;
+        } else if (payload.clearWorkflowResolution) {
+          delete nextItem.workflow_resolution;
+        }
+
+        nextItemOutcomes[key] = {
+          status: nextItem.status,
+          disposition: nextItem.disposition,
+          simple_rtv_disposition: nextItem.simple_rtv_disposition,
+          simple_rtv_label: nextItem.simple_rtv_label,
+          simple_rtv_updated_at: nowIso,
+          simple_rtv_updated_by: nextItem.simple_rtv_updated_by,
+          warehouse_location: nextItem.warehouse_location || null,
+          needs_reorder: Boolean(nextItem.needs_reorder),
+          claim_number: itemClaimNumber,
+          picked_up_at: itemPickedUpAt,
+          ...(scopedPickupForItem ? { supplier_pickup: scopedPickupForItem } : {}),
+          ...(itemWorkflowRes ? { workflow_resolution: itemWorkflowRes } : {}),
+          updated_at: nowIso
+        };
+
+        return nextItem;
       });
+
+      updatedMeta.item_outcomes = nextItemOutcomes;
+      if (isPartialBatch || existingMeta.has_partial_item_outcomes) {
+        updatedMeta.has_partial_item_outcomes = true;
+      }
+
+      const previewParentForClosureCheck = {
+        ...existing,
+        items: updates.items,
+        ai_document_metadata: updatedMeta
+      };
+      allBatchItemsNowClosed = updates.items.every((it, idx) => isBatchItemClosed(it, previewParentForClosureCheck, idx));
+
+      if (isPartialBatch && !allBatchItemsNowClosed) {
+        // Keep the parent batch record OPEN because unselected sibling items still require processing!
+        const existingStatusLower = String(existing?.status || 'pending').toLowerCase();
+        const isExistingParentOpen = !['picked_up', 'resolved', 'restocked', 'scrapped', 'disposed', 'closed'].includes(existingStatusLower);
+        updates.status = isExistingParentOpen ? (existing?.status || 'pending') : 'under_inspection';
+        updates.disposition = existing?.disposition || 'Pending';
+        updates.warehouse_location = existing?.warehouse_location || updates.warehouse_location;
+
+        // Preserve top-level parent metadata without stamping single-item pickup/disposition onto the whole batch
+        if (existingMeta.simple_rtv_disposition) updatedMeta.simple_rtv_disposition = existingMeta.simple_rtv_disposition;
+        else delete updatedMeta.simple_rtv_disposition;
+        if (existingMeta.simple_rtv_label) updatedMeta.simple_rtv_label = existingMeta.simple_rtv_label;
+        else delete updatedMeta.simple_rtv_label;
+        if (existingMeta.simple_rtv_updated_at) updatedMeta.simple_rtv_updated_at = existingMeta.simple_rtv_updated_at;
+        else delete updatedMeta.simple_rtv_updated_at;
+        if (existingMeta.supplier_pickup) updatedMeta.supplier_pickup = existingMeta.supplier_pickup;
+        else delete updatedMeta.supplier_pickup;
+
+        // Keep parent 10-day follow-up active, but close any supplier bucket whose items are ALL now closed
+        const nextBySup = (prevFollowUp.by_supplier && typeof prevFollowUp.by_supplier === 'object')
+          ? { ...prevFollowUp.by_supplier }
+          : {};
+        const supItemBuckets = new Map();
+        updates.items.forEach((it, idx) => {
+          const sKey = normalizeSupplierGroupKey(it?.supplier_name || it?.supplierName || '');
+          if (!supItemBuckets.has(sKey)) supItemBuckets.set(sKey, []);
+          supItemBuckets.get(sKey).push({ it, idx });
+        });
+        supItemBuckets.forEach((entries, sKey) => {
+          if (sKey === '__unassigned__') return;
+          const allSupItemsClosed = entries.every(({ it, idx }) => isBatchItemClosed(it, previewParentForClosureCheck, idx));
+          if (allSupItemsClosed) {
+            nextBySup[sKey] = {
+              ...(nextBySup[sKey] || {}),
+              supplier_name: entries[0]?.it?.supplier_name || nextBySup[sKey]?.supplier_name || '',
+              enabled: false,
+              picked_up_at: payload.metadataPatch?.supplier_pickup?.picked_up_at || nowIso,
+              case_closed_at: nowIso,
+              case_status: 'picked_up_closed'
+            };
+          }
+        });
+        updatedMeta.follow_up = {
+          ...prevFollowUp,
+          enabled: prevFollowUp.manually_disabled === true ? false : true,
+          started_at: prevFollowUp.started_at || existing?.created_at || nowIso,
+          ...(Object.keys(nextBySup).length > 0 ? { by_supplier: nextBySup } : {})
+        };
+        delete updatedMeta.follow_up.case_closed_at;
+        delete updatedMeta.follow_up.picked_up_at;
+        delete updatedMeta.follow_up.case_status;
+      }
+
       if (hasMixedItemSuppliers && !payload.unifyMixedSuppliers) {
+        updates.supplier_name = summarizeBatchSuppliers(updates.items, existing?.supplier_name);
+      } else if (isPartialBatch) {
         updates.supplier_name = summarizeBatchSuppliers(updates.items, existing?.supplier_name);
       }
     }
@@ -3473,15 +3655,40 @@ export const catalogService = {
       }
     } catch {}
 
-    // Sync child rows only if this record is a multi-item parent manifest
+    // Sync child rows in rma_reports: in Partial Batch mode update ONLY selected child rows (never unselected siblings!)
     if (resolvedId && (existing?.is_parent === true || existingItemsArr.length > 0)) {
       try {
-        await supabase.from('rma_reports').update({
-          ...(allowCascadeSupplier && !isMixedSuppliersSummary(updates.supplier_name) ? { supplier_name: updates.supplier_name } : {}),
-          disposition: updates.disposition,
-          status: savedRow?.status || updates.status,
-          warehouse_location: updates.warehouse_location
-        }).eq('parent_rma_id', resolvedId);
+        if (isPartialBatch) {
+          const { data: childRows } = await supabase
+            .from('rma_reports')
+            .select('id, barcode, name')
+            .eq('parent_rma_id', resolvedId);
+          const matchingChildIds = (Array.isArray(childRows) ? childRows : [])
+            .filter((cr) => {
+              const idHit = cr?.id && selectedIdsForChildSync.has(String(cr.id));
+              const bcHit = cr?.barcode && selectedBarcodesForChildSync.has(String(cr.barcode).trim());
+              const nameHit = cr?.name && selectedNamesForChildSync.has(String(cr.name).trim().toLowerCase());
+              return idHit || bcHit || nameHit;
+            })
+            .map((cr) => cr.id)
+            .filter(Boolean);
+          if (matchingChildIds.length > 0) {
+            const childPayload = {
+              ...(payload.supplier_name && !isMixedSuppliersSummary(payload.supplier_name) ? { supplier_name: String(payload.supplier_name).trim() } : {}),
+              disposition: payload.disposition ?? existing?.disposition,
+              status: payload.status ?? existing?.status,
+              warehouse_location: payload.warehouse_location ?? existing?.warehouse_location
+            };
+            await supabase.from('rma_reports').update(childPayload).in('id', matchingChildIds);
+          }
+        } else {
+          await supabase.from('rma_reports').update({
+            ...(allowCascadeSupplier && !isMixedSuppliersSummary(updates.supplier_name) ? { supplier_name: updates.supplier_name } : {}),
+            disposition: updates.disposition,
+            status: savedRow?.status || updates.status,
+            warehouse_location: updates.warehouse_location
+          }).eq('parent_rma_id', resolvedId);
+        }
       } catch {}
     }
 

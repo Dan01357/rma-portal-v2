@@ -19,7 +19,9 @@ import {
   isRealSupplierName,
   sumManifestQuantity,
   getReportManifestItems,
-  formatPeso
+  formatPeso,
+  isBatchItemClosed,
+  resolveBatchItemOutcomeMeta
 } from './rmaHelpers.js';
 
 export const FOLLOW_UP_MAX_DAYS = 10;
@@ -550,12 +552,26 @@ export function groupReportItemsBySupplierForFollowUp(report, allReports = [], c
     const supplierKey = normalizeSupplierGroupKey(effectiveSupplierName);
     const hasValidSupplier = supplierKey !== '__unassigned__';
 
-    return {
+      const hasPartialBatchTracking = Boolean(
+        isBatchParent &&
+        (meta.has_partial_item_outcomes || (meta.item_outcomes && Object.keys(meta.item_outcomes).length > 0))
+      );
+      const itemOutcomeMeta = hasPartialBatchTracking
+        ? resolveBatchItemOutcomeMeta(it, report, idx)
+        : null;
+      const itemClosedIndependently = Boolean(
+        hasPartialBatchTracking && isBatchItemClosed(it, report, idx)
+      );
+
+      return {
       item: {
         ...it,
         _parentLineRef: parentLineRef,
         _itemKey: itemKey,
-        _effectiveSupplierName: effectiveSupplierName
+        _effectiveSupplierName: effectiveSupplierName,
+        _itemClosedIndependently: itemClosedIndependently,
+        _itemPickedUpAt: itemOutcomeMeta?.picked_up_at || null,
+        _itemClosedAt: itemOutcomeMeta?.updated_at || null
       },
       parentLineRef,
       itemKey,
@@ -701,16 +717,32 @@ export function groupReportItemsBySupplierForFollowUp(report, allReports = [], c
       supplierFollowUpMeta = sanitizedMeta;
     }
 
+    const openBucketItems = b.items.filter((it) => !it._itemClosedIndependently);
+    const closedBucketItems = b.items.filter((it) => it._itemClosedIndependently);
+    const allBucketItemsIndividuallyClosed = b.items.length > 0 && openBucketItems.length === 0 && closedBucketItems.length > 0;
+    const effectiveBucketItems = openBucketItems.length > 0 ? openBucketItems : b.items;
+    if (allBucketItemsIndividuallyClosed) {
+      const latestPickedAt = closedBucketItems.map((it) => it._itemPickedUpAt).filter(Boolean).sort().pop() || null;
+      const latestClosedAt = closedBucketItems.map((it) => it._itemClosedAt).filter(Boolean).sort().pop() || latestPickedAt || new Date().toISOString();
+      supplierFollowUpMeta = {
+        ...(supplierFollowUpMeta && typeof supplierFollowUpMeta === 'object' ? supplierFollowUpMeta : {}),
+        enabled: false,
+        ...(latestPickedAt ? { picked_up_at: latestPickedAt } : {}),
+        case_closed_at: supplierFollowUpMeta?.case_closed_at || latestClosedAt,
+        case_status: supplierFollowUpMeta?.case_status || 'picked_up_closed'
+      };
+    }
+
     const groupObj = {
       supplierKey: b.supplierKey,
       supplierName: b.supplierName,
       hasValidSupplier: b.hasValidSupplier,
       isUnassignedBucket: b.isUnassignedBucket,
       isBatchSlice: b.isBatchSlice,
-      parentLineRefs: b.parentLineRefs,
-      itemKeys: b.itemKeys,
-      items: b.items,
-      totalQuantity: sumManifestQuantity(b.items, 1),
+      parentLineRefs: effectiveBucketItems.map((it) => it._parentLineRef),
+      itemKeys: effectiveBucketItems.map((it) => it._itemKey),
+      items: effectiveBucketItems,
+      totalQuantity: sumManifestQuantity(effectiveBucketItems, 1),
       toEmails,
       ccEmails,
       supplierEmailTo: toEmails.join(', '),

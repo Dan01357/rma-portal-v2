@@ -1032,3 +1032,113 @@ test('rma_auto_disposed profile takes precedence over rma_scrapped/new_rma in Te
   assert.match(sentEmails[0].html, /autodisp-live@pingcon\.ph/);
 });
 
+test('per-item batch scoping isolates selected items for Debit Claim/Replacement forms, preserves sibling Pending status, and keeps open items in follow-up SLA', async () => {
+  const {
+    buildScopedBatchReport,
+    getBatchItemOutcome,
+    isBatchItemClosed,
+    getConsolidatedPickupItems,
+    findConsolidatedRtvBatchReports
+  } = await import('../../src/utils/rmaHelpers.js');
+  const { groupReportItemsBySupplierForFollowUp } = await import('../../src/utils/followUpWorkflow.js');
+
+  const batchParent = {
+    id: 4001,
+    is_parent: true,
+    rma_number: 'RMA-TEST-2026-4001-BAT',
+    rma_type: 'supplier_outbound',
+    status: 'under_inspection',
+    disposition: 'Pending',
+    supplier_name: 'Multiple Suppliers (Acme Corp, Suysing)',
+    created_at: '2026-11-28T05:00:00.000Z',
+    notes: '[TEST_MODE]',
+    items: [
+      {
+        id: 'it-a',
+        name: 'Acme Cracker',
+        barcode: '111111',
+        code: 'SKU-A',
+        quantity: 2,
+        unit_name: 'box',
+        price_with_vat: 150,
+        supplier_name: 'Acme Corp',
+        status: 'picked_up',
+        disposition: 'supplier_credit',
+        simple_rtv_disposition: 'supplier_credit',
+        claim_number: 'RTV-TEST-2026-0099',
+        picked_up_at: '2026-11-28T06:00:00.000Z'
+      },
+      {
+        id: 'it-b',
+        name: 'Suysing Oil',
+        barcode: '222222',
+        code: 'SKU-S',
+        quantity: 5,
+        unit_name: 'btl',
+        price_with_vat: 200,
+        supplier_name: 'Suysing',
+        status: 'pending',
+        disposition: 'Pending'
+      }
+    ],
+    ai_document_metadata: {
+      is_test: true,
+      test_mode: true,
+      has_partial_item_outcomes: true,
+      item_outcomes: {
+        'it-a': {
+          status: 'picked_up',
+          disposition: 'supplier_credit',
+          simple_rtv_disposition: 'supplier_credit',
+          claim_number: 'RTV-TEST-2026-0099',
+          picked_up_at: '2026-11-28T06:00:00.000Z'
+        }
+      },
+      follow_up: {
+        enabled: true,
+        started_at: '2026-11-28T05:00:00.000Z'
+      }
+    }
+  };
+
+  // Item #1 is closed under RTV-TEST-2026-0099; Item #2 remains Pending with NO claim leaked from Item #1
+  assert.equal(isBatchItemClosed(batchParent.items[0], batchParent, 0), true);
+  assert.equal(isBatchItemClosed(batchParent.items[1], batchParent, 1), false);
+  const item1Outcome = getBatchItemOutcome(batchParent.items[0], batchParent, 0);
+  const item2Outcome = getBatchItemOutcome(batchParent.items[1], batchParent, 1);
+  assert.equal(item1Outcome.isPickedUp, true);
+  assert.equal(item1Outcome.claimNumber, 'RTV-TEST-2026-0099');
+  assert.equal(item2Outcome.choiceKey, 'pending');
+  assert.equal(item2Outcome.isPickedUp, false);
+  assert.equal(item2Outcome.claimNumber, null);
+
+  // Scoping strictly to Item #2 excludes Item #1 from Debit Claim / Replacement form line items
+  const scopedItem2 = buildScopedBatchReport(batchParent, new Set(['it-b']), []);
+  assert.equal(scopedItem2._isPartialBatchSelection, true);
+  assert.equal(scopedItem2.items.length, 1);
+  const pickupRows = getConsolidatedPickupItems({ report: scopedItem2, reports: [scopedItem2], allReports: [] }).items;
+  assert.equal(pickupRows.length, 1);
+  assert.equal(pickupRows[0].name, 'Suysing Oil');
+
+  // Re-opening Item #1's claim via findConsolidatedRtvBatchReports scopes strictly to Item #1
+  const claimGroup = findConsolidatedRtvBatchReports({
+    ...batchParent,
+    is_unpacked_manifest_item: true,
+    _itemKey: 'it-a',
+    claim_number: 'RTV-TEST-2026-0099'
+  }, [batchParent]);
+  assert.equal(claimGroup.length, 1);
+  assert.equal(claimGroup[0].items.length, 1);
+  assert.equal(claimGroup[0].items[0].name, 'Acme Cracker');
+
+  // Follow-up SLA keeps open Item #2 active while closing Item #1's supplier bucket
+  const groups = groupReportItemsBySupplierForFollowUp(batchParent, [], [], {
+    now: new Date('2026-11-28T05:05:00.000Z'),
+    testStepIntervalSeconds: 60
+  });
+  const acmeGroup = groups.find((g) => g.supplierName === 'Acme Corp');
+  const suysingGroup = groups.find((g) => g.supplierName === 'Suysing');
+  assert.equal(acmeGroup.workflow.isClosed, true);
+  assert.equal(suysingGroup.workflow.isClosed, false);
+});
+

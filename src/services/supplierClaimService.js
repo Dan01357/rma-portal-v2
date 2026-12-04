@@ -156,7 +156,8 @@ export const supplierClaimService = {
     totalClaimAmount = 0,
     notes = '',
     isTest = null,
-    preserveReportFields = false
+    preserveReportFields = false,
+    skipParentNotesTag = false
   }) {
     const effectiveIsTest = Boolean(
       isTest === true ||
@@ -193,6 +194,8 @@ export const supplierClaimService = {
       status: 'generated',
       items: items.map(item => ({
         rma_number: item.rma_number,
+        ...(item._itemKey || item.item_key ? { item_key: item._itemKey || item.item_key } : {}),
+        ...(item._parentLineRef || item.line_ref ? { line_ref: item._parentLineRef || item.line_ref } : {}),
         barcode: item.barcode,
         name: item.name,
         code: item.code || item.sku || '',
@@ -285,7 +288,7 @@ export const supplierClaimService = {
 
           const reportUpdate = {
             audit_trail: updatedAudit,
-            notes: updatedNotes
+            ...(skipParentNotesTag ? {} : { notes: updatedNotes })
           };
           if (!preserveReportFields) {
             reportUpdate.status = 'vendor_claimed';
