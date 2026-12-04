@@ -89,8 +89,7 @@ export default function ProductEditModal({ isOpen, onClose, product, onSaved, on
       if (product) {
         const barcodeStr = product.barcode ? String(product.barcode).trim() : '';
         const rawName = String(product.name || '').trim();
-        const isBatchManifestTitle = rawName.toLowerCase().startsWith('batch return manifest');
-        setName(isBatchManifestTitle ? '' : rawName);
+        setName(rawName);
         setBarcode(barcodeStr);
 
         // SKU and Barcode are strictly different.

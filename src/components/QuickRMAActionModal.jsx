@@ -62,14 +62,7 @@ import {
   doesCreditMemoLinkReport,
   getGpsAddressDisplay,
   getGpsMapUrl,
-  sumManifestQuantity,
-  summarizeBatchSuppliers,
-  summarizeBatchDocNumbers,
-  isMixedSuppliersSummary,
   isRealSupplierName,
-  computeItemPiecesAndValue,
-  formatManifestBreakdown,
-  formatPeso,
   resolveStrictDrNumber
 } from '../utils/rmaHelpers';
 import { copyTextSafe } from '../utils/clipboard';
@@ -169,9 +162,6 @@ export default function QuickRMAActionModal({
   const [followUpFeedback, setFollowUpFeedback] = useState(null);
   const [isFollowUpBusy, setIsFollowUpBusy] = useState(false);
 
-  // Multi-Item Manifest Line-Item Count Check
-  const [manifestItems, setManifestItems] = useState([]);
-
   // Partial Triage & Line Item Split State
   const [isSplitting, setIsSplitting] = useState(false);
   const [splitPart1Qty, setSplitPart1Qty] = useState(1);
@@ -185,13 +175,17 @@ export default function QuickRMAActionModal({
   const [adminSiNumber, setAdminSiNumber] = useState('');
   const [adminDrNumber, setAdminDrNumber] = useState('');
   const [adminPoNumber, setAdminPoNumber] = useState('');
+  const [adminBatchLotNumber, setAdminBatchLotNumber] = useState('');
+  const [adminWarehouseLocation, setAdminWarehouseLocation] = useState('');
+  const [adminAeName, setAdminAeName] = useState('');
+  const [adminAeEmail, setAdminAeEmail] = useState('');
   const [adminStoreBranch, setAdminStoreBranch] = useState('');
   const [adminSupplierName, setAdminSupplierName] = useState('');
   const [adminSupplierEmailTo, setAdminSupplierEmailTo] = useState('');
   const [adminSupplierEmailCc, setAdminSupplierEmailCc] = useState('');
   const [adminExpiryDate, setAdminExpiryDate] = useState('');
 
-  // Super Admin Silent Restitution & Product Details Hooks
+  // Super Admin Silent Override & Product Details Hooks
   const [adminRmaNumber, setAdminRmaNumber] = useState('');
   const [adminCreatedAt, setAdminCreatedAt] = useState('');
   const [adminIsTest, setAdminIsTest] = useState(false);
@@ -203,7 +197,6 @@ export default function QuickRMAActionModal({
   const [adminPrice, setAdminPrice] = useState(0);
   const [adminPriceWithVat, setAdminPriceWithVat] = useState(0);
   const [adminPiecesPerCase, setAdminPiecesPerCase] = useState(null);
-  const [editableManifestItems, setEditableManifestItems] = useState([]);
 
   const [isEditingAiDetails, setIsEditingAiDetails] = useState(false);
   const [isAdvancedEditOpen, setIsAdvancedEditOpen] = useState(false);
@@ -346,54 +339,15 @@ export default function QuickRMAActionModal({
     }
   };
 
-  // Synchronize split and manifest items when report updates
+  // Synchronize split defaults when report updates
   useEffect(() => {
-    if (!report) {
-      setManifestItems([]);
-      return;
-    }
-
+    if (!report) return;
     const qty = Number(report.quantity) || 1;
     if (qty > 1) {
       setSplitPart1Qty(Math.max(1, qty - 1));
       setSplitPart2Reason(report.reason || 'Damaged packaging / Defective units');
     }
-
-    const directItems = Array.isArray(report.items) && report.items.length > 0
-      ? report.items
-      : (typeof report.items === 'string' && report.items.trim()
-          ? (() => { try { const p = JSON.parse(report.items); return Array.isArray(p) ? p : []; } catch { return []; } })()
-          : []);
-
-    if (directItems.length > 0) {
-      setManifestItems(directItems);
-    } else if (report.id) {
-      const siblingChildRows = (Array.isArray(recentReportsList) ? recentReportsList : []).filter((r) => (
-        r &&
-        String(r.id) !== String(report.id) &&
-        !r.is_parent &&
-        (String(r.parent_rma_id) === String(report.id) || (report.rma_number && r.rma_number === report.rma_number && !isSplitChildTicket(r)))
-      ));
-      if (siblingChildRows.length > 1) {
-        setManifestItems(siblingChildRows);
-      } else {
-        supabase.from('rma_items')
-          .select('*')
-          .eq('rma_report_id', report.id)
-          .order('id', { ascending: true })
-          .then(({ data, error }) => {
-            if (!error && Array.isArray(data) && data.length > 1) {
-              setManifestItems(data);
-            } else {
-              setManifestItems([]);
-            }
-          })
-          .catch(() => setManifestItems([]));
-      }
-    } else {
-      setManifestItems([]);
-    }
-  }, [report, recentReportsList]);
+  }, [report]);
 
   const totalSplitQty = Number(report?.quantity) || 0;
   const maxSplitVal = Math.max(1, totalSplitQty - 1);
@@ -506,9 +460,8 @@ export default function QuickRMAActionModal({
         reason: splitPart2Reason || report.reason || 'Damaged packaging / Defective units',
         explanation: `Split from ${report.rma_number} (${p2Qty} of ${totalQty} units).`,
         parent_rma_id: report.id,
-        items: Array.isArray(report.items) && report.items.length > 0
-          ? [{ ...report.items[0], quantity: p2Qty, reason: splitPart2Reason || report.reason }]
-          : [],
+        items: [],
+        total_items: 1,
         photos: getRealPhotos(report.photos),
         paperwork_photos: report.paperwork_photos || [],
         store_branch: report.store_branch,
@@ -556,9 +509,8 @@ export default function QuickRMAActionModal({
         inspected_by: inspectorName,
         inspected_at: timestamp,
         ai_document_metadata: p1Meta,
-        items: Array.isArray(report.items) && report.items.length > 0
-          ? report.items.map((it, idx) => idx === 0 ? { ...it, quantity: p1Qty } : it)
-          : report.items,
+        items: [],
+        total_items: 1,
         notes: `${report.notes ? report.notes + ' | ' : ''}Split: Kept ${p1Qty} units, split ${p2Qty} units to ${childRmaNumber}`,
         audit_trail: [
           ...existingAudit,
@@ -810,21 +762,6 @@ export default function QuickRMAActionModal({
     return Array.from(set).sort();
   }, [savedProductsList, recentReportsList, report]);
 
-  const handleUpdateEditableManifestItem = (idx, patch) => {
-    setEditableManifestItems((prev) => {
-      const next = prev.map((row, i) => (i === idx ? { ...row, ...patch } : row));
-      if (next.length > 0) {
-        if (patch.quantity !== undefined) {
-          setAdminQuantity(sumManifestQuantity(next, 1));
-        }
-        if (patch.supplier_name !== undefined && next.length > 1) {
-          setAdminSupplierName((currSup) => summarizeBatchSuppliers(next, isMixedSuppliersSummary(currSup) ? '' : currSup));
-        }
-      }
-      return next;
-    });
-  };
-
   // Reset edit mode & Advanced accordions only when opening modal or switching to a different RMA ticket
   useEffect(() => {
     setIsEditingAiDetails(false);
@@ -864,35 +801,27 @@ export default function QuickRMAActionModal({
       setAdminSiNumber(report.si_number || meta.si_number || '');
       setAdminDrNumber(resolveStrictDrNumber(report, meta));
       setAdminPoNumber(report.po_number || meta.po_number || '');
+      setAdminBatchLotNumber(String(report.batch_lot_number || '').trim());
+      setAdminWarehouseLocation(String(report.warehouse_location || '').trim());
+      setAdminAeName(String(report.ae_name || '').trim());
+      setAdminAeEmail(String(report.ae_email || '').trim());
       setAdminStoreBranch(report.store_branch || '');
       setAdminSupplierName(resolvedInitSupplier);
       const modeIsTest = Boolean(isTestRecord(report));
       const followUpMeta = (meta.follow_up && typeof meta.follow_up === 'object') ? meta.follow_up : {};
-      const itemEmailsMap = (followUpMeta.item_emails && typeof followUpMeta.item_emails === 'object') ? followUpMeta.item_emails : {};
-      const dirMatch = (resolvedInitSupplier && !isMixedSuppliersSummary(resolvedInitSupplier))
+      const dirMatch = resolvedInitSupplier
         ? supplierDirectoryService.findBySupplierName(resolvedInitSupplier, { isTestMode: modeIsTest })
         : null;
       setAdminSupplierEmailTo(followUpMeta.supplier_email_to || pickup.supplier_email_to || dirMatch?.email_to || '');
       setAdminSupplierEmailCc(followUpMeta.supplier_email_cc || pickup.supplier_email_cc || dirMatch?.email_cc || '');
       supplierDirectoryService.loadDirectory({ isTestMode: modeIsTest }).then(() => {
-        if (resolvedInitSupplier && !isMixedSuppliersSummary(resolvedInitSupplier)) {
+        if (resolvedInitSupplier) {
           const refreshed = supplierDirectoryService.findBySupplierName(resolvedInitSupplier, { isTestMode: modeIsTest });
           if (refreshed) {
             setAdminSupplierEmailTo((prev) => prev.trim() ? prev : (refreshed.email_to || ''));
             setAdminSupplierEmailCc((prev) => prev.trim() ? prev : (refreshed.email_cc || ''));
           }
         }
-        setEditableManifestItems((prev) => prev.map((row) => {
-          const sup = String(row.supplier_name || '').trim();
-          if (!sup || isPlaceholderSup(sup)) return row;
-          const m = supplierDirectoryService.findBySupplierName(sup, { isTestMode: modeIsTest });
-          if (!m) return row;
-          return {
-            ...row,
-            supplier_email_to: String(row.supplier_email_to || '').trim() || m.email_to || '',
-            supplier_email_cc: String(row.supplier_email_cc || '').trim() || m.email_cc || ''
-          };
-        }));
       }).catch(() => {});
       const rawExpiryVal = report.expiry_date || report.expiration_date;
       setAdminExpiryDate(rawExpiryVal ? String(rawExpiryVal).slice(0, 10) : '');
@@ -906,75 +835,7 @@ export default function QuickRMAActionModal({
       setAdminProductName(report.name || '');
       setAdminBarcode(report.barcode || '');
       setAdminSku(report.code || report.sku || '');
-      const baseManifestList = manifestItems.length > 0
-        ? manifestItems
-        : (Array.isArray(report.items) ? report.items : []);
-      const mappedManifest = baseManifestList.map((it, idx) => {
-        const rawSup = it.supplier_name || it.supplierName || it.supplier || (!isMixedSuppliersSummary(resolvedInitSupplier) ? resolvedInitSupplier : '') || '';
-        const itemDir = (rawSup && !isPlaceholderSup(rawSup)) ? supplierDirectoryService.findBySupplierName(rawSup, { isTestMode: modeIsTest }) : null;
-        const itMetaFu = (it.ai_document_metadata?.follow_up && typeof it.ai_document_metadata.follow_up === 'object')
-          ? it.ai_document_metadata.follow_up
-          : {};
-        const keyOverrides = itemEmailsMap[String(it.id || it.barcode || idx)] || itemEmailsMap[String(it.barcode || '')] || {};
-        const initTo = String(
-          it.supplier_email_to ||
-          keyOverrides.supplier_email_to ||
-          itMetaFu.supplier_email_to ||
-          itemDir?.email_to ||
-          (baseManifestList.length === 1 ? (followUpMeta.supplier_email_to || pickup.supplier_email_to || '') : '')
-        ).trim();
-        const initCc = String(
-          it.supplier_email_cc ||
-          keyOverrides.supplier_email_cc ||
-          itMetaFu.supplier_email_cc ||
-          itemDir?.email_cc ||
-          (baseManifestList.length === 1 ? (followUpMeta.supplier_email_cc || pickup.supplier_email_cc || '') : '')
-        ).trim();
-        const parentSiFallback = baseManifestList.length === 1
-          ? String(report.si_number || meta.si_number || '').trim()
-          : (!String(report.si_number || '').includes(',') ? String(report.si_number || '').trim() : '');
-        const strictParentDr = resolveStrictDrNumber(report, meta);
-        const parentDrFallback = baseManifestList.length === 1
-          ? strictParentDr
-          : (!strictParentDr.includes(',') ? strictParentDr : '');
-        const parentPoFallback = baseManifestList.length === 1
-          ? String(report.po_number || meta.po_number || '').trim()
-          : (!String(report.po_number || '').includes(',') ? String(report.po_number || '').trim() : '');
-        const parentLocFallback = baseManifestList.length === 1
-          ? String(report.warehouse_location || '').trim()
-          : (!String(report.warehouse_location || '').includes(',') ? String(report.warehouse_location || '').trim() : '');
-        const parentAeNameFallback = baseManifestList.length === 1
-          ? String(report.ae_name || '').trim()
-          : (!String(report.ae_name || '').includes(',') ? String(report.ae_name || '').trim() : '');
-        const parentAeEmailFallback = baseManifestList.length === 1
-          ? String(report.ae_email || '').trim()
-          : (!String(report.ae_email || '').includes(',') ? String(report.ae_email || '').trim() : '');
-        return {
-          ...it,
-          name: it.name || it.productName || '',
-          code: it.code || it.sku || '',
-          sku: it.sku || it.code || '',
-          supplier_name: rawSup,
-          supplierName: rawSup,
-          supplier: rawSup,
-          supplier_email_to: initTo,
-          supplier_email_cc: initCc,
-          quantity: Math.max(1, Number(it.quantity ?? it.qty) || 1),
-          unit_name: it.unit_name || it.unit || 'pc',
-          price: Number(it.price || 0),
-          price_with_vat: Number(it.price_with_vat || it.priceWithVat || 0),
-          expiry_date: (it.expiry_date || it.expiration_date) ? String(it.expiry_date || it.expiration_date).slice(0, 10) : '',
-          batch_lot_number: String(it.batch_lot_number ?? '').trim(),
-          si_number: String(it.si_number ?? '').trim() || parentSiFallback,
-          dr_number: String(it.dr_number ?? '').trim() || parentDrFallback,
-          po_number: String(it.po_number ?? '').trim() || parentPoFallback,
-          warehouse_location: String(it.warehouse_location ?? '').trim() || parentLocFallback,
-          ae_name: String(it.ae_name ?? '').trim() || parentAeNameFallback,
-          ae_email: String(it.ae_email ?? '').trim() || parentAeEmailFallback
-        };
-      });
-      setEditableManifestItems(mappedManifest);
-      setAdminQuantity(mappedManifest.length > 1 ? sumManifestQuantity(mappedManifest, report.quantity) : (Number(report.quantity) || 1));
+      setAdminQuantity(Number(report.quantity) || 1);
       setAdminUnitName(report.unit_name || 'pc');
       const netP = Number(report.price || 0);
       setAdminPrice(netP);
@@ -998,12 +859,15 @@ export default function QuickRMAActionModal({
     report?.si_number,
     report?.dr_number,
     report?.po_number,
+    report?.batch_lot_number,
+    report?.warehouse_location,
+    report?.ae_name,
+    report?.ae_email,
     report?.invoice_dr_number,
     report?.store_branch,
     report?.supplier_name,
     report?.expiry_date,
     report?.expiration_date,
-    manifestItems,
     savedProductsList
   ]);
 
@@ -1182,12 +1046,10 @@ export default function QuickRMAActionModal({
         ? parsedVatPrice
         : (safeNetPrice > 0 ? Number((safeNetPrice * 1.12).toFixed(2)) : Number(report.price_with_vat || 0));
 
-      const isManifestReport = Boolean(
-        report?.is_parent ||
-        editableManifestItems.length > 1 ||
-        manifestItems.length > 1 ||
-        (Array.isArray(report?.items) && report.items.length > 1)
-      );
+      const cleanBatchLot = adminBatchLotNumber.trim() || null;
+      const cleanWhLoc = adminWarehouseLocation.trim() || null;
+      const cleanAeName = adminAeName.trim() || null;
+      const cleanAeEmail = adminAeEmail.trim().toLowerCase() || null;
 
       const updates = {
         rma_number: cleanRmaNum,
@@ -1196,7 +1058,12 @@ export default function QuickRMAActionModal({
         si_number: cleanSi || null,
         dr_number: cleanDr || null,
         po_number: cleanPo || null,
-        invoice_dr_number: primaryDoc
+        batch_lot_number: cleanBatchLot,
+        warehouse_location: cleanWhLoc,
+        ae_name: cleanAeName,
+        ae_email: cleanAeEmail,
+        invoice_dr_number: primaryDoc,
+        expiry_date: cleanExpiry
       };
 
       const baseMeta = (report.ai_document_metadata && typeof report.ai_document_metadata === 'object')
@@ -1209,259 +1076,53 @@ export default function QuickRMAActionModal({
       const prevFu = (baseMeta.follow_up && typeof baseMeta.follow_up === 'object') ? baseMeta.follow_up : {};
       const prevPu = (baseMeta.supplier_pickup && typeof baseMeta.supplier_pickup === 'object') ? baseMeta.supplier_pickup : {};
 
-      const bySupplierMap = (prevFu.by_supplier && typeof prevFu.by_supplier === 'object')
-        ? { ...prevFu.by_supplier }
-        : {};
-
-      if (!isManifestReport) {
-        updates.expiry_date = cleanExpiry;
-        if (adminProductName.trim()) updates.name = adminProductName.trim();
-        if (adminSku.trim()) updates.code = adminSku.trim();
-        if (adminUnitName.trim()) updates.unit_name = adminUnitName.trim();
-        if (adminPrice !== undefined && adminPrice !== '') {
-          updates.price = safeNetPrice;
-          updates.price_with_vat = safeVatPrice;
-        }
-
-        if (cleanSupplier) {
-          updates.supplier_name = cleanSupplier;
-        }
-
-        if (isSupplierEditStream || cleanSupplierEmailTo || cleanSupplierEmailCc) {
-          const singleSupKey = normalizeSupplierGroupKey(cleanSupplier || report.supplier_name);
-          if (singleSupKey !== '__unassigned__') {
-            bySupplierMap[singleSupKey] = {
-              ...(bySupplierMap[singleSupKey] || {}),
-              supplier_name: cleanSupplier || report.supplier_name,
-              supplier_key: singleSupKey,
-              supplier_email_to: cleanSupplierEmailTo,
-              supplier_email_cc: cleanSupplierEmailCc,
-              email_cleared: !cleanSupplierEmailTo
-            };
-          }
-          baseMeta.follow_up = {
-            ...prevFu,
-            ...(cleanSupplier ? { supplier_name: cleanSupplier } : {}),
-            supplier_email_to: cleanSupplierEmailTo,
-            supplier_email_cc: cleanSupplierEmailCc,
-            supplier_email_cleared: !cleanSupplierEmailTo,
-            by_supplier: bySupplierMap
-          };
-          if (Object.keys(prevPu).length > 0 || cleanSupplierEmailTo || cleanSupplierEmailCc) {
-            baseMeta.supplier_pickup = {
-              ...prevPu,
-              ...(cleanSupplier && !isMixedSuppliersSummary(cleanSupplier) ? { supplier_name: cleanSupplier } : {}),
-              supplier_email_to: cleanSupplierEmailTo,
-              supplier_email_cc: cleanSupplierEmailCc
-            };
-          }
-          updates.ai_document_metadata = baseMeta;
-        } else if (cleanSupplier && Object.keys(prevPu).length > 0 && !isMixedSuppliersSummary(cleanSupplier)) {
-          baseMeta.supplier_pickup = {
-            ...prevPu,
-            supplier_name: cleanSupplier
-          };
-          updates.ai_document_metadata = baseMeta;
-        }
-
-        if (isAdminOrSuperRole && adminQuantity) {
-          const singleQty = Math.max(1, Number(adminQuantity) || 1);
-          updates.quantity = singleQty;
-          updates.total_quantity = singleQty;
-        }
+      if (adminProductName.trim()) updates.name = adminProductName.trim();
+      if (adminSku.trim()) updates.code = adminSku.trim();
+      if (adminUnitName.trim()) updates.unit_name = adminUnitName.trim();
+      if (adminPrice !== undefined && adminPrice !== '') {
+        updates.price = safeNetPrice;
+        updates.price_with_vat = safeVatPrice;
+      }
+      if (cleanSupplier) {
+        updates.supplier_name = cleanSupplier;
       }
 
-      let updatedItems = report.items;
-      const sourceManifestForSave = editableManifestItems.length > 0
-        ? editableManifestItems
-        : (Array.isArray(report.items) ? report.items : []);
-
-      const dirUpserts = [];
-      const itemEmailsMap = (prevFu.item_emails && typeof prevFu.item_emails === 'object')
-        ? { ...prevFu.item_emails }
-        : {};
-
-      if (sourceManifestForSave.length > 0) {
-        const fallbackSingleSup = !isManifestReport && isRealSupplierName(cleanSupplier)
-          ? cleanSupplier
-          : (!isManifestReport && isRealSupplierName(report.supplier_name) ? report.supplier_name : '');
-        updatedItems = sourceManifestForSave.map((it, idx) => {
-          const isSingleOverlay = !isManifestReport && sourceManifestForSave.length === 1;
-          const itemQty = isSingleOverlay && isAdminOrSuperRole && adminQuantity
-            ? Math.max(1, Number(adminQuantity) || 1)
-            : Math.max(1, parseInt(it.quantity ?? it.qty, 10) || 1);
-          const itemSupRaw = isSingleOverlay && fallbackSingleSup
-            ? fallbackSingleSup
-            : String(it.supplier_name || it.supplierName || it.supplier || '').trim();
-          const itemSup = isRealSupplierName(itemSupRaw)
-            ? itemSupRaw
-            : (fallbackSingleSup || 'Pending Assignment');
-          const itemSku = (isSingleOverlay && adminSku.trim())
-            ? adminSku.trim()
-            : (String(it.code || it.sku || '').trim() || null);
-          const itemUnit = (isSingleOverlay && adminUnitName.trim())
-            ? adminUnitName.trim()
-            : (String(it.unit_name || it.unit || 'pc').trim() || 'pc');
-          const rawNet = isSingleOverlay && adminPrice !== undefined && adminPrice !== ''
-            ? safeNetPrice
-            : parseFloat(it.price);
-          const rawVat = isSingleOverlay && adminPrice !== undefined && adminPrice !== ''
-            ? safeVatPrice
-            : parseFloat(it.price_with_vat ?? it.priceWithVat);
-          const resolvedNet = Number.isFinite(rawNet) && rawNet >= 0 ? Number(rawNet.toFixed(2)) : undefined;
-          const resolvedVat = Number.isFinite(rawVat) && rawVat >= 0
-            ? Number(rawVat.toFixed(2))
-            : (resolvedNet !== undefined ? Number((resolvedNet * 1.12).toFixed(2)) : undefined);
-          const itemExpiry = isSingleOverlay
-            ? (cleanExpiry || (it.expiry_date ? String(it.expiry_date).slice(0, 10) : null))
-            : (it.expiry_date ? String(it.expiry_date).slice(0, 10) : null);
-          const itemEmailTo = isSingleOverlay
-            ? String(cleanSupplierEmailTo).trim()
-            : String(it.supplier_email_to || '').trim();
-          const itemEmailCc = isSingleOverlay
-            ? String(cleanSupplierEmailCc).trim()
-            : String(it.supplier_email_cc || '').trim();
-
-          const itemKey = String(it.id || it.item_id || `line_${idx + 1}`);
-          itemEmailsMap[itemKey] = {
-            supplier_name: itemSup,
-            supplier_email_to: itemEmailTo,
-            supplier_email_cc: itemEmailCc,
-            email_cleared: !itemEmailTo
-          };
-          const itemSupKey = normalizeSupplierGroupKey(itemSup);
-          if (itemSupKey !== '__unassigned__') {
-            bySupplierMap[itemSupKey] = {
-              ...(bySupplierMap[itemSupKey] || {}),
-              supplier_name: itemSup,
-              supplier_key: itemSupKey,
-              supplier_email_to: itemEmailTo || bySupplierMap[itemSupKey]?.supplier_email_to || '',
-              supplier_email_cc: itemEmailCc || bySupplierMap[itemSupKey]?.supplier_email_cc || '',
-              email_cleared: !itemEmailTo && !bySupplierMap[itemSupKey]?.supplier_email_to
-            };
-          }
-          if (isRealSupplierName(itemSup) && (itemEmailTo || itemEmailCc)) {
-            dirUpserts.push({
-              supplier_name: itemSup,
-              supplier_email_to: itemEmailTo,
-              supplier_email_cc: itemEmailCc
-            });
-          }
-
-          const itemBarcode = (isSingleOverlay && isSuperAdminRole && adminBarcode.trim())
-            ? adminBarcode.trim()
-            : (isSuperAdminRole && String(it.barcode || '').trim() ? String(it.barcode).trim() : it.barcode);
-          const itemSi = isSingleOverlay ? (cleanSi || null) : (String(it.si_number || '').trim() || null);
-          const itemDr = isSingleOverlay ? (cleanDr || null) : (String(it.dr_number || '').trim() || null);
-          const itemPo = isSingleOverlay ? (cleanPo || null) : (String(it.po_number || '').trim() || null);
-          const itemLot = isSingleOverlay ? (String(it.batch_lot_number || '').trim() || null) : (String(it.batch_lot_number || '').trim() || null);
-          const itemWhLoc = String(it.warehouse_location || '').trim() || null;
-          const itemAeName = String(it.ae_name || '').trim() || null;
-          const itemAeEmail = String(it.ae_email || '').trim().toLowerCase() || null;
-
-          return {
-            ...it,
-            barcode: itemBarcode,
-            name: (isSingleOverlay && adminProductName.trim())
-              ? adminProductName.trim()
-              : (String(it.name || it.productName || '').trim() || 'Item'),
-            code: itemSku,
-            sku: itemSku,
-            quantity: itemQty,
-            unit_name: itemUnit,
-            unit: itemUnit,
-            supplier_name: itemSup,
-            supplierName: itemSup,
-            supplier: itemSup,
-            supplier_email_to: itemEmailTo,
-            supplier_email_cc: itemEmailCc,
-            email_cleared: !itemEmailTo,
-            ...(resolvedNet !== undefined ? { price: resolvedNet } : {}),
-            ...(resolvedVat !== undefined ? { price_with_vat: resolvedVat } : {}),
-            expiry_date: itemExpiry,
-            batch_lot_number: itemLot,
-            si_number: itemSi,
-            dr_number: itemDr,
-            po_number: itemPo,
-            warehouse_location: itemWhLoc,
-            ae_name: itemAeName,
-            ae_email: itemAeEmail
-          };
-        });
-
-        const totalBatchQty = sumManifestQuantity(updatedItems, 1);
-        updates.items = updatedItems;
-        updates.total_items = updatedItems.length;
-        updates.total_quantity = totalBatchQty;
-        updates.quantity = totalBatchQty;
-        updates.supplier_name = isManifestReport
-          ? summarizeBatchSuppliers(updatedItems, '')
-          : summarizeBatchSuppliers(updatedItems, fallbackSingleSup);
-
-        if (isManifestReport) {
-          const batchSiSummary = summarizeBatchDocNumbers(updatedItems, 'si_number');
-          const batchDrSummary = summarizeBatchDocNumbers(updatedItems, 'dr_number');
-          const batchPoSummary = summarizeBatchDocNumbers(updatedItems, 'po_number');
-          updates.si_number = batchSiSummary;
-          updates.dr_number = batchDrSummary;
-          updates.po_number = batchPoSummary;
-          updates.invoice_dr_number = batchDrSummary || null;
-          const batchLocSummary = summarizeBatchDocNumbers(updatedItems, 'warehouse_location');
-          const batchAeNameSummary = summarizeBatchDocNumbers(updatedItems, 'ae_name');
-          const batchAeEmailSummary = summarizeBatchDocNumbers(updatedItems, 'ae_email');
-          if (batchLocSummary !== null) updates.warehouse_location = batchLocSummary;
-          if (batchAeNameSummary !== null) updates.ae_name = batchAeNameSummary;
-          if (batchAeEmailSummary !== null) updates.ae_email = batchAeEmailSummary;
-          baseMeta.dr_number = batchDrSummary || null;
-          baseMeta.invoice_dr_number = batchDrSummary || null;
-          baseMeta.dr_cleared = !batchDrSummary;
-          updates.ai_document_metadata = baseMeta;
-          updates.name = formatManifestBreakdown(updatedItems, true) || `${updatedItems.length} Batch Items`;
-          updates.code = null;
-          updates.unit_name = updatedItems.every((i) => i.unit_name === updatedItems[0].unit_name)
-            ? updatedItems[0].unit_name
-            : 'mixed';
-          const netTotal = updatedItems.reduce((sum, it) => sum + ((Number(it.price || 0)) * (Number(it.quantity || 1))), 0);
-          const vatTotal = updatedItems.reduce((sum, it) => {
-            const calc = computeItemPiecesAndValue(it, savedProductsList);
-            if (calc.lineTotal > 0) return sum + calc.lineTotal;
-            const unitVat = Number(it.price_with_vat || 0) || (Number(it.price || 0) * 1.12);
-            return sum + (unitVat * Number(it.quantity || 1));
-          }, 0);
-          updates.price = Number(netTotal.toFixed(2));
-          updates.price_with_vat = Number(vatTotal.toFixed(2));
-          const sortedExpiries = updatedItems.map((i) => i.expiry_date).filter(Boolean).sort();
-          updates.expiry_date = sortedExpiries[0] || null;
-
-          const distinctBatchSupplierKeys = Array.from(new Set(
-            updatedItems.map((i) => normalizeSupplierGroupKey(i.supplier_name)).filter((k) => k !== '__unassigned__')
-          ));
-          const isSingleBatchSupplier = distinctBatchSupplierKeys.length === 1;
-          const distinctTos = Array.from(new Set(updatedItems.map((i) => i.supplier_email_to).filter(Boolean)));
-          const distinctCcs = Array.from(new Set(updatedItems.map((i) => i.supplier_email_cc).filter(Boolean)));
-          baseMeta.follow_up = {
-            ...prevFu,
-            item_emails: itemEmailsMap,
-            by_supplier: bySupplierMap,
-            ...(isSingleBatchSupplier
-              ? {
-                  supplier_email_to: distinctTos.join(', '),
-                  supplier_email_cc: distinctCcs.join(', ')
-                }
-              : {
-                  supplier_email_to: '',
-                  supplier_email_cc: ''
-                })
-          };
-          updates.ai_document_metadata = {
-            ...(updates.ai_document_metadata || baseMeta),
-            follow_up: baseMeta.follow_up
+      if (isSupplierEditStream || cleanSupplierEmailTo || cleanSupplierEmailCc) {
+        const cleanFu = { ...prevFu };
+        delete cleanFu.by_supplier;
+        delete cleanFu.item_emails;
+        baseMeta.follow_up = {
+          ...cleanFu,
+          ...(cleanSupplier ? { supplier_name: cleanSupplier } : {}),
+          supplier_email_to: cleanSupplierEmailTo,
+          supplier_email_cc: cleanSupplierEmailCc,
+          supplier_email_cleared: !cleanSupplierEmailTo
+        };
+        if (Object.keys(prevPu).length > 0 || cleanSupplierEmailTo || cleanSupplierEmailCc) {
+          baseMeta.supplier_pickup = {
+            ...prevPu,
+            ...(cleanSupplier ? { supplier_name: cleanSupplier } : {}),
+            supplier_email_to: cleanSupplierEmailTo,
+            supplier_email_cc: cleanSupplierEmailCc
           };
         }
+        updates.ai_document_metadata = baseMeta;
+      } else if (cleanSupplier && Object.keys(prevPu).length > 0) {
+        baseMeta.supplier_pickup = {
+          ...prevPu,
+          supplier_name: cleanSupplier
+        };
+        updates.ai_document_metadata = baseMeta;
+      }
+
+      if (isAdminOrSuperRole && adminQuantity) {
+        const singleQty = Math.max(1, Number(adminQuantity) || 1);
+        updates.quantity = singleQty;
+        updates.total_quantity = singleQty;
       }
 
       if (isSuperAdminRole) {
-        if (!isManifestReport && adminBarcode.trim()) updates.barcode = adminBarcode.trim();
+        if (adminBarcode.trim()) updates.barcode = adminBarcode.trim();
 
         const currentMeta = (updates.ai_document_metadata && typeof updates.ai_document_metadata === 'object')
           ? { ...updates.ai_document_metadata }
@@ -1515,100 +1176,25 @@ export default function QuickRMAActionModal({
         if (fbErr) throw fbErr;
       }
 
-      if (report.id && isManifestReport) {
-        const itemsForSync = Array.isArray(updatedItems) ? updatedItems : [];
-        try {
-          const { data: childDbRows } = await supabase
-            .from('rma_reports')
-            .select('id, barcode')
-            .eq('parent_rma_id', report.id)
-            .order('id', { ascending: true });
-          if (Array.isArray(childDbRows) && childDbRows.length > 0) {
-            for (let i = 0; i < childDbRows.length; i++) {
-              const ch = childDbRows[i];
-              const matched = itemsForSync.find((it) => (it.id != null && String(it.id) === String(ch.id)) || (it.barcode && ch.barcode && String(it.barcode).trim() === String(ch.barcode).trim())) || itemsForSync[i];
-              const childPatch = {};
-              if (cleanRmaNum && cleanRmaNum !== report.rma_number) childPatch.rma_number = cleanRmaNum;
-              if (matched) {
-                childPatch.name = matched.name;
-                if (isSuperAdminRole && matched.barcode) childPatch.barcode = matched.barcode;
-                childPatch.code = matched.code || null;
-                childPatch.quantity = matched.quantity;
-                if (matched.unit_name) childPatch.unit_name = matched.unit_name;
-                if (Number.isFinite(matched.price)) childPatch.price = matched.price;
-                if (Number.isFinite(matched.price_with_vat)) childPatch.price_with_vat = matched.price_with_vat;
-                if (matched.supplier_name) childPatch.supplier_name = matched.supplier_name;
-                if (matched.expiry_date !== undefined) childPatch.expiry_date = matched.expiry_date || null;
-                const chSi = String(matched.si_number || '').trim() || null;
-                const chDr = String(matched.dr_number || '').trim() || null;
-                const chPo = String(matched.po_number || '').trim() || null;
-                childPatch.si_number = chSi;
-                childPatch.dr_number = chDr;
-                childPatch.po_number = chPo;
-                childPatch.invoice_dr_number = chDr || null;
-                childPatch.warehouse_location = String(matched.warehouse_location || '').trim() || null;
-                childPatch.ae_name = String(matched.ae_name || '').trim() || null;
-                childPatch.ae_email = String(matched.ae_email || '').trim().toLowerCase() || null;
-              }
-              if (updates.store_branch !== undefined) {
-                childPatch.store_branch = updates.store_branch;
-              }
-              if (Object.keys(childPatch).length > 0 && ch.id) {
-                await supabase.from('rma_reports').update(childPatch).eq('id', ch.id).catch(() => {});
-              }
-            }
-          }
-
-          const { data: rmaItemDbRows } = await supabase
-            .from('rma_items')
-            .select('*')
-            .eq('rma_report_id', report.id)
-            .order('id', { ascending: true });
-          if (Array.isArray(rmaItemDbRows) && rmaItemDbRows.length > 0) {
-            for (let i = 0; i < rmaItemDbRows.length; i++) {
-              const ri = rmaItemDbRows[i];
-              const matched = itemsForSync.find((it) => (it.id != null && String(it.id) === String(ri.id)) || (it.barcode && ri.barcode && String(it.barcode).trim() === String(ri.barcode).trim())) || itemsForSync[i];
-              if (!matched || !ri.id) continue;
-              const riPatch = {
-                name: matched.name,
-                sku: matched.code || matched.sku || null,
-                quantity: matched.quantity,
-                ...(matched.supplier_name ? { supplier_name: matched.supplier_name } : {}),
-                ...(matched.expiry_date !== undefined ? { expiry_date: matched.expiry_date || null } : {}),
-                ...('si_number' in ri ? { si_number: String(matched.si_number || '').trim() || null } : {}),
-                ...('dr_number' in ri ? { dr_number: String(matched.dr_number || '').trim() || null } : {}),
-                ...('po_number' in ri ? { po_number: String(matched.po_number || '').trim() || null } : {})
-              };
-              await supabase.from('rma_items').update(riPatch).eq('id', ri.id).catch(() => {});
-            }
-          }
-        } catch (cascadeErr) {
-          console.warn('Child cascade update notice:', cascadeErr?.message);
-        }
-      }
-
-      const resolvedSupplierDisplay = isManifestReport
-        ? (updates.supplier_name || report.supplier_name || 'Pending Assignment')
-        : (updates.supplier_name || cleanSupplier || report.supplier_name || 'Pending Assignment');
+      const resolvedSupplierDisplay = updates.supplier_name || cleanSupplier || report.supplier_name || 'Pending Assignment';
 
       const updatedReport = {
         ...report,
         ...updates,
         store_branch: cleanStoreBranch,
-        si_number: isManifestReport ? (updates.si_number ?? null) : (cleanSi || null),
-        dr_number: isManifestReport ? (updates.dr_number ?? null) : (cleanDr || null),
-        po_number: isManifestReport ? (updates.po_number ?? null) : (cleanPo || null),
-        invoice_dr_number: isManifestReport ? (updates.invoice_dr_number ?? null) : primaryDoc,
+        si_number: cleanSi || null,
+        dr_number: cleanDr || null,
+        po_number: cleanPo || null,
+        invoice_dr_number: primaryDoc,
         supplier_name: resolvedSupplierDisplay,
         supplier: resolvedSupplierDisplay,
-        expiry_date: isManifestReport ? (updates.expiry_date ?? null) : cleanExpiry,
-        expiration_date: isManifestReport ? (updates.expiry_date ?? null) : cleanExpiry,
-        ...(!isManifestReport && adminPiecesPerCase ? { pieces_per_case: adminPiecesPerCase } : {}),
-        ...(updatedItems ? { items: updatedItems } : {})
+        expiry_date: cleanExpiry,
+        expiration_date: cleanExpiry,
+        ...(adminPiecesPerCase ? { pieces_per_case: adminPiecesPerCase } : {})
       };
 
       const saveIsTest = Boolean((adminIsTest !== null && adminIsTest !== undefined) ? adminIsTest : isTestRecord(report));
-      if (isSupplierEditStream && !isManifestReport && isRealSupplierName(cleanSupplier) && (cleanSupplierEmailTo || cleanSupplierEmailCc)) {
+      if (isSupplierEditStream && isRealSupplierName(cleanSupplier) && (cleanSupplierEmailTo || cleanSupplierEmailCc)) {
         supplierDirectoryService.upsertFromSubmission(
           {
             supplier_name: cleanSupplier,
@@ -1617,10 +1203,6 @@ export default function QuickRMAActionModal({
           },
           { isTestMode: saveIsTest }
         ).catch(() => {});
-      } else if (isSupplierEditStream && dirUpserts.length > 0) {
-        dirUpserts.forEach((entry) => {
-          supplierDirectoryService.upsertFromSubmission(entry, { isTestMode: saveIsTest }).catch(() => {});
-        });
       }
 
       setReport(updatedReport);
@@ -1657,14 +1239,7 @@ export default function QuickRMAActionModal({
     ? creditMemosList.find(m => doesCreditMemoLinkReport(m, report))
     : null;
 
-  const isMultiItemManifest = Boolean(
-    report?.is_parent ||
-    manifestItems.length > 1 ||
-    (Array.isArray(report?.items) && report.items.length > 1) ||
-    (typeof report?.name === 'string' && report.name.toLowerCase().startsWith('batch return manifest'))
-  );
-
-  const isSkuAssigned = isMultiItemManifest ? true : hasAssignedSku(report, savedProductsList);
+  const isSkuAssigned = hasAssignedSku(report, savedProductsList);
 
   const itemQty = Number(report?.quantity) || 1;
   const itemUnitPrice = Number(report?.price_with_vat) || Number(report?.price) || Number(matchedProduct?.price_with_vat) || Number(matchedProduct?.price) || 0;
@@ -1896,12 +1471,7 @@ export default function QuickRMAActionModal({
                     {report.name || report.product_name || matchedProduct?.name || `Barcode ${report.barcode}`}
                   </div>
                   <div className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                    Qty:{' '}
-                    <strong>
-                      {isMultiItemManifest
-                        ? formatManifestBreakdown(manifestItems.length > 0 ? manifestItems : (Array.isArray(report.items) ? report.items : []), false)
-                        : `${itemQty} ${report.unit_name || 'pc'}`}
-                    </strong>
+                    Qty: <strong>{itemQty} {report.unit_name || 'pc'}</strong>
                   </div>
                 </div>
 
@@ -1920,47 +1490,6 @@ export default function QuickRMAActionModal({
                   )}
                 </div>
               </div>
-
-              {/* Multi-item Manifest List (Read-only summary; edited via Edit Details & Documents below) */}
-              {(() => {
-                const displayItems = manifestItems.length > 0
-                  ? manifestItems
-                  : (Array.isArray(report.items) ? report.items : []);
-                if (!report?.is_parent && displayItems.length <= 1) return null;
-                return (
-                  <div className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl space-y-2 text-xs">
-                    <div className="flex items-center justify-between gap-2 flex-wrap font-bold">
-                      <span className="flex items-center gap-1.5 text-slate-800 dark:text-slate-200 uppercase tracking-wide text-[10px]">
-                        <Package className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Multi-Item Return Manifest ({displayItems.length} Line Items)</span>
-                      </span>
-                      <span className="text-[10px] font-mono font-black text-slate-600 dark:text-slate-400">
-                        Total: {formatManifestBreakdown(displayItems, false)}
-                      </span>
-                    </div>
-                    <div className="space-y-1.5">
-                      {displayItems.map((it, idx) => (
-                        <div key={idx} className="p-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 rounded-lg flex items-start justify-between gap-2">
-                          <div className="min-w-0 flex-1 space-y-0.5">
-                            <div className="font-extrabold text-slate-900 dark:text-white break-words leading-snug">{it.name || it.productName}</div>
-                            <div className="font-mono text-[10px] text-slate-500 flex items-center gap-1.5 flex-wrap">
-                              <span>BC: {it.barcode} {(it.code || it.sku) ? `• SKU: ${it.code || it.sku}` : ''}</span>
-                              {isRealSupplierName(it.supplier_name || it.supplierName || it.supplier) && (
-                                <span className="font-sans px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-200 dark:border-indigo-800 break-words">
-                                  Supplier: {it.supplier_name || it.supplierName || it.supplier}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono font-black text-[11px] shrink-0">
-                            {it.quantity} {it.unit_name || it.unit || 'pc'}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })()}
 
               {/* (d) Proof Photos + Google Drive Folder Link */}
               {(photoList.length > 0 || report?.google_drive_folder_url) && (
@@ -2194,459 +1723,149 @@ export default function QuickRMAActionModal({
                       ))}
                     </datalist>
 
-                    {editableManifestItems.length > 1 ? (
-                      <>
-                        {/* Read-only Batch Summary Bar */}
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs">
-                          <div>
-                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Items</div>
-                            <div className="font-black text-slate-900 dark:text-white">{editableManifestItems.length} Line Items</div>
-                          </div>
-                          <div>
-                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Qty</div>
-                            <div data-testid="batch-summary-total-qty" className="font-mono font-black text-indigo-700 dark:text-indigo-300">
-                              {formatManifestBreakdown(editableManifestItems, false)}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Value</div>
-                            <div className="font-mono font-black text-emerald-700 dark:text-emerald-300">
-                              {formatPeso(editableManifestItems.reduce((sum, item) => {
-                                const calc = computeItemPiecesAndValue(item, savedProductsList);
-                                const unitVat = Number(item.price_with_vat || 0) || (Number(item.price || 0) * 1.12);
-                                const fallbackVal = unitVat * (Number(item.quantity || 1));
-                                return sum + (calc.lineTotal > 0 ? calc.lineTotal : fallbackVal);
-                              }, 0))}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Un-cramped Batch Line Items */}
-                        <div className="space-y-2.5 p-2.5 sm:p-3 bg-indigo-50/50 dark:bg-indigo-950/25 border border-indigo-200 dark:border-indigo-800 rounded-xl">
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span className="text-[10px] font-black uppercase tracking-wider text-indigo-800 dark:text-indigo-200">
-                              Batch Line Items ({editableManifestItems.length} Items)
-                            </span>
-                            {isSupplierStream && (
-                              <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
-                                Split Follow-Up &amp; .xlsx sent separately per distinct supplier
-                              </span>
-                            )}
-                          </div>
-                          <div className="space-y-2.5">
-                            {editableManifestItems.map((it, idx) => {
-                              const calc = computeItemPiecesAndValue(it, savedProductsList);
-                              const lineSubtotal = calc.lineTotal > 0
-                                ? calc.lineTotal
-                                : ((Number(it.price_with_vat || 0) || (Number(it.price || 0) * 1.12)) * Number(it.quantity || 1));
-                              return (
-                                <div key={idx} className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl space-y-2.5 shadow-2xs">
-                                  <div className="flex flex-wrap items-start justify-between gap-2">
-                                    <span className="text-xs font-black text-slate-900 dark:text-slate-100 break-words leading-snug">
-                                      #{idx + 1}: {it.name || it.barcode}
-                                    </span>
-                                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                                      <span className="text-[10px] font-mono text-slate-500">
-                                        BC: {it.barcode}
-                                      </span>
-                                      {lineSubtotal > 0 && (
-                                        <span className="text-[10px] font-mono font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded">
-                                          {formatPeso(lineSubtotal)}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                                    <div className="sm:col-span-8">
-                                      <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Item Name / Product Description</label>
-                                      <input
-                                        type="text"
-                                        aria-label={`Batch item ${idx + 1} name`}
-                                        value={it.name || ''}
-                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { name: e.target.value, productName: e.target.value })}
-                                        placeholder="Product description..."
-                                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                                      />
-                                    </div>
-                                    <div className="sm:col-span-4">
-                                      <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Barcode</label>
-                                      <input
-                                        type="text"
-                                        aria-label={`Batch item ${idx + 1} barcode`}
-                                        value={it.barcode || ''}
-                                        readOnly={!isSuperAdmin}
-                                        disabled={!isSuperAdmin}
-                                        onChange={(e) => isSuperAdmin && handleUpdateEditableManifestItem(idx, { barcode: e.target.value })}
-                                        className={`w-full px-2.5 py-1.5 rounded-lg border text-xs font-mono font-bold ${
-                                          isSuperAdmin
-                                            ? 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
-                                            : 'bg-slate-100 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-500 cursor-not-allowed'
-                                        }`}
-                                      />
-                                    </div>
-                                  </div>
-
-                                  <div className="grid grid-cols-2 sm:grid-cols-12 gap-2">
-                                    <div className="sm:col-span-2">
-                                      <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Qty</label>
-                                      <input
-                                        type="number"
-                                        min="1"
-                                        aria-label={`Batch item ${idx + 1} quantity`}
-                                        value={it.quantity ?? 1}
-                                        onChange={(e) => {
-                                          const parsed = parseInt(e.target.value, 10);
-                                          handleUpdateEditableManifestItem(idx, { quantity: Number.isFinite(parsed) && parsed >= 1 ? parsed : 1 });
-                                        }}
-                                        className="w-full px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
-                                      />
-                                    </div>
-                                    <div className="sm:col-span-3">
-                                      <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Unit</label>
-                                      <input
-                                        type="text"
-                                        aria-label={`Batch item ${idx + 1} unit`}
-                                        value={it.unit_name || 'pc'}
-                                        onChange={(e) => {
-                                          const val = e.target.value;
-                                          handleUpdateEditableManifestItem(idx, { unit_name: val, unit: val });
-                                        }}
-                                        placeholder="pc, case"
-                                        className="w-full px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
-                                      />
-                                    </div>
-                                    <div className="sm:col-span-4">
-                                      <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">SKU</label>
-                                      <input
-                                        type="text"
-                                        aria-label={`Batch item ${idx + 1} SKU`}
-                                        value={it.code || it.sku || ''}
-                                        onChange={(e) => {
-                                          const val = e.target.value;
-                                          handleUpdateEditableManifestItem(idx, { code: val, sku: val });
-                                        }}
-                                        placeholder="SKU / code"
-                                        className="w-full px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
-                                      />
-                                    </div>
-                                    <div className="sm:col-span-3">
-                                      <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Unit Price (PHP)</label>
-                                      <input
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        aria-label={`Batch item ${idx + 1} unit price`}
-                                        value={it.price ?? 0}
-                                        onChange={(e) => {
-                                          const rawVal = e.target.value;
-                                          const num = parseFloat(rawVal);
-                                          handleUpdateEditableManifestItem(idx, {
-                                            price: rawVal === '' ? '' : (Number.isFinite(num) && num >= 0 ? num : 0),
-                                            ...(!Number.isNaN(num) && num >= 0 ? { price_with_vat: Number((num * 1.12).toFixed(2)) } : {})
-                                          });
-                                        }}
-                                        className="w-full px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
-                                      />
-                                    </div>
-                                  </div>
-
-                                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                                    <div className="sm:col-span-8">
-                                      <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Supplier Name</label>
-                                      <input
-                                        type="text"
-                                        list="admin-supplier-suggestions"
-                                        aria-label={`Batch item ${idx + 1} supplier`}
-                                        value={it.supplier_name || ''}
-                                        onChange={(e) => {
-                                          const val = e.target.value;
-                                          const prevKey = normalizeSupplierGroupKey(it.supplier_name);
-                                          const nextKey = normalizeSupplierGroupKey(val);
-                                          const dirMatch = supplierDirectoryService.findBySupplierName(val, { isTestMode: Boolean(report && isTestRecord(report)) });
-                                          const emailPatch = {};
-                                          if (!it._emailManuallyEdited || prevKey !== nextKey) {
-                                            emailPatch.supplier_email_to = dirMatch?.email_to || (prevKey !== nextKey ? '' : (it.supplier_email_to || ''));
-                                            emailPatch.supplier_email_cc = dirMatch?.email_cc || (prevKey !== nextKey ? '' : (it.supplier_email_cc || ''));
-                                          }
-                                          handleUpdateEditableManifestItem(idx, {
-                                            supplier_name: val,
-                                            supplierName: val,
-                                            supplier: val,
-                                            ...emailPatch
-                                          });
-                                        }}
-                                        placeholder="e.g. Suy Sing Commercial Corp"
-                                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
-                                      />
-                                    </div>
-                                    <div className="sm:col-span-4">
-                                      <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Expiry Date</label>
-                                      <input
-                                        type="date"
-                                        aria-label={`Batch item ${idx + 1} expiry date`}
-                                        value={it.expiry_date || ''}
-                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { expiry_date: e.target.value })}
-                                        className="w-full px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
-                                      />
-                                    </div>
-                                  </div>
-
-                                  {/* Per-item Commercial Documents: SI #, DR #, PO #, Batch / Lot # */}
-                                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                                    <div>
-                                      <label className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 block mb-0.5">Sales Invoice (SI) #</label>
-                                      <input
-                                        type="text"
-                                        aria-label={`Batch item ${idx + 1} SI number`}
-                                        value={it.si_number || ''}
-                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { si_number: e.target.value })}
-                                        placeholder="e.g. SI-2026-8819"
-                                        className="w-full px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                                      />
-                                    </div>
-                                    <div>
-                                      <label className="text-[10px] font-bold text-violet-700 dark:text-violet-300 block mb-0.5">Delivery Receipt (DR) #</label>
-                                      <input
-                                        type="text"
-                                        aria-label={`Batch item ${idx + 1} DR number`}
-                                        value={it.dr_number || ''}
-                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { dr_number: e.target.value })}
-                                        placeholder="e.g. DR-44120"
-                                        className="w-full px-2.5 py-1.5 rounded-lg border border-violet-200 dark:border-violet-800 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                                      />
-                                    </div>
-                                    <div>
-                                      <label className="text-[10px] font-bold text-amber-700 dark:text-amber-300 block mb-0.5">Original PO #</label>
-                                      <input
-                                        type="text"
-                                        aria-label={`Batch item ${idx + 1} PO number`}
-                                        value={it.po_number || ''}
-                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { po_number: e.target.value })}
-                                        placeholder="e.g. PO-99120"
-                                        className="w-full px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                                      />
-                                    </div>
-                                    <div>
-                                      <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-0.5">Batch / Lot #</label>
-                                      <input
-                                        type="text"
-                                        aria-label={`Batch item ${idx + 1} batch lot`}
-                                        value={it.batch_lot_number || ''}
-                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { batch_lot_number: e.target.value })}
-                                        placeholder="e.g. LOT-B42"
-                                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                                      />
-                                    </div>
-                                  </div>
-
-                                  {/* Per-item Warehouse Location, Account Executive (AE), & AE Email */}
-                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                    <div>
-                                      <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-0.5">Warehouse Location</label>
-                                      <input
-                                        type="text"
-                                        aria-label={`Batch item ${idx + 1} warehouse location`}
-                                        value={it.warehouse_location || ''}
-                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { warehouse_location: e.target.value })}
-                                        placeholder="e.g. Rack B2 / Receiving"
-                                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                                      />
-                                    </div>
-                                    <div>
-                                      <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-0.5">Account Executive (AE)</label>
-                                      <input
-                                        type="text"
-                                        aria-label={`Batch item ${idx + 1} AE name`}
-                                        value={it.ae_name || ''}
-                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { ae_name: e.target.value })}
-                                        placeholder="Optional AE Name"
-                                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                                      />
-                                    </div>
-                                    <div>
-                                      <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-0.5">AE Email</label>
-                                      <input
-                                        type="email"
-                                        aria-label={`Batch item ${idx + 1} AE email`}
-                                        value={it.ae_email || ''}
-                                        onChange={(e) => handleUpdateEditableManifestItem(idx, { ae_email: e.target.value })}
-                                        placeholder="Optional AE Email"
-                                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                                      />
-                                    </div>
-                                  </div>
-
-                                  {/* Per-item Supplier Emails strictly in Supplier RTV mode (Customer Hub uses "Edit Supplier & Email") */}
-                                  {isSupplierStream && (
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                      <div>
-                                        <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Supplier Email (To)</label>
-                                        <input
-                                          type="text"
-                                          aria-label={`Batch item ${idx + 1} supplier email To`}
-                                          value={it.supplier_email_to || ''}
-                                          onChange={(e) => handleUpdateEditableManifestItem(idx, { supplier_email_to: e.target.value, _emailManuallyEdited: true })}
-                                          placeholder="claims@supplier.com (auto-fills)"
-                                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono bg-slate-50 dark:bg-slate-800"
-                                        />
-                                      </div>
-                                      <div>
-                                        <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Supplier Email (CC)</label>
-                                        <input
-                                          type="text"
-                                          aria-label={`Batch item ${idx + 1} supplier email CC`}
-                                          value={it.supplier_email_cc || ''}
-                                          onChange={(e) => handleUpdateEditableManifestItem(idx, { supplier_email_cc: e.target.value, _emailManuallyEdited: true })}
-                                          placeholder="coordinator@supplier.com (optional)"
-                                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono bg-slate-50 dark:bg-slate-800"
-                                        />
-                                      </div>
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </>
-                    ) : (
-                      /* Single-Item Product & Catalog Specifications */
-                      <div className="space-y-2.5 p-2.5 sm:p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl">
-                        <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                          Product &amp; Catalog Specifications
-                        </div>
+                    {/* Single-Item Product & Catalog Specifications */}
+                    <div className="space-y-2.5 p-2.5 sm:p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl">
+                      <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Product &amp; Catalog Specifications
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Item Name / Product Description</label>
+                        <ProductAutoSuggest
+                          mode="name"
+                          value={adminProductName}
+                          onChange={(val) => setAdminProductName(val)}
+                          onSelectProduct={handleAutoPopulateEditDetails}
+                          placeholder="Type product name to search catalog..."
+                          className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                         <div>
-                          <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Item Name / Product Description</label>
-                          <ProductAutoSuggest
-                            mode="name"
-                            value={adminProductName}
-                            onChange={(val) => setAdminProductName(val)}
-                            onSelectProduct={handleAutoPopulateEditDetails}
-                            placeholder="Type product name to search catalog..."
-                            className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                          <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Barcode</label>
+                          <input
+                            type="text"
+                            value={adminBarcode}
+                            readOnly={!isSuperAdmin}
+                            disabled={!isSuperAdmin}
+                            onChange={(e) => isSuperAdmin && setAdminBarcode(e.target.value)}
+                            className={`w-full px-2.5 py-1.5 border rounded-xl text-xs font-mono font-bold ${
+                              isSuperAdmin
+                                ? 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
+                                : 'bg-slate-100 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 cursor-not-allowed'
+                            }`}
                           />
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                          <div>
-                            <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Barcode</label>
-                            <input
-                              type="text"
-                              value={adminBarcode}
-                              readOnly={!isSuperAdmin}
-                              disabled={!isSuperAdmin}
-                              onChange={(e) => isSuperAdmin && setAdminBarcode(e.target.value)}
-                              className={`w-full px-2.5 py-1.5 border rounded-xl text-xs font-mono font-bold ${
-                                isSuperAdmin
-                                  ? 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
-                                  : 'bg-slate-100 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 cursor-not-allowed'
-                              }`}
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Assigned SKU / Item Code</label>
-                            <ProductAutoSuggest
-                              mode="code"
-                              value={adminSku}
-                              onChange={(val) => setAdminSku(val)}
-                              onSelectProduct={handleAutoPopulateEditDetails}
-                              placeholder="Type SKU / code..."
-                              className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">
-                              Quantity &amp; Unit
-                            </label>
-                            <div className="flex gap-1">
-                              <input
-                                type="number"
-                                min="1"
-                                aria-label="Ticket total quantity"
-                                value={adminQuantity}
-                                readOnly={!isAdminOrSuper}
-                                disabled={!isAdminOrSuper}
-                                onChange={(e) => {
-                                  if (isAdminOrSuper) {
-                                    setAdminQuantity(e.target.value);
-                                  }
-                                }}
-                                className={`w-20 px-2 py-1.5 border rounded-xl text-xs font-bold text-center ${
-                                  isAdminOrSuper
-                                    ? 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700'
-                                    : 'bg-slate-100 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-500 cursor-not-allowed'
-                                }`}
-                              />
-                              <input
-                                type="text"
-                                value={adminUnitName}
-                                onChange={(e) => setAdminUnitName(e.target.value)}
-                                placeholder="pc, case"
-                                className="w-full min-w-0 px-2 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
-                              />
-                            </div>
-                          </div>
-                          <div>
-                            <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Net Purchase Unit Price (PHP)</label>
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Assigned SKU / Item Code</label>
+                          <ProductAutoSuggest
+                            mode="code"
+                            value={adminSku}
+                            onChange={(val) => setAdminSku(val)}
+                            onSelectProduct={handleAutoPopulateEditDetails}
+                            placeholder="Type SKU / code..."
+                            className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">
+                            Quantity &amp; Unit
+                          </label>
+                          <div className="flex gap-1">
                             <input
                               type="number"
-                              step="0.01"
-                              value={adminPrice}
+                              min="1"
+                              aria-label="Ticket total quantity"
+                              value={adminQuantity}
+                              readOnly={!isAdminOrSuper}
+                              disabled={!isAdminOrSuper}
                               onChange={(e) => {
-                                const val = e.target.value;
-                                setAdminPrice(val);
-                                const num = parseFloat(val);
-                                if (!Number.isNaN(num)) {
-                                  setAdminPriceWithVat(Number((num * 1.12).toFixed(2)));
+                                if (isAdminOrSuper) {
+                                  setAdminQuantity(e.target.value);
                                 }
                               }}
-                              className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
+                              className={`w-20 px-2 py-1.5 border rounded-xl text-xs font-bold text-center ${
+                                isAdminOrSuper
+                                  ? 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700'
+                                  : 'bg-slate-100 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-500 cursor-not-allowed'
+                              }`}
+                            />
+                            <input
+                              type="text"
+                              value={adminUnitName}
+                              onChange={(e) => setAdminUnitName(e.target.value)}
+                              placeholder="pc, case"
+                              className="w-full min-w-0 px-2 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
                             />
                           </div>
                         </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Net Purchase Unit Price (PHP)</label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={adminPrice}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setAdminPrice(val);
+                              const num = parseFloat(val);
+                              if (!Number.isNaN(num)) {
+                                setAdminPriceWithVat(Number((num * 1.12).toFixed(2)));
+                              }
+                            }}
+                            className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
+                          />
+                        </div>
                       </div>
-                    )}
+                    </div>
 
-                    {/* Commercial Documents: SI, DR, PO (Single-item RMAs only; multi-item batches edit per-item above) */}
-                    {editableManifestItems.length <= 1 && (
-                      <div className="space-y-1">
-                        <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                          Commercial Invoices &amp; Delivery Receipts
+                    {/* Commercial Documents: SI, DR, PO & Batch / Lot */}
+                    <div className="space-y-1">
+                      <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Commercial Invoices &amp; Delivery Receipts
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                        <div>
+                          <label className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 block mb-0.5">Sales Invoice (SI) #</label>
+                          <input
+                            type="text"
+                            value={adminSiNumber}
+                            onChange={(e) => setAdminSiNumber(e.target.value)}
+                            placeholder="e.g. SI-2026-8819"
+                            className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-mono font-bold"
+                          />
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                          <div>
-                            <label className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 block mb-0.5">Sales Invoice (SI) #</label>
-                            <input
-                              type="text"
-                              value={adminSiNumber}
-                              onChange={(e) => setAdminSiNumber(e.target.value)}
-                              placeholder="e.g. SI-2026-8819"
-                              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-mono font-bold"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[10px] font-bold text-violet-700 dark:text-violet-300 block mb-0.5">Delivery Receipt (DR) #</label>
-                            <input
-                              type="text"
-                              value={adminDrNumber}
-                              onChange={(e) => setAdminDrNumber(e.target.value)}
-                              placeholder="e.g. DR-44120"
-                              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-violet-200 dark:border-violet-800 rounded-xl text-xs font-mono font-bold"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[10px] font-bold text-amber-700 dark:text-amber-300 block mb-0.5">Purchase Order (PO) #</label>
-                            <input
-                              type="text"
-                              value={adminPoNumber}
-                              onChange={(e) => setAdminPoNumber(e.target.value)}
-                              placeholder="e.g. PO-99120"
-                              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-amber-200 dark:border-amber-800 rounded-xl text-xs font-mono font-bold"
-                            />
-                          </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-violet-700 dark:text-violet-300 block mb-0.5">Delivery Receipt (DR) #</label>
+                          <input
+                            type="text"
+                            value={adminDrNumber}
+                            onChange={(e) => setAdminDrNumber(e.target.value)}
+                            placeholder="e.g. DR-44120"
+                            className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-violet-200 dark:border-violet-800 rounded-xl text-xs font-mono font-bold"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-amber-700 dark:text-amber-300 block mb-0.5">Purchase Order (PO) #</label>
+                          <input
+                            type="text"
+                            value={adminPoNumber}
+                            onChange={(e) => setAdminPoNumber(e.target.value)}
+                            placeholder="e.g. PO-99120"
+                            className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-amber-200 dark:border-amber-800 rounded-xl text-xs font-mono font-bold"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-0.5">Batch / Lot #</label>
+                          <input
+                            type="text"
+                            value={adminBatchLotNumber}
+                            onChange={(e) => setAdminBatchLotNumber(e.target.value)}
+                            placeholder="e.g. LOT-B42"
+                            className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold"
+                          />
                         </div>
                       </div>
-                    )}
+                    </div>
 
                     {/* Customer Hub Store / Branch (Customer Inbound only) */}
                     {!isSupplierStream && (
@@ -2663,75 +1882,105 @@ export default function QuickRMAActionModal({
                       </div>
                     )}
 
-                    {/* Single-Item Supplier & Product Expiry Information (hidden for Batch RMAs) */}
-                    {editableManifestItems.length <= 1 && (
-                      <div className="space-y-1">
-                        <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                          Supplier &amp; Product Expiry Information
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <div>
-                            <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Supplier Name</label>
-                            <input
-                              type="text"
-                              list="admin-supplier-suggestions"
-                              value={adminSupplierName}
-                              onChange={(e) => {
-                                const nextVal = e.target.value;
-                                const prevKey = normalizeSupplierGroupKey(adminSupplierName);
-                                const nextKey = normalizeSupplierGroupKey(nextVal);
-                                setAdminSupplierName(nextVal);
-                                const dirMatch = supplierDirectoryService.findBySupplierName(nextVal, { isTestMode: Boolean(report && isTestRecord(report)) });
-                                if (dirMatch) {
-                                  if (prevKey !== nextKey || !adminSupplierEmailTo.trim()) {
-                                    setAdminSupplierEmailTo(dirMatch.email_to || '');
-                                    setAdminSupplierEmailCc(dirMatch.email_cc || '');
-                                  }
-                                } else if (prevKey !== nextKey) {
-                                  setAdminSupplierEmailTo('');
-                                  setAdminSupplierEmailCc('');
+                    {/* Supplier, Warehouse Location, AE & Product Expiry Information */}
+                    <div className="space-y-2">
+                      <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Supplier, Logistics &amp; Product Expiry Information
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Supplier Name</label>
+                          <input
+                            type="text"
+                            list="admin-supplier-suggestions"
+                            value={adminSupplierName}
+                            onChange={(e) => {
+                              const nextVal = e.target.value;
+                              const prevKey = normalizeSupplierGroupKey(adminSupplierName);
+                              const nextKey = normalizeSupplierGroupKey(nextVal);
+                              setAdminSupplierName(nextVal);
+                              const dirMatch = supplierDirectoryService.findBySupplierName(nextVal, { isTestMode: Boolean(report && isTestRecord(report)) });
+                              if (dirMatch) {
+                                if (prevKey !== nextKey || !adminSupplierEmailTo.trim()) {
+                                  setAdminSupplierEmailTo(dirMatch.email_to || '');
+                                  setAdminSupplierEmailCc(dirMatch.email_cc || '');
                                 }
-                              }}
-                              placeholder="e.g. Suy Sing Commercial Corp"
-                              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Product Expiry Date</label>
-                            <input
-                              type="date"
-                              value={adminExpiryDate}
-                              onChange={(e) => setAdminExpiryDate(e.target.value)}
-                              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
-                            />
-                          </div>
-                          {isSupplierStream && (
-                            <>
-                              <div>
-                                <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Supplier Email (To)</label>
-                                <input
-                                  type="text"
-                                  value={adminSupplierEmailTo}
-                                  onChange={(e) => setAdminSupplierEmailTo(e.target.value)}
-                                  placeholder="claims@supplier.com (auto-fills)"
-                                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono"
-                                />
-                              </div>
-                              <div>
-                                <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Supplier Email (CC)</label>
-                                <input
-                                  type="text"
-                                  value={adminSupplierEmailCc}
-                                  onChange={(e) => setAdminSupplierEmailCc(e.target.value)}
-                                  placeholder="coordinator@supplier.com (optional)"
-                                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono"
-                                />
-                              </div>
-                            </>
-                          )}
+                              } else if (prevKey !== nextKey) {
+                                setAdminSupplierEmailTo('');
+                                setAdminSupplierEmailCc('');
+                              }
+                            }}
+                            placeholder="e.g. Suy Sing Commercial Corp"
+                            className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Product Expiry Date</label>
+                          <input
+                            type="date"
+                            value={adminExpiryDate}
+                            onChange={(e) => setAdminExpiryDate(e.target.value)}
+                            className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
+                          />
+                        </div>
+                        {isSupplierStream && (
+                          <>
+                            <div>
+                              <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Supplier Email (To)</label>
+                              <input
+                                type="text"
+                                value={adminSupplierEmailTo}
+                                onChange={(e) => setAdminSupplierEmailTo(e.target.value)}
+                                placeholder="claims@supplier.com (auto-fills)"
+                                className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Supplier Email (CC)</label>
+                              <input
+                                type="text"
+                                value={adminSupplierEmailCc}
+                                onChange={(e) => setAdminSupplierEmailCc(e.target.value)}
+                                placeholder="coordinator@supplier.com (optional)"
+                                className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono"
+                              />
+                            </div>
+                          </>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Warehouse Location</label>
+                          <input
+                            type="text"
+                            value={adminWarehouseLocation}
+                            onChange={(e) => setAdminWarehouseLocation(e.target.value)}
+                            placeholder="e.g. Rack B2 / Receiving"
+                            className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Account Executive (AE)</label>
+                          <input
+                            type="text"
+                            value={adminAeName}
+                            onChange={(e) => setAdminAeName(e.target.value)}
+                            placeholder="Optional AE Name"
+                            className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">AE Email</label>
+                          <input
+                            type="email"
+                            value={adminAeEmail}
+                            onChange={(e) => setAdminAeEmail(e.target.value)}
+                            placeholder="Optional AE Email"
+                            className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono"
+                          />
                         </div>
                       </div>
-                    )}
+                    </div>
 
                     {/* Collapsed Advanced / Danger Zone Accordion */}
                     {isSuperAdmin && (
@@ -3249,7 +2498,7 @@ export default function QuickRMAActionModal({
                     ))
                   : null;
 
-                const canSplit = Number(report?.quantity) > 1 && !isMultiItemManifest;
+                const canSplit = Number(report?.quantity) > 1;
                 if (!canSplit && !splitChildTicket && !(isChild && parentTicket) && !splitSuccessMessage) {
                   return null;
                 }
@@ -3525,7 +2774,7 @@ export default function QuickRMAActionModal({
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
                           {existingMemo
                             ? `₱${Number(existingMemo.credit_amount || existingMemo.amount || 0).toFixed(2)} credited by ${existingMemo.credit_issued_by || 'Finance'}`
-                            : `Total Claim: ₱${totalClaimValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${isMultiItemManifest ? formatManifestBreakdown(manifestItems.length > 0 ? manifestItems : (Array.isArray(report?.items) ? report.items : []), false) : `${itemQty} ${report?.unit_name || 'pc'}`})`}
+                            : `Total Claim: ₱${totalClaimValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${itemQty} ${report?.unit_name || 'pc'})`}
                         </p>
                       </div>
                     </div>
@@ -3567,14 +2816,7 @@ export default function QuickRMAActionModal({
                     </div>
                   )}
 
-                  {isMultiItemManifest ? (
-                    <div className="p-3 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 rounded-xl flex items-center gap-2.5 text-xs text-blue-900 dark:text-blue-200">
-                      <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                      <span className="font-semibold text-[11px]">
-                        ℹ️ Multi-Item Manifest: Finance Credit Memos are issued individually per line item in the Customer Hub drawer table.
-                      </span>
-                    </div>
-                  ) : !existingMemo ? (
+                  {!existingMemo ? (
                     <button
                       type="button"
                       disabled={!canIssueCreditMemo}

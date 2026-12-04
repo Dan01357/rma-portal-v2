@@ -11,10 +11,6 @@ import {
   formatFourChoiceOutcome,
   formatSaveFileTimestamp,
   getCleanSku,
-  getReportManifestItems,
-  isBatchManifest,
-  isManifestSubItem,
-  isMixedSuppliersSummary,
   isRealSupplierName,
   isTestRecord,
   isTrashedRecord
@@ -26,16 +22,14 @@ function normalizeSupKey(val) {
   return String(val || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 }
 
-function resolveLineFollowUp(report, line, supplierName) {
+function resolveLineFollowUp(report, line) {
   const fu = report?.ai_document_metadata?.follow_up || {};
-  const supKey = normalizeSupKey(supplierName);
-  const bySup = supKey && fu.by_supplier && typeof fu.by_supplier === 'object' ? fu.by_supplier[supKey] : null;
   const lineFu = line?.ai_document_metadata?.follow_up || {};
   const trail = Array.isArray(report?.audit_trail)
     ? report.audit_trail.filter((e) => e?.action === 'FOLLOWUP_EMAIL_SENT')
     : [];
-  const count = Math.max(0, Number(bySup?.sent_count ?? lineFu.sent_count ?? fu.sent_count ?? trail.length ?? 0) || 0);
-  const lastRaw = bySup?.last_sent_at || lineFu.last_sent_at || fu.last_sent_at || (trail.length > 0 ? trail[trail.length - 1]?.timestamp : '');
+  const count = Math.max(0, Number(lineFu.sent_count ?? fu.sent_count ?? trail.length ?? 0) || 0);
+  const lastRaw = lineFu.last_sent_at || fu.last_sent_at || (trail.length > 0 ? trail[trail.length - 1]?.timestamp : '');
   return {
     sentCount: count,
     lastSentAt: lastRaw ? formatDateTimeYmdHm(lastRaw) : ''
@@ -62,7 +56,6 @@ export function buildRmaDailySummaryDataset({
       const rStream = r.rma_type === 'supplier_outbound' ? 'supplier_outbound' : 'customer_inbound';
       if (rStream !== stream) return false;
     }
-    if (isManifestSubItem(r, reports)) return false;
 
     const createdYmd = toManilaDateKey(r.created_at);
     const updatedYmd = toManilaDateKey(r.updated_at);
@@ -72,8 +65,7 @@ export function buildRmaDailySummaryDataset({
 
   const rows = [];
   topReports.forEach((report) => {
-    const lines = isBatchManifest(report, reports) ? getReportManifestItems(report, reports) : [report];
-    const effectiveLines = lines.length > 0 ? lines : [report];
+    const effectiveLines = [report];
     const rmaNumber = report.rma_number || report.rmaNumber || String(report.id || '');
     const hubLabel = report.rma_type === 'supplier_outbound' ? 'Supplier RTV' : 'Customer Hub';
     const meta = (report.ai_document_metadata && typeof report.ai_document_metadata === 'object')
@@ -95,7 +87,7 @@ export function buildRmaDailySummaryDataset({
         line.supplier_name,
         line.supplierName,
         pickup.supplier_name,
-        !isMixedSuppliersSummary(report.supplier_name) ? report.supplier_name : '',
+        report.supplier_name,
         report.supplier,
         matchedCatalog?.supplier_name,
         matchedCatalog?.supplierName

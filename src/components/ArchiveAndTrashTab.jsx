@@ -19,8 +19,7 @@ import {
   getTrashDaysRemaining, 
   formatQuantityWithPackSize,
   normalizeWarehouseLocation,
-  formatDateYmd,
-  isManifestSubItem
+  formatDateYmd
 } from '../utils/rmaHelpers';
 import TablePagination from './TablePagination';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
@@ -60,10 +59,9 @@ export default function ArchiveAndTrashTab({
   // Base list depending on active view
   const baseList = activeView === 'archive' ? effectiveArchived : effectiveTrashed;
 
-  // Filter list by environment and search query (collapse manifest sub-items under parent)
+  // Filter list by environment and search query
   const filteredList = useMemo(() => {
     return baseList.filter(item => {
-      if (isManifestSubItem(item, baseList)) return false;
       const isTest = isTestRecord(item);
       if (envFilter === 'live' && isTest) return false;
       if (envFilter === 'test' && !isTest) return false;

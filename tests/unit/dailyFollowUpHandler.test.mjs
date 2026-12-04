@@ -293,7 +293,7 @@ test('handleDailyFollowUp non-dryRun sends Day 1 accelerated email via smtp.tran
   assert.equal(updatedRow.audit_trail[0].action, 'FOLLOWUP_EMAIL_SENT');
 });
 
-test('handleDailyFollowUp non-dryRun auto-disposes >10 simulated days, updates children, and sends [TEST] alert', async () => {
+test('handleDailyFollowUp non-dryRun auto-disposes >10 simulated days on standalone RMA without affecting sibling split ticket and sends [TEST] alert', async () => {
   const sentEmails = [];
   const now = new Date('2026-11-28T05:12:00.000Z');
   const db = createSupabaseStub({
@@ -318,14 +318,14 @@ test('handleDailyFollowUp non-dryRun auto-disposes >10 simulated days, updates c
     reports: [
       {
         id: 601,
-        is_parent: true,
+        is_parent: false,
         rma_number: 'RMA-TEST-2026-0888-DISP',
         rma_type: 'supplier_outbound',
         status: 'pending',
         disposition: 'Pending',
         supplier_name: 'PW Test Supplier',
         barcode: 'PWBC-1',
-        name: 'PW Item Parent',
+        name: 'PW Item Standalone',
         quantity: 3,
         unit_name: 'pc',
         created_at: '2026-11-28T05:00:00.000Z',
@@ -341,12 +341,22 @@ test('handleDailyFollowUp non-dryRun auto-disposes >10 simulated days, updates c
       {
         id: 602,
         parent_rma_id: 601,
-        rma_number: 'RMA-TEST-2026-0888-DISP',
+        rma_number: 'RMA-TEST-2026-0888-DISP-B',
         rma_type: 'supplier_outbound',
         status: 'pending',
         disposition: 'Pending',
-        created_at: '2026-11-28T05:00:00.000Z',
-        ai_document_metadata: { is_test_mode: true }
+        barcode: 'PWBC-1',
+        name: 'PW Item Split -B',
+        quantity: 1,
+        created_at: '2026-11-28T05:11:30.000Z',
+        ai_document_metadata: {
+          is_test_mode: true,
+          follow_up: {
+            enabled: true,
+            started_at: '2026-11-28T05:11:30.000Z'
+          }
+        },
+        audit_trail: []
       }
     ]
   });
@@ -385,15 +395,16 @@ test('handleDailyFollowUp non-dryRun auto-disposes >10 simulated days, updates c
   assert.equal(sentEmails[0].cc, 'qa-cc@pingconmarketing.com');
   assert.match(sentEmails[0].subject, /^\[TEST\] \[Auto-Disposed >10 Days\] RMA-TEST-2026-0888-DISP/);
 
-  const parent = db.reportRows.find((r) => r.id === 601);
-  const child = db.reportRows.find((r) => r.id === 602);
-  assert.equal(parent.status, 'resolved');
-  assert.equal(parent.disposition, '5- Scrap / Dispose');
-  assert.equal(parent.warehouse_location, 'Disposal / Scrap Area');
-  assert.ok(parent.ai_document_metadata.follow_up.auto_disposed_at);
-  assert.equal(parent.audit_trail[0].action, 'AUTO_DISPOSED_AFTER_10_DAYS');
-  assert.equal(child.status, 'resolved');
-  assert.equal(child.disposition, '5- Scrap / Dispose');
+  const expiredRow = db.reportRows.find((r) => r.id === 601);
+  const splitChildB = db.reportRows.find((r) => r.id === 602);
+  assert.equal(expiredRow.status, 'resolved');
+  assert.equal(expiredRow.disposition, '5- Scrap / Dispose');
+  assert.equal(expiredRow.warehouse_location, 'Disposal / Scrap Area');
+  assert.ok(expiredRow.ai_document_metadata.follow_up.auto_disposed_at);
+  assert.equal(expiredRow.audit_trail[0].action, 'AUTO_DISPOSED_AFTER_10_DAYS');
+  // Independent -B split ticket with fresh SLA must stay pending!
+  assert.equal(splitChildB.status, 'pending');
+  assert.equal(splitChildB.disposition, 'Pending');
 });
 
 test('handleDailyFollowUp surfaces top-level error string when an email or DB failure occurs', async () => {
@@ -674,8 +685,7 @@ test('Point 2 & 3 (Test & Live): explicit saved supplier email routes with inter
   assert.match(liveMail.html, /Internal Action Needed — Supplier Email Pending/i);
 });
 
-test('Point 4 & 5: mixed-supplier batch splits per supplier with scoped encrypted follow-up .xlsx attachments, and auto-dispose strips all supplier emails', async () => {
-  const { extractRmaUpdatesFromXlsxBuffer } = await import('../../api/_lib/imapReplySyncHandler.js');
+test('Point 4 & 5: separate single-item RMAs send isolated supplier follow-up .xlsx attachments, and auto-dispose strips all supplier emails', async () => {
   const sentEmails = [];
   const now = new Date('2026-11-28T05:30:00.000Z');
   const db = createSupabaseStub({
@@ -707,23 +717,22 @@ test('Point 4 & 5: mixed-supplier batch splits per supplier with scoped encrypte
     reports: [
       {
         id: 950,
-        rma_number: 'RMA-TEST-2026-0950-MIX',
+        rma_number: 'RMA-TEST-2026-0950-ACME',
         rma_type: 'supplier_outbound',
-        is_parent: true,
         status: 'pending',
-        supplier_name: 'Multiple Suppliers (Acme Corp, Suysing)',
+        supplier_name: 'Acme Corp',
+        name: 'Acme Cracker',
+        barcode: '111',
+        code: 'SKU-A1',
+        quantity: 2,
+        unit_name: 'box',
+        price: 111.11,
         created_at: '2026-11-28T05:29:00.000Z',
         notes: '[TEST_MODE]',
-        items: [
-          { id: 'it-1', name: 'Acme Cracker', barcode: '111', code: 'SKU-A1', quantity: 2, unit_name: 'box', price: 111.11, supplier_name: 'Acme Corp', supplier_email_to: 'acme@vendor-a.ph' },
-          { id: 'it-2', name: 'Suysing Oil', barcode: '222', code: 'SKU-S1', quantity: 5, unit_name: 'btl', price: 222.22, supplier_name: 'Suysing', supplier_email_to: 'leaked-suysing@suysing.ph' },
-          { id: 'it-3', name: 'Acme Juice', barcode: '333', code: 'SKU-A2', quantity: 4, unit_name: 'cs', price: 333.33, supplier_name: 'Acme Corp', supplier_email_to: 'acme@vendor-a.ph' },
-          { id: 'it-4', name: 'Unassigned Snack', barcode: '444', code: 'SKU-U1', quantity: 1, unit_name: 'pc', price: 44.44, supplier_name: 'Pending Assignment', supplier_email_to: '' }
-        ],
         ai_document_metadata: {
           is_test: true,
           test_mode: true,
-          follow_up: { enabled: true, started_at: '2026-11-28T05:29:00.000Z' }
+          follow_up: { enabled: true, started_at: '2026-11-28T05:29:00.000Z', supplier_email_to: 'acme@vendor-a.ph' }
         },
         audit_trail: []
       },
@@ -750,11 +759,11 @@ test('Point 4 & 5: mixed-supplier batch splits per supplier with scoped encrypte
     ]
   });
 
-  const resMix = createMockRes();
+  const resAcme = createMockRes();
   await handleDailyFollowUp(
     { method: 'POST', query: {}, body: {} },
-    resMix,
-    { action: 'daily-followup', isTestMode: true, dryRun: false, rmaNumber: 'RMA-TEST-2026-0950-MIX' },
+    resAcme,
+    { action: 'daily-followup', isTestMode: true, dryRun: false, rmaNumber: 'RMA-TEST-2026-0950-ACME' },
     {
       supabaseClient: db,
       authorizeCronOrAdmin: async () => ({ authorized: true, callerType: 'admin', actor: 'QA' }),
@@ -764,39 +773,23 @@ test('Point 4 & 5: mixed-supplier batch splits per supplier with scoped encrypte
         transporter: {
           async sendMail(mail) {
             sentEmails.push(mail);
-            return { messageId: `mix-${sentEmails.length}` };
+            return { messageId: `acme-${sentEmails.length}` };
           }
         }
       }),
       now
     }
   );
-  assert.equal(resMix.statusCode, 200);
-  assert.equal(sentEmails.length, 3);
+  assert.equal(resAcme.statusCode, 200);
+  assert.equal(sentEmails.length, 1);
 
-  const acmeMail = sentEmails.find((m) => m.to === 'acme@vendor-a.ph');
-  const suysingMail = sentEmails.find((m) => m.to === 'leaked-suysing@suysing.ph');
-  const pendingMail = sentEmails.find((m) => m.to === 'qa-internal@pingcon.ph');
-  assert.ok(acmeMail);
-  assert.ok(suysingMail);
-  assert.ok(pendingMail);
-
+  const acmeMail = sentEmails[0];
+  assert.equal(acmeMail.to, 'acme@vendor-a.ph');
   assert.match(acmeMail.html, /Acme Cracker/);
-  assert.match(acmeMail.html, /Acme Juice/);
-  assert.doesNotMatch(acmeMail.html, /Suysing Oil/);
-  assert.doesNotMatch(acmeMail.html, /Unassigned Snack/);
-  assert.match(suysingMail.html, /Suysing Oil/);
-  assert.doesNotMatch(suysingMail.html, /Acme Cracker/);
-  assert.doesNotMatch(suysingMail.html, /111\.11/);
   assert.equal(acmeMail.attachments?.length, 1);
-  assert.equal(suysingMail.attachments?.length, 1);
-  assert.equal(pendingMail.attachments?.length, 1);
 
   const acmeSheetXml = Buffer.from(acmeMail.attachments[0].content, 'base64').toString('utf8');
   assert.match(acmeSheetXml, /Acme Cracker/);
-  assert.match(acmeSheetXml, /Acme Juice/);
-  assert.doesNotMatch(acmeSheetXml, /Suysing Oil/);
-  assert.doesNotMatch(acmeSheetXml, /Unassigned Snack/);
   assert.equal(acmeSheetXml.includes('state="frozen"'), false);
   assert.equal(acmeSheetXml.includes('mergeCells'), false);
 
@@ -924,7 +917,7 @@ test('follow-up .xlsx attachment is encrypted with xlsx_protection_config, Case 
   assert.match(closedMail.html, /border-left:\s*3px solid #2563eb/i);
 });
 
-test('rma_auto_disposed profile takes precedence over rma_scrapped/new_rma in Test & Live and collectIntakePhotosFromReports extracts single/batch photos', async () => {
+test('rma_auto_disposed profile takes precedence over rma_scrapped/new_rma in Test & Live and collectIntakePhotosFromReports extracts standalone & multi-RMA photos', async () => {
   const { collectIntakePhotosFromReports } = await import('../../src/utils/rmaHelpers.js');
 
   const singlePhotos = collectIntakePhotosFromReports([
@@ -935,22 +928,21 @@ test('rma_auto_disposed profile takes precedence over rma_scrapped/new_rma in Te
   ], [], ['https://cdn.example.com/pickup1.jpg']);
   assert.deepEqual(singlePhotos, ['https://cdn.example.com/dmg1.jpg']);
 
-  const batchPhotos = collectIntakePhotosFromReports([
+  const consolidatedPhotos = collectIntakePhotosFromReports([
     {
       id: 10,
-      is_parent: true,
-      rma_number: 'RMA-2026-0999',
-      photos: JSON.stringify(['https://cdn.example.com/parent-dmg.jpg']),
-      items: [{ barcode: '111', photos: ['https://cdn.example.com/item1-dmg.jpg'] }]
+      rma_number: 'RMA-2026-0999-1',
+      photos: JSON.stringify(['https://cdn.example.com/rma1-dmg.jpg'])
+    },
+    {
+      id: 11,
+      rma_number: 'RMA-2026-0999-2',
+      photos: ['https://cdn.example.com/rma2-dmg.jpg']
     }
-  ], [
-    { id: 10, is_parent: true, rma_number: 'RMA-2026-0999' },
-    { id: 11, parent_rma_id: 10, rma_number: 'RMA-2026-0999', barcode: '222', photos: ['https://cdn.example.com/child-dmg.jpg'] }
   ]);
-  assert.deepEqual(batchPhotos, [
-    'https://cdn.example.com/parent-dmg.jpg',
-    'https://cdn.example.com/item1-dmg.jpg',
-    'https://cdn.example.com/child-dmg.jpg'
+  assert.deepEqual(consolidatedPhotos, [
+    'https://cdn.example.com/rma1-dmg.jpg',
+    'https://cdn.example.com/rma2-dmg.jpg'
   ]);
 
   const sentEmails = [];
@@ -1032,68 +1024,61 @@ test('rma_auto_disposed profile takes precedence over rma_scrapped/new_rma in Te
   assert.match(sentEmails[0].html, /autodisp-live@pingcon\.ph/);
 });
 
-test('per-item batch scoping isolates selected items for Debit Claim/Replacement forms, preserves sibling Pending status, and keeps open items in follow-up SLA', async () => {
+test('consolidated multi-RMA supplier claims bundle standalone single-item RMAs cleanly without affecting unrelated Pending RMAs', async () => {
   const {
-    buildScopedBatchReport,
-    getBatchItemOutcome,
-    isBatchItemClosed,
     getConsolidatedPickupItems,
     findConsolidatedRtvBatchReports
   } = await import('../../src/utils/rmaHelpers.js');
-  const { groupReportItemsBySupplierForFollowUp } = await import('../../src/utils/followUpWorkflow.js');
+  const { computeFourStepWorkflow } = await import('../../src/utils/followUpWorkflow.js');
 
-  const batchParent = {
+  const rma1 = {
     id: 4001,
-    is_parent: true,
-    rma_number: 'RMA-TEST-2026-4001-BAT',
+    rma_number: 'RMA-TEST-2026-4001-1',
     rma_type: 'supplier_outbound',
-    status: 'under_inspection',
-    disposition: 'Pending',
-    supplier_name: 'Multiple Suppliers (Acme Corp, Suysing)',
+    status: 'picked_up',
+    disposition: 'supplier_credit',
+    supplier_name: 'Suy Sing Commercial Corp',
+    name: 'Cowbell Condensed Milk 374g',
+    barcode: '111111',
+    code: 'P2257P',
+    quantity: 3,
+    unit_name: 'pc',
+    price_with_vat: 42.5,
     created_at: '2026-11-28T05:00:00.000Z',
-    notes: '[TEST_MODE]',
-    items: [
-      {
-        id: 'it-a',
-        name: 'Acme Cracker',
-        barcode: '111111',
-        code: 'SKU-A',
-        quantity: 2,
-        unit_name: 'box',
-        price_with_vat: 150,
-        supplier_name: 'Acme Corp',
-        status: 'picked_up',
-        disposition: 'supplier_credit',
-        simple_rtv_disposition: 'supplier_credit',
-        claim_number: 'RTV-TEST-2026-0099',
-        picked_up_at: '2026-11-28T06:00:00.000Z'
-      },
-      {
-        id: 'it-b',
-        name: 'Suysing Oil',
-        barcode: '222222',
-        code: 'SKU-S',
-        quantity: 5,
-        unit_name: 'btl',
-        price_with_vat: 200,
-        supplier_name: 'Suysing',
-        status: 'pending',
-        disposition: 'Pending'
-      }
-    ],
+    notes: '[TEST_MODE] [RTV_CLAIM: RTV-TEST-2026-0099]',
     ai_document_metadata: {
       is_test: true,
       test_mode: true,
-      has_partial_item_outcomes: true,
-      item_outcomes: {
-        'it-a': {
-          status: 'picked_up',
-          disposition: 'supplier_credit',
-          simple_rtv_disposition: 'supplier_credit',
-          claim_number: 'RTV-TEST-2026-0099',
-          picked_up_at: '2026-11-28T06:00:00.000Z'
-        }
+      simple_rtv_disposition: 'supplier_credit',
+      supplier_pickup: {
+        claim_number: 'RTV-TEST-2026-0099',
+        picked_up_at: '2026-11-28T06:00:00.000Z'
       },
+      follow_up: {
+        enabled: true,
+        started_at: '2026-11-28T05:00:00.000Z',
+        picked_up_at: '2026-11-28T06:00:00.000Z'
+      }
+    }
+  };
+  const rma2 = {
+    id: 4002,
+    rma_number: 'RMA-TEST-2026-4001-2',
+    rma_type: 'supplier_outbound',
+    status: 'pending',
+    disposition: 'Pending',
+    supplier_name: 'Suy Sing Commercial Corp',
+    name: 'Alba Oil 1L',
+    barcode: '222222',
+    code: 'SKU-S',
+    quantity: 5,
+    unit_name: 'btl',
+    price_with_vat: 200,
+    created_at: '2026-11-28T05:00:00.000Z',
+    notes: '[TEST_MODE]',
+    ai_document_metadata: {
+      is_test: true,
+      test_mode: true,
       follow_up: {
         enabled: true,
         started_at: '2026-11-28T05:00:00.000Z'
@@ -1101,44 +1086,19 @@ test('per-item batch scoping isolates selected items for Debit Claim/Replacement
     }
   };
 
-  // Item #1 is closed under RTV-TEST-2026-0099; Item #2 remains Pending with NO claim leaked from Item #1
-  assert.equal(isBatchItemClosed(batchParent.items[0], batchParent, 0), true);
-  assert.equal(isBatchItemClosed(batchParent.items[1], batchParent, 1), false);
-  const item1Outcome = getBatchItemOutcome(batchParent.items[0], batchParent, 0);
-  const item2Outcome = getBatchItemOutcome(batchParent.items[1], batchParent, 1);
-  assert.equal(item1Outcome.isPickedUp, true);
-  assert.equal(item1Outcome.claimNumber, 'RTV-TEST-2026-0099');
-  assert.equal(item2Outcome.choiceKey, 'pending');
-  assert.equal(item2Outcome.isPickedUp, false);
-  assert.equal(item2Outcome.claimNumber, null);
-
-  // Scoping strictly to Item #2 excludes Item #1 from Debit Claim / Replacement form line items
-  const scopedItem2 = buildScopedBatchReport(batchParent, new Set(['it-b']), []);
-  assert.equal(scopedItem2._isPartialBatchSelection, true);
-  assert.equal(scopedItem2.items.length, 1);
-  const pickupRows = getConsolidatedPickupItems({ report: scopedItem2, reports: [scopedItem2], allReports: [] }).items;
-  assert.equal(pickupRows.length, 1);
-  assert.equal(pickupRows[0].name, 'Suysing Oil');
-
-  // Re-opening Item #1's claim via findConsolidatedRtvBatchReports scopes strictly to Item #1
-  const claimGroup = findConsolidatedRtvBatchReports({
-    ...batchParent,
-    is_unpacked_manifest_item: true,
-    _itemKey: 'it-a',
-    claim_number: 'RTV-TEST-2026-0099'
-  }, [batchParent]);
+  // Re-opening RTV-TEST-2026-0099 resolves strictly RMA #1 (never pending RMA #2)
+  const claimGroup = findConsolidatedRtvBatchReports(rma1, [rma1, rma2]);
   assert.equal(claimGroup.length, 1);
-  assert.equal(claimGroup[0].items.length, 1);
-  assert.equal(claimGroup[0].items[0].name, 'Acme Cracker');
+  assert.equal(claimGroup[0].rma_number, 'RMA-TEST-2026-4001-1');
 
-  // Follow-up SLA keeps open Item #2 active while closing Item #1's supplier bucket
-  const groups = groupReportItemsBySupplierForFollowUp(batchParent, [], [], {
-    now: new Date('2026-11-28T05:05:00.000Z'),
-    testStepIntervalSeconds: 60
-  });
-  const acmeGroup = groups.find((g) => g.supplierName === 'Acme Corp');
-  const suysingGroup = groups.find((g) => g.supplierName === 'Suysing');
-  assert.equal(acmeGroup.workflow.isClosed, true);
-  assert.equal(suysingGroup.workflow.isClosed, false);
+  const pickupRows = getConsolidatedPickupItems({ report: rma1, reports: claimGroup, allReports: [rma1, rma2] }).items;
+  assert.equal(pickupRows.length, 1);
+  assert.equal(pickupRows[0].name, 'Cowbell Condensed Milk 374g');
+
+  // Workflows are strictly independent per standalone RMA
+  const wf1 = computeFourStepWorkflow(rma1, [], { now: new Date('2026-11-28T06:05:00.000Z'), testStepIntervalSeconds: 60 });
+  const wf2 = computeFourStepWorkflow(rma2, [], { now: new Date('2026-11-28T06:05:00.000Z'), testStepIntervalSeconds: 60 });
+  assert.equal(wf1.isClosed, true);
+  assert.equal(wf2.isClosed, false);
 });
 

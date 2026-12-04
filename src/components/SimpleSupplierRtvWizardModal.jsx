@@ -12,8 +12,6 @@ import { supplierDirectoryService, SUPPLIER_DIRECTORY_EVENT } from '../services/
 import {
   extractGoogleDriveFolderId,
   formatQuantityWithPackSize,
-  formatManifestBreakdown,
-  getReportManifestItems,
   getItemNeedsReorder,
   formatFourChoiceOutcome,
   computeItemPiecesAndValue,
@@ -22,22 +20,13 @@ import {
   isTestRecord,
   isTrashedRecord,
   isArchivedRecord,
-  isManifestSubItem,
   formatDateYmd,
   normalizePhotoUrlArray,
   getGpsAddressDisplay,
-  extractDistinctSuppliersFromItems,
-  isMixedSuppliersSummary,
-  isRealSupplierName,
-  getReportLineItemKey,
-  getBatchItemOutcome,
-  isBatchItemClosed,
-  buildScopedBatchReport,
-  resolveBatchItemOutcomeMeta
+  isRealSupplierName
 } from '../utils/rmaHelpers';
 import { stampWatermarkOnFiles } from '../utils/cameraWatermark';
 import {
-  groupReportItemsBySupplierForFollowUp,
   resolveReportPartyAndEmails
 } from '../utils/followUpWorkflow';
 import SupplierPickupFormModal from './SupplierPickupFormModal';
@@ -267,52 +256,22 @@ export default function SimpleSupplierRtvWizardModal({
 }) {
   const incomingNormalized = useMemo(() => {
     const base = Array.isArray(reports) && reports.length > 0 ? reports : (report ? [report] : []);
-    const parentList = [];
+    const list = [];
     const seenRmas = new Set();
-    const explicitKeysByRma = {};
-
-    const findFullParent = (entry, rmaKey) => {
-      if (entry?._fullBatchReport) return entry._fullBatchReport;
-      if (entry?.is_unpacked_manifest_item && Array.isArray(allReports) && allReports.length > 0) {
-        const hit =
-          (entry.parent_rma_id && allReports.find((p) => p && String(p.id) === String(entry.parent_rma_id))) ||
-          allReports.find((p) => p && !isManifestSubItem(p, allReports) && String(p.rma_number || p.rmaNumber || '').trim() === rmaKey);
-        if (hit) return hit;
-      }
-      return entry;
-    };
 
     base.forEach((r) => {
       if (!r) return;
       const k = String(r.rma_number || r.rmaNumber || r.id || '').trim();
-      if (!k) return;
-
-      if (r.is_unpacked_manifest_item) {
-        const itemKey = String(r._itemKey || (r._parentLineRef ? `line_${r._parentLineRef}` : '')).trim();
-        if (itemKey) {
-          if (!explicitKeysByRma[k]) explicitKeysByRma[k] = [];
-          if (!explicitKeysByRma[k].includes(itemKey)) explicitKeysByRma[k].push(itemKey);
-        }
-      } else if (Array.isArray(r._selectedItemKeys) && r._selectedItemKeys.length > 0) {
-        if (!explicitKeysByRma[k]) explicitKeysByRma[k] = [];
-        r._selectedItemKeys.forEach((ik) => {
-          const cleanIk = String(ik || '').trim();
-          if (cleanIk && !explicitKeysByRma[k].includes(cleanIk)) explicitKeysByRma[k].push(cleanIk);
-        });
-      }
-
-      if (!seenRmas.has(k)) {
-        seenRmas.add(k);
-        parentList.push(findFullParent(r, k));
-      }
+      if (!k || seenRmas.has(k)) return;
+      seenRmas.add(k);
+      list.push(r);
     });
 
     return {
-      reports: parentList,
-      explicitKeysByRma,
-      rawSignature: base.map((r) => `${r?.id || r?.rma_number || ''}:${r?._itemKey || ''}:${(r?._selectedItemKeys || []).join(',')}`).join('|')
+      reports: list,
+      rawSignature: list.map((r) => `${r?.id || r?.rma_number || ''}`).join('|')
     };
-  }, [reports, report, allReports]);
+  }, [reports, report]);
 
   const rawBatchReports = incomingNormalized.reports;
   const primaryInputReport = rawBatchReports[0] || null;
@@ -320,7 +279,8 @@ export default function SimpleSupplierRtvWizardModal({
 
   const [step, setStep] = useState('choose'); // 'choose' | 'pickup' | 'done'
   const [wizardReports, setWizardReports] = useState([]);
-  const [selectedItemKeysByRma, setSelectedItemKeysByRma] = useState({});
+  const [initialClaimReports, setInitialClaimReports] = useState([]);
+  const [sendPickupEmail, setSendPickupEmail] = useState(true);
   const [bundleSearchQuery, setBundleSearchQuery] = useState('');
   const [showBundleDropdown, setShowBundleDropdown] = useState(false);
   const [directoryContacts, setDirectoryContacts] = useState(() =>
@@ -404,8 +364,6 @@ export default function SimpleSupplierRtvWizardModal({
   catalogProductsRef.current = catalogProducts;
   const rawBatchReportsRef = useRef(rawBatchReports);
   rawBatchReportsRef.current = rawBatchReports;
-  const incomingExplicitKeysRef = useRef(incomingNormalized.explicitKeysByRma);
-  incomingExplicitKeysRef.current = incomingNormalized.explicitKeysByRma;
   const primaryInputReportRef = useRef(primaryInputReport);
   primaryInputReportRef.current = primaryInputReport;
 
@@ -433,13 +391,11 @@ export default function SimpleSupplierRtvWizardModal({
       return (bc && pBc === bc) || (sku && (pCode === sku || pSku === sku));
     });
 
-    const manifestFirstItem = Array.isArray(targetReport.items) && targetReport.items.length > 0 ? targetReport.items[0] : null;
     const relatedReport = (allReportsRef.current || []).find((r) => {
       if (!r || (targetReport.id && r.id === targetReport.id)) return false;
-      const sameParent = targetReport.id && r.parent_rma_id && String(r.parent_rma_id) === String(targetReport.id);
       const sameBc = bc && String(r.barcode || '').trim() === bc;
       const sameSku = sku && (String(r.code || '').trim() === sku || String(r.sku || '').trim() === sku);
-      return (sameParent || sameBc || sameSku) && !isPendingSupplierName(r.supplier_name || r.supplierName || r.supplier);
+      return (sameBc || sameSku) && !isPendingSupplierName(r.supplier_name || r.supplierName || r.supplier);
     });
 
     const partyCandidates = reportIsSupplier
@@ -451,8 +407,6 @@ export default function SimpleSupplierRtvWizardModal({
         matchedProd?.supplier_name,
         matchedProd?.supplierName,
         matchedProd?.supplier,
-        manifestFirstItem?.supplier_name,
-        manifestFirstItem?.supplierName,
         relatedReport?.supplier_name,
         relatedReport?.supplierName
       ]
@@ -470,9 +424,6 @@ export default function SimpleSupplierRtvWizardModal({
     const dirInitial = (reportIsSupplier && cleanInitSupplier)
       ? supplierDirectoryService.findBySupplierName(cleanInitSupplier, { isTestMode: modalIsTest })
       : null;
-    const followUpGroups = groupReportItemsBySupplierForFollowUp(targetReport, allReports, catalogProducts, {
-      directory: cachedDirList
-    });
     const followUpParty = resolveReportPartyAndEmails(targetReport, catalogProducts, {
       directory: cachedDirList
     });
@@ -487,15 +438,8 @@ export default function SimpleSupplierRtvWizardModal({
     };
     pushRawEmails(initFollowUpToSet, pickup.supplier_email_to);
     pushRawEmails(initFollowUpCcSet, pickup.supplier_email_cc);
-    if (followUpGroups.length > 0) {
-      followUpGroups.forEach((g) => {
-        (g.toEmails || []).forEach((e) => initFollowUpToSet.add(e));
-        (g.ccEmails || []).forEach((e) => initFollowUpCcSet.add(e));
-      });
-    } else {
-      (followUpParty.toEmails || []).forEach((e) => initFollowUpToSet.add(e));
-      (followUpParty.ccEmails || []).forEach((e) => initFollowUpCcSet.add(e));
-    }
+    (followUpParty.toEmails || []).forEach((e) => initFollowUpToSet.add(e));
+    (followUpParty.ccEmails || []).forEach((e) => initFollowUpCcSet.add(e));
     if (initFollowUpToSet.size === 0 && dirInitial?.email_to) {
       pushRawEmails(initFollowUpToSet, dirInitial.email_to);
     }
@@ -532,35 +476,7 @@ export default function SimpleSupplierRtvWizardModal({
     setTruckPlate(pickup.truck_plate || '');
 
     setWizardReports(activeBatchSnapshot);
-    const initialSelectionMap = {};
-    const explicitMap = incomingExplicitKeysRef.current || {};
-    activeBatchSnapshot.forEach((rep) => {
-      const rKey = String(rep.rma_number || rep.rmaNumber || rep.id || '').trim();
-      if (!rKey) return;
-      const manifest = getReportManifestItems(rep, allReportsRef.current || []);
-      if (manifest.length <= 1) return;
-      if (Array.isArray(explicitMap[rKey]) && explicitMap[rKey].length > 0) {
-        const explicitSet = new Set(explicitMap[rKey]);
-        const matchedKeys = manifest
-          .map((it, idx) => {
-            const k = getReportLineItemKey(it, idx);
-            const lk = `line_${idx + 1}`;
-            return (explicitSet.has(k) || explicitSet.has(lk)) ? k : null;
-          })
-          .filter(Boolean);
-        initialSelectionMap[rKey] = matchedKeys.length > 0
-          ? matchedKeys
-          : manifest.map((it, idx) => getReportLineItemKey(it, idx));
-      } else {
-        const openKeys = manifest
-          .map((it, idx) => (!isBatchItemClosed(it, rep, idx) ? getReportLineItemKey(it, idx) : null))
-          .filter(Boolean);
-        initialSelectionMap[rKey] = openKeys.length > 0
-          ? openKeys
-          : manifest.map((it, idx) => getReportLineItemKey(it, idx));
-      }
-    });
-    setSelectedItemKeysByRma(initialSelectionMap);
+    setInitialClaimReports(activeBatchSnapshot);
     setBundleSearchQuery('');
     setShowBundleDropdown(false);
     const savedProcessor = String(
@@ -620,6 +536,8 @@ export default function SimpleSupplierRtvWizardModal({
       r?.ai_document_metadata?.supplier_pickup?.picked_up_at ||
       String(r?.status || '').toLowerCase() === 'picked_up'
     ));
+    // Default ON for first-time pickup completion; default OFF when editing an already-emailed claim to prevent duplicate emails
+    setSendPickupEmail(!isPickedUpNow);
 
     if (initialMode === 'pickup_form' && isPickedUpNow) {
       setShowA4Form(true);
@@ -641,19 +559,6 @@ export default function SimpleSupplierRtvWizardModal({
     [wizardReports, rawBatchReports]
   );
 
-  const scopedWorkingBatchReports = useMemo(() => {
-    return workingBatchReports
-      .map((rep) => {
-        const rKey = String(rep?.rma_number || rep?.rmaNumber || rep?.id || '').trim();
-        const manifest = getReportManifestItems(rep, allReports);
-        if (manifest.length <= 1) return rep;
-        const savedKeys = selectedItemKeysByRma[rKey];
-        if (!Array.isArray(savedKeys)) return rep;
-        return buildScopedBatchReport(rep, new Set(savedKeys), allReports);
-      })
-      .filter(Boolean);
-  }, [workingBatchReports, selectedItemKeysByRma, allReports]);
-
   const distinctSuppliersInBatch = useMemo(() => {
     const map = new Map();
     const addCandidate = (rawVal) => {
@@ -663,23 +568,17 @@ export default function SimpleSupplierRtvWizardModal({
       if (!map.has(k)) map.set(k, clean);
     };
 
-    scopedWorkingBatchReports.forEach((r) => {
-      const items = getReportManifestItems(r, allReports);
-      const itemSuppliers = extractDistinctSuppliersFromItems(items);
-      if (itemSuppliers.length > 0) {
-        itemSuppliers.forEach(addCandidate);
-      } else {
-        const cand = [
-          r?.ai_document_metadata?.supplier_pickup?.supplier_name,
-          r?.supplier_name,
-          r?.supplierName,
-          r?.supplier
-        ].find((s) => isRealSupplierName(s) && !isPendingSupplierName(s));
-        addCandidate(cand);
-      }
+    workingBatchReports.forEach((r) => {
+      const cand = [
+        r?.ai_document_metadata?.supplier_pickup?.supplier_name,
+        r?.supplier_name,
+        r?.supplierName,
+        r?.supplier
+      ].find((s) => isRealSupplierName(s) && !isPendingSupplierName(s));
+      addCandidate(cand);
     });
     return Array.from(map.values());
-  }, [scopedWorkingBatchReports, allReports]);
+  }, [workingBatchReports]);
 
   const wizardCurrentIsTest = useMemo(
     () => workingBatchReports.some((r) => isTestRecord(r)),
@@ -722,14 +621,14 @@ export default function SimpleSupplierRtvWizardModal({
     const q = bundleSearchQuery.trim().toLowerCase();
     return (allReports || [])
       .filter((r) => {
-        if (!r || isTrashedRecord(r) || isArchivedRecord(r) || isManifestSubItem(r, allReports)) return false;
+        if (!r || isTrashedRecord(r) || isArchivedRecord(r)) return false;
         if (Boolean(isTestRecord(r)) !== Boolean(wizardCurrentIsTest)) return false;
         const rStream = r.rma_type === 'supplier_outbound' ? 'supplier_outbound' : 'customer_inbound';
         if (rStream !== primaryStream) return false;
         const key = String(r.rma_number || r.rmaNumber || r.id || '').trim();
         if (!key || activeBatchIdsSet.has(key)) return false;
         if (!q) return true;
-        const parentMatch = (
+        return (
           key.toLowerCase().includes(q) ||
           String(r.name || '').toLowerCase().includes(q) ||
           String(r.code || r.sku || '').toLowerCase().includes(q) ||
@@ -737,14 +636,6 @@ export default function SimpleSupplierRtvWizardModal({
           String(r.supplier_name || '').toLowerCase().includes(q) ||
           String(r.store_branch || '').toLowerCase().includes(q)
         );
-        if (parentMatch) return true;
-        const childItems = getReportManifestItems(r, allReports);
-        return childItems.some((it) => (
-          String(it?.name || it?.productName || '').toLowerCase().includes(q) ||
-          String(it?.code || it?.sku || '').toLowerCase().includes(q) ||
-          String(it?.barcode || '').toLowerCase().includes(q) ||
-          String(it?.supplier_name || it?.supplierName || '').toLowerCase().includes(q)
-        ));
       })
       .slice(0, 20);
   }, [allReports, primaryInputReport, wizardCurrentIsTest, activeBatchIdsSet, bundleSearchQuery]);
@@ -770,50 +661,18 @@ export default function SimpleSupplierRtvWizardModal({
 
   const activeBatchReports = (Array.isArray(savedBatchReports) && savedBatchReports.length > 0)
     ? savedBatchReports
-    : scopedWorkingBatchReports;
+    : workingBatchReports;
 
-  const batchRmaEntries = workingBatchReports
-    .map((rep) => {
-      const rKey = String(rep?.rma_number || rep?.rmaNumber || rep?.id || '').trim();
-      const lines = getReportManifestItems(rep, allReports);
-      if (lines.length <= 1) return null;
-      const selectedKeys = Array.isArray(selectedItemKeysByRma[rKey])
-        ? selectedItemKeysByRma[rKey]
-        : lines.map((it, idx) => getReportLineItemKey(it, idx));
-      return {
-        report: rep,
-        rmaKey: rKey,
-        lines,
-        selectedKeys,
-        selectedSet: new Set(selectedKeys)
-      };
-    })
-    .filter(Boolean);
-
-  const hasPartialBatchSelection = batchRmaEntries.some((entry) => entry.selectedKeys.length < entry.lines.length);
-
-  const handleToggleBatchItem = (rmaKey, itemKey) => {
-    setSelectedItemKeysByRma((prev) => {
-      const entry = batchRmaEntries.find((e) => e.rmaKey === rmaKey);
-      const current = Array.isArray(prev[rmaKey])
-        ? prev[rmaKey]
-        : (entry ? entry.lines.map((it, idx) => getReportLineItemKey(it, idx)) : []);
-      const exists = current.includes(itemKey);
-      const next = exists ? current.filter((k) => k !== itemKey) : [...current, itemKey];
-      return { ...prev, [rmaKey]: next };
-    });
-    setSavedBatchReports(null);
-    setErrorMsg('');
-  };
-
-  const handleSetBatchItemsSelection = (rmaKey, nextKeys) => {
-    setSelectedItemKeysByRma((prev) => ({
-      ...prev,
-      [rmaKey]: Array.from(new Set(nextKeys))
-    }));
-    setSavedBatchReports(null);
-    setErrorMsg('');
-  };
+  // Track RMAs that were originally part of this saved claim/pickup and removed via "×" so they revert to Pending on Save
+  const removedClaimReports = initialClaimReports.filter((orig) => {
+    const origKey = String(orig?.rma_number || orig?.rmaNumber || orig?.id || '').trim();
+    if (!origKey || activeBatchIdsSet.has(origKey)) return false;
+    return Boolean(
+      orig?.ai_document_metadata?.supplier_pickup?.picked_up_at ||
+      String(orig?.status || '').toLowerCase() === 'picked_up' ||
+      extractExistingClaimIdFromReport(orig)
+    );
+  });
 
   const handlePartyNameChange = (nextVal) => {
     setSupplierName(nextVal);
@@ -837,31 +696,6 @@ export default function SimpleSupplierRtvWizardModal({
       }
       return [...base, candidate];
     });
-    const candLines = getReportManifestItems(candidate, allReports);
-    if (candLines.length > 1) {
-      const openEntries = candLines
-        .map((it, idx) => ({
-          it,
-          idx,
-          key: getReportLineItemKey(it, idx),
-          isOpen: !isBatchItemClosed(it, candidate, idx)
-        }))
-        .filter((e) => e.isOpen);
-      const pool = openEntries.length > 0
-        ? openEntries
-        : candLines.map((it, idx) => ({ it, idx, key: getReportLineItemKey(it, idx), isOpen: true }));
-      const activeSupNorm = supplierName.trim().toLowerCase();
-      const supMatched = activeSupNorm && !isPendingSupplierName(activeSupNorm)
-        ? pool.filter((e) => String(e.it?.supplier_name || e.it?.supplierName || e.it?.supplier || '').trim().toLowerCase() === activeSupNorm)
-        : [];
-      const defaultKeys = (supMatched.length > 0 && supMatched.length < pool.length)
-        ? supMatched.map((e) => e.key)
-        : pool.map((e) => e.key);
-      setSelectedItemKeysByRma((prev) => ({
-        ...prev,
-        [candKey]: defaultKeys
-      }));
-    }
     setSavedBatchReports(null);
     setBundleSearchQuery('');
     setShowBundleDropdown(false);
@@ -874,12 +708,6 @@ export default function SimpleSupplierRtvWizardModal({
       if (base.length <= 1) return base;
       return base.filter((x) => (x.rma_number || x.rmaNumber || String(x.id || '')) !== targetRmaNum);
     });
-    setSelectedItemKeysByRma((prev) => {
-      if (!(targetRmaNum in prev)) return prev;
-      const next = { ...prev };
-      delete next[targetRmaNum];
-      return next;
-    });
     setSavedBatchReports(null);
   };
   const activeReport = savedReport || activeBatchReports[0] || workingBatchReports[0] || primaryInputReport;
@@ -890,13 +718,12 @@ export default function SimpleSupplierRtvWizardModal({
   const isSupplierStream = activeReport.rma_type === 'supplier_outbound';
   const optionsList = getFourOptions(isSupplierStream);
 
-  const hasMultipleSuppliersConflict = (isConsolidatedBatch || batchRmaEntries.length > 0) && distinctSuppliersInBatch.length > 1;
+  const hasMultipleSuppliersConflict = isConsolidatedBatch && distinctSuppliersInBatch.length > 1;
 
   const batchSummary = activeBatchReports.length > 0
     ? getConsolidatedPickupItems({
         report: activeReport,
         reports: activeBatchReports,
-        allReports,
         catalogProducts,
         combineIdentical: false
       })
@@ -904,17 +731,14 @@ export default function SimpleSupplierRtvWizardModal({
   const grandBatchPieces = batchSummary.items.reduce((s, it) => s + it.totalPieces, 0);
   const grandBatchValue = batchSummary.items.reduce((s, it) => s + it.lineTotal, 0);
 
-  const manifestItems = getReportManifestItems(activeReport, allReports);
-  const isManifest = manifestItems.length > 1 || Number(activeReport.total_items) > 1;
   const currentOutcome = formatFourChoiceOutcome(activeReport);
   const isAlreadyPickedUp = currentOutcome.isPickedUp;
   const supplierMissing = isPendingSupplierName(supplierName);
-  const effectiveClaimNumber = hasPartialBatchSelection
-    ? (currentOutcome.claimNumber || (Array.isArray(savedBatchReports) && savedBatchReports.length > 0 ? existingClaimNumber : null) || null)
-    : (existingClaimNumber ||
-       currentOutcome.claimNumber ||
-       activeBatchReports.map((r) => extractExistingClaimIdFromReport(r)).find(Boolean) ||
-       null);
+  const effectiveClaimNumber =
+    existingClaimNumber ||
+    currentOutcome.claimNumber ||
+    activeBatchReports.map((r) => extractExistingClaimIdFromReport(r)).find(Boolean) ||
+    null;
 
   const handleSelectPhotos = async (slotKey, filesInput) => {
     const incomingFiles = filesInput instanceof File
@@ -1141,23 +965,15 @@ export default function SimpleSupplierRtvWizardModal({
         : (waitOnly ? ' (waiting for driver)' : '');
 
       const dbUpdatedList = [];
-      const scopedUpdatedList = [];
-      const targetsToSave = scopedWorkingBatchReports;
+      const targetsToSave = workingBatchReports;
       for (let i = 0; i < targetsToSave.length; i++) {
-        const scopedRep = targetsToSave[i];
-        const fullRep = scopedRep._fullBatchReport || scopedRep;
-        const isPartialRep = Boolean(scopedRep._isPartialBatchSelection);
-        const selKeys = Array.isArray(scopedRep._selectedItemKeys) ? scopedRep._selectedItemKeys : [];
-        const selRefs = Array.isArray(scopedRep._selectedLineRefs) ? scopedRep._selectedLineRefs : [];
-        const itemScopeTag = isPartialRep
-          ? ` [Per-Item: ${selKeys.length} of ${scopedRep._totalBatchItemsCount} item(s)]`
-          : '';
+        const rep = targetsToSave[i];
 
         if (isConsolidatedBatch) {
-          setUploadProgress(`Updating RMA ${i + 1} of ${targetsToSave.length} (${scopedRep.rma_number})...`);
+          setUploadProgress(`Updating RMA ${i + 1} of ${targetsToSave.length} (${rep.rma_number})...`);
         }
-        const repMeta = (scopedRep.ai_document_metadata && typeof scopedRep.ai_document_metadata === 'object')
-          ? scopedRep.ai_document_metadata
+        const repMeta = (rep.ai_document_metadata && typeof rep.ai_document_metadata === 'object')
+          ? rep.ai_document_metadata
           : {};
         const repPickup = (repMeta.supplier_pickup && typeof repMeta.supplier_pickup === 'object')
           ? repMeta.supplier_pickup
@@ -1168,8 +984,8 @@ export default function SimpleSupplierRtvWizardModal({
             ...repPickup,
             disposition: optionId,
             disposition_label: opt.title,
-            supplier_name: isSupplierStream ? effectiveSupplier : (!isPendingSupplierName(scopedRep.supplier_name) ? scopedRep.supplier_name : ''),
-            ...(isSupplierStream ? {} : { customer_name: cleanSupplier || repPickup.customer_name || scopedRep.store_branch || '' }),
+            supplier_name: isSupplierStream ? effectiveSupplier : (!isPendingSupplierName(rep.supplier_name) ? rep.supplier_name : ''),
+            ...(isSupplierStream ? {} : { customer_name: cleanSupplier || repPickup.customer_name || rep.store_branch || '' }),
             supplier_email_to: supplierEmailTo.trim(),
             supplier_email_cc: supplierEmailCc.trim(),
             ...(isConsolidatedBatch ? { consolidated_rma_numbers: batchRmaNumbers } : {}),
@@ -1190,50 +1006,32 @@ export default function SimpleSupplierRtvWizardModal({
           metadataPatch.supplier_pickup = updatedPickup;
         }
 
-        const updated = await catalogService.saveSimpleSupplierRtvDisposition(fullRep, {
+        const updated = await catalogService.saveSimpleSupplierRtvDisposition(rep, {
           disposition: optionId,
           status: nextStatus,
           warehouse_location: nextLocation,
-          supplier_name: isSupplierStream ? effectiveSupplier : (scopedRep.supplier_name || effectiveSupplier),
-          unifyMixedSuppliers: Boolean(confirmUnifySupplier),
-          selectedItemKeys: selKeys.length > 0 ? selKeys : undefined,
-          selectedLineRefs: selRefs.length > 0 ? selRefs : undefined,
+          supplier_name: isSupplierStream ? effectiveSupplier : (rep.supplier_name || effectiveSupplier),
           actorName: cleanProcessedBy,
           inspected_by: cleanProcessedBy,
           clearWorkflowResolution: true,
           auditAction: isConsolidatedBatch ? 'CONSOLIDATED_4CHOICE_DECISION' : 'SIMPLE_4CHOICE_DECISION',
-          auditNote: `Staff selected "${opt.title}"${auditDetail}${itemScopeTag}${isConsolidatedBatch ? ` [Batch of ${targetsToSave.length} RMAs]` : ''}`,
+          auditNote: `Staff selected "${opt.title}"${auditDetail}${isConsolidatedBatch ? ` [Consolidated: ${targetsToSave.length} RMAs]` : ''}`,
           metadataPatch
         });
         dbUpdatedList.push(updated);
-        if (isPartialRep) {
-          const scopedFresh = buildScopedBatchReport(updated, new Set(selKeys), allReports) || scopedRep;
-          scopedUpdatedList.push({
-            ...scopedFresh,
-            status: nextStatus,
-            disposition: optionId,
-            warehouse_location: nextLocation,
-            ai_document_metadata: {
-              ...(scopedFresh.ai_document_metadata || {}),
-              ...metadataPatch
-            }
-          });
-        } else {
-          scopedUpdatedList.push(updated);
-        }
       }
 
       if (optionId === 'scrap' || optionId === 'restock_good') {
         setUploadProgress(
           isConsolidatedBatch
-            ? `Sending ONE consolidated email for ${scopedUpdatedList.length} RMAs...`
+            ? `Sending ONE consolidated email for ${dbUpdatedList.length} RMAs...`
             : 'Sending lifecycle email notification...'
         );
         try {
           await notificationService.sendRmaLifecycleNotification({
             eventType: optionId === 'scrap' ? 'scrapped' : 'restocked',
-            report: scopedUpdatedList[0],
-            reports: scopedUpdatedList,
+            report: dbUpdatedList[0],
+            reports: dbUpdatedList,
             allReports,
             catalogProducts,
             actorName: cleanProcessedBy,
@@ -1245,8 +1043,8 @@ export default function SimpleSupplierRtvWizardModal({
         }
       }
 
-      setSavedReport(scopedUpdatedList[0]);
-      setSavedBatchReports(scopedUpdatedList);
+      setSavedReport(dbUpdatedList[0]);
+      setSavedBatchReports(dbUpdatedList);
       setStep('done');
       onSuccess?.(dbUpdatedList.length > 1 ? dbUpdatedList : dbUpdatedList[0]);
     } catch (err) {
@@ -1260,8 +1058,8 @@ export default function SimpleSupplierRtvWizardModal({
 
   const handleCompletePickupAndGenerateForm = async () => {
     setErrorMsg('');
-    if (scopedWorkingBatchReports.length === 0 || batchSummary.items.length === 0) {
-      setErrorMsg('Please select at least 1 item to include on the Debit Claim / Replacement Form before continuing.');
+    if (workingBatchReports.length === 0 || batchSummary.items.length === 0) {
+      setErrorMsg('Please select at least 1 RMA to include on the Debit Claim / Replacement Form before continuing.');
       return;
     }
     const cleanProcessedBy = processedBy.trim();
@@ -1452,36 +1250,27 @@ export default function SimpleSupplierRtvWizardModal({
           resolvedClaimNumber = supplierClaimService.generateRtvId(existingClaimsList || [], isTest);
         }
       } else if (!isSupplierStream && activeOpt.id === 'customer_exchange' && !resolvedClaimNumber) {
-        resolvedClaimNumber = supplierClaimService.generateBufferId([...allReports, ...scopedWorkingBatchReports], isTest);
+        resolvedClaimNumber = supplierClaimService.generateBufferId([...allReports, ...workingBatchReports], isTest);
       }
 
       if (resolvedClaimNumber) {
         setExistingClaimNumber(resolvedClaimNumber);
       }
 
-      const targetsToSave = scopedWorkingBatchReports;
+      const targetsToSave = workingBatchReports;
       setUploadProgress(
         isConsolidatedBatch
           ? `Synchronizing ${targetsToSave.length} bundled RMAs (${resolvedClaimNumber || rmaNumber})...`
           : 'Saving pickup verification & generating Letter form...'
       );
       const nowIso = new Date().toISOString();
-      const pickedUpAtIso = (!hasPartialBatchSelection && existingPickup.picked_up_at) || nowIso;
+      const pickedUpAtIso = existingPickup.picked_up_at || nowIso;
 
       const dbUpdatedList = [];
-      const scopedUpdatedList = [];
       for (let idx = 0; idx < targetsToSave.length; idx++) {
-        const scopedRep = targetsToSave[idx];
-        const fullRep = scopedRep._fullBatchReport || scopedRep;
-        const isPartialRep = Boolean(scopedRep._isPartialBatchSelection);
-        const selKeys = Array.isArray(scopedRep._selectedItemKeys) ? scopedRep._selectedItemKeys : [];
-        const selRefs = Array.isArray(scopedRep._selectedLineRefs) ? scopedRep._selectedLineRefs : [];
-        const itemScopeTag = isPartialRep
-          ? ` [Per-Item: ${selKeys.length} of ${scopedRep._totalBatchItemsCount} item(s)]`
-          : '';
-
-        const repMeta = (scopedRep.ai_document_metadata && typeof scopedRep.ai_document_metadata === 'object')
-          ? scopedRep.ai_document_metadata
+        const rep = targetsToSave[idx];
+        const repMeta = (rep.ai_document_metadata && typeof rep.ai_document_metadata === 'object')
+          ? rep.ai_document_metadata
           : {};
         const repPickup = (repMeta.supplier_pickup && typeof repMeta.supplier_pickup === 'object')
           ? repMeta.supplier_pickup
@@ -1493,8 +1282,7 @@ export default function SimpleSupplierRtvWizardModal({
           disposition_label: activeOpt.title,
           claim_number: resolvedClaimNumber || null,
           consolidated_rma_numbers: batchRmaNumbers,
-          ...(isPartialRep ? { item_keys: selKeys, line_refs: selRefs } : {}),
-          supplier_name: isSupplierStream ? cleanSupplier : (!isPendingSupplierName(scopedRep.supplier_name) ? scopedRep.supplier_name : ''),
+          supplier_name: isSupplierStream ? cleanSupplier : (!isPendingSupplierName(rep.supplier_name) ? rep.supplier_name : ''),
           ...(isSupplierStream ? {} : { customer_name: cleanSupplier }),
           supplier_email_to: cleanEmailTo,
           supplier_email_cc: cleanEmailCc,
@@ -1505,28 +1293,25 @@ export default function SimpleSupplierRtvWizardModal({
           photos: uploadedUrlMap,
           drive_folder_id: currentFolderId || null,
           drive_folder_url: currentFolderUrl || null,
-          picked_up_at: (!isPartialRep && repPickup.picked_up_at) || pickedUpAtIso,
+          picked_up_at: repPickup.picked_up_at || pickedUpAtIso,
           updated_at: nowIso,
           processed_by: cleanProcessedBy
         };
 
         const nextLocation = isSupplierStream ? 'Supplier Return Area (RTV)' : 'Customer Return Area';
-        const updatedRep = await catalogService.saveSimpleSupplierRtvDisposition(fullRep, {
+        const updatedRep = await catalogService.saveSimpleSupplierRtvDisposition(rep, {
           disposition: activeOpt.id,
           status: 'picked_up',
           warehouse_location: nextLocation,
-          supplier_name: isSupplierStream ? cleanSupplier : (scopedRep.supplier_name || cleanSupplier),
-          unifyMixedSuppliers: Boolean(confirmUnifySupplier),
-          selectedItemKeys: selKeys.length > 0 ? selKeys : undefined,
-          selectedLineRefs: selRefs.length > 0 ? selRefs : undefined,
+          supplier_name: isSupplierStream ? cleanSupplier : (rep.supplier_name || cleanSupplier),
           actorName: cleanProcessedBy,
           inspected_by: cleanProcessedBy,
           clearWorkflowResolution: true,
           google_drive_folder_id: currentFolderId || null,
           google_drive_folder_url: currentFolderUrl || null,
           appendPhotoUrls: newPhotoUrls,
-          auditAction: repPickup.picked_up_at && !isPartialRep ? 'PICKUP_DETAILS_UPDATED' : 'SUPPLIER_DRIVER_PICKUP_VERIFIED',
-          auditNote: `${repPickup.picked_up_at && !isPartialRep ? 'Updated' : 'Picked up by'} ${driverName.trim()} (Plate ${truckPlate.trim().toUpperCase()}) for "${activeOpt.title}"${resolvedClaimNumber ? ` [${resolvedClaimNumber}]` : ''}${itemScopeTag}${isConsolidatedBatch ? ` (Consolidated Batch: ${batchRmaNumbers.length} RMAs)` : ''} with ${totalSavedPhotosCount} Drive photo(s) archived.`,
+          auditAction: repPickup.picked_up_at ? 'PICKUP_DETAILS_UPDATED' : 'SUPPLIER_DRIVER_PICKUP_VERIFIED',
+          auditNote: `${repPickup.picked_up_at ? 'Updated' : 'Picked up by'} ${driverName.trim()} (Plate ${truckPlate.trim().toUpperCase()}) for "${activeOpt.title}"${resolvedClaimNumber ? ` [${resolvedClaimNumber}]` : ''}${isConsolidatedBatch ? ` (Consolidated: ${batchRmaNumbers.length} RMAs)` : ''} with ${totalSavedPhotosCount} Drive photo(s) archived.`,
           metadataPatch: {
             simple_rtv_disposition: activeOpt.id,
             simple_rtv_label: activeOpt.title,
@@ -1537,46 +1322,40 @@ export default function SimpleSupplierRtvWizardModal({
           }
         });
         dbUpdatedList.push(updatedRep);
+      }
 
-        if (isPartialRep) {
-          const scopedFresh = buildScopedBatchReport(updatedRep, new Set(selKeys), allReports) || scopedRep;
-          scopedUpdatedList.push({
-            ...scopedFresh,
-            status: 'picked_up',
-            disposition: activeOpt.id,
-            warehouse_location: nextLocation,
-            ai_document_metadata: {
-              ...(scopedFresh.ai_document_metadata || {}),
-              simple_rtv_disposition: activeOpt.id,
-              simple_rtv_label: activeOpt.title,
-              simple_rtv_updated_at: pickupPayload.picked_up_at,
-              simple_rtv_updated_by: cleanProcessedBy,
-              supplier_pickup: pickupPayload
-            }
-          });
-        } else {
-          scopedUpdatedList.push(updatedRep);
+      // Automatically revert any RMAs that were removed from this claim during edit back to Pending
+      if (removedClaimReports.length > 0) {
+        setUploadProgress(`Reverting ${removedClaimReports.length} removed RMA(s) back to Pending...`);
+        for (const rem of removedClaimReports) {
+          try {
+            await catalogService.resetReportToPending(
+              rem.id,
+              rem.rma_number || rem.rmaNumber,
+              cleanProcessedBy,
+              {
+                reasonNote: `Removed from ${resolvedClaimNumber || 'pickup claim'} during edit by ${cleanProcessedBy} — automatically reverted to Pending.`
+              }
+            );
+          } catch (resetErr) {
+            console.warn(`Could not auto-revert removed RMA ${rem.rma_number}:`, resetErr?.message || resetErr);
+          }
         }
       }
 
-      // Persist ONE consolidated Claim record containing STRICTLY the selected items
+      // Persist ONE consolidated Claim record containing STRICTLY the remaining standalone RMAs
       if ((shouldPersistSupplierClaim || resolvedClaimNumber) && isSupplierStream && resolvedClaimNumber) {
-        const claimItems = [];
-        scopedUpdatedList.forEach((rep) => {
+        const claimItems = dbUpdatedList.map((rep) => {
           const repRma = rep.rma_number || rep.rmaNumber;
-          const repChildren = getReportManifestItems(rep, allReports);
-          const lines = repChildren.length > 0 ? repChildren : [rep];
-          lines.forEach((it) => {
-            const calc = computeItemPiecesAndValue(it, catalogProducts);
-            claimItems.push({
-              ...it,
-              rma_number: repRma,
-              supplier_name: cleanSupplier,
-              quantity: calc.rawQty || Number(it.quantity) || 1,
-              price: calc.recordedUnitPrice,
-              price_with_vat: calc.recordedUnitPrice
-            });
-          });
+          const calc = computeItemPiecesAndValue(rep, catalogProducts);
+          return {
+            ...rep,
+            rma_number: repRma,
+            supplier_name: cleanSupplier,
+            quantity: calc.rawQty || Number(rep.quantity) || 1,
+            price: calc.recordedUnitPrice,
+            price_with_vat: calc.recordedUnitPrice
+          };
         });
         const totalUnits = claimItems.reduce((sum, it) => sum + (Number(it.quantity) || 1), 0);
         const totalClaimAmt = claimItems.reduce((sum, it) => {
@@ -1592,23 +1371,20 @@ export default function SimpleSupplierRtvWizardModal({
           totalQuantity: totalUnits,
           totalClaimAmount: totalClaimAmt,
           notes: isTest
-            ? `[TEST_MODE] Sandbox${isConsolidatedBatch ? ' Consolidated' : ''} RTV Claim (${batchRmaNumbers.length} RMAs${hasPartialBatchSelection ? ' — Per-Item Scoped' : ''})`
-            : (isConsolidatedBatch ? `Consolidated Claim (${batchRmaNumbers.length} RMAs${hasPartialBatchSelection ? ' — Per-Item Scoped' : ''}): ${batchRmaNumbers.join(', ')}` : (hasPartialBatchSelection ? 'Per-Item Scoped Batch Claim' : '')),
+            ? `[TEST_MODE] Sandbox${isConsolidatedBatch ? ' Consolidated' : ''} RTV Claim (${batchRmaNumbers.length} RMAs)`
+            : (isConsolidatedBatch ? `Consolidated Claim (${batchRmaNumbers.length} RMAs): ${batchRmaNumbers.join(', ')}` : ''),
           isTest,
-          preserveReportFields: true,
-          skipParentNotesTag: hasPartialBatchSelection
+          preserveReportFields: true
         });
 
         const tag = `[RTV: ${resolvedClaimNumber}]`;
-        if (!hasPartialBatchSelection) {
-          for (let i = 0; i < scopedUpdatedList.length; i++) {
-            const curNotes = String(scopedUpdatedList[i]?.notes || '');
-            if (!curNotes.includes(tag)) {
-              scopedUpdatedList[i] = {
-                ...scopedUpdatedList[i],
-                notes: curNotes ? `${curNotes}\n${tag}` : tag
-              };
-            }
+        for (let i = 0; i < dbUpdatedList.length; i++) {
+          const curNotes = String(dbUpdatedList[i]?.notes || '');
+          if (!curNotes.includes(tag)) {
+            dbUpdatedList[i] = {
+              ...dbUpdatedList[i],
+              notes: curNotes ? `${curNotes}\n${tag}` : tag
+            };
           }
         }
       }
@@ -1616,28 +1392,32 @@ export default function SimpleSupplierRtvWizardModal({
       const isExchangeOutcome =
         activeOpt.id === 'supplier_exchange' ||
         activeOpt.id === 'customer_exchange';
-      setUploadProgress(
-        isConsolidatedBatch
-          ? `Generating consolidated PDF & emailing for ${scopedUpdatedList.length} RMAs...`
-          : 'Generating PDF form & dispatching email notification...'
-      );
-      try {
-        await notificationService.sendRmaLifecycleNotification({
-          eventType: isExchangeOutcome ? 'pickup_replacement' : 'pickup_debit_claim',
-          report: scopedUpdatedList[0],
-          reports: scopedUpdatedList,
-          allReports,
-          catalogProducts,
-          actorName: cleanProcessedBy,
-          isTestMode: isTest,
-          customRecipients: wizardCustomRecipients
-        });
-      } catch (mailErr) {
-        console.warn('Non-blocking error sending pickup notification email:', mailErr);
+
+      if (sendPickupEmail) {
+        setUploadProgress(
+          isConsolidatedBatch
+            ? `Generating consolidated PDF & emailing for ${dbUpdatedList.length} RMAs...`
+            : 'Generating PDF form & dispatching email notification...'
+        );
+        try {
+          await notificationService.sendRmaLifecycleNotification({
+            eventType: isExchangeOutcome ? 'pickup_replacement' : 'pickup_debit_claim',
+            report: dbUpdatedList[0],
+            reports: dbUpdatedList,
+            allReports,
+            catalogProducts,
+            actorName: cleanProcessedBy,
+            isTestMode: isTest,
+            customRecipients: wizardCustomRecipients
+          });
+        } catch (mailErr) {
+          console.warn('Non-blocking error sending pickup notification email:', mailErr);
+        }
       }
 
-      setSavedReport(scopedUpdatedList[0]);
-      setSavedBatchReports(scopedUpdatedList);
+      setInitialClaimReports(dbUpdatedList);
+      setSavedReport(dbUpdatedList[0]);
+      setSavedBatchReports(dbUpdatedList);
       setStep('done');
       setShowA4Form(true);
       onSuccess?.(dbUpdatedList.length > 1 ? dbUpdatedList : dbUpdatedList[0]);
@@ -1799,8 +1579,6 @@ export default function SimpleSupplierRtvWizardModal({
                       ) : (
                         bundleCandidateOptions.map((cand) => {
                           const cNum = cand.rma_number || cand.rmaNumber || String(cand.id || '');
-                          const candLines = getReportManifestItems(cand, allReports);
-                          const isCandBatch = candLines.length > 1;
                           return (
                             <button
                               key={cNum}
@@ -1814,12 +1592,7 @@ export default function SimpleSupplierRtvWizardModal({
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className="font-mono font-black text-indigo-700 dark:text-indigo-300">{cNum}</span>
-                                  {isCandBatch && (
-                                    <span className="px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-950/70 text-purple-800 dark:text-purple-200 text-[10px] font-black">
-                                      Batch ({candLines.length} items — pick per item)
-                                    </span>
-                                  )}
-                                  {!isCandBatch && (cand.code || cand.sku) && (
+                                  {(cand.code || cand.sku) && (
                                     <span className="font-mono text-[10px] text-slate-500">SKU: {cand.code || cand.sku}</span>
                                   )}
                                   {cand.supplier_name && cand.supplier_name !== 'Pending Assignment' && (
@@ -1829,9 +1602,7 @@ export default function SimpleSupplierRtvWizardModal({
                                   )}
                                 </div>
                                 <div className="text-[11px] text-slate-700 dark:text-slate-300 truncate font-medium">
-                                  {isCandBatch
-                                    ? candLines.map((it) => it?.name || it?.productName || it?.barcode).filter(Boolean).slice(0, 3).join(', ')
-                                    : `${cand.name || cand.barcode} • ${formatQuantityWithPackSize(cand.quantity || 1, cand.unit_name || 'pc', cand.pieces_per_case)}`}
+                                  {`${cand.name || cand.barcode} • ${formatQuantityWithPackSize(cand.quantity || 1, cand.unit_name || 'pc', cand.pieces_per_case)}`}
                                 </div>
                               </div>
                               <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-black shrink-0">
@@ -1845,161 +1616,21 @@ export default function SimpleSupplierRtvWizardModal({
                   )}
                 </div>
 
-                {/* Per-Item Batch Selector (when any RMA in this bundle has 2+ line items) */}
-                {batchRmaEntries.length > 0 && (
+                {/* Auto-Reset Notice When Removing Previously Picked-Up RMAs During Edit */}
+                {removedClaimReports.length > 0 && (
                   <div
-                    data-testid="batch-per-item-selector"
-                    className="pt-2 border-t border-indigo-200/80 dark:border-indigo-800/80 space-y-2.5"
+                    data-testid="removed-claim-rmas-notice"
+                    className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-[11px] text-amber-900 dark:text-amber-200 font-semibold flex items-start gap-2"
                   >
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <div className="text-[11px] font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-200">
-                        Select Individual Items from Batch RMA(s)
-                      </div>
-                      <span className="text-[11px] text-indigo-700 dark:text-indigo-300 font-semibold">
-                        Only checked items appear on the form/PDF/email &amp; update status
-                      </span>
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      Removing{' '}
+                      <strong className="font-mono">
+                        {removedClaimReports.map((r) => r.rma_number || r.rmaNumber).join(', ')}
+                      </strong>{' '}
+                      from this claim will automatically revert {removedClaimReports.length === 1 ? 'it' : 'them'} back to{' '}
+                      <strong>Pending</strong> status when you save.
                     </div>
-
-                    {batchRmaEntries.map((entry) => {
-                      const openKeys = entry.lines
-                        .map((it, idx) => (!isBatchItemClosed(it, entry.report, idx) ? getReportLineItemKey(it, idx) : null))
-                        .filter(Boolean);
-                      const allKeys = entry.lines.map((it, idx) => getReportLineItemKey(it, idx));
-                      const activeSupNorm = supplierName.trim().toLowerCase();
-                      const supMatchKeys = activeSupNorm && !isPendingSupplierName(activeSupNorm)
-                        ? entry.lines
-                            .map((it, idx) => (
-                              String(it?.supplier_name || it?.supplierName || it?.supplier || '').trim().toLowerCase() === activeSupNorm
-                                ? getReportLineItemKey(it, idx)
-                                : null
-                            ))
-                            .filter(Boolean)
-                        : [];
-
-                      return (
-                        <div
-                          key={`batch-picker-${entry.rmaKey}`}
-                          className="rounded-xl border border-indigo-200 dark:border-indigo-700/80 bg-white dark:bg-slate-900 overflow-hidden"
-                        >
-                          <div className="px-3 py-2 bg-indigo-50/80 dark:bg-indigo-950/50 border-b border-indigo-100 dark:border-indigo-800/70 flex items-center justify-between gap-2 flex-wrap">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-mono font-black text-xs text-indigo-950 dark:text-indigo-100">
-                                {entry.rmaKey}
-                              </span>
-                              <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black">
-                                {entry.selectedKeys.length} of {entry.lines.length} selected
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1 flex-wrap">
-                              {supMatchKeys.length > 0 && supMatchKeys.length < allKeys.length && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleSetBatchItemsSelection(entry.rmaKey, supMatchKeys)}
-                                  className="px-2 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-[10px] font-bold cursor-pointer"
-                                >
-                                  Match {supplierName.trim()} ({supMatchKeys.length})
-                                </button>
-                              )}
-                              {openKeys.length > 0 && openKeys.length < allKeys.length && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleSetBatchItemsSelection(entry.rmaKey, openKeys)}
-                                  className="px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-700 text-[10px] font-bold cursor-pointer"
-                                >
-                                  Open Only ({openKeys.length})
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => handleSetBatchItemsSelection(entry.rmaKey, allKeys)}
-                                className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-bold cursor-pointer"
-                              >
-                                All
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleSetBatchItemsSelection(entry.rmaKey, [])}
-                                className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-rose-100 dark:bg-slate-800 text-slate-600 hover:text-rose-700 dark:text-slate-300 text-[10px] font-bold cursor-pointer"
-                              >
-                                Clear
-                              </button>
-                            </div>
-                          </div>
-
-                          <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                            {entry.lines.map((it, idx) => {
-                              const itemKey = getReportLineItemKey(it, idx);
-                              const isChecked = entry.selectedSet.has(itemKey);
-                              const itemOutcome = getBatchItemOutcome(it, entry.report, idx);
-                              const itemClosed = isBatchItemClosed(it, entry.report, idx);
-                              const calc = computeItemPiecesAndValue(it, catalogProducts);
-                              const itemSup = String(it?.supplier_name || it?.supplierName || it?.supplier || '').trim();
-                              const sku = String(it?.code || it?.sku || '').trim();
-                              const itemName = it?.name || it?.productName || it?.product_name || it?.barcode || `Item #${idx + 1}`;
-
-                              return (
-                                <label
-                                  key={`${entry.rmaKey}-${itemKey}`}
-                                  className={`flex items-start gap-2.5 px-3 py-2 cursor-pointer transition-colors ${
-                                    isChecked
-                                      ? 'bg-indigo-50/60 dark:bg-indigo-950/30'
-                                      : 'hover:bg-slate-50 dark:hover:bg-slate-800/40 opacity-75'
-                                  }`}
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={isChecked}
-                                    onChange={() => handleToggleBatchItem(entry.rmaKey, itemKey)}
-                                    aria-label={`Include ${itemName} from ${entry.rmaKey}`}
-                                    className="mt-0.5 rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0"
-                                  />
-                                  <div className="min-w-0 flex-1 space-y-0.5">
-                                    <div className="flex items-start justify-between gap-2 flex-wrap">
-                                      <div className="text-xs font-bold text-slate-900 dark:text-white break-words">
-                                        <span className="font-mono text-indigo-600 dark:text-indigo-400 mr-1">#{idx + 1}</span>
-                                        {itemName}
-                                      </div>
-                                      <span className={`px-1.5 py-0.5 rounded border text-[9.5px] font-extrabold shrink-0 ${itemOutcome.badgeColor}`}>
-                                        {itemOutcome.shortStatus || itemOutcome.label}
-                                        {itemOutcome.claimNumber ? ` • ${itemOutcome.claimNumber}` : ''}
-                                      </span>
-                                    </div>
-                                    <div className="flex items-center gap-2 flex-wrap text-[10.5px] text-slate-600 dark:text-slate-300 font-mono">
-                                      {sku && <span>SKU: {sku}</span>}
-                                      {it?.barcode && <span>BC: {it.barcode}</span>}
-                                      <span className="font-bold text-slate-800 dark:text-slate-100">
-                                        {formatQuantityWithPackSize(calc.rawQty, calc.unitName, calc.piecesPerCase)}
-                                      </span>
-                                      {calc.lineTotal > 0 && (
-                                        <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                                          {formatPeso(calc.lineTotal)}
-                                        </span>
-                                      )}
-                                      {itemSup && !isPendingSupplierName(itemSup) && (
-                                        <span className="font-sans px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">
-                                          {itemSup}
-                                        </span>
-                                      )}
-                                      {itemClosed && (
-                                        <span className="font-sans text-amber-700 dark:text-amber-300 font-bold">
-                                          (Already processed)
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-                                </label>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-
-                    {hasPartialBatchSelection && (
-                      <div className="px-3 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-[11px] font-semibold text-blue-900 dark:text-blue-200">
-                        Per-Item Batch Mode active: only the checked item(s) will be placed on the form/PDF/email and have their status updated. Unchecked items in the batch RMA remain untouched.
-                      </div>
-                    )}
                   </div>
                 )}
               </div>
@@ -2087,18 +1718,11 @@ export default function SimpleSupplierRtvWizardModal({
               <div className="min-w-0 flex-1">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 flex-wrap">
                   <span>Reported Product / Contents</span>
-                  {hasPartialBatchSelection && (
-                    <span className="px-1.5 py-0.2 rounded bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-200 text-[9.5px] font-black normal-case">
-                      Per-Item Scoped
-                    </span>
-                  )}
                 </div>
                 <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
                   {isConsolidatedBatch
                     ? `${activeBatchReports.length} Consolidated RMAs (${batchSummary.items.length} Line Item${batchSummary.items.length > 1 ? 's' : ''})`
-                    : isManifest
-                      ? `Batch Manifest (${manifestItems.length} SKUs) — ${activeReport.name || rmaNumber}`
-                      : (activeReport.name || activeReport.product_name || activeReport.barcode)}
+                    : (activeReport.name || activeReport.product_name || activeReport.barcode)}
                 </div>
                 <div className="text-xs text-slate-600 dark:text-slate-300 font-mono mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
                   <span>
@@ -2106,9 +1730,7 @@ export default function SimpleSupplierRtvWizardModal({
                     <strong>
                       {isConsolidatedBatch
                         ? `${grandBatchPieces.toLocaleString()} pcs (${formatPeso(grandBatchValue)})`
-                        : isManifest
-                          ? formatManifestBreakdown(manifestItems, false)
-                          : formatQuantityWithPackSize(activeReport.quantity || 1, activeReport.unit_name || 'pc', activeReport.pieces_per_case)}
+                        : formatQuantityWithPackSize(activeReport.quantity || 1, activeReport.unit_name || 'pc', activeReport.pieces_per_case)}
                     </strong>
                   </span>
                   {(activeReport.expiry_date || activeReport.ai_document_metadata?.expiry_date) && (
@@ -2772,6 +2394,32 @@ export default function SimpleSupplierRtvWizardModal({
                     Note: Pickup Date &amp; Time, Driver Contact #, Driver Signature, and Releasing Staff&apos;s Signature stay blank on the printed Letter sheet so both parties can sign &amp; fill physically at handover.
                   </p>
                 </div>
+
+                {/* Email Notification Control (prevents accidental duplicate emails when editing an existing claim) */}
+                <label className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer select-none transition-colors ${
+                  sendPickupEmail
+                    ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-300 dark:border-blue-700'
+                    : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700'
+                }`}>
+                  <input
+                    type="checkbox"
+                    data-testid="wizard-send-pickup-email-checkbox"
+                    checked={sendPickupEmail}
+                    onChange={(e) => setSendPickupEmail(e.target.checked)}
+                    className="mt-0.5 rounded border-slate-400 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                  />
+                  <div className="text-xs leading-snug">
+                    <div className="font-black text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                      <Mail className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                      <span>{isAlreadyPickedUp ? 'Re-send Pickup / Claim Email Notification' : 'Send Pickup / Claim Email Notification'}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                      {isAlreadyPickedUp
+                        ? 'Unchecked automatically when editing an existing claim so recipients are not sent duplicate emails. Check this box if you want to email an updated PDF.'
+                        : 'Sends the pickup confirmation and PDF form to the configured recipients upon completion.'}
+                    </p>
+                  </div>
+                </label>
 
                 {/* Final Confirm Button */}
                 <button

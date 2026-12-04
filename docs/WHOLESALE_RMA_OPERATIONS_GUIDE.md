@@ -424,7 +424,7 @@ X-API-Key: rma_live_demo_hash_vault_key_2026
 *(Or query `GET /api/v1/rma?disposition=Restock%20to%20Inventory&status=pending`)*.
 - **Active Pre-Restock Statuses Included**: `pending`, `received_at_dock`, `logged`, `credit_memo_issued`, `under_inspection`, `pending_finance_approval`.
 - **Finalized Statuses Excluded**: `restocked`, `scrapped`, `closed`, `resolved`, `deleted`, `rejected`.
-- **Zero Double-Counting**: Generic parent manifest containers (`Batch Return Manifest...`) are automatically filtered out. Coworkers receive individual line items with actual SKUs, product names, quantities, and bin locations (`warehouse_location`).
+- **Zero Double-Counting**: Every RMA is strictly a standalone single-item record (`1 RMA = 1 Product Line Item = 1 Unique QR`). Coworkers receive clean flat records with actual SKUs, product names, quantities, and bin locations (`warehouse_location`).
 - **Confirmation Action**: Once the items are recorded back into stock in the ERP, the client sends:
 ```http
 PATCH /api/v1/rma/{id} HTTP/1.1
@@ -437,7 +437,7 @@ Content-Type: application/json
   "warehouse_location": "RACK-03-BIN-A"
 }
 ```
-- Automatically updates the child record in `rma_reports`, updates the child entry in the parent manifest's `items` array, and appends an audit log: `"ERP Restock confirmed via API by [client.name]"`.
+- Automatically updates the standalone RMA record in `rma_reports` and appends an audit log: `"ERP Restock confirmed via API by [client.name]"`.
 
 #### 2. Scrapped / Supplier Re-Order Queue (`queue=scrap`)
 Returns all merchandise triaged with disposition **"Scrap / Dispose"** that is total loss, allowing purchasing systems to re-order fresh replacement stock from suppliers.
@@ -461,14 +461,16 @@ Content-Type: application/json
 ```
 - Appends an audit log: `"ERP Scrap confirmed via API by [client.name]"`.
 
-### 6.5 Multi-Item Manifest Data Model & Logistics Streams
+### 6.5 Strictly Single-Item RMA Data Model & Logistics Streams
 1. **Logistics Stream Segregation (`rma_type`)**:
    - `customer_inbound`: Customer or store branch returns entering warehouse receiving for inspection and credit memo processing.
-   - `supplier_outbound`: Consolidated vendor chargeback batches being dispatched for Return to Vendor (RTV) recovery.
-2. **Multi-Item Batch Manifests**:
-   - When multiple items are submitted under a single return authorization number (e.g. `RMA-2026-0062-DBBY`), the parent container row is stored with `is_parent: true`, `items` (JSONB breakdown of all items), `total_items`, and `total_quantity`.
-   - Child items are linked via `parent_rma_id`. Parent manifest containers never have individual product SKUs assigned to them.
-   - Child rows inside `rma_reports` and `rma_items` are only generated for multi-item returns (`isBatch && items.length > 1`), strictly preventing duplicate rows on single-item returns.
+   - `supplier_outbound`: Defective merchandise routed for outbound Return to Vendor (RTV) recovery and consolidated multi-RMA pickup claims (`RTV-...` / `BUF-...`).
+2. **Strictly Single-Item RMAs (1 RMA = 1 Product Line Item = 1 Unique QR)**:
+   - Multi-item Batch RMAs (`is_parent`, `items[]` manifests, `rma_items`) have been permanently removed across the Public Portal, Admin Hubs, Excel exports, Emailing, IMAP Sync, and REST API.
+   - Each returned product reported on the Public Portal generates its own standalone RMA number and unique QR sticker (reporter name/contact/branch stay auto-saved for rapid consecutive submissions).
+   - `POST /api/v1/rma` rejects multi-item `items[]` arrays (`items.length > 1`) with `400 BATCH_RMA_REMOVED`.
+   - **Single-Item Partial Quantity Split (`Split Qty`, `-B`, `-C`)** remains supported: splitting quantity creates an independent standalone ticket linked via `parent_rma_id`.
+   - **Consolidated Multi-RMA Supplier Pickup Forms (`RTV-...` / `BUF-...`)** remain supported: multiple standalone single-item RMAs can be bundled onto one shared Debit Claim / Replacement Form, and removing an RMA while editing an existing claim automatically reverts it back to `pending` without sending duplicate emails.
 3. **Catalog Pack Size Storage**:
    - Pack size / pieces per case is encoded into `products.brand_name` as `[Pcs/Cs:X]` (e.g., `Savemore [Pcs/Cs:24]`) to strictly prevent schema cache errors on databases where `products.pieces_per_case` is omitted. The API and client automatically normalize and decode this back into `pieces_per_case` numeric values.
 

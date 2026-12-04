@@ -30,7 +30,6 @@ import {
   resolvePrimaryProductName,
   formatMonthDayYear,
   formatMonthDayYearHm,
-  groupReportItemsBySupplierForFollowUp,
   resolveReportPartyAndEmails
 } from '../utils/followUpWorkflow';
 import {
@@ -46,10 +45,7 @@ import {
   normalizePhotoUrlArray,
   getGpsAddressDisplay,
   getGpsMapUrl,
-  isRealSupplierName,
-  isMixedSuppliersSummary,
-  getReportManifestItems,
-  extractDistinctSuppliersFromItems
+  isRealSupplierName
 } from '../utils/rmaHelpers';
 import {
   SUPPLIER_DIRECTORY_STORAGE_KEY,
@@ -1025,19 +1021,9 @@ export const notificationService = {
       addTo(pu.supplier_email_to);
       addCc(pu.supplier_email_cc);
 
-      const groups = groupReportItemsBySupplierForFollowUp(rep, allReports, catalogProducts, {
-        directory: dirEntries
-      });
-      if (groups.length > 0) {
-        groups.forEach((g) => {
-          (g.toEmails || []).forEach((e) => toSet.add(e));
-          (g.ccEmails || []).forEach((e) => ccSet.add(e));
-        });
-      } else {
-        const party = resolveReportPartyAndEmails(rep, catalogProducts, { directory: dirEntries });
-        (party.toEmails || []).forEach((e) => toSet.add(e));
-        (party.ccEmails || []).forEach((e) => ccSet.add(e));
-      }
+      const party = resolveReportPartyAndEmails(rep, catalogProducts, { directory: dirEntries });
+      (party.toEmails || []).forEach((e) => toSet.add(e));
+      (party.ccEmails || []).forEach((e) => ccSet.add(e));
     });
 
     const toList = Array.from(toSet);
@@ -1107,12 +1093,9 @@ export const notificationService = {
       effectiveReports.forEach((rep) => {
         const puSup = rep?.ai_document_metadata?.supplier_pickup?.supplier_name;
         if (puSup && isRealSupplierName(puSup)) supNames.add(puSup);
-        if (rep?.supplier_name && !isMixedSuppliersSummary(rep.supplier_name) && isRealSupplierName(rep.supplier_name)) {
+        if (rep?.supplier_name && isRealSupplierName(rep.supplier_name)) {
           supNames.add(rep.supplier_name);
         }
-        getReportManifestItems(rep, allReports).forEach((it) => {
-          if (it?.supplier_name && isRealSupplierName(it.supplier_name)) supNames.add(it.supplier_name);
-        });
       });
       const sTo = new Set();
       const sCc = new Set();
@@ -1187,25 +1170,12 @@ export const notificationService = {
   },
 
   /**
-   * Format single or multi-item expiry dates strictly as (YYYY-MM-DD) for email HTML and plain-text fallbacks
+   * Format single-item expiry date strictly as (YYYY-MM-DD) for email HTML and plain-text fallbacks
    */
   formatExpiryForEmail(report) {
-    if (Array.isArray(report?.items) && report.items.length > 1) {
-      const entries = report.items.map((it, idx) => {
-        const label = it.name || it.productName || it.barcode || `Item ${idx + 1}`;
-        const exp = formatDateYmd(it.expiry_date || it.ai_document_metadata?.expiry_date) || 'Not specified';
-        return { label, exp };
-      });
-      return {
-        html: entries.map(e => `${escapeEmailHtml(e.label)}: <strong>${escapeEmailHtml(e.exp)}</strong>`).join('<br/>'),
-        text: entries.map(e => `${e.label}: ${e.exp}`).join('; ')
-      };
-    }
-
     const rawExpiry =
       report?.expiry_date ||
       report?.ai_document_metadata?.expiry_date ||
-      (Array.isArray(report?.items) ? report.items[0]?.expiry_date : '') ||
       '';
     const formatted = formatDateYmd(rawExpiry) || 'Not specified';
     return {
@@ -1226,7 +1196,6 @@ export const notificationService = {
     const photos = Array.isArray(report.photos)
       ? report.photos
       : (typeof report.photos === 'string' ? JSON.parse(report.photos || '[]') : []);
-    const manifestItems = Array.isArray(report.items) ? report.items : [];
     const followUpCfg = this.getDailyFollowUpConfig();
     const wf = computeFourStepWorkflow(report, [], {
       customerFollowUpDefaultEnabled: followUpCfg.customerFollowUpDefaultEnabled,
@@ -1310,12 +1279,14 @@ export const notificationService = {
       ${renderIncidentWorkflowBulletsHtml(wf)}
     `;
 
-    const itemsRows = manifestItems.length > 0 ? manifestItems : [{
+    const itemsRows = [{
       name: itemName,
       code: report.code,
       barcode: report.barcode,
       quantity: report.quantity || 1,
       unit_name: report.unit_name || report.unit || 'pc',
+      price: report.price,
+      price_with_vat: report.price_with_vat,
       reason: report.reason || 'Damaged / Defective',
       explanation: report.explanation || '',
       expiry_date: report.expiry_date,
@@ -1328,7 +1299,7 @@ export const notificationService = {
 
     const itemsHtml = `
       <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 16px 0 6px;">
-        Items for Return (${itemsRows.length} ${itemsRows.length === 1 ? 'Line' : 'Lines'})
+        Item for Return
       </div>
       <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
         <thead>
@@ -2194,27 +2165,7 @@ export const notificationService = {
           collectSupEmail(repMeta?.supplier_pickup?.supplier_email_cc);
           collectSupEmail(repMeta?.follow_up?.supplier_email_to);
           collectSupEmail(repMeta?.follow_up?.supplier_email_cc);
-          if (repMeta?.follow_up?.by_supplier && typeof repMeta.follow_up.by_supplier === 'object') {
-            Object.values(repMeta.follow_up.by_supplier).forEach((ent) => {
-              collectSupEmail(ent?.supplier_email_to);
-              collectSupEmail(ent?.supplier_email_cc);
-              if (ent?.supplier_name && isRealSupplierName(ent.supplier_name)) supNamesOnReport.add(ent.supplier_name);
-            });
-          }
-          if (repMeta?.follow_up?.item_emails && typeof repMeta.follow_up.item_emails === 'object') {
-            Object.values(repMeta.follow_up.item_emails).forEach((ent) => {
-              collectSupEmail(ent?.supplier_email_to);
-              collectSupEmail(ent?.supplier_email_cc);
-            });
-          }
-          const lines = getReportManifestItems(rep, allReports);
-          lines.forEach((it) => {
-            collectSupEmail(it?.supplier_email_to);
-            collectSupEmail(it?.supplier_email_cc);
-            if (it?.supplier_name && isRealSupplierName(it.supplier_name)) supNamesOnReport.add(it.supplier_name);
-          });
-          extractDistinctSuppliersFromItems(lines).forEach((s) => supNamesOnReport.add(s));
-          if (rep?.supplier_name && !isMixedSuppliersSummary(rep.supplier_name) && isRealSupplierName(rep.supplier_name)) {
+          if (rep?.supplier_name && isRealSupplierName(rep.supplier_name)) {
             supNamesOnReport.add(String(rep.supplier_name).trim());
           }
         });

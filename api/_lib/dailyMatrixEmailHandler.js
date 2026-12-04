@@ -18,7 +18,7 @@ import {
 } from '../../src/utils/exportMatrixXlsx.js';
 import { buildRmaDailySummaryXlsxBytes } from '../../src/utils/exportSummaryXlsx.js';
 import { buildRmaAuditMatrixXlsxBytes } from '../../src/utils/exportAuditMatrixXlsx.js';
-import { isTestRecord, formatSaveFileTimestamp, getReportManifestItems } from '../../src/utils/rmaHelpers.js';
+import { isTestRecord, formatSaveFileTimestamp } from '../../src/utils/rmaHelpers.js';
 import {
   normalizeTimeHhmm,
   formatTime12hFromHhmm,
@@ -301,41 +301,30 @@ function collectSupplierStatusGroups(scopedReports = [], supplierDirEntries = []
   const groups = new Map();
   (scopedReports || []).forEach((r) => {
     if (r?.rma_type !== 'supplier_outbound') return;
-    const items = getReportManifestItems(r, scopedReports);
     const metaSup = r?.ai_document_metadata?.supplier_pickup || {};
     const fuSup = r?.ai_document_metadata?.follow_up || {};
-
-    const candidates = items.length > 0
-      ? items.map((it) => ({
-          supplierName: it?.supplier_name || it?.supplierName || r?.supplier_name || '',
-          to: it?.supplier_email_to || fuSup?.supplier_email_to || metaSup?.supplier_email_to || r?.supplier_email_to || '',
-          cc: it?.supplier_email_cc || fuSup?.supplier_email_cc || metaSup?.supplier_email_cc || r?.supplier_email_cc || ''
-        }))
-      : [{
-          supplierName: metaSup?.supplier_name || r?.supplier_name || '',
-          to: fuSup?.supplier_email_to || metaSup?.supplier_email_to || r?.supplier_email_to || '',
-          cc: fuSup?.supplier_email_cc || metaSup?.supplier_email_cc || r?.supplier_email_cc || ''
-        }];
-
-    candidates.forEach((cand) => {
-      if (!cand.supplierName || isPlaceholderSupplier(cand.supplierName)) return;
-      const key = normalizeSupplierGroupKey(cand.supplierName);
-      if (!key || key === 'UNASSIGNED') return;
-      const existing = groups.get(key) || {
-        supplierKey: key,
-        supplierName: cand.supplierName,
-        toSet: new Set(),
-        ccSet: new Set()
-      };
-      splitEmailList(cand.to).forEach((e) => existing.toSet.add(e));
-      splitEmailList(cand.cc).forEach((e) => existing.ccSet.add(e));
-      const dirEnt = dirByKey.get(key);
-      if (dirEnt) {
-        splitEmailList(dirEnt.email_to).forEach((e) => existing.toSet.add(e));
-        splitEmailList(dirEnt.email_cc).forEach((e) => existing.ccSet.add(e));
-      }
-      groups.set(key, existing);
-    });
+    const cand = {
+      supplierName: metaSup?.supplier_name || r?.supplier_name || '',
+      to: fuSup?.supplier_email_to || metaSup?.supplier_email_to || r?.supplier_email_to || '',
+      cc: fuSup?.supplier_email_cc || metaSup?.supplier_email_cc || r?.supplier_email_cc || ''
+    };
+    if (!cand.supplierName || isPlaceholderSupplier(cand.supplierName)) return;
+    const key = normalizeSupplierGroupKey(cand.supplierName);
+    if (!key || key === 'UNASSIGNED') return;
+    const existing = groups.get(key) || {
+      supplierKey: key,
+      supplierName: cand.supplierName,
+      toSet: new Set(),
+      ccSet: new Set()
+    };
+    splitEmailList(cand.to).forEach((e) => existing.toSet.add(e));
+    splitEmailList(cand.cc).forEach((e) => existing.ccSet.add(e));
+    const dirEnt = dirByKey.get(key);
+    if (dirEnt) {
+      splitEmailList(dirEnt.email_to).forEach((e) => existing.toSet.add(e));
+      splitEmailList(dirEnt.email_cc).forEach((e) => existing.ccSet.add(e));
+    }
+    groups.set(key, existing);
   });
 
   return Array.from(groups.values())
@@ -699,7 +688,7 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
         const supGroups = collectSupplierStatusGroups(scopedReports, supplierDirEntries);
         for (const sg of supGroups) {
           const supRes = buildRmaMatrixXlsxBytes({
-            reports: scopedReports.filter((r) => r?.rma_type === 'supplier_outbound' && getReportManifestItems(r, scopedReports).some((it) => normalizeSupplierGroupKey(it?.supplier_name || it?.supplierName || r?.supplier_name || '') === sg.supplierKey)),
+            reports: scopedReports.filter((r) => r?.rma_type === 'supplier_outbound' && normalizeSupplierGroupKey(r?.ai_document_metadata?.supplier_pickup?.supplier_name || r?.supplier_name || '') === sg.supplierKey),
             catalogProducts: [],
             creditMemos: scopedMemos,
             startDate,

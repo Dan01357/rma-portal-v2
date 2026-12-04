@@ -101,7 +101,7 @@ export default function RMAMatrixExportModal({
   const applyAllTimeRange = () => {
     const end = toManilaDateKey(new Date());
     const dateCandidates = (Array.isArray(reports) ? reports : [])
-      .filter((r) => r && !r.parent_rma_id && (Boolean(isTestMode) === Boolean(r.is_test || r.ai_document_metadata?.is_test || String(r.notes || '').includes('[TEST_MODE]') || String(r.rma_number || '').includes('TEST'))))
+      .filter((r) => r && (Boolean(isTestMode) === Boolean(r.is_test || r.ai_document_metadata?.is_test || String(r.notes || '').includes('[TEST_MODE]') || String(r.rma_number || '').includes('TEST'))))
       .map((r) => toManilaDateKey(r.created_at || r.updated_at))
       .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
       .sort();

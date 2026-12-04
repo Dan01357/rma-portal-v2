@@ -1,6 +1,6 @@
-# Playwright End-of-Day Verification Queue — 2026-12-03
+# Playwright End-of-Day Verification Queue — 2026-12-03 / 2026-12-04
 
-> **Purpose:** Consolidated checklist of all new implementations & bug fixes completed on **2026-12-03**, prepared so Playwright E2E/visual tests can be executed in a single end-of-day batch to conserve tokens during development.
+> **Purpose:** Consolidated checklist of all new implementations & bug fixes completed on **2026-12-03 – 2026-12-04**, prepared so Playwright E2E/visual tests can be executed in a single end-of-day batch to conserve tokens during development.
 
 ---
 
@@ -65,7 +65,7 @@
      - Assert the **Count Check Required** physical counting reminder is clearly visible.
   4. Attempt to add/submit without entering `Pieces per Case` → assert validation toast blocks submission.
   5. Enter `Qty = 2` and `Pieces per Case = 24` → assert live badge displays `Total: 2 cases × 24 pcs = 48 pcs`.
-  6. Add to manifest and submit → assert `pieces_per_case: 24` persists in the queued manifest card (with inline editable `Pcs/Case`) and on the submitted RMA payload.
+  6. Submit the single-item report → assert `pieces_per_case: 24` persists on the submitted RMA payload and QR card.
 
 ## 7. Updated Return / Defect Reasons List
 - **Files Changed:** `src/utils/rmaHelpers.js`, `src/services/catalogService.js`, `src/services/supplierClaimService.js`, `api/_lib/rmaApiSerializer.js`, `api/_lib/openapiRegistry.js`
@@ -103,17 +103,8 @@
 
 ---
 
-## 10. Multi-Item Per-Item `Warehouse Location`, `Account Executive (AE)`, & `AE Email`
-- **Files Changed:** `src/utils/rmaAlertXlsx.js`, `api/_lib/imapReplySyncHandler.js`, `src/components/QuickRMAActionModal.jsx`, `src/components/RmaEmailEditorView.jsx`, `api/_lib/rmaEmailEditHandler.js`, `src/utils/followUpWorkflow.js`
-- **What to Verify with Playwright:**
-  1. Open a multi-item (2+ line items) Test RMA in **Quick Actions → Edit Details** (`QuickRMAActionModal`):
-     - Assert each item card inside `Batch Line Items` renders its own **Warehouse Location**, **Account Executive (AE)**, and **AE Email** inputs (`Batch item 1 warehouse location`, `Batch item 1 AE name`, `Batch item 1 AE email`, etc.).
-     - Set distinct values for Item #1 (`Rack A1`, `AE One`, `ae1@pingconmarketing.com`) vs Item #2 (`Rack B4`, `AE Two`, `ae2@pingconmarketing.com`), save, reopen, and verify each item retains its own values.
-  2. Open the same multi-item RMA in **Edit RMA Details & Documents** (`RmaEmailEditorView` via `/intake?token=...&editRma=...`):
-     - Assert per-item **Warehouse Location**, **Account Executive (AE)**, and **AE Email** inputs appear inside each `Manifest Line Items` row (`Item #1 Warehouse Location`, `Item #1 AE Name`, `Item #1 AE Email`) and save cleanly via `PATCH /api/v1/rma-email-edit`.
-  3. Generate the multi-item RMA Alert `.xlsx` (`buildRmaAlertXlsxBytes`):
-     - Assert the top summary table keeps `Batch Suppliers` as a read-only summary (`Auto-summarized from item suppliers below`) and does **not** render whole-RMA yellow editable `Warehouse Location`, `Account Executive (AE)`, or `AE Email` rows at the top.
-     - Assert `MANIFEST LINE ITEMS` includes per-item **`Warehouse Location`**, **`Account Executive (AE)`**, and **`AE Email`** columns with each item's distinct values, and verify `extractRmaUpdatesFromXlsxBuffer` parses them back per item.
+## 10. ~~Multi-Item Per-Item `Warehouse Location`, `Account Executive (AE)`, & `AE Email`~~ *(SUPERSEDED / REMOVED — See #14)*
+- **Status:** **Superseded on 2026-12-04** — Multi-item Batch RMAs (`is_parent`, `MANIFEST LINE ITEMS`) have been permanently removed across the entire system. Verify single-item `Warehouse Location`, `Account Executive (AE)`, and `AE Email` in Item #14 below instead.
 
 ---
 
@@ -140,13 +131,35 @@
 
 ---
 
-## 13. Per-Item Batch Selection for Debit Claim / Replacement Forms & Independent Item Status
-- **Files Changed:** `src/utils/rmaHelpers.js`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/services/catalogService.js`, `src/services/supplierClaimService.js`, `src/utils/followUpWorkflow.js`, `src/components/SupplierClaimsTab.jsx`, `src/components/CustomerHubTab.jsx`
+## 13. ~~Per-Item Batch Selection for Debit Claim / Replacement Forms & Independent Item Status~~ *(SUPERSEDED / REMOVED — See #14)*
+- **Status:** **Superseded on 2026-12-04** — Multi-item Batch RMAs and `[data-testid="batch-per-item-selector"]` have been permanently removed. Consolidated multi-RMA pickup forms (`RTV-...` / `BUF-...`) now bundle standalone single-item RMAs cleanly (see #14 below).
+
+---
+
+## 14. Full Removal of Multi-Item Batch RMAs (1 RMA = 1 Item = 1 Unique QR) & Edit Claim Removal Safety (2026-12-04)
+- **Files Changed:** `migrate_flatten_legacy_batch_rmas.sql`, `src/utils/rmaHelpers.js`, `src/utils/followUpWorkflow.js`, `src/App.jsx`, `src/components/ReturnQRModal.jsx`, `src/utils/customStickerCanvas.js`, `src/utils/qrDownload.js`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/services/catalogService.js`, `src/services/supplierClaimService.js`, `src/components/SupplierClaimsTab.jsx`, `src/components/CustomerHubTab.jsx`, `src/components/QuickRMAActionModal.jsx`, `src/components/RmaEmailEditorView.jsx`, `src/components/SupplierFollowUpModal.jsx`, `src/components/FollowUpTimelineCard.jsx`, `src/utils/rmaAlertXlsx.js`, `src/utils/exportMatrixXlsx.js`, `src/utils/exportSummaryXlsx.js`, `src/utils/exportAuditMatrixXlsx.js`, `src/utils/exportCsv.js`, `src/services/notificationService.js`, `api/_lib/dailyMatrixEmailHandler.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/rmaEmailEditHandler.js`, `api/_lib/imapReplySyncHandler.js`, `api/_lib/rmaApiSerializer.js`, `api/v1/rma/index.js`, `api/v1/rma/[id].js`, `api/_lib/schemas/rma.schema.js`, `api/_lib/openapiRegistry.js`, `api/docs.js`
 - **What to Verify with Playwright:**
-  1. Create or open a multi-item Test Batch RMA (e.g., 2+ items under one `RMA-TEST-...` ticket), then open the 4-Choice / Driver Pickup Wizard (or scan a single RMA and add/bundle a Batch RMA).
-  2. Assert `[data-testid="batch-per-item-selector"]` renders checkboxes for each individual item inside the batch RMA (with quick buttons `Match <Supplier>`, `Open Only`, `All`, `Clear`).
-  3. Uncheck Item #2 so **only Item #1** (plus any single-item RMA) is checked, verify the `Per-Item Scoped` badge and line-item summary update to include **only** the checked item(s), and complete **Return to supplier for Debit Claim** (or **Replacement / Exchange**).
-  4. Verify the generated **Debit Claim / Replacement Form** (`SupplierPickupFormModal`), PDF attachment, `POST /api/send-email` payload, and saved `RTV-` claim record contain **only Item #1** (never Item #2).
-  5. Reload the portal and check **Supplier Hub** / **Customer Hub** / **FollowUpTimelineCard**:
-     - Assert **Item #1** shows `Picked Up — Debit Claim` / `RTV-...`.
-     - Assert **Item #2** remains **`Pending`** (`Open` for 10-day SLA follow-up), without inheriting Item #1's picked-up status or `RTV-` claim ID.
+  1. **Public Portal Strictly Single-Item Intake (Desktop `1440×900` & Mobile `390×844`)**:
+     - Open `/` (Public Intake). Assert `"Add Another Item"` button and `"Queued Return Manifest"` card do **not** exist.
+     - Submit Item #1 in Test Mode → assert 1 standalone RMA # (`RMA-TEST-...`) and 1 QR card open in `ReturnQRModal` with **no** `Consolidated vs Per-Item QRs` toggle.
+     - Dismiss modal and confirm Reporter Name, Contact, and Store/Branch remain auto-saved for immediate second item submission.
+     - Submit Item #2, then verify **`➕ Add More RMA QRs to Sheet`** / **`Add Recent Session QRs`** still packs multiple separate single-item RMA QRs cleanly inside `#rma-qr-batch-sheet-root`.
+  2. **Edit Claim Removal Auto-Reset & Zero Duplicate Emails (`SimpleSupplierRtvWizardModal`)**:
+     - In Test Mode Sandbox, create a consolidated `RTV-TEST-...` claim containing 2 standalone single-item Test RMAs (RMA A and RMA B).
+     - Re-open the existing claim in **Edit Claim** mode (`SimpleSupplierRtvWizardModal`):
+       - Assert `[data-testid="wizard-send-pickup-email-checkbox"]` is **unchecked by default** on edit.
+       - Click remove (`×`) on **RMA B** → assert `[data-testid="removed-claim-rmas-notice"]` appears listing RMA B as reverting to `Pending`.
+       - Save the edited claim while intercepting `POST /api/send-email`:
+         - Assert **zero** duplicate pickup notification email was sent.
+         - Reload the page and assert **RMA A** remains `Picked Up` under the edited `RTV-TEST-...` claim while **RMA B** is cleanly reverted to **`Pending`** with no stale `RTV-TEST-...` claim badge.
+  3. **Migrated Legacy `RMA-2026-0137-UGS9-1..4` Records & Legacy QR Fallback**:
+     - In Live Mode Supplier Hub (read-only check!), confirm `RMA-2026-0137-UGS9-1` (`P2257P Cowbell Condensed Milk 374g x1`, Qty 3) shows `Picked Up` inside `RTV-2026-0038-94DD`, while `RMA-2026-0137-UGS9-2`, `-3`, and `-4` show **`Pending`**.
+     - Verify scanning / querying legacy printed QR `RMA-2026-0137-UGS9` resolves cleanly via the legacy prefix fallback without crashing.
+  4. **Zero Batch/Manifest UI Remnants & Single-Item Fields Preserved**:
+     - Inspect **Customer Hub**, **Supplier Claims Hub**, **Quick Actions Modal**, **Email Editor (`RmaEmailEditorView`)**, and **Follow-Up Modal**:
+       - Assert zero `MANIFEST-BATCH` badges, zero expandable batch manifest drawers, zero `Per-Supplier Split Follow-Up Lanes`, and zero `[data-testid="batch-per-item-selector"]`.
+       - Confirm **Single-Item `Split Qty` (`-B`/`-C`)** inside `QuickRMAActionModal` still works cleanly.
+       - Confirm `QuickRMAActionModal` and `RmaEmailEditorView` display and persist single-item **`Batch / Lot #`**, **`Warehouse Location`**, **`Account Executive (AE)`**, and **`AE Email`** cleanly.
+  5. **Single-Item Mirror `.xlsx` & REST API `400 BATCH_RMA_REMOVED`**:
+     - Confirm generated RMA Alert `.xlsx` renders the clean 4-column Field|Value mirror (including `Warehouse Location`, `Account Executive (AE)`, `AE Email`) with zero `MANIFEST LINE ITEMS` section.
+     - Send `POST /api/v1/rma` with `items: [{...}, {...}]` (2 items) and assert HTTP `400` with `{ error: "BATCH_RMA_REMOVED" }`.

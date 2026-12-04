@@ -219,7 +219,6 @@ test('extractRmaUpdatesFromXlsxBuffer parses edited single-item Supplier / Vendo
   assert.equal(parsed.rmaNumber, 'RMA-TEST-2026-0190-7GZK');
   assert.equal(parsed.isTestHint, true);
   assert.equal(parsed.patch.supplier_name, 'Suysing');
-  assert.equal(parsed.manifestUpdates.length, 0);
 });
 
 test('sender authorization enforces Test-only personal Gmail isolation and honors per-RMA invite allowed_emails', () => {
@@ -437,70 +436,93 @@ test('syncEmailRepliesInternal caches non-RMA Statement of Account Message-IDs w
   assert.equal(res2.errorCount, 0);
 });
 
-test('batch helper summaries and .xlsx per-item quantity + mixed supplier extraction work accurately', async () => {
-  const {
-    sumManifestQuantity,
-    summarizeBatchSuppliers,
-    resolveBatchManifestForQr
-  } = await import('../src/utils/rmaHelpers.js');
+test('single-item RMA alert .xlsx includes Warehouse Location, AE Name/Email, SI/DR/PO, mailto: stripping and round-trips cleanly without MANIFEST LINE ITEMS', async () => {
+  const { resolveReportPartyAndEmails } = await import('../src/utils/followUpWorkflow.js');
 
-  const mixedItems = [
-    { barcode: '480001', name: 'Item One', supplier_name: 'Supplier A', quantity: 2, unit_name: 'pc' },
-    { barcode: '480002', name: 'Item Two', supplier_name: 'Suysing', quantity: 3, unit_name: 'pc' }
-  ];
+  // Verify empty string in follow_up does not shadow pickup email
+  const fallbackCheck = resolveReportPartyAndEmails({
+    supplier_name: 'Acme Corp',
+    ai_document_metadata: {
+      follow_up: { supplier_email_to: '' },
+      supplier_pickup: { supplier_email_to: 'pickup-fallback@acme.test.ph' }
+    }
+  });
+  assert.equal(fallbackCheck.supplierEmailTo, 'pickup-fallback@acme.test.ph');
 
-  assert.equal(sumManifestQuantity(mixedItems), 5);
-  assert.equal(summarizeBatchSuppliers(mixedItems), 'Multiple Suppliers (Supplier A, Suysing)');
+  const singleReport = {
+    rma_number: 'RMA-TEST-2026-0231-X7EJ',
+    rma_type: 'supplier_outbound',
+    barcode: '4800111',
+    code: 'SKU-A1',
+    name: 'Alpha Crackers',
+    quantity: 2,
+    unit_name: 'case',
+    price: 100,
+    price_with_vat: 112,
+    supplier_name: 'Pending Assignment',
+    si_number: 'SI-1001',
+    dr_number: 'DR-1001',
+    po_number: 'PO-1001',
+    expiry_date: '2026-12-31',
+    batch_lot_number: 'LOT-01',
+    warehouse_location: 'Receiving Area',
+    ae_name: 'AE One',
+    ae_email: 'ae1@pingconmarketing.com',
+    reason: '1- Damaged Box / Damaged Packaging',
+    explanation: 'Crushed corner',
+    ai_document_metadata: {
+      is_test: true,
+      test_mode: true,
+      follow_up: {
+        supplier_email_to: 'mailto:suysingtest@gmail.com',
+        supplier_email_cc: 'mailto:suysingtest1@gmail.com'
+      }
+    }
+  };
 
-  // Unpacked Supplier Claims child row resolves full parent batch manifest cleanly
-  const parent = { id: 101, rma_number: 'RMA-TEST-2026-8888', is_parent: true, items: mixedItems, total_items: 2, total_quantity: 5 };
-  const unpackedChild = { id: '101_item_1', parent_rma_id: 101, rma_number: 'RMA-TEST-2026-8888', is_parent: false, is_unpacked_manifest_item: true, items: [], total_items: 1 };
-  const resolved = resolveBatchManifestForQr(unpackedChild, [parent]);
-  assert.equal(resolved.items.length, 2);
-  assert.equal(resolved.parentReport.rma_number, 'RMA-TEST-2026-8888');
-
-  // Strict single-item RMA duplicated across lookup pools must NOT misclassify as multi-item
-  const singleRow = { id: 505, rma_number: 'RMA-TEST-2026-SINGLE', is_parent: false, barcode: '480999', name: 'Single Item', items: [], total_items: 1 };
-  const singleOptimisticDup = { rma_number: 'RMA-TEST-2026-SINGLE', is_parent: false, barcode: '480999', name: 'Single Item', items: [], total_items: 1 };
-  const resolvedSingle = resolveBatchManifestForQr(singleRow, [singleRow, { ...singleRow }, singleOptimisticDup]);
-  assert.equal(resolvedSingle.items.length, 0);
-
-  // Build mirror .xlsx -> edit ONLY Item 1 Quantity (2 -> 5) in Col H -> verify extractRmaUpdatesFromXlsxBuffer
   const origBytes = Buffer.from(
-    buildRmaAlertXlsxBytes(
-      {
-        rma_number: 'RMA-TEST-2026-8888',
-        barcode: 'RMA-TEST-2026-8888',
-        name: 'Batch Return Manifest (2 items)',
-        quantity: 5,
-        total_quantity: 5,
-        total_items: 2,
-        is_parent: true,
-        supplier_name: 'Multiple Suppliers (Supplier A, Suysing)',
-        items: mixedItems,
-        rma_type: 'supplier_outbound',
-        ai_document_metadata: { is_test: true, test_mode: true }
-      },
-      { subject: '[TEST] [RMA Alert] RMA-TEST-2026-8888' }
-    )
+    buildRmaAlertXlsxBytes(singleReport, {
+      subject: '[TEST] [RMA Alert] RMA-TEST-2026-0231-X7EJ'
+    })
   );
   const entries = parseZipEntriesFromBuffer(origBytes);
   const xml = entries.get('xl/worksheets/sheet1.xml').toString('utf8');
-  const marker = xml.indexOf('MANIFEST LINE ITEMS');
-  assert.ok(marker > -1);
-  const editedSheetXml = xml.slice(0, marker) + xml.slice(marker).replace(/(<c r="H\d+"[^>]*><v>)2(<\/v><\/c>)/, '$15$2');
+
+  // Strictly single-item: zero MANIFEST LINE ITEMS section, includes single-item Warehouse Location & AE rows
+  assert.equal(xml.includes('MANIFEST LINE ITEMS'), false);
+  assert.equal(xml.includes('Warehouse Location'), true);
+  assert.equal(xml.includes('Account Executive (AE)'), true);
+  assert.equal(xml.includes('AE Email'), true);
+
+  const editedSheetXml = xml
+    .replace('<t>Pending Assignment</t>', '<t>Suy Sing Commercial Corp</t>')
+    .replace('<t>SI-1001</t>', '<t>SI-1001-REV</t>')
+    .replace('<t>DR-1001</t>', '<t>DR-1001-REV</t>')
+    .replace('<t>PO-1001</t>', '<t>PO-1001-REV</t>')
+    .replace('<t>Receiving Area</t>', '<t>Rack A1</t>')
+    .replace('<t>AE One</t>', '<t>AE Updated</t>')
+    .replace('<t>ae1@pingconmarketing.com</t>', '<t>ae.updated@pingconmarketing.com</t>')
+    .replace('<t>LOT-01</t>', '<t>LOT-99</t>');
   const repacked = [];
   for (const [k, v] of entries.entries()) {
     repacked.push({ name: k, content: k === 'xl/worksheets/sheet1.xml' ? editedSheetXml : v });
   }
   const parsed = extractRmaUpdatesFromXlsxBuffer(Buffer.from(buildStoredZip(repacked)), {
-    subjectHint: 'Re: [TEST] [RMA Alert] RMA-TEST-2026-8888'
+    subjectHint: 'Re: [TEST] [RMA Alert] RMA-TEST-2026-0231-X7EJ'
   });
-  assert.equal(parsed.manifestUpdates.length, 2);
-  assert.equal(parsed.manifestUpdates[0].supplier_name, 'Supplier A');
-  assert.equal(parsed.manifestUpdates[0].quantity, 5);
-  assert.equal(parsed.manifestUpdates[1].supplier_name, 'Suysing');
-  assert.equal(parsed.manifestUpdates[1].quantity, 3);
+
+  assert.equal(parsed.isRmaWorksheet, true);
+  assert.equal(parsed.rmaNumber, 'RMA-TEST-2026-0231-X7EJ');
+  assert.equal(parsed.patch.supplier_name, 'Suy Sing Commercial Corp');
+  assert.equal(parsed.patch.supplier_email_to, 'suysingtest@gmail.com');
+  assert.equal(parsed.patch.supplier_email_cc, 'suysingtest1@gmail.com');
+  assert.equal(parsed.patch.si_number, 'SI-1001-REV');
+  assert.equal(parsed.patch.dr_number, 'DR-1001-REV');
+  assert.equal(parsed.patch.po_number, 'PO-1001-REV');
+  assert.equal(parsed.patch.warehouse_location, 'Rack A1');
+  assert.equal(parsed.patch.ae_name, 'AE Updated');
+  assert.equal(parsed.patch.ae_email, 'ae.updated@pingconmarketing.com');
+  assert.equal(parsed.patch.batch_lot_number, 'LOT-99');
 });
 
 test('reorder status is strictly independent from 4-Choice Outcome (never marks Scrapped or stops 10-day SLA)', async () => {
@@ -579,139 +601,6 @@ test('reorder status is strictly independent from 4-Choice Outcome (never marks 
   assert.equal(resolveReorderStatus(defaultItem).status, 'pending');
   assert.equal(resolveReorderStatus(defaultItem).isReordered, false);
   assert.equal(resolveReorderStatus(defaultItem).label, 'Pending');
-});
-
-test('scoped per-supplier batch .xlsx preserves Col A..J + adds Col K..M (Supplier Email & Parent Line Ref #)', async () => {
-  const { groupReportItemsBySupplierForFollowUp, resolveReportPartyAndEmails } = await import('../src/utils/followUpWorkflow.js');
-  const mixedBatch = {
-    id: 990,
-    rma_number: 'RMA-TEST-2026-0990-SPLIT',
-    rma_type: 'supplier_outbound',
-    is_parent: true,
-    supplier_name: 'Multiple Suppliers (Acme Corp, Suysing)',
-    items: [
-      { id: 'line-a', name: 'Item One', barcode: '10001', code: 'SKU1', quantity: 2, unit_name: 'pc', price: 50, supplier_name: 'Acme Corp', supplier_email_to: 'acme@vendor.test.ph' },
-      { id: 'line-b', name: 'Item Two', barcode: '10002', code: 'SKU2', quantity: 3, unit_name: 'box', price: 99, supplier_name: 'Suysing', supplier_email_to: 'claims@suysing.test.ph' }
-    ],
-    ai_document_metadata: {
-      is_test: true,
-      follow_up: {
-        enabled: true,
-        supplier_email_to: ''
-      }
-    }
-  };
-
-  // Verify empty string in follow_up does not shadow pickup email
-  const fallbackCheck = resolveReportPartyAndEmails({
-    supplier_name: 'Acme Corp',
-    ai_document_metadata: {
-      follow_up: { supplier_email_to: '' },
-      supplier_pickup: { supplier_email_to: 'pickup-fallback@acme.test.ph' }
-    }
-  });
-  assert.equal(fallbackCheck.supplierEmailTo, 'pickup-fallback@acme.test.ph');
-
-  const groups = groupReportItemsBySupplierForFollowUp(mixedBatch, [], []);
-  assert.equal(groups.length, 2);
-  const suysingGroup = groups.find((g) => g.supplierName === 'Suysing');
-  assert.ok(suysingGroup);
-
-  const bytes = buildRmaAlertXlsxBytes(mixedBatch, {
-    subject: '[TEST] Scoped Follow-Up',
-    supplierGroup: suysingGroup,
-    forceManifestTable: true
-  });
-  const parsed = extractRmaUpdatesFromXlsxBuffer(Buffer.from(bytes), {
-    subjectHint: '[TEST] Scoped Follow-Up'
-  });
-
-  assert.equal(parsed.patch.supplier_name, 'Suysing');
-  assert.equal(parsed.patch.supplier_email_to, 'claims@suysing.test.ph');
-  assert.equal(parsed.batchScope?.lineRefs?.[0], 2);
-  assert.equal(parsed.manifestUpdates.length, 1);
-  assert.equal(parsed.manifestUpdates[0].parentLineRef, 2);
-  assert.equal(parsed.manifestUpdates[0].supplier_email_to, 'claims@suysing.test.ph');
-  assert.equal(parsed.manifestUpdates[0].quantity, 3);
-});
-
-test('batch .xlsx omits misleading single-item top fields, puts Supplier Name/To/CC in Col B/C/D, and parses all 16 per-item fields + mailto: stripping', () => {
-  const batchBytes = Buffer.from(
-    buildRmaAlertXlsxBytes(
-      {
-        rma_number: 'RMA-TEST-2026-0231-X7EJ',
-        rma_type: 'supplier_outbound',
-        is_parent: true,
-        supplier_name: 'Pending Assignment',
-        items: [
-          {
-            id: 'i1',
-            supplier_name: 'Pending Assignment',
-            supplier_email_to: 'mailto:suysingtest@gmail.com',
-            supplier_email_cc: 'mailto:suysingtest1@gmail.com',
-            name: 'Item One',
-            code: 'SKU-1',
-            barcode: '123',
-            quantity: 2,
-            unit_name: 'pc',
-            price: 100,
-            price_with_vat: 112,
-            expiry_date: '2026-12-31',
-            reason: '1- Damaged Box',
-            explanation: 'Crushed corner',
-            batch_lot_number: 'LOT-01'
-          },
-          {
-            id: 'i2',
-            supplier_name: 'Acme',
-            supplier_email_to: 'acme@test.com',
-            supplier_email_cc: '',
-            name: 'Item Two',
-            code: 'SKU-2',
-            barcode: '456',
-            quantity: 3,
-            unit_name: 'box',
-            price: 250,
-            price_with_vat: 280,
-            expiry_date: '2027-01-15',
-            reason: '2- Expired',
-            explanation: 'Near expiry',
-            batch_lot_number: 'LOT-02'
-          }
-        ],
-        ai_document_metadata: { is_test: true, test_mode: true }
-      },
-      { subject: '[TEST] [RMA Alert] RMA-TEST-2026-0231-X7EJ' }
-    )
-  );
-  const entries = parseZipEntriesFromBuffer(batchBytes);
-  const sheetXml = entries.get('xl/worksheets/sheet1.xml').toString('utf8');
-  const marker = sheetXml.indexOf('MANIFEST LINE ITEMS');
-  assert.ok(marker > -1);
-  // Top table omits single-item fields like Barcode, Assigned SKU, Defect / Return Reason
-  assert.equal(sheetXml.slice(0, marker).includes('<t>Assigned SKU</t>'), false);
-  assert.equal(sheetXml.slice(0, marker).includes('<t>Batch Line Items</t>'), true);
-
-  // Header row has Supplier Name (B), Supplier Email (To) (C), Supplier Email (CC) (D)
-  const manifestPart = sheetXml.slice(marker);
-  assert.match(manifestPart, /<c r="B\d+"[^>]*><is><t>Supplier Name<\/t>/);
-  assert.match(manifestPart, /<c r="C\d+"[^>]*><is><t>Supplier Email \(To\)<\/t>/);
-  assert.match(manifestPart, /<c r="D\d+"[^>]*><is><t>Supplier Email \(CC\)<\/t>/);
-
-  const parsed = extractRmaUpdatesFromXlsxBuffer(batchBytes, {
-    subjectHint: '[TEST] [RMA Alert] RMA-TEST-2026-0231-X7EJ'
-  });
-  assert.equal(parsed.isRmaWorksheet, true);
-  assert.equal(parsed.manifestUpdates.length, 2);
-  assert.equal(parsed.manifestUpdates[0].supplier_email_to, 'suysingtest@gmail.com');
-  assert.equal(parsed.manifestUpdates[0].supplier_email_cc, 'suysingtest1@gmail.com');
-  assert.equal(parsed.manifestUpdates[0].price, 100);
-  assert.equal(parsed.manifestUpdates[0].price_with_vat, 112);
-  assert.equal(parsed.manifestUpdates[0].batch_lot_number, 'LOT-01');
-  assert.equal(parsed.manifestUpdates[0].explanation, 'Crushed corner');
-  assert.equal(parsed.manifestUpdates[1].price, 250);
-  assert.equal(parsed.manifestUpdates[1].price_with_vat, 280);
-  assert.equal(parsed.manifestUpdates[1].batch_lot_number, 'LOT-02');
 });
 
 test('encryptXlsxBuffer + decryptXlsxBufferIfNeeded round-trips OLE2 encrypted 5-digit RMA workbook and unencrypted fallback', async () => {
@@ -851,76 +740,7 @@ test('inlineCidEmailImages converts remote HTTPS image links into cid attachment
   assert.ok(Buffer.isBuffer(res.attachments[0].content));
 });
 
-test('per-item SI #, DR #, and PO # round-trip cleanly through Batch .xlsx MANIFEST LINE ITEMS and summarizeBatchDocNumbers', async () => {
-  const { summarizeBatchDocNumbers } = await import('../src/utils/rmaHelpers.js');
-  const batchReport = {
-    id: 901,
-    rma_number: 'RMA-TEST-2026-0901-DOC1',
-    rma_type: 'supplier_outbound',
-    is_parent: true,
-    is_test: true,
-    supplier_name: 'Multiple Suppliers (Supplier Alpha, Supplier Beta)',
-    si_number: 'SI-1001, SI-2002',
-    dr_number: 'DR-1001, DR-2002',
-    po_number: 'PO-1001, PO-2002',
-    items: [
-      {
-        barcode: '4800111',
-        code: 'SKU-A1',
-        name: 'Alpha Crackers',
-        supplier_name: 'Supplier Alpha',
-        quantity: 2,
-        unit_name: 'case',
-        price: 100,
-        price_with_vat: 112,
-        si_number: 'SI-1001',
-        dr_number: 'DR-1001',
-        po_number: 'PO-1001'
-      },
-      {
-        barcode: '4800222',
-        code: 'SKU-B2',
-        name: 'Beta Juice',
-        supplier_name: 'Supplier Beta',
-        quantity: 3,
-        unit_name: 'pc',
-        price: 50,
-        price_with_vat: 56,
-        si_number: 'SI-2002',
-        dr_number: 'DR-2002',
-        po_number: 'PO-2002'
-      }
-    ],
-    ai_document_metadata: { is_test: true, test_mode: true }
-  };
-
-  assert.equal(summarizeBatchDocNumbers(batchReport.items, 'po_number'), 'PO-1001, PO-2002');
-  assert.equal(summarizeBatchDocNumbers([{ po_number: 'PO-9' }, { po_number: 'PO-9' }], 'po_number'), 'PO-9');
-
-  const xlsxBytes = Buffer.from(buildRmaAlertXlsxBytes(batchReport, { subject: '[TEST] [RMA Alert] RMA-TEST-2026-0901-DOC1' }));
-  const entries = parseZipEntriesFromBuffer(xlsxBytes);
-  const editedSheet = entries
-    .get('xl/worksheets/sheet1.xml')
-    .toString('utf8')
-    .replace('<t>SI-1001</t>', '<t>SI-1001-REV</t>')
-    .replace('<t>DR-2002</t>', '<t>DR-2002-REV</t>')
-    .replace('<t>PO-2002</t>', '<t>PO-2002-REV</t>');
-  const repacked = [];
-  for (const [k, v] of entries.entries()) {
-    repacked.push({ name: k, content: k === 'xl/worksheets/sheet1.xml' ? editedSheet : v });
-  }
-  const parsed = extractRmaUpdatesFromXlsxBuffer(Buffer.from(buildStoredZip(repacked)));
-  assert.equal(parsed.isRmaWorksheet, true);
-  assert.equal(parsed.manifestUpdates.length, 2);
-  assert.equal(parsed.manifestUpdates[0].si_number, 'SI-1001-REV');
-  assert.equal(parsed.manifestUpdates[0].dr_number, 'DR-1001');
-  assert.equal(parsed.manifestUpdates[0].po_number, 'PO-1001');
-  assert.equal(parsed.manifestUpdates[1].si_number, 'SI-2002');
-  assert.equal(parsed.manifestUpdates[1].dr_number, 'DR-2002-REV');
-  assert.equal(parsed.manifestUpdates[1].po_number, 'PO-2002-REV');
-});
-
-test('batch .xlsx uses live =SUM formulas, dynamic row heights, omits shared SI/DR/PO block, and separates Original PO # from Reorder PO # across exports', async () => {
+test('single-item exports preserve 1-to-1 rows and separate Original PO # from Reorder PO # across exports', async () => {
   const { resolveApiReorderStatus } = await import('../api/_lib/rmaApiSerializer.js');
   const { expandReportsForLineExport, resolveExportSupplier } = await import('../src/utils/exportCsv.js');
   const { buildRmaMatrixXlsxBytes } = await import('../src/utils/exportMatrixXlsx.js');
@@ -940,33 +760,54 @@ test('batch .xlsx uses live =SUM formulas, dynamic row heights, omits shared SI/
   assert.equal(resolveApiReorderStatus(legacyRow).poNumber, null);
   assert.equal(resolveExportSupplier(legacyRow), 'Pending Assignment');
 
-  const batchReport = {
-    rma_number: 'RMA-TEST-2026-0999-SUM1',
+  const rowA = {
+    id: 295,
+    rma_number: 'RMA-TEST-2026-0999-A',
     rma_type: 'supplier_outbound',
-    is_parent: true,
-    quantity: 5,
-    total_quantity: 5,
-    total_items: 2,
-    supplier_name: 'Multiple Suppliers (Sup A, Sup B)',
+    name: 'Item A',
+    barcode: '111',
+    code: 'SKU-A',
+    quantity: 2,
+    unit_name: 'pc',
+    price: 100,
+    price_with_vat: 112,
+    supplier_name: 'Sup A',
+    batch_lot_number: 'LOT-1',
+    si_number: 'SI-101',
+    dr_number: 'DR-101',
+    po_number: 'PO-101',
     google_drive_folder_url: 'https://drive.google.com/drive/folders/1234567890abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ',
     created_at: '2026-11-20T09:00:00Z',
-    items: [
-      { name: 'Item A', barcode: '111', code: 'SKU-A', quantity: 2, unit_name: 'pc', price: 100, price_with_vat: 112, supplier_name: 'Sup A', batch_lot_number: 'LOT-1', si_number: 'SI-101', dr_number: 'DR-101', po_number: 'PO-101' },
-      { name: 'Item B', barcode: '222', code: 'SKU-B', quantity: 3, unit_name: 'pc', price: 200, price_with_vat: 224, supplier_name: 'Sup B', batch_lot_number: 'LOT-2', si_number: 'SI-202', dr_number: 'DR-202', po_number: 'PO-202' }
-    ],
+    ai_document_metadata: { is_test: true, test_mode: true }
+  };
+  const rowB = {
+    id: 296,
+    rma_number: 'RMA-TEST-2026-0999-B',
+    rma_type: 'supplier_outbound',
+    name: 'Item B',
+    barcode: '222',
+    code: 'SKU-B',
+    quantity: 3,
+    unit_name: 'pc',
+    price: 200,
+    price_with_vat: 224,
+    supplier_name: 'Sup B',
+    batch_lot_number: 'LOT-2',
+    si_number: 'SI-202',
+    dr_number: 'DR-202',
+    po_number: 'PO-202',
+    created_at: '2026-11-20T09:05:00Z',
     ai_document_metadata: { is_test: true, test_mode: true }
   };
 
-  const xlsxBuf = Buffer.from(buildRmaAlertXlsxBytes(batchReport, { subject: '[TEST] [RMA Alert] RMA-TEST-2026-0999-SUM1' }));
+  const xlsxBuf = Buffer.from(buildRmaAlertXlsxBytes(rowA, { subject: '[TEST] [RMA Alert] RMA-TEST-2026-0999-A' }));
   const sheetXml = parseZipEntriesFromBuffer(xlsxBuf).get('xl/worksheets/sheet1.xml').toString('utf8');
-  assert.equal(sheetXml.includes('Sales Invoice (SI) #'), false);
-  assert.equal(sheetXml.includes('Delivery Receipt (DR) #'), false);
-  assert.equal(sheetXml.includes('Purchase Order (PO) #'), false);
-  assert.ok(/<f>SUM\(H\d+:H\d+\)<\/f><v>5<\/v>/.test(sheetXml));
-  assert.ok(/<f>SUM\(L\d+:L\d+\)<\/f><v>896<\/v>/.test(sheetXml));
+  assert.ok(sheetXml.includes('Sales Invoice (SI) #'));
+  assert.ok(sheetXml.includes('Delivery Receipt (DR) #'));
+  assert.ok(sheetXml.includes('Purchase Order (PO) #'));
   assert.ok(/ht="(?:3\d|[4-9]\d|\d{3})"/.test(sheetXml));
 
-  const expanded = expandReportsForLineExport([batchReport]);
+  const expanded = expandReportsForLineExport([rowA, rowB]);
   assert.equal(expanded.length, 2);
   assert.equal(expanded[0].po_number, 'PO-101');
   assert.equal(expanded[1].po_number, 'PO-202');

@@ -17,11 +17,7 @@ import {
 import {
   isTrashedRecord,
   isArchivedRecord,
-  isTestRecord,
-  isManifestSubItem,
-  extractDistinctSuppliersFromItems,
-  isMixedSuppliersSummary,
-  getReportManifestItems
+  isTestRecord
 } from '../../src/utils/rmaHelpers.js';
 import {
   FOLLOW_UP_MAX_DAYS,
@@ -35,7 +31,6 @@ import {
   normalizeSupplierGroupKey,
   lookupSupplierDirectoryContact,
   computeFourStepWorkflow,
-  groupReportItemsBySupplierForFollowUp,
   buildFollowUpEmailSubject,
   buildFollowUpEmailContent,
   buildAutoDisposedEmailContent
@@ -492,22 +487,6 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
       addRaw(rPickup.supplier_email_cc);
       addRaw(rFu.supplier_email_to);
       addRaw(rFu.supplier_email_cc);
-      if (rFu.by_supplier && typeof rFu.by_supplier === 'object') {
-        Object.values(rFu.by_supplier).forEach((ent) => {
-          addRaw(ent?.supplier_email_to);
-          addRaw(ent?.supplier_email_cc);
-        });
-      }
-      if (rFu.item_emails && typeof rFu.item_emails === 'object') {
-        Object.values(rFu.item_emails).forEach((ent) => {
-          addRaw(ent?.supplier_email_to);
-          addRaw(ent?.supplier_email_cc);
-        });
-      }
-      getReportManifestItems(row, allRows).forEach((it) => {
-        addRaw(it?.supplier_email_to);
-        addRaw(it?.supplier_email_cc);
-      });
     };
     addFromRow(report);
     (allRows || []).forEach(addFromRow);
@@ -589,22 +568,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     });
   }
 
-  let allRows = Array.isArray(reportsRes.data) ? reportsRes.data : [];
-  if (targetRmaNumber && allRows.length > 0) {
-    const parentIds = allRows.map((r) => r.id).filter(Boolean);
-    if (parentIds.length > 0) {
-      const { data: childRows } = await db
-        .from('rma_reports')
-        .select('*')
-        .in('parent_rma_id', parentIds);
-      if (Array.isArray(childRows) && childRows.length > 0) {
-        const seen = new Set(allRows.map((r) => r.id));
-        for (const c of childRows) {
-          if (!seen.has(c.id)) allRows.push(c);
-        }
-      }
-    }
-  }
+  const allRows = Array.isArray(reportsRes.data) ? reportsRes.data : [];
   const catalogProducts = Array.isArray(productsRes.data) ? productsRes.data : [];
 
   const activeRows = allRows.filter((r) => !isTrashedRecord(r) && !isArchivedRecord(r));
@@ -617,7 +581,6 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const executeFollowUpLane = async (laneIsTestMode) => {
     const laneStepSeconds = laneIsTestMode ? testStepIntervalSeconds : 0;
     const candidates = activeRows.filter((r) => {
-      if (isManifestSubItem(r, activeRows)) return false;
       if (targetRmaNumber) {
         const matchesNum = String(r.rma_number || '').trim().toUpperCase() === targetRmaNumber.toUpperCase();
         if (!matchesNum) return false;
@@ -640,15 +603,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         directory: activeDirRaw
       });
 
-      const supplierGroups = groupReportItemsBySupplierForFollowUp(report, activeRows, catalogProducts, {
-        now: nowDate,
-        customerFollowUpDefaultEnabled,
-        testStepIntervalSeconds: effectiveTestRecord ? laneStepSeconds : 0,
-        directory: activeDirRaw
-      });
-      const openGroups = supplierGroups.filter((g) => !g.workflow.isClosed);
-
-      if (wf.isClosed || (supplierGroups.length > 0 && openGroups.length === 0)) {
+      if (wf.isClosed) {
         if (targetRmaNumber) {
           skippedItems.push({ rmaNumber, reason: 'CASE_ALREADY_CLOSED' });
         }
@@ -656,10 +611,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
       }
 
       // Check Auto-Dispose (> 10 days or > 10 simulated intervals in accelerated Test Mode) first
-      const shouldAutoDispose = !wf.isAutoDisposed && (
-        wf.isExpiredAfter10Days ||
-        (openGroups.length > 0 && openGroups.every((g) => g.workflow.isExpiredAfter10Days))
-      );
+      const shouldAutoDispose = !wf.isAutoDisposed && wf.isExpiredAfter10Days;
       if (shouldAutoDispose) {
         const existingMeta = (report.ai_document_metadata && typeof report.ai_document_metadata === 'object')
           ? report.ai_document_metadata
@@ -668,20 +620,9 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           ? existingMeta.follow_up
           : {};
 
-        const nextBySupDispose = (prevFollowUp.by_supplier && typeof prevFollowUp.by_supplier === 'object')
-          ? { ...prevFollowUp.by_supplier }
-          : {};
-        supplierGroups.forEach((g) => {
-          if (!g.workflow.isClosed) {
-            nextBySupDispose[g.supplierKey] = {
-              ...(nextBySupDispose[g.supplierKey] || {}),
-              supplier_name: g.supplierName,
-              auto_disposed_at: nowIso,
-              case_closed_at: nowIso,
-              case_status: 'auto_disposed_after_10_days'
-            };
-          }
-        });
+        const cleanPrevFu = { ...prevFollowUp };
+        delete cleanPrevFu.by_supplier;
+        delete cleanPrevFu.item_emails;
 
         const nextMeta = {
           ...existingMeta,
@@ -689,13 +630,12 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           resolved_at: nowIso,
           simple_rtv_disposition: '5- Scrap / Dispose',
           follow_up: {
-            ...prevFollowUp,
+            ...cleanPrevFu,
             enabled: false,
             started_at: wf.startedAtIso,
             auto_disposed_at: nowIso,
             case_closed_at: nowIso,
-            case_status: 'auto_disposed_after_10_days',
-            ...(Object.keys(nextBySupDispose).length > 0 ? { by_supplier: nextBySupDispose } : {})
+            case_status: 'auto_disposed_after_10_days'
           }
         };
 
@@ -812,17 +752,6 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
               audit_trail: nextAudit
             }, db);
 
-            try {
-              await db
-                .from('rma_reports')
-                .update({
-                  status: 'resolved',
-                  disposition: '5- Scrap / Dispose',
-                  warehouse_location: 'Disposal / Scrap Area'
-                })
-                .eq('parent_rma_id', report.id);
-            } catch {}
-
             if (finalTo.length > 0 && transporter) {
               const cidPayload = await inlineCidEmailImages({
                 html: emailPayload.html,
@@ -896,276 +825,227 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
       ]));
 
-      const isBatchMultiSupplier = supplierGroups.length > 1 || Boolean(report.is_parent);
       const existingMeta = (report.ai_document_metadata && typeof report.ai_document_metadata === 'object')
         ? report.ai_document_metadata
         : {};
       const prevFollowUp = (existingMeta.follow_up && typeof existingMeta.follow_up === 'object')
         ? existingMeta.follow_up
         : {};
-      const nextBySupplier = (prevFollowUp.by_supplier && typeof prevFollowUp.by_supplier === 'object')
-        ? { ...prevFollowUp.by_supplier }
-        : {};
       const existingAudit = Array.isArray(report.audit_trail) ? report.audit_trail : [];
-      const nextAudit = [...existingAudit];
-      let reportSentAnyGroup = false;
-      let maxSentSimDay = Number(prevFollowUp.last_sent_sim_day ?? -1);
-      let maxSentDay = Number(prevFollowUp.last_sent_day ?? -1);
-      let totalParentSentCount = Number(prevFollowUp.sent_count || 0);
-      let nextParentSimDays = Array.isArray(prevFollowUp.sent_sim_days) ? [...prevFollowUp.sent_sim_days] : [];
 
-      for (const group of openGroups) {
-        const gWf = group.workflow;
+      const supplierName = wf.party?.supplierName || report.supplier_name || 'Pending Assignment';
+      const supplierKey = normalizeSupplierGroupKey(supplierName);
+      const isUnassigned = supplierKey === '__unassigned__';
 
-        if (!gWf.isCountdownActive || gWf.calendarDay > FOLLOW_UP_MAX_DAYS) {
-          if (targetRmaNumber) {
-            skippedItems.push({
-              rmaNumber,
-              supplierName: group.supplierName,
-              reason: !gWf.followUpEnabled ? 'FOLLOW_UP_DISABLED' : 'OUTSIDE_COUNTDOWN_WINDOW'
-            });
-          }
-          continue;
-        }
-
-        if (gWf.isAcceleratedTestSla && gWf.calendarDay === 0 && !force) {
+      if (!wf.isCountdownActive || wf.calendarDay > FOLLOW_UP_MAX_DAYS) {
+        if (targetRmaNumber) {
           skippedItems.push({
             rmaNumber,
-            supplierName: group.supplierName,
-            reason: 'WAITING_FOR_SIMULATED_DAY_1',
-            nextStepInSeconds: gWf.nextStepInSeconds
+            supplierName,
+            reason: !wf.followUpEnabled ? 'FOLLOW_UP_DISABLED' : 'OUTSIDE_COUNTDOWN_WINDOW'
           });
-          continue;
         }
+        continue;
+      }
 
-        if (gWf.alreadySentToday && !force) {
-          skippedItems.push({
-            rmaNumber,
-            supplierName: group.supplierName,
-            reason: gWf.isAcceleratedTestSla ? 'ALREADY_SENT_SIMULATED_STEP' : 'ALREADY_SENT_TODAY',
-            lastSentPhtDate: gWf.lastSentPhtDate,
-            lastSentSimDay: gWf.lastSentSimDay
-          });
-          continue;
-        }
+      if (wf.isAcceleratedTestSla && wf.calendarDay === 0 && !force) {
+        skippedItems.push({
+          rmaNumber,
+          supplierName,
+          reason: 'WAITING_FOR_SIMULATED_DAY_1',
+          nextStepInSeconds: wf.nextStepInSeconds
+        });
+        continue;
+      }
 
-        const dirContact = (!group.isUnassignedBucket && activeDirMap.get(normalizeDirKey(group.supplierName))) || null;
-        const groupSupplierTo = Array.from(new Set([
-          ...group.toEmails,
-          ...(dirContact?.emailToList || [])
-        ]));
-        const groupSupplierCc = Array.from(new Set([
-          ...group.ccEmails,
-          ...(dirContact?.emailCcList || [])
-        ])).filter((e) => !groupSupplierTo.includes(e));
+      if (wf.alreadySentToday && !force) {
+        skippedItems.push({
+          rmaNumber,
+          supplierName,
+          reason: wf.isAcceleratedTestSla ? 'ALREADY_SENT_SIMULATED_STEP' : 'ALREADY_SENT_TODAY',
+          lastSentPhtDate: wf.lastSentPhtDate,
+          lastSentSimDay: wf.lastSentSimDay
+        });
+        continue;
+      }
 
-        const baseInternalTo = effectiveTestRecord ? testInternalTo : liveInternalTo;
-        const baseInternalCc = effectiveTestRecord ? testInternalCc : liveInternalCc;
+      const dirContact = (!isUnassigned && activeDirMap.get(normalizeDirKey(supplierName))) || null;
+      const supplierTo = Array.from(new Set([
+        ...(wf.party?.toEmails || []),
+        ...(dirContact?.emailToList || [])
+      ]));
+      const supplierCc = Array.from(new Set([
+        ...(wf.party?.ccEmails || []),
+        ...(dirContact?.emailCcList || [])
+      ])).filter((e) => !supplierTo.includes(e));
 
-        let finalTo = [];
-        let finalCc = [];
-        let internalOnly = false;
+      const baseInternalTo = effectiveTestRecord ? testInternalTo : liveInternalTo;
+      const baseInternalCc = effectiveTestRecord ? testInternalCc : liveInternalCc;
 
-        if (explicitTestOverride && explicitTestTo.length > 0) {
-          finalTo = explicitTestTo;
-          finalCc = Array.from(new Set([...explicitTestCc, ...baseInternalTo, ...baseInternalCc]))
-            .filter((e) => !finalTo.includes(e));
-          internalOnly = groupSupplierTo.length === 0;
-        } else if (overrideTo.length > 0) {
-          finalTo = overrideTo;
-          finalCc = Array.from(new Set([...overrideCc, ...groupSupplierCc, ...baseInternalTo, ...baseInternalCc]))
-            .filter((e) => !finalTo.includes(e));
-          internalOnly = groupSupplierTo.length === 0;
-        } else if (groupSupplierTo.length > 0) {
-          finalTo = groupSupplierTo;
-          finalCc = Array.from(new Set([...groupSupplierCc, ...baseInternalTo, ...baseInternalCc]))
-            .filter((e) => !finalTo.includes(e));
-          internalOnly = false;
-        } else {
-          internalOnly = true;
-          finalTo = baseInternalTo.length > 0 ? baseInternalTo : baseInternalCc;
-          finalCc = baseInternalCc.filter((e) => !finalTo.includes(e));
-        }
+      let finalTo = [];
+      let finalCc = [];
+      let internalOnly = false;
 
-        if (finalTo.length === 0) {
-          skippedItems.push({ rmaNumber, supplierName: group.supplierName, reason: 'NO_RECIPIENTS' });
-          continue;
-        }
+      if (explicitTestOverride && explicitTestTo.length > 0) {
+        finalTo = explicitTestTo;
+        finalCc = Array.from(new Set([...explicitTestCc, ...baseInternalTo, ...baseInternalCc]))
+          .filter((e) => !finalTo.includes(e));
+        internalOnly = supplierTo.length === 0;
+      } else if (overrideTo.length > 0) {
+        finalTo = overrideTo;
+        finalCc = Array.from(new Set([...overrideCc, ...supplierCc, ...baseInternalTo, ...baseInternalCc]))
+          .filter((e) => !finalTo.includes(e));
+        internalOnly = supplierTo.length === 0;
+      } else if (supplierTo.length > 0) {
+        finalTo = supplierTo;
+        finalCc = Array.from(new Set([...supplierCc, ...baseInternalTo, ...baseInternalCc]))
+          .filter((e) => !finalTo.includes(e));
+        internalOnly = false;
+      } else {
+        internalOnly = true;
+        finalTo = baseInternalTo.length > 0 ? baseInternalTo : baseInternalCc;
+        finalCc = baseInternalCc.filter((e) => !finalTo.includes(e));
+      }
 
-        const effectiveGroup = {
-          ...group,
-          toEmails: groupSupplierTo,
-          ccEmails: groupSupplierCc,
-          supplierEmailTo: groupSupplierTo.join(', '),
-          supplierEmailCc: groupSupplierCc.join(', '),
-          internalOnly
+      if (finalTo.length === 0) {
+        skippedItems.push({ rmaNumber, supplierName, reason: 'NO_RECIPIENTS' });
+        continue;
+      }
+
+      const isSupplierStreamRma = report?.rma_type === 'supplier_outbound';
+      const rmaPrefix = isSupplierStreamRma ? 'RMASTATUS' : 'RMA';
+      let scopedXlsxAttachment = buildFollowUpScopedXlsxAttachment(report, {
+        prefix: rmaPrefix,
+        isTestMode: effectiveTestRecord,
+        now: nowDate
+      });
+      if (xlsxProtCfg?.enabled && xlsxProtCfg?.password) {
+        scopedXlsxAttachment = await protectXlsxAttachment(scopedXlsxAttachment, xlsxProtCfg);
+      }
+
+      let liveFollowUpPreview = null;
+      if (effectiveTestRecord) {
+        const liveDirHit = (!isUnassigned && liveDirectoryMap.get(normalizeDirKey(supplierName))) || null;
+        const liveSupTo = Array.from(new Set(liveDirHit?.emailToList || []));
+        const liveSupCc = Array.from(new Set(liveDirHit?.emailCcList || [])).filter((e) => !liveSupTo.includes(e));
+        const previewLiveTo = liveSupTo.length > 0
+          ? liveSupTo
+          : (liveInternalTo.length > 0 ? liveInternalTo : liveInternalCc);
+        const previewLiveCc = liveSupTo.length > 0
+          ? Array.from(new Set([...liveSupCc, ...liveInternalTo, ...liveInternalCc])).filter((e) => !previewLiveTo.includes(e))
+          : liveInternalCc.filter((e) => !previewLiveTo.includes(e));
+        liveFollowUpPreview = {
+          toList: previewLiveTo,
+          ccList: previewLiveCc,
+          supplierToList: liveSupTo,
+          supplierCcList: liveSupCc
         };
+      }
 
-        const isSupplierStreamGroup = group.isSupplierStream || report?.rma_type === 'supplier_outbound';
-        const rmaPrefix = isSupplierStreamGroup ? 'RMASTATUS' : 'RMA';
-        let scopedXlsxAttachment = buildFollowUpScopedXlsxAttachment(report, {
-          supplierGroup: effectiveGroup,
-          allReports: activeRows,
-          prefix: rmaPrefix,
-          isTestMode: effectiveTestRecord,
-          now: nowDate
-        });
-        if (xlsxProtCfg?.enabled && xlsxProtCfg?.password) {
-          scopedXlsxAttachment = await protectXlsxAttachment(scopedXlsxAttachment, xlsxProtCfg);
+      const emailPayload = buildFollowUpEmailContent({
+        report,
+        catalogProducts,
+        workflow: wf,
+        actualRecipients: { toList: finalTo, ccList: finalCc },
+        liveRecipientsPreview: liveFollowUpPreview,
+        internalOnly,
+        attachFilename: scopedXlsxAttachment?.filename || '',
+        prefix: rmaPrefix,
+        isTestMode: effectiveTestRecord,
+        sandboxEmail,
+        now: nowDate
+      });
+
+      try {
+        if (!dryRun && transporter && finalTo.length > 0) {
+          const cidPayload = await inlineCidEmailImages({
+            html: emailPayload.html,
+            attachments: scopedXlsxAttachment ? [scopedXlsxAttachment] : []
+          });
+          await transporter.sendMail({
+            from: `Pingcon Marketing RMA <${smtpUser}>`,
+            to: finalTo.join(', '),
+            ...(finalCc.length > 0 ? { cc: finalCc.join(', ') } : {}),
+            subject: emailPayload.subject,
+            html: cidPayload.html,
+            text: emailPayload.text,
+            ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
+          });
         }
 
-        let liveFollowUpPreview = null;
-        if (effectiveTestRecord) {
-          const liveDirHit = (!group.isUnassignedBucket && liveDirectoryMap.get(normalizeDirKey(group.supplierName))) || null;
-          const liveSupTo = Array.from(new Set(liveDirHit?.emailToList || []));
-          const liveSupCc = Array.from(new Set(liveDirHit?.emailCcList || [])).filter((e) => !liveSupTo.includes(e));
-          const previewLiveTo = liveSupTo.length > 0
-            ? liveSupTo
-            : (liveInternalTo.length > 0 ? liveInternalTo : liveInternalCc);
-          const previewLiveCc = liveSupTo.length > 0
-            ? Array.from(new Set([...liveSupCc, ...liveInternalTo, ...liveInternalCc])).filter((e) => !previewLiveTo.includes(e))
-            : liveInternalCc.filter((e) => !previewLiveTo.includes(e));
-          liveFollowUpPreview = {
-            toList: previewLiveTo,
-            ccList: previewLiveCc,
-            supplierToList: liveSupTo,
-            supplierCcList: liveSupCc
-          };
-        }
+        if (!dryRun) {
+          const prevSimDays = Array.isArray(prevFollowUp.sent_sim_days) ? prevFollowUp.sent_sim_days : [];
+          const sameSimCfg = Number(prevFollowUp.last_sent_sim_interval_sec || 0) === wf.testStepIntervalSeconds;
+          const nextSimDays = wf.isAcceleratedTestSla
+            ? Array.from(new Set([...(sameSimCfg ? prevSimDays : []), wf.calendarDay])).slice(-15)
+            : prevSimDays;
 
-        const emailPayload = buildFollowUpEmailContent({
-          report,
-          allReports: activeRows,
-          catalogProducts,
-          workflow: gWf,
-          supplierGroup: effectiveGroup,
-          actualRecipients: { toList: finalTo, ccList: finalCc },
-          liveRecipientsPreview: liveFollowUpPreview,
-          internalOnly,
-          attachFilename: scopedXlsxAttachment?.filename || '',
-          prefix: rmaPrefix,
-          isTestMode: effectiveTestRecord,
-          sandboxEmail,
-          now: nowDate
-        });
+          const cleanPrevFu = { ...prevFollowUp };
+          delete cleanPrevFu.by_supplier;
+          delete cleanPrevFu.item_emails;
 
-        try {
-          if (!dryRun && transporter && finalTo.length > 0) {
-            const cidPayload = await inlineCidEmailImages({
-              html: emailPayload.html,
-              attachments: scopedXlsxAttachment ? [scopedXlsxAttachment] : []
-            });
-            await transporter.sendMail({
-              from: `Pingcon Marketing RMA <${smtpUser}>`,
-              to: finalTo.join(', '),
-              ...(finalCc.length > 0 ? { cc: finalCc.join(', ') } : {}),
-              subject: emailPayload.subject,
-              html: cidPayload.html,
-              text: emailPayload.text,
-              ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
-            });
-          }
-
-          if (!dryRun) {
-            reportSentAnyGroup = true;
-            const prevSupMeta = (nextBySupplier[group.supplierKey] && typeof nextBySupplier[group.supplierKey] === 'object')
-              ? nextBySupplier[group.supplierKey]
-              : {};
-            const prevSupSimDays = Array.isArray(prevSupMeta.sent_sim_days) ? prevSupMeta.sent_sim_days : [];
-            const sameSupSimCfg = Number(prevSupMeta.last_sent_sim_interval_sec || 0) === gWf.testStepIntervalSeconds;
-            const nextSupSimDays = gWf.isAcceleratedTestSla
-              ? Array.from(new Set([...(sameSupSimCfg ? prevSupSimDays : []), gWf.calendarDay])).slice(-15)
-              : prevSupSimDays;
-
-            nextBySupplier[group.supplierKey] = {
-              ...prevSupMeta,
-              supplier_name: group.supplierName,
-              supplier_key: group.supplierKey,
-              supplier_email_to: groupSupplierTo.join(', '),
-              supplier_email_cc: groupSupplierCc.join(', '),
-              line_refs: group.parentLineRefs,
+          const nextMeta = {
+            ...existingMeta,
+            follow_up: {
+              ...cleanPrevFu,
+              supplier_name: supplierName,
+              supplier_email_to: supplierTo.join(', '),
+              supplier_email_cc: supplierCc.join(', '),
               enabled: true,
-              started_at: gWf.startedAtIso,
+              started_at: wf.startedAtIso,
               last_sent_at: nowIso,
               last_sent_pht_date: todayManila,
-              last_sent_day: gWf.calendarDay,
-              ...(gWf.isAcceleratedTestSla ? {
-                last_sent_sim_day: gWf.calendarDay,
-                last_sent_sim_interval_sec: gWf.testStepIntervalSeconds,
-                sent_sim_days: nextSupSimDays
+              last_sent_day: wf.calendarDay,
+              ...(wf.isAcceleratedTestSla ? {
+                last_sent_sim_day: wf.calendarDay,
+                last_sent_sim_interval_sec: wf.testStepIntervalSeconds,
+                sent_sim_days: nextSimDays
               } : {}),
-              sent_count: Number(prevSupMeta.sent_count || 0) + 1
-            };
-
-            maxSentDay = Math.max(maxSentDay, gWf.calendarDay);
-            if (gWf.isAcceleratedTestSla) {
-              maxSentSimDay = Math.max(maxSentSimDay, gWf.calendarDay);
-              const sameParentSimCfg = Number(prevFollowUp.last_sent_sim_interval_sec || 0) === gWf.testStepIntervalSeconds;
-              nextParentSimDays = Array.from(new Set([...(sameParentSimCfg ? nextParentSimDays : []), gWf.calendarDay])).slice(-15);
+              sent_count: Number(prevFollowUp.sent_count || 0) + 1
             }
-            totalParentSentCount += 1;
+          };
 
-            const simNoteTag = gWf.isAcceleratedTestSla
-              ? ` [Simulated @ ${gWf.testStepIntervalSeconds}s/day]`
-              : '';
-            nextAudit.push({
+          const simNoteTag = wf.isAcceleratedTestSla
+            ? ` [Simulated @ ${wf.testStepIntervalSeconds}s/day]`
+            : '';
+          const nextAudit = [
+            ...existingAudit,
+            {
               timestamp: nowIso,
               action: 'FOLLOWUP_EMAIL_SENT',
               stage: 'FOLLOW_UP',
               actor: auth.actor || 'Daily Follow-Up Scheduler',
-              note: `Sent Day ${gWf.calendarDay} of ${FOLLOW_UP_MAX_DAYS} follow-up (${group.supplierName}${internalOnly ? ' — Internal Reminder' : ''}) to ${finalTo.join(', ')}${finalCc.length ? ` (CC: ${finalCc.join(', ')})` : ''}${simNoteTag}`
-            });
-          }
+              note: `Sent Day ${wf.calendarDay} of ${FOLLOW_UP_MAX_DAYS} follow-up (${supplierName}${internalOnly ? ' — Internal Reminder' : ''}) to ${finalTo.join(', ')}${finalCc.length ? ` (CC: ${finalCc.join(', ')})` : ''}${simNoteTag}`
+            }
+          ];
 
-          followUpsSent.push({
-            rmaNumber,
-            supplierKey: group.supplierKey,
-            supplierName: group.supplierName,
-            lineRefs: group.parentLineRefs,
-            internalOnly,
-            attachmentFilename: scopedXlsxAttachment?.filename || null,
-            calendarDay: gWf.calendarDay,
-            isAcceleratedTestSla: gWf.isAcceleratedTestSla,
-            testStepIntervalSeconds: gWf.testStepIntervalSeconds,
-            to: finalTo,
-            cc: finalCc,
-            subject: emailPayload.subject,
-            dryRun
-          });
-        } catch (err) {
-          errors.push({
-            rmaNumber,
-            supplierName: group.supplierName,
-            step: 'send_followup',
-            message: err?.message || 'Failed sending follow-up'
-          });
+          await safeUpdateRmaReport(report.id, {
+            ai_document_metadata: nextMeta,
+            audit_trail: nextAudit
+          }, db);
         }
-      }
 
-      if (!dryRun && reportSentAnyGroup) {
-        const nextMeta = {
-          ...existingMeta,
-          follow_up: {
-            ...prevFollowUp,
-            enabled: true,
-            started_at: wf.startedAtIso,
-            last_sent_at: nowIso,
-            last_sent_pht_date: todayManila,
-            last_sent_day: maxSentDay >= 0 ? maxSentDay : wf.calendarDay,
-            ...(wf.isAcceleratedTestSla ? {
-              last_sent_sim_day: maxSentSimDay >= 0 ? maxSentSimDay : wf.calendarDay,
-              last_sent_sim_interval_sec: wf.testStepIntervalSeconds,
-              sent_sim_days: nextParentSimDays
-            } : {}),
-            sent_count: totalParentSentCount,
-            by_supplier: nextBySupplier
-          }
-        };
-
-        await safeUpdateRmaReport(report.id, {
-          ai_document_metadata: nextMeta,
-          audit_trail: nextAudit
-        }, db);
+        followUpsSent.push({
+          rmaNumber,
+          supplierKey,
+          supplierName,
+          internalOnly,
+          attachmentFilename: scopedXlsxAttachment?.filename || null,
+          calendarDay: wf.calendarDay,
+          isAcceleratedTestSla: wf.isAcceleratedTestSla,
+          testStepIntervalSeconds: wf.testStepIntervalSeconds,
+          to: finalTo,
+          cc: finalCc,
+          subject: emailPayload.subject,
+          dryRun
+        });
+      } catch (err) {
+        errors.push({
+          rmaNumber,
+          supplierName,
+          step: 'send_followup',
+          message: err?.message || 'Failed sending follow-up'
+        });
       }
     }
 

@@ -202,6 +202,6 @@ Used to reconcile **our warehouse records (`Self`)** against **the counterparty'
 
 ---
 
-## Addendum: RMA Alert Mirror `.xlsx` (`MANIFEST LINE ITEMS` Per-Item Columns)
-- On multi-item RMAs (2+ items), the top summary table keeps `Batch Suppliers` as a read-only summary (`Auto-summarized from item suppliers below`) and omits whole-RMA `Warehouse Location`, `Account Executive (AE)`, and `AE Email` rows.
-- Instead, **`Supplier Name`**, **`Supplier Email (To)`**, **`Supplier Email (CC)`**, **`SI #`**, **`DR #`**, **`PO #`**, **`Warehouse Location`**, **`Account Executive (AE)`**, and **`AE Email`** are all editable **per line item** inside the `MANIFEST LINE ITEMS` table and synced back individually via 2-way IMAP `.xlsx` reply sync.
+## Addendum: Single-Item RMA Alert Mirror `.xlsx` (2-Way Editable Worksheet)
+- Every RMA is strictly **1 RMA = 1 Product Line Item = 1 Unique QR Code** (multi-item Batch RMAs and the legacy `MANIFEST LINE ITEMS` table have been permanently removed).
+- Each New RMA Alert & Follow-Up mirror `.xlsx` renders a clean 4-column table (`Serial No. | Field | Value | Format / Notes`) where **`Supplier Name`**, **`Supplier Email (To)`**, **`Supplier Email (CC)`**, **`SI #`**, **`DR #`**, **`PO #`**, **`Expiry Date`**, **`Batch / Lot #`**, **`Warehouse Location`**, **`Account Executive (AE)`**, and **`AE Email`** are editable directly in **Column C** and synced back automatically via 2-way IMAP `.xlsx` reply sync.

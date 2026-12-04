@@ -16,11 +16,6 @@ import {
   Sliders
 } from 'lucide-react';
 import {
-  isManifestSubItem,
-  isBatchManifest,
-  getReportManifestItems
-} from '../utils/rmaHelpers';
-import {
   computeFourStepWorkflow,
   formatDurationCompact,
   normalizeTestStepIntervalSeconds
@@ -114,7 +109,7 @@ export default function TestModeSandboxTab({
 
   const activeCountdownSummary = useMemo(() => {
     if (testStepSec <= 0) return null;
-    const openCandidates = testReportsList.filter((r) => !isManifestSubItem(r, testReportsList));
+    const openCandidates = testReportsList;
     let activeCount = 0;
     let soonestNextStep = null;
     let dueStepCount = 0;
@@ -225,23 +220,12 @@ export default function TestModeSandboxTab({
 
   // Top-level counts mirroring CustomerHubTab & SupplierClaimsTab predicates
   const sandboxCustomerCount = useMemo(() => {
-    return testReportsList.filter(
-      (r) => r.rma_type !== 'supplier_outbound' && !isManifestSubItem(r, testReportsList)
-    ).length;
+    return testReportsList.filter((r) => r.rma_type !== 'supplier_outbound').length;
   }, [testReportsList]);
 
   const sandboxSupplierCount = useMemo(() => {
     return testReportsList.filter((r) => {
-      if (isManifestSubItem(r, testReportsList)) return false;
-      const isExplicitSupplier = r.rma_type === 'supplier_outbound';
-      if (isExplicitSupplier) return true;
-      if (isBatchManifest(r, testReportsList)) {
-        const children = getReportManifestItems(r, testReportsList);
-        return children.some((c) => {
-          const cDisp = String(c?.disposition || '').toLowerCase();
-          return c?.rma_type === 'supplier_outbound' || cDisp.includes('rtv') || cDisp.includes('vendor') || cDisp.includes('supplier_credit') || cDisp.includes('supplier_exchange');
-        });
-      }
+      if (r.rma_type === 'supplier_outbound') return true;
       const disp = String(r.disposition || '').toLowerCase();
       return disp.includes('rtv') || disp.includes('vendor') || disp.includes('supplier exchange') || disp.includes('supplier credit') || disp.includes('supplier_credit') || disp.includes('supplier_exchange');
     }).length;

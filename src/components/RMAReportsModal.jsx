@@ -702,17 +702,9 @@ export default function RMAReportsModal({
                             {resolvedName}
                           </div>
                           <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 break-all line-clamp-1">
-                            {(item.is_parent || (Array.isArray(item.items) && item.items.length > 1) || String(item.name || '').toLowerCase().startsWith('batch return manifest')) ? (
-                              <span className="px-1.5 py-0.2 rounded bg-purple-50 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 font-bold text-[9.5px] border border-purple-200 dark:border-purple-800">
-                                📦 Manifest Items
-                              </span>
-                            ) : (
-                              <>
-                                <span className="font-semibold text-slate-700 dark:text-slate-300">{item.barcode}</span>
-                                {(item.code || matchedProduct?.code) && (
-                                  <span className="text-slate-400 dark:text-slate-500"> • {item.code || matchedProduct?.code}</span>
-                                )}
-                              </>
+                            <span className="font-semibold text-slate-700 dark:text-slate-300">{item.barcode}</span>
+                            {(item.code || matchedProduct?.code) && (
+                              <span className="text-slate-400 dark:text-slate-500"> • {item.code || matchedProduct?.code}</span>
                             )}
                           </div>
                         </td>
@@ -988,16 +980,8 @@ export default function RMAReportsModal({
                           {resolvedName}
                         </h4>
                         <div className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                          {(item.is_parent || (Array.isArray(item.items) && item.items.length > 1) || String(item.name || '').toLowerCase().startsWith('batch return manifest')) ? (
-                            <span className="px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 font-bold text-[10px] border border-purple-200 dark:border-purple-800">
-                              📦 Manifest Items
-                            </span>
-                          ) : (
-                            <>
-                              Barcode: <strong className="text-slate-800 dark:text-slate-200">{item.barcode}</strong>
-                              {(item.code || matchedProduct?.code) && <span> • SKU: {item.code || matchedProduct?.code}</span>}
-                            </>
-                          )}
+                          Barcode: <strong className="text-slate-800 dark:text-slate-200">{item.barcode}</strong>
+                          {(item.code || matchedProduct?.code) && <span> • SKU: {item.code || matchedProduct?.code}</span>}
                         </div>
                       </div>
 

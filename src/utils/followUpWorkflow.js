@@ -15,13 +15,8 @@ import {
   collectIntakePhotosFromReports,
   hasAssignedSku,
   isTestRecord,
-  isMixedSuppliersSummary,
   isRealSupplierName,
-  sumManifestQuantity,
-  getReportManifestItems,
-  formatPeso,
-  isBatchItemClosed,
-  resolveBatchItemOutcomeMeta
+  formatPeso
 } from './rmaHelpers.js';
 
 export const FOLLOW_UP_MAX_DAYS = 10;
@@ -220,7 +215,7 @@ function escapeHtml(val) {
 
 export function normalizeSupplierGroupKey(val) {
   const s = String(val || '').trim();
-  if (!s || isPlaceholderSupplier(s) || isMixedSuppliersSummary(s)) {
+  if (!s || isPlaceholderSupplier(s)) {
     return '__unassigned__';
   }
   const slug = s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
@@ -265,7 +260,7 @@ export function buildSupplierDirectoryMap(rawDirectory) {
 }
 
 export function lookupSupplierDirectoryContact(directory, supplierName) {
-  if (!supplierName || isPlaceholderSupplier(supplierName) || isMixedSuppliersSummary(supplierName)) {
+  if (!supplierName || isPlaceholderSupplier(supplierName)) {
     return null;
   }
   const map = buildSupplierDirectoryMap(directory);
@@ -278,20 +273,6 @@ function firstNonEmptyEmailString(candidates = []) {
     if (clean) return clean;
   }
   return '';
-}
-
-function areAllGroupItemsLocallyClosed(items = []) {
-  if (!Array.isArray(items) || items.length === 0) return false;
-  return items.every((it) => {
-    const st = String(it?.status || '').toLowerCase().trim();
-    const res = String(it?.workflow_resolution || it?.ai_document_metadata?.workflow_resolution || '').toLowerCase().trim();
-    return Boolean(
-      it?.picked_up_at ||
-      it?.case_closed_at ||
-      ['picked_up', 'picked_up_by_supplier', 'buffer_replacement_dispatched', 'buffer_dispatched', 'restocked', 'scrapped', 'disposed', 'rejected', 'resolved', 'closed'].includes(st) ||
-      ['restocked', 'scrapped_no_reorder'].includes(res)
-    );
-  });
 }
 
 export function resolveReportPartyAndEmails(report, catalogProducts = [], options = {}) {
@@ -311,16 +292,15 @@ export function resolveReportPartyAndEmails(report, catalogProducts = [], option
     : null;
 
   const explicitSupplier = options.supplierName;
-  const rawParentSup = String(report?.supplier_name || report?.supplierName || '').trim();
+  const rawSup = String(report?.supplier_name || report?.supplierName || '').trim();
   const supplierCandidate = [
     explicitSupplier,
-    report?._effectiveSupplierName,
     pickup.supplier_name,
-    isMixedSuppliersSummary(rawParentSup) ? '' : rawParentSup,
+    rawSup,
     report?.supplier,
     matchedCatalog?.supplier_name,
     matchedCatalog?.supplierName
-  ].find((cand) => !isPlaceholderSupplier(cand) && !isMixedSuppliersSummary(cand));
+  ].find((cand) => !isPlaceholderSupplier(cand));
 
   const supplierName = supplierCandidate ? String(supplierCandidate).trim() : '';
   const hasValidSupplier = Boolean(supplierName);
@@ -330,57 +310,33 @@ export function resolveReportPartyAndEmails(report, catalogProducts = [], option
     ? String(pickup.customer_name).trim()
     : (!isPlaceholderSupplier(report?.store_branch) ? String(report.store_branch).trim() : '');
 
-  const bySupplierMap = (followUp.by_supplier && typeof followUp.by_supplier === 'object') ? followUp.by_supplier : {};
-  const scopedBySup = supplierKey !== '__unassigned__' ? (bySupplierMap[supplierKey] || null) : null;
-
-  const itemEmailsMap = (followUp.item_emails && typeof followUp.item_emails === 'object') ? followUp.item_emails : {};
-  const itemKeyCandidate = String(options.itemKey || report?._itemKey || report?.id || report?.item_id || '').trim();
-  const lineRefCandidate = options.parentLineRef || report?._parentLineRef;
-  const itemEmailEntry =
-    (itemKeyCandidate && itemEmailsMap[itemKeyCandidate]) ||
-    (lineRefCandidate && (itemEmailsMap[`line_${lineRefCandidate}`] || itemEmailsMap[String(lineRefCandidate)])) ||
-    null;
-
   const isExplicitlyCleared = Boolean(
     options.emailCleared ||
     report?.email_cleared ||
-    itemEmailEntry?.email_cleared ||
-    scopedBySup?.email_cleared ||
     (followUp.supplier_email_cleared && (!hasValidSupplier || normalizeSupplierGroupKey(followUp.supplier_name) === supplierKey))
   );
-
-  const hasDistinctMultiSuppliersInMap = Object.keys(bySupplierMap).filter((k) => k && k !== '__unassigned__').length > 1;
-  const parentSupKey = normalizeSupplierGroupKey(followUp.supplier_name || (!isMixedSuppliersSummary(rawParentSup) ? rawParentSup : ''));
-  const canInheritParentFollowUp =
-    !isMixedSuppliersSummary(rawParentSup) &&
-    !hasDistinctMultiSuppliersInMap &&
-    (supplierKey === '__unassigned__' || parentSupKey === '__unassigned__' || parentSupKey === supplierKey);
 
   const dirContact = options.directory
     ? lookupSupplierDirectoryContact(options.directory, supplierName)
     : null;
 
-  const supplierEmailTo = isExplicitlyCleared && !options.supplierEmailTo && !report?.supplier_email_to && !scopedBySup?.supplier_email_to
+  const supplierEmailTo = isExplicitlyCleared && !options.supplierEmailTo && !report?.supplier_email_to
     ? ''
     : firstNonEmptyEmailString([
         options.supplierEmailTo,
         report?.supplier_email_to,
-        itemEmailEntry?.supplier_email_to,
-        scopedBySup?.supplier_email_to,
-        canInheritParentFollowUp ? followUp.supplier_email_to : '',
-        canInheritParentFollowUp ? pickup.supplier_email_to : '',
+        followUp.supplier_email_to,
+        pickup.supplier_email_to,
         dirContact ? dirContact.emailToList.join(', ') : ''
       ]);
 
-  const supplierEmailCc = isExplicitlyCleared && !options.supplierEmailCc && !report?.supplier_email_cc && !scopedBySup?.supplier_email_cc
+  const supplierEmailCc = isExplicitlyCleared && !options.supplierEmailCc && !report?.supplier_email_cc
     ? ''
     : firstNonEmptyEmailString([
         options.supplierEmailCc,
         report?.supplier_email_cc,
-        itemEmailEntry?.supplier_email_cc,
-        scopedBySup?.supplier_email_cc,
-        canInheritParentFollowUp ? followUp.supplier_email_cc : '',
-        canInheritParentFollowUp ? pickup.supplier_email_cc : '',
+        followUp.supplier_email_cc,
+        pickup.supplier_email_cc,
         dirContact ? dirContact.emailCcList.join(', ') : ''
       ]);
 
@@ -401,382 +357,6 @@ export function resolveReportPartyAndEmails(report, catalogProducts = [], option
     followUpMeta: followUp,
     meta
   };
-}
-
-function buildScopedReportFromGroup(report, group) {
-  if (!report || !group) return report;
-  const baseMeta = (report.ai_document_metadata && typeof report.ai_document_metadata === 'object')
-    ? report.ai_document_metadata
-    : {};
-  const baseFollowUp = (baseMeta.follow_up && typeof baseMeta.follow_up === 'object')
-    ? baseMeta.follow_up
-    : {};
-  const bySupMap = (baseFollowUp.by_supplier && typeof baseFollowUp.by_supplier === 'object')
-    ? baseFollowUp.by_supplier
-    : {};
-  const hasAnyBySupplierEntries = Object.keys(bySupMap).length > 0;
-  const supEntry = (group.supplierFollowUpMeta && typeof group.supplierFollowUpMeta === 'object')
-    ? group.supplierFollowUpMeta
-    : (bySupMap[group.supplierKey] || null);
-
-  // If other suppliers already started per-supplier tracking in `by_supplier`, a newly added supplier must NOT
-  // inherit a sibling supplier's sent dates, sim step markers, pickup timestamps, or closure flags.
-  const scopedFollowUp = supEntry
-    ? {
-        ...baseFollowUp,
-        ...supEntry,
-        supplier_name: group.supplierName,
-        supplier_email_to: group.supplierEmailTo,
-        supplier_email_cc: group.supplierEmailCc
-      }
-    : hasAnyBySupplierEntries
-      ? {
-          enabled: baseFollowUp.enabled,
-          manually_disabled: baseFollowUp.manually_disabled,
-          started_at: baseFollowUp.started_at,
-          supplier_name: group.supplierName,
-          supplier_email_to: group.supplierEmailTo,
-          supplier_email_cc: group.supplierEmailCc
-        }
-      : {
-          ...baseFollowUp,
-          supplier_name: group.supplierName,
-          supplier_email_to: group.supplierEmailTo,
-          supplier_email_cc: group.supplierEmailCc
-        };
-
-  const singleItem = group.items.length === 1 ? group.items[0] : null;
-  const itemLevelPhotos = group.items.flatMap((it) => (Array.isArray(it?.photos) ? it.photos : [])).filter(Boolean);
-  const scopedPhotos = itemLevelPhotos.length > 0
-    ? itemLevelPhotos
-    : (Array.isArray(report.photos) ? report.photos : []);
-
-  const scopedTotalQty = sumManifestQuantity(group.items, 1);
-
-  const scopedSi = group.items.map((it) => String(it?.si_number || '').trim()).filter(Boolean);
-  const scopedDr = group.items.map((it) => String(it?.dr_number || '').trim()).filter(Boolean);
-  const scopedPo = group.items.map((it) => String(it?.po_number || '').trim()).filter(Boolean);
-  const scopedLot = group.items.map((it) => String(it?.batch_lot_number || '').trim()).filter(Boolean);
-  const scopedLoc = group.items.map((it) => String(it?.warehouse_location || '').trim()).filter(Boolean);
-  const scopedAeName = group.items.map((it) => String(it?.ae_name || '').trim()).filter(Boolean);
-  const scopedAeEmail = group.items.map((it) => String(it?.ae_email || '').trim().toLowerCase()).filter(Boolean);
-  const uniqueJoin = (arr) => Array.from(new Set(arr)).join(', ');
-
-  return {
-    ...report,
-    is_parent: group.items.length > 1,
-    items: group.items,
-    supplier_name: group.supplierName,
-    supplier_email_to: group.supplierEmailTo,
-    supplier_email_cc: group.supplierEmailCc,
-    si_number: scopedSi.length > 0 ? uniqueJoin(scopedSi) : (!String(report.si_number || '').includes(',') ? (report.si_number || null) : null),
-    dr_number: scopedDr.length > 0 ? uniqueJoin(scopedDr) : (!String(report.dr_number || '').includes(',') ? (report.dr_number || null) : null),
-    po_number: scopedPo.length > 0 ? uniqueJoin(scopedPo) : (!String(report.po_number || '').includes(',') ? (report.po_number || null) : null),
-    warehouse_location: scopedLoc.length > 0 ? uniqueJoin(scopedLoc) : (!String(report.warehouse_location || '').includes(',') ? (report.warehouse_location || null) : null),
-    ae_name: scopedAeName.length > 0 ? uniqueJoin(scopedAeName) : (!String(report.ae_name || '').includes(',') ? (report.ae_name || null) : null),
-    ae_email: scopedAeEmail.length > 0 ? uniqueJoin(scopedAeEmail) : (!String(report.ae_email || '').includes(',') ? (report.ae_email || null) : null),
-    batch_lot_number: singleItem ? (singleItem.batch_lot_number || null) : (scopedLot.length > 0 ? uniqueJoin(scopedLot) : null),
-    quantity: scopedTotalQty,
-    total_quantity: scopedTotalQty,
-    total_items: group.items.length,
-    barcode: singleItem ? (singleItem.barcode ?? report.barcode) : '',
-    code: singleItem ? (singleItem.code ?? singleItem.sku ?? '') : '',
-    sku: singleItem ? (singleItem.sku ?? singleItem.code ?? '') : '',
-    name: singleItem ? (singleItem.name || singleItem.productName || singleItem.product_name || report.name) : `Batch Return Manifest (${group.items.length} Items — ${group.supplierName})`,
-    unit_name: singleItem ? (singleItem.unit_name || singleItem.unit || report.unit_name || 'pc') : 'pc',
-    price: singleItem ? Number(singleItem.price ?? 0) : 0,
-    price_with_vat: singleItem ? Number(singleItem.price_with_vat ?? singleItem.priceWithVat ?? 0) : 0,
-    expiry_date: singleItem ? (singleItem.expiry_date || report.expiry_date || '') : '',
-    reason: singleItem ? (singleItem.reason || report.reason || '') : (group.items.map((it) => it?.reason).find(Boolean) || report.reason || ''),
-    explanation: singleItem ? (singleItem.explanation || report.explanation || '') : '',
-    photos: scopedPhotos,
-    _scopedSupplierGroup: group,
-    ai_document_metadata: {
-      ...baseMeta,
-      follow_up: scopedFollowUp
-    }
-  };
-}
-
-export function createSupplierScopedReportView(report, group) {
-  return buildScopedReportFromGroup(report, group);
-}
-
-/**
- * Groups an RMA report's manifest items by normalized supplier for split follow-up emails & scoped `.xlsx` generation.
- * Never leaks Supplier A items/emails to Supplier B; keeps unassigned items in a single internal-only bucket.
- */
-export function groupReportItemsBySupplierForFollowUp(report, allReports = [], catalogProducts = [], options = {}) {
-  if (!report) return [];
-  const dirMap = buildSupplierDirectoryMap(options.directory);
-  const meta = (report.ai_document_metadata && typeof report.ai_document_metadata === 'object')
-    ? report.ai_document_metadata
-    : {};
-  const followUp = (meta.follow_up && typeof meta.follow_up === 'object') ? meta.follow_up : {};
-  const pickup = (meta.supplier_pickup && typeof meta.supplier_pickup === 'object') ? meta.supplier_pickup : {};
-  const itemEmailsMap = (followUp.item_emails && typeof followUp.item_emails === 'object') ? followUp.item_emails : {};
-  const bySupMap = (followUp.by_supplier && typeof followUp.by_supplier === 'object') ? followUp.by_supplier : {};
-
-  const rawManifest = getReportManifestItems(report, allReports);
-  const isBatchParent =
-    rawManifest.length > 1 ||
-    Boolean(report.is_parent) ||
-    String(report.name || '').toLowerCase().startsWith('batch return manifest');
-  const rawItems = rawManifest.length > 0 ? rawManifest : [report];
-
-  const rawParentSup = String(report.supplier_name || report.supplierName || '').trim();
-  const parentSupFallback = (!isMixedSuppliersSummary(rawParentSup) && isRealSupplierName(rawParentSup))
-    ? rawParentSup
-    : '';
-
-  const enrichedItems = rawItems.map((it, idx) => {
-    const parentLineRef = Number(it?._parentLineRef || (idx + 1));
-    const itemKey = String(it?._itemKey || it?.id || it?.item_id || `line_${parentLineRef}`).trim();
-    const bc = String(it?.barcode || (!isBatchParent ? report.barcode : '') || '').trim();
-    const matchedCat = (Array.isArray(catalogProducts) && bc)
-      ? catalogProducts.find((p) => p?.barcode && String(p.barcode).trim() === bc)
-      : null;
-
-    const itemSupCand = [
-      it?.supplier_name,
-      it?.supplierName,
-      it?.supplier,
-      !isBatchParent ? pickup.supplier_name : '',
-      !isBatchParent ? parentSupFallback : '',
-      it?.supplier_name === undefined && !isMixedSuppliersSummary(rawParentSup) ? parentSupFallback : '',
-      matchedCat?.supplier_name,
-      matchedCat?.supplierName
-    ].find((cand) => isRealSupplierName(cand));
-
-    const effectiveSupplierName = itemSupCand ? String(itemSupCand).trim() : 'Pending Assignment';
-    const supplierKey = normalizeSupplierGroupKey(effectiveSupplierName);
-    const hasValidSupplier = supplierKey !== '__unassigned__';
-
-      const hasPartialBatchTracking = Boolean(
-        isBatchParent &&
-        (meta.has_partial_item_outcomes || (meta.item_outcomes && Object.keys(meta.item_outcomes).length > 0))
-      );
-      const itemOutcomeMeta = hasPartialBatchTracking
-        ? resolveBatchItemOutcomeMeta(it, report, idx)
-        : null;
-      const itemClosedIndependently = Boolean(
-        hasPartialBatchTracking && isBatchItemClosed(it, report, idx)
-      );
-
-      return {
-      item: {
-        ...it,
-        _parentLineRef: parentLineRef,
-        _itemKey: itemKey,
-        _effectiveSupplierName: effectiveSupplierName,
-        _itemClosedIndependently: itemClosedIndependently,
-        _itemPickedUpAt: itemOutcomeMeta?.picked_up_at || null,
-        _itemClosedAt: itemOutcomeMeta?.updated_at || null
-      },
-      parentLineRef,
-      itemKey,
-      supplierKey,
-      effectiveSupplierName,
-      hasValidSupplier
-    };
-  });
-
-  const distinctRealSupplierKeys = new Set(
-    enrichedItems.filter((x) => x.supplierKey !== '__unassigned__').map((x) => x.supplierKey)
-  );
-  const followUpSupKey = normalizeSupplierGroupKey(followUp.supplier_name || parentSupFallback);
-  const singleSupplierMatchesFollowUp =
-    !isBatchParent ||
-    (distinctRealSupplierKeys.size <= 1 && (followUpSupKey === '__unassigned__' || distinctRealSupplierKeys.has(followUpSupKey)));
-
-  const bucketOrder = [];
-  const buckets = new Map();
-
-  for (const entry of enrichedItems) {
-    const { item, parentLineRef, itemKey, supplierKey, effectiveSupplierName, hasValidSupplier } = entry;
-    if (!buckets.has(supplierKey)) {
-      buckets.set(supplierKey, {
-        supplierKey,
-        supplierName: effectiveSupplierName,
-        hasValidSupplier,
-        isUnassignedBucket: supplierKey === '__unassigned__',
-        isBatchSlice: isBatchParent,
-        parentLineRefs: [],
-        itemKeys: [],
-        items: [],
-        toEmailSet: new Set(),
-        ccEmailSet: new Set(),
-        explicitClear: false
-      });
-      bucketOrder.push(supplierKey);
-    }
-
-    const bucket = buckets.get(supplierKey);
-    bucket.parentLineRefs.push(parentLineRef);
-    bucket.itemKeys.push(itemKey);
-
-    const itemEmailMeta =
-      itemEmailsMap[itemKey] ||
-      itemEmailsMap[`line_${parentLineRef}`] ||
-      itemEmailsMap[String(parentLineRef)] ||
-      null;
-    const bySupEntry = supplierKey !== '__unassigned__' ? (bySupMap[supplierKey] || null) : null;
-    const dirContact = hasValidSupplier ? lookupSupplierDirectoryContact(dirMap, effectiveSupplierName) : null;
-
-    const itemCleared = Boolean(
-      item.email_cleared ||
-      itemEmailMeta?.email_cleared ||
-      bySupEntry?.email_cleared ||
-      (singleSupplierMatchesFollowUp && followUp.supplier_email_cleared)
-    );
-
-    const canInheritParentScalar =
-      singleSupplierMatchesFollowUp &&
-      (!hasValidSupplier || followUpSupKey === '__unassigned__' || followUpSupKey === supplierKey);
-
-    const itemFollowUp = (item.ai_document_metadata?.follow_up && typeof item.ai_document_metadata.follow_up === 'object')
-      ? item.ai_document_metadata.follow_up
-      : {};
-
-    const resolvedItemToRaw = itemCleared && !item.supplier_email_to && !itemEmailMeta?.supplier_email_to && !bySupEntry?.supplier_email_to
-      ? ''
-      : firstNonEmptyEmailString([
-          item.supplier_email_to,
-          itemFollowUp.supplier_email_to,
-          itemEmailMeta?.supplier_email_to,
-          bySupEntry?.supplier_email_to,
-          canInheritParentScalar ? followUp.supplier_email_to : '',
-          canInheritParentScalar ? pickup.supplier_email_to : '',
-          dirContact ? dirContact.emailToList.join(', ') : ''
-        ]);
-
-    const resolvedItemCcRaw = itemCleared && !item.supplier_email_cc && !itemEmailMeta?.supplier_email_cc && !bySupEntry?.supplier_email_cc
-      ? ''
-      : firstNonEmptyEmailString([
-          item.supplier_email_cc,
-          itemFollowUp.supplier_email_cc,
-          itemEmailMeta?.supplier_email_cc,
-          bySupEntry?.supplier_email_cc,
-          canInheritParentScalar ? followUp.supplier_email_cc : '',
-          canInheritParentScalar ? pickup.supplier_email_cc : '',
-          dirContact ? dirContact.emailCcList.join(', ') : ''
-        ]);
-
-    const itemToList = splitEmailStringOrList(resolvedItemToRaw);
-    const itemCcList = splitEmailStringOrList(resolvedItemCcRaw).filter((e) => !itemToList.includes(e));
-
-    itemToList.forEach((e) => bucket.toEmailSet.add(e));
-    itemCcList.forEach((e) => bucket.ccEmailSet.add(e));
-    if (itemCleared) bucket.explicitClear = true;
-
-    bucket.items.push({
-      ...item,
-      supplier_name: hasValidSupplier ? effectiveSupplierName : (item.supplier_name || 'Pending Assignment'),
-      supplier_email_to: itemToList.join(', '),
-      supplier_email_cc: itemCcList.join(', ')
-    });
-  }
-
-  const rawStatusLower = String(report?.status || '').toLowerCase();
-  const isClosedParentStatus = [
-    'picked_up',
-    'picked_up_by_supplier',
-    'buffer_replacement_dispatched',
-    'buffer_dispatched',
-    'restocked',
-    'scrapped',
-    'disposed',
-    'rejected',
-    'resolved',
-    'closed'
-  ].includes(rawStatusLower);
-  const parentIsExplicitlyOpen =
-    !isClosedParentStatus &&
-    !followUp.case_closed_at &&
-    !followUp.picked_up_at &&
-    !followUp.auto_disposed_at &&
-    !pickup.picked_up_at;
-
-  return bucketOrder.map((key) => {
-    const b = buckets.get(key);
-    const toEmails = Array.from(b.toEmailSet);
-    const ccEmails = Array.from(b.ccEmailSet).filter((e) => !toEmails.includes(e));
-    const rawSupMeta = (b.supplierKey !== '__unassigned__' ? bySupMap[b.supplierKey] : bySupMap.__unassigned__) || null;
-    // In a single-supplier RMA (non-mixed), parent follow_up state is authoritative when explicitly reopened/reset.
-    let supplierFollowUpMeta = rawSupMeta;
-    if (bucketOrder.length === 1 && parentIsExplicitlyOpen && rawSupMeta && typeof rawSupMeta === 'object') {
-      const sanitizedMeta = { ...rawSupMeta };
-      delete sanitizedMeta.enabled;
-      delete sanitizedMeta.manually_disabled;
-      delete sanitizedMeta.picked_up_at;
-      delete sanitizedMeta.case_closed_at;
-      delete sanitizedMeta.case_status;
-      delete sanitizedMeta.auto_disposed_at;
-      delete sanitizedMeta.close_reason;
-      delete sanitizedMeta.closed_by;
-      supplierFollowUpMeta = sanitizedMeta;
-    }
-
-    const openBucketItems = b.items.filter((it) => !it._itemClosedIndependently);
-    const closedBucketItems = b.items.filter((it) => it._itemClosedIndependently);
-    const allBucketItemsIndividuallyClosed = b.items.length > 0 && openBucketItems.length === 0 && closedBucketItems.length > 0;
-    const effectiveBucketItems = openBucketItems.length > 0 ? openBucketItems : b.items;
-    if (allBucketItemsIndividuallyClosed) {
-      const latestPickedAt = closedBucketItems.map((it) => it._itemPickedUpAt).filter(Boolean).sort().pop() || null;
-      const latestClosedAt = closedBucketItems.map((it) => it._itemClosedAt).filter(Boolean).sort().pop() || latestPickedAt || new Date().toISOString();
-      supplierFollowUpMeta = {
-        ...(supplierFollowUpMeta && typeof supplierFollowUpMeta === 'object' ? supplierFollowUpMeta : {}),
-        enabled: false,
-        ...(latestPickedAt ? { picked_up_at: latestPickedAt } : {}),
-        case_closed_at: supplierFollowUpMeta?.case_closed_at || latestClosedAt,
-        case_status: supplierFollowUpMeta?.case_status || 'picked_up_closed'
-      };
-    }
-
-    const groupObj = {
-      supplierKey: b.supplierKey,
-      supplierName: b.supplierName,
-      hasValidSupplier: b.hasValidSupplier,
-      isUnassignedBucket: b.isUnassignedBucket,
-      isBatchSlice: b.isBatchSlice,
-      parentLineRefs: effectiveBucketItems.map((it) => it._parentLineRef),
-      itemKeys: effectiveBucketItems.map((it) => it._itemKey),
-      items: effectiveBucketItems,
-      totalQuantity: sumManifestQuantity(effectiveBucketItems, 1),
-      toEmails,
-      ccEmails,
-      supplierEmailTo: toEmails.join(', '),
-      supplierEmailCc: ccEmails.join(', '),
-      internalOnly: toEmails.length === 0,
-      supplierFollowUpMeta
-    };
-
-    const scopedReport = buildScopedReportFromGroup(report, groupObj);
-    const groupWorkflow = computeFourStepWorkflow(scopedReport, catalogProducts, {
-      ...options,
-      directory: dirMap,
-      supplierName: groupObj.supplierName,
-      supplierEmailTo: groupObj.supplierEmailTo,
-      supplierEmailCc: groupObj.supplierEmailCc,
-      emailCleared: b.explicitClear
-    });
-
-    if (areAllGroupItemsLocallyClosed(groupObj.items) && !groupWorkflow.isClosed) {
-      groupWorkflow.isClosed = true;
-      groupWorkflow.isCountdownActive = false;
-      groupWorkflow.step4 = {
-        ...groupWorkflow.step4,
-        done: true,
-        reason: 'Items Resolved',
-        dateDisplay: groupWorkflow.step4.dateDisplay === 'Open' ? 'Case Closed' : groupWorkflow.step4.dateDisplay
-      };
-    }
-
-    return {
-      ...groupObj,
-      workflow: groupWorkflow
-    };
-  });
 }
 
 /**
@@ -1631,7 +1211,6 @@ export function buildFollowUpEmailContent({
   allReports = [],
   catalogProducts = [],
   workflow = null,
-  supplierGroup = null,
   actualRecipients = null,
   liveRecipientsPreview = null,
   internalOnly = null,
@@ -1641,30 +1220,29 @@ export function buildFollowUpEmailContent({
   sandboxEmail = DEFAULT_SANDBOX_EMAIL,
   now = new Date()
 }) {
-  const scopedReport = supplierGroup ? buildScopedReportFromGroup(report, supplierGroup) : report;
-  const wf = workflow || supplierGroup?.workflow || computeFourStepWorkflow(scopedReport, catalogProducts, { now });
+  const wf = workflow || computeFourStepWorkflow(report, catalogProducts, { now });
   const rmaNumber = report?.rma_number || report?.rmaNumber || 'RMA-PENDING';
-  const partyName = supplierGroup
-    ? supplierGroup.supplierName
-    : (wf.isSupplierStream ? wf.party.supplierName : (wf.party.supplierName !== 'Pending Assignment' ? wf.party.supplierName : wf.party.customerBranch));
+  const partyName = wf.isSupplierStream
+    ? wf.party.supplierName
+    : (wf.party.supplierName !== 'Pending Assignment' ? wf.party.supplierName : wf.party.customerBranch);
   const isInternalReminder = internalOnly !== null
     ? Boolean(internalOnly)
-    : Boolean(supplierGroup ? supplierGroup.internalOnly : (wf.party.toEmails.length === 0));
+    : Boolean(wf.party.toEmails.length === 0);
 
   const taggedRma = formatPrefixedRmaTag(rmaNumber, prefix);
   const subject = buildFollowUpEmailSubject({
-    report: scopedReport,
+    report,
     supplierName: partyName,
     prefix,
     isTestMode
   });
   const statusLine = buildFollowUpEmailStatusLine({
-    report: scopedReport,
+    report,
     calendarDay: wf.calendarDay,
     now
   });
 
-  const { rows, photos, tableHtml, photosHtml } = renderItemsAndPhotosHtml(scopedReport, allReports, catalogProducts);
+  const { rows, photos, tableHtml, photosHtml } = renderItemsAndPhotosHtml(report, allReports, catalogProducts);
   const warningText = wf.isSupplierStream
     ? 'Waiting for supplier to pick up bad order for only 10 calendar days. After 10 calendar days, items will be automatically disposed of / scrapped due to health and sanitation risks.'
     : 'Waiting for pickup / handover completion within 10 calendar days. After 10 calendar days, held items may be automatically closed / disposed of due to health and sanitation risks.';
@@ -1673,8 +1251,8 @@ export function buildFollowUpEmailContent({
     ? actualRecipients.toList
     : [normalizeSandboxEmail(sandboxEmail)];
   const routedCcList = Array.isArray(actualRecipients?.ccList) ? actualRecipients.ccList : [];
-  const savedSupplierTo = supplierGroup ? supplierGroup.toEmails : wf.party.toEmails;
-  const savedSupplierCc = supplierGroup ? supplierGroup.ccEmails : wf.party.ccEmails;
+  const savedSupplierTo = wf.party.toEmails;
+  const savedSupplierCc = wf.party.ccEmails;
 
   const daysRemaining = Math.max(0, FOLLOW_UP_MAX_DAYS - wf.calendarDay);
   const step1Ymd = wf.step1.dateYmd || getManilaDateYmd(wf.startedAtIso || now);

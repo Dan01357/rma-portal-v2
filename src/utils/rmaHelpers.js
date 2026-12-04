@@ -275,16 +275,8 @@ export function hasAssignedSku(report, savedProductsList = []) {
 }
 
 /**
- * Returns true if a string is a wrapped multi-supplier parent summary
- * e.g. "Multiple Suppliers (Supplier A, Suysing)".
- */
-export function isMixedSuppliersSummary(val) {
-  return /^multiple suppliers\s*\(/i.test(String(val || '').trim());
-}
-
-/**
  * Pure check for whether a supplier string represents an assigned vendor
- * (ignoring empty strings, placeholders, and wrapped multi-supplier summaries).
+ * (ignoring empty strings and placeholder values).
  */
 export function isRealSupplierName(val) {
   const s = String(val || '').trim();
@@ -297,225 +289,11 @@ export function isRealSupplierName(val) {
     lower === 'unknown' ||
     lower === 'warehouse' ||
     lower === 'n/a' ||
-    lower === 'direct return' ||
-    isMixedSuppliersSummary(s)
+    lower === 'direct return'
   ) {
     return false;
   }
   return true;
-}
-
-/**
- * Computes total item quantity across normalized manifest line items.
- */
-export function sumManifestQuantity(items = [], fallback = 1) {
-  if (!Array.isArray(items) || items.length === 0) {
-    return Math.max(1, Number(fallback) || 1);
-  }
-  return items.reduce((sum, it) => sum + Math.max(1, Number(it?.quantity ?? it?.qty) || 1), 0);
-}
-
-/**
- * Extracts deduplicated, non-placeholder supplier names from manifest line items
- * while preserving first-seen display casing.
- */
-export function extractDistinctSuppliersFromItems(items = []) {
-  if (!Array.isArray(items) || items.length === 0) return [];
-  const seen = new Set();
-  const out = [];
-  items.forEach((it) => {
-    const cand = [it?.supplier_name, it?.supplierName, it?.supplier].find((v) => isRealSupplierName(v));
-    if (!cand) return;
-    const clean = String(cand).trim();
-    const key = clean.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      out.push(clean);
-    }
-  });
-  return out;
-}
-
-/**
- * Produces parent rma_reports.supplier_name summary from manifest line items:
- * - Single unique supplier -> that supplier name
- * - Multiple unique suppliers -> "Multiple Suppliers (Supplier A, Suysing)"
- * - None -> fallbackSupplier (if real) or 'Pending Assignment'
- */
-export function summarizeBatchSuppliers(items = [], fallbackSupplier = '') {
-  const unique = extractDistinctSuppliersFromItems(items);
-  if (unique.length === 1) return unique[0];
-  if (unique.length > 1) return `Multiple Suppliers (${unique.join(', ')})`;
-  if (isRealSupplierName(fallbackSupplier)) return String(fallbackSupplier).trim();
-  return 'Pending Assignment';
-}
-
-/**
- * Summarizes distinct per-item commercial document numbers (si_number, dr_number, po_number)
- * across manifest line items into a clean single value or comma-joined string.
- */
-export function summarizeBatchDocNumbers(items = [], field = 'po_number', fallback = '') {
-  if (!Array.isArray(items) || items.length === 0) {
-    const cleanFb = String(fallback || '').trim();
-    return cleanFb || null;
-  }
-  const seen = new Set();
-  const distinct = [];
-  items.forEach((it) => {
-    const raw = String(it?.[field] || '').trim();
-    if (!raw) return;
-    const key = raw.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      distinct.push(raw);
-    }
-  });
-  if (distinct.length > 0) return distinct.join(', ');
-  const cleanFb = String(fallback || '').trim();
-  return cleanFb || null;
-}
-
-/**
- * Resolves the full batch manifest items (and canonical parent record) for a report,
- * including unpacked child rows from Supplier Claims or DB child rma_reports rows.
- */
-export function resolveBatchManifestForQr(report, allReports = []) {
-  if (!report) return { parentReport: report, items: [] };
-
-  const direct = getReportManifestItems(report, allReports);
-  if (direct.length > 1) {
-    return { parentReport: report, items: direct };
-  }
-
-  if (Array.isArray(report.manifest_items) && report.manifest_items.length > 1) {
-    return { parentReport: report, items: report.manifest_items };
-  }
-
-  const rawList = Array.isArray(allReports) ? allReports : [];
-  const seenListKeys = new Set();
-  const list = rawList.filter((item) => {
-    if (!item || typeof item !== 'object') return false;
-    const dedupKey = item.id != null
-      ? `id:${String(item.id)}`
-      : `row:${String(item.rma_number || '').toUpperCase()}::${String(item.barcode || '').toUpperCase()}::${item.is_parent ? 'P' : 'C'}`;
-    if (seenListKeys.has(dedupKey)) return false;
-    seenListKeys.add(dedupKey);
-    return true;
-  });
-  const parentMatch = list.find((p) => {
-    if (!p || String(p.id) === String(report.id)) return false;
-    if (report.parent_rma_id != null && String(p.id) === String(report.parent_rma_id)) return true;
-    if (report.rma_number && p.rma_number === report.rma_number) {
-      const pItems = Array.isArray(p.items) ? p.items : [];
-      return (
-        p.is_parent === true ||
-        pItems.length > 1 ||
-        Number(p.total_items || 0) > 1 ||
-        String(p.name || '').toLowerCase().startsWith('batch return manifest')
-      );
-    }
-    return false;
-  });
-
-  if (parentMatch) {
-    const parentItems = getReportManifestItems(parentMatch, list);
-    if (parentItems.length > 1) {
-      return { parentReport: parentMatch, items: parentItems };
-    }
-  }
-
-  if (report.rma_number && !isSplitChildTicket(report) && list.length > 0) {
-    const rawSiblings = list.filter((s) => (
-      s &&
-      s.rma_number === report.rma_number &&
-      !s.is_parent &&
-      !isSplitChildTicket(s)
-    ));
-    const persistentBarcodes = new Set(
-      rawSiblings
-        .filter((s) => s.id != null && s.barcode)
-        .map((s) => String(s.barcode).trim().toUpperCase())
-    );
-    const siblings = rawSiblings.filter((s) => (
-      s.id != null ||
-      !s.barcode ||
-      !persistentBarcodes.has(String(s.barcode).trim().toUpperCase())
-    ));
-    if (siblings.length > 1) {
-      return { parentReport: parentMatch || report, items: siblings };
-    }
-  }
-
-  return { parentReport: parentMatch || report, items: direct };
-}
-
-/**
- * Safely extracts child line items from a batch manifest report
- */
-export function getReportManifestItems(report, allReports = []) {
-  if (!report) return [];
-  if (Array.isArray(report.items) && report.items.length > 0) return report.items;
-  if (typeof report.items === 'string' && report.items.trim()) {
-    try {
-      const parsed = JSON.parse(report.items);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    } catch (e) { }
-  }
-  if (Array.isArray(allReports) && allReports.length > 0 && report.id) {
-    const children = allReports.filter(r => (
-      (r.parent_rma_id === report.id || String(r.parent_rma_id) === String(report.id)) &&
-      r.id !== report.id &&
-      !r.is_parent
-    ));
-    if (children.length > 0) return children;
-  }
-  // Robust fallback: Match child records by rma_number if parent_rma_id was unpopulated
-  if (Array.isArray(allReports) && allReports.length > 0 && report.rma_number) {
-    const childrenByRma = allReports.filter(r => (
-      r &&
-      r.rma_number === report.rma_number &&
-      r.id !== report.id &&
-      !r.is_parent &&
-      r.barcode !== report.barcode
-    ));
-    if (childrenByRma.length > 0) return childrenByRma;
-  }
-  return [];
-}
-
-/**
- * Checks whether an RMA return ticket is a multi-item batch manifest
- */
-export function isBatchManifest(report, allReports = []) {
-  if (!report) return false;
-  if (report.is_parent) return true;
-  const items = getReportManifestItems(report, allReports);
-  if (items.length > 1) return true;
-  const nameStr = String(report.name || '');
-  if (nameStr.toLowerCase().startsWith('batch return manifest')) return true;
-  return false;
-}
-
-/**
- * Checks if a report item is a child line item of a batch manifest
- */
-export function isManifestSubItem(item, allReports = []) {
-  if (!item) return false;
-  // Standalone split tickets (e.g. -B, -C, -D) must ALWAYS be visible in the table
-  if (/-(?:B|C|D|E)$/i.test(String(item.rma_number || ''))) {
-    return false;
-  }
-  // Only collapse child items that share the EXACT same rma_number as an existing parent manifest container
-  if (Array.isArray(allReports) && item.rma_number) {
-    const parent = allReports.find(p => (
-      p && p.rma_number === item.rma_number &&
-      (p.is_parent === true || String(p.name || '').toLowerCase().startsWith('batch return manifest'))
-    ));
-    if (parent && String(parent.id) !== String(item.id)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /**
@@ -544,48 +322,6 @@ export function formatQuantityWithPackSize(quantity, unitName, piecesPerCase) {
     return `${qty} case${qty === 1 ? '' : 's'} (${totalPcs} pcs total)`;
   }
   return `${qty} ${unitName || 'pc'}`;
-}
-
-/**
- * Formats a multi-item manifest quantity breakdown by UOM without summing mixed units.
- * e.g., "3 Line Items (2 pcs, 24 cases)" or "2 pcs, 24 cases"
- */
-export function formatManifestBreakdown(items = [], includeLineCount = true) {
-  if (!Array.isArray(items) || items.length === 0) {
-    return includeLineCount ? '0 Line Items' : '0 pcs';
-  }
-  let totalPcs = 0;
-  let totalCases = 0;
-  const otherUnits = {};
-
-  items.forEach(it => {
-    const q = Number(it?.quantity ?? it?.qty) || 1;
-    const rawUnit = String(it?.unit_name || it?.unit || 'pc').trim().toLowerCase();
-    if (rawUnit === 'case' || rawUnit === 'cases' || rawUnit === 'cs') {
-      totalCases += q;
-    } else if (rawUnit === 'pc' || rawUnit === 'pcs' || rawUnit === 'piece' || rawUnit === 'pieces' || !rawUnit) {
-      totalPcs += q;
-    } else {
-      otherUnits[rawUnit] = (otherUnits[rawUnit] || 0) + q;
-    }
-  });
-
-  const parts = [];
-  if (totalPcs > 0) {
-    parts.push(`${totalPcs} ${totalPcs === 1 ? 'pc' : 'pcs'}`);
-  }
-  if (totalCases > 0) {
-    parts.push(`${totalCases} ${totalCases === 1 ? 'case' : 'cases'}`);
-  }
-  Object.entries(otherUnits).forEach(([u, count]) => {
-    parts.push(`${count} ${u}`);
-  });
-
-  const breakdownStr = parts.join(', ') || '1 pc';
-  if (includeLineCount) {
-    return `${items.length} Line Item${items.length === 1 ? '' : 's'} (${breakdownStr})`;
-  }
-  return breakdownStr;
 }
 
 /**
@@ -1102,96 +838,6 @@ export function formatFourChoiceOutcome(item) {
 }
 
 /**
- * Dynamically resolves parent batch manifest lifecycle status from child line item dispositions.
- * - All child items 'Restock to Inventory' -> '6- Restocked' (status: 'restocked')
- * - All child items 'Scrap / Dispose' -> '7- Scrapped / Disposed' (status: 'scrapped')
- * - Child items have mixed completed dispositions -> 'Partially Completed' (status: 'partially_completed')
- * - Child items are pending inspection -> Pending outcome label
- */
-export function resolveBatchManifestLifecycle(report, allReports = []) {
-  const outcome = formatFourChoiceOutcome(report);
-  if (outcome.isPickedUp) {
-    return {
-      status: 'picked_up',
-      label: outcome.label,
-      color: outcome.badgeColor
-    };
-  }
-
-  const items = getReportManifestItems(report, allReports);
-  if (!Array.isArray(items) || items.length === 0) {
-    if (outcome.hasDecision) {
-      return {
-        status: outcome.choiceKey,
-        label: outcome.label,
-        color: outcome.badgeColor
-      };
-    }
-    return {
-      status: 'pending',
-      label: outcome.label,
-      color: outcome.badgeColor
-    };
-  }
-
-  let restockCount = 0;
-  let scrapCount = 0;
-  let pendingCount = 0;
-  let otherCompletedCount = 0;
-
-  items.forEach(child => {
-    const disp = String(child?.disposition || '').toLowerCase().trim();
-    const st = String(child?.status || '').toLowerCase().trim();
-
-    if (disp.includes('restock') || disp.includes('replacement stock received') || st === 'restocked') {
-      restockCount += 1;
-    } else if (disp.includes('scrap') || disp.includes('dispose') || st === 'scrapped' || st === 'disposed') {
-      scrapCount += 1;
-    } else if (
-      (!disp || disp.includes('pending triage') || disp.includes('pending vendor pickup') || disp === 'pending') &&
-      st !== 'credit_memo_issued' &&
-      st !== 'buffer_replacement_dispatched'
-    ) {
-      pendingCount += 1;
-    } else {
-      otherCompletedCount += 1;
-    }
-  });
-
-  const total = items.length;
-
-  if (restockCount === total) {
-    return {
-      status: 'restocked',
-      label: '6- Restocked',
-      color: 'bg-teal-100 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300 border-teal-200 dark:border-teal-800'
-    };
-  }
-
-  if (scrapCount === total) {
-    return {
-      status: 'scrapped',
-      label: '7- Scrapped / Disposed',
-      color: 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-    };
-  }
-
-  if (pendingCount === total) {
-    return {
-      status: 'pending',
-      label: outcome.label,
-      color: outcome.badgeColor
-    };
-  }
-
-  return {
-    status: 'partially_completed',
-    label: 'Partially Completed',
-    color: 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300 border-purple-300 dark:border-purple-800'
-  };
-}
-
-/**
  * Strips internal operational bracket tags (e.g. [REORDER: NO], [HOLD REASON: ...], [REJECTED: ...])
  * from customer explanation or notes strings so UI displays clean human-readable text.
  */
@@ -1359,16 +1005,12 @@ export function getRecoverySource(item) {
 }
 
 /**
- * Helper to check if an item (or child items in a batch manifest) belongs to the Ready to Restock queue:
+ * Helper to check if an item belongs to the Ready to Restock queue:
  * disposition: 'Restock to Inventory' OR 'Vendor Replacement Stock Received'
  * and status !== 'restocked' and not finalized/resolved.
  */
-export function isItemReadyToRestock(item, allReports = []) {
+export function isItemReadyToRestock(item) {
   if (!item) return false;
-  if (!item.is_unpacked_manifest_item && (item.is_parent || (Array.isArray(item.items) && item.items.length > 1))) {
-    const children = Array.isArray(item.items) && item.items.length > 0 ? item.items : [];
-    return children.some(c => isItemReadyToRestock(c, allReports));
-  }
   const disp = String(item.disposition || '').toLowerCase();
   const st = String(item.status || '').toLowerCase();
   const resolution = String(item?.ai_document_metadata?.workflow_resolution || '').toLowerCase();
@@ -1385,12 +1027,8 @@ export function isItemReadyToRestock(item, allReports = []) {
  * AND needs_reorder !== false
  * AND not yet marked Reordered (and not finalized/restocked).
  */
-export function isItemReorderNeeded(item, allReports = []) {
+export function isItemReorderNeeded(item) {
   if (!item) return false;
-  if (!item.is_unpacked_manifest_item && (item.is_parent || (Array.isArray(item.items) && item.items.length > 1))) {
-    const children = Array.isArray(item.items) && item.items.length > 0 ? item.items : [];
-    return children.some(c => isItemReorderNeeded(c, allReports));
-  }
   if (resolveReorderStatus(item).isReordered) {
     return false;
   }
@@ -1431,12 +1069,8 @@ export function isItemReorderNeeded(item, allReports = []) {
  * Any item in Scrap, RTV, Pending Vendor Pickup, Buffer Swap, or Vendor Rejected
  * where needs_reorder === false AND not finalized/resolved.
  */
-export function isItemScrappedNoReorder(item, allReports = []) {
+export function isItemScrappedNoReorder(item) {
   if (!item) return false;
-  if (!item.is_unpacked_manifest_item && (item.is_parent || (Array.isArray(item.items) && item.items.length > 1))) {
-    const children = Array.isArray(item.items) && item.items.length > 0 ? item.items : [];
-    return children.some(c => isItemScrappedNoReorder(c, allReports));
-  }
   const disp = String(item.disposition || '').toLowerCase();
   const st = String(item.status || '').toLowerCase();
   const resolution = String(item?.ai_document_metadata?.workflow_resolution || '').toLowerCase();
@@ -1473,12 +1107,8 @@ export function isItemScrappedNoReorder(item, allReports = []) {
  * Helper to check if an item is On Hold / Quarantine:
  * disposition includes Quarantine or Hold or status is quarantine / hold
  */
-export function isItemOnHold(item, allReports = []) {
+export function isItemOnHold(item) {
   if (!item) return false;
-  if (!item.is_unpacked_manifest_item && (item.is_parent || (Array.isArray(item.items) && item.items.length > 1))) {
-    const children = Array.isArray(item.items) && item.items.length > 0 ? item.items : [];
-    return children.some(c => isItemOnHold(c, allReports));
-  }
   const disp = String(item.disposition || '').toLowerCase();
   const st = String(item.status || '').toLowerCase();
   return (disp.includes('quarantine') || disp.includes('hold') || st === 'quarantine' || st === 'hold') && !['closed', 'resolved', 'rejected', 'deleted'].includes(st);
@@ -1488,12 +1118,8 @@ export function isItemOnHold(item, allReports = []) {
  * Helper to check if an item is Rejected:
  * status === 'rejected' OR disposition includes '8- Rejected / Return to Customer' OR 'Claim Rejected by Vendor'
  */
-export function isItemRejected(item, allReports = []) {
+export function isItemRejected(item) {
   if (!item) return false;
-  if (!item.is_unpacked_manifest_item && (item.is_parent || (Array.isArray(item.items) && item.items.length > 1))) {
-    const children = Array.isArray(item.items) && item.items.length > 0 ? item.items : [];
-    return children.some(c => isItemRejected(c, allReports));
-  }
   const disp = String(item.disposition || '').toLowerCase();
   const st = String(item.status || '').toLowerCase();
   return (st === 'rejected' || disp.includes('8- rejected') || disp.includes('claim rejected by vendor')) && !['closed', 'resolved', 'deleted'].includes(st);
@@ -1523,8 +1149,8 @@ export function getRealPhotos(photosInput) {
 }
 
 /**
- * Collect deduplicated real intake/damage photo URLs across single reports, batch manifests,
- * child rows, and parent fallback records (excluding any provided URLs such as pickup photos).
+ * Collect deduplicated real intake/damage photo URLs across standalone reports
+ * (with parent fallback for single-item Split Qty tickets, excluding provided URLs such as pickup photos).
  */
 export function collectIntakePhotosFromReports(reports = [], allReports = [], excludedUrls = []) {
   const excluded = excludedUrls instanceof Set
@@ -1546,26 +1172,6 @@ export function collectIntakePhotosFromReports(reports = [], allReports = [], ex
     if (!r || typeof r !== 'object') return;
     const beforeCount = seen.size;
     pushPhotos(r.photos);
-
-    if (Array.isArray(r.items)) {
-      r.items.forEach((it) => pushPhotos(it?.photos));
-    } else if (typeof r.items === 'string' && r.items.trim()) {
-      try {
-        const parsed = JSON.parse(r.items);
-        if (Array.isArray(parsed)) parsed.forEach((it) => pushPhotos(it?.photos));
-      } catch {}
-    }
-
-    const manifestChildren = getReportManifestItems(r, catalogList);
-    manifestChildren.forEach((child) => pushPhotos(child?.photos));
-
-    if (!r._isPartialBatchSelection && r.id && catalogList.length > 0) {
-      catalogList.forEach((child) => {
-        if (child && String(child.parent_rma_id) === String(r.id) && String(child.id) !== String(r.id)) {
-          pushPhotos(child.photos);
-        }
-      });
-    }
 
     if (seen.size === beforeCount && r.parent_rma_id && catalogList.length > 0) {
       const parent = catalogList.find((p) => p && String(p.id) === String(r.parent_rma_id));
@@ -2063,279 +1669,7 @@ export function doesCreditMemoLinkReport(memo, report) {
 }
 
 /**
- * Deterministic key for an individual line item within an RMA batch manifest.
- */
-export function getReportLineItemKey(item, idx = 0) {
-  const lineRef = Number(item?._parentLineRef || (idx + 1));
-  return String(item?._itemKey || item?.id || item?.item_id || `line_${lineRef}`).trim();
-}
-
-/**
- * Deterministic selection key scoped to an RMA number + line item key.
- */
-export function getBatchItemSelectionKey(rmaNumber, item, idx = 0) {
-  return `${String(rmaNumber || '').trim()}::${getReportLineItemKey(item, idx)}`;
-}
-
-/**
- * Look up per-item outcome metadata for a single batch line item without leaking sibling/parent outcomes
- * when the batch has per-item partial updates (`has_partial_item_outcomes` or `item_outcomes`).
- */
-export function resolveBatchItemOutcomeMeta(item, parentReport = null, idx = 0) {
-  const parentMeta = (parentReport?.ai_document_metadata && typeof parentReport.ai_document_metadata === 'object')
-    ? parentReport.ai_document_metadata
-    : {};
-  const itemOutcomesMap = (parentMeta.item_outcomes && typeof parentMeta.item_outcomes === 'object')
-    ? parentMeta.item_outcomes
-    : {};
-  const key = getReportLineItemKey(item, idx);
-  const lineKey = `line_${Number(item?._parentLineRef || (idx + 1))}`;
-  const storedOutcome = itemOutcomesMap[key] || itemOutcomesMap[lineKey] || null;
-  const itemOwnMeta = (item?.ai_document_metadata && typeof item.ai_document_metadata === 'object')
-    ? item.ai_document_metadata
-    : {};
-
-  const hasPartialTracking = Boolean(
-    parentMeta.has_partial_item_outcomes ||
-    Object.keys(itemOutcomesMap).length > 0
-  );
-
-  const itemPickup =
-    (item?.supplier_pickup && typeof item.supplier_pickup === 'object' ? item.supplier_pickup : null) ||
-    (storedOutcome?.supplier_pickup && typeof storedOutcome.supplier_pickup === 'object' ? storedOutcome.supplier_pickup : null) ||
-    (itemOwnMeta.supplier_pickup && typeof itemOwnMeta.supplier_pickup === 'object' ? itemOwnMeta.supplier_pickup : null) ||
-    (!hasPartialTracking && parentMeta.supplier_pickup && typeof parentMeta.supplier_pickup === 'object' ? parentMeta.supplier_pickup : null);
-
-  const simpleDisp = String(
-    item?.simple_rtv_disposition ||
-    storedOutcome?.simple_rtv_disposition ||
-    itemOwnMeta.simple_rtv_disposition ||
-    (!hasPartialTracking ? (parentMeta.simple_rtv_disposition || '') : '')
-  ).trim();
-
-  const simpleLabel = String(
-    item?.simple_rtv_label ||
-    storedOutcome?.simple_rtv_label ||
-    itemOwnMeta.simple_rtv_label ||
-    (!hasPartialTracking ? (parentMeta.simple_rtv_label || '') : '')
-  ).trim();
-
-  const workflowResolution = String(
-    item?.workflow_resolution ||
-    storedOutcome?.workflow_resolution ||
-    itemOwnMeta.workflow_resolution ||
-    (!hasPartialTracking ? (parentMeta.workflow_resolution || '') : '')
-  ).trim();
-
-  const status = String(
-    storedOutcome?.status ||
-    item?.status ||
-    (!hasPartialTracking ? (parentReport?.status || 'pending') : 'pending')
-  ).trim() || 'pending';
-
-  const disposition = String(
-    storedOutcome?.disposition ||
-    item?.disposition ||
-    simpleDisp ||
-    (!hasPartialTracking ? (parentReport?.disposition || 'Pending') : 'Pending')
-  ).trim() || 'Pending';
-
-  const claimNumber = String(
-    item?.claim_number ||
-    storedOutcome?.claim_number ||
-    itemPickup?.claim_number ||
-    (!hasPartialTracking ? (parentMeta.supplier_pickup?.claim_number || '') : '')
-  ).trim() || null;
-
-  const pickedUpAt =
-    item?.picked_up_at ||
-    storedOutcome?.picked_up_at ||
-    itemPickup?.picked_up_at ||
-    (!hasPartialTracking ? (parentMeta.supplier_pickup?.picked_up_at || parentMeta.follow_up?.picked_up_at || null) : null);
-
-  const updatedAt =
-    storedOutcome?.simple_rtv_updated_at ||
-    storedOutcome?.updated_at ||
-    item?.simple_rtv_updated_at ||
-    item?.updated_at ||
-    pickedUpAt ||
-    (!hasPartialTracking ? (parentMeta.simple_rtv_updated_at || parentReport?.inspected_at || parentReport?.updated_at || parentReport?.created_at || null) : (parentReport?.created_at || null));
-
-  return {
-    key,
-    lineKey,
-    hasPartialTracking,
-    hasOwnOutcome: Boolean(storedOutcome || item?.supplier_pickup || item?.simple_rtv_disposition || item?.workflow_resolution || item?.picked_up_at || (item?.status && String(item.status).toLowerCase() !== 'pending')),
-    status,
-    disposition,
-    simple_rtv_disposition: simpleDisp,
-    simple_rtv_label: simpleLabel,
-    workflow_resolution: workflowResolution,
-    supplier_pickup: itemPickup,
-    claim_number: claimNumber,
-    picked_up_at: pickedUpAt,
-    updated_at: updatedAt,
-    needs_reorder: item?.needs_reorder ?? storedOutcome?.needs_reorder ?? (!hasPartialTracking ? parentMeta.needs_reorder : false),
-    warehouse_location: storedOutcome?.warehouse_location || item?.warehouse_location || parentReport?.warehouse_location || null
-  };
-}
-
-/**
- * Construct an isolated single-item report-like view for a batch line item so outcome formatters,
- * tables, and modals evaluate that item independently from its batch siblings.
- */
-export function buildItemScopedReportView(item, parentReport = null, idx = 0) {
-  const info = resolveBatchItemOutcomeMeta(item, parentReport, idx);
-  const parentMeta = (parentReport?.ai_document_metadata && typeof parentReport.ai_document_metadata === 'object')
-    ? parentReport.ai_document_metadata
-    : {};
-  const effectivePickupMeta = info.supplier_pickup
-    ? {
-        ...info.supplier_pickup,
-        ...(info.claim_number && !info.supplier_pickup.claim_number ? { claim_number: info.claim_number } : {}),
-        ...(info.picked_up_at && !info.supplier_pickup.picked_up_at ? { picked_up_at: info.picked_up_at } : {})
-      }
-    : ((info.claim_number || info.picked_up_at)
-        ? {
-            ...(info.claim_number ? { claim_number: info.claim_number } : {}),
-            ...(info.picked_up_at ? { picked_up_at: info.picked_up_at } : {})
-          }
-        : undefined);
-  const scopedMeta = {
-    ...parentMeta,
-    simple_rtv_disposition: info.simple_rtv_disposition || undefined,
-    simple_rtv_label: info.simple_rtv_label || undefined,
-    simple_rtv_updated_at: info.updated_at || undefined,
-    workflow_resolution: info.workflow_resolution || undefined,
-    needs_reorder: info.needs_reorder,
-    ...(info.claim_number ? { claim_number: info.claim_number } : {}),
-    supplier_pickup: effectivePickupMeta
-  };
-  if (!info.simple_rtv_disposition) delete scopedMeta.simple_rtv_disposition;
-  if (!info.simple_rtv_label) delete scopedMeta.simple_rtv_label;
-  if (!info.workflow_resolution) delete scopedMeta.workflow_resolution;
-  if (!effectivePickupMeta) delete scopedMeta.supplier_pickup;
-
-  return {
-    ...(parentReport || {}),
-    ...(item || {}),
-    rma_type: item?.rma_type || parentReport?.rma_type,
-    rma_number: item?.rma_number || parentReport?.rma_number,
-    created_at: item?.created_at || parentReport?.created_at,
-    status: info.status,
-    disposition: info.disposition,
-    warehouse_location: info.warehouse_location,
-    notes: info.hasPartialTracking && !info.claim_number
-      ? String(parentReport?.notes || '').replace(/\[(?:RTV|BUF):[^\]]+\]/gi, '').trim()
-      : (item?.notes ?? parentReport?.notes ?? ''),
-    ai_document_metadata: scopedMeta
-  };
-}
-
-/**
- * Computes an individual batch line item's 4-Choice outcome independently of its siblings.
- */
-export function getBatchItemOutcome(item, parentReport = null, idx = 0) {
-  return formatFourChoiceOutcome(buildItemScopedReportView(item, parentReport, idx));
-}
-
-/**
- * Returns true if an individual batch line item has been picked up, restocked, scrapped, or closed.
- */
-export function isBatchItemClosed(item, parentReport = null, idx = 0) {
-  const info = resolveBatchItemOutcomeMeta(item, parentReport, idx);
-  const statusLower = String(info.status || '').toLowerCase().trim();
-  const wfRes = String(info.workflow_resolution || '').toLowerCase().trim();
-  return Boolean(
-    info.picked_up_at ||
-    ['picked_up', 'picked_up_by_supplier', 'buffer_replacement_dispatched', 'buffer_dispatched', 'restocked', 'scrapped', 'disposed', 'resolved', 'closed', 'rejected'].includes(statusLower) ||
-    ['restocked', 'scrapped_no_reorder', 'scrapped'].includes(wfRes)
-  );
-}
-
-/**
- * Build a scoped view of a batch RMA containing strictly the selected line items (by key or 1-based line ref).
- * Single-item RMAs are returned unchanged unless explicitly excluded.
- */
-export function buildScopedBatchReport(report, selectedKeysInput = null, allReports = []) {
-  if (!report) return null;
-  const manifestChildren = getReportManifestItems(report, allReports);
-  if (manifestChildren.length <= 1) {
-    if (selectedKeysInput && selectedKeysInput.size === 0) return null;
-    return report;
-  }
-
-  const keySet = selectedKeysInput instanceof Set
-    ? selectedKeysInput
-    : (Array.isArray(selectedKeysInput) ? new Set(selectedKeysInput) : null);
-
-  if (!keySet) return report;
-
-  const selectedEntries = [];
-  manifestChildren.forEach((it, idx) => {
-    const key = getReportLineItemKey(it, idx);
-    const lineKey = `line_${idx + 1}`;
-    if (keySet.has(key) || keySet.has(lineKey) || keySet.has(String(idx + 1))) {
-      selectedEntries.push({
-        item: {
-          ...it,
-          _itemKey: key,
-          _parentLineRef: Number(it?._parentLineRef || (idx + 1))
-        },
-        key,
-        lineRef: Number(it?._parentLineRef || (idx + 1)),
-        idx
-      });
-    }
-  });
-
-  if (selectedEntries.length === 0) return null;
-
-  const selectedLines = selectedEntries.map((e) => e.item);
-  const isPartial = selectedLines.length < manifestChildren.length;
-  const single = selectedLines.length === 1 ? selectedLines[0] : null;
-  const singleScopedMeta = single
-    ? buildItemScopedReportView(single, report, selectedEntries[0].idx).ai_document_metadata
-    : report.ai_document_metadata;
-  const selectedSups = extractDistinctSuppliersFromItems(selectedLines);
-
-  return {
-    ...report,
-    is_parent: selectedLines.length > 1,
-    items: selectedLines,
-    total_items: selectedLines.length,
-    quantity: sumManifestQuantity(selectedLines, 1),
-    total_quantity: sumManifestQuantity(selectedLines, 1),
-    ...(selectedSups.length === 1 ? { supplier_name: selectedSups[0] } : {}),
-    ...(single ? {
-      name: single.name || single.productName || single.product_name || report.name,
-      barcode: single.barcode || report.barcode,
-      code: single.code || single.sku || '',
-      sku: single.sku || single.code || '',
-      unit_name: single.unit_name || single.unit || report.unit_name || 'pc',
-      pieces_per_case: single.pieces_per_case || single.piecesPerCase || null,
-      price: single.price ?? report.price,
-      price_with_vat: single.price_with_vat ?? single.priceWithVat ?? report.price_with_vat,
-      expiry_date: single.expiry_date || report.expiry_date || null,
-      reason: single.reason || report.reason,
-      explanation: single.explanation || report.explanation,
-      warehouse_location: single.warehouse_location || report.warehouse_location,
-      si_number: single.si_number || (!String(report.si_number || '').includes(',') ? report.si_number : null),
-      dr_number: single.dr_number || (!String(report.dr_number || '').includes(',') ? report.dr_number : null),
-      po_number: single.po_number || (!String(report.po_number || '').includes(',') ? report.po_number : null),
-      ai_document_metadata: singleScopedMeta
-    } : {}),
-    _selectedItemKeys: selectedEntries.map((e) => e.key),
-    _selectedLineRefs: selectedEntries.map((e) => e.lineRef),
-    _isPartialBatchSelection: isPartial,
-    _totalBatchItemsCount: manifestChildren.length,
-    _fullBatchReport: report
-  };
-}
-
-/**
- * Find all RMA reports sharing the same consolidated Debit Claim / Replacement batch.
- * Respects per-item claim scoping on partial batch RMAs so unrelated sibling items are never pulled in.
+ * Find all standalone RMA reports sharing the same consolidated Debit Claim / Replacement pickup form.
  */
 export function findConsolidatedRtvBatchReports(targetReport, allReports = []) {
   if (!targetReport) return [];
@@ -2343,20 +1677,11 @@ export function findConsolidatedRtvBatchReports(targetReport, allReports = []) {
   const targetIsTest = isTestRecord(targetReport);
   const pickup = targetReport.ai_document_metadata?.supplier_pickup || {};
 
-  const targetHasPartial = Boolean(
-    targetReport.is_unpacked_manifest_item ||
-    targetReport.ai_document_metadata?.has_partial_item_outcomes
-  );
-
   const targetClaim = String(
     pickup.claim_number ||
     targetReport.claim_number ||
-    (!targetHasPartial ? (String(targetReport.notes || '').match(/\[RTV:\s*([^\]]+)\]/i)?.[1] || '') : '')
+    (String(targetReport.notes || '').match(/\[(?:RTV|BUF):\s*([^\]]+)\]/i)?.[1] || '')
   ).trim();
-
-  if (targetReport.is_unpacked_manifest_item && !targetClaim) {
-    return [targetReport];
-  }
 
   const listedRmas = new Set(
     (Array.isArray(pickup.consolidated_rma_numbers) ? pickup.consolidated_rma_numbers : [])
@@ -2367,26 +1692,8 @@ export function findConsolidatedRtvBatchReports(targetReport, allReports = []) {
     listedRmas.add(String(targetReport.rma_number).trim());
   }
 
-  const scopeCandidateToClaim = (cand) => {
-    if (!targetClaim) return cand;
-    const children = getReportManifestItems(cand, list);
-    if (children.length <= 1) return cand;
-    const matchingKeys = new Set();
-    children.forEach((it, idx) => {
-      const meta = resolveBatchItemOutcomeMeta(it, cand, idx);
-      if (meta.claim_number && meta.claim_number === targetClaim) {
-        matchingKeys.add(meta.key);
-      }
-    });
-    if (matchingKeys.size > 0 && matchingKeys.size < children.length) {
-      return buildScopedBatchReport(cand, matchingKeys, list) || cand;
-    }
-    return cand;
-  };
-
   const matched = list.filter((cand) => {
     if (!cand || isTrashedRecord(cand) || isTestRecord(cand) !== targetIsTest) return false;
-    if (isManifestSubItem(cand, list)) return false;
     if (cand.id && targetReport.id && String(cand.id) === String(targetReport.id)) return true;
     const candRma = String(cand.rma_number || '').trim();
     if (candRma && listedRmas.has(candRma)) return true;
@@ -2395,31 +1702,23 @@ export function findConsolidatedRtvBatchReports(targetReport, allReports = []) {
       const candPickup = cand.ai_document_metadata?.supplier_pickup || {};
       const candClaim = String(
         candPickup.claim_number ||
-        String(cand.notes || '').match(/\[RTV:\s*([^\]]+)\]/i)?.[1] ||
+        String(cand.notes || '').match(/\[(?:RTV|BUF):\s*([^\]]+)\]/i)?.[1] ||
         ''
       ).trim();
       if (candClaim && candClaim === targetClaim) return true;
-      const candOutcomes = cand.ai_document_metadata?.item_outcomes;
-      if (candOutcomes && typeof candOutcomes === 'object') {
-        if (Object.values(candOutcomes).some((ov) => String(ov?.claim_number || ov?.supplier_pickup?.claim_number || '').trim() === targetClaim)) {
-          return true;
-        }
-      }
     }
     return false;
   });
 
   if (matched.length === 0) return [targetReport];
-  // Deduplicate by rma_number/id while keeping targetReport's freshest snapshot
   const byKey = new Map();
   matched.forEach((r) => {
-    const scoped = scopeCandidateToClaim(r);
-    const key = String(scoped.rma_number || scoped.id || '');
-    if (key) byKey.set(key, scoped);
+    const key = String(r.rma_number || r.id || '');
+    if (key) byKey.set(key, r);
   });
   const targetKey = String(targetReport.rma_number || targetReport.id || '');
-  if (targetKey && (!byKey.has(targetKey) || targetReport.is_unpacked_manifest_item)) {
-    byKey.set(targetKey, targetReport.is_unpacked_manifest_item ? scopeCandidateToClaim(byKey.get(targetKey) || targetReport) : targetReport);
+  if (targetKey && !byKey.has(targetKey)) {
+    byKey.set(targetKey, targetReport);
   }
   return Array.from(byKey.values());
 }
@@ -2459,13 +1758,12 @@ export function getPickupPhotosSummary(photosObj) {
 }
 
 /**
- * Build normalized item rows for 1 or many consolidated RMA reports,
+ * Build normalized item rows for 1 or many consolidated standalone RMA reports,
  * supporting automatic combination of identical items (SKU + Price + Expiry Date).
  */
 export function getConsolidatedPickupItems({
   report = null,
   reports = [],
-  allReports = [],
   catalogProducts = [],
   combineIdentical = false
 }) {
@@ -2474,68 +1772,53 @@ export function getConsolidatedPickupItems({
     : (report ? [report] : []);
 
   const flatRows = [];
-  sourceReports.forEach((rep) => {
+  sourceReports.forEach((rep, idx) => {
     if (!rep) return;
     const repRma = rep.rma_number || rep.rmaNumber || String(rep.id || 'N/A');
-    const manifestChildren = getReportManifestItems(rep, allReports);
-    const lines = manifestChildren.length > 0 ? manifestChildren : [rep];
+    const calc = computeItemPiecesAndValue(rep, catalogProducts);
+    const rawExp = String(rep.expiry_date || rep.ai_document_metadata?.expiry_date || '').trim();
+    const expiry = formatDateYmd(rawExp) || rawExp || '—';
+    const sku = getCleanSku(rep.code || rep.sku, rep.barcode);
+    const barcode = String(rep.barcode || '').trim();
+    const displaySku = sku || barcode || '—';
+    const name = rep.name || rep.product_name || rep.productName || `Item ${barcode || idx + 1}`;
+    const explanation = cleanExplanationText(rep.explanation) || '';
+    const reason = String(rep.reason || '').trim();
+    const unitPricePerPiece = calc.totalPieces > 0
+      ? Number((calc.lineTotal / calc.totalPieces).toFixed(4))
+      : Number(calc.recordedUnitPrice || 0);
 
-    lines.forEach((it, idx) => {
-      const calc = computeItemPiecesAndValue(it, catalogProducts);
-      const rawExp = String(it.expiry_date || it.ai_document_metadata?.expiry_date || rep.expiry_date || '').trim();
-      const expiry = formatDateYmd(rawExp) || rawExp || '—';
-      const sku = getCleanSku(it.code || it.sku || rep.code || rep.sku, it.barcode || rep.barcode);
-      const barcode = String(it.barcode || rep.barcode || '').trim();
-      const displaySku = sku || barcode || '—';
-      const name = it.name || it.product_name || it.productName || rep.name || `Item ${barcode || idx + 1}`;
-      const explanation = cleanExplanationText(it.explanation) || cleanExplanationText(rep.explanation) || '';
-      const reason = String(it.reason || rep.reason || '').trim();
-      const unitPricePerPiece = calc.totalPieces > 0
-        ? Number((calc.lineTotal / calc.totalPieces).toFixed(4))
-        : Number(calc.recordedUnitPrice || 0);
+    const identityCode = (sku || barcode || name).trim().toUpperCase();
+    const groupKey = `${identityCode}|${unitPricePerPiece.toFixed(2)}|${expiry}`;
 
-      // Grouping identity: SKU (or barcode/name fallback) + Price + Expiry Date
-      const identityCode = (sku || barcode || name).trim().toUpperCase();
-      const groupKey = `${identityCode}|${unitPricePerPiece.toFixed(2)}|${expiry}`;
+    const supplierName = [rep.supplier_name, rep.supplierName, rep.supplier].find((s) => isRealSupplierName(s)) || '';
 
-      const supplierName = [
-        it.supplier_name,
-        it.supplierName,
-        it.supplier,
-        !isMixedSuppliersSummary(rep.supplier_name) ? rep.supplier_name : ''
-      ].find((s) => isRealSupplierName(s)) || '';
-      const childSi = String(it.si_number || '').trim() || (!String(rep.si_number || '').includes(',') ? String(rep.si_number || '').trim() : '');
-      const childDr = String(it.dr_number || '').trim() || (!String(rep.dr_number || '').includes(',') ? String(rep.dr_number || '').trim() : '');
-      const childPo = String(it.po_number || '').trim() || (!String(rep.po_number || '').includes(',') ? String(rep.po_number || '').trim() : '');
-      const childLot = String(it.batch_lot_number || '').trim() || (lines.length === 1 && !String(rep.batch_lot_number || '').includes(',') ? String(rep.batch_lot_number || '').trim() : '');
-
-      flatRows.push({
-        idx: flatRows.length + 1,
-        rmaNumber: repRma,
-        rmaNumbers: [repRma],
-        name,
-        sku: displaySku,
-        cleanSku: sku,
-        barcode,
-        supplierName,
-        expiry,
-        expiry_date: expiry !== '—' ? expiry : '',
-        batch_lot_number: childLot,
-        si_number: childSi,
-        dr_number: childDr,
-        po_number: childPo,
-        explanation,
-        reason,
-        rawQty: calc.rawQty,
-        unitName: calc.unitName,
-        piecesPerCase: calc.piecesPerCase,
-        isCaseUnit: calc.isCaseUnit,
-        totalPieces: calc.totalPieces,
-        recordedUnitPrice: calc.recordedUnitPrice,
-        pricePerPiece: unitPricePerPiece,
-        lineTotal: calc.lineTotal,
-        groupKey
-      });
+    flatRows.push({
+      idx: flatRows.length + 1,
+      rmaNumber: repRma,
+      rmaNumbers: [repRma],
+      name,
+      sku: displaySku,
+      cleanSku: sku,
+      barcode,
+      supplierName,
+      expiry,
+      expiry_date: expiry !== '—' ? expiry : '',
+      batch_lot_number: String(rep.batch_lot_number || '').trim(),
+      si_number: String(rep.si_number || '').trim(),
+      dr_number: resolveStrictDrNumber(rep),
+      po_number: String(rep.po_number || '').trim(),
+      explanation,
+      reason,
+      rawQty: calc.rawQty,
+      unitName: calc.unitName,
+      piecesPerCase: calc.piecesPerCase,
+      isCaseUnit: calc.isCaseUnit,
+      totalPieces: calc.totalPieces,
+      recordedUnitPrice: calc.recordedUnitPrice,
+      pricePerPiece: unitPricePerPiece,
+      lineTotal: calc.lineTotal,
+      groupKey
     });
   });
 
@@ -2663,9 +1946,6 @@ export function compareRmaNumbers(a, b) {
     if (cmp !== 0) return cmp;
   }
 
-  const lineA = Number(a?._parentLineRef ?? a?.manifest_line_index ?? 0);
-  const lineB = Number(b?._parentLineRef ?? b?.manifest_line_index ?? 0);
-  if (lineA !== lineB) return lineA - lineB;
   return 0;
 }
 

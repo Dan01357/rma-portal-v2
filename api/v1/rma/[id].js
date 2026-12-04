@@ -2,11 +2,8 @@ import { supabase } from '../../_lib/supabase.js';
 import { requireApiKey, sendJson, setCorsHeaders } from '../../_lib/auth.js';
 import {
   normalizeWarehouseLocation,
-  parseItemsArray,
-  isBatchManifestRow,
   buildFlatRmaItemRecord,
-  buildGroupedRmaTicketRecord,
-  serializeRmaListRows
+  buildPoItemRecord
 } from '../../_lib/rmaApiSerializer.js';
 
 function mapReasonToConditionGrade(reason) {
@@ -54,10 +51,11 @@ export default async function handler(req, res) {
     return isNumeric ? query.eq('id', parseInt(cleanId, 10)) : query.eq('rma_number', cleanId);
   };
 
-  // 1. GET: Fetch clean single item, flat batch items (?view=flat), or grouped ticket (default for RMA # / parent)
+  // 1. GET: Fetch clean single-item RMA record by numeric ID or public RMA Number
   if (req.method === 'GET') {
     try {
       const requestedView = String(req.query?.view || '').trim().toLowerCase();
+      const isPoItemsView = requestedView === 'po_items' || requestedView === 'compact';
       const [{ data, error }, { data: catalogProducts }] = await Promise.all([
         matchRma(supabase.from('rma_reports').select('*')),
         supabase.from('products').select('barcode, code, name, supplier_name, price, price_with_vat, pieces_per_case')
@@ -76,65 +74,16 @@ export default async function handler(req, res) {
         if (p && p.barcode) productByBarcode.set(String(p.barcode).trim(), p);
       });
 
-      if (isNumeric) {
-        const row = data[0];
-        if (isBatchManifestRow(row)) {
-          const { data: familyRows } = await supabase
-            .from('rma_reports')
-            .select('*')
-            .or(`parent_rma_id.eq.${row.id},rma_number.eq.${row.rma_number}`);
-          const allFamily = Array.isArray(familyRows) && familyRows.length > 0 ? familyRows : [row];
-          if (requestedView === 'flat') {
-            return sendJson(res, 200, {
-              success: true,
-              view: 'flat',
-              data: serializeRmaListRows(allFamily, { view: 'flat', productByBarcode })
-            });
-          }
-          return sendJson(res, 200, {
-            success: true,
-            view: 'grouped',
-            data: buildGroupedRmaTicketRecord({ parentRow: row, allRows: allFamily, productByBarcode })
-          });
-        }
+      const row = data[0];
+      const flatRecord = buildFlatRmaItemRecord({
+        childRow: row,
+        productByBarcode
+      });
 
-        if (requestedView === 'grouped') {
-          return sendJson(res, 200, {
-            success: true,
-            view: 'grouped',
-            data: buildGroupedRmaTicketRecord({ parentRow: row, allRows: [row], productByBarcode })
-          });
-        }
-
-        const singleItems = parseItemsArray(row.items);
-        return sendJson(res, 200, {
-          success: true,
-          view: 'flat',
-          data: buildFlatRmaItemRecord({
-            item: singleItems.length === 1 ? singleItems[0] : null,
-            childRow: row,
-            productByBarcode,
-            isBatch: Boolean(row.parent_rma_id)
-          })
-        });
-      }
-
-      // Lookup by public rma_number (returns 1 grouped ticket by default, or ?view=flat array of items)
-      if (requestedView === 'flat') {
-        const flatRows = serializeRmaListRows(data, { view: 'flat', productByBarcode });
-        return sendJson(res, 200, {
-          success: true,
-          view: 'flat',
-          total: flatRows.length,
-          data: flatRows
-        });
-      }
-
-      const parentRow = data.find((r) => isBatchManifestRow(r)) || data.find((r) => !r.parent_rma_id) || data[0];
       return sendJson(res, 200, {
         success: true,
-        view: 'grouped',
-        data: buildGroupedRmaTicketRecord({ parentRow, allRows: data, productByBarcode })
+        view: isPoItemsView ? 'po_items' : 'flat',
+        data: isPoItemsView ? buildPoItemRecord(flatRecord) : flatRecord
       });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: 'SERVER_ERROR', message: err.message });
@@ -262,7 +211,7 @@ export default async function handler(req, res) {
         }
       }
 
-      // First, retrieve the matching record(s) so we can update audit trails & parent manifest items
+      // First, retrieve the matching single-item record so we can update audit trails cleanly
       const { data: existingRows, error: findError } = await matchRma(
         supabase.from('rma_reports').select('*')
       );
@@ -276,7 +225,6 @@ export default async function handler(req, res) {
       }
 
       const actorName = String(body?.actor || body?.user || body?.updated_by || client.name || 'Coworker').trim();
-      const targetBarcode = body?.barcode ? String(body.barcode).trim() : null;
       const cleanReorderPo = String(
         body?.reorder_po_number ??
         (requestedReorderUpdate ? body?.po_number : '') ??
@@ -464,80 +412,6 @@ export default async function handler(req, res) {
         delete rowPayload.lifecycle;
         delete rowPayload.action;
 
-        // If this row is a parent batch manifest, also update its child items inside row.items
-        let parsedRowItems = [];
-        if (Array.isArray(row.items) && row.items.length > 0) {
-          parsedRowItems = [...row.items];
-        } else if (typeof row.items === 'string' && row.items.trim()) {
-          try {
-            const p = JSON.parse(row.items);
-            if (Array.isArray(p)) parsedRowItems = p;
-          } catch (e) {}
-        }
-
-        const isStatusOrDispositionChange = Boolean(updateData.status || updateData.disposition || updateData.warehouse_location || requestedWorkflowResolution || explicitResetWorkflow);
-
-        if (parsedRowItems.length > 0) {
-          parsedRowItems = parsedRowItems.map(it => {
-            const itBarcode = String(it.barcode || '').trim();
-            const itDisp = String(it.disposition || '').toLowerCase();
-            const matchesSpecificBarcode = targetBarcode && itBarcode === targetBarcode;
-            const matchesQueueDisposition = !targetBarcode && (
-              (requestedWorkflowResolution === 'restocked' && itDisp.includes('restock')) ||
-              (requestedWorkflowResolution && (itDisp.includes('scrap') || itDisp.includes('dispose'))) ||
-              (updateData.status === 'vendor_claimed' && (itDisp.includes('rtv') || itDisp.includes('vendor'))) ||
-              (updateData.status === 'quarantine' && (itDisp.includes('quarantine') || itDisp.includes('hold'))) ||
-              (!updateData.status)
-            );
-
-            if (matchesSpecificBarcode || matchesQueueDisposition) {
-              return {
-                ...it,
-                ...(updateData.status !== undefined ? { status: updateData.status } : {}),
-                ...(requestedWorkflowResolution ? { workflow_resolution: requestedWorkflowResolution } : {}),
-                ...(updateData.warehouse_location !== undefined ? { warehouse_location: updateData.warehouse_location } : {}),
-                ...(updateData.disposition !== undefined ? { disposition: updateData.disposition } : {}),
-                ...(requestedReorderUpdate ? {
-                  reorder_status: requestedReorderUpdate,
-                  reordered_at: requestedReorderUpdate === 'reordered' ? nowIso : null,
-                  reordered_by: requestedReorderUpdate === 'reordered' ? actorName : null,
-                  reorder_po_number: updatedMeta.reorder?.po_number || it.reorder_po_number || null
-                } : {})
-              };
-            }
-            return it;
-          });
-
-          if (isStatusOrDispositionChange) {
-            // Recompute parent manifest lifecycle status only when status/disposition/resolution actually changed
-            let restockCnt = 0;
-            let scrapCnt = 0;
-            let pendingCnt = 0;
-            parsedRowItems.forEach(it => {
-              const d = String(it.disposition || '').toLowerCase();
-              const st = String(it.status || '').toLowerCase();
-              const res = it.workflow_resolution;
-              if (st === 'resolved' && res === 'restocked') restockCnt += 1;
-              else if (st === 'resolved' && res === 'scrapped_no_reorder') scrapCnt += 1;
-              else if (st === 'restocked' || d.includes('restock')) restockCnt += 1;
-              else if (st === 'scrapped' || d.includes('scrap') || d.includes('dispose')) scrapCnt += 1;
-              else if (!d || d.includes('pending')) pendingCnt += 1;
-            });
-            if (restockCnt === parsedRowItems.length) {
-              rowPayload.status = 'resolved';
-              updatedMeta.workflow_resolution = 'restocked';
-            } else if (scrapCnt === parsedRowItems.length) {
-              rowPayload.status = 'resolved';
-              updatedMeta.workflow_resolution = 'scrapped_no_reorder';
-            } else if (pendingCnt === parsedRowItems.length) {
-              rowPayload.status = 'under_inspection';
-            } else {
-              rowPayload.status = 'partially_completed';
-            }
-          }
-          rowPayload.items = parsedRowItems;
-        }
-
         const { data: updatedRow, error: updateErr } = await supabase
           .from('rma_reports')
           .update(rowPayload)
@@ -557,7 +431,6 @@ export default async function handler(req, res) {
           else if (updatedRow.status === 'vendor_claimed') calculatedStage = '3- Vendor Claimed';
           else if (updatedRow.status === 'under_inspection') calculatedStage = '3- Under Inspection';
           else if (updatedRow.status === 'pending' || updatedRow.status === 'received_at_dock') calculatedStage = '2- Received at Dock';
-          else if (updatedRow.status === 'partially_completed') calculatedStage = 'Partially Completed';
 
           updatedRows.push({
             ...updatedRow,
@@ -568,84 +441,6 @@ export default async function handler(req, res) {
             reordered_by: reorderMetaOut.reordered_by || null,
             reorder_po_number: reorderMetaOut.po_number || null
           });
-        }
-
-        // If this row is a child item inside a parent manifest (has parent_rma_id):
-        if (row.parent_rma_id) {
-          try {
-            const { data: parentRecord } = await supabase
-              .from('rma_reports')
-              .select('id, items, audit_trail')
-              .eq('id', row.parent_rma_id)
-              .maybeSingle();
-
-            if (parentRecord) {
-              let parentItems = Array.isArray(parentRecord.items)
-                ? parentRecord.items
-                : (typeof parentRecord.items === 'string' ? JSON.parse(parentRecord.items || '[]') : []);
-
-              let itemModified = false;
-              parentItems = parentItems.map(it => {
-                const matchBarcode = it.barcode && String(it.barcode).trim() === String(row.barcode).trim();
-                const matchId = it.id && (String(it.id) === String(row.id) || String(it.id) === String(row.barcode));
-                const matchName = it.name && it.name === row.name;
-
-                if (matchBarcode || matchId || matchName) {
-                  itemModified = true;
-                  return {
-                    ...it,
-                    status: updateData.status !== undefined ? updateData.status : it.status,
-                    warehouse_location: updateData.warehouse_location !== undefined ? updateData.warehouse_location : it.warehouse_location,
-                    disposition: updateData.disposition !== undefined ? updateData.disposition : it.disposition,
-                    condition_grade: updateData.condition_grade !== undefined ? updateData.condition_grade : it.condition_grade,
-                    ...(requestedReorderUpdate ? {
-                      reorder_status: requestedReorderUpdate,
-                      reordered_at: requestedReorderUpdate === 'reordered' ? nowIso : null,
-                      reordered_by: requestedReorderUpdate === 'reordered' ? actorName : null,
-                      reorder_po_number: updatedMeta.reorder?.po_number || it.reorder_po_number || null
-                    } : {})
-                  };
-                }
-                return it;
-              });
-
-              if (itemModified) {
-                const parentAudit = Array.isArray(parentRecord.audit_trail) ? [...parentRecord.audit_trail] : [];
-                parentAudit.push({
-                  timestamp: new Date().toISOString(),
-                  stage: 'CHILD_ERP_SYNC',
-                  actor: `${client.name} (API)`,
-                  note: `${auditNote} for item "${row.name}"`
-                });
-
-                await supabase
-                  .from('rma_reports')
-                  .update({
-                    items: parentItems,
-                    audit_trail: parentAudit
-                  })
-                  .eq('id', parentRecord.id);
-              }
-            }
-          } catch (parentErr) {
-            console.warn('[API v1 RMA PATCH] Notice syncing parent manifest items:', parentErr.message);
-          }
-
-          // Also synchronize child row in rma_items if present
-          try {
-            const childUpdates = {
-              status: updateData.status,
-              warehouse_location: updateData.warehouse_location,
-              disposition: updateData.disposition
-            };
-            if (row.id && /^\d+$/.test(String(row.id))) {
-              await supabase.from('rma_items').update(childUpdates).eq('id', Number(row.id));
-            } else if (row.barcode) {
-              await supabase.from('rma_items').update(childUpdates).eq('barcode', String(row.barcode));
-            }
-          } catch (childErr) {
-            // non-blocking
-          }
         }
       }
 
@@ -666,9 +461,22 @@ export default async function handler(req, res) {
     }
   }
 
-  // 3. DELETE: Remove RMA
+  // 3. DELETE: Remove RMA (preserving any independent -B/-C split children by unlinking parent_rma_id first)
   if (req.method === 'DELETE') {
     try {
+      const { data: toDelete } = await matchRma(
+        supabase.from('rma_reports').select('id')
+      );
+      if (Array.isArray(toDelete) && toDelete.length > 0) {
+        const idsToUnlink = toDelete.map((r) => r.id).filter(Boolean);
+        if (idsToUnlink.length > 0) {
+          await supabase
+            .from('rma_reports')
+            .update({ parent_rma_id: null })
+            .in('parent_rma_id', idsToUnlink);
+        }
+      }
+
       const { data, error } = await matchRma(
         supabase.from('rma_reports').delete().select('id, rma_number, name')
       );

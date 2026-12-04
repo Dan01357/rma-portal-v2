@@ -83,16 +83,10 @@ export default function CreditMemoModal({
     });
   }, [reports]);
 
-  // Clean customer inbound return reports list (filtering out manifest sub-items to avoid duplicates)
+  // Clean customer inbound return reports list
   const availableReports = useMemo(() => {
     if (!Array.isArray(reportsList)) return [];
-    return reportsList.filter(r => {
-      if (r.rma_type && r.rma_type !== 'customer_inbound') return false;
-      if (r.parent_rma_id && reportsList.some(p => p.id === r.parent_rma_id && p.rma_number === r.rma_number)) {
-        return false;
-      }
-      return true;
-    });
+    return reportsList.filter(r => !r.rma_type || r.rma_type === 'customer_inbound');
   }, [reportsList]);
 
   // Fast map combining preselected + available reports for key resolution
@@ -839,7 +833,7 @@ export default function CreditMemoModal({
                     onChange={(e) => handleReportDropdownChange(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600 focus:bg-white dark:focus:bg-slate-800"
                   >
-                    {report && (report.is_manifest_child || !availableReports.some(r => getReportKey(r) === getReportKey(report))) && (
+                    {report && !availableReports.some(r => getReportKey(r) === getReportKey(report)) && (
                       <option value={getReportKey(report)}>
                         {report.rma_number} — {report.name || report.product_name || report.barcode} (Line Item: {report.quantity || 1} {report.unit_name || 'pc'} • {report.supplier_name || 'Savemore'})
                       </option>

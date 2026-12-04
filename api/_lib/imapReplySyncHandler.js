@@ -5,10 +5,6 @@ import { authorizeCronOrAdmin } from './cronAuth.js';
 import { resolveXlsxProtectionConfig, decryptXlsxBufferIfNeeded } from './xlsxCrypto.js';
 import { DEFAULT_EMAIL_RECIPIENTS, DEFAULT_SANDBOX_EMAIL } from './smtpMailer.js';
 import {
-  sumManifestQuantity,
-  summarizeBatchSuppliers,
-  summarizeBatchDocNumbers,
-  isMixedSuppliersSummary,
   isRealSupplierName
 } from '../../src/utils/rmaHelpers.js';
 import {
@@ -192,7 +188,7 @@ function parseWorksheetRows(sheetXml, sharedStrings = []) {
 }
 
 /**
- * Parses an edited or original RMA Alert mirror `.xlsx` buffer into structured field + manifest updates.
+ * Parses an edited or original single-item RMA Alert mirror `.xlsx` buffer into structured field updates.
  */
 export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {}) {
   const entries = parseZipEntriesFromBuffer(buffer);
@@ -224,7 +220,6 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
 
   const rows = parseWorksheetRows(entries.get(sheetEntryName).toString('utf8'), sharedStrings);
   const fieldMap = {};
-  let manifestHeaderRowIdx = -1;
   let fieldColIdx = -1;
   let valueColIdx = -1;
   let hasRmaHeaderBanner = false;
@@ -233,11 +228,6 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
     const row = rows[i] || [];
     const trimmedCells = Array.from(row, (c) => String(c ?? '').trim());
     if (!trimmedCells.some(Boolean)) continue;
-
-    if (trimmedCells.some((c) => /^MANIFEST LINE ITEMS/i.test(c))) {
-      manifestHeaderRowIdx = i + 1;
-      break;
-    }
 
     const detectedFieldCol = trimmedCells.findIndex((c) => /^field$/i.test(c));
     const detectedValueCol = trimmedCells.findIndex((c) => /^value$/i.test(c));
@@ -259,78 +249,6 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
 
     const fieldVal = row[effValueIdx] !== undefined && row[effValueIdx] !== null ? String(row[effValueIdx]).trim() : '';
     fieldMap[fieldName.toLowerCase()] = fieldVal;
-  }
-
-  const manifestUpdates = [];
-  if (manifestHeaderRowIdx >= 0 && manifestHeaderRowIdx < rows.length) {
-    const headerRow = Array.from(rows[manifestHeaderRowIdx] || [], (h) => String(h ?? '').trim().toLowerCase());
-    const colMap = {
-      line: headerRow.findIndex((h) => h && (h.includes('serial') || h === 'sn' || /^line\s*(?:#|no)?$/i.test(h))),
-      parent_line_ref: headerRow.findIndex((h) => h.includes('parent line') || h.includes('line ref')),
-      supplier_name: headerRow.findIndex((h) => (h.includes('supplier') || h.includes('vendor')) && !h.includes('email')),
-      supplier_email_to: headerRow.findIndex((h) => (h.includes('supplier') || h.includes('vendor')) && h.includes('email') && h.includes('to')),
-      supplier_email_cc: headerRow.findIndex((h) => (h.includes('supplier') || h.includes('vendor')) && h.includes('email') && h.includes('cc')),
-      barcode: headerRow.findIndex((h) => h.includes('barcode')),
-      code: headerRow.findIndex((h) => h.includes('sku') || h.includes('item code')),
-      name: headerRow.findIndex((h) => h.includes('description') || h.includes('product')),
-      quantity: headerRow.findIndex((h) => h.includes('qty') || h.includes('quantity')),
-      unit_name: headerRow.findIndex((h) => h.includes('unit') && !h.includes('price')),
-      price: headerRow.findIndex((h) => h.includes('price') && !h.includes('vat')),
-      price_with_vat: headerRow.findIndex((h) => h.includes('price') && h.includes('vat')),
-      expiry_date: headerRow.findIndex((h) => h.includes('expiry')),
-      reason: headerRow.findIndex((h) => h.includes('reason')),
-      explanation: headerRow.findIndex((h) => h.includes('explanation') || h.includes('notes')),
-      batch_lot_number: headerRow.findIndex((h) => h.includes('batch') || h.includes('lot')),
-      si_number: headerRow.findIndex((h) => h === 'si #' || h === 'si#' || h.includes('sales invoice') || h.includes('si #')),
-      dr_number: headerRow.findIndex((h) => h === 'dr #' || h === 'dr#' || h.includes('delivery receipt') || h.includes('dr #')),
-      po_number: headerRow.findIndex((h) => h === 'po #' || h === 'po#' || h.includes('purchase order') || h.includes('po #')),
-      warehouse_location: headerRow.findIndex((h) => h.includes('warehouse location') || h === 'location' || h.includes('rack')),
-      ae_name: headerRow.findIndex((h) => h.includes('account executive') || h === 'ae' || h === 'ae name'),
-      ae_email: headerRow.findIndex((h) => h.includes('ae email') || h === 'ae_email')
-    };
-
-    for (let r = manifestHeaderRowIdx + 1; r < rows.length; r += 1) {
-      const row = rows[r] || [];
-      if (!row.some((c) => String(c ?? '').trim())) continue;
-      const rawSerial = colMap.line >= 0 ? parseInt(row[colMap.line], 10) : NaN;
-      const serialNo = Number.isFinite(rawSerial) && rawSerial > 0 ? rawSerial : (manifestUpdates.length + 1);
-      const rawParentRef = colMap.parent_line_ref >= 0 ? parseInt(row[colMap.parent_line_ref], 10) : NaN;
-      const parentLineRef = Number.isFinite(rawParentRef) && rawParentRef > 0 ? rawParentRef : null;
-      const rawPrice = colMap.price >= 0 && String(row[colMap.price] ?? '').trim() !== ''
-        ? Number(String(row[colMap.price]).replace(/[,\s]/g, ''))
-        : undefined;
-      const rawPriceVat = colMap.price_with_vat >= 0 && String(row[colMap.price_with_vat] ?? '').trim() !== ''
-        ? Number(String(row[colMap.price_with_vat]).replace(/[,\s]/g, ''))
-        : undefined;
-      const rawQty = colMap.quantity >= 0 && String(row[colMap.quantity] ?? '').trim() !== ''
-        ? Number(String(row[colMap.quantity]).replace(/[,\s]/g, ''))
-        : undefined;
-      manifestUpdates.push({
-        serialNo,
-        lineIndex: (parentLineRef || serialNo) - 1,
-        parentLineRef,
-        supplier_name: colMap.supplier_name >= 0 ? String(row[colMap.supplier_name] ?? '').trim() : '',
-        supplier_email_to: colMap.supplier_email_to >= 0 ? sanitizeEmailListStr(row[colMap.supplier_email_to]) : undefined,
-        supplier_email_cc: colMap.supplier_email_cc >= 0 ? sanitizeEmailListStr(row[colMap.supplier_email_cc]) : undefined,
-        barcode: colMap.barcode >= 0 ? String(row[colMap.barcode] ?? '').trim() : '',
-        code: colMap.code >= 0 ? String(row[colMap.code] ?? '').trim() : '',
-        name: colMap.name >= 0 ? String(row[colMap.name] ?? '').trim() : '',
-        quantity: Number.isFinite(rawQty) && rawQty >= 1 ? Math.round(rawQty) : undefined,
-        unit_name: colMap.unit_name >= 0 ? String(row[colMap.unit_name] ?? '').trim() : '',
-        price: Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : undefined,
-        price_with_vat: Number.isFinite(rawPriceVat) && rawPriceVat >= 0 ? rawPriceVat : undefined,
-        expiry_date: colMap.expiry_date >= 0 ? normalizeYmdInput(row[colMap.expiry_date]) : null,
-        reason: colMap.reason >= 0 ? String(row[colMap.reason] ?? '').trim() : '',
-        explanation: colMap.explanation >= 0 ? String(row[colMap.explanation] ?? '').trim() : '',
-        batch_lot_number: colMap.batch_lot_number >= 0 ? String(row[colMap.batch_lot_number] ?? '').trim() : '',
-        si_number: colMap.si_number >= 0 ? String(row[colMap.si_number] ?? '').trim() : undefined,
-        dr_number: colMap.dr_number >= 0 ? String(row[colMap.dr_number] ?? '').trim() : undefined,
-        po_number: colMap.po_number >= 0 ? String(row[colMap.po_number] ?? '').trim() : undefined,
-        warehouse_location: colMap.warehouse_location >= 0 ? String(row[colMap.warehouse_location] ?? '').trim() : undefined,
-        ae_name: colMap.ae_name >= 0 ? String(row[colMap.ae_name] ?? '').trim() : undefined,
-        ae_email: colMap.ae_email >= 0 ? cleanEmailAddr(row[colMap.ae_email]) : undefined
-      });
-    }
   }
 
   const getField = (...keys) => {
@@ -389,29 +307,12 @@ export function extractRmaUpdatesFromXlsxBuffer(buffer, { subjectHint = '' } = {
     ae_email: getField('AE Email')
   };
 
-  const batchScopeRaw = String(getField('Batch Supplier Scope') || '').trim();
-  let batchScope = null;
-  if (batchScopeRaw) {
-    const [supPart, refsPart] = batchScopeRaw.split('|').map((s) => s.trim());
-    const refsMatch = (refsPart || batchScopeRaw).match(/line\s*refs?\s*:\s*([0-9,\s]+)/i);
-    const lineRefs = refsMatch
-      ? refsMatch[1].split(',').map((n) => parseInt(n.trim(), 10)).filter((n) => Number.isFinite(n) && n > 0)
-      : [];
-    batchScope = {
-      raw: batchScopeRaw,
-      supplierName: supPart || '',
-      lineRefs
-    };
-  }
-
   return {
     isRmaWorksheet,
     rmaNumber,
     isTestHint,
     fieldMap,
-    patch,
-    manifestUpdates,
-    batchScope
+    patch
   };
 }
 
@@ -566,24 +467,6 @@ export function isSenderAuthorizedForReport(senderEmail, report, adminEmailsSet,
   collectEmails(fu?.supplier_email_cc);
   collectEmails(pickup?.supplier_email_to);
   collectEmails(pickup?.supplier_email_cc);
-  if (fu?.by_supplier && typeof fu.by_supplier === 'object') {
-    Object.values(fu.by_supplier).forEach((entry) => {
-      collectEmails(entry?.supplier_email_to);
-      collectEmails(entry?.supplier_email_cc);
-    });
-  }
-  if (fu?.item_emails && typeof fu.item_emails === 'object') {
-    Object.values(fu.item_emails).forEach((entry) => {
-      collectEmails(entry?.supplier_email_to);
-      collectEmails(entry?.supplier_email_cc);
-    });
-  }
-  if (Array.isArray(report?.items)) {
-    report.items.forEach((it) => {
-      collectEmails(it?.supplier_email_to);
-      collectEmails(it?.supplier_email_cc);
-    });
-  }
   if (assignedSupplierEmails.has(clean)) return true;
 
   const domain = clean.split('@')[1] || '';
@@ -611,20 +494,13 @@ async function safeUpdateTableRow(table, rowId, rowUpdates) {
       delete candidate[colM[1]];
       continue;
     }
-    if (table === 'rma_items') {
-      return null;
-    }
     throw new Error(errMsg);
   }
   return null;
 }
 
-function normMatchKey(val) {
-  return String(val ?? '').trim().toUpperCase();
-}
-
 /**
- * Applies parsed `.xlsx` reply changes onto Supabase `rma_reports`, child `rma_reports`, `rma_items`, and `supplier_directory_store`.
+ * Applies parsed `.xlsx` reply changes onto Supabase `rma_reports` and `supplier_directory_store`.
  */
 export async function applyRmaXlsxUpdates({
   buffer,
@@ -713,40 +589,9 @@ export async function applyRmaXlsxUpdates({
     };
   }
 
-  const [{ data: childReportRows }, { data: rmaItemRows }] = await Promise.all([
-    supabase.from('rma_reports').select('*').eq('parent_rma_id', existing.id),
-    supabase.from('rma_items').select('*').eq('rma_report_id', existing.id)
-  ]);
-
   const activeDirKey = getSupplierDirectorySettingsKey(existingIsTest);
   const activeDirRow = (settingsRows || []).find((s) => s.key === activeDirKey);
   const activeDirMap = buildSupplierDirectoryMap(activeDirRow?.value);
-
-  const baseItemsList = Array.isArray(existing.items) && existing.items.length > 0
-    ? existing.items
-    : (Array.isArray(childReportRows) && childReportRows.length > 0
-      ? childReportRows
-      : (Array.isArray(rmaItemRows) && rmaItemRows.length > 0 ? rmaItemRows : []));
-
-  const scopeLineRefs = Array.isArray(parsed.batchScope?.lineRefs) ? parsed.batchScope.lineRefs : [];
-  const hasExplicitScope = Boolean(
-    scopeLineRefs.length > 0 ||
-    parsed.manifestUpdates.some((m) => Number.isFinite(m.parentLineRef) && m.parentLineRef > 0)
-  );
-  const scopedIndicesSet = (() => {
-    if (baseItemsList.length <= 1) return null;
-    if (scopeLineRefs.length > 0) {
-      return new Set(scopeLineRefs.map((n) => n - 1).filter((idx) => idx >= 0 && idx < baseItemsList.length));
-    }
-    const explicitRefs = parsed.manifestUpdates
-      .map((m) => m.parentLineRef)
-      .filter((n) => Number.isFinite(n) && n > 0 && n <= baseItemsList.length);
-    if (explicitRefs.length > 0 && explicitRefs.length < baseItemsList.length) {
-      return new Set(explicitRefs.map((n) => n - 1));
-    }
-    return null;
-  })();
-  const isScopedMultiItemReply = Boolean(scopedIndicesSet && scopedIndicesSet.size > 0 && baseItemsList.length > 1);
 
   const patch = parsed.patch || {};
   const updates = {};
@@ -762,34 +607,30 @@ export async function applyRmaXlsxUpdates({
     }
   };
 
-  const isMultiItemParent = baseItemsList.length > 1;
-
   if (existing.rma_type !== 'supplier_outbound') {
     compareAssignStr('store_branch', patch.store_branch);
   }
-  if (!isScopedMultiItemReply && !isMultiItemParent) {
-    compareAssignStr('supplier_name', patch.supplier_name);
-    compareAssignStr('code', patch.code);
-    compareAssignStr('name', patch.name);
-    compareAssignStr('unit_name', patch.unit_name);
-    compareAssignStr('reason', patch.reason);
-    compareAssignStr('explanation', patch.explanation);
-    compareAssignStr('si_number', patch.si_number);
-    compareAssignStr('dr_number', patch.dr_number);
-    compareAssignStr('po_number', patch.po_number);
-    compareAssignStr('batch_lot_number', patch.batch_lot_number);
-    compareAssignStr('warehouse_location', patch.warehouse_location);
-    compareAssignStr('ae_name', patch.ae_name);
-    compareAssignStr('ae_email', patch.ae_email);
-    if (patch.dr_number !== undefined && String(patch.dr_number).trim()) {
-      const cleanDr = String(patch.dr_number).trim();
-      if (cleanDr !== String(existing.invoice_dr_number || '').trim()) {
-        updates.invoice_dr_number = cleanDr;
-      }
+  compareAssignStr('supplier_name', patch.supplier_name);
+  compareAssignStr('code', patch.code);
+  compareAssignStr('name', patch.name);
+  compareAssignStr('unit_name', patch.unit_name);
+  compareAssignStr('reason', patch.reason);
+  compareAssignStr('explanation', patch.explanation);
+  compareAssignStr('si_number', patch.si_number);
+  compareAssignStr('dr_number', patch.dr_number);
+  compareAssignStr('po_number', patch.po_number);
+  compareAssignStr('batch_lot_number', patch.batch_lot_number);
+  compareAssignStr('warehouse_location', patch.warehouse_location);
+  compareAssignStr('ae_name', patch.ae_name);
+  compareAssignStr('ae_email', patch.ae_email);
+  if (patch.dr_number !== undefined && String(patch.dr_number).trim()) {
+    const cleanDr = String(patch.dr_number).trim();
+    if (cleanDr !== String(existing.invoice_dr_number || '').trim()) {
+      updates.invoice_dr_number = cleanDr;
     }
   }
 
-  if (!isScopedMultiItemReply && !isMultiItemParent && patch.expiry_date !== undefined && String(patch.expiry_date).trim()) {
+  if (patch.expiry_date !== undefined && String(patch.expiry_date).trim()) {
     const ymd = normalizeYmdInput(patch.expiry_date);
     if (ymd && ymd !== String(existing.expiry_date || '').slice(0, 10)) {
       updates.expiry_date = ymd;
@@ -805,11 +646,12 @@ export async function applyRmaXlsxUpdates({
       changedFields.push(col);
     }
   };
-  if (!isScopedMultiItemReply) {
-    assignNum('quantity', patch.quantity);
-    assignNum('price', patch.price);
-    assignNum('price_with_vat', patch.price_with_vat);
+  assignNum('quantity', patch.quantity);
+  if (updates.quantity !== undefined) {
+    updates.total_quantity = updates.quantity;
   }
+  assignNum('price', patch.price);
+  assignNum('price_with_vat', patch.price_with_vat);
 
   const resolveEmailsWithDirAutoFill = ({ nextSup, prevSup, incomingTo, incomingCc, prevTo, prevCc }) => {
     const cleanNextTo = incomingTo !== undefined ? String(incomingTo).trim() : '';
@@ -862,477 +704,58 @@ export async function applyRmaXlsxUpdates({
     : {};
   const prevFollowUp = (prevMeta.follow_up && typeof prevMeta.follow_up === 'object') ? prevMeta.follow_up : {};
   const prevPickup = (prevMeta.supplier_pickup && typeof prevMeta.supplier_pickup === 'object') ? prevMeta.supplier_pickup : {};
-  const nextFollowUp = {
-    ...prevFollowUp,
-    item_emails: (prevFollowUp.item_emails && typeof prevFollowUp.item_emails === 'object') ? { ...prevFollowUp.item_emails } : {},
-    by_supplier: (prevFollowUp.by_supplier && typeof prevFollowUp.by_supplier === 'object') ? { ...prevFollowUp.by_supplier } : {}
-  };
+  const nextFollowUp = { ...prevFollowUp };
+  delete nextFollowUp.by_supplier;
+  delete nextFollowUp.item_emails;
   let nextPickup = prevMeta.supplier_pickup ? { ...prevPickup } : null;
   let metaChanged = false;
 
-  if (!isScopedMultiItemReply) {
-    const prevTopSup = String(existing.supplier_name || '').trim();
-    const nextTopSup = String(updates.supplier_name || prevTopSup).trim();
-    const prevTopTo = String(prevFollowUp.supplier_email_to || prevPickup.supplier_email_to || '').trim();
-    const prevTopCc = String(prevFollowUp.supplier_email_cc || prevPickup.supplier_email_cc || '').trim();
-    const resolvedTopEmails = resolveEmailsWithDirAutoFill({
-      nextSup: nextTopSup,
-      prevSup: prevTopSup,
-      incomingTo: patch.supplier_email_to,
-      incomingCc: patch.supplier_email_cc,
-      prevTo: prevTopTo,
-      prevCc: prevTopCc
-    });
+  const prevTopSup = String(existing.supplier_name || '').trim();
+  const nextTopSup = String(updates.supplier_name || prevTopSup).trim();
+  const prevTopTo = String(prevFollowUp.supplier_email_to || prevPickup.supplier_email_to || '').trim();
+  const prevTopCc = String(prevFollowUp.supplier_email_cc || prevPickup.supplier_email_cc || '').trim();
+  const resolvedTopEmails = resolveEmailsWithDirAutoFill({
+    nextSup: nextTopSup,
+    prevSup: prevTopSup,
+    incomingTo: patch.supplier_email_to,
+    incomingCc: patch.supplier_email_cc,
+    prevTo: prevTopTo,
+    prevCc: prevTopCc
+  });
 
-    if (resolvedTopEmails.emailTo !== prevTopTo || resolvedTopEmails.explicitClear) {
-      if (resolvedTopEmails.emailTo || (patch.supplier_email_to !== undefined && prevTopTo) || resolvedTopEmails.explicitClear) {
-        nextFollowUp.supplier_email_to = resolvedTopEmails.emailTo;
-        if (resolvedTopEmails.explicitClear && !resolvedTopEmails.emailTo) {
-          nextFollowUp.supplier_email_cleared = true;
-        } else {
-          delete nextFollowUp.supplier_email_cleared;
-        }
-        if (nextPickup) nextPickup.supplier_email_to = resolvedTopEmails.emailTo;
-        if (!changedFields.includes('supplier_email_to')) changedFields.push('supplier_email_to');
-        metaChanged = true;
+  if (resolvedTopEmails.emailTo !== prevTopTo || resolvedTopEmails.explicitClear) {
+    if (resolvedTopEmails.emailTo || (patch.supplier_email_to !== undefined && prevTopTo) || resolvedTopEmails.explicitClear) {
+      nextFollowUp.supplier_email_to = resolvedTopEmails.emailTo;
+      if (resolvedTopEmails.explicitClear && !resolvedTopEmails.emailTo) {
+        nextFollowUp.supplier_email_cleared = true;
+      } else {
+        delete nextFollowUp.supplier_email_cleared;
       }
-    }
-    if (resolvedTopEmails.emailCc !== prevTopCc) {
-      nextFollowUp.supplier_email_cc = resolvedTopEmails.emailCc;
-      if (nextPickup) nextPickup.supplier_email_cc = resolvedTopEmails.emailCc;
-      if (!changedFields.includes('supplier_email_cc')) changedFields.push('supplier_email_cc');
+      if (nextPickup) nextPickup.supplier_email_to = resolvedTopEmails.emailTo;
+      if (!changedFields.includes('supplier_email_to')) changedFields.push('supplier_email_to');
       metaChanged = true;
     }
-    if (nextTopSup && isRealSupplierName(nextTopSup)) {
-      nextFollowUp.supplier_name = nextTopSup;
-      const supKey = normalizeSupplierGroupKey(nextTopSup);
-      if (supKey !== '__unassigned__' && (resolvedTopEmails.emailTo || resolvedTopEmails.emailCc || nextFollowUp.by_supplier[supKey])) {
-        nextFollowUp.by_supplier[supKey] = {
-          ...(nextFollowUp.by_supplier[supKey] || {}),
-          supplier_name: nextTopSup,
-          supplier_email_to: nextFollowUp.supplier_email_to ?? prevTopTo,
-          supplier_email_cc: nextFollowUp.supplier_email_cc ?? prevTopCc,
-          ...(resolvedTopEmails.explicitClear && !nextFollowUp.supplier_email_to ? { email_cleared: true } : { email_cleared: false })
-        };
-        metaChanged = true;
-      }
-    }
+  }
+  if (resolvedTopEmails.emailCc !== prevTopCc) {
+    nextFollowUp.supplier_email_cc = resolvedTopEmails.emailCc;
+    if (nextPickup) nextPickup.supplier_email_cc = resolvedTopEmails.emailCc;
+    if (!changedFields.includes('supplier_email_cc')) changedFields.push('supplier_email_cc');
+    metaChanged = true;
+  }
+  if (nextTopSup && isRealSupplierName(nextTopSup)) {
+    nextFollowUp.supplier_name = nextTopSup;
   }
 
   if (
     prevFollowUp.manually_disabled !== true &&
     nextFollowUp.enabled !== true &&
-    (nextFollowUp.supplier_email_to || patch.supplier_name || parsed.manifestUpdates.some((m) => m.supplier_name || m.supplier_email_to))
+    (nextFollowUp.supplier_email_to || patch.supplier_name)
   ) {
     nextFollowUp.enabled = true;
     if (!nextFollowUp.started_at) {
       nextFollowUp.started_at = existing.created_at || new Date().toISOString();
     }
     metaChanged = true;
-  }
-
-  // Apply per-item Manifest Line Item edits independently (never touching sibling supplier rows outside scoped subset)
-  const editedManifestEntries = [];
-
-  const synthesizedManifestUpdates = (() => {
-    const list = [...parsed.manifestUpdates];
-    // Handle a scoped single-supplier batch .xlsx where edits were made only in Column C Field|Value without adding manifest row changes
-    if (isScopedMultiItemReply && list.length === 0) {
-      for (const idx of scopedIndicesSet) {
-        list.push({
-          serialNo: idx + 1,
-          lineIndex: idx,
-          parentLineRef: idx + 1,
-          supplier_name: patch.supplier_name || '',
-          supplier_email_to: patch.supplier_email_to,
-          supplier_email_cc: patch.supplier_email_cc,
-          barcode: baseItemsList[idx]?.barcode || '',
-          code: scopedIndicesSet.size === 1 ? (patch.code || '') : '',
-          name: scopedIndicesSet.size === 1 ? (patch.name || '') : '',
-          quantity: scopedIndicesSet.size === 1 && patch.quantity !== undefined ? Number(String(patch.quantity).replace(/[,\s]/g, '')) : undefined,
-          unit_name: scopedIndicesSet.size === 1 ? (patch.unit_name || '') : '',
-          price: scopedIndicesSet.size === 1 && patch.price !== undefined ? Number(String(patch.price).replace(/[,\s]/g, '')) : undefined,
-          expiry_date: scopedIndicesSet.size === 1 ? normalizeYmdInput(patch.expiry_date) : null,
-          reason: scopedIndicesSet.size === 1 ? (patch.reason || '') : '',
-          explanation: scopedIndicesSet.size === 1 ? (patch.explanation || '') : '',
-          batch_lot_number: scopedIndicesSet.size === 1 ? (patch.batch_lot_number || '') : '',
-          si_number: scopedIndicesSet.size === 1 ? patch.si_number : undefined,
-          dr_number: scopedIndicesSet.size === 1 ? patch.dr_number : undefined,
-          po_number: scopedIndicesSet.size === 1 ? patch.po_number : undefined
-        });
-      }
-    }
-    return list;
-  })();
-
-  if (synthesizedManifestUpdates.length > 0 && baseItemsList.length > 0) {
-    const nextItems = baseItemsList.map((it) => ({ ...it }));
-    const usedIndices = new Set();
-    const isAllowedIndex = (idx) => !scopedIndicesSet || scopedIndicesSet.has(idx);
-
-    for (const m of synthesizedManifestUpdates) {
-      let matchIdx = -1;
-      const mBarcode = normMatchKey(m.barcode);
-      const mSku = normMatchKey(m.code);
-
-      if (Number.isFinite(m.parentLineRef) && m.parentLineRef >= 1) {
-        const refIdx = m.parentLineRef - 1;
-        if (refIdx >= 0 && refIdx < nextItems.length && !usedIndices.has(refIdx) && isAllowedIndex(refIdx)) {
-          matchIdx = refIdx;
-        }
-      }
-
-      if (matchIdx === -1 && mBarcode) {
-        const barcodeMatches = [];
-        nextItems.forEach((it, idx) => {
-          if (!usedIndices.has(idx) && isAllowedIndex(idx) && normMatchKey(it.barcode) === mBarcode) barcodeMatches.push(idx);
-        });
-        if (barcodeMatches.length === 1) {
-          matchIdx = barcodeMatches[0];
-        } else if (barcodeMatches.length > 1) {
-          matchIdx = barcodeMatches.includes(m.lineIndex) ? m.lineIndex : barcodeMatches[0];
-        }
-      }
-
-      if (matchIdx === -1 && mSku) {
-        const skuMatches = [];
-        nextItems.forEach((it, idx) => {
-          if (!usedIndices.has(idx) && isAllowedIndex(idx) && normMatchKey(it.code || it.sku) === mSku) skuMatches.push(idx);
-        });
-        if (skuMatches.length === 1) {
-          matchIdx = skuMatches[0];
-        } else if (skuMatches.length > 1) {
-          matchIdx = skuMatches.includes(m.lineIndex) ? m.lineIndex : skuMatches[0];
-        }
-      }
-
-      if (
-        matchIdx === -1 &&
-        !hasExplicitScope &&
-        !isScopedMultiItemReply &&
-        Number.isFinite(m.lineIndex) &&
-        m.lineIndex >= 0 &&
-        m.lineIndex < nextItems.length &&
-        !usedIndices.has(m.lineIndex)
-      ) {
-        matchIdx = m.lineIndex;
-      }
-
-      if (matchIdx === -1) continue;
-      usedIndices.add(matchIdx);
-
-      const origItem = nextItems[matchIdx];
-      const itemKey = String(origItem.id || origItem.item_id || `line_${matchIdx + 1}`).trim();
-      const prevItemSup = String(origItem.supplier_name || origItem.supplierName || '').trim();
-      const topScopedSup = isScopedMultiItemReply && patch.supplier_name && String(patch.supplier_name).trim() !== String(parsed.batchScope?.supplierName || '').trim()
-        ? String(patch.supplier_name).trim()
-        : '';
-      const incomingSup = m.supplier_name || topScopedSup;
-      const nextItemSup = incomingSup || prevItemSup;
-
-      const itemPatch = {};
-      if (incomingSup && incomingSup !== prevItemSup) {
-        itemPatch.supplier_name = incomingSup;
-        itemPatch.supplierName = incomingSup;
-        itemPatch.supplier = incomingSup;
-      }
-
-      const prevItemTo = String(
-        origItem.supplier_email_to ??
-        prevFollowUp.item_emails?.[itemKey]?.supplier_email_to ??
-        prevFollowUp.by_supplier?.[normalizeSupplierGroupKey(prevItemSup)]?.supplier_email_to ??
-        ''
-      ).trim();
-      const prevItemCc = String(
-        origItem.supplier_email_cc ??
-        prevFollowUp.item_emails?.[itemKey]?.supplier_email_cc ??
-        prevFollowUp.by_supplier?.[normalizeSupplierGroupKey(prevItemSup)]?.supplier_email_cc ??
-        ''
-      ).trim();
-      const incomingItemTo = m.supplier_email_to !== undefined
-        ? m.supplier_email_to
-        : (isScopedMultiItemReply ? patch.supplier_email_to : undefined);
-      const incomingItemCc = m.supplier_email_cc !== undefined
-        ? m.supplier_email_cc
-        : (isScopedMultiItemReply ? patch.supplier_email_cc : undefined);
-
-      const resolvedItemEmails = resolveEmailsWithDirAutoFill({
-        nextSup: nextItemSup,
-        prevSup: prevItemSup,
-        incomingTo: incomingItemTo,
-        incomingCc: incomingItemCc,
-        prevTo: prevItemTo,
-        prevCc: prevItemCc
-      });
-
-      if (resolvedItemEmails.emailTo !== prevItemTo || resolvedItemEmails.explicitClear) {
-        if (resolvedItemEmails.emailTo || resolvedItemEmails.explicitClear || incomingItemTo !== undefined) {
-          itemPatch.supplier_email_to = resolvedItemEmails.emailTo;
-          if (resolvedItemEmails.explicitClear && !resolvedItemEmails.emailTo) {
-            itemPatch.email_cleared = true;
-          } else {
-            itemPatch.email_cleared = false;
-          }
-        }
-      }
-      if (resolvedItemEmails.emailCc !== prevItemCc || incomingItemCc !== undefined) {
-        itemPatch.supplier_email_cc = resolvedItemEmails.emailCc;
-      }
-
-      if (m.barcode && m.barcode !== String(origItem.barcode || '').trim()) {
-        itemPatch.barcode = m.barcode;
-      }
-      if (m.code && m.code !== String(origItem.code || origItem.sku || '').trim()) {
-        itemPatch.code = m.code;
-        itemPatch.sku = m.code;
-      }
-      if (m.name && m.name !== String(origItem.name || origItem.productName || origItem.product_name || '').trim()) {
-        itemPatch.name = m.name;
-        itemPatch.productName = m.name;
-      }
-      if (Number.isFinite(m.quantity) && m.quantity > 0 && m.quantity !== Number(origItem.quantity ?? origItem.qty ?? 1)) {
-        itemPatch.quantity = m.quantity;
-      }
-      if (m.unit_name && m.unit_name !== String(origItem.unit_name || origItem.unit || '').trim()) {
-        itemPatch.unit_name = m.unit_name;
-        itemPatch.unit = m.unit_name;
-      }
-      const prevOrigPrice = Number(origItem.price ?? 0);
-      const prevOrigVat = Number(origItem.price_with_vat ?? origItem.priceWithVat ?? 0);
-      const netEdited = Number.isFinite(m.price) && m.price >= 0 && m.price !== prevOrigPrice;
-      const vatEdited = Number.isFinite(m.price_with_vat) && m.price_with_vat >= 0 && m.price_with_vat !== prevOrigVat;
-      if (netEdited) {
-        itemPatch.price = m.price;
-      }
-      if (vatEdited) {
-        itemPatch.price_with_vat = m.price_with_vat;
-        itemPatch.priceWithVat = m.price_with_vat;
-      } else if (netEdited && prevOrigVat === 0 && m.price > 0) {
-        const autoVat = Number((m.price * 1.12).toFixed(2));
-        itemPatch.price_with_vat = autoVat;
-        itemPatch.priceWithVat = autoVat;
-      }
-      if (!netEdited && vatEdited && prevOrigPrice === 0 && m.price_with_vat > 0) {
-        itemPatch.price = Number((m.price_with_vat / 1.12).toFixed(2));
-      }
-      if (m.expiry_date && m.expiry_date !== String(origItem.expiry_date || '').slice(0, 10)) {
-        itemPatch.expiry_date = m.expiry_date;
-      }
-      if (m.reason && m.reason !== String(origItem.reason || '').trim()) {
-        itemPatch.reason = m.reason;
-      }
-      if (m.explanation && m.explanation !== String(origItem.explanation || '').trim()) {
-        itemPatch.explanation = m.explanation;
-      }
-      if (m.batch_lot_number && m.batch_lot_number !== String(origItem.batch_lot_number || '').trim()) {
-        itemPatch.batch_lot_number = m.batch_lot_number;
-      }
-      if (m.si_number !== undefined && m.si_number !== String(origItem.si_number || '').trim()) {
-        itemPatch.si_number = m.si_number || null;
-      }
-      if (m.dr_number !== undefined && m.dr_number !== String(origItem.dr_number || '').trim()) {
-        itemPatch.dr_number = m.dr_number || null;
-      }
-      if (m.po_number !== undefined && m.po_number !== String(origItem.po_number || '').trim()) {
-        itemPatch.po_number = m.po_number || null;
-      }
-      if (m.warehouse_location !== undefined && m.warehouse_location !== String(origItem.warehouse_location || '').trim()) {
-        itemPatch.warehouse_location = m.warehouse_location || null;
-      }
-      if (m.ae_name !== undefined && m.ae_name !== String(origItem.ae_name || '').trim()) {
-        itemPatch.ae_name = m.ae_name || null;
-      }
-      if (m.ae_email !== undefined && m.ae_email !== String(origItem.ae_email || '').trim().toLowerCase()) {
-        itemPatch.ae_email = m.ae_email || null;
-      }
-
-      if (Object.keys(itemPatch).length > 0) {
-        const updatedItem = { ...origItem, ...itemPatch };
-        nextItems[matchIdx] = updatedItem;
-
-        const finalSupName = String(updatedItem.supplier_name || '').trim();
-        const finalSupKey = normalizeSupplierGroupKey(finalSupName);
-        if (itemPatch.supplier_email_to !== undefined || itemPatch.supplier_email_cc !== undefined || itemPatch.supplier_name) {
-          nextFollowUp.item_emails[itemKey] = {
-            supplier_name: finalSupName,
-            supplier_email_to: updatedItem.supplier_email_to || '',
-            supplier_email_cc: updatedItem.supplier_email_cc || '',
-            email_cleared: Boolean(updatedItem.email_cleared && !updatedItem.supplier_email_to)
-          };
-          if (finalSupKey !== '__unassigned__') {
-            nextFollowUp.by_supplier[finalSupKey] = {
-              ...(nextFollowUp.by_supplier[finalSupKey] || {}),
-              supplier_name: finalSupName,
-              supplier_email_to: updatedItem.supplier_email_to || nextFollowUp.by_supplier[finalSupKey]?.supplier_email_to || '',
-              supplier_email_cc: updatedItem.supplier_email_cc || nextFollowUp.by_supplier[finalSupKey]?.supplier_email_cc || '',
-              email_cleared: Boolean(updatedItem.email_cleared && !updatedItem.supplier_email_to)
-            };
-          }
-          metaChanged = true;
-        }
-
-        editedManifestEntries.push({
-          idx: matchIdx,
-          serialNo: m.parentLineRef || m.serialNo || matchIdx + 1,
-          origItem,
-          updatedItem,
-          itemPatch
-        });
-      }
-    }
-
-    if (editedManifestEntries.length > 0) {
-      updates.items = nextItems;
-      const batchTotalQty = sumManifestQuantity(nextItems, 1);
-      updates.total_quantity = batchTotalQty;
-      updates.quantity = batchTotalQty;
-      updates.total_items = nextItems.length;
-
-      const batchNetTotal = Number(nextItems.reduce((sum, it) => sum + ((Number(it.price || 0)) * (Number(it.quantity ?? it.qty ?? 1))), 0).toFixed(2));
-      const batchVatTotal = Number(nextItems.reduce((sum, it) => {
-        const unitVat = Number(it.price_with_vat ?? it.priceWithVat ?? 0) || (Number(it.price || 0) * 1.12);
-        return sum + (unitVat * (Number(it.quantity ?? it.qty ?? 1)));
-      }, 0).toFixed(2));
-      if (batchNetTotal !== Number(existing.price ?? 0)) {
-        updates.price = batchNetTotal;
-        if (!changedFields.includes('price')) changedFields.push('price');
-      }
-      if (batchVatTotal !== Number(existing.price_with_vat ?? 0)) {
-        updates.price_with_vat = batchVatTotal;
-        if (!changedFields.includes('price_with_vat')) changedFields.push('price_with_vat');
-      }
-      const sortedExpiries = nextItems.map((it) => it.expiry_date).filter(Boolean).sort();
-      if (sortedExpiries[0] && sortedExpiries[0] !== String(existing.expiry_date || '').slice(0, 10)) {
-        updates.expiry_date = sortedExpiries[0];
-        if (!changedFields.includes('expiry_date')) changedFields.push('expiry_date');
-      }
-
-      const supFallback = (!isMixedSuppliersSummary(updates.supplier_name) && isRealSupplierName(updates.supplier_name))
-        ? updates.supplier_name
-        : ((!isMixedSuppliersSummary(existing.supplier_name) && isRealSupplierName(existing.supplier_name)) ? existing.supplier_name : '');
-      const nextSummarySupplier = summarizeBatchSuppliers(nextItems, supFallback);
-      if (nextSummarySupplier && nextSummarySupplier !== 'Pending Assignment' && nextSummarySupplier !== String(existing.supplier_name || '').trim()) {
-        updates.supplier_name = nextSummarySupplier;
-        if (!changedFields.includes('supplier_name')) changedFields.push('supplier_name');
-      }
-
-      const anyDocEdited = editedManifestEntries.some(
-        (e) => e.itemPatch.si_number !== undefined || e.itemPatch.dr_number !== undefined || e.itemPatch.po_number !== undefined
-      );
-      if (anyDocEdited) {
-        const nextSiSummary = summarizeBatchDocNumbers(nextItems, 'si_number');
-        const nextDrSummary = summarizeBatchDocNumbers(nextItems, 'dr_number');
-        const nextPoSummary = summarizeBatchDocNumbers(nextItems, 'po_number');
-        if (String(nextSiSummary || '') !== String(existing.si_number || '')) {
-          updates.si_number = nextSiSummary;
-          if (!changedFields.includes('si_number')) changedFields.push('si_number');
-        }
-        if (String(nextDrSummary || '') !== String(existing.dr_number || '')) {
-          updates.dr_number = nextDrSummary;
-          if (!changedFields.includes('dr_number')) changedFields.push('dr_number');
-        }
-        if (String(nextPoSummary || '') !== String(existing.po_number || '')) {
-          updates.po_number = nextPoSummary;
-          if (!changedFields.includes('po_number')) changedFields.push('po_number');
-        }
-        const nextPrimaryDoc = nextDrSummary || null;
-        if (String(nextPrimaryDoc || '') !== String(existing.invoice_dr_number || '')) {
-          updates.invoice_dr_number = nextPrimaryDoc;
-        }
-      }
-
-      const anyLocOrAeEdited = editedManifestEntries.some(
-        (e) => e.itemPatch.warehouse_location !== undefined || e.itemPatch.ae_name !== undefined || e.itemPatch.ae_email !== undefined
-      );
-      if (anyLocOrAeEdited) {
-        const nextLocSummary = summarizeBatchDocNumbers(nextItems, 'warehouse_location');
-        const nextAeNameSummary = summarizeBatchDocNumbers(nextItems, 'ae_name');
-        const nextAeEmailSummary = summarizeBatchDocNumbers(nextItems, 'ae_email');
-        if (String(nextLocSummary || '') !== String(existing.warehouse_location || '')) {
-          updates.warehouse_location = nextLocSummary;
-          if (!changedFields.includes('warehouse_location')) changedFields.push('warehouse_location');
-        }
-        if (String(nextAeNameSummary || '') !== String(existing.ae_name || '')) {
-          updates.ae_name = nextAeNameSummary;
-          if (!changedFields.includes('ae_name')) changedFields.push('ae_name');
-        }
-        if (String(nextAeEmailSummary || '') !== String(existing.ae_email || '')) {
-          updates.ae_email = nextAeEmailSummary;
-          if (!changedFields.includes('ae_email')) changedFields.push('ae_email');
-        }
-      }
-
-      if (!changedFields.includes('items')) changedFields.push('items');
-      if (batchTotalQty !== Number(existing.total_quantity ?? existing.quantity ?? 0)) {
-        if (!changedFields.includes('total_quantity')) changedFields.push('total_quantity');
-        if (!changedFields.includes('quantity')) changedFields.push('quantity');
-      }
-      editedManifestEntries.forEach((e) => {
-        if (e.itemPatch.barcode) changedFields.push(`item_${e.serialNo}_barcode`);
-        if (e.itemPatch.supplier_name) changedFields.push(`item_${e.serialNo}_supplier_name`);
-        if (e.itemPatch.supplier_email_to !== undefined) changedFields.push(`item_${e.serialNo}_supplier_email_to`);
-        if (e.itemPatch.supplier_email_cc !== undefined) changedFields.push(`item_${e.serialNo}_supplier_email_cc`);
-        if (e.itemPatch.quantity !== undefined) changedFields.push(`item_${e.serialNo}_quantity`);
-        if (e.itemPatch.code) changedFields.push(`item_${e.serialNo}_code`);
-        if (e.itemPatch.name) changedFields.push(`item_${e.serialNo}_name`);
-        if (e.itemPatch.price !== undefined) changedFields.push(`item_${e.serialNo}_price`);
-        if (e.itemPatch.price_with_vat !== undefined) changedFields.push(`item_${e.serialNo}_price_with_vat`);
-        if (e.itemPatch.expiry_date) changedFields.push(`item_${e.serialNo}_expiry_date`);
-        if (e.itemPatch.reason) changedFields.push(`item_${e.serialNo}_reason`);
-        if (e.itemPatch.explanation) changedFields.push(`item_${e.serialNo}_explanation`);
-        if (e.itemPatch.batch_lot_number) changedFields.push(`item_${e.serialNo}_batch_lot_number`);
-        if (e.itemPatch.si_number !== undefined) changedFields.push(`item_${e.serialNo}_si_number`);
-        if (e.itemPatch.dr_number !== undefined) changedFields.push(`item_${e.serialNo}_dr_number`);
-        if (e.itemPatch.po_number !== undefined) changedFields.push(`item_${e.serialNo}_po_number`);
-        if (e.itemPatch.warehouse_location !== undefined) changedFields.push(`item_${e.serialNo}_warehouse_location`);
-        if (e.itemPatch.ae_name !== undefined) changedFields.push(`item_${e.serialNo}_ae_name`);
-        if (e.itemPatch.ae_email !== undefined) changedFields.push(`item_${e.serialNo}_ae_email`);
-      });
-    }
-  } else if (Array.isArray(existing.items) && existing.items.length === 1 && !isScopedMultiItemReply) {
-    // Keep single-item JSONB mirror consistent when top-level Field|Value rows were edited
-    const origSingle = existing.items[0] || {};
-    const singleItemPatch = {};
-    if (updates.supplier_name) {
-      singleItemPatch.supplier_name = updates.supplier_name;
-      singleItemPatch.supplierName = updates.supplier_name;
-      singleItemPatch.supplier = updates.supplier_name;
-    }
-    if (nextFollowUp.supplier_email_to !== undefined && String(nextFollowUp.supplier_email_to) !== String(origSingle.supplier_email_to ?? '')) {
-      singleItemPatch.supplier_email_to = nextFollowUp.supplier_email_to;
-      singleItemPatch.email_cleared = Boolean(nextFollowUp.supplier_email_cleared && !nextFollowUp.supplier_email_to);
-    }
-    if (nextFollowUp.supplier_email_cc !== undefined && String(nextFollowUp.supplier_email_cc) !== String(origSingle.supplier_email_cc ?? '')) {
-      singleItemPatch.supplier_email_cc = nextFollowUp.supplier_email_cc;
-    }
-    if (updates.code) {
-      singleItemPatch.code = updates.code;
-      singleItemPatch.sku = updates.code;
-    }
-    if (updates.name) {
-      singleItemPatch.name = updates.name;
-      singleItemPatch.productName = updates.name;
-    }
-    if (updates.quantity !== undefined) singleItemPatch.quantity = updates.quantity;
-    if (updates.unit_name) {
-      singleItemPatch.unit_name = updates.unit_name;
-      singleItemPatch.unit = updates.unit_name;
-    }
-    if (updates.price !== undefined) singleItemPatch.price = updates.price;
-    if (updates.price_with_vat !== undefined) singleItemPatch.price_with_vat = updates.price_with_vat;
-    if (updates.expiry_date) singleItemPatch.expiry_date = updates.expiry_date;
-    if (updates.reason) singleItemPatch.reason = updates.reason;
-    if (updates.explanation) singleItemPatch.explanation = updates.explanation;
-    if (updates.si_number !== undefined) singleItemPatch.si_number = updates.si_number;
-    if (updates.dr_number !== undefined) singleItemPatch.dr_number = updates.dr_number;
-    if (updates.po_number !== undefined) singleItemPatch.po_number = updates.po_number;
-    if (updates.warehouse_location !== undefined) singleItemPatch.warehouse_location = updates.warehouse_location;
-    if (updates.ae_name !== undefined) singleItemPatch.ae_name = updates.ae_name;
-    if (updates.ae_email !== undefined) singleItemPatch.ae_email = updates.ae_email;
-    if (Object.keys(singleItemPatch).length > 0) {
-      updates.items = [{ ...origSingle, ...singleItemPatch }];
-      if (updates.quantity !== undefined) updates.total_quantity = updates.quantity;
-    }
   }
 
   if (changedFields.length === 0) {
@@ -1380,169 +803,13 @@ export async function applyRmaXlsxUpdates({
 
   const savedParent = await safeUpdateTableRow('rma_reports', existing.id, updates);
 
-  // Sync single-item updates to single child row / rma_items row if present
-  if (editedManifestEntries.length === 0) {
-    if (Array.isArray(childReportRows) && childReportRows.length === 1 && childReportRows[0]?.id) {
-      const childPatch = {};
-      for (const k of ['supplier_name', 'code', 'name', 'quantity', 'unit_name', 'price', 'price_with_vat', 'expiry_date', 'reason', 'explanation', 'warehouse_location', 'ae_name', 'ae_email']) {
-        if (updates[k] !== undefined) childPatch[k] = updates[k];
-      }
-      if (Object.keys(childPatch).length > 0) {
-        if ('updated_at' in childReportRows[0]) childPatch.updated_at = nowIso;
-        await safeUpdateTableRow('rma_reports', childReportRows[0].id, childPatch).catch(() => { });
-      }
-    }
-    if (Array.isArray(rmaItemRows) && rmaItemRows.length === 1 && rmaItemRows[0]?.id) {
-      const riPatch = {};
-      if (updates.supplier_name) riPatch.supplier_name = updates.supplier_name;
-      if (updates.code) riPatch.sku = updates.code;
-      if (updates.name) {
-        if ('product_name' in rmaItemRows[0]) riPatch.product_name = updates.name;
-        else riPatch.name = updates.name;
-      }
-      if (updates.quantity !== undefined) riPatch.quantity = updates.quantity;
-      if (updates.unit_name) riPatch.unit_name = updates.unit_name;
-      if (updates.price !== undefined) riPatch.price = updates.price;
-      if (updates.expiry_date) riPatch.expiry_date = updates.expiry_date;
-      if (updates.reason) riPatch.reason = updates.reason;
-      if (updates.explanation) riPatch.explanation = updates.explanation;
-      if (Object.keys(riPatch).length > 0) {
-        await safeUpdateTableRow('rma_items', rmaItemRows[0].id, riPatch).catch(() => { });
-      }
-    }
-  }
-
-  // Sync per-item changes onto ONLY the matching child rows in `rma_reports` (parent_rma_id) and `rma_items` (rma_report_id)
-  if (editedManifestEntries.length > 0) {
-    const usedChildReportIds = new Set();
-    const usedRmaItemIds = new Set();
-    const childReportsSorted = Array.isArray(childReportRows) ? childReportRows : [];
-    const rmaItemsSorted = Array.isArray(rmaItemRows) ? rmaItemRows : [];
-
-    for (const entry of editedManifestEntries) {
-      const { idx, origItem, updatedItem, itemPatch } = entry;
-      const origBc = normMatchKey(origItem.barcode || updatedItem.barcode);
-      const origSku = normMatchKey(origItem.code || origItem.sku || updatedItem.code || updatedItem.sku);
-
-      // 1. Matching child row in rma_reports (`parent_rma_id = existing.id`)
-      let matchedChild = childReportsSorted.find((c) => !usedChildReportIds.has(c.id) && origBc && normMatchKey(c.barcode) === origBc);
-      if (!matchedChild && origSku) {
-        matchedChild = childReportsSorted.find((c) => !usedChildReportIds.has(c.id) && normMatchKey(c.code || c.sku) === origSku);
-      }
-      if (!matchedChild && idx < childReportsSorted.length && !usedChildReportIds.has(childReportsSorted[idx]?.id)) {
-        matchedChild = childReportsSorted[idx];
-      }
-      if (matchedChild?.id) {
-        usedChildReportIds.add(matchedChild.id);
-        const childUpdate = {};
-        if ('updated_at' in matchedChild) childUpdate.updated_at = nowIso;
-        if (itemPatch.supplier_name) childUpdate.supplier_name = itemPatch.supplier_name;
-        if (itemPatch.barcode) childUpdate.barcode = itemPatch.barcode;
-        if (itemPatch.code) childUpdate.code = itemPatch.code;
-        if (itemPatch.name) childUpdate.name = itemPatch.name;
-        if (itemPatch.quantity !== undefined) childUpdate.quantity = itemPatch.quantity;
-        if (itemPatch.unit_name) childUpdate.unit_name = itemPatch.unit_name;
-        if (itemPatch.price !== undefined) childUpdate.price = itemPatch.price;
-        if (itemPatch.price_with_vat !== undefined) childUpdate.price_with_vat = itemPatch.price_with_vat;
-        if (itemPatch.expiry_date) childUpdate.expiry_date = itemPatch.expiry_date;
-        if (itemPatch.reason) childUpdate.reason = itemPatch.reason;
-        if (itemPatch.explanation) childUpdate.explanation = itemPatch.explanation;
-        if (itemPatch.batch_lot_number) childUpdate.batch_lot_number = itemPatch.batch_lot_number;
-        if (itemPatch.si_number !== undefined) childUpdate.si_number = itemPatch.si_number;
-        if (itemPatch.dr_number !== undefined) childUpdate.dr_number = itemPatch.dr_number;
-        if (itemPatch.po_number !== undefined) childUpdate.po_number = itemPatch.po_number;
-        if (itemPatch.warehouse_location !== undefined) childUpdate.warehouse_location = itemPatch.warehouse_location;
-        if (itemPatch.ae_name !== undefined) childUpdate.ae_name = itemPatch.ae_name;
-        if (itemPatch.ae_email !== undefined) childUpdate.ae_email = itemPatch.ae_email;
-        if (itemPatch.si_number !== undefined || itemPatch.dr_number !== undefined || itemPatch.po_number !== undefined) {
-          const effChDr = itemPatch.dr_number !== undefined ? itemPatch.dr_number : matchedChild.dr_number;
-          const effChSi = itemPatch.si_number !== undefined ? itemPatch.si_number : matchedChild.si_number;
-          const effChPo = itemPatch.po_number !== undefined ? itemPatch.po_number : matchedChild.po_number;
-          childUpdate.invoice_dr_number = effChDr || effChSi || effChPo || null;
-        }
-        if (itemPatch.supplier_email_to !== undefined) childUpdate.supplier_email_to = itemPatch.supplier_email_to;
-        if (itemPatch.supplier_email_cc !== undefined) childUpdate.supplier_email_cc = itemPatch.supplier_email_cc;
-        if (existingIsTest || itemPatch.supplier_email_to !== undefined || itemPatch.supplier_email_cc !== undefined) {
-          const prevChildMeta = (matchedChild.ai_document_metadata && typeof matchedChild.ai_document_metadata === 'object')
-            ? matchedChild.ai_document_metadata
-            : {};
-          const prevChildFu = (prevChildMeta.follow_up && typeof prevChildMeta.follow_up === 'object') ? prevChildMeta.follow_up : {};
-          childUpdate.ai_document_metadata = {
-            ...prevChildMeta,
-            ...(existingIsTest ? { is_test: true, test_mode: true } : {}),
-            ...((itemPatch.supplier_email_to !== undefined || itemPatch.supplier_email_cc !== undefined) ? {
-              follow_up: {
-                ...prevChildFu,
-                ...(itemPatch.supplier_email_to !== undefined ? { supplier_email_to: itemPatch.supplier_email_to } : {}),
-                ...(itemPatch.supplier_email_cc !== undefined ? { supplier_email_cc: itemPatch.supplier_email_cc } : {})
-              }
-            } : {})
-          };
-          if (existingIsTest) {
-            const cNotes = String(matchedChild.notes || '').trim();
-            if (!cNotes.includes('[TEST_MODE]')) childUpdate.notes = cNotes ? `[TEST_MODE] ${cNotes}` : '[TEST_MODE]';
-          }
-        }
-        await safeUpdateTableRow('rma_reports', matchedChild.id, childUpdate).catch(() => { });
-      }
-
-      // 2. Matching child row in rma_items (`rma_report_id = existing.id`)
-      let matchedRmaItem = rmaItemsSorted.find((it) => !usedRmaItemIds.has(it.id) && origBc && normMatchKey(it.barcode) === origBc);
-      if (!matchedRmaItem && origSku) {
-        matchedRmaItem = rmaItemsSorted.find((it) => !usedRmaItemIds.has(it.id) && normMatchKey(it.sku || it.code) === origSku);
-      }
-      if (!matchedRmaItem && idx < rmaItemsSorted.length && !usedRmaItemIds.has(rmaItemsSorted[idx]?.id)) {
-        matchedRmaItem = rmaItemsSorted[idx];
-      }
-      if (matchedRmaItem?.id) {
-        usedRmaItemIds.add(matchedRmaItem.id);
-        const rmaItemUpdate = {};
-        if (itemPatch.supplier_name) rmaItemUpdate.supplier_name = itemPatch.supplier_name;
-        if (itemPatch.barcode) rmaItemUpdate.barcode = itemPatch.barcode;
-        if (itemPatch.code) rmaItemUpdate.sku = itemPatch.code;
-        if (itemPatch.name) {
-          if ('product_name' in matchedRmaItem) rmaItemUpdate.product_name = itemPatch.name;
-          else rmaItemUpdate.name = itemPatch.name;
-        }
-        if (itemPatch.quantity !== undefined) rmaItemUpdate.quantity = itemPatch.quantity;
-        if (itemPatch.unit_name) rmaItemUpdate.unit_name = itemPatch.unit_name;
-        if (itemPatch.price !== undefined) rmaItemUpdate.price = itemPatch.price;
-        if (itemPatch.price_with_vat !== undefined) rmaItemUpdate.price_with_vat = itemPatch.price_with_vat;
-        if (itemPatch.expiry_date) rmaItemUpdate.expiry_date = itemPatch.expiry_date;
-        if (itemPatch.reason) rmaItemUpdate.reason = itemPatch.reason;
-        if (itemPatch.explanation) rmaItemUpdate.explanation = itemPatch.explanation;
-        if (itemPatch.batch_lot_number && 'batch_lot_number' in matchedRmaItem) rmaItemUpdate.batch_lot_number = itemPatch.batch_lot_number;
-        if (itemPatch.si_number !== undefined && 'si_number' in matchedRmaItem) rmaItemUpdate.si_number = itemPatch.si_number;
-        if (itemPatch.dr_number !== undefined && 'dr_number' in matchedRmaItem) rmaItemUpdate.dr_number = itemPatch.dr_number;
-        if (itemPatch.po_number !== undefined && 'po_number' in matchedRmaItem) rmaItemUpdate.po_number = itemPatch.po_number;
-        if (itemPatch.warehouse_location !== undefined && 'warehouse_location' in matchedRmaItem) rmaItemUpdate.warehouse_location = itemPatch.warehouse_location;
-        if (itemPatch.ae_name !== undefined && 'ae_name' in matchedRmaItem) rmaItemUpdate.ae_name = itemPatch.ae_name;
-        if (itemPatch.ae_email !== undefined && 'ae_email' in matchedRmaItem) rmaItemUpdate.ae_email = itemPatch.ae_email;
-        if (Object.keys(rmaItemUpdate).length > 0) {
-          await safeUpdateTableRow('rma_items', matchedRmaItem.id, rmaItemUpdate).catch(() => { });
-        }
-      }
-    }
-  }
-
-  // Upsert Supplier Directory entries for all updated supplier/email pairs (including mixed-supplier batch lines, isolated Live vs Test)
+  // Upsert Supplier Directory entry for updated supplier/email pair (isolated Live vs Test)
   const dirUpsertCandidates = [];
-  if (editedManifestEntries.length > 0) {
-    editedManifestEntries.forEach(({ updatedItem }) => {
-      const sName = String(updatedItem?.supplier_name || '').trim();
-      const sTo = String(updatedItem?.supplier_email_to || '').trim();
-      const sCc = String(updatedItem?.supplier_email_cc || '').trim();
-      if (isRealSupplierName(sName) && (sTo || sCc)) {
-        dirUpsertCandidates.push({ supplier_name: sName, email_to: sTo, email_cc: sCc });
-      }
-    });
-  } else {
-    const effectiveSupplier = String(updates.supplier_name || existing.supplier_name || '').trim();
-    const effectiveSupTo = nextFollowUp.supplier_email_to || '';
-    const effectiveSupCc = nextFollowUp.supplier_email_cc || '';
-    if (isRealSupplierName(effectiveSupplier) && !isMixedSuppliersSummary(effectiveSupplier) && (effectiveSupTo || effectiveSupCc)) {
-      dirUpsertCandidates.push({ supplier_name: effectiveSupplier, email_to: effectiveSupTo, email_cc: effectiveSupCc });
-    }
+  const effectiveSupplier = String(updates.supplier_name || existing.supplier_name || '').trim();
+  const effectiveSupTo = nextFollowUp.supplier_email_to || '';
+  const effectiveSupCc = nextFollowUp.supplier_email_cc || '';
+  if (isRealSupplierName(effectiveSupplier) && (effectiveSupTo || effectiveSupCc)) {
+    dirUpsertCandidates.push({ supplier_name: effectiveSupplier, email_to: effectiveSupTo, email_cc: effectiveSupCc });
   }
 
   const validDirUpserts = [];

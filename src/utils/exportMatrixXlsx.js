@@ -18,9 +18,6 @@ import {
   getCleanSku,
   getCreditMemoRmaNumbers,
   getItemNeedsReorder,
-  getReportManifestItems,
-  isBatchManifest,
-  isManifestSubItem,
   isRealSupplierName,
   isTestRecord,
   isTrashedRecord,
@@ -34,7 +31,7 @@ export const DEFAULT_MATRIX_START_DATE = '2026-10-01';
 
 const isPlaceholderSupplier = (val) => !isRealSupplierName(val);
 
-function resolveLineFollowUpTracking(report, line, supplierName) {
+function resolveLineFollowUpTracking(report, line) {
   const meta = (report?.ai_document_metadata && typeof report.ai_document_metadata === 'object')
     ? report.ai_document_metadata
     : {};
@@ -42,25 +39,17 @@ function resolveLineFollowUpTracking(report, line, supplierName) {
   const lineFu = (line?.ai_document_metadata?.follow_up && typeof line.ai_document_metadata.follow_up === 'object')
     ? line.ai_document_metadata.follow_up
     : {};
-  const supSlug = supplierName
-    ? String(supplierName).trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
-    : '';
-  const bySupEntry = (supSlug && fu.by_supplier && typeof fu.by_supplier === 'object')
-    ? (fu.by_supplier[supSlug] || null)
-    : null;
 
   const trailFollowUps = Array.isArray(report?.audit_trail)
     ? report.audit_trail.filter((e) => e?.action === 'FOLLOWUP_EMAIL_SENT')
     : [];
   const rawCount =
-    bySupEntry?.sent_count ??
     lineFu.sent_count ??
     fu.sent_count ??
     trailFollowUps.length ??
     0;
   const sentCount = Math.max(0, Number(rawCount) || 0);
   const rawLastAt =
-    bySupEntry?.last_sent_at ||
     lineFu.last_sent_at ||
     fu.last_sent_at ||
     (trailFollowUps.length > 0 ? trailFollowUps[trailFollowUps.length - 1]?.timestamp : '') ||
@@ -191,7 +180,6 @@ export function buildRmaMatrixDataset({
         const rStream = r.rma_type === 'supplier_outbound' ? 'supplier_outbound' : 'customer_inbound';
         if (rStream !== normalizedStream) return false;
       }
-      if (isManifestSubItem(r, reports)) return false;
       return true;
     })
     .map((r) => toManilaDateKey(r.created_at || r.updated_at))
@@ -266,7 +254,6 @@ export function buildRmaMatrixDataset({
       const rStream = r.rma_type === 'supplier_outbound' ? 'supplier_outbound' : 'customer_inbound';
       if (rStream !== normalizedStream) return false;
     }
-    if (isManifestSubItem(r, reports)) return false;
     return true;
   });
 
@@ -278,10 +265,7 @@ export function buildRmaMatrixDataset({
     const reportDate = toManilaDateKey(report.created_at || report.updated_at);
     if (!reportDate || !dateSet.has(reportDate)) return;
 
-    const lines = isBatchManifest(report, reports)
-      ? getReportManifestItems(report, reports)
-      : [report];
-    const effectiveLines = lines.length > 0 ? lines : [report];
+    const effectiveLines = [report];
 
     const rStream = report.rma_type === 'supplier_outbound' ? 'supplier_outbound' : 'customer_inbound';
     const hubLabel = rStream === 'supplier_outbound' ? 'Supplier RTV' : 'Customer Hub';

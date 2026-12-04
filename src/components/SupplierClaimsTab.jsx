@@ -39,17 +39,11 @@ import { supplierClaimService } from '../services/supplierClaimService';
 import { supplierDirectoryService } from '../services/supplierDirectoryService';
 import {
   getCleanHumanWorkflowStatus,
-  groupReportItemsBySupplierForFollowUp,
-  normalizeSupplierGroupKey,
   resolveReportPartyAndEmails,
   isPlaceholderSupplier
 } from '../utils/followUpWorkflow';
 import { 
-  isBatchManifest, 
-  getReportManifestItems, 
-  isManifestSubItem, 
   formatQuantityWithPackSize, 
-  formatManifestBreakdown,
   hasAssignedSku,
   getRealPhotos,
   normalizeWarehouseLocation,
@@ -67,13 +61,8 @@ import {
   findConsolidatedRtvBatchReports,
   getGpsAddressDisplay,
   getGpsMapUrl,
-  summarizeBatchSuppliers,
-  extractDistinctSuppliersFromItems,
-  isRealSupplierName,
-  isMixedSuppliersSummary,
   resolveReorderStatus,
-  compareRmaNumbers,
-  buildItemScopedReportView
+  compareRmaNumbers
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 
@@ -164,19 +153,15 @@ export default function SupplierClaimsTab({
     const rowKey = report.id || report.rma_number;
     setUpdatingQueueId(rowKey);
     setFollowUpBanner(null);
-    const scopedSupKey = report?.is_unpacked_manifest_item
-      ? normalizeSupplierGroupKey(report?.supplier_name)
-      : null;
     try {
       await catalogService.closeFollowUpCase(report, {
         markPickedUp: true,
         reason: 'Picked Up — Case Closed',
-        actorName: currentUser?.name || currentUser?.email || 'Admin',
-        ...(scopedSupKey && scopedSupKey !== '__unassigned__' ? { targetSupplierKey: scopedSupKey } : {})
+        actorName: currentUser?.name || currentUser?.email || 'Admin'
       });
       setFollowUpBanner({
         type: 'success',
-        text: `${report.rma_number}${report?.is_unpacked_manifest_item && report?.supplier_name ? ` (${report.supplier_name})` : ''} marked Picked Up — Case Closed.`
+        text: `${report.rma_number} marked Picked Up — Case Closed.`
       });
       if (onRefresh) onRefresh();
       window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type: 'followup-closed', rmaNumber: report.rma_number } }));
@@ -232,20 +217,10 @@ export default function SupplierClaimsTab({
   };
   const [sortDirection, setSortDirection] = useState('desc');
   const [selectedRmaIds, setSelectedRmaIds] = useState(new Set());
-  const [expandedManifestIds, setExpandedManifestIds] = useState(new Set());
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [localLightboxPhoto, setLocalLightboxPhoto] = useState(null);
   const [savedClaims, setSavedClaims] = useState([]);
-
-  const toggleManifestExpand = (id) => {
-    setExpandedManifestIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
 
   // Role permissions
   const isViewer = currentUser?.role === 'viewer';
@@ -264,39 +239,7 @@ export default function SupplierClaimsTab({
         qty: 1,
         total: 0,
         isUnassigned: true,
-        matchedProduct: null,
-        isManifest: false,
-        manifestChildren: []
-      };
-    }
-
-    const isManifest = !r.is_unpacked_manifest_item && isBatchManifest(r, reportsList);
-    if (isManifest) {
-      const children = getReportManifestItems(r, reportsList);
-      const totalUnits = children.reduce((sum, c) => sum + (Number(c.quantity || c.qty) || 1), 0) || Number(r.quantity) || 1;
-      const totalSum = children.reduce((sum, c) => {
-        const cMatched = c.barcode ? savedProductsList.find(p => p.barcode && String(p.barcode).trim() === String(c.barcode).trim()) : null;
-        const cPrice = Number(c.price_with_vat || c.price || cMatched?.price_with_vat || cMatched?.price || 0);
-        const cQty = Number(c.quantity || c.qty) || 1;
-        return sum + (cPrice * cQty);
-      }, 0);
-      const avgPrice = totalUnits > 0 ? (totalSum / totalUnits) : 0;
-      const supplier = summarizeBatchSuppliers(
-        children,
-        !isMixedSuppliersSummary(r.supplier_name) && r.supplier_name !== 'Warehouse' ? r.supplier_name : 'Savemore'
-      );
-
-      return {
-        name: `Batch Return Manifest (${children.length} Line Items)`,
-        code: 'MANIFEST-BATCH',
-        supplier,
-        price: avgPrice,
-        qty: totalUnits,
-        total: totalSum,
-        isUnassigned: false,
-        matchedProduct: null,
-        isManifest: true,
-        manifestChildren: children
+        matchedProduct: null
       };
     }
 
@@ -331,9 +274,7 @@ export default function SupplierClaimsTab({
       qty,
       total,
       isUnassigned,
-      matchedProduct: matched,
-      isManifest: false,
-      manifestChildren: []
+      matchedProduct: matched
     };
   };
 
@@ -348,152 +289,27 @@ export default function SupplierClaimsTab({
     return () => { isMounted = false; };
   }, [reportsList, isTestMode]);
 
-  // Filter & dedup all reports suitable for Supplier Outbound / RTV
+  // Filter & dedup all reports suitable for Supplier Outbound / RTV (strictly 1 row = 1 RMA item)
   const allRtvItems = useMemo(() => {
     const rawItems = [];
 
     reportsList.forEach(r => {
-      // 1. Omit child sub-items from appearing as top-level rows (they are rendered in the manifest drawer)
-      if (isManifestSubItem(r, reportsList)) {
-        return;
-      }
-
       const isExplicitSupplierOutbound = r.rma_type === 'supplier_outbound';
       const disp = String(r.disposition || '').toLowerCase();
 
-      // Check if parent batch manifest contains any supplier outbound or RTV line items
-      const isManifest = isBatchManifest(r, reportsList);
-      const manifestChildren = isManifest ? getReportManifestItems(r, reportsList) : [];
-      const hasRtvChild = manifestChildren.some(c => {
-        const cDisp = String(c.disposition || '').toLowerCase();
-        return c.rma_type === 'supplier_outbound' || cDisp.includes('rtv') || cDisp.includes('vendor') || cDisp.includes('supplier_credit') || cDisp.includes('supplier_exchange');
-      });
-
-      if (!isExplicitSupplierOutbound && !hasRtvChild) {
-        // Exclude items triaged to Restock to Inventory, Scrap / Dispose, Quarantine, Buffer Exchange, or Pending Triage
+      if (!isExplicitSupplierOutbound) {
         if (disp.includes('restock') || disp.includes('scrap') || disp.includes('quarantine') || disp.includes('buffer') || disp.includes('pending triage')) {
           return;
         }
-
-        // Must strictly have an RTV disposition
         const isRtvDisposition = disp.includes('return to vendor') || disp.includes('rtv') || disp.includes('vendor') || disp.includes('supplier_credit') || disp.includes('supplier_exchange');
         if (!isRtvDisposition) {
           return;
         }
       }
 
-      // Subject 1: When a report is a batch manifest (is_parent === true or items.length > 1):
-      // DO NOT push the parent manifest container row with ₱0.00 into the table.
-      // Instead, unpack each manifest child line item into its own individual table row.
-      if (isManifest && manifestChildren.length > 0) {
-        manifestChildren.forEach((child, cIdx) => {
-          const cDisp = String(child.disposition || '').toLowerCase();
-          // Exclude non-supplier child items explicitly triaged to non-RTV outcomes
-          if (!isExplicitSupplierOutbound && child.rma_type !== 'supplier_outbound' && (cDisp.includes('restock') || cDisp.includes('scrap') || cDisp.includes('quarantine') || cDisp.includes('buffer'))) {
-            return;
-          }
-          // If the parent manifest wasn't explicitly supplier_outbound or RTV, require the child itself to be RTV
-          const isParentRtvOrSupplier = isExplicitSupplierOutbound || disp.includes('return to vendor') || disp.includes('rtv') || disp.includes('vendor') || disp.includes('supplier_credit') || disp.includes('supplier_exchange');
-          const isChildRtvOrSupplier = child.rma_type === 'supplier_outbound' || cDisp.includes('rtv') || cDisp.includes('vendor') || cDisp.includes('supplier_credit') || cDisp.includes('supplier_exchange');
-          if (!isParentRtvOrSupplier && !isChildRtvOrSupplier) {
-            return;
-          }
-
-          const childBarcode = String(child.barcode || '').trim();
-          const matchedChild = childBarcode
-            ? (savedProductsList || []).find(p => p.barcode && String(p.barcode).trim() === childBarcode)
-            : null;
-          const childRawSku = String(child.code || child.sku || matchedChild?.code || matchedChild?.sku || '').trim();
-          const isChildSkuValid = Boolean(
-            childRawSku &&
-            childRawSku !== childBarcode &&
-            !childRawSku.toLowerCase().includes('awaiting') &&
-            !childRawSku.toLowerCase().includes('unidentified')
-          );
-          const childName = (child.name || child.productName || matchedChild?.name || `Item #${cIdx + 1}`).trim();
-          const childQty = Number(child.quantity || child.qty) || 1;
-          const childUnit = child.unit_name || child.unit || r.unit_name || 'pc';
-          const childPrice = Number(child.price_with_vat || child.price || matchedChild?.price_with_vat || matchedChild?.price || 0);
-          const rawChildSupplier = String(child.supplier_name || child.supplierName || child.supplier || '').trim();
-          const resolvedChildSupplier = isRealSupplierName(rawChildSupplier)
-            ? rawChildSupplier
-            : (matchedChild?.supplier_name || (isRealSupplierName(r.supplier_name) ? r.supplier_name : 'Pending Assignment'));
-          const childPhotos = (Array.isArray(child.photos) && child.photos.length > 0)
-            ? child.photos
-            : (Array.isArray(r.photos) ? r.photos : []);
-
-          const childItemKey = String(child.id || child.item_id || `line_${cIdx + 1}`).trim();
-          const parentMetaFu = r.ai_document_metadata?.follow_up || {};
-          const itemOv = parentMetaFu.item_emails?.[childItemKey] || parentMetaFu.item_emails?.[`line_${cIdx + 1}`] || {};
-          const childSupKey = normalizeSupplierGroupKey(resolvedChildSupplier);
-          const bySupOv = childSupKey !== '__unassigned__' ? (parentMetaFu.by_supplier?.[childSupKey] || {}) : {};
-          const isSingleBatchSup = extractDistinctSuppliersFromItems(manifestChildren).length <= 1;
-          const childEmailTo = String(
-            child.supplier_email_to ||
-            itemOv.supplier_email_to ||
-            bySupOv.supplier_email_to ||
-            (isSingleBatchSup ? (parentMetaFu.supplier_email_to || r.ai_document_metadata?.supplier_pickup?.supplier_email_to || '') : '')
-          ).trim();
-          const childEmailCc = String(
-            child.supplier_email_cc ||
-            itemOv.supplier_email_cc ||
-            bySupOv.supplier_email_cc ||
-            (isSingleBatchSup ? (parentMetaFu.supplier_email_cc || r.ai_document_metadata?.supplier_pickup?.supplier_email_cc || '') : '')
-          ).trim();
-
-          const childSi = String(child.si_number || '').trim() || (!String(r.si_number || '').includes(',') ? (r.si_number || null) : null);
-          const childDr = String(child.dr_number || '').trim() || (!String(r.dr_number || '').includes(',') ? (r.dr_number || null) : null);
-          const childPo = String(child.po_number || '').trim() || (!String(r.po_number || '').includes(',') ? (r.po_number || null) : null);
-          const childLot = String(child.batch_lot_number || '').trim() || null;
-
-          const scopedChildView = buildItemScopedReportView(child, r, cIdx);
-          rawItems.push({
-            ...scopedChildView,
-            id: child.id || `${r.id || r.rma_number}_item_${cIdx}_${childBarcode || cIdx}`,
-            parent_rma_id: r.id,
-            is_parent: false,
-            is_unpacked_manifest_item: true,
-            _itemKey: childItemKey,
-            _parentLineRef: cIdx + 1,
-            manifest_line_index: cIdx,
-            manifest_total_lines: manifestChildren.length,
-            manifest_items: manifestChildren,
-            items: [],
-            total_items: 1,
-            rma_number: r.rma_number,
-            barcode: childBarcode,
-            code: isChildSkuValid ? childRawSku : '',
-            sku: isChildSkuValid ? childRawSku : '',
-            name: childName,
-            quantity: childQty,
-            unit_name: childUnit,
-            pieces_per_case: child.pieces_per_case || child.piecesPerCase || matchedChild?.pieces_per_case || null,
-            price: childPrice,
-            price_with_vat: childPrice,
-            supplier_name: resolvedChildSupplier,
-            supplier_email_to: childEmailTo,
-            supplier_email_cc: childEmailCc,
-            si_number: childSi,
-            dr_number: childDr,
-            po_number: childPo,
-            invoice_dr_number: childDr || childSi || childPo || null,
-            batch_lot_number: childLot,
-            expiry_date: child.expiry_date || null,
-            warehouse_location: scopedChildView.warehouse_location || child.warehouse_location || r.warehouse_location || 'DOCK',
-            disposition: scopedChildView.disposition || 'Pending',
-            status: scopedChildView.status || 'pending',
-            reason: child.reason || r.reason || 'Damaged',
-            explanation: child.explanation || child.notes || r.explanation || null,
-            photos: childPhotos
-          });
-        });
-        return;
-      }
-
       rawItems.push(r);
     });
 
-    // Eliminate duplicate rows: ensure each unique RMA ticket / unpacked line item appears exactly once
     const dedupedItems = [];
     const seenKeys = new Set();
     rawItems.forEach(item => {
@@ -505,7 +321,7 @@ export default function SupplierClaimsTab({
     });
 
     return dedupedItems;
-  }, [reportsList, savedProductsList]);
+  }, [reportsList]);
 
   // Count candidate items for each supplier in real-time
   const supplierCounts = useMemo(() => {
@@ -791,26 +607,11 @@ export default function SupplierClaimsTab({
     if (!report) return null;
     const rma = report.rma_number;
     
-    // 1. Search in saved claims items (match item_key or barcode for unpacked manifest items)
-    const found = savedClaims.find(c => 
-      Array.isArray(c.items) && c.items.some(i => {
-        if (i.rma_number !== rma) return false;
-        if (report.is_unpacked_manifest_item) {
-          if (i.item_key && report._itemKey) {
-            return String(i.item_key).trim() === String(report._itemKey).trim();
-          }
-          if (report.barcode && i.barcode) {
-            return String(i.barcode).trim() === String(report.barcode).trim();
-          }
-        }
-        return true;
-      })
+    // 1. Search in saved claims items
+    const found = savedClaims.find(c =>
+      Array.isArray(c.items) && c.items.some(i => i.rma_number === rma)
     );
     if (found) return found;
-
-    if (report.is_unpacked_manifest_item && report.ai_document_metadata?.has_partial_item_outcomes && !report.claim_number) {
-      return null;
-    }
 
     // 2. Search in report's notes tag [RTV: RTV-YYYY-XXXX-RAND]
     const notes = String(report.notes || '');
@@ -1300,33 +1101,18 @@ export default function SupplierClaimsTab({
                   const outcome = formatFourChoiceOutcome(r);
                   const statusInfo = getCleanHumanWorkflowStatus(r, savedProductsList, {
                     directory: activeDirectory,
-                    itemKey: r._itemKey,
-                    parentLineRef: r._parentLineRef,
-                    supplierName: r.is_unpacked_manifest_item ? res.supplier : undefined,
                     customerFollowUpDefaultEnabled: followUpConfig.customerFollowUpDefaultEnabled,
                     testStepIntervalSeconds: isTestMode ? followUpConfig.testStepIntervalSeconds : 0
                   });
                   const wf = statusInfo.workflow;
-                  const isManifest = !r.is_unpacked_manifest_item && isBatchManifest(r, reportsList);
-                  const manifestChildren = isManifest ? getReportManifestItems(r, reportsList) : [];
-                  const manifestGroups = isManifest
-                    ? groupReportItemsBySupplierForFollowUp(r, reportsList, savedProductsList, {
-                        directory: activeDirectory,
-                        customerFollowUpDefaultEnabled: followUpConfig.customerFollowUpDefaultEnabled,
-                        testStepIntervalSeconds: isTestMode ? followUpConfig.testStepIntervalSeconds : 0
-                      })
-                    : [];
                   const rowParty = resolveReportPartyAndEmails(r, savedProductsList, {
                     directory: activeDirectory,
-                    itemKey: r._itemKey,
-                    parentLineRef: r._parentLineRef,
                     supplierName: res.supplier
                   });
-                  const manifestKey = r.id || r.rma_number;
-                  const isManifestExpanded = expandedManifestIds.has(manifestKey);
+                  const rowKeyId = r.id || r.rma_number;
 
                   return (
-                    <React.Fragment key={manifestKey}>
+                    <React.Fragment key={rowKeyId}>
                       <tr 
                         onClick={(e) => {
                           if (e.target.closest('input, button, a')) return;
@@ -1458,33 +1244,6 @@ export default function SupplierClaimsTab({
                               )}
                             </div>
                           )}
-                          {r.is_unpacked_manifest_item && (
-                            <div className="mt-1">
-                              <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-300 dark:border-purple-800 inline-flex items-center gap-0.5 shadow-2xs whitespace-nowrap">
-                                <span>📦 Manifest Line #{(r.manifest_line_index || 0) + 1}{r.manifest_total_lines ? ` of ${r.manifest_total_lines}` : ''}</span>
-                              </span>
-                            </div>
-                          )}
-                          {isManifest && (
-                            <div className="mt-1">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleManifestExpand(manifestKey);
-                                }}
-                                className={`px-2 py-0.5 rounded text-[9.5px] font-black uppercase tracking-wider inline-flex items-center gap-1 shadow-2xs cursor-pointer whitespace-nowrap ${
-                                  isManifestExpanded
-                                    ? 'bg-purple-600 text-white border border-purple-700'
-                                    : 'bg-purple-100 hover:bg-purple-200 dark:bg-purple-950/70 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-800'
-                                }`}
-                                title={isManifestExpanded ? "Collapse Manifest Items" : "Expand Manifest Items"}
-                              >
-                                <span>📦 Manifest ({manifestChildren.length})</span>
-                                <ChevronDown className={`w-3 h-3 transform transition-transform ${isManifestExpanded ? 'rotate-180' : ''}`} />
-                              </button>
-                            </div>
-                          )}
                           {(() => {
                             const claimId = outcome.claimNumber || existingClaim?.claimNumber || existingClaim?.claim_number;
                             const batchReports = findConsolidatedRtvBatchReports(r, reportsList);
@@ -1516,67 +1275,39 @@ export default function SupplierClaimsTab({
 
                         {/* Vendor / Supplier & Warehouse Bin */}
                         <td className="py-2.5 px-1 min-w-[115px] max-w-[180px] align-top" onClick={(e) => e.stopPropagation()}>
-                          {isManifest && manifestGroups.length > 1 ? (
-                            <div className="space-y-1">
-                              <div className="flex flex-col gap-0.5">
-                                {manifestGroups.slice(0, 3).map((g) => (
-                                  <div key={g.supplierKey} className="text-[10px] leading-tight flex items-center gap-1 flex-wrap">
-                                    <span className="font-bold text-slate-800 dark:text-slate-200">{g.supplierName}:</span>
-                                    <span className={`font-mono ${g.internalOnly ? 'text-sky-700 dark:text-sky-300' : 'text-indigo-700 dark:text-indigo-300'}`}>
-                                      {g.internalOnly ? 'Internal Only' : g.toEmails[0]}
-                                    </span>
-                                  </div>
-                                ))}
-                                {manifestGroups.length > 3 && (
-                                  <span className="text-[9px] text-slate-500">+{manifestGroups.length - 3} more supplier(s)</span>
-                                )}
-                              </div>
-                              {canOperateWorkflow && (
+                          <div className="space-y-0.5">
+                            <div
+                              className={`font-bold leading-snug line-clamp-2 break-words ${isPlaceholderSupplier(res.supplier) ? 'text-amber-700 dark:text-amber-400' : 'text-slate-800 dark:text-slate-200'}`}
+                              title={res.supplier}
+                            >
+                              {res.supplier}
+                            </div>
+                            {(isPlaceholderSupplier(res.supplier) || rowParty.toEmails.length === 0) ? (
+                              canOperateWorkflow && (
                                 <button
                                   type="button"
                                   onClick={() => setFollowUpModalReport(r)}
-                                  className="px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-700 text-[9.5px] font-black cursor-pointer whitespace-nowrap"
-                                  title="Configure Per-Supplier Emails & Split Follow-Ups"
+                                  className="text-[10px] font-semibold text-amber-700 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-300 underline decoration-amber-400/70 underline-offset-2 hover:bg-amber-50/70 dark:hover:bg-amber-950/30 px-0.5 rounded transition-colors cursor-pointer text-left leading-tight whitespace-nowrap"
+                                  title="Set Supplier Name and Follow-Up Emails (TO/CC)"
                                 >
-                                  📧 Batch Suppliers ({manifestGroups.length})
+                                  + Set Supplier &amp; Email
                                 </button>
-                              )}
-                            </div>
-                          ) : (
-                            <div className="space-y-0.5">
-                              <div
-                                className={`font-bold leading-snug line-clamp-2 break-words ${isPlaceholderSupplier(res.supplier) ? 'text-amber-700 dark:text-amber-400' : 'text-slate-800 dark:text-slate-200'}`}
-                                title={res.supplier}
+                              )
+                            ) : canOperateWorkflow ? (
+                              <button
+                                type="button"
+                                onClick={() => setFollowUpModalReport(r)}
+                                className="text-[10px] font-mono text-slate-500 hover:text-indigo-700 dark:text-slate-400 dark:hover:text-indigo-300 hover:underline cursor-pointer break-all line-clamp-1 text-left"
+                                title={`Edit Supplier Email (${rowParty.toEmails[0]})`}
                               >
-                                {res.supplier}
-                              </div>
-                              {(isPlaceholderSupplier(res.supplier) || rowParty.toEmails.length === 0) ? (
-                                canOperateWorkflow && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setFollowUpModalReport(r)}
-                                    className="text-[10px] font-semibold text-amber-700 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-300 underline decoration-amber-400/70 underline-offset-2 hover:bg-amber-50/70 dark:hover:bg-amber-950/30 px-0.5 rounded transition-colors cursor-pointer text-left leading-tight whitespace-nowrap"
-                                    title="Set Supplier Name and Follow-Up Emails (TO/CC)"
-                                  >
-                                    + Set Supplier &amp; Email
-                                  </button>
-                                )
-                              ) : canOperateWorkflow ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setFollowUpModalReport(r)}
-                                  className="text-[10px] font-mono text-slate-500 hover:text-indigo-700 dark:text-slate-400 dark:hover:text-indigo-300 hover:underline cursor-pointer break-all line-clamp-1 text-left"
-                                  title={`Edit Supplier Email (${rowParty.toEmails[0]})`}
-                                >
-                                  📧 {rowParty.toEmails[0]}
-                                </button>
-                              ) : (
-                                <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 break-all line-clamp-1 block">
-                                  📧 {rowParty.toEmails[0]}
-                                </span>
-                              )}
-                            </div>
-                          )}
+                                📧 {rowParty.toEmails[0]}
+                              </button>
+                            ) : (
+                              <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 break-all line-clamp-1 block">
+                                📧 {rowParty.toEmails[0]}
+                              </span>
+                            )}
+                          </div>
                           <div className="text-[10px] text-slate-400 font-mono mt-0.5 line-clamp-1" title={normalizeWarehouseLocation(r.warehouse_location, r)}>
                             <span className="text-slate-600 dark:text-slate-300 font-semibold">{normalizeWarehouseLocation(r.warehouse_location, r)}</span>
                             {r.batch_lot_number && (
@@ -1591,26 +1322,18 @@ export default function SupplierClaimsTab({
                             {res.name}
                           </div>
                           <div className="text-[10px] font-mono text-slate-400 mt-0.5">
-                            {isManifest ? (
-                              <span className="inline-flex items-center gap-1 flex-wrap">
-                                <span className="px-1.5 py-0.2 rounded bg-purple-50 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 font-bold text-[9.5px] border border-purple-200 dark:border-purple-800">
-                                  📦 Manifest ({manifestChildren.length})
-                                </span>
+                            <div className="flex flex-col gap-0.5">
+                              <span>
+                                SKU: <strong className={res.code ? 'text-slate-600 dark:text-slate-300' : 'text-amber-600 dark:text-amber-400'}>{res.code || 'Unassigned'}</strong>
                               </span>
-                            ) : (
-                              <div className="flex flex-col gap-0.5">
-                                <span>
-                                  SKU: <strong className={res.code ? 'text-slate-600 dark:text-slate-300' : 'text-amber-600 dark:text-amber-400'}>{res.code || 'Unassigned'}</strong>
+                              {(isUnlabeledBarcode(r.barcode) || r.ai_document_metadata?.is_unlabeled) ? (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 font-bold text-[9px] border border-amber-300 dark:border-amber-700 w-fit">
+                                  🏷️ Missing Barcode
                                 </span>
-                                {(isUnlabeledBarcode(r.barcode) || r.ai_document_metadata?.is_unlabeled) ? (
-                                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 font-bold text-[9px] border border-amber-300 dark:border-amber-700 w-fit">
-                                    🏷️ Missing Barcode
-                                  </span>
-                                ) : (
-                                  <span className="truncate">BC: {r.barcode}</span>
-                                )}
-                              </div>
-                            )}
+                              ) : (
+                                <span className="truncate">BC: {r.barcode}</span>
+                              )}
+                            </div>
                           </div>
                         </td>
 
@@ -1672,7 +1395,6 @@ export default function SupplierClaimsTab({
                               const rawNote = String(
                                 r.explanation ||
                                 r.notes ||
-                                (!isManifest && r.items?.[0]?.explanation ? r.items[0].explanation : '') ||
                                 ''
                               ).trim();
                               const cleanNote = cleanExplanationText(rawNote);
@@ -1708,9 +1430,7 @@ export default function SupplierClaimsTab({
                         <td className="py-2.5 px-1 text-right whitespace-nowrap font-mono align-top">
                           <span className="px-1.5 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200/80 dark:border-amber-800 font-black text-amber-900 dark:text-amber-200 text-[11px] inline-flex items-center gap-1 shadow-2xs">
                             <span>
-                              {isManifest
-                                ? formatManifestBreakdown(manifestChildren, false)
-                                : formatQuantityWithPackSize(res.qty, r.unit_name, r.pieces_per_case || res.matchedProduct?.pieces_per_case)}
+                              {formatQuantityWithPackSize(res.qty, r.unit_name, r.pieces_per_case || res.matchedProduct?.pieces_per_case)}
                             </span>
                           </span>
                         </td>
@@ -1720,11 +1440,9 @@ export default function SupplierClaimsTab({
                           <div className={`font-black text-amber-700 dark:text-amber-400 ${res.total <= 0 ? 'text-amber-600 dark:text-amber-400' : ''}`}>
                             ₱{res.total.toFixed(2)}
                           </div>
-                          {!isManifest && (
-                            <div className={`text-[9.5px] ${res.price <= 0 ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400'}`}>
-                              @ ₱{res.price.toFixed(2)}
-                            </div>
-                          )}
+                          <div className={`text-[9.5px] ${res.price <= 0 ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400'}`}>
+                            @ ₱{res.price.toFixed(2)}
+                          </div>
                         </td>
 
                         {/* Actions Column: ONE Primary Action + "⋯ More" Menu */}
@@ -1752,12 +1470,12 @@ export default function SupplierClaimsTab({
                                 }
                               : onOpenQuickAction
                                 ? {
-                                    label: (!isManifest && Number(res.qty) > 1 && canOperateWorkflow) ? 'Split Qty' : 'Details',
-                                    title: (!isManifest && Number(res.qty) > 1 && canOperateWorkflow)
+                                    label: (Number(res.qty) > 1 && canOperateWorkflow) ? 'Split Qty' : 'Details',
+                                    title: (Number(res.qty) > 1 && canOperateWorkflow)
                                       ? `Split Qty or edit details for ${r.rma_number}`
                                       : `View details, documents, or audit trail for ${r.rma_number}`,
                                     variant: 'slateSubtle',
-                                    icon: (!isManifest && Number(res.qty) > 1 && canOperateWorkflow) ? <Scissors className="w-3 h-3 shrink-0" /> : <FileText className="w-3 h-3 shrink-0" />,
+                                    icon: (Number(res.qty) > 1 && canOperateWorkflow) ? <Scissors className="w-3 h-3 shrink-0" /> : <FileText className="w-3 h-3 shrink-0" />,
                                     onClick: () => onOpenQuickAction(r.rma_number)
                                   }
                                 : null;
@@ -1765,11 +1483,11 @@ export default function SupplierClaimsTab({
                             const menuItems = [
                               canOperateWorkflow && onOpenSimpleWizard && onOpenQuickAction && {
                                 key: 'details',
-                                label: !isManifest && Number(res.qty) > 1 ? 'Split Qty' : 'Details',
-                                title: !isManifest && Number(res.qty) > 1
+                                label: Number(res.qty) > 1 ? 'Split Qty' : 'Details',
+                                title: Number(res.qty) > 1
                                   ? `Split Qty or edit details for ${r.rma_number}`
                                   : `View details, documents, or audit trail for ${r.rma_number}`,
-                                icon: !isManifest && Number(res.qty) > 1 ? <Scissors className="w-3.5 h-3.5 text-slate-500" /> : <FileText className="w-3.5 h-3.5 text-slate-500" />,
+                                icon: Number(res.qty) > 1 ? <Scissors className="w-3.5 h-3.5 text-slate-500" /> : <FileText className="w-3.5 h-3.5 text-slate-500" />,
                                 onClick: () => onOpenQuickAction(r.rma_number)
                               },
                               canOperateWorkflow && !wf.isClosed && {
@@ -1829,7 +1547,7 @@ export default function SupplierClaimsTab({
                                 icon: <Unlock className="w-3.5 h-3.5" />,
                                 onClick: () => onOpenQuickAction && onOpenQuickAction(r.rma_number)
                               },
-                              canUpdateItemDetails && !isManifest && res.isUnassigned && (onAssignSku || onEditProductFromReport) && {
+                              canUpdateItemDetails && res.isUnassigned && (onAssignSku || onEditProductFromReport) && {
                                 key: 'assign_sku',
                                 label: 'Assign SKU',
                                 title: `Assign official SKU, pricing, and master vendor for "${res.name || r.barcode}"`,
@@ -1868,10 +1586,7 @@ export default function SupplierClaimsTab({
                                 title: `Archive RMA #${r.rma_number} to Archive Vault`,
                                 dividerBefore: true,
                                 icon: <Archive className="w-3.5 h-3.5 text-slate-500" />,
-                                onClick: () => {
-                                  const targetArchiveId = r.is_unpacked_manifest_item ? (r.parent_rma_id || r.id) : r.id;
-                                  effectiveArchiveReport(targetArchiveId, r.rma_number, r);
-                                }
+                                onClick: () => effectiveArchiveReport(r.id, r.rma_number, r)
                               },
                               canDeleteReports && onRequestDeleteReport && {
                                 key: 'delete',
@@ -1880,10 +1595,7 @@ export default function SupplierClaimsTab({
                                 tone: 'danger',
                                 dividerBefore: !effectiveArchiveReport,
                                 icon: <Trash2 className="w-3.5 h-3.5" />,
-                                onClick: () => {
-                                  const targetDeleteId = r.is_unpacked_manifest_item ? (r.parent_rma_id || r.id) : r.id;
-                                  onRequestDeleteReport(targetDeleteId, r.rma_number, r);
-                                }
+                                onClick: () => onRequestDeleteReport(r.id, r.rma_number, r)
                               }
                             ];
 
@@ -1903,154 +1615,6 @@ export default function SupplierClaimsTab({
                           })()}
                         </td>
                       </tr>
-
-                      {/* Expandable Multi-Item Manifest Sub-Table Drawer */}
-                      {isManifest && isManifestExpanded && (
-                        <tr className="bg-amber-50/40 dark:bg-slate-900/90 border-y-2 border-amber-200 dark:border-amber-900/60">
-                          <td colSpan={11} className="p-3 sm:p-4">
-                            <div className="bg-white dark:bg-slate-800/90 rounded-xl border border-amber-200 dark:border-amber-800/60 shadow-sm overflow-hidden">
-                              {/* Manifest Header */}
-                              <div className="p-3 bg-amber-50/70 dark:bg-amber-950/40 border-b border-amber-200/80 dark:border-amber-900/50 flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex items-center gap-2">
-                                  <span className="p-1 rounded-md bg-amber-600 text-white">
-                                    <Package className="w-3.5 h-3.5" />
-                                  </span>
-                                  <span className="font-extrabold text-xs text-amber-900 dark:text-amber-200 uppercase tracking-wider">
-                                    Supplier RTV Manifest Items ({manifestChildren.length})
-                                  </span>
-                                  <span className="text-[11px] text-amber-700 dark:text-amber-300 font-mono">
-                                    RMA: {r.rma_number}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                                    Total manifest breakdown: <strong className="text-slate-900 dark:text-white font-bold">{formatManifestBreakdown(manifestChildren, true)}</strong>
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleManifestExpand(manifestKey)}
-                                    className="text-xs text-amber-700 dark:text-amber-300 hover:text-amber-900 font-bold px-2 py-0.5 rounded hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer"
-                                  >
-                                    Collapse ▲
-                                  </button>
-                                </div>
-                              </div>
-
-                              {/* Child Items Table */}
-                              <div className="overflow-x-auto">
-                                <table className="w-full text-left text-xs border-collapse">
-                                  <thead>
-                                    <tr className="bg-slate-50/80 dark:bg-slate-800/50 text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
-                                      <th className="py-2 px-2 text-center w-12">#</th>
-                                      <th className="py-2 px-3">Product Description / Name</th>
-                                      <th className="py-2 px-3 font-mono">Barcode</th>
-                                      <th className="py-2 px-3 font-mono">Assigned SKU</th>
-                                      <th className="py-2 px-3 text-right">Qty &amp; Unit</th>
-                                      <th className="py-2 px-3 text-right">Unit Price</th>
-                                      <th className="py-2 px-3 text-right">Total Claim</th>
-                                      <th className="py-2 px-3">Triage &amp; Reason</th>
-                                      <th className="py-2 px-2 text-center">Actions</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60">
-                                    {manifestChildren.map((child, cIdx) => {
-                                      const childBarcode = String(child.barcode || '').trim();
-                                      const matchedChild = childBarcode ? savedProductsList.find(p => p.barcode && String(p.barcode).trim() === childBarcode) : null;
-                                      const childName = (child.name || child.productName || matchedChild?.name || `Item #${cIdx + 1}`).trim();
-                                      const childRawSku = String(child.code || child.sku || matchedChild?.code || matchedChild?.sku || '').trim();
-                                      const isChildSkuValid = Boolean(childRawSku && childRawSku !== childBarcode && !childRawSku.toLowerCase().includes('awaiting'));
-                                      const childQty = Number(child.quantity || child.qty) || 1;
-                                      const childUnit = child.unit_name || child.unit || r.unit_name || 'pc';
-                                      const childPrice = Number(child.price_with_vat || child.price || matchedChild?.price_with_vat || matchedChild?.price || 0);
-                                      const childTotal = childQty * childPrice;
-                                      const childDisp = child.disposition || r.disposition || '1 - Pending Vendor Pickup';
-
-                                      const childReportItem = {
-                                        ...child,
-                                        id: child.id || `${r.id || r.rma_number}_item_${childBarcode || cIdx}`,
-                                        rma_number: r.rma_number,
-                                        barcode: childBarcode,
-                                        code: isChildSkuValid ? childRawSku : null,
-                                        sku: isChildSkuValid ? childRawSku : null,
-                                        name: childName,
-                                        quantity: childQty,
-                                        unit_name: childUnit,
-                                        price: childPrice,
-                                        price_with_vat: childPrice,
-                                        supplier_name: child.supplier_name || r.supplier_name || 'Savemore',
-                                        parent_rma_id: r.id
-                                      };
-
-                                      return (
-                                        <tr key={childReportItem.id || cIdx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                                          <td className="py-2 px-2 text-center font-mono font-bold text-slate-400">
-                                            #{cIdx + 1}
-                                          </td>
-                                          <td className="py-2 px-3 font-bold text-slate-900 dark:text-white truncate max-w-xs" title={childName}>
-                                            <div className="truncate">{childName}</div>
-                                            {child.supplier_name && (
-                                              <div className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold truncate" title={`Supplier: ${child.supplier_name}`}>
-                                                Supplier: {child.supplier_name}
-                                              </div>
-                                            )}
-                                          </td>
-                                          <td className="py-2 px-3 font-mono text-slate-700 dark:text-slate-300 font-bold">
-                                            {childBarcode || '—'}
-                                          </td>
-                                          <td className="py-2 px-3 font-mono">
-                                            {isChildSkuValid ? (
-                                              <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-800 text-[11px]">
-                                                {childRawSku}
-                                              </span>
-                                            ) : (
-                                              <span className="text-amber-600 dark:text-amber-400 font-semibold text-[10px]">
-                                                Awaiting SKU
-                                              </span>
-                                            )}
-                                          </td>
-                                          <td className="py-2 px-3 text-right font-mono font-bold text-slate-800 dark:text-slate-200">
-                                            {formatQuantityWithPackSize(childQty, childUnit, child.pieces_per_case || matchedChild?.pieces_per_case)}
-                                          </td>
-                                          <td className="py-2 px-3 text-right font-mono text-slate-600 dark:text-slate-400">
-                                            ₱{childPrice.toFixed(2)}
-                                          </td>
-                                          <td className="py-2 px-3 text-right font-mono font-bold text-amber-700 dark:text-amber-400">
-                                            ₱{childTotal.toFixed(2)}
-                                          </td>
-                                          <td className="py-2 px-3">
-                                            {(() => {
-                                              const childOutcome = formatFourChoiceOutcome(child);
-                                              return (
-                                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold border inline-block ${childOutcome.badgeColor}`}>
-                                                  {childOutcome.label}
-                                                </span>
-                                              );
-                                            })()}
-                                          </td>
-                                          <td className="py-2 px-2 text-center">
-                                            <div className="flex items-center justify-center gap-1">
-                                              {!isChildSkuValid && onAssignSku && (
-                                                <button
-                                                  type="button"
-                                                  onClick={() => onAssignSku(childReportItem)}
-                                                  className="px-2 py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300 rounded text-[10px] font-bold border border-blue-200 dark:border-blue-800 cursor-pointer"
-                                                  title="Assign SKU"
-                                                >
-                                                  Assign SKU
-                                                </button>
-                                              )}
-                                            </div>
-                                          </td>
-                                        </tr>
-                                      );
-                                    })}
-                                  </tbody>
-                                </table>
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
                     </React.Fragment>
                   );
                 })}
@@ -2068,37 +1632,22 @@ export default function SupplierClaimsTab({
               const outcome = formatFourChoiceOutcome(r);
               const statusInfo = getCleanHumanWorkflowStatus(r, savedProductsList, {
                 directory: activeDirectory,
-                itemKey: r._itemKey,
-                parentLineRef: r._parentLineRef,
-                supplierName: r.is_unpacked_manifest_item ? res.supplier : undefined,
                 customerFollowUpDefaultEnabled: followUpConfig.customerFollowUpDefaultEnabled,
                 testStepIntervalSeconds: isTestMode ? followUpConfig.testStepIntervalSeconds : 0
               });
               const wf = statusInfo.workflow;
-              const isManifest = !r.is_unpacked_manifest_item && isBatchManifest(r, reportsList);
-              const manifestChildren = isManifest ? getReportManifestItems(r, reportsList) : [];
-              const mobManifestGroups = isManifest
-                ? groupReportItemsBySupplierForFollowUp(r, reportsList, savedProductsList, {
-                    directory: activeDirectory,
-                    customerFollowUpDefaultEnabled: followUpConfig.customerFollowUpDefaultEnabled,
-                    testStepIntervalSeconds: isTestMode ? followUpConfig.testStepIntervalSeconds : 0
-                  })
-                : [];
               const mobRowParty = resolveReportPartyAndEmails(r, savedProductsList, {
                 directory: activeDirectory,
-                itemKey: r._itemKey,
-                parentLineRef: r._parentLineRef,
                 supplierName: res.supplier
               });
-              const manifestKey = r.id || r.rma_number;
-              const isManifestExpanded = expandedManifestIds.has(manifestKey);
+              const rowKeyId = r.id || r.rma_number;
               const reorderInfo = resolveReorderStatus(r);
               const mapUrl = getGpsMapUrl(r);
               const gpsAddr = getGpsAddressDisplay(r);
 
               return (
                 <div
-                  key={`mob-${manifestKey}`}
+                  key={`mob-${rowKeyId}`}
                   onClick={(e) => {
                     if (e.target.closest('input, button, a')) return;
                     if (onOpenQuickAction) onOpenQuickAction(r.rma_number);
@@ -2143,7 +1692,7 @@ export default function SupplierClaimsTab({
                     <div className="text-right font-mono shrink-0">
                       <div className="text-xs font-black text-amber-700 dark:text-amber-400">₱{res.total.toFixed(2)}</div>
                       <div className="text-[10px] text-slate-500 font-bold">
-                        {isManifest ? formatManifestBreakdown(manifestChildren, false) : formatQuantityWithPackSize(res.qty, r.unit_name, r.pieces_per_case || res.matchedProduct?.pieces_per_case)}
+                        {formatQuantityWithPackSize(res.qty, r.unit_name, r.pieces_per_case || res.matchedProduct?.pieces_per_case)}
                       </div>
                     </div>
                   </div>
@@ -2179,7 +1728,7 @@ export default function SupplierClaimsTab({
                         <span className={`font-bold ${isPlaceholderSupplier(res.supplier) ? 'text-amber-600 dark:text-amber-400' : 'text-slate-700 dark:text-slate-300'}`}>
                           {res.supplier}
                         </span>
-                        {!isManifest && canOperateWorkflow && (
+                        {canOperateWorkflow && (
                           <button
                             type="button"
                             onClick={(e) => {
@@ -2199,21 +1748,6 @@ export default function SupplierClaimsTab({
                           SKU: <strong className={res.code ? 'text-slate-600 dark:text-slate-300' : 'text-amber-600'}>{res.code || 'Unassigned'}</strong>
                         </span>
                       </div>
-                      {isManifest && mobManifestGroups.length > 1 && (
-                        <div className="flex flex-wrap gap-1 pt-0.5" onClick={(e) => e.stopPropagation()}>
-                          {mobManifestGroups.map((g) => (
-                            <button
-                              key={g.supplierKey}
-                              type="button"
-                              disabled={!canOperateWorkflow}
-                              onClick={() => canOperateWorkflow && setFollowUpModalReport(r)}
-                              className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[9.5px] font-bold text-slate-700 dark:text-slate-200 disabled:opacity-80 disabled:cursor-default"
-                            >
-                              {g.supplierName}: {g.internalOnly ? 'Internal Only' : g.toEmails[0]}
-                            </button>
-                          ))}
-                        </div>
-                      )}
                       <div className="text-[10px] text-slate-400 flex items-center flex-wrap gap-x-2 gap-y-0.5">
                         <span>{r.created_at ? formatDateYmd(r.created_at) : ''}</span>
                         <span>{normalizeWarehouseLocation(r.warehouse_location, r)}</span>
@@ -2243,16 +1777,6 @@ export default function SupplierClaimsTab({
                       <span className="px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[9.5px] font-bold">
                         {r.reason}
                       </span>
-                    )}
-                    {isManifest && (
-                      <button
-                        type="button"
-                        onClick={() => toggleManifestExpand(manifestKey)}
-                        className="px-2 py-0.5 rounded text-[9.5px] font-black uppercase bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-300 dark:border-purple-800 inline-flex items-center gap-1"
-                      >
-                        <span>📦 Manifest ({manifestChildren.length})</span>
-                        <ChevronDown className={`w-3 h-3 transform transition-transform ${isManifestExpanded ? 'rotate-180' : ''}`} />
-                      </button>
                     )}
                   </div>
 
@@ -2302,7 +1826,7 @@ export default function SupplierClaimsTab({
                         onClick={() => onOpenQuickAction(r.rma_number)}
                         className="px-2 py-1 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-lg text-[10px] font-bold"
                       >
-                        {(!isManifest && Number(res.qty) > 1 && canOperateWorkflow) ? '✂️ Split Qty' : '📋 Details'}
+                        {(Number(res.qty) > 1 && canOperateWorkflow) ? '✂️ Split Qty' : '📋 Details'}
                       </button>
                     )}
                     {canOperateWorkflow && !resolveReorderStatus(r).isReordered && !['rejected', 'deleted', 'trashed'].includes(String(r.status || '').toLowerCase()) && (
@@ -2343,10 +1867,7 @@ export default function SupplierClaimsTab({
                     {canOperateWorkflow && effectiveArchiveReport && (
                       <button
                         type="button"
-                        onClick={() => {
-                          const targetArchiveId = r.is_unpacked_manifest_item ? (r.parent_rma_id || r.id) : r.id;
-                          effectiveArchiveReport(targetArchiveId, r.rma_number, r);
-                        }}
+                        onClick={() => effectiveArchiveReport(r.id, r.rma_number, r)}
                         className="p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg"
                         title={`Archive RMA #${r.rma_number}`}
                       >
@@ -2356,10 +1877,7 @@ export default function SupplierClaimsTab({
                     {canDeleteReports && onRequestDeleteReport && (
                       <button
                         type="button"
-                        onClick={() => {
-                          const targetDeleteId = r.is_unpacked_manifest_item ? (r.parent_rma_id || r.id) : r.id;
-                          onRequestDeleteReport(targetDeleteId, r.rma_number, r);
-                        }}
+                        onClick={() => onRequestDeleteReport(r.id, r.rma_number, r)}
                         className="p-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg"
                         title={`Delete RMA #${r.rma_number}`}
                       >
@@ -2367,29 +1885,6 @@ export default function SupplierClaimsTab({
                       </button>
                     )}
                   </div>
-
-                  {/* Mobile Expandable Manifest Items */}
-                  {isManifest && isManifestExpanded && (
-                    <div className="mt-2 pt-2 border-t border-amber-200 dark:border-amber-900/50 space-y-1.5">
-                      {manifestChildren.map((child, cIdx) => {
-                        const childName = (child.name || child.productName || `Item #${cIdx + 1}`).trim();
-                        const childQty = Number(child.quantity || child.qty) || 1;
-                        const childUnit = child.unit_name || child.unit || r.unit_name || 'pc';
-                        const childOutcome = formatFourChoiceOutcome(child);
-                        return (
-                          <div key={`mob-child-${cIdx}`} className="p-2 rounded-xl bg-amber-50/60 dark:bg-slate-800/70 border border-amber-200/70 dark:border-slate-700 text-[11px] space-y-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold text-slate-900 dark:text-white break-words">#{cIdx + 1} {childName}</span>
-                              <span className="font-mono font-bold text-amber-800 dark:text-amber-300 shrink-0">{childQty} {childUnit}</span>
-                            </div>
-                            <span className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold border inline-block ${childOutcome.badgeColor}`}>
-                              {childOutcome.label}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
               );
             })}

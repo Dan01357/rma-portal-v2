@@ -121,11 +121,7 @@ import {
   isSplitChildTicket,
   isSplitParentTicket,
   hasAssignedSku,
-  getReportManifestItems,
-  isBatchManifest,
   formatQuantityWithPackSize,
-  formatManifestBreakdown,
-  resolveBatchManifestLifecycle,
   getItemNeedsReorder,
   isItemReadyToRestock,
   isItemReorderNeeded,
@@ -152,11 +148,7 @@ import {
   formatDateTimeYmdHm,
   findConsolidatedRtvBatchReports,
   doesCreditMemoLinkReport,
-  getCreditMemoRmaNumbers,
-  isManifestSubItem,
-  sumManifestQuantity,
-  summarizeBatchSuppliers,
-  summarizeBatchDocNumbers
+  getCreditMemoRmaNumbers
 } from './utils/rmaHelpers';
 
 /**
@@ -1135,23 +1127,33 @@ export default function App() {
         return;
       }
 
-      // Helper: query Supabase without .maybeSingle() because batch manifests can have multiple rows per rma_number
+      // Helper: query Supabase for exact standalone RMA (with graceful prefix fallback for legacy split RMAs like RMA-2026-0137-UGS9 -> -1..-4)
       const fetchParentRmaFromDb = async () => {
         const { data, error } = await supabase
           .from('rma_reports')
           .select('*')
           .eq('rma_number', scannedRma)
-          .order('is_parent', { ascending: false })
+          .order('id', { ascending: true })
+          .limit(5);
+        if (error) throw error;
+        if (Array.isArray(data) && data.length > 0) {
+          return data.find((r) => !isTrashedRecord(r)) || data[0];
+        }
+        // Fallback for legacy printed QR stickers whose items were promoted to -1, -2, -3...
+        const { data: legacyData, error: legacyErr } = await supabase
+          .from('rma_reports')
+          .select('*')
+          .ilike('rma_number', `${scannedRma}-%`)
           .order('id', { ascending: true })
           .limit(10);
-        if (error) throw error;
-        if (!Array.isArray(data) || data.length === 0) return null;
-        return (
-          data.find((r) => !isTrashedRecord(r) && r.parent_rma_id == null && r.is_parent) ||
-          data.find((r) => !isTrashedRecord(r) && r.parent_rma_id == null) ||
-          data.find((r) => !isTrashedRecord(r)) ||
-          data[0]
-        );
+        if (!legacyErr && Array.isArray(legacyData) && legacyData.length > 0) {
+          const validLegacy = legacyData.filter((r) => !isTrashedRecord(r));
+          if (validLegacy.length > 0) {
+            showToast(`Legacy QR ${scannedRma} was split into ${validLegacy.length} separate RMAs (${validLegacy.map(x => x.rma_number).join(', ')}). Opening ${validLegacy[0].rma_number}.`, 'info');
+            return validLegacy[0];
+          }
+        }
+        return null;
       };
 
       // Check local state first, preferring a persisted DB row with numeric id (not an optimistic pre-insert row)
@@ -1159,8 +1161,7 @@ export default function App() {
         (r) => String(r.rma_number || r.rmaNumber || '').toUpperCase() === scannedRma.toUpperCase()
       );
       let matchedReport =
-        localMatches.find((r) => /^\d+$/.test(String(r.id || '')) && !isTrashedRecord(r) && r.parent_rma_id == null && r.is_parent) ||
-        localMatches.find((r) => /^\d+$/.test(String(r.id || '')) && !isTrashedRecord(r) && r.parent_rma_id == null) ||
+        localMatches.find((r) => /^\d+$/.test(String(r.id || '')) && !isTrashedRecord(r)) ||
         localMatches.find((r) => /^\d+$/.test(String(r.id || ''))) ||
         null;
 
@@ -1697,7 +1698,6 @@ export default function App() {
       return;
     }
     if (!reportOrChild) return;
-    const isChild = Boolean(reportOrChild.is_manifest_child);
     const barcodeStr = String(reportOrChild.barcode || '').trim();
     const explicitName = String(reportOrChild.name || reportOrChild.item_name || reportOrChild.productName || '').trim();
 
@@ -1717,17 +1717,13 @@ export default function App() {
       ? reportCode
       : '';
 
-    // If a child item is passed, strictly prioritize THAT child item's name and barcode.
-    // Never fall back to another sibling or "Batch Return Manifest" title!
-    const isBatchManifestTitle = explicitName.toLowerCase().startsWith('batch return manifest');
-    const cleanItemName = (!isBatchManifestTitle && !explicitName.toLowerCase().includes('unidentified'))
+    const cleanItemName = (explicitName && !explicitName.toLowerCase().includes('unidentified'))
       ? explicitName
-      : (existing?.name && !existing.name.toLowerCase().startsWith('batch return manifest') ? existing.name : '');
+      : (existing?.name || '');
 
     setEditingProduct({
       ...(existing && existing.is_verified ? existing : {}),
       id: existing?.id || undefined,
-      child_id: reportOrChild.child_id || reportOrChild.id,
       name: cleanItemName,
       barcode: barcodeStr || existing?.barcode || '',
       code: cleanReportCode || existingCode,
@@ -1741,8 +1737,6 @@ export default function App() {
       ae_email: reportOrChild.ae_email || existing?.ae_email || '',
       company: 'Wholesale Distribution',
       is_verified: Boolean(existing?.is_verified),
-      is_manifest_child: isChild,
-      parent_rma_id: reportOrChild.parent_rma_id,
       rma_number: reportOrChild.rma_number
     });
     setIsProductEditOpen(true);
@@ -1959,8 +1953,7 @@ export default function App() {
     addressLines: []
   });
 
-  // Reporter Intake Form State
-  const [manifestItems, setManifestItems] = useState([]); // Queued return line items for Multi-Item Batch Return
+  // Reporter Intake Form State (strictly 1 product item = 1 unique RMA # & QR)
   const [barcodeInput, setBarcodeInput] = useState('');
   const [customItemName, setCustomItemName] = useState('');
   const [itemSupplierName, setItemSupplierName] = useState('');
@@ -2009,7 +2002,7 @@ export default function App() {
   // Expiry Date becomes optional whenever "No Barcode" (NO-LABEL) mode is active across all portals/streams
   const isActiveNoBarcode = Boolean(isUnlabeledItem || isUnlabeledBarcode(barcodeInput));
   const isActiveExpiryRequired = Boolean(isSupplierRtvPortal && !isActiveNoBarcode);
-  const isDateInputRequired = Boolean(isActiveExpiryRequired && (manifestItems.length === 0 || barcodeInput.trim()));
+  const isDateInputRequired = Boolean(isActiveExpiryRequired);
 
   // Modals & Queues
   const [isScannerOpen, setIsScannerOpen] = useState(false);
@@ -2039,7 +2032,7 @@ export default function App() {
 
     if (currentUser) {
       return merged.filter((r) => {
-        if (!r || isTrashedRecord(r) || isArchivedRecord(r) || isManifestSubItem(r, merged)) return false;
+        if (!r || isTrashedRecord(r) || isArchivedRecord(r)) return false;
         if (Boolean(isTestRecord(r)) !== Boolean(qrModalTargetIsTest)) return false;
         const k = String(r.rma_number || r.rmaNumber || r.id || '').trim().toUpperCase();
         if (!k || seen.has(k)) return false;
@@ -2061,7 +2054,7 @@ export default function App() {
     );
 
     return merged.filter((r) => {
-      if (!r || isTrashedRecord(r) || isManifestSubItem(r, merged)) return false;
+      if (!r || isTrashedRecord(r)) return false;
       if (Boolean(isTestRecord(r)) !== Boolean(qrModalTargetIsTest)) return false;
       const k = String(r.rma_number || r.rmaNumber || r.id || '').trim().toUpperCase();
       if (!k || seen.has(k)) return false;
@@ -2082,7 +2075,7 @@ export default function App() {
       return merged.filter((r) => {
         if (!r || isTrashedRecord(r) || isArchivedRecord(r)) return false;
         if (Boolean(isTestRecord(r)) !== Boolean(qrModalTargetIsTest)) return false;
-        const k = String(r.id ?? `${r.rma_number || ''}::${r.barcode || ''}::${r.is_parent ? 'P' : 'C'}`).trim().toUpperCase();
+        const k = String(r.id ?? `${r.rma_number || ''}::${r.barcode || ''}`).trim().toUpperCase();
         if (!k || seen.has(k)) return false;
         seen.add(k);
         return true;
@@ -2108,7 +2101,7 @@ export default function App() {
       const reporterEmail = String(r.reporter_contact || '').trim().toLowerCase();
       const isOwnEmail = Boolean(reporterEmail && allowedEmails.has(reporterEmail));
       if (!isOwnSession && !isOwnEmail) return false;
-      const rowKey = String(r.id ?? `${rmaKey}::${r.barcode || ''}::${r.is_parent ? 'P' : 'C'}`).trim().toUpperCase();
+      const rowKey = String(r.id ?? `${rmaKey}::${r.barcode || ''}`).trim().toUpperCase();
       if (!rowKey || seen.has(rowKey)) return false;
       seen.add(rowKey);
       return true;
@@ -2159,70 +2152,34 @@ export default function App() {
     }
   };
 
-  // Helpers to check whether an item (or batch manifest) is in the pending Ready to Restock or Supplier Re-Order queue
-  const isItemReadyToRestock = React.useCallback((item, allReports = recentReportsList) => {
+  // Helpers to check whether an item is in the pending Ready to Restock or Supplier Re-Order queue
+  const isItemReadyToRestock = React.useCallback((item) => {
     if (!item) return false;
-    const isManifestRow = !item.is_unpacked_manifest_item && isBatchManifest(item, allReports);
-    if (isManifestRow) {
-      const children = getReportManifestItems(item, allReports);
-      return children.some(c => {
-        const d = String(c?.disposition || '').toLowerCase();
-        const st = String(c?.status || '').toLowerCase();
-        return d.includes('restock') && !['restocked', 'closed', 'resolved', 'scrapped', 'disposed'].includes(st);
-      });
-    }
     const disp = String(item.disposition || '').toLowerCase();
     const st = String(item.status || '').toLowerCase();
     return disp.includes('restock') && !['restocked', 'closed', 'resolved', 'scrapped', 'disposed'].includes(st);
-  }, [recentReportsList]);
+  }, []);
 
-  const isItemReadyForSupplierReorder = React.useCallback((item, allReports = recentReportsList) => {
+  const isItemReadyForSupplierReorder = React.useCallback((item) => {
     if (!item) return false;
-    const isManifestRow = !item.is_unpacked_manifest_item && isBatchManifest(item, allReports);
-    if (isManifestRow) {
-      const children = getReportManifestItems(item, allReports);
-      return children.some(c => {
-        const d = String(c?.disposition || '').toLowerCase();
-        const st = String(c?.status || '').toLowerCase();
-        return (d.includes('scrap') || d.includes('dispose') || d.includes('reorder')) && !['scrapped', 'disposed', 'closed', 'resolved', 'restocked'].includes(st);
-      });
-    }
     const disp = String(item.disposition || '').toLowerCase();
     const st = String(item.status || '').toLowerCase();
     return (disp.includes('scrap') || disp.includes('dispose') || disp.includes('reorder')) && !['scrapped', 'disposed', 'closed', 'resolved', 'restocked'].includes(st);
-  }, [recentReportsList]);
+  }, []);
 
-  const isItemVendorRtv = React.useCallback((item, allReports = recentReportsList) => {
+  const isItemVendorRtv = React.useCallback((item) => {
     if (!item) return false;
-    const isManifestRow = !item.is_unpacked_manifest_item && isBatchManifest(item, allReports);
-    if (isManifestRow) {
-      const children = getReportManifestItems(item, allReports);
-      return children.some(c => {
-        const d = String(c?.disposition || '').toLowerCase();
-        const st = String(c?.status || '').toLowerCase();
-        return (c?.rma_type === 'supplier_outbound' || d.includes('rtv') || d.includes('vendor')) && !['closed', 'resolved', 'rejected', 'deleted', 'restocked', 'scrapped', 'disposed'].includes(st);
-      });
-    }
     const disp = String(item.disposition || '').toLowerCase();
     const st = String(item.status || '').toLowerCase();
     return (item.rma_type === 'supplier_outbound' || disp.includes('rtv') || disp.includes('vendor')) && !['closed', 'resolved', 'rejected', 'deleted', 'restocked', 'scrapped', 'disposed'].includes(st);
-  }, [recentReportsList]);
+  }, []);
 
-  const isItemOnHold = React.useCallback((item, allReports = recentReportsList) => {
+  const isItemOnHold = React.useCallback((item) => {
     if (!item) return false;
-    const isManifestRow = !item.is_unpacked_manifest_item && isBatchManifest(item, allReports);
-    if (isManifestRow) {
-      const children = getReportManifestItems(item, allReports);
-      return children.some(c => {
-        const d = String(c?.disposition || '').toLowerCase();
-        const st = String(c?.status || '').toLowerCase();
-        return (d.includes('quarantine') || d.includes('hold') || st === 'quarantine' || st === 'hold') && !['closed', 'resolved', 'rejected', 'deleted'].includes(st);
-      });
-    }
     const disp = String(item.disposition || '').toLowerCase();
     const st = String(item.status || '').toLowerCase();
     return (disp.includes('quarantine') || disp.includes('hold') || st === 'quarantine' || st === 'hold') && !['closed', 'resolved', 'rejected', 'deleted'].includes(st);
-  }, [recentReportsList]);
+  }, []);
 
   // 1-Click Coworker Action Handler: Mark as Stocked in WMS ('restocked') or Mark Re-ordered from Supplier ('scrapped')
   const handleConfirmCoworkerAction = async (item, targetStatus) => {
@@ -2239,27 +2196,9 @@ export default function App() {
     // Optimistic state update so the row status updates to 6- Restocked / 7- Scrapped immediately and vanishes from pending queue filter
     setRecentReportsList(prev => prev.map(r => {
       const matchesRow = (r.id && item.id && String(r.id) === String(item.id)) ||
-        (r.id && item.parent_rma_id && String(r.id) === String(item.parent_rma_id)) ||
         (r.rma_number && r.rma_number === item.rma_number);
       if (!matchesRow) return r;
-
-      let updatedItems = r.items;
-      if (Array.isArray(r.items) && r.items.length > 0) {
-        const targetBc = item.is_unpacked_manifest_item && item.barcode ? String(item.barcode).trim() : null;
-        updatedItems = r.items.map(c => {
-          const cBc = String(c.barcode || '').trim();
-          const cDisp = String(c.disposition || '').toLowerCase();
-          if ((targetBc && cBc === targetBc) || (!targetBc && ((cleanStatus === 'restocked' && cDisp.includes('restock')) || (cleanStatus === 'scrapped' && (cDisp.includes('scrap') || cDisp.includes('dispose')))))) {
-            return { ...c, status: cleanStatus };
-          }
-          return c;
-        });
-      }
-      return {
-        ...r,
-        status: cleanStatus,
-        items: updatedItems
-      };
+      return { ...r, status: cleanStatus };
     }));
 
     try {
@@ -2343,64 +2282,39 @@ export default function App() {
 
   // Operational Segregation: Inbound Customer Returns vs Outbound Supplier Claims (Filtered on liveReportsList)
   const customerInboundReports = React.useMemo(() => {
-    return liveReportsList.filter(r => (r.rma_type === 'customer_inbound' || !r.rma_type) && !isManifestSubItem(r, liveReportsList));
+    return liveReportsList.filter(r => r.rma_type === 'customer_inbound' || !r.rma_type);
   }, [liveReportsList]);
 
   const readyToRestockReports = React.useMemo(() => {
-    return liveReportsList.filter(r => !isManifestSubItem(r, liveReportsList) && isItemReadyToRestock(r, liveReportsList));
-  }, [liveReportsList]);
+    return liveReportsList.filter(r => isItemReadyToRestock(r));
+  }, [liveReportsList, isItemReadyToRestock]);
 
   const reorderNeededReports = React.useMemo(() => {
-    return liveReportsList.filter(r => !isManifestSubItem(r, liveReportsList) && isItemReorderNeeded(r, liveReportsList));
+    return liveReportsList.filter(r => isItemReorderNeeded(r));
   }, [liveReportsList]);
 
   const scrappedNoReorderReports = React.useMemo(() => {
-    return liveReportsList.filter(r => !isManifestSubItem(r, liveReportsList) && isItemScrappedNoReorder(r, liveReportsList));
+    return liveReportsList.filter(r => isItemScrappedNoReorder(r));
   }, [liveReportsList]);
 
   const onHoldReports = React.useMemo(() => {
-    return liveReportsList.filter(r => !isManifestSubItem(r, liveReportsList) && isItemOnHold(r, liveReportsList));
-  }, [liveReportsList]);
+    return liveReportsList.filter(r => isItemOnHold(r));
+  }, [liveReportsList, isItemOnHold]);
 
   const rejectedReports = React.useMemo(() => {
-    return liveReportsList.filter(r => !isManifestSubItem(r, liveReportsList) && isItemRejected(r, liveReportsList));
+    return liveReportsList.filter(r => isItemRejected(r));
   }, [liveReportsList]);
 
   const extractSupplierOutboundReports = React.useCallback((sourceReports = []) => {
-    const unpacked = [];
-    sourceReports.forEach(r => {
-      if (isManifestSubItem(r, sourceReports)) return;
-      const isExplicitSupplierOutbound = r.rma_type === 'supplier_outbound';
+    return sourceReports.filter(r => {
+      if (!r) return false;
+      if (r.rma_type === 'supplier_outbound') return true;
       const disp = String(r.disposition || '').toLowerCase();
-      const isManifest = isBatchManifest(r, sourceReports);
-      const manifestChildren = isManifest ? getReportManifestItems(r, sourceReports) : [];
-      const hasRtvChild = manifestChildren.some(c => {
-        const cDisp = String(c.disposition || '').toLowerCase();
-        return c.rma_type === 'supplier_outbound' || cDisp.includes('rtv') || cDisp.includes('vendor') || cDisp.includes('supplier_credit') || cDisp.includes('supplier_exchange');
-      });
-
-      if (!isExplicitSupplierOutbound && !hasRtvChild) {
-        if (disp.includes('restock') || disp.includes('scrap') || disp.includes('quarantine') || disp.includes('buffer') || disp.includes('pending triage')) {
-          return;
-        }
-        const isRtvDisposition = disp.includes('return to vendor') || disp.includes('rtv') || disp.includes('vendor') || disp.includes('supplier_credit') || disp.includes('supplier_exchange');
-        if (!isRtvDisposition) return;
+      if (disp.includes('restock') || disp.includes('scrap') || disp.includes('quarantine') || disp.includes('buffer') || disp.includes('pending triage')) {
+        return false;
       }
-
-      if (isManifest && manifestChildren.length > 0) {
-        manifestChildren.forEach((child, cIdx) => {
-          const cDisp = String(child.disposition || '').toLowerCase();
-          if (!isExplicitSupplierOutbound && child.rma_type !== 'supplier_outbound' && (cDisp.includes('restock') || cDisp.includes('scrap') || cDisp.includes('quarantine') || cDisp.includes('buffer'))) return;
-          const isParentRtvOrSupplier = isExplicitSupplierOutbound || disp.includes('return to vendor') || disp.includes('rtv') || disp.includes('vendor') || disp.includes('supplier_credit') || disp.includes('supplier_exchange');
-          const isChildRtvOrSupplier = child.rma_type === 'supplier_outbound' || cDisp.includes('rtv') || cDisp.includes('vendor') || cDisp.includes('supplier_credit') || cDisp.includes('supplier_exchange');
-          if (!isParentRtvOrSupplier && !isChildRtvOrSupplier) return;
-          unpacked.push({ ...r, ...child, id: child.id || `${r.id}_${cIdx}` });
-        });
-        return;
-      }
-      unpacked.push(r);
+      return disp.includes('return to vendor') || disp.includes('rtv') || disp.includes('vendor') || disp.includes('supplier_credit') || disp.includes('supplier_exchange');
     });
-    return unpacked;
   }, []);
 
   const supplierOutboundReports = React.useMemo(() => {
@@ -2408,7 +2322,7 @@ export default function App() {
   }, [liveReportsList, extractSupplierOutboundReports]);
 
   const sandboxCustomerReports = React.useMemo(() => {
-    return testReportsList.filter(r => (r.rma_type === 'customer_inbound' || !r.rma_type) && !isManifestSubItem(r, testReportsList));
+    return testReportsList.filter(r => r.rma_type === 'customer_inbound' || !r.rma_type);
   }, [testReportsList]);
 
   const sandboxSupplierOutboundReports = React.useMemo(() => {
@@ -3098,131 +3012,6 @@ export default function App() {
     });
   };
 
-  // Add current item to manifest queue
-  const handleAddManifestItem = () => {
-    const cleanBarcode = barcodeInput.trim();
-    if (!cleanBarcode) {
-      showToast('Please scan or enter a product barcode / SKU before adding.', 'warning');
-      return;
-    }
-
-    const itemIsNoBarcode = Boolean(isUnlabeledItem || isUnlabeledBarcode(cleanBarcode));
-    if (isSupplierRtvPortal && !itemIsNoBarcode && !expiryDate) {
-      showToast('Product expiration date is required for Supplier RTV items before adding to manifest.', 'warning');
-      return;
-    }
-
-    if (photoFiles.length === 0) {
-      showToast('At least one photo of the damaged product is required before adding it to the manifest.', 'warning');
-      return;
-    }
-
-    const effectiveItemName = customItemName.trim() || detectedProduct?.name || (cleanBarcode ? `Unidentified Item (${cleanBarcode})` : 'General Return Item');
-    const submitQty = Math.max(1, parseInt(quantity, 10) || 1);
-    const finalUnit = unitName || detectedProduct?.unit_name || 'pc';
-    const parsedPcsPerCase = parseInt(piecesPerCaseInput, 10);
-    if (finalUnit === 'case' && (!Number.isFinite(parsedPcsPerCase) || parsedPcsPerCase < 1)) {
-      showToast('Please count and enter the exact number of pieces per case (minimum 1 pc/case) before adding to manifest.', 'warning');
-      return;
-    }
-    const resolvedPiecesPerCase = finalUnit === 'case'
-      ? parsedPcsPerCase
-      : (Number(detectedProduct?.pieces_per_case || detectedProduct?.piecesPerCase || 0) || null);
-
-    const cleanSku = (detectedProduct?.code && detectedProduct.code !== cleanBarcode)
-      ? detectedProduct.code
-      : ((detectedProduct?.sku && detectedProduct.sku !== cleanBarcode) ? detectedProduct.sku : '');
-
-    const inviteDefaultSup = isSupplierRtvPortal ? inviteService.normalizeEntityName(gateSession?.entity_name || gateSession?.store_branch) : '';
-    const explicitItemSup = isSupplierRtvPortal && !isPlaceholderSupplier(itemSupplierName) ? itemSupplierName.trim() : '';
-    const catalogSup = isSupplierRtvPortal
-      ? ''
-      : String(
-          detectedProduct?.supplier_name ||
-          detectedProduct?.supplierName ||
-          detectedProduct?.supplier ||
-          ''
-        ).trim();
-    const defaultPortalSup = inviteDefaultSup && !isPlaceholderSupplier(inviteDefaultSup) ? inviteDefaultSup : '';
-    const resolvedDetectedSupplier = explicitItemSup || (!isPlaceholderSupplier(catalogSup) ? catalogSup : '') || defaultPortalSup || 'Pending Assignment';
-
-    const newItem = {
-      id: `item_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-      barcode: cleanBarcode,
-      code: cleanSku,
-      sku: cleanSku,
-      name: effectiveItemName,
-      productName: effectiveItemName,
-      quantity: submitQty,
-      unit_name: finalUnit,
-      unit: finalUnit,
-      pieces_per_case: resolvedPiecesPerCase,
-      supplier_name: resolvedDetectedSupplier,
-      supplierName: resolvedDetectedSupplier,
-      supplier: resolvedDetectedSupplier,
-      price: Number(detectedProduct?.price || 0),
-      price_with_vat: Number(detectedProduct?.price_with_vat || detectedProduct?.priceWithVat || detectedProduct?.price || 0),
-      reason: selectedReason,
-      explanation: explanation || '',
-      expiry_date: expiryDate || null,
-      batch_lot_number: batchLotNumber.trim() || null,
-      si_number: siNumber.trim() || null,
-      dr_number: drNumber.trim() || null,
-      po_number: poNumber.trim() || null,
-      is_unlabeled: itemIsNoBarcode,
-      photoFiles: [...photoFiles],
-      detectedProduct: detectedProduct || null,
-      created_at: new Date().toISOString()
-    };
-
-    setManifestItems(prev => [...prev, newItem]);
-
-    // Reset item-specific fields
-    setIsUnlabeledItem(false);
-    setBarcodeInput('');
-    setCustomItemName('');
-    setItemSupplierName('');
-    lastAutoSupplierRef.current = '';
-    setDetectedProduct(null);
-    setQuantity(1);
-    setUnitName('pc');
-    setPiecesPerCaseInput('');
-    setSelectedReason(DEFECT_REASONS[0]);
-    setExplanation('');
-    setExpiryDate('');
-    setPhotoFiles([]);
-
-    showToast(`Added "${newItem.name}" (${newItem.quantity} ${newItem.unit}) to manifest`, 'success');
-  };
-
-  // Update quantity or supplier inline on a queued manifest item
-  const handleUpdateManifestItem = (itemId, patch) => {
-    setManifestItems(prev => prev.map((it) => {
-      if (it.id !== itemId) return it;
-      const next = { ...it, ...patch };
-      if (patch.quantity !== undefined) {
-        next.quantity = Math.max(1, parseInt(patch.quantity, 10) || 1);
-      }
-      if (patch.pieces_per_case !== undefined) {
-        const parsedPcs = parseInt(patch.pieces_per_case, 10);
-        next.pieces_per_case = Number.isFinite(parsedPcs) && parsedPcs >= 1 ? parsedPcs : null;
-      }
-      if (patch.supplier_name !== undefined) {
-        const cleanSup = String(patch.supplier_name || '').trim() || 'Pending Assignment';
-        next.supplier_name = cleanSup;
-        next.supplierName = cleanSup;
-        next.supplier = cleanSup;
-      }
-      return next;
-    }));
-  };
-
-  // Remove an item from the manifest queue
-  const handleRemoveManifestItem = (itemId) => {
-    setManifestItems(prev => prev.filter(it => it.id !== itemId));
-    showToast('Item removed from manifest.', 'info');
-  };
-
   const handleEnableUnlabeledItem = () => {
     const tag = generateUnlabeledBarcode();
     setBarcodeInput(tag);
@@ -3266,100 +3055,37 @@ export default function App() {
       }
     }
 
-    // 1. Gather all line items: previously added manifest items + active item if user has typed a barcode
-    let itemsToSubmit = [...manifestItems];
+    // 1. Strictly single-item return validation (1 item = 1 unique RMA # & QR)
     const activeBarcode = barcodeInput.trim();
-    if (activeBarcode) {
-      if (photoFiles.length === 0) {
-        showToast('Photo of damaged product is required before submitting return report.', 'warning');
-        return;
-      }
-      const activeIsNoBarcode = Boolean(isUnlabeledItem || isUnlabeledBarcode(activeBarcode));
-      if (isSupplierRtvPortal && !activeIsNoBarcode && !expiryDate) {
-        showToast('Product expiration date is required for Supplier RTV reports before submitting.', 'warning');
-        return;
-      }
-      const effectiveItemName = customItemName.trim() || detectedProduct?.name || (activeBarcode ? `Unidentified Item (${activeBarcode})` : 'General Return Item');
-      const submitQty = Math.max(1, parseInt(quantity, 10) || 1);
-      const finalUnit = unitName || detectedProduct?.unit_name || 'pc';
-      const activeParsedPcs = parseInt(piecesPerCaseInput, 10);
-      if (finalUnit === 'case' && (!Number.isFinite(activeParsedPcs) || activeParsedPcs < 1)) {
-        showToast('Please count and enter the exact number of pieces per case (minimum 1 pc/case) before submitting.', 'warning');
-        return;
-      }
-      const activeResolvedPiecesPerCase = finalUnit === 'case'
-        ? activeParsedPcs
-        : (Number(detectedProduct?.pieces_per_case || detectedProduct?.piecesPerCase || 0) || null);
-
-      const cleanActiveSku = (detectedProduct?.code && detectedProduct.code !== activeBarcode)
-        ? detectedProduct.code
-        : ((detectedProduct?.sku && detectedProduct.sku !== activeBarcode) ? detectedProduct.sku : '');
-
-      const inviteDefaultActiveSup = isSupplierRtvPortal ? inviteService.normalizeEntityName(gateSession?.entity_name || gateSession?.store_branch) : '';
-      const explicitActiveSup = isSupplierRtvPortal && !isPlaceholderSupplier(itemSupplierName) ? itemSupplierName.trim() : '';
-      const catalogActiveSup = isSupplierRtvPortal
-        ? ''
-        : String(
-            detectedProduct?.supplier_name ||
-            detectedProduct?.supplierName ||
-            detectedProduct?.supplier ||
-            ''
-          ).trim();
-      const defaultPortalSup = inviteDefaultActiveSup && !isPlaceholderSupplier(inviteDefaultActiveSup) ? inviteDefaultActiveSup : '';
-      const resolvedActiveSupplier = explicitActiveSup || (!isPlaceholderSupplier(catalogActiveSup) ? catalogActiveSup : '') || defaultPortalSup || 'Pending Assignment';
-
-      itemsToSubmit.push({
-        id: `item_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-        barcode: activeBarcode,
-        code: cleanActiveSku,
-        sku: cleanActiveSku,
-        name: effectiveItemName,
-        productName: effectiveItemName,
-        quantity: submitQty,
-        unit_name: finalUnit,
-        unit: finalUnit,
-        pieces_per_case: activeResolvedPiecesPerCase,
-        supplier_name: resolvedActiveSupplier,
-        supplierName: resolvedActiveSupplier,
-        supplier: resolvedActiveSupplier,
-        price: Number(detectedProduct?.price || 0),
-        price_with_vat: Number(detectedProduct?.price_with_vat || detectedProduct?.priceWithVat || detectedProduct?.price || 0),
-        reason: selectedReason,
-        explanation: explanation || '',
-        expiry_date: expiryDate || null,
-        batch_lot_number: batchLotNumber.trim() || null,
-        si_number: siNumber.trim() || null,
-        dr_number: drNumber.trim() || null,
-        po_number: poNumber.trim() || null,
-        is_unlabeled: Boolean(isUnlabeledItem || isUnlabeledBarcode(activeBarcode)),
-        photoFiles: [...photoFiles],
-        detectedProduct: detectedProduct || null,
-        created_at: new Date().toISOString()
-      });
+    if (!activeBarcode) {
+      showToast('Please scan or enter a product barcode / SKU before submitting.', 'warning');
+      return;
     }
-
-    if (itemsToSubmit.length === 0) {
-      showToast('Please enter a product barcode or add at least one item to the return manifest.', 'warning');
+    if (photoFiles.length === 0) {
+      showToast('Photo of damaged product is required before submitting return report.', 'warning');
+      return;
+    }
+    const activeIsNoBarcode = Boolean(isUnlabeledItem || isUnlabeledBarcode(activeBarcode));
+    if (isSupplierRtvPortal && !activeIsNoBarcode && !expiryDate) {
+      showToast('Product expiration date is required for Supplier RTV reports before submitting.', 'warning');
       return;
     }
 
-    // Strictly enforce at least 1 photo per item, valid pieces_per_case for 'case' items, and mandatory expiration date for regular-barcode Supplier RTV items
-    for (let i = 0; i < itemsToSubmit.length; i++) {
-      const it = itemsToSubmit[i];
-      if ((it.unit_name || it.unit) === 'case' && (!Number.isFinite(Number(it.pieces_per_case)) || Number(it.pieces_per_case) < 1)) {
-        showToast(`Item #${i + 1} (${it.name || it.barcode}) uses "case" unit — please enter how many pieces are per case.`, 'warning');
-        return;
-      }
-      if (!it.photoFiles || it.photoFiles.length === 0) {
-        showToast(`Photo of damaged product is required for item "${it.name || it.barcode}". Please attach proof photo.`, 'warning');
-        return;
-      }
-      const itemIsNoBarcode = Boolean(it.is_unlabeled || isUnlabeledBarcode(it.barcode));
-      if (isSupplierRtvPortal && !itemIsNoBarcode && !it.expiry_date) {
-        showToast(`Product expiration date is required for Supplier RTV item "${it.name || it.barcode}". Please select expiry date.`, 'warning');
-        return;
-      }
+    const effectiveItemName = customItemName.trim() || detectedProduct?.name || `Unidentified Item (${activeBarcode})`;
+    const submitQty = Math.max(1, parseInt(quantity, 10) || 1);
+    const finalUnit = unitName || detectedProduct?.unit_name || 'pc';
+    const activeParsedPcs = parseInt(piecesPerCaseInput, 10);
+    if (finalUnit === 'case' && (!Number.isFinite(activeParsedPcs) || activeParsedPcs < 1)) {
+      showToast('Please count and enter the exact number of pieces per case (minimum 1 pc/case) before submitting.', 'warning');
+      return;
     }
+    const activeResolvedPiecesPerCase = finalUnit === 'case'
+      ? activeParsedPcs
+      : (Number(detectedProduct?.pieces_per_case || detectedProduct?.piecesPerCase || 0) || null);
+
+    const cleanActiveSku = (detectedProduct?.code && detectedProduct.code !== activeBarcode)
+      ? detectedProduct.code
+      : ((detectedProduct?.sku && detectedProduct.sku !== activeBarcode) ? detectedProduct.sku : '');
 
     const cleanSi = siNumber.trim();
     const cleanDr = drNumber.trim();
@@ -3377,16 +3103,22 @@ export default function App() {
     const cleanBranchInput = (!rawBranchInput || isExplicitNA) ? '' : rawBranchInput;
     const isSuperAdminSupplierOutbound = Boolean(currentUser?.role === 'super_admin' && !gateSession && testModeStreamType === 'supplier_outbound');
     const isSupplierStream = isSupplierRtvPortal || isSuperAdminSupplierOutbound || gateSession?.stream_type === 'supplier_outbound' || (!gateSession?.stream_type && gateSession?.type === 'internal_warehouse');
-    // Supplier Outbound RTV never stores a Customer Store Branch
     const resolvedBranch = isSupplierStream
       ? null
       : (isExplicitNA ? null : (cleanBranchInput || inviteEntity || null));
-    const isPlaceholderSup = (val) => {
-      const s = String(val || '').trim().toLowerCase();
-      return !s || s === 'warehouse' || s === 'pending assignment' || s === 'unassigned' || s === 'n/a';
-    };
-    const fallbackPortalSup = (isSupplierStream && inviteEntity && !isPlaceholderSup(inviteEntity)) ? inviteEntity : '';
-    const resolvedSupplierFromPortal = summarizeBatchSuppliers(itemsToSubmit, fallbackPortalSup);
+
+    const inviteDefaultSup = isSupplierStream ? inviteEntity : '';
+    const explicitSup = isSupplierStream && !isPlaceholderSupplier(itemSupplierName) ? itemSupplierName.trim() : '';
+    const catalogSup = isSupplierStream
+      ? ''
+      : String(
+          detectedProduct?.supplier_name ||
+          detectedProduct?.supplierName ||
+          detectedProduct?.supplier ||
+          ''
+        ).trim();
+    const defaultPortalSup = inviteDefaultSup && !isPlaceholderSupplier(inviteDefaultSup) ? inviteDefaultSup : '';
+    const resolvedSupplierFromPortal = explicitSup || (!isPlaceholderSupplier(catalogSup) ? catalogSup : '') || defaultPortalSup || 'Pending Assignment';
 
     // Persist reporter contact info in localStorage for 1-tap zero-typing returns
     try {
@@ -3394,80 +3126,61 @@ export default function App() {
       localStorage.setItem('rma_reporter_contact', effectiveContact);
     } catch { }
 
-    // 2. Determine RMA Type based on station Gatekeeper profile or Super Admin stream selector (works whether Test Mode is ON or OFF)
+    // 2. Determine RMA Type
     const determinedRmaType = (isSuperAdminSupplierOutbound || gateSession?.stream_type === 'supplier_outbound' || gateSession?.type === 'internal_warehouse')
       ? 'supplier_outbound'
       : 'customer_inbound';
 
-    // 3. Generate ONE unique RMA Number with isolated sequence (Test Mode vs Live Mode)
+    // 3. Generate unique standalone RMA Number with isolated sequence (Test Mode vs Live Mode)
     const rmaNumber = catalogService.generateRMANumber(recentReportsList, effectiveIsTestMode);
-    const totalItemsCount = itemsToSubmit.length;
-    const totalQuantityCount = sumManifestQuantity(itemsToSubmit, quantity);
-    const commonUnit = itemsToSubmit.every(it => it.unit_name === itemsToSubmit[0].unit_name) ? itemsToSubmit[0].unit_name : 'mixed';
-    const isBatchManifestTicket = itemsToSubmit.length > 1;
-    // For batch manifests, barcode is strictly rmaNumber to completely prevent child item barcode contamination
-    const primaryBarcode = isBatchManifestTicket ? rmaNumber : (itemsToSubmit[0]?.barcode || rmaNumber);
-    const primaryName = isBatchManifestTicket ? `Batch Return Manifest (${itemsToSubmit.length} items)` : itemsToSubmit[0].name;
-    const primaryReason = isBatchManifestTicket ? `Multi-Item Defect (${itemsToSubmit.length} items)` : itemsToSubmit[0].reason;
-    const primaryExplanation = isBatchManifestTicket
-      ? (itemsToSubmit.map(it => (it.explanation || '').trim()).filter(Boolean).join(' | ') || null)
-      : ((itemsToSubmit[0]?.explanation || '').trim() || null);
-    const primaryDocNumber = cleanDr || null;
-    const sortedExpiries = itemsToSubmit.map(it => it.expiry_date).filter(Boolean).sort();
-    const earliestExpiry = sortedExpiries[0] || null;
-    const batchNetTotal = Number(itemsToSubmit.reduce((acc, it) => acc + ((Number(it.price) || 0) * (Number(it.quantity) || 1)), 0).toFixed(2));
-    const batchVatTotal = Number(itemsToSubmit.reduce((acc, it) => acc + ((Number(it.price_with_vat || it.price) || 0) * (Number(it.quantity) || 1)), 0).toFixed(2));
-    const normalizedItemsForSubmit = itemsToSubmit.map(it => ({
-      ...it,
-      si_number: String(it.si_number || '').trim() || (cleanSi || null),
-      dr_number: String(it.dr_number || '').trim() || (cleanDr || null),
-      po_number: String(it.po_number || '').trim() || (cleanPo || null),
-      batch_lot_number: String(it.batch_lot_number || '').trim() || (batchLotNumber ? batchLotNumber.trim() : null)
-    }));
+    const unitPrice = Number(detectedProduct?.price || 0);
+    const unitPriceVat = Number(detectedProduct?.price_with_vat || detectedProduct?.priceWithVat || unitPrice || 0);
+    const cleanExplanation = (explanation || '').trim() || null;
 
-    // 4. Show success screen with full report details for QR sticker generation INSTANTLY!
+    // 4. Show success screen with full report details for QR sticker generation INSTANTLY
     const optimisticReportPayload = {
       rma_number: rmaNumber,
       rmaNumber: rmaNumber,
       rma_type: determinedRmaType,
-      barcode: primaryBarcode,
-      name: primaryName,
-      productName: primaryName,
-      code: isBatchManifestTicket ? '' : ((itemsToSubmit[0]?.code && itemsToSubmit[0]?.code !== primaryBarcode) ? itemsToSubmit[0]?.code : ''),
-      sku: isBatchManifestTicket ? '' : ((itemsToSubmit[0]?.sku && itemsToSubmit[0]?.sku !== primaryBarcode) ? itemsToSubmit[0]?.sku : ''),
-      quantity: totalQuantityCount,
-      unit_name: commonUnit,
-      unit: commonUnit,
-      pieces_per_case: !isBatchManifestTicket ? (itemsToSubmit[0]?.pieces_per_case || null) : null,
-      price: batchNetTotal,
-      price_with_vat: batchVatTotal,
-      total_items: totalItemsCount,
-      total_quantity: totalQuantityCount,
-      is_parent: isBatchManifestTicket,
+      barcode: activeBarcode,
+      name: effectiveItemName,
+      productName: effectiveItemName,
+      code: cleanActiveSku,
+      sku: cleanActiveSku,
+      quantity: submitQty,
+      unit_name: finalUnit,
+      unit: finalUnit,
+      pieces_per_case: activeResolvedPiecesPerCase,
+      price: unitPrice,
+      price_with_vat: unitPriceVat,
+      total_items: 1,
+      total_quantity: submitQty,
+      is_parent: false,
       store_branch: resolvedBranch,
       store: resolvedBranch,
       supplier_name: resolvedSupplierFromPortal,
       supplier: resolvedSupplierFromPortal,
-      reason: primaryReason,
-      explanation: primaryExplanation,
+      reason: selectedReason,
+      explanation: cleanExplanation,
       disposition: 'Pending',
       status: 'pending',
       reporter_name: reporterName || 'Staff',
       reporter_contact: effectiveContact,
-      si_number: isBatchManifestTicket ? (summarizeBatchDocNumbers(normalizedItemsForSubmit, 'si_number', cleanSi) || null) : (cleanSi || null),
-      dr_number: isBatchManifestTicket ? (summarizeBatchDocNumbers(normalizedItemsForSubmit, 'dr_number', cleanDr) || null) : (cleanDr || null),
-      po_number: isBatchManifestTicket ? (summarizeBatchDocNumbers(normalizedItemsForSubmit, 'po_number', cleanPo) || null) : (cleanPo || null),
-      invoice_dr_number: primaryDocNumber,
-      items: normalizedItemsForSubmit,
-      expiry_date: earliestExpiry,
+      si_number: cleanSi || null,
+      dr_number: cleanDr || null,
+      po_number: cleanPo || null,
+      invoice_dr_number: cleanDr || null,
+      items: [],
+      expiry_date: expiryDate || null,
       batch_lot_number: batchLotNumber ? batchLotNumber.trim() : null,
       ai_document_metadata: {
         ...(paperworkMetadata || {}),
+        ...(activeIsNoBarcode ? { is_unlabeled: true, provisional_barcode: activeBarcode } : {}),
         ...(effectiveIsTestMode ? { is_test: true, test_mode: true } : {})
       },
       is_test: effectiveIsTestMode,
       notes: effectiveIsTestMode ? '[TEST_MODE] Sandbox Return' : null,
-      photoCount: itemsToSubmit.reduce((acc, it) => acc + (it.photoFiles?.length || 0), 0),
+      photoCount: photoFiles.length,
       paperworkCount: paperworkPhotos.length,
       hasGps: gpsLocation.isAccurate,
       created_at: new Date().toISOString()
@@ -3477,22 +3190,23 @@ export default function App() {
     recordSessionSubmittedQr(optimisticReportPayload);
     setRecentReportsList(prev => [optimisticReportPayload, ...prev.filter(r => r.rma_number !== rmaNumber)]);
 
-    // 5. Reset form fields immediately so UI is completely responsive
-    const capturedItems = [...normalizedItemsForSubmit];
-    const capturedEarliestExpiry = earliestExpiry;
+    // 5. Reset item-specific fields immediately (Reporter Name & Contact remain auto-saved for fast next item!)
+    const capturedPhotoFiles = [...photoFiles];
+    const capturedDetectedProduct = detectedProduct || null;
+    const capturedExpiryDate = expiryDate || null;
     const capturedPaperworkPhotos = [...paperworkPhotos];
     const capturedSiNumber = cleanSi || null;
     const capturedDrNumber = cleanDr || null;
     const capturedPoNumber = cleanPo || null;
-    const capturedInvoiceDrNumber = primaryDocNumber;
+    const capturedInvoiceDrNumber = cleanDr || null;
     const capturedStoreBranch = resolvedBranch;
     const capturedBatchLotNumber = batchLotNumber ? batchLotNumber.trim() : null;
     const capturedPaperworkMetadata = paperworkMetadata;
     const capturedReporterName = reporterName;
     const capturedReporterContact = effectiveContact;
     const capturedGps = gpsLocation.isAccurate ? gpsLocation : null;
+    const capturedReason = selectedReason;
 
-    setManifestItems([]);
     setBarcodeInput('');
     setCustomItemName('');
     setItemSupplierName('');
@@ -3518,64 +3232,48 @@ export default function App() {
     setCustomerHubResetTick(t => t + 1);
     setIsSubmitting(false);
 
-    // 6. Background execution: hierarchical Google Drive upload, Supabase insertion, email
+    // 6. Background execution: Google Drive upload, Supabase insertion, email
     (async () => {
       try {
-        const submissionHasUnlabeled = Boolean(
-          isUnlabeledItem ||
-          isUnlabeledBarcode(primaryBarcode) ||
-          capturedItems.some((it) => it.is_unlabeled || isUnlabeledBarcode(it.barcode))
-        );
         const photoMeta = {
           rmaType: determinedRmaType,
           customerName: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
           storeBranch: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
-          supplierName: capturedItems[0]?.supplier_name,
-          is_unlabeled: submissionHasUnlabeled
+          supplierName: resolvedSupplierFromPortal,
+          is_unlabeled: activeIsNoBarcode
         };
 
-        // 1. Upload damaged item photos sequentially so the folder is created once and reused for all photos
-        const uploadedPhotosByItem = {};
+        // 1. Upload damaged item photos sequentially so the folder is created once and reused
         const allUploadedDamagedUrls = [];
         let rmaDamagedFolderId = null;
         let rmaDamagedFolderUrl = null;
 
-        for (const item of capturedItems) {
-          uploadedPhotosByItem[item.id] = [];
-          if (Array.isArray(item.photoFiles)) {
-            for (const p of item.photoFiles) {
-              if (!p?.file) continue;
-              const meta = { ...photoMeta, targetFolderId: rmaDamagedFolderId };
-              let res = null;
-              try {
-                res = await catalogService.uploadPhotoWithDetails(p.file, rmaNumber, 'damaged_items', meta);
-              } catch (upErr) {
-                console.warn('Drive upload error, falling back to base64:', upErr);
-              }
-              if (res?.url) {
-                uploadedPhotosByItem[item.id].push(res.url);
-                allUploadedDamagedUrls.push(res.url);
-              } else {
-                // Fallback to base64 so user's real photo is NEVER lost!
-                try {
-                  const b64 = await catalogService.fileToBase64(p.file);
-                  if (b64) {
-                    uploadedPhotosByItem[item.id].push(b64);
-                    allUploadedDamagedUrls.push(b64);
-                  }
-                } catch (b64Err) {
-                  console.warn('Base64 fallback error:', b64Err);
-                }
-              }
-              if (res?.rmaFolderId && !rmaDamagedFolderId) {
-                rmaDamagedFolderId = res.rmaFolderId;
-                rmaDamagedFolderUrl = res.rmaFolderUrl;
-              }
+        for (const p of capturedPhotoFiles) {
+          if (!p?.file) continue;
+          const meta = { ...photoMeta, targetFolderId: rmaDamagedFolderId };
+          let res = null;
+          try {
+            res = await catalogService.uploadPhotoWithDetails(p.file, rmaNumber, 'damaged_items', meta);
+          } catch (upErr) {
+            console.warn('Drive upload error, falling back to base64:', upErr);
+          }
+          if (res?.url) {
+            allUploadedDamagedUrls.push(res.url);
+          } else {
+            try {
+              const b64 = await catalogService.fileToBase64(p.file);
+              if (b64) allUploadedDamagedUrls.push(b64);
+            } catch (b64Err) {
+              console.warn('Base64 fallback error:', b64Err);
             }
+          }
+          if (res?.rmaFolderId && !rmaDamagedFolderId) {
+            rmaDamagedFolderId = res.rmaFolderId;
+            rmaDamagedFolderUrl = res.rmaFolderUrl;
           }
         }
 
-        // 2. Upload official paperwork photos sequentially so that the paperwork folder is created once
+        // 2. Upload official paperwork photos sequentially
         const paperworkResults = [];
         let rmaPaperworkFolderId = null;
         let rmaPaperworkFolderUrl = null;
@@ -3594,9 +3292,7 @@ export default function App() {
           } else {
             try {
               const b64 = await catalogService.fileToBase64(item.file);
-              if (b64) {
-                paperworkResults.push({ url: b64 });
-              }
+              if (b64) paperworkResults.push({ url: b64 });
             } catch (b64Err) {
               console.warn('Paperwork base64 fallback error:', b64Err);
             }
@@ -3613,44 +3309,23 @@ export default function App() {
 
         const res = await catalogService.submitReport({
           rmaNumber,
-          barcode: primaryBarcode,
-          name: primaryName,
-          productName: primaryName,
+          barcode: activeBarcode,
+          code: cleanActiveSku || null,
+          sku: cleanActiveSku || null,
+          name: effectiveItemName,
+          productName: effectiveItemName,
           rma_type: determinedRmaType,
-          is_parent: isBatchManifestTicket,
-          product: isBatchManifestTicket ? null : (capturedItems[0]?.detectedProduct || null),
-          quantity: totalQuantityCount,
-          pieces_per_case: !isBatchManifestTicket ? (capturedItems[0]?.pieces_per_case || null) : null,
-          total_items: totalItemsCount,
-          total_quantity: totalQuantityCount,
-          items: capturedItems.map(it => ({
-            barcode: it.barcode,
-            code: (it.code && it.code !== it.barcode) ? it.code : ((it.sku && it.sku !== it.barcode) ? it.sku : null),
-            sku: (it.sku && it.sku !== it.barcode) ? it.sku : ((it.code && it.code !== it.barcode) ? it.code : null),
-            name: it.name,
-            productName: it.name,
-            quantity: it.quantity,
-            unit_name: it.unit_name,
-            unit: it.unit_name,
-            pieces_per_case: it.pieces_per_case || null,
-            price: it.price,
-            price_with_vat: it.price_with_vat,
-            supplier_name: it.supplier_name,
-            reason: it.reason,
-            explanation: it.explanation,
-            expiry_date: it.expiry_date || null,
-            batch_lot_number: it.batch_lot_number || null,
-            si_number: it.si_number || null,
-            dr_number: it.dr_number || null,
-            po_number: it.po_number || null,
-            is_unlabeled: Boolean(it.is_unlabeled || isUnlabeledBarcode(it.barcode)),
-            photos: uploadedPhotosByItem[it.id] || []
-          })),
+          product: capturedDetectedProduct,
+          quantity: submitQty,
+          unit_name: finalUnit,
+          pieces_per_case: activeResolvedPiecesPerCase,
+          price: unitPrice,
+          price_with_vat: unitPriceVat,
           reporterName: capturedReporterName,
           reporterContact: capturedReporterContact,
-          reason: primaryReason,
-          explanation: primaryExplanation,
-          photos: allUploadedDamagedUrls.length > 0 ? allUploadedDamagedUrls : [],
+          reason: capturedReason,
+          explanation: cleanExplanation,
+          photos: allUploadedDamagedUrls,
           paperwork_photos: uploadedPaperworkUrls,
           si_number: capturedSiNumber,
           dr_number: capturedDrNumber,
@@ -3658,13 +3333,13 @@ export default function App() {
           invoice_dr_number: capturedInvoiceDrNumber,
           supplier_name: resolvedSupplierFromPortal,
           store_branch: capturedStoreBranch,
-          expiry_date: capturedEarliestExpiry || capturedItems[0]?.expiry_date || null,
+          expiry_date: capturedExpiryDate,
           batch_lot_number: capturedBatchLotNumber,
-          condition_grade: mapReasonToConditionGrade(primaryReason),
+          condition_grade: mapReasonToConditionGrade(capturedReason),
           notes: effectiveIsTestMode ? '[TEST_MODE] Sandbox Return' : null,
           ai_document_metadata: {
             ...(capturedPaperworkMetadata || {}),
-            ...(submissionHasUnlabeled ? { is_unlabeled: true, provisional_barcode: primaryBarcode } : {}),
+            ...(activeIsNoBarcode ? { is_unlabeled: true, provisional_barcode: activeBarcode } : {}),
             ...(effectiveIsTestMode ? { is_test: true, test_mode: true } : {})
           },
           google_drive_folder_url: gdriveFolderUrl,
@@ -3956,54 +3631,24 @@ export default function App() {
                     <strong className="font-mono text-emerald-800 dark:text-emerald-300 text-sm">{submitSuccessReport.rmaNumber}</strong>
                   </div>
 
-                  {submitSuccessReport.total_items > 1 ? (
-                    <>
-                      <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
-                        <span className="text-slate-500 dark:text-slate-400">Manifest Summary:</span>
-                        <strong className="font-mono text-blue-700 dark:text-blue-300">
-                          {formatManifestBreakdown(submitSuccessReport.items, true)}
-                        </strong>
-                      </div>
-                      {submitSuccessReport.rma_type !== 'supplier_outbound' && (
-                        <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
-                          <span className="text-slate-500 dark:text-slate-400">Store / Branch:</span>
-                          <strong className="text-slate-800 dark:text-slate-200">{submitSuccessReport.store_branch || 'N/A'}</strong>
-                        </div>
-                      )}
-                      <div className="pt-1 space-y-1">
-                        <span className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400 block">
-                          Included Manifest Items:
-                        </span>
-                        <div className="space-y-1 max-h-36 overflow-y-auto pr-0.5">
-                          {submitSuccessReport.items.map((it, idx) => (
-                            <div key={idx} className="flex justify-between items-center text-[11px] bg-white/80 dark:bg-slate-800/80 p-1.5 rounded-lg border border-emerald-200/70 dark:border-emerald-900/50">
-                              <span className="truncate pr-2 font-bold text-slate-800 dark:text-slate-200">
-                                • {it.name || it.productName} ({it.barcode})
-                              </span>
-                              <span className="font-mono font-black shrink-0 text-slate-900 dark:text-white">
-                                {formatQuantityWithPackSize(it.quantity, it.unit_name || it.unit || 'pc', it.pieces_per_case || it.piecesPerCase)}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
-                        <span className="text-slate-500 dark:text-slate-400">Barcode:</span>
-                        <strong className="font-mono text-slate-800 dark:text-slate-200">{submitSuccessReport.barcode}</strong>
-                      </div>
-                      <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
-                        <span className="text-slate-500 dark:text-slate-400">Item:</span>
-                        <strong className="text-slate-800 dark:text-slate-200 text-right truncate ml-2">{submitSuccessReport.productName}</strong>
-                      </div>
-                      <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
-                        <span className="text-slate-500 dark:text-slate-400">Reason:</span>
-                        <strong className="text-slate-800 dark:text-slate-200">{submitSuccessReport.reason}</strong>
-                      </div>
-                    </>
+                  <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
+                    <span className="text-slate-500 dark:text-slate-400">Barcode:</span>
+                    <strong className="font-mono text-slate-800 dark:text-slate-200">{submitSuccessReport.barcode}</strong>
+                  </div>
+                  <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
+                    <span className="text-slate-500 dark:text-slate-400">Item:</span>
+                    <strong className="text-slate-800 dark:text-slate-200 text-right truncate ml-2">{submitSuccessReport.productName}</strong>
+                  </div>
+                  {submitSuccessReport.rma_type !== 'supplier_outbound' && submitSuccessReport.store_branch && (
+                    <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
+                      <span className="text-slate-500 dark:text-slate-400">Store / Branch:</span>
+                      <strong className="text-slate-800 dark:text-slate-200">{submitSuccessReport.store_branch}</strong>
+                    </div>
                   )}
+                  <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
+                    <span className="text-slate-500 dark:text-slate-400">Reason:</span>
+                    <strong className="text-slate-800 dark:text-slate-200">{submitSuccessReport.reason}</strong>
+                  </div>
 
                   <div className="flex justify-between pt-0.5">
                     <span className="text-slate-500 dark:text-slate-400">Photos Attached:</span>
@@ -4036,13 +3681,11 @@ export default function App() {
                       </span>
                       <span className="text-[10px] text-slate-500 dark:text-slate-300 font-mono font-bold">
                         Qty:{' '}
-                        {submitSuccessReport.total_items > 1
-                          ? formatManifestBreakdown(submitSuccessReport.items, true)
-                          : formatQuantityWithPackSize(
-                            submitSuccessReport.quantity || 1,
-                            submitSuccessReport.unit_name || 'pc',
-                            submitSuccessReport.items?.[0]?.pieces_per_case || submitSuccessReport.items?.[0]?.piecesPerCase
-                          )}
+                        {formatQuantityWithPackSize(
+                          submitSuccessReport.quantity || 1,
+                          submitSuccessReport.unit_name || 'pc',
+                          submitSuccessReport.pieces_per_case || submitSuccessReport.piecesPerCase
+                        )}
                       </span>
                       {submitSuccessReport.rma_type !== 'supplier_outbound' && submitSuccessReport.store_branch && (
                         <span className="text-[10px] text-blue-700 dark:text-blue-300 font-bold truncate">
@@ -4060,8 +3703,8 @@ export default function App() {
                       {submitSuccessReport.barcode && (
                         <div>Barcode: <strong className="font-mono text-slate-700 dark:text-slate-300">{submitSuccessReport.barcode}</strong>{(submitSuccessReport.sku || submitSuccessReport.code) ? ` • SKU: ${submitSuccessReport.sku || submitSuccessReport.code}` : ''}</div>
                       )}
-                      {(submitSuccessReport.expiry_date || submitSuccessReport.items?.[0]?.expiry_date) && (
-                        <div>Expiry (YYYY-MM-DD): <strong className="font-mono text-slate-700 dark:text-slate-300">{formatDateYmd(submitSuccessReport.expiry_date || submitSuccessReport.items?.[0]?.expiry_date) || submitSuccessReport.expiry_date || submitSuccessReport.items?.[0]?.expiry_date}</strong></div>
+                      {submitSuccessReport.expiry_date && (
+                        <div>Expiry (YYYY-MM-DD): <strong className="font-mono text-slate-700 dark:text-slate-300">{formatDateYmd(submitSuccessReport.expiry_date) || submitSuccessReport.expiry_date}</strong></div>
                       )}
                       <div>Reported by: <strong className="text-slate-700 dark:text-slate-300">{submitSuccessReport.reporter_name || 'Staff'}</strong></div>
                       {submitSuccessReport.reporter_contact && <div>Contact: <strong className="font-mono text-slate-700 dark:text-slate-300">{submitSuccessReport.reporter_contact}</strong></div>}
@@ -4226,18 +3869,16 @@ export default function App() {
                   </div>
                 )}
 
-                {/* 1. LINE ITEM DETAILS & MANIFEST BUILDER */}
+                {/* 1. RETURN ITEM DETAILS (1 Item = 1 Standalone RMA # & QR) */}
                 <div className="p-4 sm:p-5 rounded-3xl bg-slate-50/70 dark:bg-slate-800/40 border-2 border-slate-200 dark:border-slate-800 space-y-4 shadow-xs">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <label className="block text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
                       <Package className="w-4 h-4 text-blue-600" />
                       <span>1. Return Item Details</span>
                     </label>
-                    {manifestItems.length > 0 && (
-                      <span className="text-[10px] font-bold text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-blue-900/60 border border-blue-200 dark:border-blue-800 px-2.5 py-0.5 rounded-full whitespace-nowrap">
-                        {manifestItems.length} queued{barcodeInput.trim() ? ' + 1 active' : ''}
-                      </span>
-                    )}
+                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                      1 Item = 1 Separate RMA # &amp; QR
+                    </span>
                   </div>
 
                   <button
@@ -4290,7 +3931,7 @@ export default function App() {
                       <Barcode className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                       <input
                         type="text"
-                        required={manifestItems.length === 0}
+                        required
                         value={barcodeInput}
                         readOnly={isUnlabeledItem}
                         onChange={(e) => setBarcodeInput(e.target.value.replace(/[\r\n]/g, ''))}
@@ -4299,7 +3940,7 @@ export default function App() {
                             e.preventDefault();
                           }
                         }}
-                        placeholder={isUnlabeledItem ? "🏷️ Missing / Damaged Barcode (Auto-Assigned System Tag)" : (manifestItems.length > 0 ? "Scan or type another product barcode / SKU..." : "Scan or type product barcode / SKU here...")}
+                        placeholder={isUnlabeledItem ? "🏷️ Missing / Damaged Barcode (Auto-Assigned System Tag)" : "Scan or type product barcode / SKU here..."}
                         className={`w-full pl-10 pr-4 py-2.5 rounded-2xl text-xs font-bold font-mono transition-colors shadow-2xs ${isUnlabeledItem
                           ? 'bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-400 text-amber-900 dark:text-amber-200 cursor-not-allowed select-none'
                           : 'bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-blue-600'
@@ -4496,13 +4137,9 @@ export default function App() {
                           </span>
                         ) : itemSupplierName && !isPlaceholderSupplier(itemSupplierName) ? (
                           <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 px-2 py-0.5 rounded-full whitespace-nowrap">
-                            Per-item supplier set
+                            Supplier set
                           </span>
-                        ) : (
-                          <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500">
-                            Supports multi-supplier batches
-                          </span>
-                        )}
+                        ) : null}
                       </div>
                       <div className="relative w-full">
                         <Building className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none z-10" />
@@ -4751,198 +4388,7 @@ export default function App() {
                       </div>
                     )}
                   </div>
-
-                  {/* Add Another Item to Return Button (secondary outlined style so primary Submit Return remains unambiguous) */}
-                  <div className="pt-2">
-                    <button
-                      type="button"
-                      onClick={handleAddManifestItem}
-                      className="w-full py-3 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-200 border-2 border-indigo-300 dark:border-indigo-700 font-extrabold text-xs uppercase tracking-wider rounded-2xl flex items-center justify-center gap-2 shadow-2xs transition-all active:scale-[0.99] cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4 shrink-0" />
-                      <span>Add Another Item to Return</span>
-                    </button>
-                  </div>
                 </div>
-
-                {/* QUEUED RETURN MANIFEST PREVIEW */}
-                {manifestItems.length > 0 && (
-                  <div className="p-4 sm:p-5 rounded-3xl bg-blue-50/60 dark:bg-blue-950/25 border-2 border-blue-200 dark:border-blue-900/60 space-y-3 animate-in fade-in shadow-xs">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 bg-blue-600 text-white rounded-lg shadow-xs">
-                          <FileText className="w-4 h-4" />
-                        </div>
-                        <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
-                          Queued Return Manifest ({manifestItems.length} {manifestItems.length === 1 ? 'Item' : 'Items'})
-                        </h3>
-                      </div>
-                      <div className="text-xs font-black text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-blue-900/60 px-2.5 py-1 rounded-full border border-blue-200 dark:border-blue-800">
-                        {formatManifestBreakdown(manifestItems, true)}
-                      </div>
-                    </div>
-
-                    <div className="space-y-2 overflow-visible pr-1">
-                      {manifestItems.map((item, idx) => (
-                        <div
-                          key={item.id || idx}
-                          data-manifest-item-index={idx}
-                          className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl flex flex-col gap-2.5 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              {item.photoFiles && item.photoFiles.length > 0 ? (
-                                <img
-                                  src={item.photoFiles[0].previewUrl}
-                                  alt={item.name}
-                                  className="w-11 h-11 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
-                                />
-                              ) : (
-                                <div className="w-11 h-11 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 shrink-0">
-                                  <Package className="w-5 h-5" />
-                                </div>
-                              )}
-                              <div className="min-w-0">
-                                <div className="font-bold text-xs text-slate-900 dark:text-white break-words leading-snug">
-                                  {item.name}
-                                </div>
-                                <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap mt-0.5">
-                                  <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded font-bold">
-                                    {item.code || item.barcode}
-                                  </span>
-                                  <span className="font-black text-blue-600 dark:text-blue-400">
-                                    Qty: {formatQuantityWithPackSize(item.quantity, item.unit_name || item.unit, item.pieces_per_case || item.piecesPerCase)}
-                                  </span>
-                                  {item.expiry_date && (
-                                    <span className="bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 px-1.5 py-0.2 rounded-full font-bold">
-                                      Expiry Date: {formatDateYmd(item.expiry_date) || item.expiry_date}
-                                    </span>
-                                  )}
-                                  <span className="bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-1.5 py-0.2 rounded-full font-bold">
-                                    {item.reason}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveManifestItem(item.id)}
-                              className="p-2 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-xl transition-colors cursor-pointer shrink-0"
-                              title="Remove this item from return manifest"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-
-                          {/* Inline Editable Qty (and Per-Item Supplier in Supplier RTV mode) */}
-                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 items-center">
-                            <div className={`${isSupplierRtvPortal ? 'sm:col-span-5' : 'sm:col-span-12'} flex items-center gap-1.5`}>
-                              <span className="text-[10px] font-black uppercase text-slate-500 shrink-0">Qty:</span>
-                              <div className="inline-flex items-center border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 p-0.5">
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateManifestItem(item.id, { quantity: Math.max(1, (Number(item.quantity) || 1) - 1) })}
-                                  aria-label={`Decrease quantity for ${item.name}`}
-                                  className="w-6 h-6 rounded bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-black flex items-center justify-center cursor-pointer hover:text-blue-600"
-                                >
-                                  <Minus className="w-3 h-3" />
-                                </button>
-                                <input
-                                  type="number"
-                                  min="1"
-                                  max="99999"
-                                  aria-label={`Quantity for ${item.name}`}
-                                  value={item.quantity ?? 1}
-                                  onChange={(e) => handleUpdateManifestItem(item.id, { quantity: e.target.value })}
-                                  className="w-12 text-center text-xs font-black text-slate-900 dark:text-white bg-transparent border-0 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateManifestItem(item.id, { quantity: (Number(item.quantity) || 1) + 1 })}
-                                  aria-label={`Increase quantity for ${item.name}`}
-                                  className="w-6 h-6 rounded bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-black flex items-center justify-center cursor-pointer hover:text-blue-600"
-                                >
-                                  <Plus className="w-3 h-3" />
-                                </button>
-                              </div>
-                              {(item.unit_name || item.unit) === 'case' && (
-                                <label className="inline-flex items-center gap-1 ml-1 text-[10px] font-bold text-amber-800 dark:text-amber-300">
-                                  <span>Pcs/Case:</span>
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    max="10000"
-                                    aria-label={`Pieces per case for ${item.name}`}
-                                    value={item.pieces_per_case ?? ''}
-                                    onChange={(e) => handleUpdateManifestItem(item.id, { pieces_per_case: e.target.value })}
-                                    className="w-14 px-1.5 py-0.5 rounded-lg border border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-slate-900 text-xs font-mono font-black text-center text-slate-900 dark:text-white"
-                                  />
-                                </label>
-                              )}
-                              <span className="text-[10px] font-bold text-slate-500">{item.unit_name || item.unit || 'pc'}</span>
-                            </div>
-
-                            {isSupplierRtvPortal && (
-                              <div className="sm:col-span-7 flex flex-col xs:flex-row sm:flex-row sm:items-center gap-1 sm:gap-1.5 min-w-0">
-                                <span className="text-[10px] font-black uppercase text-slate-500 shrink-0">Supplier:</span>
-                                <div className="flex-1 min-w-0 w-full">
-                                  <SupplierInput
-                                    id={`manifest-item-supplier-${idx}`}
-                                    name={`manifestItemSupplier_${idx}`}
-                                    value={!isPlaceholderSupplier(item.supplier_name) ? item.supplier_name : ''}
-                                    onChange={(val) => handleUpdateManifestItem(item.id, { supplier_name: val })}
-                                    placeholder="Supplier name (optional)"
-                                    className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-[11px] font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-600"
-                                  />
-                                </div>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Optional Per-Item Commercial Docs (SI / DR / PO) & Batch/Lot # */}
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1.5 border-t border-slate-100/80 dark:border-slate-800/80">
-                            <input
-                              type="text"
-                              aria-label={`Item ${idx + 1} SI #`}
-                              value={item.si_number || ''}
-                              onChange={(e) => handleUpdateManifestItem(item.id, { si_number: e.target.value })}
-                              placeholder="SI # (opt.)"
-                              className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[10.5px] font-mono text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
-                            />
-                            <input
-                              type="text"
-                              aria-label={`Item ${idx + 1} DR #`}
-                              value={item.dr_number || ''}
-                              onChange={(e) => handleUpdateManifestItem(item.id, { dr_number: e.target.value })}
-                              placeholder="DR # (opt.)"
-                              className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[10.5px] font-mono text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
-                            />
-                            <input
-                              type="text"
-                              aria-label={`Item ${idx + 1} PO #`}
-                              value={item.po_number || ''}
-                              onChange={(e) => handleUpdateManifestItem(item.id, { po_number: e.target.value })}
-                              placeholder="Original PO # (opt.)"
-                              className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[10.5px] font-mono text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
-                            />
-                            <input
-                              type="text"
-                              aria-label={`Item ${idx + 1} Batch / Lot #`}
-                              value={item.batch_lot_number || ''}
-                              onChange={(e) => handleUpdateManifestItem(item.id, { batch_lot_number: e.target.value })}
-                              placeholder="Lot # (opt.)"
-                              className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[10.5px] font-mono text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 italic">
-                      💡 All queued items will be bundled under ONE RMA Box Label &amp; tracking number. Total batch quantity updates automatically ({formatManifestBreakdown(manifestItems, false)} across {manifestItems.length} item{manifestItems.length === 1 ? '' : 's'}).
-                    </p>
-                  </div>
-                )}
 
                 {/* 2. PROOF OF PAPERWORK & COMMERCIAL DOCUMENTS */}
                 <div className="space-y-3">
@@ -5332,7 +4778,7 @@ export default function App() {
                 {/* Submit Action Button */}
                 <button
                   type="submit"
-                  disabled={isSubmitting || (manifestItems.length === 0 && !barcodeInput.trim())}
+                  disabled={isSubmitting || !barcodeInput.trim()}
                   className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-black text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 transition-all active:scale-[0.99] cursor-pointer"
                 >
                   {isSubmitting ? (
@@ -5341,11 +4787,7 @@ export default function App() {
                     <Send className="w-5 h-5" />
                   )}
                   <span>
-                    {isSubmitting
-                      ? 'Uploading Proof & Saving...'
-                      : manifestItems.length > 0
-                        ? `Submit Return Manifest (${manifestItems.length + (barcodeInput.trim() ? 1 : 0)} Items)`
-                        : 'Submit Return Report'}
+                    {isSubmitting ? 'Uploading Proof & Saving...' : 'Submit Return Report'}
                   </span>
                 </button>
 
@@ -6068,17 +5510,14 @@ export default function App() {
           const piecesPerCase = prod?.pieces_per_case || prod?.piecesPerCase || null;
           const aeName = prod?.ae_name || prod?.aeName || null;
           const aeEmail = prod?.ae_email || prod?.aeEmail || null;
-          const childIdToMatch = prod?.child_id || editingProduct?.child_id;
 
           if (barcode) {
             // Optimistically update in-memory reports state so UI shows Logged & SKU immediately
             setRecentReportsList(prev => prev.map(rep => {
-              let updated = { ...rep };
-              const isManifestParent = rep.is_parent || (String(rep.name || '').toLowerCase().startsWith('batch return manifest'));
               if (rep.barcode && String(rep.barcode).trim() === barcode) {
-                updated = {
-                  ...updated,
-                  name: isManifestParent ? rep.name : (name || rep.name),
+                return {
+                  ...rep,
+                  name: name || rep.name,
                   code: code || rep.code,
                   status: 'under_inspection',
                   supplier_name: supplierName,
@@ -6088,40 +5527,10 @@ export default function App() {
                   pieces_per_case: piecesPerCase
                 };
               }
-              // Also update child items inside rep.items JSON array
-              let parsedItems = Array.isArray(updated.items)
-                ? [...updated.items]
-                : (typeof updated.items === 'string' ? JSON.parse(updated.items || '[]') : []);
-              if (parsedItems.length > 0) {
-                let itemsChanged = false;
-                parsedItems = parsedItems.map(it => {
-                  const matchesBarcode = barcode && it.barcode && String(it.barcode).trim() === barcode;
-                  const matchesId = childIdToMatch && it.id && String(it.id) === String(childIdToMatch);
-                  if (matchesBarcode || matchesId) {
-                    itemsChanged = true;
-                    return {
-                      ...it,
-                      code: code,
-                      sku: code,
-                      name: name || it.name,
-                      productName: name || it.productName || it.name,
-                      price: price,
-                      price_with_vat: priceWithVat,
-                      supplier_name: supplierName,
-                      unit_name: unitName,
-                      pieces_per_case: piecesPerCase
-                    };
-                  }
-                  return it;
-                });
-                if (itemsChanged) {
-                  updated.items = parsedItems;
-                }
-              }
-              return updated;
+              return rep;
             }));
 
-            // Optimistically update savedProductsList so manifest drawer badge immediately turns green
+            // Optimistically update savedProductsList
             setSavedProductsList(prev => {
               const idx = prev.findIndex(p => p.barcode && String(p.barcode).trim() === barcode);
               const newEntry = {
@@ -6147,85 +5556,8 @@ export default function App() {
               return [...prev, newEntry];
             });
 
-            // Persist to Supabase rma_items, parent rma_reports items array, and report records
+            // Persist to Supabase rma_reports matching barcode
             try {
-              // 1. Update rma_items child table by numeric child id and barcode safely
-              if (childIdToMatch && /^\d+$/.test(String(childIdToMatch))) {
-                try {
-                  await supabase
-                    .from('rma_items')
-                    .update({
-                      sku: code,
-                      name: name,
-                      price: price,
-                      price_with_vat: priceWithVat,
-                      supplier_name: supplierName,
-                      unit_name: unitName
-                    })
-                    .eq('id', Number(childIdToMatch));
-                } catch (e) {
-                  console.warn('Notice updating rma_items by ID:', e?.message);
-                }
-              }
-              if (barcode) {
-                try {
-                  await supabase
-                    .from('rma_items')
-                    .update({
-                      sku: code,
-                      name: name,
-                      price: price,
-                      price_with_vat: priceWithVat,
-                      supplier_name: supplierName,
-                      unit_name: unitName
-                    })
-                    .eq('barcode', String(barcode));
-                } catch (e) {
-                  console.warn('Notice updating rma_items by barcode:', e?.message);
-                }
-              }
-
-              // 2. Update parent rma_reports JSON items array
-              const { data: parentsWithItems } = await supabase
-                .from('rma_reports')
-                .select('id, items')
-                .not('items', 'is', null);
-
-              if (parentsWithItems && parentsWithItems.length > 0) {
-                for (const pr of parentsWithItems) {
-                  let pItems = Array.isArray(pr.items)
-                    ? pr.items
-                    : (typeof pr.items === 'string' ? JSON.parse(pr.items || '[]') : []);
-                  let hasMatch = false;
-                  pItems = pItems.map(it => {
-                    const matchesBarcode = barcode && it.barcode && String(it.barcode).trim() === barcode;
-                    const matchesId = childIdToMatch && it.id && String(it.id) === String(childIdToMatch);
-                    if (matchesBarcode || matchesId) {
-                      hasMatch = true;
-                      return {
-                        ...it,
-                        code: code,
-                        sku: code,
-                        name: name || it.name,
-                        productName: name || it.productName || it.name,
-                        price: price,
-                        price_with_vat: priceWithVat,
-                        supplier_name: supplierName,
-                        unit_name: unitName
-                      };
-                    }
-                    return it;
-                  });
-                  if (hasMatch) {
-                    await supabase
-                      .from('rma_reports')
-                      .update({ items: pItems })
-                      .eq('id', pr.id);
-                  }
-                }
-              }
-
-              // 3. Update rma_reports matching barcode (strictly protect parent manifest names)
               const { data: matchedPending } = await supabase
                 .from('rma_reports')
                 .select('*')
@@ -6235,6 +5567,7 @@ export default function App() {
               await supabase
                 .from('rma_reports')
                 .update({
+                  name: name,
                   code: code,
                   price: price,
                   price_with_vat: priceWithVat,
@@ -6245,14 +5578,6 @@ export default function App() {
                   status: 'under_inspection'
                 })
                 .eq('barcode', barcode);
-
-              // Update name only on non-parent records
-              await supabase
-                .from('rma_reports')
-                .update({ name: name })
-                .eq('barcode', barcode)
-                .neq('is_parent', true)
-                .not('name', 'ilike', 'Batch Return Manifest%');
 
               // If this return was waiting for SKU assignment, dispatch the official RMA report notification email!
               if (matchedPending && matchedPending.length > 0) {
@@ -6319,7 +5644,7 @@ export default function App() {
             isTestRecord(selectedCreditMemoReport) ||
             selectedCreditMemoReports.some(r => isTestRecord(r))
           )
-            ? testReportsList.filter(r => (r.rma_type === 'customer_inbound' || !r.rma_type) && !isManifestSubItem(r, testReportsList))
+            ? testReportsList.filter(r => r.rma_type === 'customer_inbound' || !r.rma_type)
             : customerInboundReports
         }
         savedProductsList={savedProductsList}
@@ -6578,19 +5903,8 @@ export default function App() {
             }
             setRecentReportsList(prev => prev.map(r => {
               const idMatch = r && r.id && updated.id && String(r.id) === String(updated.id);
-              const rmaMatch = r && r.rma_number && updated.rma_number && String(r.rma_number) === String(updated.rma_number) && !r.parent_rma_id;
-              if (idMatch || rmaMatch) {
-                return { ...r, ...updated };
-              }
-              // Also synchronize child sub-items if parent manifest's supplier was updated
-              if (updated.id && r && r.parent_rma_id && String(r.parent_rma_id) === String(updated.id)) {
-                return {
-                  ...r,
-                  supplier_name: updated.supplier_name || r.supplier_name,
-                  supplier: updated.supplier || r.supplier
-                };
-              }
-              return r;
+              const rmaMatch = r && r.rma_number && updated.rma_number && String(r.rma_number) === String(updated.rma_number);
+              return (idMatch || rmaMatch) ? { ...r, ...updated } : r;
             }));
           }
           refreshAllData();

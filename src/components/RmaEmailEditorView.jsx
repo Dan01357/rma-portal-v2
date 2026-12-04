@@ -21,10 +21,6 @@ import { supabase } from '../supabaseClient';
 import {
   formatDateTimeYmdHm,
   formatDateYmd,
-  sumManifestQuantity,
-  summarizeBatchSuppliers,
-  summarizeBatchDocNumbers,
-  isMixedSuppliersSummary,
   isRealSupplierName,
   resolveStrictDrNumber
 } from '../utils/rmaHelpers';
@@ -87,8 +83,11 @@ export default function RmaEmailEditorView({
   const [siNumber, setSiNumber] = useState('');
   const [drNumber, setDrNumber] = useState('');
   const [poNumber, setPoNumber] = useState('');
+  const [batchLotNumber, setBatchLotNumber] = useState('');
+  const [warehouseLocation, setWarehouseLocation] = useState('');
+  const [aeName, setAeName] = useState('');
+  const [aeEmail, setAeEmail] = useState('');
   const [notes, setNotes] = useState('');
-  const [manifestItems, setManifestItems] = useState([]);
 
   const knownSuppliers = useMemo(() => {
     const set = new Set();
@@ -103,78 +102,20 @@ export default function RmaEmailEditorView({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [catalogProducts, allReports]);
 
-  const handleUpdateManifestRow = (idx, patch) => {
-    setManifestItems((prev) => {
-      const next = prev.map((row, i) => (i === idx ? { ...row, ...patch } : row));
-      if (next.length > 0) {
-        if (patch.quantity !== undefined) {
-          setQuantity(sumManifestQuantity(next, 1));
-        }
-        if (patch.supplier_name !== undefined && next.length > 1) {
-          setSupplierName((currSup) => summarizeBatchSuppliers(next, isMixedSuppliersSummary(currSup) ? '' : currSup));
-        }
-      }
-      return next;
-    });
-  };
-
   const hydrateFromReport = (rep) => {
     if (!rep) return;
     setLoadedReport(rep);
     setActiveRmaNumber(rep.rma_number || '');
     setLookupRmaInput(rep.rma_number || '');
     const repSup = String(rep.supplier_name || '').trim();
-    const rawItems = Array.isArray(rep.items) ? rep.items : [];
-    const parentSiFb = rawItems.length === 1
-      ? String(rep.si_number || '').trim()
-      : (!String(rep.si_number || '').includes(',') ? String(rep.si_number || '').trim() : '');
-    const strictParentDr = resolveStrictDrNumber(rep, rep.ai_document_metadata);
-    const parentDrFb = rawItems.length === 1
-      ? strictParentDr
-      : (!strictParentDr.includes(',') ? strictParentDr : '');
-    const parentPoFb = rawItems.length === 1
-      ? String(rep.po_number || '').trim()
-      : (!String(rep.po_number || '').includes(',') ? String(rep.po_number || '').trim() : '');
-    const parentLocFb = rawItems.length === 1
-      ? String(rep.warehouse_location || '').trim()
-      : (!String(rep.warehouse_location || '').includes(',') ? String(rep.warehouse_location || '').trim() : '');
-    const parentAeNameFb = rawItems.length === 1
-      ? String(rep.ae_name || '').trim()
-      : (!String(rep.ae_name || '').includes(',') ? String(rep.ae_name || '').trim() : '');
-    const parentAeEmailFb = rawItems.length === 1
-      ? String(rep.ae_email || '').trim()
-      : (!String(rep.ae_email || '').includes(',') ? String(rep.ae_email || '').trim() : '');
-    const mappedItems = rawItems.map((it) => {
-      const itemSup = it.supplier_name || it.supplierName || it.supplier || (!isMixedSuppliersSummary(repSup) ? repSup : '') || '';
-      return {
-        ...it,
-        name: it.name || it.productName || '',
-        code: it.code || it.sku || '',
-        supplier_name: itemSup,
-        supplierName: itemSup,
-        supplier: itemSup,
-        quantity: Math.max(1, Number(it.quantity ?? it.qty) || 1),
-        unit_name: it.unit_name || it.unit || 'pc',
-        price: Number(it.price || 0),
-        price_with_vat: Number(it.price_with_vat || it.priceWithVat || 0),
-        expiry_date: it.expiry_date ? String(it.expiry_date).slice(0, 10) : '',
-        batch_lot_number: String(it.batch_lot_number ?? '').trim(),
-        si_number: String(it.si_number ?? '').trim() || parentSiFb,
-        dr_number: String(it.dr_number ?? '').trim() || parentDrFb,
-        po_number: String(it.po_number ?? '').trim() || parentPoFb,
-        warehouse_location: String(it.warehouse_location ?? '').trim() || parentLocFb,
-        ae_name: String(it.ae_name ?? '').trim() || parentAeNameFb,
-        ae_email: String(it.ae_email ?? '').trim() || parentAeEmailFb
-      };
-    });
-    setSupplierName(mappedItems.length > 1 ? summarizeBatchSuppliers(mappedItems, isMixedSuppliersSummary(repSup) ? '' : repSup) : repSup);
+    setSupplierName(repSup);
     const fu = rep.ai_document_metadata?.follow_up || {};
     setSupplierEmailTo(String(fu.supplier_email_to || rep.supplier_email_to || '').trim());
     setSupplierEmailCc(String(fu.supplier_email_cc || rep.supplier_email_cc || '').trim());
     setProductName(rep.name || '');
     setSkuCode(rep.code || '');
     setBarcode(rep.barcode || '');
-    setQuantity(mappedItems.length > 1 ? sumManifestQuantity(mappedItems, rep.quantity) : (Number(rep.quantity) || 1));
+    setQuantity(Number(rep.quantity) || 1);
     setUnitName(rep.unit_name || 'pc');
     const netP = Number(rep.price || 0);
     setPrice(netP);
@@ -185,8 +126,11 @@ export default function RmaEmailEditorView({
     setSiNumber(rep.si_number || '');
     setDrNumber(resolveStrictDrNumber(rep, rep.ai_document_metadata));
     setPoNumber(rep.po_number || '');
+    setBatchLotNumber(String(rep.batch_lot_number || '').trim());
+    setWarehouseLocation(String(rep.warehouse_location || '').trim());
+    setAeName(String(rep.ae_name || '').trim());
+    setAeEmail(String(rep.ae_email || '').trim());
     setNotes(String(rep.notes || '').replace(/\[TEST_MODE\]/gi, '').trim());
-    setManifestItems(mappedItems);
   };
 
   const fetchScopedReport = async (targetRma) => {
@@ -275,11 +219,7 @@ export default function RmaEmailEditorView({
         throw new Error('Your Google Sign-In session expired. Please Lock & re-verify with Google.');
       }
 
-      const isBatchEdit = manifestItems.length > 1;
-      const computedBatchQty = isBatchEdit ? sumManifestQuantity(manifestItems, quantity) : Math.max(1, Number(quantity) || 1);
-      const computedBatchSupplier = isBatchEdit
-        ? summarizeBatchSuppliers(manifestItems, isMixedSuppliersSummary(supplierName) ? '' : supplierName.trim())
-        : supplierName.trim();
+      const cleanQty = Math.max(1, Number(quantity) || 1);
 
       const res = await fetch('/api/v1/rma-email-edit', {
         method: 'PATCH',
@@ -291,25 +231,26 @@ export default function RmaEmailEditorView({
           token: gateSession.token,
           rma_number: activeRmaNumber,
           updates: {
-            supplier_name: computedBatchSupplier,
-            ...(manifestItems.length <= 1 ? {
-              supplier_email_to: supplierEmailTo.trim(),
-              supplier_email_cc: supplierEmailCc.trim()
-            } : {}),
+            supplier_name: supplierName.trim(),
+            supplier_email_to: supplierEmailTo.trim(),
+            supplier_email_cc: supplierEmailCc.trim(),
             name: productName.trim(),
             code: skuCode.trim(),
-            quantity: computedBatchQty,
-            total_quantity: computedBatchQty,
+            quantity: cleanQty,
+            total_quantity: cleanQty,
             unit_name: unitName.trim() || 'pc',
             price: parseFloat(price) || 0,
             price_with_vat: parseFloat(priceWithVat) || 0,
             expiry_date: expiryDate ? expiryDate.slice(0, 10) : '',
             ...(loadedReport?.rma_type === 'supplier_outbound' ? { store_branch: null } : { store_branch: storeBranch.trim() }),
-            si_number: isBatchEdit ? (summarizeBatchDocNumbers(manifestItems, 'si_number') || '') : siNumber.trim(),
-            dr_number: isBatchEdit ? (summarizeBatchDocNumbers(manifestItems, 'dr_number') || '') : drNumber.trim(),
-            po_number: isBatchEdit ? (summarizeBatchDocNumbers(manifestItems, 'po_number') || '') : poNumber.trim(),
-            notes: notes.trim(),
-            ...(manifestItems.length > 0 ? { items: manifestItems } : {})
+            si_number: siNumber.trim(),
+            dr_number: drNumber.trim(),
+            po_number: poNumber.trim(),
+            batch_lot_number: batchLotNumber.trim(),
+            warehouse_location: warehouseLocation.trim(),
+            ae_name: aeName.trim(),
+            ae_email: aeEmail.trim().toLowerCase(),
+            notes: notes.trim()
           }
         })
       });
@@ -539,21 +480,14 @@ export default function RmaEmailEditorView({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
                 <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
-                  {manifestItems.length > 1 ? 'Total Quantity (Auto)' : 'Quantity'}
+                  Quantity
                 </label>
                 <input
                   type="number"
                   min="1"
-                  readOnly={manifestItems.length > 1}
-                  value={manifestItems.length > 1 ? sumManifestQuantity(manifestItems, quantity) : quantity}
-                  onChange={(e) => {
-                    if (manifestItems.length <= 1) setQuantity(e.target.value);
-                  }}
-                  className={`w-full px-3 py-2 border rounded-xl text-xs font-bold ${
-                    manifestItems.length > 1
-                      ? 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-not-allowed'
-                      : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
-                  }`}
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  className="w-full px-3 py-2 border rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
                 />
               </div>
               <div>
@@ -609,86 +543,88 @@ export default function RmaEmailEditorView({
           <div className="space-y-2.5">
             <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
               <FileText className="w-3.5 h-3.5 text-indigo-600" />
-              <span>{manifestItems.length > 1 ? 'Supplier, Branch & Expiry' : 'Commercial Documents & Expiry'}</span>
+              <span>Commercial Documents, Logistics &amp; Expiry</span>
             </div>
-            {manifestItems.length <= 1 && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 block mb-1">Sales Invoice (SI) #</label>
-                  <input
-                    type="text"
-                    value={siNumber}
-                    onChange={(e) => setSiNumber(e.target.value)}
-                    placeholder="e.g. SI-2026-8819"
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-bold text-violet-700 dark:text-violet-300 block mb-1">Delivery Receipt (DR) #</label>
-                  <input
-                    type="text"
-                    value={drNumber}
-                    onChange={(e) => setDrNumber(e.target.value)}
-                    placeholder="e.g. DR-44120"
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-violet-200 dark:border-violet-800 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-bold text-amber-700 dark:text-amber-300 block mb-1">Purchase Order (PO) #</label>
-                  <input
-                    type="text"
-                    value={poNumber}
-                    onChange={(e) => setPoNumber(e.target.value)}
-                    placeholder="e.g. PO-99120"
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-amber-200 dark:border-amber-800 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
-                  />
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 block mb-1">Sales Invoice (SI) #</label>
+                <input
+                  type="text"
+                  value={siNumber}
+                  onChange={(e) => setSiNumber(e.target.value)}
+                  placeholder="e.g. SI-2026-8819"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
+                />
               </div>
-            )}
+              <div>
+                <label className="text-[11px] font-bold text-violet-700 dark:text-violet-300 block mb-1">Delivery Receipt (DR) #</label>
+                <input
+                  type="text"
+                  value={drNumber}
+                  onChange={(e) => setDrNumber(e.target.value)}
+                  placeholder="e.g. DR-44120"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-violet-200 dark:border-violet-800 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-amber-700 dark:text-amber-300 block mb-1">Purchase Order (PO) #</label>
+                <input
+                  type="text"
+                  value={poNumber}
+                  onChange={(e) => setPoNumber(e.target.value)}
+                  placeholder="e.g. PO-99120"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-amber-200 dark:border-amber-800 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Batch / Lot #</label>
+                <input
+                  type="text"
+                  value={batchLotNumber}
+                  onChange={(e) => setBatchLotNumber(e.target.value)}
+                  placeholder="e.g. LOT-B42"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
+                />
+              </div>
+            </div>
 
-            <div className={`grid grid-cols-1 ${loadedReport?.rma_type === 'supplier_outbound' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3 pt-1`}>
-              {manifestItems.length <= 1 && (
-                <div>
-                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Supplier Name</label>
-                  <input
-                    type="text"
-                    list="email-editor-supplier-list"
-                    value={supplierName}
-                    onChange={(e) => setSupplierName(e.target.value)}
-                    placeholder="Supplier / Vendor Name"
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
-                  />
-                  <datalist id="email-editor-supplier-list">
-                    {knownSuppliers.map((s) => (
-                      <option key={s} value={s} />
-                    ))}
-                  </datalist>
-                </div>
-              )}
-              {manifestItems.length <= 1 && (
-                <>
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Supplier Email (To)</label>
-                    <input
-                      type="text"
-                      value={supplierEmailTo}
-                      onChange={(e) => setSupplierEmailTo(e.target.value)}
-                      placeholder="claims@supplier.com"
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Supplier Email (CC)</label>
-                    <input
-                      type="text"
-                      value={supplierEmailCc}
-                      onChange={(e) => setSupplierEmailCc(e.target.value)}
-                      placeholder="Optional CC emails"
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
-                    />
-                  </div>
-                </>
-              )}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <div>
+                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Supplier Name</label>
+                <input
+                  type="text"
+                  list="email-editor-supplier-list"
+                  value={supplierName}
+                  onChange={(e) => setSupplierName(e.target.value)}
+                  placeholder="Supplier / Vendor Name"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
+                />
+                <datalist id="email-editor-supplier-list">
+                  {knownSuppliers.map((s) => (
+                    <option key={s} value={s} />
+                  ))}
+                </datalist>
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Supplier Email (To)</label>
+                <input
+                  type="text"
+                  value={supplierEmailTo}
+                  onChange={(e) => setSupplierEmailTo(e.target.value)}
+                  placeholder="claims@supplier.com"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Supplier Email (CC)</label>
+                <input
+                  type="text"
+                  value={supplierEmailCc}
+                  onChange={(e) => setSupplierEmailCc(e.target.value)}
+                  placeholder="Optional CC emails"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
+                />
+              </div>
               {loadedReport?.rma_type !== 'supplier_outbound' && (
                 <div>
                   <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Store / Customer Branch</label>
@@ -701,6 +637,16 @@ export default function RmaEmailEditorView({
                   />
                 </div>
               )}
+              <div>
+                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Warehouse Location</label>
+                <input
+                  type="text"
+                  value={warehouseLocation}
+                  onChange={(e) => setWarehouseLocation(e.target.value)}
+                  placeholder="e.g. Rack B2 / Receiving"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
+                />
+              </div>
               <div>
                 <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Expiry Date</label>
                 <div className="flex items-center gap-2">
@@ -715,196 +661,28 @@ export default function RmaEmailEditorView({
                   </span>
                 </div>
               </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Account Executive (AE)</label>
+                <input
+                  type="text"
+                  value={aeName}
+                  onChange={(e) => setAeName(e.target.value)}
+                  placeholder="Optional AE Name"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">AE Email</label>
+                <input
+                  type="email"
+                  value={aeEmail}
+                  onChange={(e) => setAeEmail(e.target.value)}
+                  placeholder="Optional AE Email"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
+                />
+              </div>
             </div>
           </div>
-
-          {/* Multi-Item Manifest Line Items (if batch ticket) */}
-          {manifestItems.length > 0 && (
-            <div className="space-y-2 p-3.5 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 rounded-2xl">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                  Manifest Line Items ({manifestItems.length})
-                </div>
-                <span className="text-[11px] font-mono font-black px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800">
-                  Total Batch Qty: {sumManifestQuantity(manifestItems, 1)} pcs
-                </span>
-              </div>
-              <div className="space-y-2">
-                {manifestItems.map((it, idx) => (
-                  <div key={idx} className="grid grid-cols-2 sm:grid-cols-8 gap-2 p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700">
-                    <div className="col-span-2">
-                      <label className="text-[9.5px] font-bold text-slate-400 block">Item #{idx + 1} Name</label>
-                      <input
-                        type="text"
-                        value={it.name || ''}
-                        onChange={(e) => handleUpdateManifestRow(idx, { name: e.target.value })}
-                        className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
-                      />
-                    </div>
-                    <div className="col-span-2">
-                      <label className="text-[9.5px] font-bold text-slate-400 block">Supplier Name</label>
-                      <input
-                        type="text"
-                        list="email-editor-supplier-list"
-                        aria-label={`Item #${idx + 1} Supplier Name`}
-                        value={it.supplier_name || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          handleUpdateManifestRow(idx, { supplier_name: val, supplierName: val, supplier: val });
-                        }}
-                        placeholder="Supplier / Vendor..."
-                        className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[9.5px] font-bold text-slate-400 block">SKU</label>
-                      <input
-                        type="text"
-                        value={it.code || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          handleUpdateManifestRow(idx, { code: val, sku: val });
-                        }}
-                        className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[9.5px] font-bold text-slate-400 block">Qty</label>
-                      <input
-                        type="number"
-                        min="1"
-                        aria-label={`Item #${idx + 1} Qty`}
-                        value={it.quantity ?? 1}
-                        onChange={(e) => {
-                          const parsed = parseInt(e.target.value, 10);
-                          const val = Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
-                          handleUpdateManifestRow(idx, { quantity: val });
-                        }}
-                        className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[9.5px] font-bold text-slate-400 block">Net Price</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={it.price ?? 0}
-                        onChange={(e) => {
-                          const net = parseFloat(e.target.value);
-                          handleUpdateManifestRow(idx, {
-                            price: e.target.value,
-                            ...(Number.isFinite(net) ? { price_with_vat: Number((net * 1.12).toFixed(2)) } : {})
-                          });
-                        }}
-                        className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[9.5px] font-bold text-slate-400 block">Supplier Email (To)</label>
-                      <input
-                        type="text"
-                        aria-label={`Item #${idx + 1} Supplier Email`}
-                        value={it.supplier_email_to || ''}
-                        onChange={(e) => handleUpdateManifestRow(idx, { supplier_email_to: e.target.value })}
-                        placeholder="claims@supplier.com"
-                        className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[9.5px] font-bold text-slate-400 block">Expiry Date</label>
-                      <input
-                        type="date"
-                        value={it.expiry_date || ''}
-                        onChange={(e) => handleUpdateManifestRow(idx, { expiry_date: e.target.value })}
-                        className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
-                      />
-                    </div>
-                    <div className="col-span-2 sm:col-span-8 grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
-                      <div>
-                        <label className="text-[9.5px] font-bold text-indigo-700 dark:text-indigo-300 block">Sales Invoice (SI) #</label>
-                        <input
-                          type="text"
-                          aria-label={`Item #${idx + 1} SI number`}
-                          value={it.si_number || ''}
-                          onChange={(e) => handleUpdateManifestRow(idx, { si_number: e.target.value })}
-                          placeholder="e.g. SI-2026-8819"
-                          className="w-full px-2 py-1 rounded-lg border border-indigo-200 dark:border-indigo-800 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[9.5px] font-bold text-violet-700 dark:text-violet-300 block">Delivery Receipt (DR) #</label>
-                        <input
-                          type="text"
-                          aria-label={`Item #${idx + 1} DR number`}
-                          value={it.dr_number || ''}
-                          onChange={(e) => handleUpdateManifestRow(idx, { dr_number: e.target.value })}
-                          placeholder="e.g. DR-44120"
-                          className="w-full px-2 py-1 rounded-lg border border-violet-200 dark:border-violet-800 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[9.5px] font-bold text-amber-700 dark:text-amber-300 block">Original PO #</label>
-                        <input
-                          type="text"
-                          aria-label={`Item #${idx + 1} PO number`}
-                          value={it.po_number || ''}
-                          onChange={(e) => handleUpdateManifestRow(idx, { po_number: e.target.value })}
-                          placeholder="e.g. PO-99120"
-                          className="w-full px-2 py-1 rounded-lg border border-amber-200 dark:border-amber-800 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[9.5px] font-bold text-slate-600 dark:text-slate-300 block">Batch / Lot #</label>
-                        <input
-                          type="text"
-                          aria-label={`Item #${idx + 1} Batch / Lot`}
-                          value={it.batch_lot_number || ''}
-                          onChange={(e) => handleUpdateManifestRow(idx, { batch_lot_number: e.target.value })}
-                          placeholder="e.g. LOT-B42"
-                          className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
-                        />
-                      </div>
-                    </div>
-                    <div className="col-span-2 sm:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
-                      <div>
-                        <label className="text-[9.5px] font-bold text-slate-600 dark:text-slate-300 block">Warehouse Location</label>
-                        <input
-                          type="text"
-                          aria-label={`Item #${idx + 1} Warehouse Location`}
-                          value={it.warehouse_location || ''}
-                          onChange={(e) => handleUpdateManifestRow(idx, { warehouse_location: e.target.value })}
-                          placeholder="e.g. Rack B2 / Receiving"
-                          className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[9.5px] font-bold text-slate-600 dark:text-slate-300 block">Account Executive (AE)</label>
-                        <input
-                          type="text"
-                          aria-label={`Item #${idx + 1} AE Name`}
-                          value={it.ae_name || ''}
-                          onChange={(e) => handleUpdateManifestRow(idx, { ae_name: e.target.value })}
-                          placeholder="Optional AE Name"
-                          className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[9.5px] font-bold text-slate-600 dark:text-slate-300 block">AE Email</label>
-                        <input
-                          type="email"
-                          aria-label={`Item #${idx + 1} AE Email`}
-                          value={it.ae_email || ''}
-                          onChange={(e) => handleUpdateManifestRow(idx, { ae_email: e.target.value })}
-                          placeholder="Optional AE Email"
-                          className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* Notes */}
           <div>

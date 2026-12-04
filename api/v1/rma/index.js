@@ -11,7 +11,6 @@ import {
   isArchivedRecord,
   buildFlatRmaItemRecord,
   buildPoItemRecord,
-  buildGroupedRmaTicketRecord,
   serializeRmaListRows
 } from '../../_lib/rmaApiSerializer.js';
 
@@ -31,7 +30,7 @@ export default async function handler(req, res) {
   const client = await requireApiKey(req, res);
   if (!client) return; // Response already sent by middleware
 
-  // 2. GET: List RMA Reports (default ?view=flat item-level rows; optional ?view=grouped ticket header + items[])
+  // 2. GET: List Single-Item RMA Reports (default ?view=flat; optional ?view=po_items / ?view=compact)
   if (req.method === 'GET') {
     try {
       const {
@@ -43,7 +42,6 @@ export default async function handler(req, res) {
         condition_grade,
         warehouse_location,
         queue,
-        is_parent,
         view,
         test_mode,
         is_test,
@@ -55,10 +53,7 @@ export default async function handler(req, res) {
       const isTestModeRequested = test_mode === 'true' || is_test === 'true' || req.headers['x-test-mode'] === 'true';
       const rawView = String(view || '').trim().toLowerCase();
       const isPoItemsView = rawView === 'po_items' || rawView === 'compact';
-      const resolvedView = isPoItemsView
-        ? 'po_items'
-        : ((rawView === 'grouped' || is_parent === 'true') ? 'grouped' : 'flat');
-      const isParentOnly = is_parent === 'true' && rawView !== 'flat' && !isPoItemsView;
+      const resolvedView = isPoItemsView ? 'po_items' : 'flat';
 
       const numLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200);
       const numOffset = Math.max(parseInt(offset, 10) || 0, 0);
@@ -88,8 +83,7 @@ export default async function handler(req, res) {
       // For po_items/compact, serialize as flat first so all live/test/trash/queue/search filters
       // evaluate accurately, then project each paginated record with buildPoItemRecord().
       const serializedList = serializeRmaListRows(allRows, {
-        view: isPoItemsView ? 'flat' : resolvedView,
-        isParentOnly,
+        view: 'flat',
         productByBarcode,
         queue
       });
@@ -117,10 +111,7 @@ export default async function handler(req, res) {
         if (rma_type && item.rma_type !== rma_type) return false;
         if (barcode) {
           const wantBc = String(barcode).trim();
-          const lineMatches = resolvedView === 'grouped' && Array.isArray(item.items)
-            ? item.items.some((it) => String(it?.barcode || '').trim() === wantBc)
-            : String(item.barcode || '').trim() === wantBc;
-          if (!lineMatches) return false;
+          if (String(item.barcode || '').trim() !== wantBc) return false;
         }
 
         const itemDisp = String(item.disposition || '').toLowerCase();
@@ -212,15 +203,7 @@ export default async function handler(req, res) {
 
         if (search) {
           const q = String(search).trim().toLowerCase();
-          const lineMatch = resolvedView === 'grouped' && Array.isArray(item.items)
-            ? item.items.some((it) => (
-                String(it?.name || '').toLowerCase().includes(q) ||
-                String(it?.sku || '').toLowerCase().includes(q) ||
-                String(it?.barcode || '').toLowerCase().includes(q) ||
-                String(it?.supplier_name || '').toLowerCase().includes(q)
-              ))
-            : false;
-          const matches = lineMatch || (
+          const matches = (
             String(item.name || '').toLowerCase().includes(q) ||
             String(item.sku || '').toLowerCase().includes(q) ||
             String(item.barcode || '').toLowerCase().includes(q) ||
@@ -260,7 +243,7 @@ export default async function handler(req, res) {
     }
   }
 
-  // 3. POST: Create new Single or Multi-Item Batch RMA Report
+  // 3. POST: Create new Single-Item RMA Report (1 RMA = 1 Product Line Item = 1 Unique QR)
   if (req.method === 'POST') {
     try {
       let body = req.body;
@@ -305,7 +288,14 @@ export default async function handler(req, res) {
       } = body || {};
 
       const inputItems = parseItemsArray(rawItemsInput);
-      const isBatch = inputItems.length > 1;
+      if (inputItems.length > 1) {
+        return sendJson(res, 400, {
+          success: false,
+          error: 'BATCH_RMA_REMOVED',
+          message: 'Multi-item Batch RMAs have been removed. Submit 1 POST /api/v1/rma request per returned product line item so each item receives its own unique RMA number and QR code.'
+        });
+      }
+
       const singleFallbackItem = inputItems.length === 1 ? inputItems[0] : null;
       const effBarcode = String(barcode || singleFallbackItem?.barcode || '').trim();
       const effName = String(name || singleFallbackItem?.name || singleFallbackItem?.productName || '').trim();
@@ -319,38 +309,19 @@ export default async function handler(req, res) {
         isItemNoBarcode(singleFallbackItem, effBarcode)
       );
 
-      if (isBatch) {
-        const invalidItem = inputItems.find((it) => !it?.barcode || !(it?.name || it?.productName));
-        if (invalidItem) {
-          return sendJson(res, 400, {
-            success: false,
-            error: 'VALIDATION_ERROR',
-            message: 'Every entry in "items" must include "barcode" and "name".'
-          });
-        }
-        const missingExpiry = inputItems.find((it) => !isItemNoBarcode(it) && !String(it?.expiry_date || effExpiry || '').trim());
-        if (missingExpiry) {
-          return sendJson(res, 400, {
-            success: false,
-            error: 'MISSING_EXPIRY_DATE',
-            message: 'Product expiration date ("expiry_date") is mandatory for every RMA item.'
-          });
-        }
-      } else {
-        if (!effBarcode || !effName) {
-          return sendJson(res, 400, {
-            success: false,
-            error: 'VALIDATION_ERROR',
-            message: 'Both "barcode" and "name" are required fields.'
-          });
-        }
-        if (!effIsNoBarcode && !effExpiry) {
-          return sendJson(res, 400, {
-            success: false,
-            error: 'MISSING_EXPIRY_DATE',
-            message: 'Product expiration date ("expiry_date") is mandatory for all RMA reports across Customer Hub and Supplier RTV.'
-          });
-        }
+      if (!effBarcode || !effName) {
+        return sendJson(res, 400, {
+          success: false,
+          error: 'VALIDATION_ERROR',
+          message: 'Both "barcode" and "name" are required fields.'
+        });
+      }
+      if (!effIsNoBarcode && !effExpiry) {
+        return sendJson(res, 400, {
+          success: false,
+          error: 'MISSING_EXPIRY_DATE',
+          message: 'Product expiration date ("expiry_date") is mandatory for all RMA reports across Customer Hub and Supplier RTV.'
+        });
       }
 
       const isTestMode = Boolean(body?.is_test === true || req.query.test_mode === 'true' || req.query.is_test === 'true' || req.headers['x-test-mode'] === 'true');
@@ -395,143 +366,6 @@ export default async function handler(req, res) {
       const effRmaType = rma_type === 'supplier_outbound' ? 'supplier_outbound' : 'customer_inbound';
       const normalizedLoc = normalizeWarehouseLocation(warehouse_location, { rma_type: effRmaType });
       const resolvedStoreBranch = effRmaType === 'supplier_outbound' ? null : (store_branch ? String(store_branch).trim() : null);
-
-      if (isBatch) {
-        const cleanItems = inputItems.map((it) => {
-          const itemSku = it.sku || it.code || null;
-          const unitPrice = parseFloat(it.price) || 0;
-          const unitPriceVat = parseFloat(it.price_with_vat || it.priceWithVat || unitPrice) || unitPrice;
-          return {
-            barcode: String(it.barcode).trim(),
-            code: itemSku ? String(itemSku).trim() : null,
-            name: String(it.name || it.productName).trim(),
-            quantity: Math.max(1, parseInt(it.quantity ?? it.qty, 10) || 1),
-            unit_name: String(it.unit_name || it.unit || 'pc').trim(),
-            price: unitPrice,
-            price_with_vat: unitPriceVat,
-            supplier_name: it.supplier_name ? String(it.supplier_name).trim() : (supplier_name || 'Pending Assignment'),
-            expiry_date: String(it.expiry_date || effExpiry || '').trim() || null,
-            batch_lot_number: it.batch_lot_number || null,
-            reason: it.reason || reason || 'Damaged Box / Crushed Packaging',
-            explanation: it.explanation ?? explanation ?? null,
-            photos: Array.isArray(it.photos) ? it.photos : []
-          };
-        });
-
-        const totalQty = cleanItems.reduce((s, it) => s + it.quantity, 0);
-        const totalPrice = Number(cleanItems.reduce((s, it) => s + (it.price * it.quantity), 0).toFixed(2));
-        const totalPriceVat = Number(cleanItems.reduce((s, it) => s + (it.price_with_vat * it.quantity), 0).toFixed(2));
-        const distinctSuppliers = Array.from(new Set(cleanItems.map((it) => it.supplier_name).filter(Boolean)));
-        const batchSupplier = distinctSuppliers.length === 1 ? distinctSuppliers[0] : (supplier_name || 'Mixed Suppliers');
-        const allPhotos = Array.from(new Set([
-          ...(Array.isArray(photos) ? photos : []),
-          ...cleanItems.flatMap((it) => it.photos || [])
-        ]));
-
-        const parentPayload = {
-          rma_number: rmaNumber,
-          rma_type: effRmaType,
-          is_parent: true,
-          parent_rma_id: null,
-          barcode: rmaNumber,
-          code: null,
-          name: `Batch Return Manifest (${cleanItems.length} items)`,
-          quantity: totalQty,
-          total_items: cleanItems.length,
-          total_quantity: totalQty,
-          supplier_name: batchSupplier,
-          price: totalPrice,
-          price_with_vat: totalPriceVat,
-          unit_name: cleanItems.every((it) => it.unit_name === cleanItems[0].unit_name) ? cleanItems[0].unit_name : 'mixed',
-          status: status || 'received_at_dock',
-          condition_grade: condition_grade || 'B - Damaged Packaging Only',
-          disposition: disposition || 'Pending Triage',
-          warehouse_location: normalizedLoc,
-          inspected_by: inspected_by ? String(inspected_by).trim() : null,
-          inspected_at: inspected_by ? new Date().toISOString() : null,
-          reason: `Multi-Item Defect (${cleanItems.length} items)`,
-          explanation: explanation || null,
-          photos: allPhotos,
-          items: cleanItems,
-          reporter_name: reporter_name ? String(reporter_name).trim() : client.name,
-          reporter_contact: reporter_contact ? String(reporter_contact).trim() : null,
-          reported_by: `${client.name} (API)`,
-          ae_name: ae_name || null,
-          ae_email: ae_email || null,
-          store_branch: resolvedStoreBranch,
-          invoice_dr_number: invoice_dr_number ? String(invoice_dr_number).trim() : null,
-          si_number: si_number ? String(si_number).trim() : null,
-          dr_number: dr_number ? String(dr_number).trim() : null,
-          po_number: po_number ? String(po_number).trim() : null,
-          expiry_date: effExpiry || cleanItems[0]?.expiry_date || null,
-          ai_document_metadata: {
-            ...(body.ai_document_metadata || {}),
-            ...(isTestMode ? { is_test: true } : {})
-          },
-          notes: isTestMode ? `[TEST_MODE] ${notes || ''}`.trim() : (notes ? String(notes).trim() : `Submitted via REST API by ${client.name}`),
-          created_at: new Date().toISOString()
-        };
-
-        const { data: parentRow, error: parentErr } = await supabase
-          .from('rma_reports')
-          .insert(parentPayload)
-          .select('*')
-          .single();
-
-        if (parentErr) {
-          return sendJson(res, 500, { success: false, error: 'INSERT_ERROR', message: parentErr.message });
-        }
-
-        const childRowsPayload = cleanItems.map((it) => ({
-          rma_number: rmaNumber,
-          parent_rma_id: parentRow.id,
-          is_parent: false,
-          rma_type: effRmaType,
-          barcode: it.barcode,
-          code: it.code,
-          name: it.name,
-          quantity: it.quantity,
-          unit_name: it.unit_name,
-          supplier_name: it.supplier_name,
-          price: it.price,
-          price_with_vat: it.price_with_vat,
-          status: parentPayload.status,
-          condition_grade: parentPayload.condition_grade,
-          disposition: parentPayload.disposition,
-          warehouse_location: normalizedLoc,
-          reason: it.reason,
-          explanation: it.explanation,
-          expiry_date: it.expiry_date,
-          batch_lot_number: it.batch_lot_number,
-          photos: it.photos,
-          si_number: parentPayload.si_number,
-          dr_number: parentPayload.dr_number,
-          po_number: parentPayload.po_number,
-          invoice_dr_number: parentPayload.invoice_dr_number,
-          store_branch: resolvedStoreBranch,
-          reporter_name: parentPayload.reporter_name,
-          reporter_contact: parentPayload.reporter_contact,
-          reported_by: parentPayload.reported_by,
-          ai_document_metadata: parentPayload.ai_document_metadata,
-          notes: parentPayload.notes,
-          created_at: parentPayload.created_at
-        }));
-
-        const { data: insertedChildren } = await supabase
-          .from('rma_reports')
-          .insert(childRowsPayload)
-          .select('*');
-
-        return sendJson(res, 201, {
-          success: true,
-          message: `Batch RMA report ${rmaNumber} (${cleanItems.length} items) created successfully.`,
-          client: client.name,
-          data: buildGroupedRmaTicketRecord({
-            parentRow,
-            allRows: [parentRow, ...(Array.isArray(insertedChildren) ? insertedChildren : [])]
-          })
-        });
-      }
 
       const singleCode = sku ?? code ?? singleFallbackItem?.sku ?? singleFallbackItem?.code ?? null;
       const singleUnitPrice = parseFloat(singleFallbackItem?.price ?? price) || 0;

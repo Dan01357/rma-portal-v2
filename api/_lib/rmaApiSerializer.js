@@ -105,16 +105,6 @@ export function isArchivedRecord(item) {
   );
 }
 
-export function isBatchManifestRow(row) {
-  if (!row || typeof row !== 'object') return false;
-  const parsedItems = parseItemsArray(row.items);
-  return Boolean(
-    row.is_parent === true ||
-    parsedItems.length > 1 ||
-    String(row.name || '').toLowerCase().startsWith('batch return manifest')
-  );
-}
-
 function cleanValidSku(rawSku, barcode) {
   const clean = String(rawSku || '').trim();
   const cleanBc = String(barcode || '').trim();
@@ -145,138 +135,87 @@ function computeNormalizedUnitPrices(source, matchedProd = null) {
 }
 
 /**
- * Matches a child `rma_reports` row to a batch item cleanly using `usedChildIds`
- * so duplicate-barcode lines inside the same batch resolve to distinct child rows.
- */
-function findMatchingChildRow(parentRow, item, lineIdx, allRows, usedChildIds) {
-  const itemBc = String(item?.barcode || '').trim();
-  const itemName = String(item?.name || item?.productName || '').trim().toLowerCase();
-  const itemQty = Number(item?.quantity ?? item?.qty ?? 1) || 1;
-
-  const candidates = (allRows || []).filter((other) => (
-    other &&
-    other.id !== parentRow.id &&
-    !other.is_parent &&
-    !usedChildIds.has(other.id) &&
-    (other.parent_rma_id === parentRow.id || other.rma_number === parentRow.rma_number)
-  ));
-
-  // Prefer exact barcode + name + quantity match, then barcode match, then positional fallback
-  const exactMatch = candidates.find((c) => (
-    String(c.barcode || '').trim() === itemBc &&
-    (!itemName || String(c.name || '').trim().toLowerCase() === itemName) &&
-    (Number(c.quantity || 1) === itemQty)
-  ));
-  if (exactMatch) return exactMatch;
-
-  const barcodeMatch = itemBc ? candidates.find((c) => String(c.barcode || '').trim() === itemBc) : null;
-  if (barcodeMatch) return barcodeMatch;
-
-  return candidates[lineIdx] || null;
-}
-
-/**
- * Normalizes a single line item cleanly without redundant aliases (`code`, `productName`, `unit`).
+ * Normalizes a single standalone RMA product record cleanly without redundant aliases.
  */
 export function normalizeRmaLineItem(item = {}, {
-  parent = null,
   childRow = null,
   productByBarcode = new Map(),
   lineIndex = 0
 } = {}) {
-  const barcode = String(item?.barcode || childRow?.barcode || parent?.barcode || '').trim();
+  const source = childRow || item || {};
+  const barcode = String(item?.barcode || source?.barcode || '').trim();
   const matchedProd = barcode ? productByBarcode.get(barcode) : null;
   const sku = cleanValidSku(
-    item?.sku || item?.code || childRow?.code || childRow?.sku || matchedProd?.code,
+    item?.sku || item?.code || source?.code || source?.sku || matchedProd?.code,
     barcode
   );
-  const rawName = item?.name || item?.productName || childRow?.name || matchedProd?.name || `Item #${lineIndex + 1}`;
+  const rawName = item?.name || item?.productName || source?.name || matchedProd?.name || `Item #${lineIndex + 1}`;
   const name = String(rawName).trim();
-  const quantity = Math.max(1, parseInt(item?.quantity ?? item?.qty ?? childRow?.quantity ?? parent?.quantity ?? 1, 10) || 1);
-  const unitName = String(item?.unit_name || item?.unit || childRow?.unit_name || parent?.unit_name || 'pc').trim() || 'pc';
-  const rawSup = item?.supplier_name || item?.supplierName || childRow?.supplier_name || matchedProd?.supplier_name || parent?.supplier_name || 'Pending Assignment';
-  const supplierName = (rawSup && rawSup !== 'Pending Assignment' && rawSup !== 'Mixed Suppliers')
+  const quantity = Math.max(1, parseInt(item?.quantity ?? item?.qty ?? source?.quantity ?? 1, 10) || 1);
+  const unitName = String(item?.unit_name || item?.unit || source?.unit_name || 'pc').trim() || 'pc';
+  const rawSup = item?.supplier_name || item?.supplierName || source?.supplier_name || matchedProd?.supplier_name || 'Pending Assignment';
+  const supplierName = (rawSup && rawSup !== 'Pending Assignment')
     ? rawSup
-    : (matchedProd?.supplier_name || childRow?.supplier_name || rawSup || 'Pending Assignment');
+    : (matchedProd?.supplier_name || source?.supplier_name || rawSup || 'Pending Assignment');
 
-  const prices = computeNormalizedUnitPrices(childRow || item, matchedProd);
-  const effectiveRowForReorder = childRow || item || parent;
+  const prices = computeNormalizedUnitPrices(source, matchedProd);
   const reorderInfo = resolveApiReorderStatus({
-    ...parent,
-    ...item,
-    ...(childRow || {}),
-    ai_document_metadata: {
-      ...(parent?.ai_document_metadata || {}),
-      ...(childRow?.ai_document_metadata || {}),
-      ...(item?.reorder_status ? { reorder: { ...(parent?.ai_document_metadata?.reorder || {}), status: item.reorder_status } } : {})
-    }
+    ...source,
+    ...(item && item !== source ? item : {})
   });
 
-  const effectiveStatus = item?.status || childRow?.status || (
-    (parent?.status === 'restocked' || parent?.status === 'scrapped' || parent?.status === 'closed' || parent?.status === 'resolved')
-      ? parent.status
-      : (parent?.status || 'received_at_dock')
-  );
+  const effectiveStatus = item?.status || source?.status || 'received_at_dock';
 
   const resolveDocField = (field) => {
     const fromItem = String(item?.[field] || '').trim();
     if (fromItem) return fromItem;
-    const fromChild = String(childRow?.[field] || '').trim();
-    if (fromChild) return fromChild;
-    const parentVal = String(parent?.[field] || '').trim();
-    if (parentVal && (!parent || !isBatchManifestRow(parent) || !parentVal.includes(','))) {
-      return parentVal;
-    }
-    return null;
+    const fromRow = String(source?.[field] || '').trim();
+    return fromRow || null;
   };
 
   return {
     line_number: lineIndex + 1,
-    ...(childRow?.id ? { id: childRow.id } : {}),
+    ...(source?.id ? { id: source.id } : {}),
     sku,
     barcode,
     name,
     quantity,
     unit_name: unitName,
-    pieces_per_case: item?.pieces_per_case ?? item?.piecesPerCase ?? childRow?.pieces_per_case ?? matchedProd?.pieces_per_case ?? null,
+    pieces_per_case: item?.pieces_per_case ?? item?.piecesPerCase ?? source?.pieces_per_case ?? matchedProd?.pieces_per_case ?? null,
     price: prices.price,
     price_with_vat: prices.price_with_vat,
     po_number: resolveDocField('po_number'),
     si_number: resolveDocField('si_number'),
     dr_number: resolveDocField('dr_number'),
-    expiry_date: item?.expiry_date || childRow?.expiry_date || parent?.expiry_date || null,
-    batch_lot_number: item?.batch_lot_number || childRow?.batch_lot_number || parent?.batch_lot_number || null,
-    reason: item?.reason || childRow?.reason || parent?.reason || '1- Damaged Box / Damaged Packaging',
-    explanation: item?.explanation ?? childRow?.explanation ?? parent?.explanation ?? '',
+    expiry_date: item?.expiry_date || source?.expiry_date || null,
+    batch_lot_number: item?.batch_lot_number || source?.batch_lot_number || null,
+    reason: item?.reason || source?.reason || '1- Damaged Box / Damaged Packaging',
+    explanation: item?.explanation ?? source?.explanation ?? '',
     supplier_name: supplierName,
-    condition_grade: item?.condition_grade || childRow?.condition_grade || parent?.condition_grade || 'B - Damaged Packaging Only',
-    disposition: item?.disposition || childRow?.disposition || parent?.disposition || 'Pending',
-    warehouse_location: item?.warehouse_location || childRow?.warehouse_location || parent?.warehouse_location || null,
+    condition_grade: item?.condition_grade || source?.condition_grade || 'B - Damaged Packaging Only',
+    disposition: item?.disposition || source?.disposition || 'Pending',
+    warehouse_location: item?.warehouse_location || source?.warehouse_location || null,
     status: effectiveStatus,
-    needs_reorder: getItemNeedsReorder(effectiveRowForReorder),
+    needs_reorder: getItemNeedsReorder(source),
     reorder_status: reorderInfo.status,
     reorder_po_number: reorderInfo.poNumber,
-    photos: Array.isArray(item?.photos) ? item.photos : (Array.isArray(childRow?.photos) ? childRow.photos : [])
+    photos: Array.isArray(item?.photos) ? item.photos : (Array.isArray(source?.photos) ? source.photos : [])
   };
 }
 
 /**
- * Builds one clean flat item-level record (used by default `GET /api/v1/rma` & queues).
- * Never emits an `items` array and never leaks parent batch `total_items` / `total_quantity`.
+ * Builds one clean flat single-item RMA record (1 RMA = 1 Product Line Item = 1 Unique QR).
  */
 export function buildFlatRmaItemRecord({
-  parent = null,
   item = null,
   childRow = null,
   productByBarcode = new Map(),
   lineIndex = 0,
-  isBatch = false,
   includeRecoverySource = false
 } = {}) {
-  const baseTicket = parent || childRow || {};
-  const line = normalizeRmaLineItem(item || childRow || parent || {}, {
-    parent: baseTicket,
-    childRow: childRow || (parent ? null : baseTicket),
+  const baseTicket = childRow || item || {};
+  const line = normalizeRmaLineItem(item || baseTicket, {
+    childRow: baseTicket,
     productByBarcode,
     lineIndex
   });
@@ -284,20 +223,20 @@ export function buildFlatRmaItemRecord({
   const isSupplier = baseTicket.rma_type === 'supplier_outbound';
   const reorderInfo = resolveApiReorderStatus({
     ...baseTicket,
-    ...(childRow || {}),
-    ...(item || {})
+    ...(item && item !== baseTicket ? item : {})
   });
-  const effectiveMeta = childRow?.ai_document_metadata || baseTicket.ai_document_metadata || {};
+  const effectiveMeta = baseTicket.ai_document_metadata || {};
+  const isSplitChild = Boolean(
+    baseTicket.parent_rma_id && /-[B-Z]$/i.test(String(baseTicket.rma_number || '').trim())
+  );
 
   const flat = {
-    id: childRow?.id || baseTicket.id,
+    id: baseTicket.id,
     rma_number: baseTicket.rma_number,
     rma_type: baseTicket.rma_type || 'customer_inbound',
-    is_batch: Boolean(isBatch),
-    is_parent: false,
-    parent_rma_id: childRow?.parent_rma_id ?? (parent ? parent.id : (baseTicket.parent_rma_id ?? null)),
+    parent_rma_id: baseTicket.parent_rma_id ?? null,
+    is_split_child: isSplitChild,
     line_number: line.line_number,
-    ...(isBatch ? { manifest_item_id: item?.id || `${baseTicket.rma_number}::${line.barcode || lineIndex}::${lineIndex}` } : {}),
     po_number: line.po_number || null,
     si_number: line.si_number || null,
     dr_number: line.dr_number || null,
@@ -335,13 +274,13 @@ export function buildFlatRmaItemRecord({
     gps_latitude: baseTicket.gps_latitude ?? null,
     gps_longitude: baseTicket.gps_longitude ?? null,
     gps_address: baseTicket.gps_address || null,
-    notes: childRow?.notes ?? baseTicket.notes ?? null,
-    is_test: Boolean(isTestRecord(baseTicket) || isTestRecord(childRow)),
-    is_trashed: Boolean(isTrashedRecord(baseTicket) || isTrashedRecord(childRow)),
-    is_archived: Boolean(isArchivedRecord(baseTicket) || isArchivedRecord(childRow)),
+    notes: baseTicket.notes ?? null,
+    is_test: Boolean(isTestRecord(baseTicket)),
+    is_trashed: Boolean(isTrashedRecord(baseTicket)),
+    is_archived: Boolean(isArchivedRecord(baseTicket)),
     ai_document_metadata: effectiveMeta,
     audit_trail: Array.isArray(baseTicket.audit_trail) ? baseTicket.audit_trail : [],
-    created_at: childRow?.created_at || baseTicket.created_at
+    created_at: baseTicket.created_at
   };
 
   if (includeRecoverySource) {
@@ -351,7 +290,7 @@ export function buildFlatRmaItemRecord({
 }
 
 /**
- * Projects a flat item-level RMA record into the ultra-lightweight PO-Deduction view
+ * Projects a flat single-item RMA record into the ultra-lightweight PO-Deduction view
  * (`?view=po_items` / `?view=compact`). Excludes all bloat (audit_trail, ai_document_metadata,
  * photo URLs, follow_up schedules, GPS, notes).
  */
@@ -395,10 +334,7 @@ export function buildPoItemRecord(flat = {}) {
   );
 
   const lineRef = Number(flat.line_number) || 1;
-  const itemKey = String(
-    flat.manifest_item_id ||
-    `${flat.rma_number || 'RMA'}::${flat.barcode || lineRef}::${lineRef - 1}`
-  );
+  const itemKey = `${flat.rma_number || 'RMA'}::${flat.barcode || lineRef}::${lineRef - 1}`;
 
   return {
     // Identifiers
@@ -440,201 +376,25 @@ export function buildPoItemRecord(flat = {}) {
 }
 
 /**
- * Builds one clean grouped ticket record (`?view=grouped` / `GET /api/v1/rma/{rma_number}`).
- * Top-level strictly contains ticket header metadata & totals; all per-item product fields live in `items[]`.
- */
-export function buildGroupedRmaTicketRecord({
-  parentRow,
-  allRows = [],
-  productByBarcode = new Map()
-} = {}) {
-  const isBatch = isBatchManifestRow(parentRow);
-  const rawItems = parseItemsArray(parentRow.items);
-  const childRows = (allRows || []).filter((other) => (
-    other &&
-    other.id !== parentRow.id &&
-    !other.is_parent &&
-    (other.parent_rma_id === parentRow.id || other.rma_number === parentRow.rma_number)
-  ));
-
-  const usedChildIds = new Set();
-  let normalizedItems = [];
-
-  if (rawItems.length > 0) {
-    normalizedItems = rawItems.map((it, idx) => {
-      const matchedChild = isBatch
-        ? findMatchingChildRow(parentRow, it, idx, allRows, usedChildIds)
-        : null;
-      if (matchedChild?.id) usedChildIds.add(matchedChild.id);
-      return normalizeRmaLineItem(it, {
-        parent: parentRow,
-        childRow: matchedChild,
-        productByBarcode,
-        lineIndex: idx
-      });
-    });
-  } else if (childRows.length > 0) {
-    normalizedItems = childRows.map((ch, idx) => normalizeRmaLineItem(ch, {
-      parent: parentRow,
-      childRow: ch,
-      productByBarcode,
-      lineIndex: idx
-    }));
-  } else {
-    normalizedItems = [
-      normalizeRmaLineItem(parentRow, {
-        parent: null,
-        childRow: parentRow,
-        productByBarcode,
-        lineIndex: 0
-      })
-    ];
-  }
-
-  const totalItems = normalizedItems.length;
-  const totalQuantity = normalizedItems.reduce((sum, it) => sum + Number(it.quantity || 1), 0);
-  const totalPrice = Number(normalizedItems.reduce((sum, it) => sum + ((Number(it.price) || 0) * (Number(it.quantity) || 1)), 0).toFixed(2));
-  const totalPriceWithVat = Number(normalizedItems.reduce((sum, it) => sum + ((Number(it.price_with_vat) || 0) * (Number(it.quantity) || 1)), 0).toFixed(2));
-
-  const isSupplier = parentRow.rma_type === 'supplier_outbound';
-  const reorderInfo = resolveApiReorderStatus(parentRow);
-
-  return {
-    id: parentRow.id,
-    rma_number: parentRow.rma_number,
-    rma_type: parentRow.rma_type || 'customer_inbound',
-    is_batch: isBatch,
-    is_parent: Boolean(parentRow.is_parent || isBatch),
-    po_number: parentRow.po_number || null,
-    si_number: parentRow.si_number || null,
-    dr_number: parentRow.dr_number || null,
-    invoice_dr_number: parentRow.invoice_dr_number || null,
-    store_branch: isSupplier ? null : (parentRow.store_branch || null),
-    supplier_name: parentRow.supplier_name || (normalizedItems[0]?.supplier_name || 'Pending Assignment'),
-    status: parentRow.status || 'pending',
-    condition_grade: parentRow.condition_grade || 'B - Damaged Packaging Only',
-    disposition: parentRow.disposition || 'Pending',
-    warehouse_location: parentRow.warehouse_location || null,
-    total_items: totalItems,
-    total_quantity: totalQuantity,
-    total_price: totalPrice,
-    total_price_with_vat: totalPriceWithVat,
-    needs_reorder: getItemNeedsReorder(parentRow),
-    reorder_status: reorderInfo.status,
-    reordered_at: reorderInfo.reorderedAt,
-    reordered_by: reorderInfo.reorderedBy,
-    reorder_po_number: reorderInfo.poNumber,
-    reorder_notes: reorderInfo.notes,
-    reporter_name: parentRow.reporter_name || null,
-    reporter_contact: parentRow.reporter_contact || null,
-    reported_by: parentRow.reported_by || null,
-    ae_name: parentRow.ae_name || null,
-    ae_email: parentRow.ae_email || null,
-    gps_latitude: parentRow.gps_latitude ?? null,
-    gps_longitude: parentRow.gps_longitude ?? null,
-    gps_address: parentRow.gps_address || null,
-    notes: parentRow.notes || null,
-    is_test: Boolean(isTestRecord(parentRow)),
-    is_trashed: Boolean(isTrashedRecord(parentRow)),
-    is_archived: Boolean(isArchivedRecord(parentRow)),
-    ai_document_metadata: parentRow.ai_document_metadata || {},
-    audit_trail: Array.isArray(parentRow.audit_trail) ? parentRow.audit_trail : [],
-    created_at: parentRow.created_at,
-    items: normalizedItems
-  };
-}
-
-/**
- * Unpacks or groups `rma_reports` rows into consistent API entities with zero double-counting.
+ * Serializes `rma_reports` rows 1-to-1 into clean single-item API entities.
+ * Supports `view='flat'` (default) and `view='po_items'` / `'compact'`.
  */
 export function serializeRmaListRows(allRows = [], {
   view = 'flat',
-  isParentOnly = false,
   productByBarcode = new Map(),
   queue = ''
 } = {}) {
   const cleanQueue = String(queue || '').trim().toLowerCase();
   const includeRecovery = cleanQueue === 'reorder' || cleanQueue === 'scrap' || cleanQueue === 'scrapped';
 
-  if (view === 'grouped' || isParentOnly) {
-    const grouped = [];
-    const seenChildIds = new Set();
-
-    // Index parent rows first so children of batches aren't emitted separately
-    allRows.forEach((r) => {
-      if (!r) return;
-      if (isBatchManifestRow(r)) {
-        if (isParentOnly && r.is_parent !== true) return;
-        const ticket = buildGroupedRmaTicketRecord({ parentRow: r, allRows, productByBarcode });
-        ticket.items.forEach((it) => { if (it.id) seenChildIds.add(it.id); });
-        grouped.push(ticket);
-      }
-    });
-
-    if (!isParentOnly) {
-      allRows.forEach((r) => {
-        if (!r || isBatchManifestRow(r)) return;
-        if (r.parent_rma_id || seenChildIds.has(r.id)) return;
-        grouped.push(buildGroupedRmaTicketRecord({ parentRow: r, allRows, productByBarcode }));
-      });
-    }
-
-    grouped.sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
-    return grouped;
-  }
-
-  // Default flat item-level mode
-  const flatList = [];
-  const usedChildIds = new Set();
-  const seenManifestLineKeys = new Set();
-
-  // Pass 1: Unpack every multi-item batch manifest cleanly
-  allRows.forEach((r) => {
-    if (!r || !isBatchManifestRow(r)) return;
-    const parsedItems = parseItemsArray(r.items);
-    if (parsedItems.length === 0) return;
-
-    parsedItems.forEach((childItem, idx) => {
-      const matchedChild = findMatchingChildRow(r, childItem, idx, allRows, usedChildIds);
-      if (matchedChild?.id) usedChildIds.add(matchedChild.id);
-      const bc = String(childItem?.barcode || matchedChild?.barcode || '').trim();
-      if (bc) seenManifestLineKeys.add(`${r.rma_number}::${bc}`);
-
-      flatList.push(buildFlatRmaItemRecord({
-        parent: r,
-        item: childItem,
-        childRow: matchedChild,
-        productByBarcode,
-        lineIndex: idx,
-        isBatch: true,
-        includeRecoverySource: includeRecovery
-      }));
-    });
-  });
-
-  // Pass 2: Add standalone single-item tickets and unlinked child rows (no duplicates)
-  allRows.forEach((r) => {
-    if (!r || isBatchManifestRow(r)) return;
-    if (usedChildIds.has(r.id)) return;
-
-    const rBarcode = String(r.barcode || '').trim();
-    const dedupKey = `${r.rma_number}::${rBarcode}`;
-    if (seenManifestLineKeys.has(dedupKey) && !/-[B-Z]$/i.test(String(r.rma_number || ''))) {
-      return;
-    }
-
-    const rowItems = parseItemsArray(r.items);
-    const singleItem = rowItems.length === 1 ? rowItems[0] : null;
-    flatList.push(buildFlatRmaItemRecord({
-      parent: null,
-      item: singleItem,
+  const flatList = (allRows || [])
+    .filter((r) => Boolean(r && typeof r === 'object'))
+    .map((r) => buildFlatRmaItemRecord({
       childRow: r,
       productByBarcode,
       lineIndex: 0,
-      isBatch: false,
       includeRecoverySource: includeRecovery
     }));
-  });
 
   if (view === 'po_items' || view === 'compact') {
     return flatList.map((item) => buildPoItemRecord(item));

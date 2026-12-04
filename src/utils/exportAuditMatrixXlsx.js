@@ -11,10 +11,6 @@ import {
   formatFourChoiceOutcome,
   formatSaveFileTimestamp,
   getCleanSku,
-  getReportManifestItems,
-  isBatchManifest,
-  isManifestSubItem,
-  isMixedSuppliersSummary,
   isRealSupplierName,
   isTestRecord,
   isTrashedRecord
@@ -70,15 +66,13 @@ export function buildRmaAuditMatrixDataset({
       const rStream = r.rma_type === 'supplier_outbound' ? 'supplier_outbound' : 'customer_inbound';
       if (rStream !== stream) return false;
     }
-    if (isManifestSubItem(r, reports)) return false;
     const ymd = toManilaDateKey(r.created_at || r.updated_at);
     return Boolean(ymd && ymd >= safeStart && ymd <= safeEnd);
   });
 
   const rows = [];
   topReports.forEach((report) => {
-    const lines = isBatchManifest(report, reports) ? getReportManifestItems(report, reports) : [report];
-    const effectiveLines = lines.length > 0 ? lines : [report];
+    const effectiveLines = [report];
     const rmaNumber = report.rma_number || report.rmaNumber || String(report.id || '');
     const meta = (report.ai_document_metadata && typeof report.ai_document_metadata === 'object')
       ? report.ai_document_metadata
@@ -99,7 +93,7 @@ export function buildRmaAuditMatrixDataset({
         line.supplier_name,
         line.supplierName,
         pickup.supplier_name,
-        !isMixedSuppliersSummary(report.supplier_name) ? report.supplier_name : '',
+        report.supplier_name,
         report.supplier,
         matchedCatalog?.supplier_name,
         matchedCatalog?.supplierName

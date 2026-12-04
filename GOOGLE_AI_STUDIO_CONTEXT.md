@@ -70,31 +70,31 @@ The system operates across several affiliated wholesale distribution and manufac
 
 ## 4. Key Modules & Functional Workflows
 
-### A. Public Reporter & Multi-Item Intake Manifest (`/` or Default View)
-- **Multi-Item Batch Manifest Mode**:
-  - Allows adding multiple returned line items to a single return manifest under ONE overarching RMA Ticket (`RMA-YYYY-XXXX-XXXX`).
-  - For each line item: collects Barcode / SKU, Quantity, Packaging Unit (`pc`, `carton`, `box`, `case`), Defect Reason dropdown, and item-specific proof photos.
-  - Interactive queued items table / card preview with immediate "Remove Line Item" capability and live total item/quantity counters.
-  - Global Manifest Header & Paperwork: Renders strictly ONE bordered Section 3 field (`3. Supplier Name (Optional)` via `<SupplierInput />` on Supplier RTV vs `3. Company / Store Name (Optional)` on Customer Hub, with duplicate Section 1 vendor field removed), Sales Invoice (SI#), Delivery Receipt (DR#), Purchase Order (PO#), AI-powered paperwork OCR photo capture, and reporter contact details. Internal `<EmailRecipientsEditor />` is **strictly removed from the Public Portal (`/`)** for all users across Live and Test Mode.
+### A. Public Reporter & Strictly Single-Item Intake (`/` or Default View)
+- **Strictly Single-Item Intake (1 RMA = 1 Product Line Item = 1 Unique QR)**:
+  - Multi-item Batch RMAs and the `"Add Another Item"` staging manifest have been permanently removed so every returned item gets its own standalone RMA number (`RMA-YYYY-XXXXX-XXXXX`) and unique QR code.
+  - Reporter Name, Contact, and Store/Branch remain auto-saved in the browser so reporting multiple damaged items sequentially takes seconds with zero re-typing.
+  - For each report: collects Barcode / SKU, Quantity, Packaging Unit (`pc`, `carton`, `box`, `case` with required `pieces_per_case`), Defect Reason dropdown (7 standardized options), and proof photos.
+  - Header & Paperwork: Renders strictly ONE bordered Section 3 field (`3. Supplier Name (Optional)` via `<SupplierInput />` on Supplier RTV vs `3. Company / Store Name (Optional)` on Customer Hub), Sales Invoice (SI#), Delivery Receipt (DR#), Purchase Order (PO#), AI-powered paperwork OCR photo capture, and reporter contact details. Internal `<EmailRecipientsEditor />` is **strictly removed from the Public Portal (`/`)** for all users across Live and Test Mode.
 - **Instant Barcode/QR Scanner**: Uses device camera via `html5-qrcode` to scan EAN/UPC barcodes and auto-queries product catalog.
 - **Auto-Fill & Quantity Counter**:
   - Scanning increments item quantity automatically.
   - Volume controls: `[-]` and `[+]` buttons plus direct numerical input.
 - **Unified Live Timestamped Camera & Paperwork AI**: All photo sections expose strictly **`Take Photo`** (opening full-bleed `object-cover` `<CameraCaptureModal />` stamping live PHT time, Street/ZIP GPS & operator tag) and **`Upload from Gallery`** (zero 3-way `Capture Mode` toggles or raw `capture="environment"` triggers). Paperwork Zone 2 validates SI/DR/PO documents via Gemini Flash AI.
 - **Pinpoint Dock GPS & Maps Pins**: Captures geolocation (`latitude`, `longitude`, `accuracy <= 150m`), resolves Priority 1 `known_gps_locations` geofence anchors (default Pingcon Warehouse: `64 Mendez Rd, Baesa, Quezon City, Metro Manila 1106`), Priority 2 Google Geocoding, or Priority 3 Nominatim `zoom=18` via `/api/v1/products/lookup?action=reverse-geocode`, and builds `/maps/place/{address}/@{lat},{lng},18z` links via `getGpsMapUrl`.
-- **Unified Printable QR Card & Multi-QR Studio (`ReturnQRModal.jsx`)**: Uses ONE unified centered B&W QR Card design inside `#rma-qr-batch-sheet-root` and isolated `iframe.srcdoc` printing (`printIsolatedElement`, never `window.print()`) across preview, **`Save QR (PNG)`** download, and **`Resize / Print QR` / `Print Selected QRs`** printing — displaying Item Name, Barcode/SKU, **Quantity & Unit**, Defect Reason, and Reporter (no redundant Supplier clutter), with **`Consolidated (1 QR per RMA)` *(default)* vs `Single / Per-Item QRs (1 QR per Item)`** segmented toggle on multi-item RMAs, per-QR mm/zoom resizing, **`➕ Add More RMA QRs to Sheet`** + `Add Recent Session QRs` (strictly session/mode isolated), dynamic paper sizing defaulting to **US Letter (`8.5in x 11in`)**, and Multi-QR **`Auto-Fit All to 1 Page`** or **`Multiple Pages`** modes.
+- **Unified Printable QR Card & Multi-RMA Sheet Studio (`ReturnQRModal.jsx`)**: Uses ONE unified centered B&W QR Card design inside `#rma-qr-batch-sheet-root` and isolated `iframe.srcdoc` printing (`printIsolatedElement`, never `window.print()`) across preview, **`Save QR (PNG)`** download, and **`Resize / Print QR` / `Print Selected QRs`** printing — displaying Item Name, Barcode/SKU, **Quantity & Unit**, Defect Reason, and Reporter (no redundant Supplier clutter), per-QR mm/zoom resizing, **`➕ Add More RMA QRs to Sheet`** + `Add Recent Session QRs` (strictly session/mode isolated), dynamic paper sizing defaulting to **US Letter (`8.5in x 11in`)**, and Multi-RMA **`Auto-Fit All to 1 Page`** or **`Multiple Pages`** modes.
 
 ### B. Admin & Streamlined Operational Hubs (`/admin`)
 - **Gate Authentication & Admin-Only Test Recipients**: Super Admin Test Mode / Live Mode OTP verification and Google Identity Lock invite gatekeeper (`GatekeeperPinModal.jsx`). Admin-only Test Mode recipients (`rma_settings.test_email_recipients` & `test_email_recipients_by_type`, editable in Settings & Matrix Modal, never exposed on `/`) route Sandbox dispatches with **`[TEST] `** as the first subject word (`RMA-TEST-`, `CM-TEST-`, `RTV-TEST-`, `[TEST_MODE]`, default Sandbox `mgan@pingconmarketing.com`). **`store_branch` is strictly `null`/omitted across all Supplier RTV (`supplier_outbound`) submissions, UI (`SupplierClaimsTab`, `QuickRMAActionModal`, `RmaEmailEditorView`), emails, and `.xlsx` exports.**
-- **4-Step Workflow, 10-Calendar-Day SLA & Automatic Per-Item `.xlsx` Sync (`followUpWorkflow.js` + `dailyFollowUpHandler.js` + `imapReplySyncHandler.js`)**: Tracks Step 1 Report Date, Step 2 Waiting for Pickup/Handover (`Day N of 10` Asia/Manila), Step 3 Picked Up/Handover Date, and Step 4 Case Close across both Supplier RTV and Customer Hub; auto-disposes unclaimed >10-day items (`status: 'resolved'`, `5- Scrap / Dispose`, `Disposal / Scrap Area`) routing internal-only alerts via the dedicated **`rma_auto_disposed`** profile in Settings (`email_recipients_by_type` / `test_email_recipients_by_type`, falling back to `rma_scrapped` → `new_rma` → global/sandbox with all external supplier emails stripped); automatically sends daily follow-ups & matrices at configurable `HH:mm Asia/Manila` schedules (default **`13:00` PHT**; zero manual `Send Follow-Up`, `Upload Edited .xlsx`, or `Check Email .xlsx Replies` UI buttons); provides **`resetReportToPending`** (`🔄 Reset Timeline` / `↩️ Reset to Pending`) preserving Supplier Name & Emails; uses `'Serial No.'` as Column A plus per-item **`Supplier Name`** inside `MANIFEST LINE ITEMS`; and polls Gmail every 60s in Admin & via cron (`UID SEARCH SINCE` 2-day window, recursive nested MIME `.xlsx` extractor) updating only each edited item's `supplier_name` across `parent.items[idx]`, child `rma_reports`, and `rma_items` with strict Test (`RMA-TEST-`) vs Live isolation. `RMA Restocked` and `RMA Scrapped` lifecycle emails include all damaged item intake photos (`collectIntakePhotosFromReports`) inline and attached.
+- **4-Step Workflow, 10-Calendar-Day SLA & Automatic Single-Item `.xlsx` Sync (`followUpWorkflow.js` + `dailyFollowUpHandler.js` + `imapReplySyncHandler.js`)**: Tracks Step 1 Report Date, Step 2 Waiting for Pickup/Handover (`Day N of 10` Asia/Manila), Step 3 Picked Up/Handover Date, and Step 4 Case Close per standalone single-item RMA across both Supplier RTV and Customer Hub; auto-disposes unclaimed >10-day items (`status: 'resolved'`, `5- Scrap / Dispose`, `Disposal / Scrap Area`) routing internal-only alerts via the dedicated **`rma_auto_disposed`** profile in Settings (`email_recipients_by_type` / `test_email_recipients_by_type`, falling back to `rma_scrapped` → `new_rma` → global/sandbox with all external supplier emails stripped); automatically sends daily follow-ups & matrices at configurable `HH:mm Asia/Manila` schedules (default **`13:00` PHT**; zero manual `Send Follow-Up`, `Upload Edited .xlsx`, or `Check Email .xlsx Replies` UI buttons); provides **`resetReportToPending`** (`🔄 Reset Timeline` / `↩️ Reset to Pending`) preserving Supplier Name & Emails; uses `'Serial No.'` as Column A in the 4-column Field|Value mirror (including `Warehouse Location`, `Account Executive (AE)`, `AE Email`); and polls Gmail every 60s in Admin & via cron (`UID SEARCH SINCE` 2-day window, recursive nested MIME `.xlsx` extractor) updating each standalone `rma_reports` row directly with strict Test (`RMA-TEST-`) vs Live isolation. `RMA Restocked` and `RMA Scrapped` lifecycle emails include all damaged item intake photos (`collectIntakePhotosFromReports`) inline and attached.
 - **Streamlined Quick Actions Modal (`QuickRMAActionModal.jsx`)**:
-  - Focused strictly on **Stream Switcher** (`Customer Hub` <-> `Supplier RTV`), prominent **4-Choice Outcome & Pickup Banner** (`Open 4-Choice / Pickup Window`), **Split Qty** (`-B`, `-C` tickets), **Edit Details & Documents** (with real-time `ProductAutoSuggest`), **Credit Memo Launch**, and **RMA Audit Trail** (deprecated Condition Grade, Quarantine locks, 5/6 triage cards, Buffer Slips, Driver QR Widget, and Gate Passes removed).
+  - Focused strictly on **Stream Switcher** (`Customer Hub` <-> `Supplier RTV`), prominent **4-Choice Outcome & Pickup Banner** (`Open 4-Choice / Pickup Window`), **Split Qty** (`-B`, `-C` tickets), **Edit Details & Documents** (with real-time `ProductAutoSuggest`, `Batch / Lot #`, `Warehouse Location`, `AE Name`, `AE Email`), **Credit Memo Launch**, and **RMA Audit Trail**.
 - **Customer Hub 4-Choice, 5x10 Multi-Photo Pickup, Plate OCR & US Letter Copy Controls (`SimpleSupplierRtvWizardModal.jsx` + `SupplierPickupFormModal.jsx`)**:
   - `CustomerHubTab` houses both `Customer Returns` and the relocated **`Credit Memos Ledger`** sub-tabs symmetrically across Live Mode and Test Mode Sandbox (4 top-level Admin tabs, 5 symmetrical KPI cards).
   - Customer-perspective 4-choice triage (`customer_credit`, `customer_exchange`, `scrap`, `restock_good`) generates plain B&W US Letter **Customer Credit Return Form** & **Customer Buffer Replacement Form**, matching Supplier RTV (`debit`, `replacement`, `scrap`, `restock`).
   - Driver Pickup Verification captures up to **10 photos per slot (50 total across 5 slots: `driver_license_front`, `driver_license_back`, `truck_plate`, `driver_handover`, `pickup_items`)**, runs Gemini OCR for PH Government IDs and Truck Plates (`POST /api/upload-photo?action=inspect-plate`), enforces mandatory manual `processed_by`, supports separated-page presets (`1+1`, `2+1`) plus custom `ourCopyCount` + `counterpartyCopyCount` (e.g. `2 + 2 = 4` papers), and sends 4 lifecycle emails with generated **PDF form attachments** (`Debit-Claim-Form-*.pdf` with `Explanation / Defect Notes` and omitting `Store / Branch` & `Warehouse Location`; `Replacement-Form-*.pdf`).
-- **Multi-RMA Consolidation & Per-Item Batch Selection**:
-  - **Supplier RTV Batch Processing**: Select multiple RMAs or individual line items inside any Batch RMA (`SimpleSupplierRtvWizardModal` per-item checkbox selector via `buildScopedBatchReport` & `ai_document_metadata.item_outcomes`), issue ONE shared `RTV-` / `RTV-TEST-` claim strictly for the checked item(s) without modifying unchecked batch siblings, toggle **Auto-Combine Identical Items**, and send one consolidated email + PDF.
+- **Consolidated Multi-RMA Pickup Forms & Edit Claim Safety**:
+  - **Supplier RTV Consolidated Pickup Processing**: Select multiple standalone single-item RMAs in `SimpleSupplierRtvWizardModal`, issue ONE shared `RTV-` / `RTV-TEST-` claim number across them, toggle **Auto-Combine Identical Items**, and send one consolidated email + PDF. When **editing** an existing claim, removing any RMA automatically reverts it back to `Pending` via `resetReportToPending` and defaults **`Send / Re-send Pickup Notification Email`** to unchecked so zero duplicate emails are sent.
   - **Overall RMA Matrix (`.xlsx`) & Daily 1:00 PM PHT Auto-Email**: Frozen-pane, auto-filtered Excel workbook with daily returned piece counts (`YYYY-MM-DD`), Good/Bad stock split, workflow statuses, and optional 0-return catalog SKUs; automatically generated and emailed daily at 1:00 PM `Asia/Manila` (`05:00 UTC` via `/api/send-email?action=daily-matrix`) to configured Live `To` + `CC` recipients, or triggered manually via **Send Daily Matrix Now** in Settings.
   - **Multi-Recipient & Never-Expiring Email RMA Editor**: New RMA Alert email links authorize the Primary `To` and ALL `CC` recipients on that notification with permanent validity (`No Expiry • Revocable by Admin`).
 - **SKU & Product Name Auto-Population (`ProductAutoSuggest.jsx`)**:
@@ -150,35 +150,17 @@ The system operates across several affiliated wholesale distribution and manufac
 | `ae_name` | `text` | Assigned Account Executive |
 | `ae_email` | `text` | AE notification email |
 | `expiry_date` | `date` | Product expiration date (`YYYY-MM-DD`; required for Supplier RTV & Test Mode) |
-| `parent_rma_id` | `bigint REFERENCES rma_reports(id)` | Manifest parent ticket ID |
-| `is_parent` | `boolean DEFAULT false` | Flag if record is multi-item parent manifest |
-| `items` | `jsonb DEFAULT '[]'::jsonb` | Embedded array of child line items |
-| `total_items` | `integer DEFAULT 1` | Total distinct line items in manifest |
-| `total_quantity` | `integer DEFAULT 1` | Total units returned across manifest |
+| `parent_rma_id` | `bigint REFERENCES rma_reports(id)` | Source ticket ID for Single-Item Partial Quantity Split (`-B`, `-C`); `null` on standard standalone RMAs |
+| `is_parent` | `boolean DEFAULT false` | Legacy column (always `false`; multi-item Batch RMAs removed) |
+| `items` | `jsonb DEFAULT '[]'::jsonb` | Legacy column (always `[]`; 1 RMA = 1 Product Line Item) |
+| `total_items` | `integer DEFAULT 1` | Always `1` |
+| `total_quantity` | `integer DEFAULT 1` | Mirrors `quantity` |
 | `disposition` | `text` | 4-Choice outcome (`Debit Claim`, `Replacement / Exchange`, `Scrap`, `Restock`) or legacy triage label |
 | `is_test` | `boolean DEFAULT false` | Strict Test Mode Sandbox isolation flag (`[TEST_MODE]`, `RMA-TEST-`) |
 | `ai_document_metadata` | `jsonb` | OCR paperwork metadata, `supplier_pickup` (5 photos + `claim_number` + emails), & `workflow_resolution` |
 | `created_at` | `timestamptz DEFAULT now()` | Timestamp of intake (rendered in `YYYY-MM-DD HH:mm` Asia/Manila) |
 
-### 2. `public.rma_items` (Normalized Multi-Item Return Lines)
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `id` | `bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY` | Child item ID |
-| `rma_report_id` | `bigint REFERENCES rma_reports(id) ON DELETE CASCADE` | Parent ticket relation |
-| `rma_number` | `text NOT NULL` | Formatted parent RMA number |
-| `barcode` | `text NOT NULL` | Scanned item barcode |
-| `sku` | `text` | Item SKU code |
-| `name` | `text NOT NULL` | Product description |
-| `quantity` | `integer NOT NULL DEFAULT 1` | Quantity returned |
-| `unit_name` | `text NOT NULL DEFAULT 'pc'` | Packaging unit (`pc`, `box`, `carton`, `case`) |
-| `price` / `price_with_vat` | `numeric(12,2)` | Pricing snapshots |
-| `supplier_name` | `text NOT NULL` | Vendor/Supplier name |
-| `reason` | `text NOT NULL` | Defect reason dropdown choice |
-| `explanation` | `text` | Detailed notes |
-| `photos` | `jsonb DEFAULT '[]'::jsonb` | Line-item proof damage photos |
-| `created_at` / `updated_at` | `timestamptz` | Audit timestamps |
-
-### 3. `public.products` (Wholesale Catalog)
+### 2. `public.products` (Wholesale Catalog)
 | Column | Type | Description |
 | :--- | :--- | :--- |
 | `id` | `bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY` | Internal ID |
@@ -241,7 +223,7 @@ All endpoints below reside under `https://rma-portal-v2.vercel.app`:
 | `GET` | `/PROJECT_CONTEXT.txt`| Public | Edge CDN static copy of consolidated project context |
 | `GET` | `/api/v1/health` | Semi-Public | Server health, latency, caller identity |
 | `GET` | `/api/v1/rma` | **Yes** | List & filter RMA reports (supports `disposition`, `condition_grade`, `warehouse_location`, `status`, `barcode`, `search`) |
-| `POST` | `/api/v1/rma` | **Yes** | Submit a new RMA return report / multi-item batch manifest |
+| `POST` | `/api/v1/rma` | **Yes** | Submit a new strictly single-item RMA return report (`400 BATCH_RMA_REMOVED` if `items.length > 1`) |
 | `GET` | `/api/v1/rma/:id` | **Yes** | Get single RMA report by ID or RMA number |
 | `PATCH`| `/api/v1/rma/:id` | **Yes** | Update RMA report (permits `disposition`, `status`, `warehouse_location`, `notes`) |
 | `DELETE`| `/api/v1/rma/:id` | **Yes** | Delete RMA report (triggers cascading Google Drive photo cleanup) |
@@ -252,12 +234,12 @@ All endpoints below reside under `https://rma-portal-v2.vercel.app`:
 | `POST` | `/api/v1/credit-memos`| **Yes** | Issue a credit memo voucher (editable Finance Head) |
 | `GET` | `/api/v1/credit-memos/:id`| **Yes** | Get single credit memo voucher |
 | `GET` | `/api/v1/rma-email-edit`| **Google JWT + Invite** | Load scoped RMA record for multi-recipient (`To` + `CC`) never-expiring email editor link (enforces Live/Test isolation) |
-| `PATCH`| `/api/v1/rma-email-edit`| **Google JWT + Invite** | Save scoped RMA product/SKU/price/expiry/SI/DR/PO/manifest updates (routed via `/api/v1/rma?action=email-edit`) |
+| `PATCH`| `/api/v1/rma-email-edit`| **Google JWT + Invite** | Save scoped single-item RMA product/SKU/price/expiry/lot/warehouse/AE/SI/DR/PO updates (routed via `/api/v1/rma?action=email-edit`) |
 | `GET`/`POST` | `/api/send-email?action=daily-matrix` | **Cron Secret / Admin JWT** | Daily 1:00 PM PHT (`05:00 UTC` / editable `HH:mm Asia/Manila`) automated & manual Overall RMA Matrix, Daily Summary & 3-Tab Audit Matrix (`.xlsx`) email dispatcher (`API_ROUTE_COUNT === 12`) |
 | `POST` | `/api/send-email?action=encrypt-xlsx` | **Portal / Public** | Encrypts client-generated `.xlsx` bytes (`{ fileBase64 }`) with ECMA-376 password protection using `rma_settings.xlsx_protection_config` when enabled (`API_ROUTE_COUNT === 12`) |
 | `GET`/`POST` | `/api/send-email?action=daily-followup` | **Cron Secret / Admin JWT** | Automated 10-Calendar-Day follow-up email dispatcher (`13:00` PHT default / editable `HH:mm`, `&syncReplies=1`), pickup case-close stopper, and >10-day unclaimed auto-dispose (`API_ROUTE_COUNT === 12`) |
-| `GET`/`POST` | `/api/send-email?action=sync-email-replies` | **Cron Secret / Admin JWT** | Automatic 60s Admin & Cron Gmail IMAP `SINCE` (2-day recursive MIME) `.xlsx` reply poller supporting per-item `Supplier Name` edits inside `MANIFEST LINE ITEMS` and `[TEST_MODE]` isolation (`API_ROUTE_COUNT === 12`) |
-| `POST` | `/api/send-email?action=ingest-xlsx-reply` | **Admin JWT / Cron Secret** | Parses & applies edited RMA Alert mirror `.xlsx` bytes directly to `rma_reports`, child `rma_reports`, and `rma_items` (`Serial No.` + legacy headers, Test vs Live guarded, `API_ROUTE_COUNT === 12`) |
+| `GET`/`POST` | `/api/send-email?action=sync-email-replies` | **Cron Secret / Admin JWT** | Automatic 60s Admin & Cron Gmail IMAP `SINCE` (2-day recursive MIME) `.xlsx` reply poller supporting single-item 4-column Field|Value edits and `[TEST_MODE]` isolation (`API_ROUTE_COUNT === 12`) |
+| `POST` | `/api/send-email?action=ingest-xlsx-reply` | **Admin JWT / Cron Secret** | Parses & applies edited single-item RMA Alert mirror `.xlsx` bytes directly to `rma_reports` (`Serial No.` + legacy headers, Test vs Live guarded, `API_ROUTE_COUNT === 12`) |
 | `GET` | `/api/v1/products/lookup?action=reverse-geocode` | Public | Resolves `lat`/`lon` via Priority 1 `rma_settings.known_gps_locations` geofence anchors, Priority 2 Google Geocoding, or Priority 3 Nominatim `zoom=18` into Street/Barangay/City/Region/ZIP |
 | `POST` | `/api/upload-photo` | **Public / Session** | Photo upload + Gemini Vision OCR endpoints (`?action=inspect-paperwork`, `?action=inspect-driver-id`, `?action=inspect-plate`) |
 | `GET` | `/api/v1/api-keys` | Admin | List all registered API keys (masked) |

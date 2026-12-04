@@ -6,7 +6,6 @@
 
 import {
   formatQuantityWithPackSize,
-  formatManifestBreakdown,
   formatDateYmd,
   formatDateTimeYmdHm,
   formatSaveFileTimestamp,
@@ -103,7 +102,6 @@ function triggerBlobOrDataUrlDownload(canvas, filename) {
  * consumed by the React preview card and canvas PNG drawer alike.
  */
 export function normalizeRmaQrCardData(input = {}) {
-  const manifestItems = Array.isArray(input.items) ? input.items : [];
   const rmaNumber = String(input.rmaNumber || input.rma_number || input.id || 'RMA-TICKET').trim();
   const barcode = String(input.barcode || input.product_barcode || 'N/A').trim() || 'N/A';
   const sku = String(input.sku || input.code || '').trim();
@@ -112,7 +110,7 @@ export function normalizeRmaQrCardData(input = {}) {
   ).trim();
   const quantity = Number(input.quantity) || 1;
   const unit = String(input.unit || input.unit_name || 'pc').trim() || 'pc';
-  const piecesPerCase = Number(input.piecesPerCase ?? input.pieces_per_case ?? manifestItems[0]?.pieces_per_case ?? manifestItems[0]?.piecesPerCase) || 1;
+  const piecesPerCase = Number(input.piecesPerCase ?? input.pieces_per_case) || 1;
   const supplier = String(input.supplier || input.supplier_name || '').trim();
   const streamType = input.streamType === 'supplier_outbound' || input.rma_type === 'supplier_outbound'
     ? 'supplier_outbound'
@@ -129,15 +127,7 @@ export function normalizeRmaQrCardData(input = {}) {
   }
   if (!reporterContact) reporterContact = 'N/A';
 
-  const isManifest = manifestItems.length > 1 || Number(input.totalItems || input.total_items) > 1;
-  const totalItems = Number(input.totalItems || input.total_items) || (manifestItems.length > 0 ? manifestItems.length : 1);
-  const totalQuantity = Number(input.totalQuantity || input.total_quantity) || (
-    manifestItems.length > 0
-      ? manifestItems.reduce((acc, it) => acc + (Number(it?.quantity ?? it?.qty) || 1), 0)
-      : quantity
-  );
-
-  const rawExpiry = input.expiryDate || input.expiry_date || input.ai_document_metadata?.expiry_date || manifestItems[0]?.expiry_date || '';
+  const rawExpiry = input.expiryDate || input.expiry_date || input.ai_document_metadata?.expiry_date || '';
   const expiryYmd = rawExpiry ? (formatDateYmd(rawExpiry) || String(rawExpiry).slice(0, 10)) : '';
 
   const isTest = Boolean(input.isTestMode || input.is_test || isTestRecord({ ...input, rma_number: rmaNumber }));
@@ -145,28 +135,17 @@ export function normalizeRmaQrCardData(input = {}) {
     input.dateTimeFormatted || input.dateFormatted || (input.created_at ? formatDateTimeYmdHm(input.created_at) : formatDateTimeYmdHm(Date.now()))
   ).trim();
 
-  const qtyFormatted = isManifest
-    ? `${formatManifestBreakdown(manifestItems, true)} (${totalQuantity} units)`
-    : formatQuantityWithPackSize(quantity, unit, piecesPerCase);
-
-  const displayTitle = isManifest
-    ? `Batch Manifest (${totalItems} SKUs)${manifestItems.length > 0 ? `: ${manifestItems.slice(0, 2).map((i) => i.name || i.barcode).filter(Boolean).join(', ')}${manifestItems.length > 2 ? '…' : ''}` : ''}`
-    : itemName;
+  const qtyFormatted = formatQuantityWithPackSize(quantity, unit, piecesPerCase);
+  const displayTitle = itemName;
 
   const isPortalAccess = rmaNumber === 'PUBLIC-RMA-PORTAL';
-  const lineIndexNum = Number(input._manifestLineIndex || input.manifestLineIndex || 0);
-  const totalLinesNum = Number(input._manifestTotalLines || input.manifestTotalLines || 0);
-  const perItemSuffix = !isManifest && lineIndexNum > 0 && totalLinesNum > 1
-    ? ` • ITEM ${lineIndexNum}/${totalLinesNum}`
-    : '';
-  const baseHeaderTitle = isPortalAccess
+  const headerTitle = isPortalAccess
     ? 'PUBLIC RMA PORTAL QR'
     : isTest
       ? 'TEST SANDBOX QR'
       : streamType === 'supplier_outbound'
         ? 'SUPPLIER RTV QR'
         : 'WHOLESALE RMA QR';
-  const headerTitle = `${baseHeaderTitle}${perItemSuffix}`;
 
   const entityLabel = supplier && storeBranch && supplier !== storeBranch
     ? `${supplier} • ${storeBranch}`
@@ -190,10 +169,6 @@ export function normalizeRmaQrCardData(input = {}) {
     reporter,
     reporterContact,
     expiryYmd,
-    isManifest,
-    items: manifestItems,
-    totalItems,
-    totalQuantity,
     isTest,
     isPortalAccess,
     headerTitle,
@@ -576,11 +551,7 @@ export function drawUnifiedRmaQrCard(ctx, rect, rawCardData, qrImg, { widthMm = 
   const metaLineH = Math.round(metaFontPx * 1.28);
   ctx.font = `bold ${metaFontPx}px Consolas, monospace`;
 
-  const metaItems = [];
-  if (!data.isManifest) {
-    const bcPart = `BC: ${data.barcode}${data.sku ? ` • SKU: ${data.sku}` : ''}`;
-    metaItems.push(bcPart);
-  }
+  const metaItems = [`BC: ${data.barcode}${data.sku ? ` • SKU: ${data.sku}` : ''}`];
   if (data.expiryYmd) {
     metaItems.push(`Exp: ${data.expiryYmd}`);
   }

@@ -1,5 +1,5 @@
 import { escapeXml, colToLetter, buildStoredZip } from './exportXlsx.js';
-import { createSupplierScopedReportView, formatPrefixedRmaTag } from './followUpWorkflow.js';
+import { formatPrefixedRmaTag } from './followUpWorkflow.js';
 import {
   isTestRecord,
   formatDateYmd,
@@ -7,13 +7,6 @@ import {
   formatSaveFileTimestamp,
   getGpsAddressDisplay,
   getGpsMapUrl,
-  getReportManifestItems,
-  sumManifestQuantity,
-  summarizeBatchSuppliers,
-  summarizeBatchDocNumbers,
-  extractDistinctSuppliersFromItems,
-  isMixedSuppliersSummary,
-  isRealSupplierName,
   resolveStrictDrNumber
 } from './rmaHelpers.js';
 
@@ -111,58 +104,31 @@ function buildMirrorStylesXml() {
 }
 
 /**
- * Builds strict OOXML `.xlsx` bytes mirroring a New RMA Email Alert payload.
- * Preserves Field | Value mapping and optional MANIFEST LINE ITEMS table for 2-way reply ingestion.
+ * Builds strict OOXML `.xlsx` bytes mirroring a single-item New RMA Email Alert payload.
+ * Preserves the clean 4-column Field | Value mapping for 2-way email reply ingestion.
  */
 export function buildRmaAlertXlsxBytes(
   report = {},
   {
     subject = '',
     editUrl = '',
-    resolvedRecipients = null,
-    allReports = [],
-    supplierGroup = null,
-    forceManifestTable = false
+    resolvedRecipients = null
   } = {}
 ) {
-  const activeReport = supplierGroup ? createSupplierScopedReportView(report, supplierGroup) : report;
+  const activeReport = report || {};
   const rmaNumber = String(activeReport.rma_number || activeReport.rmaNumber || 'RMA-PENDING').trim();
   const isTest = isTestRecord(activeReport);
   const meta = (activeReport.ai_document_metadata && typeof activeReport.ai_document_metadata === 'object')
     ? activeReport.ai_document_metadata
     : {};
   const followUpMeta = (meta.follow_up && typeof meta.follow_up === 'object') ? meta.follow_up : {};
-  const items = supplierGroup?.items?.length
-    ? supplierGroup.items
-    : getReportManifestItems(activeReport, allReports);
 
-  const isMultiItemBatch = items.length > 1;
-  const distinctBatchSuppliers = extractDistinctSuppliersFromItems(items);
-  const hasMixedBatchSuppliers = !supplierGroup && distinctBatchSuppliers.length > 1;
-  const showManifestTable = Boolean(isMultiItemBatch || forceManifestTable || supplierGroup?.isBatchSlice);
-  const effectiveQuantity = isMultiItemBatch
-    ? sumManifestQuantity(items, activeReport.quantity ?? activeReport.total_quantity ?? 1)
-    : (Number(activeReport.quantity ?? activeReport.total_quantity ?? 1) || 1);
-  const rawTopSupplier = String(activeReport.supplier_name || activeReport.supplierName || '').trim();
-  const effectiveTopSupplier = supplierGroup
-    ? supplierGroup.supplierName
-    : (isMultiItemBatch
-        ? summarizeBatchSuppliers(items, isMixedSuppliersSummary(rawTopSupplier) ? '' : rawTopSupplier)
-        : rawTopSupplier);
-
-  const topSupplierEmailTo = supplierGroup
-    ? (supplierGroup.supplierEmailTo || '')
-    : (hasMixedBatchSuppliers ? '' : String(followUpMeta.supplier_email_to || activeReport.supplier_email_to || '').trim());
-  const topSupplierEmailCc = supplierGroup
-    ? (supplierGroup.supplierEmailCc || '')
-    : (hasMixedBatchSuppliers ? '' : String(followUpMeta.supplier_email_cc || activeReport.supplier_email_cc || '').trim());
-
-  const effectiveUnitPrice = items.length === 1
-    ? Number(items[0]?.price ?? activeReport.price ?? 0)
-    : Number(activeReport.price || 0);
-  const effectivePriceVat = items.length === 1
-    ? Number(items[0]?.price_with_vat ?? items[0]?.priceWithVat ?? activeReport.price_with_vat ?? activeReport.priceWithVat ?? 0)
-    : Number(activeReport.price_with_vat || activeReport.priceWithVat || 0);
+  const effectiveQuantity = Number(activeReport.quantity ?? activeReport.total_quantity ?? 1) || 1;
+  const effectiveTopSupplier = String(activeReport.supplier_name || activeReport.supplierName || '').trim();
+  const topSupplierEmailTo = String(followUpMeta.supplier_email_to || activeReport.supplier_email_to || '').trim();
+  const topSupplierEmailCc = String(followUpMeta.supplier_email_cc || activeReport.supplier_email_cc || '').trim();
+  const effectiveUnitPrice = Number(activeReport.price || 0);
+  const effectivePriceVat = Number(activeReport.price_with_vat || activeReport.priceWithVat || 0);
 
   const gpsAddress = getGpsAddressDisplay(activeReport) || '';
   const gpsMapUrl = getGpsMapUrl(activeReport) || '';
@@ -170,30 +136,33 @@ export function buildRmaAlertXlsxBytes(
   const toSummary = Array.isArray(resolvedRecipients?.toList) ? resolvedRecipients.toList.join(', ') : '';
   const ccSummary = Array.isArray(resolvedRecipients?.ccList) ? resolvedRecipients.ccList.join(', ') : '';
 
-  const isBatchSummaryMode = isMultiItemBatch;
-  const colWidths = [11, 30, 44, 38, 36, 20, 22, 12, 16, 18, 18, 20, 22, 26, 34, 20, 18, 18, 18, 24, 24, 28, 16];
+  const colWidths = [11, 30, 44, 38];
 
-  const batchTotalVatCached = Number(items.reduce((sum, it) => {
-    const qty = Math.max(1, Number(it.quantity ?? it.qty) || 1);
-    const vatPrice = Number(it.price_with_vat ?? it.priceWithVat ?? 0);
-    return sum + ((Number.isFinite(vatPrice) ? vatPrice : 0) * qty);
-  }, 0).toFixed(2));
-
-  const prefixRows = [
+  const fieldRows = [
     ['RMA Number', rmaNumber, 'Identifier — do not rename', 'text', true],
     ['Test Mode', isTest ? 'YES (Sandbox)' : 'NO (Live)', 'Test vs Live isolation guard', 'text', true],
     ['Logistics Stream', isSupplierStream ? 'supplier_outbound' : 'customer_inbound', 'customer_inbound or supplier_outbound', 'text', true],
-    ...(isSupplierStream ? [] : [['Store / Branch', activeReport.store_branch || '', 'Editable text']])
-  ];
-
-  const suffixRows = [
-    ...(!showManifestTable
-      ? [
-          ['Warehouse Location', activeReport.warehouse_location || '', 'Editable rack / bin location'],
-          ['Account Executive (AE)', activeReport.ae_name || '', 'Optional AE Name'],
-          ['AE Email', activeReport.ae_email || '', 'Optional AE Email']
-        ]
-      : []),
+    ...(isSupplierStream ? [] : [['Store / Branch', activeReport.store_branch || '', 'Editable text']]),
+    ['Supplier / Vendor Name', effectiveTopSupplier, 'Editable supplier / updates Supplier Directory'],
+    ['Supplier Email (To)', topSupplierEmailTo, 'Comma-separated emails for auto follow-ups'],
+    ['Supplier Email (CC)', topSupplierEmailCc, 'Comma-separated CC emails'],
+    ['Barcode', activeReport.barcode || '', 'Plain text barcode'],
+    ['Assigned SKU', activeReport.code || activeReport.sku || '', 'Editable SKU / Item Code'],
+    ['Product Description', activeReport.name || activeReport.productName || activeReport.product_name || '', 'Editable product name'],
+    ['Quantity', effectiveQuantity, 'Numeric quantity', 'number'],
+    ['Packaging Unit', activeReport.unit_name || activeReport.unitName || 'pc', 'pc / pack / box / case'],
+    ['Unit Price (PHP)', effectiveUnitPrice, 'Net unit price', 'currency'],
+    ['Price w/ VAT (PHP)', effectivePriceVat, 'VAT-inclusive unit price', 'currency'],
+    ['Defect / Return Reason', activeReport.reason || '', 'Editable defect reason'],
+    ['Explanation / Notes', activeReport.explanation || activeReport.notes || '', 'Editable detailed explanation / notes'],
+    ['Batch / Lot #', activeReport.batch_lot_number || '', 'Editable batch / lot number'],
+    ['Expiry Date (YYYY-MM-DD)', formatDateYmd(activeReport.expiry_date) || '', 'Format: YYYY-MM-DD'],
+    ['Sales Invoice (SI) #', activeReport.si_number || '', 'Editable SI number'],
+    ['Delivery Receipt (DR) #', resolveStrictDrNumber(activeReport), 'Editable DR number'],
+    ['Purchase Order (PO) #', activeReport.po_number || '', 'Editable Original PO number'],
+    ['Warehouse Location', activeReport.warehouse_location || '', 'Editable rack / bin location'],
+    ['Account Executive (AE)', activeReport.ae_name || '', 'Optional AE Name'],
+    ['AE Email', activeReport.ae_email || '', 'Optional AE Email'],
     ['Reported By', activeReport.reporter_name || activeReport.reported_by || '', 'Reporter full name', 'text', true],
     ['Contact Number/Email', activeReport.reporter_contact || '', 'Phone number or email', 'text', true],
     ['Submission Date (YYYY-MM-DD HH:mm)', formatDateTimeYmdHm(activeReport.created_at || new Date()), 'Asia/Manila timestamp', 'text', true],
@@ -203,62 +172,8 @@ export function buildRmaAlertXlsxBytes(
     ['Email Subject', subject || `${isTest ? '[TEST] ' : ''}[RMA Alert] ${rmaNumber}`, 'Email alert mirror subject', 'text', true],
     ['Alert Recipients (To)', toSummary, 'Authorized TO list', 'text', true],
     ['Alert Recipients (CC)', ccSummary, 'Authorized CC list', 'text', true],
-    ['Online RMA Editor Link', editUrl || '', 'Never-expiring To/CC portal edit link', 'text', true],
-    ...(supplierGroup?.isBatchSlice
-      ? [['Batch Supplier Scope', `${supplierGroup.supplierName} | Line Refs: ${supplierGroup.parentLineRefs.join(', ')}`, 'Do not edit — scopes reply updates strictly to these items', 'text', true]]
-      : [])
+    ['Online RMA Editor Link', editUrl || '', 'Never-expiring To/CC portal edit link', 'text', true]
   ];
-
-  const middleFieldCount = isBatchSummaryMode ? 4 : 17;
-  const totalFieldRowsCount = prefixRows.length + middleFieldCount + suffixRows.length;
-  // Rows 1..3 = Title + Instructions + Header; then totalFieldRowsCount rows; +1 blank spacer; +1 MANIFEST banner; +1 mHeaders => +7
-  const manifestStartRow = totalFieldRowsCount + 7;
-  const manifestEndRow = manifestStartRow + Math.max(0, items.length - 1);
-
-  const middleRows = isBatchSummaryMode
-    ? [
-        ['Batch Line Items', `${items.length} item${items.length === 1 ? '' : 's'} (edit each item row in MANIFEST LINE ITEMS below)`, 'Read-only summary — edit per row below', 'text', true],
-        [
-          'Batch Total Qty',
-          items.length > 0
-            ? { formula: `SUM(H${manifestStartRow}:H${manifestEndRow})`, value: effectiveQuantity }
-            : effectiveQuantity,
-          'Live Excel =SUM of MANIFEST LINE ITEMS Qty',
-          items.length > 0 ? 'formula' : 'number',
-          true
-        ],
-        [
-          'Batch Total Value (PHP)',
-          items.length > 0
-            ? { formula: `SUM(L${manifestStartRow}:L${manifestEndRow})`, value: batchTotalVatCached }
-            : batchTotalVatCached,
-          'Live Excel =SUM of MANIFEST Line Totals w/ VAT',
-          items.length > 0 ? 'formula_currency' : 'currency',
-          true
-        ],
-        ['Batch Suppliers', effectiveTopSupplier, 'Auto-summarized from item suppliers below', 'text', true]
-      ]
-    : [
-        ['Supplier / Vendor Name', effectiveTopSupplier, 'Editable supplier / updates Supplier Directory'],
-        ['Supplier Email (To)', topSupplierEmailTo, 'Comma-separated emails for auto follow-ups'],
-        ['Supplier Email (CC)', topSupplierEmailCc, 'Comma-separated CC emails'],
-        ['Barcode', activeReport.barcode || '', 'Plain text barcode'],
-        ['Assigned SKU', activeReport.code || activeReport.sku || '', 'Editable SKU / Item Code'],
-        ['Product Description', activeReport.name || activeReport.productName || activeReport.product_name || '', 'Editable product name'],
-        ['Quantity', effectiveQuantity, 'Numeric quantity', 'number'],
-        ['Packaging Unit', activeReport.unit_name || activeReport.unitName || 'pc', 'pc / pack / box / case'],
-        ['Unit Price (PHP)', effectiveUnitPrice, 'Net unit price', 'currency'],
-        ['Price w/ VAT (PHP)', effectivePriceVat, 'VAT-inclusive unit price', 'currency'],
-        ['Defect / Return Reason', activeReport.reason || '', 'Editable defect reason'],
-        ['Explanation / Notes', activeReport.explanation || activeReport.notes || '', 'Editable detailed explanation / notes'],
-        ['Batch / Lot #', activeReport.batch_lot_number || '', 'Editable batch / lot number'],
-        ['Expiry Date (YYYY-MM-DD)', formatDateYmd(activeReport.expiry_date) || '', 'Format: YYYY-MM-DD'],
-        ['Sales Invoice (SI) #', activeReport.si_number || '', 'Editable SI number'],
-        ['Delivery Receipt (DR) #', resolveStrictDrNumber(activeReport), 'Editable DR number'],
-        ['Purchase Order (PO) #', activeReport.po_number || '', 'Editable Original PO number']
-      ];
-
-  const fieldRows = [...prefixRows, ...middleRows, ...suffixRows];
 
   const rowsXml = [];
   let rIdx = 1;
@@ -268,9 +183,7 @@ export function buildRmaAlertXlsxBytes(
   rIdx += 1;
 
   // Instructions Row
-  const instrText = showManifestTable
-    ? 'Edit yellow cells in Column C or item rows below (SI / DR / PO / Lot are per-item below), save .xlsx, and Reply / Reply-All.'
-    : 'Edit any yellow Value cells in Column C, save .xlsx, and Reply / Reply-All to this alert email.';
+  const instrText = 'Edit any yellow Value cells in Column C, save .xlsx, and Reply / Reply-All to this alert email.';
   const instrHt = estimateRowHeight([
     ['2-WAY EMAIL REPLY EDITABLE WORKSHEET', colWidths[1]],
     [instrText, colWidths[2]],
@@ -285,11 +198,9 @@ export function buildRmaAlertXlsxBytes(
 
   fieldRows.forEach(([label, val, note, kind, isReadOnly], idx) => {
     const valStyle = isReadOnly
-      ? ((kind === 'currency' || kind === 'formula_currency') ? 6 : 2)
+      ? (kind === 'currency' ? 6 : 2)
       : (kind === 'currency' ? 7 : 5);
-    const valType = (kind === 'formula' || kind === 'formula_currency')
-      ? 'formula'
-      : ((kind === 'number' || kind === 'currency') ? 'number' : 'text');
+    const valType = (kind === 'number' || kind === 'currency') ? 'number' : 'text';
     const rowHt = estimateRowHeight([
       [label, colWidths[1]],
       [val, colWidths[2]],
@@ -306,122 +217,9 @@ export function buildRmaAlertXlsxBytes(
     rIdx += 1;
   });
 
-  // Manifest table when multi-item batch return (2+ lines) or scoped batch slice
-  if (showManifestTable) {
-    rIdx += 1;
-    rowsXml.push(`<row r="${rIdx}" ht="24" customHeight="1">${makeCellXml(`A${rIdx}`, `MANIFEST LINE ITEMS (${items.length})`, 1)}${makeCellXml(`B${rIdx}`, '', 1)}${makeCellXml(`C${rIdx}`, '', 1)}${makeCellXml(`D${rIdx}`, '', 1)}</row>`);
-    rIdx += 1;
-    const mHeaders = [
-      'Serial No.',
-      'Supplier Name',
-      'Supplier Email (To)',
-      'Supplier Email (CC)',
-      'Product Description',
-      'Assigned SKU',
-      'Barcode',
-      'Quantity',
-      'Packaging Unit',
-      'Unit Price (PHP)',
-      'Price w/ VAT (PHP)',
-      'Line Total w/ VAT (PHP)',
-      'Expiry Date (YYYY-MM-DD)',
-      'Defect Reason',
-      'Explanation / Notes',
-      'Batch / Lot #',
-      'SI #',
-      'DR #',
-      'PO #',
-      'Warehouse Location',
-      'Account Executive (AE)',
-      'AE Email',
-      'Parent Line Ref #'
-    ];
-    rowsXml.push(
-      `<row r="${rIdx}" ht="26" customHeight="1">` +
-      mHeaders.map((h, i) => makeCellXml(`${colToLetter(i)}${rIdx}`, h, 3, 'text')).join('') +
-      `</row>`
-    );
-    rIdx += 1;
-    const singleParentSiFb = !String(activeReport.si_number || '').includes(',') ? String(activeReport.si_number || '').trim() : '';
-    const singleParentDrFb = !String(activeReport.dr_number || '').includes(',') ? String(activeReport.dr_number || '').trim() : '';
-    const singleParentPoFb = !String(activeReport.po_number || '').includes(',') ? String(activeReport.po_number || '').trim() : '';
-    const singleParentLocFb = !String(activeReport.warehouse_location || '').includes(',') ? String(activeReport.warehouse_location || '').trim() : '';
-    const singleParentAeNameFb = !String(activeReport.ae_name || '').includes(',') ? String(activeReport.ae_name || '').trim() : '';
-    const singleParentAeEmailFb = !String(activeReport.ae_email || '').includes(',') ? String(activeReport.ae_email || '').trim() : '';
-    const singleParentLotFb = items.length === 1 && !String(activeReport.batch_lot_number || '').includes(',')
-      ? String(activeReport.batch_lot_number || '').trim()
-      : '';
-    items.forEach((it, idx) => {
-      const itemSup = isRealSupplierName(it._effectiveSupplierName)
-        ? String(it._effectiveSupplierName).trim()
-        : (isRealSupplierName(it.supplier_name)
-            ? String(it.supplier_name).trim()
-            : (isRealSupplierName(it.supplierName)
-                ? String(it.supplierName).trim()
-                : (!isMixedSuppliersSummary(activeReport.supplier_name) ? String(activeReport.supplier_name || '').trim() : '')));
-      const itemTo = String(
-        it.supplier_email_to ??
-        (supplierGroup && !supplierGroup.isUnassignedBucket ? supplierGroup.supplierEmailTo : '') ??
-        ''
-      ).trim();
-      const itemCc = String(
-        it.supplier_email_cc ??
-        (supplierGroup && !supplierGroup.isUnassignedBucket ? supplierGroup.supplierEmailCc : '') ??
-        ''
-      ).trim();
-      const parentLineRef = Number(it._parentLineRef || (idx + 1));
-      const itemQty = Math.max(1, Number(it.quantity ?? it.qty) || 1);
-      const itemNetPrice = Number(it.price ?? 0);
-      const itemVatPrice = Number(it.price_with_vat ?? it.priceWithVat ?? 0);
-      const safeNetPrice = Number.isFinite(itemNetPrice) ? itemNetPrice : 0;
-      const safeVatPrice = Number.isFinite(itemVatPrice) ? itemVatPrice : 0;
-      const lineTotalVat = Number((itemQty * safeVatPrice).toFixed(2));
-      const itemSi = String(it.si_number ?? '').trim() || singleParentSiFb;
-      const itemDr = String(it.dr_number ?? '').trim() || singleParentDrFb;
-      const itemPo = String(it.po_number ?? '').trim() || singleParentPoFb;
-      const itemLoc = String(it.warehouse_location ?? '').trim() || singleParentLocFb;
-      const itemAeName = String(it.ae_name ?? '').trim() || singleParentAeNameFb;
-      const itemAeEmail = String(it.ae_email ?? '').trim() || singleParentAeEmailFb;
-      const itemLot = String(it.batch_lot_number ?? '').trim() || singleParentLotFb;
-      const vals = [
-        [idx + 1, 'number', 2],
-        [itemSup, 'text', 5],
-        [itemTo, 'text', 5],
-        [itemCc, 'text', 5],
-        [it.name || it.productName || it.product_name || '', 'text', 5],
-        [it.code || it.sku || '', 'text', 5],
-        [it.barcode || '', 'text', 5],
-        [itemQty, 'number', 5],
-        [it.unit_name || it.unit || 'pc', 'text', 5],
-        [safeNetPrice, 'number', 7],
-        [safeVatPrice, 'number', 7],
-        [{ formula: `H${rIdx}*K${rIdx}`, value: lineTotalVat }, 'formula', 6],
-        [formatDateYmd(it.expiry_date) || '', 'text', 5],
-        [it.reason || activeReport.reason || '', 'text', 5],
-        [it.explanation || '', 'text', 5],
-        [itemLot, 'text', 5],
-        [itemSi, 'text', 5],
-        [itemDr, 'text', 5],
-        [itemPo, 'text', 5],
-        [itemLoc, 'text', 5],
-        [itemAeName, 'text', 5],
-        [itemAeEmail, 'text', 5],
-        [parentLineRef, 'number', 2]
-      ];
-      const mRowHt = estimateRowHeight(vals.map(([v], i) => [v, colWidths[i]]), 22);
-      rowsXml.push(
-        `<row r="${rIdx}" ht="${mRowHt}" customHeight="1">` +
-        vals.map(([v, t, s], i) => makeCellXml(`${colToLetter(i)}${rIdx}`, v, s, t)).join('') +
-        `</row>`
-      );
-      rIdx += 1;
-    });
-  }
-
-  const maxCols = showManifestTable ? 23 : 4;
+  const maxCols = 4;
   const maxRow = rIdx - 1;
-  const activeColWidths = colWidths.slice(0, maxCols);
-  const colsXml = `<cols>${activeColWidths.map((w, idx) => `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
+  const colsXml = `<cols>${colWidths.map((w, idx) => `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
 
   const sheetXml = [
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
@@ -511,18 +309,13 @@ export function buildRmaAlertXlsxAttachment(report = {}, options = {}) {
 export function buildFollowUpScopedXlsxBytes(
   report = {},
   {
-    allReports = [],
-    supplierGroup = null,
     prefix = 'RMA'
   } = {}
 ) {
-  const activeReport = supplierGroup ? createSupplierScopedReportView(report, supplierGroup) : report;
+  const activeReport = report || {};
   const rawRma = String(activeReport.rma_number || activeReport.rmaNumber || 'RMA-PENDING').trim();
   const rmaNumber = formatPrefixedRmaTag(rawRma, prefix);
-  const items = supplierGroup?.items?.length
-    ? supplierGroup.items
-    : getReportManifestItems(activeReport, allReports);
-  const returnItems = items.length > 0 ? items : [activeReport];
+  const returnItems = [activeReport];
 
   const colWidths = [12, 26, 44, 20, 22, 12, 16, 28];
   const headers = [

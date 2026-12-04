@@ -1,14 +1,5 @@
 import { supabase } from './supabase.js';
 import { sendJson, setCorsHeaders } from './auth.js';
-import {
-  sumManifestQuantity,
-  summarizeBatchSuppliers,
-  summarizeBatchDocNumbers,
-  isMixedSuppliersSummary,
-  isRealSupplierName,
-  extractDistinctSuppliersFromItems
-} from '../../src/utils/rmaHelpers.js';
-import { normalizeSupplierGroupKey } from '../../src/utils/followUpWorkflow.js';
 
 const INVITES_SETTINGS_KEY = 'customer_rma_invites_store';
 
@@ -129,11 +120,11 @@ async function findTargetReport(rmaNumber) {
     .from('rma_reports')
     .select('*')
     .eq('rma_number', cleanRma)
-    .order('is_parent', { ascending: false })
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: true })
+    .limit(5);
 
   if (error || !Array.isArray(data) || data.length === 0) return null;
-  const parent = data.find((r) => !r.parent_rma_id) || data[0];
+  const parent = data[0];
   return { parent, allRows: data };
 }
 
@@ -274,28 +265,9 @@ export async function handleRmaEmailEdit(req, res) {
     }, req);
   }
 
-  // 4. GET: Return scoped RMA details for standalone editor view
+  // 4. GET: Return scoped single-item RMA details for standalone editor view
   if (req.method === 'GET') {
-    let manifestItems = Array.isArray(report.items) && report.items.length > 0
-      ? report.items
-      : (found.allRows.length > 1 ? found.allRows.filter((r) => r.id !== report.id) : []);
-
-    if (manifestItems.length === 0 && report.id) {
-      try {
-        const { data: riRows } = await supabase
-          .from('rma_items')
-          .select('*')
-          .eq('rma_report_id', report.id)
-          .order('id', { ascending: true });
-        if (Array.isArray(riRows) && riRows.length > 0) {
-          manifestItems = riRows;
-        }
-      } catch { }
-    }
-
-    const totalQty = manifestItems.length > 1
-      ? sumManifestQuantity(manifestItems, report.quantity)
-      : (Number(report.quantity) || 1);
+    const totalQty = Number(report.quantity) || 1;
 
     return sendJson(res, 200, {
       success: true,
@@ -323,6 +295,10 @@ export async function handleRmaEmailEdit(req, res) {
         si_number: report.si_number || '',
         dr_number: report.dr_number || '',
         po_number: report.po_number || '',
+        batch_lot_number: report.batch_lot_number || '',
+        warehouse_location: report.warehouse_location || '',
+        ae_name: report.ae_name || '',
+        ae_email: report.ae_email || '',
         invoice_dr_number: report.invoice_dr_number || '',
         notes: report.notes || '',
         reason: report.reason || '',
@@ -331,8 +307,7 @@ export async function handleRmaEmailEdit(req, res) {
         disposition: report.disposition || '',
         created_at: report.created_at,
         updated_at: report.updated_at || null,
-        ai_document_metadata: report.ai_document_metadata || {},
-        items: manifestItems
+        ai_document_metadata: report.ai_document_metadata || {}
       }
     }, req);
   }
@@ -388,6 +363,10 @@ export async function handleRmaEmailEdit(req, res) {
   if (u.si_number !== undefined) updates.si_number = String(u.si_number || '').trim() || null;
   if (u.dr_number !== undefined) updates.dr_number = String(u.dr_number || '').trim() || null;
   if (u.po_number !== undefined) updates.po_number = String(u.po_number || '').trim() || null;
+  if (u.batch_lot_number !== undefined) updates.batch_lot_number = String(u.batch_lot_number || '').trim() || null;
+  if (u.warehouse_location !== undefined) updates.warehouse_location = String(u.warehouse_location || '').trim() || null;
+  if (u.ae_name !== undefined) updates.ae_name = String(u.ae_name || '').trim() || null;
+  if (u.ae_email !== undefined) updates.ae_email = String(u.ae_email || '').trim().toLowerCase() || null;
 
   const effectiveDr = updates.dr_number !== undefined ? updates.dr_number : report.dr_number;
   if (u.dr_number !== undefined) {
@@ -399,101 +378,17 @@ export async function handleRmaEmailEdit(req, res) {
     updates.notes = recordIsTest ? (`[TEST_MODE] ${cleaned}`).trim() : cleaned;
   }
 
-  if (Array.isArray(u.items) && u.items.length > 0) {
-    const fallbackSingleSup =
-      (!isMixedSuppliersSummary(updates.supplier_name) && isRealSupplierName(updates.supplier_name))
-        ? updates.supplier_name
-        : ((!isMixedSuppliersSummary(report.supplier_name) && isRealSupplierName(report.supplier_name)) ? report.supplier_name : '');
-
-    const sanitizedItems = u.items.map((it) => {
-      const qtyVal = Number(it.quantity ?? it.qty);
-      const netVal = parseFloat(it.price);
-      const vatVal = parseFloat(it.price_with_vat ?? it.priceWithVat);
-      const rawSup = String(it.supplier_name || it.supplierName || it.supplier || '').trim();
-      const resolvedItemSup = isRealSupplierName(rawSup) ? rawSup : (fallbackSingleSup || 'Pending Assignment');
-      return {
-        ...it,
-        name: String(it.name || it.productName || '').trim() || 'Item',
-        code: String(it.code || it.sku || '').trim() || null,
-        sku: String(it.sku || it.code || '').trim() || null,
-        supplier_name: resolvedItemSup,
-        supplierName: resolvedItemSup,
-        supplier: resolvedItemSup,
-        supplier_email_to: String(it.supplier_email_to ?? '').trim(),
-        supplier_email_cc: String(it.supplier_email_cc ?? '').trim(),
-        quantity: Number.isFinite(qtyVal) && qtyVal >= 1 ? Math.round(qtyVal) : 1,
-        unit_name: String(it.unit_name || it.unit || 'pc').trim() || 'pc',
-        price: Number.isFinite(netVal) && netVal >= 0 ? Number(netVal.toFixed(2)) : 0,
-        price_with_vat: Number.isFinite(vatVal) && vatVal >= 0
-          ? Number(vatVal.toFixed(2))
-          : (Number.isFinite(netVal) && netVal >= 0 ? Number((netVal * 1.12).toFixed(2)) : 0),
-        expiry_date: it.expiry_date ? String(it.expiry_date).slice(0, 10) : null,
-        si_number: String(it.si_number ?? '').trim() || null,
-        dr_number: String(it.dr_number ?? '').trim() || null,
-        po_number: String(it.po_number ?? '').trim() || null,
-        warehouse_location: String(it.warehouse_location ?? '').trim() || null,
-        ae_name: String(it.ae_name ?? '').trim() || null,
-        ae_email: String(it.ae_email ?? '').trim().toLowerCase() || null
-      };
-    });
-    const totalBatchQty = sumManifestQuantity(sanitizedItems, 1);
-    updates.items = sanitizedItems;
-    updates.total_items = sanitizedItems.length;
-    updates.total_quantity = totalBatchQty;
-    updates.quantity = totalBatchQty;
-    updates.supplier_name = summarizeBatchSuppliers(sanitizedItems, fallbackSingleSup);
-    if (sanitizedItems.length > 1) {
-      const batchSiSummary = summarizeBatchDocNumbers(sanitizedItems, 'si_number');
-      const batchDrSummary = summarizeBatchDocNumbers(sanitizedItems, 'dr_number');
-      const batchPoSummary = summarizeBatchDocNumbers(sanitizedItems, 'po_number');
-      updates.si_number = batchSiSummary;
-      updates.dr_number = batchDrSummary;
-      updates.po_number = batchPoSummary;
-      updates.invoice_dr_number = batchDrSummary || null;
-      const batchLocSummary = summarizeBatchDocNumbers(sanitizedItems, 'warehouse_location');
-      const batchAeNameSummary = summarizeBatchDocNumbers(sanitizedItems, 'ae_name');
-      const batchAeEmailSummary = summarizeBatchDocNumbers(sanitizedItems, 'ae_email');
-      if (batchLocSummary !== null) updates.warehouse_location = batchLocSummary;
-      if (batchAeNameSummary !== null) updates.ae_name = batchAeNameSummary;
-      if (batchAeEmailSummary !== null) updates.ae_email = batchAeEmailSummary;
-    }
-  } else if (Array.isArray(report.items) && report.items.length > 0 && (updates.supplier_name || updates.expiry_date !== undefined || u.supplier_email_to !== undefined || u.supplier_email_cc !== undefined)) {
-    const existingDistinctSups = extractDistinctSuppliersFromItems(report.items);
-    const hasMixedSups = existingDistinctSups.length > 1;
-    updates.items = report.items.map((it) => {
-      const shouldCascadeSup = updates.supplier_name && !isMixedSuppliersSummary(updates.supplier_name) && (!hasMixedSups || !isRealSupplierName(it.supplier_name));
-      return {
-        ...it,
-        ...(shouldCascadeSup ? { supplier_name: updates.supplier_name, supplierName: updates.supplier_name, supplier: updates.supplier_name } : {}),
-        ...(u.supplier_email_to !== undefined && !hasMixedSups ? { supplier_email_to: String(u.supplier_email_to || '').trim() } : {}),
-        ...(u.supplier_email_cc !== undefined && !hasMixedSups ? { supplier_email_cc: String(u.supplier_email_cc || '').trim() } : {}),
-        ...(updates.expiry_date !== undefined ? { expiry_date: updates.expiry_date } : {})
-      };
-    });
+  if (updates.quantity !== undefined) {
+    updates.total_quantity = updates.quantity;
   }
 
   const prevMeta = (report.ai_document_metadata && typeof report.ai_document_metadata === 'object')
     ? report.ai_document_metadata
     : {};
-  const prevFollowUp = (prevMeta.follow_up && typeof prevMeta.follow_up === 'object') ? prevMeta.follow_up : {};
-  const nextItemEmails = (prevFollowUp.item_emails && typeof prevFollowUp.item_emails === 'object') ? { ...prevFollowUp.item_emails } : {};
-  const nextBySup = (prevFollowUp.by_supplier && typeof prevFollowUp.by_supplier === 'object') ? { ...prevFollowUp.by_supplier } : {};
+  const prevFollowUp = (prevMeta.follow_up && typeof prevMeta.follow_up === 'object') ? { ...prevMeta.follow_up } : {};
+  delete prevFollowUp.by_supplier;
+  delete prevFollowUp.item_emails;
 
-  if (Array.isArray(updates.items) && updates.items.length > 0) {
-    updates.items.forEach((it, idx) => {
-      const iKey = String(it.id || it.item_id || `line_${idx + 1}`).trim();
-      const sName = String(it.supplier_name || '').trim();
-      const sKey = normalizeSupplierGroupKey(sName);
-      const sTo = String(it.supplier_email_to || '').trim();
-      const sCc = String(it.supplier_email_cc || '').trim();
-      if (sTo || sCc) {
-        nextItemEmails[iKey] = { supplier_name: sName, supplier_email_to: sTo, supplier_email_cc: sCc };
-        if (sKey !== '__unassigned__') {
-          nextBySup[sKey] = { ...(nextBySup[sKey] || {}), supplier_name: sName, supplier_key: sKey, supplier_email_to: sTo, supplier_email_cc: sCc };
-        }
-      }
-    });
-  }
   const singleSupTo = u.supplier_email_to !== undefined ? String(u.supplier_email_to || '').trim() : prevFollowUp.supplier_email_to;
   const singleSupCc = u.supplier_email_cc !== undefined ? String(u.supplier_email_cc || '').trim() : prevFollowUp.supplier_email_cc;
 
@@ -508,10 +403,9 @@ export async function handleRmaEmailEdit(req, res) {
     ...(recordIsTest ? { is_test: true, test_mode: true } : {}),
     follow_up: {
       ...prevFollowUp,
+      ...(updates.supplier_name ? { supplier_name: updates.supplier_name } : {}),
       ...(u.supplier_email_to !== undefined ? { supplier_email_to: singleSupTo || '', supplier_email_cleared: !singleSupTo } : {}),
-      ...(u.supplier_email_cc !== undefined ? { supplier_email_cc: singleSupCc || '' } : {}),
-      item_emails: nextItemEmails,
-      by_supplier: nextBySup
+      ...(u.supplier_email_cc !== undefined ? { supplier_email_cc: singleSupCc || '' } : {})
     },
     last_email_edit: {
       edited_by_email: userEmail,
@@ -570,102 +464,11 @@ export async function handleRmaEmailEdit(req, res) {
     }, req);
   }
 
-  // Cascade commercial documents & per-item qty/supplier/details to child rma_reports & rma_items rows
-  const childRows = found.allRows.filter((r) => r.parent_rma_id === report.id);
-  const editedItemsList = Array.isArray(updates.items) ? updates.items : [];
-
-  if (childRows.length > 0) {
-    const commonChildDocPatch = {};
-    if (updates.si_number !== undefined) commonChildDocPatch.si_number = updates.si_number;
-    if (updates.dr_number !== undefined) commonChildDocPatch.dr_number = updates.dr_number;
-    if (updates.po_number !== undefined) commonChildDocPatch.po_number = updates.po_number;
-    if (updates.invoice_dr_number !== undefined) commonChildDocPatch.invoice_dr_number = updates.invoice_dr_number;
-    if (updates.store_branch !== undefined) commonChildDocPatch.store_branch = updates.store_branch;
-
-    if (editedItemsList.length > 0) {
-      const sortedChildren = [...childRows].sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
-      for (let i = 0; i < sortedChildren.length; i++) {
-        const ch = sortedChildren[i];
-        const matchedItem = editedItemsList.find((it) => (it.id != null && String(it.id) === String(ch.id)) || (it.barcode && ch.barcode && String(it.barcode).trim() === String(ch.barcode).trim())) || editedItemsList[i];
-        const rowPatch = { ...commonChildDocPatch };
-        if (matchedItem) {
-          rowPatch.name = matchedItem.name;
-          rowPatch.code = matchedItem.code || null;
-          rowPatch.quantity = matchedItem.quantity;
-          rowPatch.price = matchedItem.price;
-          rowPatch.price_with_vat = matchedItem.price_with_vat;
-          rowPatch.expiry_date = matchedItem.expiry_date || null;
-          if (matchedItem.supplier_name) rowPatch.supplier_name = matchedItem.supplier_name;
-          if (editedItemsList.length > 1) {
-            const chSi = String(matchedItem.si_number || '').trim() || null;
-            const chDr = String(matchedItem.dr_number || '').trim() || null;
-            const chPo = String(matchedItem.po_number || '').trim() || null;
-            rowPatch.si_number = chSi;
-            rowPatch.dr_number = chDr;
-            rowPatch.po_number = chPo;
-            rowPatch.invoice_dr_number = chDr || null;
-            rowPatch.warehouse_location = String(matchedItem.warehouse_location || '').trim() || null;
-            rowPatch.ae_name = String(matchedItem.ae_name || '').trim() || null;
-            rowPatch.ae_email = String(matchedItem.ae_email || '').trim().toLowerCase() || null;
-          }
-        }
-        if (Object.keys(rowPatch).length > 0 && ch.id) {
-          await supabase.from('rma_reports').update(rowPatch).eq('id', ch.id).catch(() => { });
-        }
-      }
-    } else {
-      const childUpdates = { ...commonChildDocPatch };
-      if (updates.supplier_name !== undefined && !isMixedSuppliersSummary(updates.supplier_name) && childRows.length === 1) {
-        childUpdates.supplier_name = updates.supplier_name;
-      }
-      if (Object.keys(childUpdates).length > 0) {
-        await supabase.from('rma_reports').update(childUpdates).eq('parent_rma_id', report.id).catch(() => { });
-      }
-    }
-  }
-
-  if (editedItemsList.length > 0 && report.id) {
-    try {
-      const { data: rmaItemRows } = await supabase
-        .from('rma_items')
-        .select('*')
-        .eq('rma_report_id', report.id)
-        .order('id', { ascending: true });
-      if (Array.isArray(rmaItemRows) && rmaItemRows.length > 0) {
-        for (let i = 0; i < rmaItemRows.length; i++) {
-          const ri = rmaItemRows[i];
-          const matchedItem = editedItemsList.find((it) => (it.id != null && String(it.id) === String(ri.id)) || (it.barcode && ri.barcode && String(it.barcode).trim() === String(ri.barcode).trim())) || editedItemsList[i];
-          if (!matchedItem || !ri.id) continue;
-          const riPatch = {
-            name: matchedItem.name,
-            sku: matchedItem.code || matchedItem.sku || null,
-            quantity: matchedItem.quantity,
-            price: matchedItem.price,
-            price_with_vat: matchedItem.price_with_vat,
-            expiry_date: matchedItem.expiry_date || null,
-            ...(matchedItem.supplier_name ? { supplier_name: matchedItem.supplier_name } : {}),
-            ...('si_number' in ri ? { si_number: String(matchedItem.si_number || '').trim() || null } : {}),
-            ...('dr_number' in ri ? { dr_number: String(matchedItem.dr_number || '').trim() || null } : {}),
-            ...('po_number' in ri ? { po_number: String(matchedItem.po_number || '').trim() || null } : {})
-          };
-          await supabase.from('rma_items').update(riPatch).eq('id', ri.id).catch(() => { });
-        }
-      }
-    } catch { }
-  }
-
   return sendJson(res, 200, {
     success: true,
     message: `RMA ${report.rma_number} updated successfully.`,
     edited_by_email: userEmail,
     updated_at: updatedRecord.updated_at || nowIso,
-    report: {
-      ...updatedRecord,
-      ...(editedItemsList.length > 0 ? {
-        items: editedItemsList,
-        total_quantity: updates.total_quantity,
-        quantity: updates.quantity
-      } : {})
-    }
+    report: updatedRecord
   }, req);
 }
