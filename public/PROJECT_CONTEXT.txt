@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-05T06:40:55.773Z
+Generated At: 2026-12-05T07:38:32.521Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -91,7 +91,8 @@ rma-portal-v2/
 │   │   └── PROJECT_CONTEXT.txt
 ├── scratch/
 ├── scripts/
-│   │   └── build_context.js
+│   │   ├── build_context.js
+│   │   └── check_undef.mjs
 ├── src/
 │   │   ├── archive_v1/
 │   │   │   │   ├── AdminPinModal.jsx
@@ -119,6 +120,7 @@ rma-portal-v2/
 │   │   │   │   ├── DeleteConfirmationModal.jsx
 │   │   │   │   ├── EmailRecipientsEditor.jsx
 │   │   │   │   ├── EmployeeManagementModal.jsx
+│   │   │   │   ├── ErrorBoundary.jsx
 │   │   │   │   ├── FinanceCreditMemoTab.jsx
 │   │   │   │   ├── FollowUpTimelineCard.jsx
 │   │   │   │   ├── GatekeeperPinModal.jsx
@@ -215,6 +217,7 @@ rma-portal-v2/
 │   │   ├── 11-member-roles-qa.spec.js
 │   │   ├── 12-batch-2026-12-04-verification.spec.js
 │   │   ├── 13-batch-2026-12-05-verification.spec.js
+│   │   ├── 14-full-system-smoke-crawl.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-rma-api-serializer.mjs
 │   │   └── unit-test-sla-timer.mjs
@@ -33971,6 +33974,97 @@ export default function EmployeeManagementModal({ isOpen, onClose, currentUser, 
 
 --- END FILE: src/components/EmployeeManagementModal.jsx ---
 
+--- START FILE: src/components/ErrorBoundary.jsx ---
+import React from 'react';
+
+export default class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null, componentStack: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error('[ErrorBoundary] Uncaught UI runtime error:', error, errorInfo);
+    this.setState({ componentStack: errorInfo?.componentStack || '' });
+  }
+
+  handleReload = () => {
+    window.location.reload();
+  };
+
+  handleReset = () => {
+    this.setState({ hasError: false, error: null, componentStack: '' });
+  };
+
+  render() {
+    if (!this.state.hasError) {
+      return this.props.children;
+    }
+
+    const message = this.state.error?.message || String(this.state.error || 'Unexpected application error');
+
+    return (
+      <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex items-center justify-center p-4">
+        <div
+          role="alert"
+          data-testid="app-error-boundary"
+          className="max-w-lg w-full bg-white dark:bg-slate-900 border-2 border-rose-300 dark:border-rose-800 rounded-2xl shadow-xl p-6 space-y-4"
+        >
+          <div className="space-y-1">
+            <div className="text-xs font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
+              Runtime Protection Active
+            </div>
+            <h1 className="text-lg font-black text-slate-900 dark:text-white">
+              Something went wrong on this screen
+            </h1>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Your saved records are safe. Reload the portal or try returning to the previous view.
+            </p>
+          </div>
+
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900 font-mono text-xs text-rose-900 dark:text-rose-200 break-words">
+            {message}
+          </div>
+
+          {this.state.componentStack && (
+            <details className="text-xs text-slate-500 dark:text-slate-400">
+              <summary className="cursor-pointer font-bold hover:text-slate-700 dark:hover:text-slate-200">
+                Technical details
+              </summary>
+              <pre className="mt-2 p-2 rounded-lg bg-slate-100 dark:bg-slate-800 overflow-x-auto text-[10px] whitespace-pre-wrap">
+                {this.state.componentStack.trim()}
+              </pre>
+            </details>
+          )}
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            <button
+              type="button"
+              onClick={this.handleReload}
+              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 text-xs font-black cursor-pointer"
+            >
+              Reload Portal
+            </button>
+            <button
+              type="button"
+              onClick={this.handleReset}
+              className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold cursor-pointer"
+            >
+              Try Again
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+}
+
+--- END FILE: src/components/ErrorBoundary.jsx ---
+
 --- START FILE: src/components/FinanceCreditMemoTab.jsx ---
 import React, { useState } from 'react';
 import { 
@@ -53524,7 +53618,7 @@ export default function SimpleSupplierRtvWizardModal({
     const opt = optionsList.find((o) => o.id === optionId);
     if (!opt) return;
 
-    if (scopedWorkingBatchReports.length === 0 || batchSummary.items.length === 0) {
+    if (workingBatchReports.length === 0 || batchSummary.items.length === 0) {
       setErrorMsg('Please select at least 1 item to include from the RMA(s) before continuing.');
       return;
     }
@@ -53834,21 +53928,11 @@ export default function SimpleSupplierRtvWizardModal({
         ? existingMeta.supplier_pickup
         : {};
 
-      // Reuse existing RTV- / BUF- ref ONLY if it belongs to the currently selected items (never steal a sibling item's claim ID in a partial batch)
-      const selectedItemOwnClaim = scopedWorkingBatchReports
-        .map((sr) => {
-          if (sr._isPartialBatchSelection) {
-            const firstSelected = Array.isArray(sr.items) && sr.items[0] ? sr.items[0] : null;
-            return firstSelected
-              ? resolveBatchItemOutcomeMeta(firstSelected, sr._fullBatchReport || sr, Number(firstSelected._parentLineRef || 1) - 1).claim_number
-              : null;
-          }
-          return extractExistingClaimIdFromReport(sr);
-        })
+      // Reuse existing RTV- / BUF- ref if any bundled RMA already belongs to a claim
+      const selectedItemOwnClaim = workingBatchReports
+        .map((sr) => extractExistingClaimIdFromReport(sr))
         .find(Boolean) || null;
-      let resolvedClaimNumber = hasPartialBatchSelection
-        ? (selectedItemOwnClaim || null)
-        : (effectiveClaimNumber || existingPickup.claim_number || null);
+      let resolvedClaimNumber = effectiveClaimNumber || existingPickup.claim_number || selectedItemOwnClaim || null;
       const shouldPersistSupplierClaim =
         isSupplierStream && (
           activeOpt.id === 'supplier_credit' ||
@@ -53860,11 +53944,9 @@ export default function SimpleSupplierRtvWizardModal({
       if (shouldPersistSupplierClaim && !resolvedClaimNumber) {
         setUploadProgress('Checking existing claim records...');
         existingClaimsList = await supplierClaimService.getClaims();
-        const existingInStore = !hasPartialBatchSelection
-          ? (existingClaimsList || []).find((c) =>
-              Array.isArray(c.items) && c.items.some((it) => batchRmaNumbers.includes(it.rma_number))
-            )
-          : null;
+        const existingInStore = (existingClaimsList || []).find((c) =>
+          Array.isArray(c.items) && c.items.some((it) => batchRmaNumbers.includes(it.rma_number))
+        );
         if (existingInStore) {
           resolvedClaimNumber = existingInStore.claimNumber || existingInStore.claim_number;
         } else {
@@ -62326,11 +62408,14 @@ export function useIsDesktopMd() {
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
+import ErrorBoundary from './components/ErrorBoundary.jsx'
 import './index.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>,
 )
 
@@ -72911,7 +72996,7 @@ export const purchaseOrdersApi = {
       const url = `${BASE_URL}/data/auto_po_supplier_contacts?per_page=${limit}&sort_by=full_company_name&sort_dir=asc`;
       const res = await fetch(url, {
         headers: {
-          'X-API-Key': API_KEY,
+          'X-API-Key': getApiKey(),
           'Accept': 'application/json'
         }
       });

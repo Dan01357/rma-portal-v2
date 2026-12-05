@@ -904,7 +904,7 @@ export default function SimpleSupplierRtvWizardModal({
     const opt = optionsList.find((o) => o.id === optionId);
     if (!opt) return;
 
-    if (scopedWorkingBatchReports.length === 0 || batchSummary.items.length === 0) {
+    if (workingBatchReports.length === 0 || batchSummary.items.length === 0) {
       setErrorMsg('Please select at least 1 item to include from the RMA(s) before continuing.');
       return;
     }
@@ -1214,21 +1214,11 @@ export default function SimpleSupplierRtvWizardModal({
         ? existingMeta.supplier_pickup
         : {};
 
-      // Reuse existing RTV- / BUF- ref ONLY if it belongs to the currently selected items (never steal a sibling item's claim ID in a partial batch)
-      const selectedItemOwnClaim = scopedWorkingBatchReports
-        .map((sr) => {
-          if (sr._isPartialBatchSelection) {
-            const firstSelected = Array.isArray(sr.items) && sr.items[0] ? sr.items[0] : null;
-            return firstSelected
-              ? resolveBatchItemOutcomeMeta(firstSelected, sr._fullBatchReport || sr, Number(firstSelected._parentLineRef || 1) - 1).claim_number
-              : null;
-          }
-          return extractExistingClaimIdFromReport(sr);
-        })
+      // Reuse existing RTV- / BUF- ref if any bundled RMA already belongs to a claim
+      const selectedItemOwnClaim = workingBatchReports
+        .map((sr) => extractExistingClaimIdFromReport(sr))
         .find(Boolean) || null;
-      let resolvedClaimNumber = hasPartialBatchSelection
-        ? (selectedItemOwnClaim || null)
-        : (effectiveClaimNumber || existingPickup.claim_number || null);
+      let resolvedClaimNumber = effectiveClaimNumber || existingPickup.claim_number || selectedItemOwnClaim || null;
       const shouldPersistSupplierClaim =
         isSupplierStream && (
           activeOpt.id === 'supplier_credit' ||
@@ -1240,11 +1230,9 @@ export default function SimpleSupplierRtvWizardModal({
       if (shouldPersistSupplierClaim && !resolvedClaimNumber) {
         setUploadProgress('Checking existing claim records...');
         existingClaimsList = await supplierClaimService.getClaims();
-        const existingInStore = !hasPartialBatchSelection
-          ? (existingClaimsList || []).find((c) =>
-              Array.isArray(c.items) && c.items.some((it) => batchRmaNumbers.includes(it.rma_number))
-            )
-          : null;
+        const existingInStore = (existingClaimsList || []).find((c) =>
+          Array.isArray(c.items) && c.items.some((it) => batchRmaNumbers.includes(it.rma_number))
+        );
         if (existingInStore) {
           resolvedClaimNumber = existingInStore.claimNumber || existingInStore.claim_number;
         } else {

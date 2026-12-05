@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build && node scripts/build_context.js",
     "build:context": "node scripts/build_context.js",
+    "lint:undef": "node scripts/check_undef.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

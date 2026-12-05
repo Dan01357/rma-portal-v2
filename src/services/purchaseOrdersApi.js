@@ -419,7 +419,7 @@ export const purchaseOrdersApi = {
       const url = `${BASE_URL}/data/auto_po_supplier_contacts?per_page=${limit}&sort_by=full_company_name&sort_dir=asc`;
       const res = await fetch(url, {
         headers: {
-          'X-API-Key': API_KEY,
+          'X-API-Key': getApiKey(),
           'Accept': 'application/json'
         }
       });
