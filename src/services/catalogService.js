@@ -1368,12 +1368,10 @@ export const catalogService = {
     const effectiveGrade = condition_grade || mapReasonToConditionGrade(reason);
 
     const isSupplierOutbound = effectiveRmaType === 'supplier_outbound';
+    // Every new RMA defaults to "Pending Assignment" unless an explicit supplier was provided
     const resolvedSupplierName = this._pickRealSupplier(
       supplier_name,
-      supplier,
-      isSupplierOutbound ? null : resolvedProduct?.supplier_name,
-      isSupplierOutbound ? null : resolvedProduct?.supplierName,
-      isSupplierOutbound ? null : resolvedProduct?.supplier
+      supplier
     );
 
     const nowIso = new Date().toISOString();

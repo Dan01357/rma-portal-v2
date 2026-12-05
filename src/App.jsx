@@ -3117,16 +3117,9 @@ export default function App() {
 
     const inviteDefaultSup = isSupplierStream ? inviteEntity : '';
     const explicitSup = isSupplierStream && !isPlaceholderSupplier(itemSupplierName) ? itemSupplierName.trim() : '';
-    const catalogSup = isSupplierStream
-      ? ''
-      : String(
-          detectedProduct?.supplier_name ||
-          detectedProduct?.supplierName ||
-          detectedProduct?.supplier ||
-          ''
-        ).trim();
     const defaultPortalSup = inviteDefaultSup && !isPlaceholderSupplier(inviteDefaultSup) ? inviteDefaultSup : '';
-    const resolvedSupplierFromPortal = explicitSup || (!isPlaceholderSupplier(catalogSup) ? catalogSup : '') || defaultPortalSup || 'Pending Assignment';
+    // Every new RMA defaults to "Pending Assignment" for supplier_name (items can come from different suppliers)
+    const resolvedSupplierFromPortal = explicitSup || defaultPortalSup || 'Pending Assignment';
 
     // Persist reporter contact info in localStorage for 1-tap zero-typing returns
     try {

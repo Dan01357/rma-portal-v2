@@ -134,7 +134,20 @@ export default async function handler(req, res) {
             const isRestockDisp = itemDisp.includes('restock') || itemDisp.includes('replacement stock received');
             if (!isRestockDisp) return false;
             if (FINALIZED_RESTOCK.has(itemStatus) || isOutcomeFinalized) return false;
-          } else if (cleanQueue === 'reorder' || cleanQueue === 'scrap' || cleanQueue === 'scrapped') {
+          } else if (cleanQueue === 'reorder') {
+            // Every newly reported RMA automatically needs reordering until marked reordered (matches Admin UI "Reorder: Pending")
+            const isExcludedFromReorder =
+              itemDisp.includes('restock') ||
+              itemDisp.includes('replacement stock received') ||
+              itemStatus === 'restocked' ||
+              itemWorkflowRes === 'restocked' ||
+              itemStatus === 'rejected' ||
+              itemStatus === 'deleted' ||
+              itemDisp.includes('8- rejected');
+            if (isExcludedFromReorder) return false;
+            if (needsReorderFlag === false) return false;
+            if (reorderInfo.isReordered) return false;
+          } else if (cleanQueue === 'scrap' || cleanQueue === 'scrapped') {
             const isLossDisp = itemDisp.includes('scrap') || itemDisp.includes('dispose') || itemDisp.includes('reorder') || itemDisp.includes('rtv') || itemDisp.includes('vendor') || itemDisp.includes('buffer') || itemDisp.includes('claim rejected by vendor') || itemDisp.includes('pending vendor pickup');
             const isExcluded = itemDisp.includes('restock') || itemDisp.includes('replacement stock received') || itemDisp.includes('quarantine') || itemDisp.includes('hold') || itemStatus === 'rejected' || itemDisp.includes('8- rejected');
             if (!isLossDisp || isExcluded) return false;
@@ -372,7 +385,7 @@ export default async function handler(req, res) {
       const singlePriceVat = parseFloat(singleFallbackItem?.price_with_vat ?? price_with_vat ?? singleUnitPrice) || singleUnitPrice;
       const singleQty = parseInt(singleFallbackItem?.quantity ?? quantity, 10) || 1;
       const singleUnit = singleFallbackItem?.unit_name || singleFallbackItem?.unit || unit_name || 'pc';
-      const singleSupplier = singleFallbackItem?.supplier_name || supplier_name || 'Savemore';
+      const singleSupplier = singleFallbackItem?.supplier_name || supplier_name || 'Pending Assignment';
 
       const reportPayload = {
         rma_number: rmaNumber,

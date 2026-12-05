@@ -1038,7 +1038,7 @@ export function renderWorkflowStepsHtml(wf) {
       <thead>
         <tr>
           <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px; text-transform: uppercase;">4-Step Workflow Stage</th>
-          <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px; text-transform: uppercase;">Status / Date &amp; Time (MMM DD, YYYY)</th>
+          <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px; text-transform: uppercase;">Status / Date &amp; Time (MMM DD, YYYY HHMM)</th>
           <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px; text-transform: uppercase;">Details</th>
         </tr>
       </thead>
@@ -1054,11 +1054,11 @@ export function renderWorkflowStepsHtml(wf) {
     </table>
 
     ${days.length > 0 ? `
-    <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 14px 0 6px;">Step 2 Daily Pickup Tracker — Day 0 to Day 10 (Format: MMM DD, YYYY • HH:MM)</div>
+    <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 14px 0 6px;">Step 2 Daily Pickup Tracker — Day 0 to Day 10 (Format: MMM DD, YYYY • HHMM)</div>
     <table style="width: 100%; border-collapse: collapse; font-size: 11px; border: 1px solid #e2e8f0;">
       <thead>
         <tr>
-          <th style="background: #f1f5f9; color: #334155; text-align: left; padding: 6px 8px; border-bottom: 1px solid #cbd5e1;">Day Date (MMM DD, YYYY)</th>
+          <th style="background: #f1f5f9; color: #334155; text-align: left; padding: 6px 8px; border-bottom: 1px solid #cbd5e1;">Day Date (MMM DD, YYYY • HHMM)</th>
           <th style="background: #f1f5f9; color: #334155; text-align: left; padding: 6px 8px; border-bottom: 1px solid #cbd5e1;">Did the RMA get picked up?</th>
         </tr>
       </thead>
@@ -1387,7 +1387,7 @@ export function buildAutoDisposedEmailContent({
           </div>
           <h1 style="margin: 0; font-size: 19px; font-weight: 800;">${isTestMode ? '[TEST] ' : ''}RMA Auto-Disposed After 10 Calendar Days: ${escapeHtml(rmaNumber)}</h1>
           <div style="font-size: 12px; opacity: 0.9; margin-top: 4px;">
-            ${wf.isSupplierStream ? 'Supplier / Vendor' : 'Customer / Party'}: <strong>${escapeHtml(partyName)}</strong> • Case automatically closed on <strong>${escapeHtml(closedAtMdyHm)} PHT</strong> (Format: MMM DD, YYYY)
+            ${wf.isSupplierStream ? 'Supplier / Vendor' : 'Customer / Party'}: <strong>${escapeHtml(partyName)}</strong> • Case automatically closed on <strong>${escapeHtml(closedAtMdyHm)} PHT</strong> (Format: MMM DD, YYYY HHMM)
           </div>
         </div>
         <div style="padding: 24px;">
@@ -1432,7 +1432,7 @@ export function buildAutoDisposedEmailContent({
       `TEST MODE — Routed TO: ${routedToStr}${routedCcStr ? ` | CC: ${routedCcStr}` : ''}`,
       ...formatLivePreviewPlainText(liveRecipientsPreview)
     ] : []),
-    `10-calendar-day pickup window (${step1Mdy} to ${step4Mdy}, Format: MMM DD, YYYY) expired on ${closedAtMdyHm} PHT. Item automatically disposed & Case Closed.`,
+    `10-calendar-day pickup window (${step1Mdy} to ${step4Mdy}, Format: MMM DD, YYYY) expired on ${closedAtMdyHm} PHT (Format: MMM DD, YYYY HHMM). Item automatically disposed & Case Closed.`,
     `Step 1 (RMA Filed): ${wf.step1.dateDisplay} | Step 2: ${wf.step2.text} | Step 3 (Finished Picked Up): ${wf.step3.dateDisplay} | Step 4 (RMA Closed): ${wf.step4.dateDisplay} (${wf.step4.reason})`,
     ...timelineText,
     ...rows.map((it) => `- [${it.rmaNumber || it.rma_number || rmaNumber}] ${it.name} (${it.totalPieces} ${it.unitName}) • ${it.reason || 'Damaged'}`)

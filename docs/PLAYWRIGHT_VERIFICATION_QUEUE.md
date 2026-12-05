@@ -1,6 +1,12 @@
-# Playwright End-of-Day Verification Queue — 2026-12-03 / 2026-12-04
+# Playwright End-of-Day Verification Queue
 
-> **Purpose:** Consolidated checklist of all new implementations & bug fixes completed on **2026-12-03 – 2026-12-04**, prepared so Playwright E2E/visual tests can be executed in a single end-of-day batch to conserve tokens during development.
+> **Status Summary:**
+> - **Items #1–#22 (2026-12-03 – 2026-12-04):** **✅ FINISHED / COMPLETED** — Skip these during future Playwright debugging runs.
+> - **Items #23–#31 (2026-12-05 Batch):** **⏳ PENDING PLAYWRIGHT VERIFICATION** — Run Playwright checks on these items in the next debugging session.
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-03 & 2026-12-04 Batches (Items #1–#22 — SKIP)
 
 ---
 
@@ -190,5 +196,66 @@
 ### 21. CRITICAL: Test Mode Debit Claim / Lifecycle Email Isolation on Live RMAs
 - With Global Test Mode ON, trigger a Debit Claim / lifecycle email on a Live RMA (`!isTestRecord`) and verify the intercepted `/api/send-email` payload routes strictly to Test Mode recipients (0 Live recipients / 0 Live external suppliers).
 
-### 22. Daily Summary Single-Date Picker (`RMAMatrixExportModal`) & `targetDate`/`dateYmd` Fix
+### 22. Daily Summary Single-Date Picker (`RMAMatrixExportModal`) & `targetDate`/`dateYmd` Fix *(✅ FINISHED)*
 - Verify selecting `Daily Summary` hides multi-day range presets & Start/End Date inputs, displays the single `Summary Date` picker (`Today` / `Yesterday`), updates preview stats to that single day, and passes the chosen past date accurately to `buildRmaDailySummaryDataset` and `sendDailySummaryEmailNow`.
+
+---
+
+## ⏳ PENDING PLAYWRIGHT VERIFICATION — 2026-12-05 Batch (Items #23–#31)
+
+### 23. Unencrypted `.xlsx` Attachments on ALL Supplier-Facing Emails
+- **Files Changed:** `api/send-email.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/dailyMatrixEmailHandler.js`
+- **What to Verify with Playwright:**
+  1. Enable `.xlsx` password protection in Admin Settings.
+  2. Trigger a Supplier Follow-Up (`RMASTATUS`), Supplier Pickup (`pickup_debit_claim` / `pickup_replacement`), and Supplier-scoped Matrix/Summary/AuditMatrix email.
+  3. Assert the `.xlsx` attachment bytes start with standard ZIP header `PK\x03\x04` (unencrypted, directly openable by suppliers), while internal-only `.xlsx` emails remain encrypted.
+
+### 24. `RMASTATUS` Excel Columns: `Date & Time (YYYY-MM-DD HHMM)` at Col B & `Expiration Date` Right of `Product Description`
+- **Files Changed:** `src/utils/rmaAlertXlsx.js`
+- **What to Verify with Playwright:**
+  1. Generate/intercept an `RMASTATUS` `.xlsx` workbook via `buildFollowUpScopedXlsxBytes`.
+  2. Assert Column B header is `Date & Time (YYYY-MM-DD HHMM)` with values formatted like `2026-12-05 0930` (no colon).
+  3. Assert `Expiration Date` appears immediately to the right of `Product Description` (Column E).
+
+### 25. ALL Email-Attached `.xlsx` Filenames Match Email Subject (No Trailing Date/Time)
+- **Files Changed:** `src/utils/rmaAlertXlsx.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/dailyMatrixEmailHandler.js`
+- **What to Verify with Playwright:**
+  1. Intercept outbound emails with `.xlsx` attachments (New RMA Alert, `RMASTATUS` Follow-Up, Daily Matrix, Daily Summary, 3-Tab Audit Matrix).
+  2. Assert every attached `.xlsx` filename equals `<sanitized email subject>.xlsx` with **zero** appended date/time suffix (e.g., `RMA-2026-00183-KUYUE.xlsx`, not `RMA-2026-00183-KUYUE Dec 05, 2026 0913.xlsx`).
+
+### 26. Step 1–4 SLA & Required Pickup Timeline Inside `RMASTATUS` Excel
+- **Files Changed:** `src/utils/rmaAlertXlsx.js`, `api/_lib/dailyFollowUpHandler.js`
+- **What to Verify with Playwright:**
+  1. Parse the generated `RMASTATUS` `.xlsx` worksheet XML.
+  2. Assert `PICKUP SLA & AUTO-SCRAP ALERT (STEPS 1–4)`, `Required Pickup Timeline`, `Days Remaining Before Auto-Scrap`, and Steps 1–4 rows are present and accurate.
+
+### 27. Editable "Our Company" Dropdown & Top-Left Letterhead Address on ALL Printable Forms
+- **Files Changed:** `src/utils/companyProfiles.js`, `src/utils/pickupFormPdf.js`, `src/components/SupplierPickupFormModal.jsx`, `src/components/CreditMemoVoucherModal.jsx`
+- **What to Verify with Playwright:**
+  1. Open Supplier Debit Claim, Supplier Replacement, Customer Buffer Replacement (`SupplierPickupFormModal`), and Finance Credit Memo Voucher (`CreditMemoVoucherModal`).
+  2. Assert `[data-testid="pickup-form-company-select"]` / `[data-testid="voucher-company-select"]` lists all 4 companies (`Pingcon Marketing Corporation`, `Keysys, Inc.`, `A2Z2GO Marketing Corp.`, `Bonita Tissue Clean Corp.`).
+  3. Switch between all 4 companies and assert the selected **Company Name** renders at the very top-left with its exact corresponding **Address** directly underneath, and Copy 1 badge updates dynamically.
+
+### 28. `"Credit Memo #: RTV-..."` Label on Printable Forms & PDFs
+- **Files Changed:** `src/utils/pickupFormPdf.js`, `src/components/SupplierPickupFormModal.jsx`
+- **What to Verify with Playwright:**
+  1. Open a Supplier Debit Claim printable form (`RTV-...`) and assert the top-right reference label reads **`Credit Memo #: RTV-...`** (never `Claim #: RTV-...`).
+
+### 29. Email & Timeline Date/Time Format Labels (`MMM DD, YYYY • HHMM` / `MMM DD, YYYY HHMM`) & Zero `(+0s)`/`(+1m)`
+- **Files Changed:** `src/utils/followUpWorkflow.js`, `src/services/notificationService.js`, `src/components/FollowUpTimelineCard.jsx`
+- **What to Verify with Playwright:**
+  1. Assert zero `(+0s)`, `(+1m)`, `Asia/Manila`, or `& Manila` strings in any outbound email HTML/text.
+  2. Assert Step 2 header reads `Step 2 Daily Pickup Tracker — Day 0 to Day 10 (Format: MMM DD, YYYY • HHMM)`, column header reads `Day Date (MMM DD, YYYY • HHMM)`, and Pickup/Action Date & Time labels include `HHMM`.
+
+### 30. Coworker API `GET /api/v1/rma?queue=reorder`, `queue=restock`, & `PATCH /api/v1/rma/{id}`
+- **Files Changed:** `api/v1/rma/index.js`
+- **What to Verify with Playwright:**
+  1. Call `GET /api/v1/rma?queue=reorder` with a valid `x-api-key` and assert newly reported `Pending` / `Pending Triage` RMAs appear immediately (matching Admin UI `Reorder: Pending`, non-zero count).
+  2. Call `PATCH /api/v1/rma/{id}` with `{"status": "reordered"}` and assert the item disappears from `queue=reorder` while keeping its 10-day SLA open.
+  3. Verify `GET /api/v1/rma?queue=restock` and `PATCH /api/v1/rma/{id}` with `{"status": "restocked"}`.
+
+### 31. New RMAs Always Default to `Pending Assignment` for Supplier Name (No Catalog Fallback Override)
+- **Files Changed:** `src/App.jsx`, `src/services/catalogService.js`, `src/components/SupplierClaimsTab.jsx`, `src/components/CustomerHubTab.jsx`, `src/components/SupplierPickupFormModal.jsx`, `src/utils/pickupFormPdf.js`, `api/v1/rma/index.js`, `api/_lib/rmaApiSerializer.js`
+- **What to Verify with Playwright:**
+  1. Submit a new RMA for a catalog product that has a saved supplier in the `products` table.
+  2. Assert the RMA is saved as `Pending Assignment` and displays **`Pending Assignment`** consistently across the New RMA Email, Admin Supplier Claims Hub, Customer Hub, and `GET /api/v1/rma` API response until an Admin explicitly assigns a supplier.

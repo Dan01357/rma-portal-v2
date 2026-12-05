@@ -914,14 +914,6 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
 
       const isSupplierStreamRma = report?.rma_type === 'supplier_outbound';
       const rmaPrefix = isSupplierStreamRma ? 'RMASTATUS' : 'RMA';
-      let scopedXlsxAttachment = buildFollowUpScopedXlsxAttachment(report, {
-        prefix: rmaPrefix,
-        isTestMode: effectiveTestRecord,
-        now: nowDate
-      });
-      if (xlsxProtCfg?.enabled && xlsxProtCfg?.password) {
-        scopedXlsxAttachment = await protectXlsxAttachment(scopedXlsxAttachment, xlsxProtCfg);
-      }
 
       let liveFollowUpPreview = null;
       if (effectiveTestRecord) {
@@ -940,6 +932,34 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           supplierToList: liveSupTo,
           supplierCcList: liveSupCc
         };
+      }
+
+      // Compute email subject first so the attached Excel filename matches the exact email subject (no trailing date/time)
+      const draftEmailPayload = buildFollowUpEmailContent({
+        report,
+        catalogProducts,
+        workflow: wf,
+        actualRecipients: { toList: finalTo, ccList: finalCc },
+        liveRecipientsPreview: liveFollowUpPreview,
+        internalOnly,
+        attachFilename: '',
+        prefix: rmaPrefix,
+        isTestMode: effectiveTestRecord,
+        sandboxEmail,
+        now: nowDate
+      });
+
+      let scopedXlsxAttachment = buildFollowUpScopedXlsxAttachment(report, {
+        prefix: rmaPrefix,
+        subject: draftEmailPayload.subject,
+        workflow: wf,
+        isTestMode: effectiveTestRecord,
+        now: nowDate
+      });
+      // Supplier-facing Excel files (RMASTATUS / external supplier recipients) are never password-protected
+      const shouldEncryptFollowUpXlsx = !isSupplierStreamRma && internalOnly;
+      if (shouldEncryptFollowUpXlsx && xlsxProtCfg?.enabled && xlsxProtCfg?.password) {
+        scopedXlsxAttachment = await protectXlsxAttachment(scopedXlsxAttachment, xlsxProtCfg);
       }
 
       const emailPayload = buildFollowUpEmailContent({

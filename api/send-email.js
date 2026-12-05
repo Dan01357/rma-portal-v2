@@ -352,7 +352,21 @@ export default async function handler(req, res) {
     }
 
     let processedAttachments = Array.isArray(attachments) ? attachments.filter(Boolean) : [];
-    if (processedAttachments.length > 0) {
+    const recipientListForEncCheck = [
+      ...String(finalTo || '').split(/[,;]+/),
+      ...(Array.isArray(finalCc) ? finalCc : String(finalCc || '').split(/[,;]+/))
+    ].map((e) => e.trim().toLowerCase()).filter(Boolean);
+    const hasExternalRecipient = recipientListForEncCheck.some((e) => !e.endsWith('@pingconmarketing.com'));
+    const normalizedEmailType = String(payload?.emailType || payload?.type || '').toLowerCase().trim();
+    const isSupplierFacingEmail = Boolean(
+      payload?.skipXlsxEncryption === true ||
+      payload?.isSupplierEmail === true ||
+      ['pickup_debit_claim', 'pickup_replacement', 'supplier_followup', 'rma_status'].includes(normalizedEmailType) ||
+      /\bRMASTATUS\b/i.test(String(finalSubject || '')) ||
+      hasExternalRecipient
+    );
+
+    if (processedAttachments.length > 0 && !isSupplierFacingEmail) {
       try {
         const protCfg = await resolveXlsxProtectionConfig(supabase);
         if (protCfg?.enabled && protCfg?.password) {
@@ -362,6 +376,7 @@ export default async function handler(req, res) {
               /\.xlsx$/i.test(String(att.filename || '')) ||
               att.contentType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
             if (!isXlsx || !att.content) return att;
+            if (/RMASTATUS/i.test(String(att.filename || ''))) return att;
             const rawBuf = Buffer.isBuffer(att.content)
               ? att.content
               : (att.content instanceof Uint8Array

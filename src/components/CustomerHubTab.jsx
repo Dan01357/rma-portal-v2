@@ -1165,10 +1165,10 @@ export default function CustomerHubTab({
                             </span>
                           )}
                         </div>
-                        {((item.supplier_name && !isPlaceholderSupplier(item.supplier_name)) || (matchedProduct?.supplier_name && !isPlaceholderSupplier(matchedProduct.supplier_name))) ? (
+                        {(item.supplier_name && !isPlaceholderSupplier(item.supplier_name)) ? (
                           <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                            <span className="font-semibold text-slate-700 dark:text-slate-300 line-clamp-1 break-words" title={(!isPlaceholderSupplier(item.supplier_name) ? item.supplier_name : matchedProduct?.supplier_name)}>
-                              {(!isPlaceholderSupplier(item.supplier_name) ? item.supplier_name : matchedProduct?.supplier_name)}
+                            <span className="font-semibold text-slate-700 dark:text-slate-300 line-clamp-1 break-words" title={item.supplier_name}>
+                              {item.supplier_name}
                             </span>
                             {canOperateWorkflow && (
                               <button
@@ -1698,7 +1698,7 @@ export default function CustomerHubTab({
                     {/* Follow-Up SLA & Case Close Controls (Card View) */}
                     {canOperateWorkflow && !computeFourStepWorkflow(item, savedProductsList, { customerFollowUpDefaultEnabled: followUpConfig.customerFollowUpDefaultEnabled, testStepIntervalSeconds: isTestMode ? followUpConfig.testStepIntervalSeconds : 0 }).isClosed && (
                       <>
-                        {isPlaceholderSupplier(item.supplier_name || matchedProduct?.supplier_name) && (
+                        {isPlaceholderSupplier(item.supplier_name) && (
                           <button
                             type="button"
                             onClick={() => setFollowUpModalReport(item)}

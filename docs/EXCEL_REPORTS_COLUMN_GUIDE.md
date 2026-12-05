@@ -216,3 +216,19 @@ Used to reconcile **our warehouse records (`Self`)** against **the counterparty'
   - `Total Price (Non-VAT, PHP)` (with `=SUM(...)` footer)
   - `Total Price (w/ 12% VAT, PHP)` (with `=SUM(...)` footer)
 - **Daily Summary Date Picker**: In `RMAMatrixExportModal`, selecting `Daily Summary` displays a single `Summary Date` picker (`Today` / `Yesterday`) and passes both `targetDate` and `dateYmd` cleanly to `exportSummaryXlsx.js` and `dailyMatrixEmailHandler.js` (automated daily cron defaults to Today in Philippine Time).
+
+
+---
+
+## 2026-12-05 Updates — Email-Attached Excel Filenames, Unencrypted Supplier Files & `RMASTATUS` Layout
+
+1. **Unencrypted Supplier Excel Attachments:** All `.xlsx` attachments sent to external suppliers (`RMASTATUS` follow-ups, Supplier Pickup/Debit Claim/Replacement emails, and Supplier-scoped `RMASTATUS-MATRIX`, `RMASTATUS-SUMMARY`, `RMASTATUS-AUDITMATRIX`) are intentionally **never password-protected** so suppliers can open them immediately. Internal-only `.xlsx` emails continue to honor Admin `.xlsx` password protection when enabled.
+2. **Email-Attached Filenames Match Email Subject (No Trailing Date/Time):** Every `.xlsx` file attached to an outbound email uses `<Sanitized Email Subject>.xlsx` with **no** appended date/time suffix (e.g., `RMA-2026-00183-KUYUE.xlsx`).
+3. **`RMASTATUS` Follow-Up Excel Columns (`src/utils/rmaAlertXlsx.js`):**
+   - **Column B:** `Date & Time (YYYY-MM-DD HHMM)` (e.g., `2026-10-01 1301`)
+   - **Column C:** `RMA Reference Number`
+   - **Column D:** `Product Description`
+   - **Column E (right of Product Description):** `Expiration Date`
+   - **Columns F–J:** `Assigned SKU`, `Barcode`, `Quantity`, `Packaging Unit`, `Defect Reason`
+4. **Step 1–4 SLA & Required Pickup Timeline Block:** Included directly below the item table inside `RMASTATUS` `.xlsx` workbooks, showing the 10-calendar-day Required Pickup Window, Days Elapsed, **Days Remaining Before Auto-Scrap**, and Steps 1–4 status.
+5. **Date & Time Present Inside All Excel Files:** Every Excel report (`RMA Alert` Mirror, `RMASTATUS` Follow-Up, `Overall RMA Matrix`, `Daily RMA Summary`, and `3-Tab Audit Matrix`) includes per-record Date & Time timestamps inside the worksheet.

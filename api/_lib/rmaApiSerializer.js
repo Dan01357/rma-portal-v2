@@ -144,10 +144,8 @@ export function normalizeRmaLineItem(item = {}, {
   const name = String(rawName).trim();
   const quantity = Math.max(1, parseInt(item?.quantity ?? item?.qty ?? source?.quantity ?? 1, 10) || 1);
   const unitName = String(item?.unit_name || item?.unit || source?.unit_name || 'pc').trim() || 'pc';
-  const rawSup = item?.supplier_name || item?.supplierName || source?.supplier_name || matchedProd?.supplier_name || 'Pending Assignment';
-  const supplierName = (rawSup && rawSup !== 'Pending Assignment')
-    ? rawSup
-    : (matchedProd?.supplier_name || source?.supplier_name || rawSup || 'Pending Assignment');
+  const rawSup = item?.supplier_name || item?.supplierName || source?.supplier_name || 'Pending Assignment';
+  const supplierName = String(rawSup || '').trim() || 'Pending Assignment';
 
   const prices = computeNormalizedUnitPrices(source, matchedProd);
   const reorderInfo = resolveApiReorderStatus({

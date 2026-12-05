@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X, Printer, Scissors, CheckCircle2, FileCheck2, FolderOpen, Layers, AlertTriangle } from 'lucide-react';
 import { printIsolatedElement } from '../utils/printIsolatedElement';
 import { buildPickupFormCopiesList } from '../utils/pickupFormPdf';
+import { COMPANY_PROFILES, resolveCompanyProfile } from '../utils/companyProfiles';
 import {
   formatPeso,
   getConsolidatedPickupItems,
@@ -59,6 +60,7 @@ export default function SupplierPickupFormModal({
   const [ourCopyCount, setOurCopyCount] = useState(1);
   const [otherCopyCount, setOtherCopyCount] = useState(1);
   const [preparedBy, setPreparedBy] = useState('');
+  const [ourCompanyName, setOurCompanyName] = useState(COMPANY_PROFILES[0].name);
 
   const {
     items: normalizedItems,
@@ -95,7 +97,10 @@ export default function SupplierPickupFormModal({
       .replace(/\s*\([^)]*\)/g, '')
       .trim();
     setPreparedBy(initialPrepared);
+    setOurCompanyName(resolveCompanyProfile(pickupMeta.our_company_name || primaryReport?.ai_document_metadata?.our_company_name).name);
   }, [isOpen, primaryReport?.id, primaryReport?.rma_number, effectiveReports.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const activeCompanyProfile = useMemo(() => resolveCompanyProfile(ourCompanyName), [ourCompanyName]);
 
   if (!isOpen || !primaryReport) return null;
 
@@ -140,9 +145,7 @@ export default function SupplierPickupFormModal({
         pickup.supplier_name,
         primaryReport.supplier_name,
         primaryReport.supplierName,
-        primaryReport.supplier,
-        matchedCatalogProd?.supplier_name,
-        matchedCatalogProd?.supplierName
+        primaryReport.supplier
       ];
   const partyDisplayName = partyCandidates.find((cand) => !isPlaceholderSupplier(cand))
     || (isCustomerStream ? 'Wholesale Customer' : 'Pending Assignment');
@@ -186,7 +189,7 @@ export default function SupplierPickupFormModal({
 
   const refLineLabel = isCustomerStream
     ? (isReplacementForm ? `Buffer Ref #: ${claimNumber || rmaNumber}` : `Ref / CM #: ${claimNumber || rmaNumber}`)
-    : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Claim #: ${claimNumber || rmaNumber}`);
+    : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`);
 
   const modalTitleLabel = isCustomerStream
     ? (isReplacementForm ? 'Customer Buffer Replacement Form' : 'Customer Credit Return Handover Form')
@@ -198,7 +201,8 @@ export default function SupplierPickupFormModal({
   const copiesList = buildPickupFormCopiesList({
     ourCopyCount,
     otherCopyCount,
-    isCustomerStream
+    isCustomerStream,
+    companyShortLabel: activeCompanyProfile.shortLabel
   });
   const totalCopiesCount = copiesList.length;
 
@@ -351,6 +355,14 @@ export default function SupplierPickupFormModal({
       {/* Top Header Strip — Pure B&W Outline */}
       <div className="flex items-start justify-between gap-2 pb-1.5 border-b-[1.5px] border-black bg-white text-black">
         <div className="min-w-0">
+          <div className="mb-1">
+            <div className={`font-black uppercase tracking-tight text-black leading-tight ${isCompactMode ? 'text-[11px]' : 'text-[13px]'}`}>
+              {activeCompanyProfile.name}
+            </div>
+            <div className={`font-medium text-black leading-snug ${isCompactMode ? 'text-[8px]' : 'text-[9.5px]'}`}>
+              {activeCompanyProfile.address}
+            </div>
+          </div>
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="px-2 py-0.5 border-[1.5px] border-black bg-white text-black font-black uppercase tracking-wider text-[8.5px]">
               {copyTitle}
@@ -595,6 +607,20 @@ export default function SupplierPickupFormModal({
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
+              <label className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1 text-[11px] font-bold text-slate-800 dark:text-slate-200">
+                <span className="shrink-0">Our Company:</span>
+                <select
+                  aria-label="Our Company"
+                  data-testid="pickup-form-company-select"
+                  value={ourCompanyName}
+                  onChange={(e) => setOurCompanyName(e.target.value)}
+                  className="min-w-[215px] bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg px-1.5 py-0.5 text-[11px] font-bold text-slate-900 dark:text-white focus:outline-none"
+                >
+                  {COMPANY_PROFILES.map((c) => (
+                    <option key={c.name} value={c.name}>{c.name}</option>
+                  ))}
+                </select>
+              </label>
               {(isBatch || rawLineCount > 1) && (
                 <button
                   type="button"

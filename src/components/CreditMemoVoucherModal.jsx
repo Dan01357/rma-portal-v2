@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X, Printer, Receipt, AlertTriangle } from 'lucide-react';
 import { printIsolatedElement } from '../utils/printIsolatedElement';
 import { buildPickupFormCopiesList } from '../utils/pickupFormPdf';
+import { COMPANY_PROFILES, resolveCompanyProfile } from '../utils/companyProfiles';
 import {
   formatDateYmd,
   formatDateTimeYmdHm,
@@ -26,6 +27,7 @@ export default function CreditMemoVoucherModal({ isOpen, onClose, creditMemo, cr
   // Declare ALL hooks unconditionally before early returns (zero React #310)
   const [ourCopyCount, setOurCopyCount] = useState(1);
   const [customerCopyCount, setCustomerCopyCount] = useState(1);
+  const [ourCompanyName, setOurCompanyName] = useState(COMPANY_PROFILES[0].name);
 
   const memosToRender = useMemo(() => {
     return (creditMemos && creditMemos.length > 0)
@@ -37,15 +39,20 @@ export default function CreditMemoVoucherModal({ isOpen, onClose, creditMemo, cr
     if (!isOpen) return;
     setOurCopyCount(1);
     setCustomerCopyCount(1);
-  }, [isOpen, memosToRender.length]);
+    const savedCompany = memosToRender[0]?.company || memosToRender[0]?.our_company_name || '';
+    setOurCompanyName(resolveCompanyProfile(savedCompany).name);
+  }, [isOpen, memosToRender.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const activeCompanyProfile = useMemo(() => resolveCompanyProfile(ourCompanyName), [ourCompanyName]);
 
   const copiesPerMemo = useMemo(() => {
     return buildPickupFormCopiesList({
       ourCopyCount,
       otherCopyCount: customerCopyCount,
-      isCustomerStream: true
+      isCustomerStream: true,
+      companyShortLabel: activeCompanyProfile.shortLabel
     });
-  }, [ourCopyCount, customerCopyCount]);
+  }, [ourCopyCount, customerCopyCount, activeCompanyProfile.shortLabel]);
 
   if (!isOpen || memosToRender.length === 0) return null;
 
@@ -191,9 +198,24 @@ export default function CreditMemoVoucherModal({ isOpen, onClose, creditMemo, cr
             </div>
           </div>
 
-          {/* Customizable Copy Count Steppers & Presets */}
+          {/* Customizable Company & Copy Count Steppers */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 text-xs">
             <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800">
+                <span className="shrink-0">Our Company:</span>
+                <select
+                  aria-label="Our Company"
+                  data-testid="voucher-company-select"
+                  value={ourCompanyName}
+                  onChange={(e) => setOurCompanyName(e.target.value)}
+                  className="min-w-[210px] bg-slate-50 border border-slate-300 rounded px-1.5 py-0.5 text-[11px] font-bold text-black focus:outline-none"
+                >
+                  {COMPANY_PROFILES.map((c) => (
+                    <option key={c.name} value={c.name}>{c.name}</option>
+                  ))}
+                </select>
+              </label>
+
               <span className="text-[11px] font-black uppercase tracking-wide text-slate-700">
                 Paper Copies{isBulk ? ' (Per Voucher)' : ''}:
               </span>
@@ -300,6 +322,14 @@ export default function CreditMemoVoucherModal({ isOpen, onClose, creditMemo, cr
                   <div className="voucher-sheet p-6 sm:p-8 space-y-4 sm:space-y-5 print:p-2 print:space-y-3.5 bg-white text-black border border-black shadow-sm print:shadow-none">
                     {/* Header */}
                     <div className="border-b-2 border-black pb-3 sm:pb-4 bg-white text-black">
+                      <div className="mb-2">
+                        <div className="text-sm sm:text-base font-black uppercase tracking-tight text-black leading-tight">
+                          {activeCompanyProfile.name}
+                        </div>
+                        <div className="text-[10.5px] font-medium text-black leading-snug">
+                          {activeCompanyProfile.address}
+                        </div>
+                      </div>
                       <div className="flex items-center gap-1.5 flex-wrap mb-2">
                         <span className="px-2.5 py-0.5 border-[1.5px] border-black bg-white text-black text-[9.5px] font-black uppercase tracking-wider inline-block">
                           {copy.title}

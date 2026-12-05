@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-04T06:05:49.499Z
+Generated At: 2026-12-05T02:18:53.360Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -172,6 +172,7 @@ rma-portal-v2/
 │   │   ├── utils/
 │   │   │   │   ├── cameraWatermark.js
 │   │   │   │   ├── clipboard.js
+│   │   │   │   ├── companyProfiles.js
 │   │   │   │   ├── customStickerCanvas.js
 │   │   │   │   ├── deviceFingerprint.js
 │   │   │   │   ├── exportAuditMatrixXlsx.js
@@ -211,6 +212,7 @@ rma-portal-v2/
 │   │   ├── 09-prompt7a-7b-qa.spec.js
 │   │   ├── 10-prompt8a-qa.spec.js
 │   │   ├── 11-member-roles-qa.spec.js
+│   │   ├── 12-batch-2026-12-04-verification.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-rma-api-serializer.mjs
 │   │   └── unit-test-sla-timer.mjs
@@ -2766,6 +2768,22 @@ Used to reconcile **our warehouse records (`Self`)** against **the counterparty'
   - `Total Price (w/ 12% VAT, PHP)` (with `=SUM(...)` footer)
 - **Daily Summary Date Picker**: In `RMAMatrixExportModal`, selecting `Daily Summary` displays a single `Summary Date` picker (`Today` / `Yesterday`) and passes both `targetDate` and `dateYmd` cleanly to `exportSummaryXlsx.js` and `dailyMatrixEmailHandler.js` (automated daily cron defaults to Today in Philippine Time).
 
+
+---
+
+## 2026-12-05 Updates — Email-Attached Excel Filenames, Unencrypted Supplier Files & `RMASTATUS` Layout
+
+1. **Unencrypted Supplier Excel Attachments:** All `.xlsx` attachments sent to external suppliers (`RMASTATUS` follow-ups, Supplier Pickup/Debit Claim/Replacement emails, and Supplier-scoped `RMASTATUS-MATRIX`, `RMASTATUS-SUMMARY`, `RMASTATUS-AUDITMATRIX`) are intentionally **never password-protected** so suppliers can open them immediately. Internal-only `.xlsx` emails continue to honor Admin `.xlsx` password protection when enabled.
+2. **Email-Attached Filenames Match Email Subject (No Trailing Date/Time):** Every `.xlsx` file attached to an outbound email uses `<Sanitized Email Subject>.xlsx` with **no** appended date/time suffix (e.g., `RMA-2026-00183-KUYUE.xlsx`).
+3. **`RMASTATUS` Follow-Up Excel Columns (`src/utils/rmaAlertXlsx.js`):**
+   - **Column B:** `Date & Time (YYYY-MM-DD HHMM)` (e.g., `2026-10-01 1301`)
+   - **Column C:** `RMA Reference Number`
+   - **Column D:** `Product Description`
+   - **Column E (right of Product Description):** `Expiration Date`
+   - **Columns F–J:** `Assigned SKU`, `Barcode`, `Quantity`, `Packaging Unit`, `Defect Reason`
+4. **Step 1–4 SLA & Required Pickup Timeline Block:** Included directly below the item table inside `RMASTATUS` `.xlsx` workbooks, showing the 10-calendar-day Required Pickup Window, Days Elapsed, **Days Remaining Before Auto-Scrap**, and Steps 1–4 status.
+5. **Date & Time Present Inside All Excel Files:** Every Excel report (`RMA Alert` Mirror, `RMASTATUS` Follow-Up, `Overall RMA Matrix`, `Daily RMA Summary`, and `3-Tab Audit Matrix`) includes per-record Date & Time timestamps inside the worksheet.
+
 --- END FILE: docs/EXCEL_REPORTS_COLUMN_GUIDE.md ---
 
 --- START FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
@@ -4895,9 +4913,15 @@ Each test scenario defines:
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
 --- START FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
-# Playwright End-of-Day Verification Queue — 2026-12-03 / 2026-12-04
+# Playwright End-of-Day Verification Queue
 
-> **Purpose:** Consolidated checklist of all new implementations & bug fixes completed on **2026-12-03 – 2026-12-04**, prepared so Playwright E2E/visual tests can be executed in a single end-of-day batch to conserve tokens during development.
+> **Status Summary:**
+> - **Items #1–#22 (2026-12-03 – 2026-12-04):** **✅ FINISHED / COMPLETED** — Skip these during future Playwright debugging runs.
+> - **Items #23–#31 (2026-12-05 Batch):** **⏳ PENDING PLAYWRIGHT VERIFICATION** — Run Playwright checks on these items in the next debugging session.
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-03 & 2026-12-04 Batches (Items #1–#22 — SKIP)
 
 ---
 
@@ -5087,8 +5111,69 @@ Each test scenario defines:
 ### 21. CRITICAL: Test Mode Debit Claim / Lifecycle Email Isolation on Live RMAs
 - With Global Test Mode ON, trigger a Debit Claim / lifecycle email on a Live RMA (`!isTestRecord`) and verify the intercepted `/api/send-email` payload routes strictly to Test Mode recipients (0 Live recipients / 0 Live external suppliers).
 
-### 22. Daily Summary Single-Date Picker (`RMAMatrixExportModal`) & `targetDate`/`dateYmd` Fix
+### 22. Daily Summary Single-Date Picker (`RMAMatrixExportModal`) & `targetDate`/`dateYmd` Fix *(✅ FINISHED)*
 - Verify selecting `Daily Summary` hides multi-day range presets & Start/End Date inputs, displays the single `Summary Date` picker (`Today` / `Yesterday`), updates preview stats to that single day, and passes the chosen past date accurately to `buildRmaDailySummaryDataset` and `sendDailySummaryEmailNow`.
+
+---
+
+## ⏳ PENDING PLAYWRIGHT VERIFICATION — 2026-12-05 Batch (Items #23–#31)
+
+### 23. Unencrypted `.xlsx` Attachments on ALL Supplier-Facing Emails
+- **Files Changed:** `api/send-email.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/dailyMatrixEmailHandler.js`
+- **What to Verify with Playwright:**
+  1. Enable `.xlsx` password protection in Admin Settings.
+  2. Trigger a Supplier Follow-Up (`RMASTATUS`), Supplier Pickup (`pickup_debit_claim` / `pickup_replacement`), and Supplier-scoped Matrix/Summary/AuditMatrix email.
+  3. Assert the `.xlsx` attachment bytes start with standard ZIP header `PK\x03\x04` (unencrypted, directly openable by suppliers), while internal-only `.xlsx` emails remain encrypted.
+
+### 24. `RMASTATUS` Excel Columns: `Date & Time (YYYY-MM-DD HHMM)` at Col B & `Expiration Date` Right of `Product Description`
+- **Files Changed:** `src/utils/rmaAlertXlsx.js`
+- **What to Verify with Playwright:**
+  1. Generate/intercept an `RMASTATUS` `.xlsx` workbook via `buildFollowUpScopedXlsxBytes`.
+  2. Assert Column B header is `Date & Time (YYYY-MM-DD HHMM)` with values formatted like `2026-12-05 0930` (no colon).
+  3. Assert `Expiration Date` appears immediately to the right of `Product Description` (Column E).
+
+### 25. ALL Email-Attached `.xlsx` Filenames Match Email Subject (No Trailing Date/Time)
+- **Files Changed:** `src/utils/rmaAlertXlsx.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/dailyMatrixEmailHandler.js`
+- **What to Verify with Playwright:**
+  1. Intercept outbound emails with `.xlsx` attachments (New RMA Alert, `RMASTATUS` Follow-Up, Daily Matrix, Daily Summary, 3-Tab Audit Matrix).
+  2. Assert every attached `.xlsx` filename equals `<sanitized email subject>.xlsx` with **zero** appended date/time suffix (e.g., `RMA-2026-00183-KUYUE.xlsx`, not `RMA-2026-00183-KUYUE Dec 05, 2026 0913.xlsx`).
+
+### 26. Step 1–4 SLA & Required Pickup Timeline Inside `RMASTATUS` Excel
+- **Files Changed:** `src/utils/rmaAlertXlsx.js`, `api/_lib/dailyFollowUpHandler.js`
+- **What to Verify with Playwright:**
+  1. Parse the generated `RMASTATUS` `.xlsx` worksheet XML.
+  2. Assert `PICKUP SLA & AUTO-SCRAP ALERT (STEPS 1–4)`, `Required Pickup Timeline`, `Days Remaining Before Auto-Scrap`, and Steps 1–4 rows are present and accurate.
+
+### 27. Editable "Our Company" Dropdown & Top-Left Letterhead Address on ALL Printable Forms
+- **Files Changed:** `src/utils/companyProfiles.js`, `src/utils/pickupFormPdf.js`, `src/components/SupplierPickupFormModal.jsx`, `src/components/CreditMemoVoucherModal.jsx`
+- **What to Verify with Playwright:**
+  1. Open Supplier Debit Claim, Supplier Replacement, Customer Buffer Replacement (`SupplierPickupFormModal`), and Finance Credit Memo Voucher (`CreditMemoVoucherModal`).
+  2. Assert `[data-testid="pickup-form-company-select"]` / `[data-testid="voucher-company-select"]` lists all 4 companies (`Pingcon Marketing Corporation`, `Keysys, Inc.`, `A2Z2GO Marketing Corp.`, `Bonita Tissue Clean Corp.`).
+  3. Switch between all 4 companies and assert the selected **Company Name** renders at the very top-left with its exact corresponding **Address** directly underneath, and Copy 1 badge updates dynamically.
+
+### 28. `"Credit Memo #: RTV-..."` Label on Printable Forms & PDFs
+- **Files Changed:** `src/utils/pickupFormPdf.js`, `src/components/SupplierPickupFormModal.jsx`
+- **What to Verify with Playwright:**
+  1. Open a Supplier Debit Claim printable form (`RTV-...`) and assert the top-right reference label reads **`Credit Memo #: RTV-...`** (never `Claim #: RTV-...`).
+
+### 29. Email & Timeline Date/Time Format Labels (`MMM DD, YYYY • HHMM` / `MMM DD, YYYY HHMM`) & Zero `(+0s)`/`(+1m)`
+- **Files Changed:** `src/utils/followUpWorkflow.js`, `src/services/notificationService.js`, `src/components/FollowUpTimelineCard.jsx`
+- **What to Verify with Playwright:**
+  1. Assert zero `(+0s)`, `(+1m)`, `Asia/Manila`, or `& Manila` strings in any outbound email HTML/text.
+  2. Assert Step 2 header reads `Step 2 Daily Pickup Tracker — Day 0 to Day 10 (Format: MMM DD, YYYY • HHMM)`, column header reads `Day Date (MMM DD, YYYY • HHMM)`, and Pickup/Action Date & Time labels include `HHMM`.
+
+### 30. Coworker API `GET /api/v1/rma?queue=reorder`, `queue=restock`, & `PATCH /api/v1/rma/{id}`
+- **Files Changed:** `api/v1/rma/index.js`
+- **What to Verify with Playwright:**
+  1. Call `GET /api/v1/rma?queue=reorder` with a valid `x-api-key` and assert newly reported `Pending` / `Pending Triage` RMAs appear immediately (matching Admin UI `Reorder: Pending`, non-zero count).
+  2. Call `PATCH /api/v1/rma/{id}` with `{"status": "reordered"}` and assert the item disappears from `queue=reorder` while keeping its 10-day SLA open.
+  3. Verify `GET /api/v1/rma?queue=restock` and `PATCH /api/v1/rma/{id}` with `{"status": "restocked"}`.
+
+### 31. New RMAs Always Default to `Pending Assignment` for Supplier Name (No Catalog Fallback Override)
+- **Files Changed:** `src/App.jsx`, `src/services/catalogService.js`, `src/components/SupplierClaimsTab.jsx`, `src/components/CustomerHubTab.jsx`, `src/components/SupplierPickupFormModal.jsx`, `src/utils/pickupFormPdf.js`, `api/v1/rma/index.js`, `api/_lib/rmaApiSerializer.js`
+- **What to Verify with Playwright:**
+  1. Submit a new RMA for a catalog product that has a saved supplier in the `products` table.
+  2. Assert the RMA is saved as `Pending Assignment` and displays **`Pending Assignment`** consistently across the New RMA Email, Admin Supplier Claims Hub, Customer Hub, and `GET /api/v1/rma` API response until an Admin explicitly assigns a supplier.
 
 --- END FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
 
@@ -5840,6 +5925,21 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
   - When opening or bundling a multi-item Batch RMA for a **Debit Claim** or **Replacement / Exchange** (or **Restock** / **Scrap**), staff can check/uncheck individual line items inside `[data-testid="batch-per-item-selector"]`.
   - Only the selected item(s) are included on the generated Letter Form, PDF attachment, lifecycle email, and `RTV-` claim, and **only** those selected items update their status (`ai_document_metadata.item_outcomes`), keeping unselected sibling items `Pending` and active in their 10-day SLA until processed separately.
 
+
+---
+
+## 2026-12-05 Operational Updates
+
+- **Editable "Our Company" Selector on All Printable Forms:** Supplier Debit Claim, Supplier Replacement, Customer Buffer Replacement, and Finance Credit Memo Vouchers now feature an **Our Company** dropdown with 4 operating entities and their official addresses rendered at the very top-left letterhead:
+  1. **Pingcon Marketing Corporation** — `73 Kaingin Road Apolonio Samson 1106 Quezon City`
+  2. **Keysys, Inc.** — `37 Insurance St. Brgy Sangandaan Quezon City, 1116`
+  3. **A2Z2GO Marketing Corp.** — `37 Insurance St. Brgy Sangandaan Quezon City, 1116`
+  4. **Bonita Tissue Clean Corp.** — `Lot 4 1st Metro Industrial Compound Baesa 1106 Quezon City`
+- **Credit Memo Label:** Supplier Debit Claim printable forms now display **`Credit Memo #: RTV-...`** (replacing `Claim #: RTV-...`).
+- **Email Date & Time Format Standard:** All outbound emails and Step 2 Daily Pickup Trackers omit relative offsets (`+0s`, `+1m`) and explicitly display `MMM DD, YYYY • HHMM` / `MMM DD, YYYY HHMM` whenever time is included.
+- **New RMA Supplier Default (`Pending Assignment`):** Every newly reported RMA starts with `supplier_name: "Pending Assignment"` across emails, Admin hubs, printable forms, and REST API responses (never overridden by a catalog product's saved supplier) until an Admin assigns the specific supplier.
+- **Coworker REST API `queue=reorder`:** `GET /api/v1/rma?queue=reorder` now returns all newly reported `Pending` / `Pending Triage` RMAs immediately (matching Admin UI `Reorder: Pending`) until patched with `PATCH /api/v1/rma/{id}` (`{"status": "reordered"}`).
+
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
 --- START FILE: api/docs.js ---
@@ -6304,7 +6404,21 @@ export default async function handler(req, res) {
     }
 
     let processedAttachments = Array.isArray(attachments) ? attachments.filter(Boolean) : [];
-    if (processedAttachments.length > 0) {
+    const recipientListForEncCheck = [
+      ...String(finalTo || '').split(/[,;]+/),
+      ...(Array.isArray(finalCc) ? finalCc : String(finalCc || '').split(/[,;]+/))
+    ].map((e) => e.trim().toLowerCase()).filter(Boolean);
+    const hasExternalRecipient = recipientListForEncCheck.some((e) => !e.endsWith('@pingconmarketing.com'));
+    const normalizedEmailType = String(payload?.emailType || payload?.type || '').toLowerCase().trim();
+    const isSupplierFacingEmail = Boolean(
+      payload?.skipXlsxEncryption === true ||
+      payload?.isSupplierEmail === true ||
+      ['pickup_debit_claim', 'pickup_replacement', 'supplier_followup', 'rma_status'].includes(normalizedEmailType) ||
+      /\bRMASTATUS\b/i.test(String(finalSubject || '')) ||
+      hasExternalRecipient
+    );
+
+    if (processedAttachments.length > 0 && !isSupplierFacingEmail) {
       try {
         const protCfg = await resolveXlsxProtectionConfig(supabase);
         if (protCfg?.enabled && protCfg?.password) {
@@ -6314,6 +6428,7 @@ export default async function handler(req, res) {
               /\.xlsx$/i.test(String(att.filename || '')) ||
               att.contentType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
             if (!isXlsx || !att.content) return att;
+            if (/RMASTATUS/i.test(String(att.filename || ''))) return att;
             const rawBuf = Buffer.isBuffer(att.content)
               ? att.content
               : (att.content instanceof Uint8Array
@@ -8346,7 +8461,20 @@ export default async function handler(req, res) {
             const isRestockDisp = itemDisp.includes('restock') || itemDisp.includes('replacement stock received');
             if (!isRestockDisp) return false;
             if (FINALIZED_RESTOCK.has(itemStatus) || isOutcomeFinalized) return false;
-          } else if (cleanQueue === 'reorder' || cleanQueue === 'scrap' || cleanQueue === 'scrapped') {
+          } else if (cleanQueue === 'reorder') {
+            // Every newly reported RMA automatically needs reordering until marked reordered (matches Admin UI "Reorder: Pending")
+            const isExcludedFromReorder =
+              itemDisp.includes('restock') ||
+              itemDisp.includes('replacement stock received') ||
+              itemStatus === 'restocked' ||
+              itemWorkflowRes === 'restocked' ||
+              itemStatus === 'rejected' ||
+              itemStatus === 'deleted' ||
+              itemDisp.includes('8- rejected');
+            if (isExcludedFromReorder) return false;
+            if (needsReorderFlag === false) return false;
+            if (reorderInfo.isReordered) return false;
+          } else if (cleanQueue === 'scrap' || cleanQueue === 'scrapped') {
             const isLossDisp = itemDisp.includes('scrap') || itemDisp.includes('dispose') || itemDisp.includes('reorder') || itemDisp.includes('rtv') || itemDisp.includes('vendor') || itemDisp.includes('buffer') || itemDisp.includes('claim rejected by vendor') || itemDisp.includes('pending vendor pickup');
             const isExcluded = itemDisp.includes('restock') || itemDisp.includes('replacement stock received') || itemDisp.includes('quarantine') || itemDisp.includes('hold') || itemStatus === 'rejected' || itemDisp.includes('8- rejected');
             if (!isLossDisp || isExcluded) return false;
@@ -8584,7 +8712,7 @@ export default async function handler(req, res) {
       const singlePriceVat = parseFloat(singleFallbackItem?.price_with_vat ?? price_with_vat ?? singleUnitPrice) || singleUnitPrice;
       const singleQty = parseInt(singleFallbackItem?.quantity ?? quantity, 10) || 1;
       const singleUnit = singleFallbackItem?.unit_name || singleFallbackItem?.unit || unit_name || 'pc';
-      const singleSupplier = singleFallbackItem?.supplier_name || supplier_name || 'Savemore';
+      const singleSupplier = singleFallbackItem?.supplier_name || supplier_name || 'Pending Assignment';
 
       const reportPayload = {
         rma_number: rmaNumber,
@@ -10349,14 +10477,6 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
 
       const isSupplierStreamRma = report?.rma_type === 'supplier_outbound';
       const rmaPrefix = isSupplierStreamRma ? 'RMASTATUS' : 'RMA';
-      let scopedXlsxAttachment = buildFollowUpScopedXlsxAttachment(report, {
-        prefix: rmaPrefix,
-        isTestMode: effectiveTestRecord,
-        now: nowDate
-      });
-      if (xlsxProtCfg?.enabled && xlsxProtCfg?.password) {
-        scopedXlsxAttachment = await protectXlsxAttachment(scopedXlsxAttachment, xlsxProtCfg);
-      }
 
       let liveFollowUpPreview = null;
       if (effectiveTestRecord) {
@@ -10375,6 +10495,34 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           supplierToList: liveSupTo,
           supplierCcList: liveSupCc
         };
+      }
+
+      // Compute email subject first so the attached Excel filename matches the exact email subject (no trailing date/time)
+      const draftEmailPayload = buildFollowUpEmailContent({
+        report,
+        catalogProducts,
+        workflow: wf,
+        actualRecipients: { toList: finalTo, ccList: finalCc },
+        liveRecipientsPreview: liveFollowUpPreview,
+        internalOnly,
+        attachFilename: '',
+        prefix: rmaPrefix,
+        isTestMode: effectiveTestRecord,
+        sandboxEmail,
+        now: nowDate
+      });
+
+      let scopedXlsxAttachment = buildFollowUpScopedXlsxAttachment(report, {
+        prefix: rmaPrefix,
+        subject: draftEmailPayload.subject,
+        workflow: wf,
+        isTestMode: effectiveTestRecord,
+        now: nowDate
+      });
+      // Supplier-facing Excel files (RMASTATUS / external supplier recipients) are never password-protected
+      const shouldEncryptFollowUpXlsx = !isSupplierStreamRma && internalOnly;
+      if (shouldEncryptFollowUpXlsx && xlsxProtCfg?.enabled && xlsxProtCfg?.password) {
+        scopedXlsxAttachment = await protectXlsxAttachment(scopedXlsxAttachment, xlsxProtCfg);
       }
 
       const emailPayload = buildFollowUpEmailContent({
@@ -11201,10 +11349,9 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
       : resolvedStream === 'customer_inbound'
         ? 'Customer Hub'
         : 'Overall RMA';
-    const filename = `${requestedTestMode ? 'TEST_' : ''}${streamSlug}_${startDate}_to_${endDate} ${ts}.xlsx`;
-
     const baseSubject = `RMA-MATRIX (${startDate} to ${endDate}) — ${streamTitle} (${dataset.grandTotalPcs} pcs)`;
     const finalSubject = formatTestEmailSubject(baseSubject, requestedTestMode);
+    const filename = `${String(finalSubject || 'RMA-MATRIX').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
     const finalFromName = requestedTestMode ? '[TEST] Pingcon RMA Operations Portal' : 'Pingcon RMA Operations Portal';
 
     const htmlBody = buildDailyMatrixEmailHtml({
@@ -11262,13 +11409,15 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
           if (supRes.dataset.lineCount === 0) continue;
           const supTo = requestedTestMode ? sandboxEmail : sg.toList.join(', ');
           const supCc = requestedTestMode ? [] : sg.ccList;
-          const supFile = `${requestedTestMode ? 'TEST_' : ''}RMASTATUS_MATRIX_${sg.supplierKey}_${startDate}_to_${endDate} ${ts}.xlsx`;
           const supSub = formatTestEmailSubject(`RMASTATUS-MATRIX (${startDate} to ${endDate}) — ${sg.supplierName} (${supRes.dataset.grandTotalPcs} pcs)`, requestedTestMode);
+          const supFile = `${String(supSub || 'RMASTATUS-MATRIX').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
           try {
-            const supMatrixAttachment = await protectXlsxAttachment(
-              { filename: supFile, content: Buffer.from(supRes.bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
-              ctx.xlsxProtCfg
-            );
+            // Supplier-facing Excel files are intentionally unencrypted so suppliers can open them directly
+            const supMatrixAttachment = {
+              filename: supFile,
+              content: Buffer.from(supRes.bytes),
+              contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            };
             await smtp.transporter.sendMail({
               from: `"${finalFromName}" <${smtp.smtpUser}>`,
               to: supTo,
@@ -11347,9 +11496,9 @@ async function executeDailySummaryEmail(req, payload = {}) {
     const nowDate = new Date();
     const ts = formatSaveFileTimestamp(nowDate);
     const generatedManila = formatManilaTimestampDisplay(nowDate);
-    const filename = `${requestedTestMode ? 'TEST_' : ''}RMA_Summary_${summaryDateYmd} ${ts}.xlsx`;
     const baseSubject = `RMA-SUMMARY (${summaryDateYmd}) — ${dataset.lineCount} items (${dataset.totalReturnedPcs} pcs)`;
     const finalSubject = formatTestEmailSubject(baseSubject, requestedTestMode);
+    const filename = `${String(finalSubject || 'RMA-SUMMARY').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
     const finalFromName = requestedTestMode ? '[TEST] Pingcon RMA Operations Portal' : 'Pingcon RMA Operations Portal';
 
     const htmlBody = buildReportEmailHtml({
@@ -11414,13 +11563,15 @@ async function executeDailySummaryEmail(req, payload = {}) {
           if (supRes.dataset.lineCount === 0) continue;
           const supTo = requestedTestMode ? sandboxEmail : sg.toList.join(', ');
           const supCc = requestedTestMode ? [] : sg.ccList;
-          const supFile = `${requestedTestMode ? 'TEST_' : ''}RMASTATUS_SUMMARY_${sg.supplierKey}_${summaryDateYmd} ${ts}.xlsx`;
           const supSub = formatTestEmailSubject(`RMASTATUS-SUMMARY (${summaryDateYmd}) — ${sg.supplierName} (${supRes.dataset.totalReturnedPcs} pcs)`, requestedTestMode);
+          const supFile = `${String(supSub || 'RMASTATUS-SUMMARY').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
           try {
-            const supSummaryAttachment = await protectXlsxAttachment(
-              { filename: supFile, content: Buffer.from(supRes.bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
-              ctx.xlsxProtCfg
-            );
+            // Supplier-facing Excel files are intentionally unencrypted so suppliers can open them directly
+            const supSummaryAttachment = {
+              filename: supFile,
+              content: Buffer.from(supRes.bytes),
+              contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            };
             await smtp.transporter.sendMail({
               from: `"${finalFromName}" <${smtp.smtpUser}>`,
               to: supTo,
@@ -11502,9 +11653,9 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
     const nowDate = new Date();
     const ts = formatSaveFileTimestamp(nowDate);
     const generatedManila = formatManilaTimestampDisplay(nowDate);
-    const filename = `${requestedTestMode ? 'TEST_' : ''}RMA_Audit_Matrix_${startDate}_to_${endDate} ${ts}.xlsx`;
     const baseSubject = `RMA-AUDITMATRIX (${startDate} to ${endDate}) — ${dataset.lineCount} lines (Self ${dataset.selfTotals.returned} vs 2nd Party ${dataset.secondPartyTotals.returned})`;
     const finalSubject = formatTestEmailSubject(baseSubject, requestedTestMode);
+    const filename = `${String(finalSubject || 'RMA-AUDITMATRIX').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
     const finalFromName = requestedTestMode ? '[TEST] Pingcon RMA Operations Portal' : 'Pingcon RMA Operations Portal';
 
     const htmlBody = buildReportEmailHtml({
@@ -11570,13 +11721,15 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
           if (supRes.dataset.lineCount === 0) continue;
           const supTo = requestedTestMode ? sandboxEmail : sg.toList.join(', ');
           const supCc = requestedTestMode ? [] : sg.ccList;
-          const supFile = `${requestedTestMode ? 'TEST_' : ''}RMASTATUS_AUDITMATRIX_${sg.supplierKey}_${startDate}_to_${endDate} ${ts}.xlsx`;
           const supSub = formatTestEmailSubject(`RMASTATUS-AUDITMATRIX (${startDate} to ${endDate}) — ${sg.supplierName}`, requestedTestMode);
+          const supFile = `${String(supSub || 'RMASTATUS-AUDITMATRIX').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
           try {
-            const supAuditAttachment = await protectXlsxAttachment(
-              { filename: supFile, content: Buffer.from(supRes.bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
-              ctx.xlsxProtCfg
-            );
+            // Supplier-facing Excel files are intentionally unencrypted so suppliers can open them directly
+            const supAuditAttachment = {
+              filename: supFile,
+              content: Buffer.from(supRes.bytes),
+              contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            };
             await smtp.transporter.sendMail({
               from: `"${finalFromName}" <${smtp.smtpUser}>`,
               to: supTo,
@@ -15299,10 +15452,8 @@ export function normalizeRmaLineItem(item = {}, {
   const name = String(rawName).trim();
   const quantity = Math.max(1, parseInt(item?.quantity ?? item?.qty ?? source?.quantity ?? 1, 10) || 1);
   const unitName = String(item?.unit_name || item?.unit || source?.unit_name || 'pc').trim() || 'pc';
-  const rawSup = item?.supplier_name || item?.supplierName || source?.supplier_name || matchedProd?.supplier_name || 'Pending Assignment';
-  const supplierName = (rawSup && rawSup !== 'Pending Assignment')
-    ? rawSup
-    : (matchedProd?.supplier_name || source?.supplier_name || rawSup || 'Pending Assignment');
+  const rawSup = item?.supplier_name || item?.supplierName || source?.supplier_name || 'Pending Assignment';
+  const supplierName = String(rawSup || '').trim() || 'Pending Assignment';
 
   const prices = computeNormalizedUnitPrices(source, matchedProd);
   const reorderInfo = resolveApiReorderStatus({
@@ -21164,16 +21315,9 @@ export default function App() {
 
     const inviteDefaultSup = isSupplierStream ? inviteEntity : '';
     const explicitSup = isSupplierStream && !isPlaceholderSupplier(itemSupplierName) ? itemSupplierName.trim() : '';
-    const catalogSup = isSupplierStream
-      ? ''
-      : String(
-          detectedProduct?.supplier_name ||
-          detectedProduct?.supplierName ||
-          detectedProduct?.supplier ||
-          ''
-        ).trim();
     const defaultPortalSup = inviteDefaultSup && !isPlaceholderSupplier(inviteDefaultSup) ? inviteDefaultSup : '';
-    const resolvedSupplierFromPortal = explicitSup || (!isPlaceholderSupplier(catalogSup) ? catalogSup : '') || defaultPortalSup || 'Pending Assignment';
+    // Every new RMA defaults to "Pending Assignment" for supplier_name (items can come from different suppliers)
+    const resolvedSupplierFromPortal = explicitSup || defaultPortalSup || 'Pending Assignment';
 
     // Persist reporter contact info in localStorage for 1-tap zero-typing returns
     try {
@@ -28656,6 +28800,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X, Printer, Receipt, AlertTriangle } from 'lucide-react';
 import { printIsolatedElement } from '../utils/printIsolatedElement';
 import { buildPickupFormCopiesList } from '../utils/pickupFormPdf';
+import { COMPANY_PROFILES, resolveCompanyProfile } from '../utils/companyProfiles';
 import {
   formatDateYmd,
   formatDateTimeYmdHm,
@@ -28680,6 +28825,7 @@ export default function CreditMemoVoucherModal({ isOpen, onClose, creditMemo, cr
   // Declare ALL hooks unconditionally before early returns (zero React #310)
   const [ourCopyCount, setOurCopyCount] = useState(1);
   const [customerCopyCount, setCustomerCopyCount] = useState(1);
+  const [ourCompanyName, setOurCompanyName] = useState(COMPANY_PROFILES[0].name);
 
   const memosToRender = useMemo(() => {
     return (creditMemos && creditMemos.length > 0)
@@ -28691,15 +28837,20 @@ export default function CreditMemoVoucherModal({ isOpen, onClose, creditMemo, cr
     if (!isOpen) return;
     setOurCopyCount(1);
     setCustomerCopyCount(1);
-  }, [isOpen, memosToRender.length]);
+    const savedCompany = memosToRender[0]?.company || memosToRender[0]?.our_company_name || '';
+    setOurCompanyName(resolveCompanyProfile(savedCompany).name);
+  }, [isOpen, memosToRender.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const activeCompanyProfile = useMemo(() => resolveCompanyProfile(ourCompanyName), [ourCompanyName]);
 
   const copiesPerMemo = useMemo(() => {
     return buildPickupFormCopiesList({
       ourCopyCount,
       otherCopyCount: customerCopyCount,
-      isCustomerStream: true
+      isCustomerStream: true,
+      companyShortLabel: activeCompanyProfile.shortLabel
     });
-  }, [ourCopyCount, customerCopyCount]);
+  }, [ourCopyCount, customerCopyCount, activeCompanyProfile.shortLabel]);
 
   if (!isOpen || memosToRender.length === 0) return null;
 
@@ -28845,9 +28996,24 @@ export default function CreditMemoVoucherModal({ isOpen, onClose, creditMemo, cr
             </div>
           </div>
 
-          {/* Customizable Copy Count Steppers & Presets */}
+          {/* Customizable Company & Copy Count Steppers */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 text-xs">
             <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800">
+                <span className="shrink-0">Our Company:</span>
+                <select
+                  aria-label="Our Company"
+                  data-testid="voucher-company-select"
+                  value={ourCompanyName}
+                  onChange={(e) => setOurCompanyName(e.target.value)}
+                  className="min-w-[210px] bg-slate-50 border border-slate-300 rounded px-1.5 py-0.5 text-[11px] font-bold text-black focus:outline-none"
+                >
+                  {COMPANY_PROFILES.map((c) => (
+                    <option key={c.name} value={c.name}>{c.name}</option>
+                  ))}
+                </select>
+              </label>
+
               <span className="text-[11px] font-black uppercase tracking-wide text-slate-700">
                 Paper Copies{isBulk ? ' (Per Voucher)' : ''}:
               </span>
@@ -28954,6 +29120,14 @@ export default function CreditMemoVoucherModal({ isOpen, onClose, creditMemo, cr
                   <div className="voucher-sheet p-6 sm:p-8 space-y-4 sm:space-y-5 print:p-2 print:space-y-3.5 bg-white text-black border border-black shadow-sm print:shadow-none">
                     {/* Header */}
                     <div className="border-b-2 border-black pb-3 sm:pb-4 bg-white text-black">
+                      <div className="mb-2">
+                        <div className="text-sm sm:text-base font-black uppercase tracking-tight text-black leading-tight">
+                          {activeCompanyProfile.name}
+                        </div>
+                        <div className="text-[10.5px] font-medium text-black leading-snug">
+                          {activeCompanyProfile.address}
+                        </div>
+                      </div>
                       <div className="flex items-center gap-1.5 flex-wrap mb-2">
                         <span className="px-2.5 py-0.5 border-[1.5px] border-black bg-white text-black text-[9.5px] font-black uppercase tracking-wider inline-block">
                           {copy.title}
@@ -30322,10 +30496,10 @@ export default function CustomerHubTab({
                             </span>
                           )}
                         </div>
-                        {((item.supplier_name && !isPlaceholderSupplier(item.supplier_name)) || (matchedProduct?.supplier_name && !isPlaceholderSupplier(matchedProduct.supplier_name))) ? (
+                        {(item.supplier_name && !isPlaceholderSupplier(item.supplier_name)) ? (
                           <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                            <span className="font-semibold text-slate-700 dark:text-slate-300 line-clamp-1 break-words" title={(!isPlaceholderSupplier(item.supplier_name) ? item.supplier_name : matchedProduct?.supplier_name)}>
-                              {(!isPlaceholderSupplier(item.supplier_name) ? item.supplier_name : matchedProduct?.supplier_name)}
+                            <span className="font-semibold text-slate-700 dark:text-slate-300 line-clamp-1 break-words" title={item.supplier_name}>
+                              {item.supplier_name}
                             </span>
                             {canOperateWorkflow && (
                               <button
@@ -30855,7 +31029,7 @@ export default function CustomerHubTab({
                     {/* Follow-Up SLA & Case Close Controls (Card View) */}
                     {canOperateWorkflow && !computeFourStepWorkflow(item, savedProductsList, { customerFollowUpDefaultEnabled: followUpConfig.customerFollowUpDefaultEnabled, testStepIntervalSeconds: isTestMode ? followUpConfig.testStepIntervalSeconds : 0 }).isClosed && (
                       <>
-                        {isPlaceholderSupplier(item.supplier_name || matchedProduct?.supplier_name) && (
+                        {isPlaceholderSupplier(item.supplier_name) && (
                           <button
                             type="button"
                             onClick={() => setFollowUpModalReport(item)}
@@ -34140,7 +34314,7 @@ export default function FollowUpTimelineCard({
           {isDaysExpanded && (
             <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-slate-200 dark:border-slate-700">
               <div className="px-3 py-1 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                <span>{wf.isAcceleratedTestSla ? 'Simulated Step & Time' : 'Day Date (MMM DD, YYYY)'}</span>
+                <span>{wf.isAcceleratedTestSla ? 'Simulated Step & Time (MMM DD, YYYY • HHMM)' : 'Day Date (MMM DD, YYYY • HHMM)'}</span>
                 <span>Pickup Check</span>
               </div>
               {days.map((row) => (
@@ -55918,9 +56092,7 @@ export default function SupplierClaimsTab({
 
     const rawSupplier = r.supplier_name || '';
     const isPendingVendor = !rawSupplier || rawSupplier.toLowerCase().includes('pending') || rawSupplier.toLowerCase().includes('unassigned') || rawSupplier.toLowerCase() === 'warehouse';
-    const supplier = isPendingVendor
-      ? (matched?.supplier_name || (rawSupplier && rawSupplier.toLowerCase() !== 'warehouse' ? rawSupplier : 'Pending Assignment'))
-      : (rawSupplier === 'Warehouse' && matched?.supplier_name ? matched.supplier_name : rawSupplier);
+    const supplier = isPendingVendor ? 'Pending Assignment' : rawSupplier;
 
     const qty = Number(r.quantity || 1);
     const price = Number(r.price_with_vat || r.price || matched?.price_with_vat || matched?.price || 0);
@@ -58809,6 +58981,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X, Printer, Scissors, CheckCircle2, FileCheck2, FolderOpen, Layers, AlertTriangle } from 'lucide-react';
 import { printIsolatedElement } from '../utils/printIsolatedElement';
 import { buildPickupFormCopiesList } from '../utils/pickupFormPdf';
+import { COMPANY_PROFILES, resolveCompanyProfile } from '../utils/companyProfiles';
 import {
   formatPeso,
   getConsolidatedPickupItems,
@@ -58866,6 +59039,7 @@ export default function SupplierPickupFormModal({
   const [ourCopyCount, setOurCopyCount] = useState(1);
   const [otherCopyCount, setOtherCopyCount] = useState(1);
   const [preparedBy, setPreparedBy] = useState('');
+  const [ourCompanyName, setOurCompanyName] = useState(COMPANY_PROFILES[0].name);
 
   const {
     items: normalizedItems,
@@ -58902,7 +59076,10 @@ export default function SupplierPickupFormModal({
       .replace(/\s*\([^)]*\)/g, '')
       .trim();
     setPreparedBy(initialPrepared);
+    setOurCompanyName(resolveCompanyProfile(pickupMeta.our_company_name || primaryReport?.ai_document_metadata?.our_company_name).name);
   }, [isOpen, primaryReport?.id, primaryReport?.rma_number, effectiveReports.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const activeCompanyProfile = useMemo(() => resolveCompanyProfile(ourCompanyName), [ourCompanyName]);
 
   if (!isOpen || !primaryReport) return null;
 
@@ -58947,9 +59124,7 @@ export default function SupplierPickupFormModal({
         pickup.supplier_name,
         primaryReport.supplier_name,
         primaryReport.supplierName,
-        primaryReport.supplier,
-        matchedCatalogProd?.supplier_name,
-        matchedCatalogProd?.supplierName
+        primaryReport.supplier
       ];
   const partyDisplayName = partyCandidates.find((cand) => !isPlaceholderSupplier(cand))
     || (isCustomerStream ? 'Wholesale Customer' : 'Pending Assignment');
@@ -58993,7 +59168,7 @@ export default function SupplierPickupFormModal({
 
   const refLineLabel = isCustomerStream
     ? (isReplacementForm ? `Buffer Ref #: ${claimNumber || rmaNumber}` : `Ref / CM #: ${claimNumber || rmaNumber}`)
-    : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Claim #: ${claimNumber || rmaNumber}`);
+    : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`);
 
   const modalTitleLabel = isCustomerStream
     ? (isReplacementForm ? 'Customer Buffer Replacement Form' : 'Customer Credit Return Handover Form')
@@ -59005,7 +59180,8 @@ export default function SupplierPickupFormModal({
   const copiesList = buildPickupFormCopiesList({
     ourCopyCount,
     otherCopyCount,
-    isCustomerStream
+    isCustomerStream,
+    companyShortLabel: activeCompanyProfile.shortLabel
   });
   const totalCopiesCount = copiesList.length;
 
@@ -59158,6 +59334,14 @@ export default function SupplierPickupFormModal({
       {/* Top Header Strip — Pure B&W Outline */}
       <div className="flex items-start justify-between gap-2 pb-1.5 border-b-[1.5px] border-black bg-white text-black">
         <div className="min-w-0">
+          <div className="mb-1">
+            <div className={`font-black uppercase tracking-tight text-black leading-tight ${isCompactMode ? 'text-[11px]' : 'text-[13px]'}`}>
+              {activeCompanyProfile.name}
+            </div>
+            <div className={`font-medium text-black leading-snug ${isCompactMode ? 'text-[8px]' : 'text-[9.5px]'}`}>
+              {activeCompanyProfile.address}
+            </div>
+          </div>
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="px-2 py-0.5 border-[1.5px] border-black bg-white text-black font-black uppercase tracking-wider text-[8.5px]">
               {copyTitle}
@@ -59402,6 +59586,20 @@ export default function SupplierPickupFormModal({
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
+              <label className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1 text-[11px] font-bold text-slate-800 dark:text-slate-200">
+                <span className="shrink-0">Our Company:</span>
+                <select
+                  aria-label="Our Company"
+                  data-testid="pickup-form-company-select"
+                  value={ourCompanyName}
+                  onChange={(e) => setOurCompanyName(e.target.value)}
+                  className="min-w-[215px] bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg px-1.5 py-0.5 text-[11px] font-bold text-slate-900 dark:text-white focus:outline-none"
+                >
+                  {COMPANY_PROFILES.map((c) => (
+                    <option key={c.name} value={c.name}>{c.name}</option>
+                  ))}
+                </select>
+              </label>
               {(isBatch || rawLineCount > 1) && (
                 <button
                   type="button"
@@ -64782,12 +64980,10 @@ export const catalogService = {
     const effectiveGrade = condition_grade || mapReasonToConditionGrade(reason);
 
     const isSupplierOutbound = effectiveRmaType === 'supplier_outbound';
+    // Every new RMA defaults to "Pending Assignment" unless an explicit supplier was provided
     const resolvedSupplierName = this._pickRealSupplier(
       supplier_name,
-      supplier,
-      isSupplierOutbound ? null : resolvedProduct?.supplier_name,
-      isSupplierOutbound ? null : resolvedProduct?.supplierName,
-      isSupplierOutbound ? null : resolvedProduct?.supplier
+      supplier
     );
 
     const nowIso = new Date().toISOString();
@@ -70293,7 +70489,7 @@ export const notificationService = {
           <div class="content">
             ${isPickupEvent ? `
             <div style="background: #ecfdf5; border: 1px solid #86efac; border-left: 4px solid #10b981; color: #065f46; padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-size: 13px; line-height: 1.5;">
-              <strong>Status:</strong> Picked Up on <strong>${escapeEmailHtml(eventTimeMdyHm)} PHT</strong> (Format: MMM DD, YYYY) — Case Closed<br/>
+              <strong>Status:</strong> Picked Up on <strong>${escapeEmailHtml(eventTimeMdyHm)} PHT</strong> (Format: MMM DD, YYYY HHMM) — Case Closed<br/>
               <strong>Thank you!</strong> Return pickup is complete and this RMA case is now closed. No further follow-up reminders will be sent.
             </div>` : ''}
 
@@ -70350,7 +70546,7 @@ export const notificationService = {
                   <div class="col-val">${needsReorderFlag ? 'YES — Purchase Re-Order Requested' : 'NO — Scrap Write-Off Only'}</div>
                 </div>` : ''}
                 <div class="row">
-                  <div class="col-label">${isPickupEvent ? 'Pickup Date &amp; Time (MMM DD, YYYY):' : 'Action Date &amp; Time (MMM DD, YYYY):'}</div>
+                  <div class="col-label">${isPickupEvent ? 'Pickup Date &amp; Time (MMM DD, YYYY HHMM):' : 'Action Date &amp; Time (MMM DD, YYYY HHMM):'}</div>
                   <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(eventTimeMdyHm)} PHT${eventDateIso ? ` <span style="color:#64748b;font-weight:600;">(ISO: ${escapeEmailHtml(eventDateIso)})</span>` : ''}</div>
                 </div>
                 <div class="row">
@@ -70760,7 +70956,7 @@ export const notificationService = {
       const plainTextLines = [
         `${testActive ? '[TEST] ' : ''}${baseSubject}`,
         ...(isPickupEvent ? [
-          `Status: Picked Up on ${pickupDateTextMdy} PHT (Format: MMM DD, YYYY) — Case Closed`,
+          `Status: Picked Up on ${pickupDateTextMdy} PHT (Format: MMM DD, YYYY HHMM) — Case Closed`,
           'Thank you! Return pickup is complete and this RMA case is now closed.'
         ] : []),
         `${isCustomerStream && isPickupEvent ? 'Customer / Outlet' : 'Supplier / Vendor'}: ${partyDisplay}`,
@@ -73648,6 +73844,68 @@ export async function copyTextSafe(text) {
 }
 
 --- END FILE: src/utils/clipboard.js ---
+
+--- START FILE: src/utils/companyProfiles.js ---
+/**
+ * Official Operating Company Profiles for ALL Printable Forms:
+ * - Supplier Debit Claim & Pickup Validation Form
+ * - Supplier Replacement / Exchange & Pickup Form
+ * - Customer Buffer Replacement & Handover Form
+ * - Customer Credit Memo / Return Handover Form & Finance Credit Memo Voucher
+ */
+
+export const COMPANY_PROFILES = [
+  {
+    name: 'Pingcon Marketing Corporation',
+    shortLabel: 'PINGCON',
+    address: '73 Kaingin Road Apolonio Samson 1106 Quezon City'
+  },
+  {
+    name: 'Keysys, Inc.',
+    shortLabel: 'KEYSYS',
+    address: '37 Insurance St. Brgy Sangandaan Quezon City, 1116'
+  },
+  {
+    name: 'A2Z2GO Marketing Corp.',
+    shortLabel: 'A2Z2GO',
+    address: '37 Insurance St. Brgy Sangandaan Quezon City, 1116'
+  },
+  {
+    name: 'Bonita Tissue Clean Corp.',
+    shortLabel: 'BONITA',
+    address: 'Lot 4 1st Metro Industrial Compound Baesa 1106 Quezon City'
+  }
+];
+
+export const DEFAULT_COMPANY_NAME = COMPANY_PROFILES[0].name;
+
+/**
+ * Resolves a company name (or metadata object) into its full profile { name, shortLabel, address }.
+ * Falls back cleanly to Pingcon Marketing Corporation if blank or unrecognized.
+ */
+export function resolveCompanyProfile(input) {
+  const rawName = typeof input === 'string'
+    ? input
+    : (
+        input?.our_company_name ||
+        input?.ourCompanyName ||
+        input?.company_name ||
+        input?.company ||
+        ''
+      );
+  const clean = String(rawName || '').trim().toLowerCase();
+  if (clean) {
+    const exact = COMPANY_PROFILES.find((c) => c.name.toLowerCase() === clean);
+    if (exact) return exact;
+    const partial = COMPANY_PROFILES.find(
+      (c) => clean.includes(c.shortLabel.toLowerCase()) || c.name.toLowerCase().includes(clean)
+    );
+    if (partial) return partial;
+  }
+  return COMPANY_PROFILES[0];
+}
+
+--- END FILE: src/utils/companyProfiles.js ---
 
 --- START FILE: src/utils/customStickerCanvas.js ---
 /**
@@ -78245,7 +78503,7 @@ export function renderWorkflowStepsHtml(wf) {
       <thead>
         <tr>
           <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px; text-transform: uppercase;">4-Step Workflow Stage</th>
-          <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px; text-transform: uppercase;">Status / Date &amp; Time (MMM DD, YYYY)</th>
+          <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px; text-transform: uppercase;">Status / Date &amp; Time (MMM DD, YYYY HHMM)</th>
           <th style="background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px; text-transform: uppercase;">Details</th>
         </tr>
       </thead>
@@ -78261,11 +78519,11 @@ export function renderWorkflowStepsHtml(wf) {
     </table>
 
     ${days.length > 0 ? `
-    <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 14px 0 6px;">Step 2 Daily Pickup Tracker — Day 0 to Day 10 (Format: MMM DD, YYYY • HH:MM)</div>
+    <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 14px 0 6px;">Step 2 Daily Pickup Tracker — Day 0 to Day 10 (Format: MMM DD, YYYY • HHMM)</div>
     <table style="width: 100%; border-collapse: collapse; font-size: 11px; border: 1px solid #e2e8f0;">
       <thead>
         <tr>
-          <th style="background: #f1f5f9; color: #334155; text-align: left; padding: 6px 8px; border-bottom: 1px solid #cbd5e1;">Day Date (MMM DD, YYYY)</th>
+          <th style="background: #f1f5f9; color: #334155; text-align: left; padding: 6px 8px; border-bottom: 1px solid #cbd5e1;">Day Date (MMM DD, YYYY • HHMM)</th>
           <th style="background: #f1f5f9; color: #334155; text-align: left; padding: 6px 8px; border-bottom: 1px solid #cbd5e1;">Did the RMA get picked up?</th>
         </tr>
       </thead>
@@ -78594,7 +78852,7 @@ export function buildAutoDisposedEmailContent({
           </div>
           <h1 style="margin: 0; font-size: 19px; font-weight: 800;">${isTestMode ? '[TEST] ' : ''}RMA Auto-Disposed After 10 Calendar Days: ${escapeHtml(rmaNumber)}</h1>
           <div style="font-size: 12px; opacity: 0.9; margin-top: 4px;">
-            ${wf.isSupplierStream ? 'Supplier / Vendor' : 'Customer / Party'}: <strong>${escapeHtml(partyName)}</strong> • Case automatically closed on <strong>${escapeHtml(closedAtMdyHm)} PHT</strong> (Format: MMM DD, YYYY)
+            ${wf.isSupplierStream ? 'Supplier / Vendor' : 'Customer / Party'}: <strong>${escapeHtml(partyName)}</strong> • Case automatically closed on <strong>${escapeHtml(closedAtMdyHm)} PHT</strong> (Format: MMM DD, YYYY HHMM)
           </div>
         </div>
         <div style="padding: 24px;">
@@ -78639,7 +78897,7 @@ export function buildAutoDisposedEmailContent({
       `TEST MODE — Routed TO: ${routedToStr}${routedCcStr ? ` | CC: ${routedCcStr}` : ''}`,
       ...formatLivePreviewPlainText(liveRecipientsPreview)
     ] : []),
-    `10-calendar-day pickup window (${step1Mdy} to ${step4Mdy}, Format: MMM DD, YYYY) expired on ${closedAtMdyHm} PHT. Item automatically disposed & Case Closed.`,
+    `10-calendar-day pickup window (${step1Mdy} to ${step4Mdy}, Format: MMM DD, YYYY) expired on ${closedAtMdyHm} PHT (Format: MMM DD, YYYY HHMM). Item automatically disposed & Case Closed.`,
     `Step 1 (RMA Filed): ${wf.step1.dateDisplay} | Step 2: ${wf.step2.text} | Step 3 (Finished Picked Up): ${wf.step3.dateDisplay} | Step 4 (RMA Closed): ${wf.step4.dateDisplay} (${wf.step4.reason})`,
     ...timelineText,
     ...rows.map((it) => `- [${it.rmaNumber || it.rma_number || rmaNumber}] ${it.name} (${it.totalPieces} ${it.unitName}) • ${it.reason || 'Damaged'}`)
@@ -78747,6 +79005,7 @@ import {
   getConsolidatedPickupItems,
   getPickupPhotosSummary
 } from './rmaHelpers.js';
+import { resolveCompanyProfile } from './companyProfiles.js';
 
 const PAGE_W = 1700; // 8.5 in * 200 dpi
 const PAGE_H = 2200; // 11.0 in * 200 dpi
@@ -78772,20 +79031,22 @@ function sanitizeFilenamePart(val) {
 export function buildPickupFormCopiesList({
   ourCopyCount = 1,
   otherCopyCount = 1,
-  isCustomerStream = false
+  isCustomerStream = false,
+  companyShortLabel = 'PINGCON'
 } = {}) {
   const safeOurs = Math.max(0, Math.min(10, parseInt(ourCopyCount, 10) || 0));
   const safeOther = Math.max(0, Math.min(10, parseInt(otherCopyCount, 10) || 0));
   const totalCopies = safeOurs + safeOther;
   if (totalCopies === 0) return [];
 
+  const retainTag = String(companyShortLabel || 'COMPANY').trim().toUpperCase();
   const copies = [];
   let seq = 0;
 
   for (let i = 0; i < safeOurs; i++) {
     seq += 1;
     const roleLabel = i === 0
-      ? 'OUR COMPANY COPY (PINGCON RETAIN)'
+      ? `OUR COMPANY COPY (${retainTag} RETAIN)`
       : 'OUR COMPANY COPY (DUPLICATE)';
     copies.push({
       key: `ours-${i}`,
@@ -79009,20 +79270,20 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   const pad = compact ? 18 : 24;
   const innerX = startX + pad;
   const innerW = width - pad * 2;
+  const leftMaxW = innerW * 0.62;
 
-  // Badges row + right-side Ref/RMA strip
-  let badgeX = innerX;
-  const bw1 = drawBadge(ctx, badgeX, y, copyTitle.toUpperCase(), compact ? 15 : 16, compact);
-  badgeX += bw1 + 10;
-  if (info.batchCount > 1) {
-    const bwBatch = drawBadge(ctx, badgeX, y, `BATCH (${info.batchCount} RMAs)`, compact ? 15 : 16, compact);
-    badgeX += bwBatch + 10;
-  }
-  if (info.isTest) {
-    drawBadge(ctx, badgeX, y, '[TEST MODE RECORD]', compact ? 15 : 16, compact);
-  }
+  // Company Name & Address at very top-left
+  const companyName = info.ourCompanyName || 'Pingcon Marketing Corporation';
+  const companyAddress = info.ourCompanyAddress || '73 Kaingin Road Apolonio Samson 1106 Quezon City';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#000000';
+  ctx.textBaseline = 'top';
+  ctx.font = `900 ${compact ? 17 : 20}px Arial, Helvetica, sans-serif`;
+  ctx.fillText(companyName.toUpperCase(), innerX, y, leftMaxW);
+  ctx.font = `600 ${compact ? 12 : 13.5}px Arial, Helvetica, sans-serif`;
+  ctx.fillText(companyAddress, innerX, y + (compact ? 20 : 24), leftMaxW);
 
-  // Right column info
+  // Right column info (aligned with top-right)
   ctx.textAlign = 'right';
   ctx.fillStyle = '#000000';
   ctx.font = `900 ${compact ? 17 : 19}px "Courier New", Courier, monospace`;
@@ -79043,17 +79304,29 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   const statusLine = `${info.formattedTime ? `${info.formattedTime} • ` : ''}${photoSummaryLabel}`;
   ctx.fillText(statusLine, innerX + innerW, y + (compact ? 47 : 54), innerW * 0.42);
 
+  // Badges row below Company letterhead
+  y += compact ? 37 : 44;
+  let badgeX = innerX;
+  const bw1 = drawBadge(ctx, badgeX, y, copyTitle.toUpperCase(), compact ? 14 : 15, compact);
+  badgeX += bw1 + 10;
+  if (info.batchCount > 1) {
+    const bwBatch = drawBadge(ctx, badgeX, y, `BATCH (${info.batchCount} RMAs)`, compact ? 14 : 15, compact);
+    badgeX += bwBatch + 10;
+  }
+  if (info.isTest) {
+    drawBadge(ctx, badgeX, y, '[TEST MODE RECORD]', compact ? 14 : 15, compact);
+  }
+
   // Title on left
   ctx.textAlign = 'left';
-  const leftMaxW = innerW * 0.62;
-  y += compact ? 32 : 38;
-  ctx.font = `900 ${compact ? 22 : 27}px Arial, Helvetica, sans-serif`;
+  y += compact ? 28 : 34;
+  ctx.font = `900 ${compact ? 21 : 26}px Arial, Helvetica, sans-serif`;
   ctx.fillText(info.formHeaderTitle, innerX, y, leftMaxW);
-  y += compact ? 27 : 33;
-  ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
+  y += compact ? 25 : 31;
+  ctx.font = `700 ${compact ? 15 : 17}px Arial, Helvetica, sans-serif`;
   ctx.fillText(`Purpose: ${info.claimPurposeLabel}`, innerX, y, leftMaxW);
 
-  y = Math.max(y + (compact ? 24 : 28), startY + (compact ? 86 : 100));
+  y = Math.max(y + (compact ? 22 : 26), startY + (compact ? 112 : 132));
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(innerX, y);
@@ -79464,7 +79737,7 @@ function renderFullPageCopy(info, copyTitle) {
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillText(
-        `${copyTitle} (Continued) — ${info.formHeaderTitle} • ${info.batchCount > 1 ? `Claim: ${info.claimNumber || info.rmaNumber}` : `RMA #: ${info.rmaNumber}`}`,
+        `${copyTitle} (Continued) — ${info.formHeaderTitle} • ${info.batchCount > 1 ? `Credit Memo #: ${info.claimNumber || info.rmaNumber}` : `RMA #: ${info.rmaNumber}`}`,
         innerX,
         boxY + pad
       );
@@ -79491,6 +79764,7 @@ export function generatePickupFormPdfAttachment({
   allReports = [],
   catalogProducts = [],
   preparedByOverride = null,
+  ourCompanyName = null,
   combineIdentical = true,
   ourCopyCount = 1,
   otherCopyCount = 1,
@@ -79532,9 +79806,7 @@ export function generatePickupFormPdfAttachment({
           pickup.supplier_name,
           primaryReport.supplier_name,
           primaryReport.supplierName,
-          primaryReport.supplier,
-          matchedCatalogProd?.supplier_name,
-          matchedCatalogProd?.supplierName
+          primaryReport.supplier
         ];
     const supplierName = partyCandidates.find((cand) => !isPlaceholderSupplier(cand))
       || (isCustomerStream ? 'Wholesale Customer' : 'Pending Assignment');
@@ -79564,7 +79836,9 @@ export function generatePickupFormPdfAttachment({
 
     const refLineLabel = isCustomerStream
       ? (isReplacementForm ? `Buffer Ref #: ${claimNumber || rmaNumber}` : `Ref / CM #: ${claimNumber || rmaNumber}`)
-      : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Claim #: ${claimNumber || rmaNumber}`);
+      : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`);
+
+    const companyProfile = resolveCompanyProfile(ourCompanyName || pickup.our_company_name || meta.our_company_name);
 
     const { items: normalizedItems } = getConsolidatedPickupItems({
       report: primaryReport,
@@ -79596,6 +79870,9 @@ export function generatePickupFormPdfAttachment({
       isTest,
       isCustomerStream,
       isReplacementForm,
+      ourCompanyName: companyProfile.name,
+      ourCompanyAddress: companyProfile.address,
+      ourCompanyShortLabel: companyProfile.shortLabel,
       partyFieldLabel: isCustomerStream ? 'CUSTOMER / STORE BRANCH NAME' : 'SUPPLIER COMPANY NAME',
       formHeaderTitle,
       claimPurposeLabel,
@@ -80879,20 +81156,28 @@ import {
 
 function sanitizeFilenameSegment(raw) {
   return String(raw || 'RMA Alert')
-    .replace(/[\\/:*?"<>|[\]]+/g, ' ')
+    .replace(/[\\/:*?"<>|]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 90);
+    .slice(0, 140);
 }
 
 /**
- * Generates an unambiguous save filename matching the New RMA Email subject
- * followed by `formatSaveFileTimestamp()` (e.g. `TEST RMA Alert RMA-TEST-2026-0001 Nov 25, 2026 0832.xlsx`).
+ * Formats any date/time input strictly as `YYYY-MM-DD HHMM` (24-hour Asia/Manila, no colon)
+ * e.g. `2026-10-01 1301`.
  */
-export function buildRmaAlertFilename(subjectOrRma, date = new Date()) {
+export function formatDateTimeYmdHhmmCompact(dateInput = new Date()) {
+  const raw = formatDateTimeYmdHm(dateInput || new Date());
+  return String(raw || '').replace(/(\d{2}):(\d{2})/, '$1$2');
+}
+
+/**
+ * Generates an email-attached `.xlsx` filename matching the exact email subject
+ * with NO trailing date/time suffix (e.g. `RMA-2026-00183-KUYUE.xlsx`).
+ */
+export function buildRmaAlertFilename(subjectOrRma) {
   const base = sanitizeFilenameSegment(subjectOrRma || 'RMA Alert');
-  const ts = formatSaveFileTimestamp(date);
-  return `${base} ${ts}.xlsx`;
+  return `${base}.xlsx`;
 }
 
 function makeCellXml(ref, value, styleIdx = 2, type = 'text') {
@@ -81176,13 +81461,16 @@ export function buildRmaAlertXlsxAttachment(report = {}, options = {}) {
 }
 
 /**
- * Builds a minimal, unfrozen, unmerged `.xlsx` workbook strictly for Follow-Up emails:
- * includes ONLY the relevant RMA reference number and the items to be returned.
+ * Builds a minimal, unfrozen, unmerged `.xlsx` workbook strictly for Follow-Up (`RMASTATUS` / `RMA`) emails:
+ * - Column B: Date & Time (YYYY-MM-DD HHMM)
+ * - Right of Product Description: Expiration Date
+ * - Includes Step 1-4 SLA & Required Pickup Timeline alert block so suppliers know exact days remaining before auto-scrap.
  */
 export function buildFollowUpScopedXlsxBytes(
   report = {},
   {
-    prefix = 'RMA'
+    prefix = 'RMA',
+    workflow = null
   } = {}
 ) {
   const activeReport = report || {};
@@ -81190,11 +81478,13 @@ export function buildFollowUpScopedXlsxBytes(
   const rmaNumber = formatPrefixedRmaTag(rawRma, prefix);
   const returnItems = [activeReport];
 
-  const colWidths = [12, 26, 44, 20, 22, 12, 16, 28];
+  const colWidths = [12, 22, 26, 44, 18, 20, 22, 12, 16, 28];
   const headers = [
     'Serial No.',
+    'Date & Time (YYYY-MM-DD HHMM)',
     'RMA Reference Number',
     'Product Description',
+    'Expiration Date',
     'Assigned SKU',
     'Barcode',
     'Quantity',
@@ -81234,10 +81524,18 @@ export function buildFollowUpScopedXlsxBytes(
   // Return Item Rows
   returnItems.forEach((it, idx) => {
     const qty = Math.max(1, Number(it?.quantity ?? it?.qty) || 1);
+    const recordDateTime = formatDateTimeYmdHhmmCompact(
+      it?.created_at || activeReport.created_at || it?.reported_at || new Date()
+    );
+    const expiryDisplay = (it?.expiry_date || activeReport.expiry_date)
+      ? formatDateYmd(it?.expiry_date || activeReport.expiry_date)
+      : 'N/A';
     const vals = [
       [idx + 1, 'number', 2],
+      [recordDateTime, 'text', 2],
       [rmaNumber, 'text', 2],
       [it?.name || it?.productName || it?.product_name || activeReport.name || 'Returned Item', 'text', 2],
+      [expiryDisplay, 'text', 2],
       [it?.code || it?.sku || '', 'text', 2],
       [it?.barcode || '', 'text', 2],
       [qty, 'number', 2],
@@ -81248,6 +81546,57 @@ export function buildFollowUpScopedXlsxBytes(
     rowsXml.push(
       `<row r="${rIdx}" ht="${rowHt}" customHeight="1">` +
       vals.map(([v, t, s], i) => makeCellXml(`${colToLetter(i)}${rIdx}`, v, s, t)).join('') +
+      `</row>`
+    );
+    rIdx += 1;
+  });
+
+  // Blank spacer row
+  rowsXml.push(
+    `<row r="${rIdx}" ht="14" customHeight="1">` +
+    headers.map((_, i) => makeCellXml(`${colToLetter(i)}${rIdx}`, '', 0, 'text')).join('') +
+    `</row>`
+  );
+  rIdx += 1;
+
+  // Step 1-4 SLA & Required Pickup Timeline Section (unmerged, unfrozen)
+  const maxDays = Number(workflow?.maxDays || 10);
+  const calendarDay = Math.max(0, Number(workflow?.calendarDay ?? 0));
+  const daysRemaining = Math.max(0, maxDays - calendarDay);
+  const startDateDisplay = workflow?.step1?.dateYmd || formatDateYmd(activeReport.created_at || new Date());
+  const deadlineDateDisplay = workflow?.step4?.dateYmd || workflow?.deadlineYmd || (() => {
+    const base = new Date(activeReport.created_at || Date.now());
+    base.setDate(base.getDate() + maxDays);
+    return formatDateYmd(base);
+  })();
+  const isClosed = Boolean(workflow?.isClosed || workflow?.step4?.isClosed);
+  const daysRemainingText = isClosed
+    ? 'Case Closed'
+    : (calendarDay >= maxDays
+      ? '0 Days Remaining — EXPIRED (Auto-Scrap Triggered)'
+      : `${daysRemaining} Calendar Day(s) Remaining Before Auto-Scrap (Day ${calendarDay} of ${maxDays})`);
+
+  const slaRows = [
+    ['PICKUP SLA & AUTO-SCRAP ALERT (STEPS 1–4)', '', '', '', '', '', '', '', '', ''],
+    ['Required Pickup Timeline', `${startDateDisplay} to ${deadlineDateDisplay} (10-Calendar-Day Window)`, 'Auto-Scrap Countdown', daysRemainingText, '', '', '', '', '', ''],
+    ['Step 1 – RMA Filed', workflow?.step1?.dateDisplay || formatDateTimeYmdHhmmCompact(activeReport.created_at || new Date()), 'Report Logged', `Date: ${startDateDisplay}`, '', '', '', '', '', ''],
+    ['Step 2 – Daily Pickup Tracker', isClosed ? 'Completed / Halted' : `Day ${Math.min(calendarDay, maxDays)} of ${maxDays}`, 'Days Remaining', daysRemainingText, '', '', '', '', '', ''],
+    ['Step 3 – Health Hazard / Finished Picked Up', workflow?.step3?.dateDisplay || (isClosed ? 'Completed' : 'Pending Pickup'), 'Required Pickup Deadline', `Must be picked up on or before ${deadlineDateDisplay}`, '', '', '', '', '', ''],
+    ['Step 4 – RMA Closed / Auto-Scrap', workflow?.step4?.dateDisplay || (isClosed ? 'Case Closed' : `Auto-Scraps after ${deadlineDateDisplay}`), 'Disposition Alert', isClosed ? 'Case Closed' : 'Unpicked items are auto-scrapped after Day 10 due to health & sanitation risks', '', '', '', '', '', '']
+  ];
+
+  slaRows.forEach((rowCells, sIdx) => {
+    const isBanner = sIdx === 0;
+    const isHighlight = sIdx === 1;
+    const rowStyle = isBanner ? 1 : (isHighlight ? 4 : 2);
+    const labelStyle = isBanner ? 1 : (isHighlight ? 4 : 3);
+    const rowHt = isBanner ? 24 : 22;
+    rowsXml.push(
+      `<row r="${rIdx}" ht="${rowHt}" customHeight="1">` +
+      rowCells.map((val, cIdx) => {
+        const cellStyle = (cIdx === 0 || cIdx === 2) ? labelStyle : rowStyle;
+        return makeCellXml(`${colToLetter(cIdx)}${rIdx}`, val, cellStyle, 'text');
+      }).join('') +
       `</row>`
     );
     rIdx += 1;
@@ -81318,8 +81667,9 @@ export function buildFollowUpScopedXlsxBytes(
 export function buildFollowUpScopedXlsxAttachment(report = {}, options = {}) {
   const rawRma = String(report.rma_number || report.rmaNumber || 'RMA-PENDING').trim();
   const taggedRma = formatPrefixedRmaTag(rawRma, options.prefix || 'RMA');
-  const testPrefix = options.isTestMode ? 'TEST ' : '';
-  const filename = options.filename || buildRmaAlertFilename(`${testPrefix}${taggedRma}`, options.now || new Date());
+  const testPrefix = options.isTestMode ? '[TEST] ' : '';
+  const subjectOrTag = options.subject || `${testPrefix}${taggedRma}`;
+  const filename = options.filename || buildRmaAlertFilename(subjectOrTag);
   const bytes = buildFollowUpScopedXlsxBytes(report, options);
   return {
     filename,

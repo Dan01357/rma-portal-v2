@@ -744,3 +744,18 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 - **Per-Item Selection Inside Batch RMAs (`SimpleSupplierRtvWizardModal.jsx`, `rmaHelpers.js`, `catalogService.js`, `supplierClaimService.js`, `followUpWorkflow.js`)**:
   - When opening or bundling a multi-item Batch RMA for a **Debit Claim** or **Replacement / Exchange** (or **Restock** / **Scrap**), staff can check/uncheck individual line items inside `[data-testid="batch-per-item-selector"]`.
   - Only the selected item(s) are included on the generated Letter Form, PDF attachment, lifecycle email, and `RTV-` claim, and **only** those selected items update their status (`ai_document_metadata.item_outcomes`), keeping unselected sibling items `Pending` and active in their 10-day SLA until processed separately.
+
+
+---
+
+## 2026-12-05 Operational Updates
+
+- **Editable "Our Company" Selector on All Printable Forms:** Supplier Debit Claim, Supplier Replacement, Customer Buffer Replacement, and Finance Credit Memo Vouchers now feature an **Our Company** dropdown with 4 operating entities and their official addresses rendered at the very top-left letterhead:
+  1. **Pingcon Marketing Corporation** — `73 Kaingin Road Apolonio Samson 1106 Quezon City`
+  2. **Keysys, Inc.** — `37 Insurance St. Brgy Sangandaan Quezon City, 1116`
+  3. **A2Z2GO Marketing Corp.** — `37 Insurance St. Brgy Sangandaan Quezon City, 1116`
+  4. **Bonita Tissue Clean Corp.** — `Lot 4 1st Metro Industrial Compound Baesa 1106 Quezon City`
+- **Credit Memo Label:** Supplier Debit Claim printable forms now display **`Credit Memo #: RTV-...`** (replacing `Claim #: RTV-...`).
+- **Email Date & Time Format Standard:** All outbound emails and Step 2 Daily Pickup Trackers omit relative offsets (`+0s`, `+1m`) and explicitly display `MMM DD, YYYY • HHMM` / `MMM DD, YYYY HHMM` whenever time is included.
+- **New RMA Supplier Default (`Pending Assignment`):** Every newly reported RMA starts with `supplier_name: "Pending Assignment"` across emails, Admin hubs, printable forms, and REST API responses (never overridden by a catalog product's saved supplier) until an Admin assigns the specific supplier.
+- **Coworker REST API `queue=reorder`:** `GET /api/v1/rma?queue=reorder` now returns all newly reported `Pending` / `Pending Triage` RMAs immediately (matching Admin UI `Reorder: Pending`) until patched with `PATCH /api/v1/rma/{id}` (`{"status": "reordered"}`).

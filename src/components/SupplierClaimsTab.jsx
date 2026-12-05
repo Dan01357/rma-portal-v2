@@ -256,9 +256,7 @@ export default function SupplierClaimsTab({
 
     const rawSupplier = r.supplier_name || '';
     const isPendingVendor = !rawSupplier || rawSupplier.toLowerCase().includes('pending') || rawSupplier.toLowerCase().includes('unassigned') || rawSupplier.toLowerCase() === 'warehouse';
-    const supplier = isPendingVendor
-      ? (matched?.supplier_name || (rawSupplier && rawSupplier.toLowerCase() !== 'warehouse' ? rawSupplier : 'Pending Assignment'))
-      : (rawSupplier === 'Warehouse' && matched?.supplier_name ? matched.supplier_name : rawSupplier);
+    const supplier = isPendingVendor ? 'Pending Assignment' : rawSupplier;
 
     const qty = Number(r.quantity || 1);
     const price = Number(r.price_with_vat || r.price || matched?.price_with_vat || matched?.price || 0);

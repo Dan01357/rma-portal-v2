@@ -239,7 +239,7 @@ export default function FollowUpTimelineCard({
           {isDaysExpanded && (
             <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-slate-200 dark:border-slate-700">
               <div className="px-3 py-1 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                <span>{wf.isAcceleratedTestSla ? 'Simulated Step & Time' : 'Day Date (MMM DD, YYYY)'}</span>
+                <span>{wf.isAcceleratedTestSla ? 'Simulated Step & Time (MMM DD, YYYY • HHMM)' : 'Day Date (MMM DD, YYYY • HHMM)'}</span>
                 <span>Pickup Check</span>
               </div>
               {days.map((row) => (

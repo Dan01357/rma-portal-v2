@@ -640,10 +640,9 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
       : resolvedStream === 'customer_inbound'
         ? 'Customer Hub'
         : 'Overall RMA';
-    const filename = `${requestedTestMode ? 'TEST_' : ''}${streamSlug}_${startDate}_to_${endDate} ${ts}.xlsx`;
-
     const baseSubject = `RMA-MATRIX (${startDate} to ${endDate}) — ${streamTitle} (${dataset.grandTotalPcs} pcs)`;
     const finalSubject = formatTestEmailSubject(baseSubject, requestedTestMode);
+    const filename = `${String(finalSubject || 'RMA-MATRIX').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
     const finalFromName = requestedTestMode ? '[TEST] Pingcon RMA Operations Portal' : 'Pingcon RMA Operations Portal';
 
     const htmlBody = buildDailyMatrixEmailHtml({
@@ -701,13 +700,15 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
           if (supRes.dataset.lineCount === 0) continue;
           const supTo = requestedTestMode ? sandboxEmail : sg.toList.join(', ');
           const supCc = requestedTestMode ? [] : sg.ccList;
-          const supFile = `${requestedTestMode ? 'TEST_' : ''}RMASTATUS_MATRIX_${sg.supplierKey}_${startDate}_to_${endDate} ${ts}.xlsx`;
           const supSub = formatTestEmailSubject(`RMASTATUS-MATRIX (${startDate} to ${endDate}) — ${sg.supplierName} (${supRes.dataset.grandTotalPcs} pcs)`, requestedTestMode);
+          const supFile = `${String(supSub || 'RMASTATUS-MATRIX').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
           try {
-            const supMatrixAttachment = await protectXlsxAttachment(
-              { filename: supFile, content: Buffer.from(supRes.bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
-              ctx.xlsxProtCfg
-            );
+            // Supplier-facing Excel files are intentionally unencrypted so suppliers can open them directly
+            const supMatrixAttachment = {
+              filename: supFile,
+              content: Buffer.from(supRes.bytes),
+              contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            };
             await smtp.transporter.sendMail({
               from: `"${finalFromName}" <${smtp.smtpUser}>`,
               to: supTo,
@@ -786,9 +787,9 @@ async function executeDailySummaryEmail(req, payload = {}) {
     const nowDate = new Date();
     const ts = formatSaveFileTimestamp(nowDate);
     const generatedManila = formatManilaTimestampDisplay(nowDate);
-    const filename = `${requestedTestMode ? 'TEST_' : ''}RMA_Summary_${summaryDateYmd} ${ts}.xlsx`;
     const baseSubject = `RMA-SUMMARY (${summaryDateYmd}) — ${dataset.lineCount} items (${dataset.totalReturnedPcs} pcs)`;
     const finalSubject = formatTestEmailSubject(baseSubject, requestedTestMode);
+    const filename = `${String(finalSubject || 'RMA-SUMMARY').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
     const finalFromName = requestedTestMode ? '[TEST] Pingcon RMA Operations Portal' : 'Pingcon RMA Operations Portal';
 
     const htmlBody = buildReportEmailHtml({
@@ -853,13 +854,15 @@ async function executeDailySummaryEmail(req, payload = {}) {
           if (supRes.dataset.lineCount === 0) continue;
           const supTo = requestedTestMode ? sandboxEmail : sg.toList.join(', ');
           const supCc = requestedTestMode ? [] : sg.ccList;
-          const supFile = `${requestedTestMode ? 'TEST_' : ''}RMASTATUS_SUMMARY_${sg.supplierKey}_${summaryDateYmd} ${ts}.xlsx`;
           const supSub = formatTestEmailSubject(`RMASTATUS-SUMMARY (${summaryDateYmd}) — ${sg.supplierName} (${supRes.dataset.totalReturnedPcs} pcs)`, requestedTestMode);
+          const supFile = `${String(supSub || 'RMASTATUS-SUMMARY').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
           try {
-            const supSummaryAttachment = await protectXlsxAttachment(
-              { filename: supFile, content: Buffer.from(supRes.bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
-              ctx.xlsxProtCfg
-            );
+            // Supplier-facing Excel files are intentionally unencrypted so suppliers can open them directly
+            const supSummaryAttachment = {
+              filename: supFile,
+              content: Buffer.from(supRes.bytes),
+              contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            };
             await smtp.transporter.sendMail({
               from: `"${finalFromName}" <${smtp.smtpUser}>`,
               to: supTo,
@@ -941,9 +944,9 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
     const nowDate = new Date();
     const ts = formatSaveFileTimestamp(nowDate);
     const generatedManila = formatManilaTimestampDisplay(nowDate);
-    const filename = `${requestedTestMode ? 'TEST_' : ''}RMA_Audit_Matrix_${startDate}_to_${endDate} ${ts}.xlsx`;
     const baseSubject = `RMA-AUDITMATRIX (${startDate} to ${endDate}) — ${dataset.lineCount} lines (Self ${dataset.selfTotals.returned} vs 2nd Party ${dataset.secondPartyTotals.returned})`;
     const finalSubject = formatTestEmailSubject(baseSubject, requestedTestMode);
+    const filename = `${String(finalSubject || 'RMA-AUDITMATRIX').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
     const finalFromName = requestedTestMode ? '[TEST] Pingcon RMA Operations Portal' : 'Pingcon RMA Operations Portal';
 
     const htmlBody = buildReportEmailHtml({
@@ -1009,13 +1012,15 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
           if (supRes.dataset.lineCount === 0) continue;
           const supTo = requestedTestMode ? sandboxEmail : sg.toList.join(', ');
           const supCc = requestedTestMode ? [] : sg.ccList;
-          const supFile = `${requestedTestMode ? 'TEST_' : ''}RMASTATUS_AUDITMATRIX_${sg.supplierKey}_${startDate}_to_${endDate} ${ts}.xlsx`;
           const supSub = formatTestEmailSubject(`RMASTATUS-AUDITMATRIX (${startDate} to ${endDate}) — ${sg.supplierName}`, requestedTestMode);
+          const supFile = `${String(supSub || 'RMASTATUS-AUDITMATRIX').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
           try {
-            const supAuditAttachment = await protectXlsxAttachment(
-              { filename: supFile, content: Buffer.from(supRes.bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
-              ctx.xlsxProtCfg
-            );
+            // Supplier-facing Excel files are intentionally unencrypted so suppliers can open them directly
+            const supAuditAttachment = {
+              filename: supFile,
+              content: Buffer.from(supRes.bytes),
+              contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            };
             await smtp.transporter.sendMail({
               from: `"${finalFromName}" <${smtp.smtpUser}>`,
               to: supTo,

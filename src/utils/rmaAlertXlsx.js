@@ -12,20 +12,28 @@ import {
 
 function sanitizeFilenameSegment(raw) {
   return String(raw || 'RMA Alert')
-    .replace(/[\\/:*?"<>|[\]]+/g, ' ')
+    .replace(/[\\/:*?"<>|]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 90);
+    .slice(0, 140);
 }
 
 /**
- * Generates an unambiguous save filename matching the New RMA Email subject
- * followed by `formatSaveFileTimestamp()` (e.g. `TEST RMA Alert RMA-TEST-2026-0001 Nov 25, 2026 0832.xlsx`).
+ * Formats any date/time input strictly as `YYYY-MM-DD HHMM` (24-hour Asia/Manila, no colon)
+ * e.g. `2026-10-01 1301`.
  */
-export function buildRmaAlertFilename(subjectOrRma, date = new Date()) {
+export function formatDateTimeYmdHhmmCompact(dateInput = new Date()) {
+  const raw = formatDateTimeYmdHm(dateInput || new Date());
+  return String(raw || '').replace(/(\d{2}):(\d{2})/, '$1$2');
+}
+
+/**
+ * Generates an email-attached `.xlsx` filename matching the exact email subject
+ * with NO trailing date/time suffix (e.g. `RMA-2026-00183-KUYUE.xlsx`).
+ */
+export function buildRmaAlertFilename(subjectOrRma) {
   const base = sanitizeFilenameSegment(subjectOrRma || 'RMA Alert');
-  const ts = formatSaveFileTimestamp(date);
-  return `${base} ${ts}.xlsx`;
+  return `${base}.xlsx`;
 }
 
 function makeCellXml(ref, value, styleIdx = 2, type = 'text') {
@@ -309,13 +317,16 @@ export function buildRmaAlertXlsxAttachment(report = {}, options = {}) {
 }
 
 /**
- * Builds a minimal, unfrozen, unmerged `.xlsx` workbook strictly for Follow-Up emails:
- * includes ONLY the relevant RMA reference number and the items to be returned.
+ * Builds a minimal, unfrozen, unmerged `.xlsx` workbook strictly for Follow-Up (`RMASTATUS` / `RMA`) emails:
+ * - Column B: Date & Time (YYYY-MM-DD HHMM)
+ * - Right of Product Description: Expiration Date
+ * - Includes Step 1-4 SLA & Required Pickup Timeline alert block so suppliers know exact days remaining before auto-scrap.
  */
 export function buildFollowUpScopedXlsxBytes(
   report = {},
   {
-    prefix = 'RMA'
+    prefix = 'RMA',
+    workflow = null
   } = {}
 ) {
   const activeReport = report || {};
@@ -323,11 +334,13 @@ export function buildFollowUpScopedXlsxBytes(
   const rmaNumber = formatPrefixedRmaTag(rawRma, prefix);
   const returnItems = [activeReport];
 
-  const colWidths = [12, 26, 44, 20, 22, 12, 16, 28];
+  const colWidths = [12, 22, 26, 44, 18, 20, 22, 12, 16, 28];
   const headers = [
     'Serial No.',
+    'Date & Time (YYYY-MM-DD HHMM)',
     'RMA Reference Number',
     'Product Description',
+    'Expiration Date',
     'Assigned SKU',
     'Barcode',
     'Quantity',
@@ -367,10 +380,18 @@ export function buildFollowUpScopedXlsxBytes(
   // Return Item Rows
   returnItems.forEach((it, idx) => {
     const qty = Math.max(1, Number(it?.quantity ?? it?.qty) || 1);
+    const recordDateTime = formatDateTimeYmdHhmmCompact(
+      it?.created_at || activeReport.created_at || it?.reported_at || new Date()
+    );
+    const expiryDisplay = (it?.expiry_date || activeReport.expiry_date)
+      ? formatDateYmd(it?.expiry_date || activeReport.expiry_date)
+      : 'N/A';
     const vals = [
       [idx + 1, 'number', 2],
+      [recordDateTime, 'text', 2],
       [rmaNumber, 'text', 2],
       [it?.name || it?.productName || it?.product_name || activeReport.name || 'Returned Item', 'text', 2],
+      [expiryDisplay, 'text', 2],
       [it?.code || it?.sku || '', 'text', 2],
       [it?.barcode || '', 'text', 2],
       [qty, 'number', 2],
@@ -381,6 +402,57 @@ export function buildFollowUpScopedXlsxBytes(
     rowsXml.push(
       `<row r="${rIdx}" ht="${rowHt}" customHeight="1">` +
       vals.map(([v, t, s], i) => makeCellXml(`${colToLetter(i)}${rIdx}`, v, s, t)).join('') +
+      `</row>`
+    );
+    rIdx += 1;
+  });
+
+  // Blank spacer row
+  rowsXml.push(
+    `<row r="${rIdx}" ht="14" customHeight="1">` +
+    headers.map((_, i) => makeCellXml(`${colToLetter(i)}${rIdx}`, '', 0, 'text')).join('') +
+    `</row>`
+  );
+  rIdx += 1;
+
+  // Step 1-4 SLA & Required Pickup Timeline Section (unmerged, unfrozen)
+  const maxDays = Number(workflow?.maxDays || 10);
+  const calendarDay = Math.max(0, Number(workflow?.calendarDay ?? 0));
+  const daysRemaining = Math.max(0, maxDays - calendarDay);
+  const startDateDisplay = workflow?.step1?.dateYmd || formatDateYmd(activeReport.created_at || new Date());
+  const deadlineDateDisplay = workflow?.step4?.dateYmd || workflow?.deadlineYmd || (() => {
+    const base = new Date(activeReport.created_at || Date.now());
+    base.setDate(base.getDate() + maxDays);
+    return formatDateYmd(base);
+  })();
+  const isClosed = Boolean(workflow?.isClosed || workflow?.step4?.isClosed);
+  const daysRemainingText = isClosed
+    ? 'Case Closed'
+    : (calendarDay >= maxDays
+      ? '0 Days Remaining — EXPIRED (Auto-Scrap Triggered)'
+      : `${daysRemaining} Calendar Day(s) Remaining Before Auto-Scrap (Day ${calendarDay} of ${maxDays})`);
+
+  const slaRows = [
+    ['PICKUP SLA & AUTO-SCRAP ALERT (STEPS 1–4)', '', '', '', '', '', '', '', '', ''],
+    ['Required Pickup Timeline', `${startDateDisplay} to ${deadlineDateDisplay} (10-Calendar-Day Window)`, 'Auto-Scrap Countdown', daysRemainingText, '', '', '', '', '', ''],
+    ['Step 1 – RMA Filed', workflow?.step1?.dateDisplay || formatDateTimeYmdHhmmCompact(activeReport.created_at || new Date()), 'Report Logged', `Date: ${startDateDisplay}`, '', '', '', '', '', ''],
+    ['Step 2 – Daily Pickup Tracker', isClosed ? 'Completed / Halted' : `Day ${Math.min(calendarDay, maxDays)} of ${maxDays}`, 'Days Remaining', daysRemainingText, '', '', '', '', '', ''],
+    ['Step 3 – Health Hazard / Finished Picked Up', workflow?.step3?.dateDisplay || (isClosed ? 'Completed' : 'Pending Pickup'), 'Required Pickup Deadline', `Must be picked up on or before ${deadlineDateDisplay}`, '', '', '', '', '', ''],
+    ['Step 4 – RMA Closed / Auto-Scrap', workflow?.step4?.dateDisplay || (isClosed ? 'Case Closed' : `Auto-Scraps after ${deadlineDateDisplay}`), 'Disposition Alert', isClosed ? 'Case Closed' : 'Unpicked items are auto-scrapped after Day 10 due to health & sanitation risks', '', '', '', '', '', '']
+  ];
+
+  slaRows.forEach((rowCells, sIdx) => {
+    const isBanner = sIdx === 0;
+    const isHighlight = sIdx === 1;
+    const rowStyle = isBanner ? 1 : (isHighlight ? 4 : 2);
+    const labelStyle = isBanner ? 1 : (isHighlight ? 4 : 3);
+    const rowHt = isBanner ? 24 : 22;
+    rowsXml.push(
+      `<row r="${rIdx}" ht="${rowHt}" customHeight="1">` +
+      rowCells.map((val, cIdx) => {
+        const cellStyle = (cIdx === 0 || cIdx === 2) ? labelStyle : rowStyle;
+        return makeCellXml(`${colToLetter(cIdx)}${rIdx}`, val, cellStyle, 'text');
+      }).join('') +
       `</row>`
     );
     rIdx += 1;
@@ -451,8 +523,9 @@ export function buildFollowUpScopedXlsxBytes(
 export function buildFollowUpScopedXlsxAttachment(report = {}, options = {}) {
   const rawRma = String(report.rma_number || report.rmaNumber || 'RMA-PENDING').trim();
   const taggedRma = formatPrefixedRmaTag(rawRma, options.prefix || 'RMA');
-  const testPrefix = options.isTestMode ? 'TEST ' : '';
-  const filename = options.filename || buildRmaAlertFilename(`${testPrefix}${taggedRma}`, options.now || new Date());
+  const testPrefix = options.isTestMode ? '[TEST] ' : '';
+  const subjectOrTag = options.subject || `${testPrefix}${taggedRma}`;
+  const filename = options.filename || buildRmaAlertFilename(subjectOrTag);
   const bytes = buildFollowUpScopedXlsxBytes(report, options);
   return {
     filename,

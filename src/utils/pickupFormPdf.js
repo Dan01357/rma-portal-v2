@@ -7,6 +7,7 @@ import {
   getConsolidatedPickupItems,
   getPickupPhotosSummary
 } from './rmaHelpers.js';
+import { resolveCompanyProfile } from './companyProfiles.js';
 
 const PAGE_W = 1700; // 8.5 in * 200 dpi
 const PAGE_H = 2200; // 11.0 in * 200 dpi
@@ -32,20 +33,22 @@ function sanitizeFilenamePart(val) {
 export function buildPickupFormCopiesList({
   ourCopyCount = 1,
   otherCopyCount = 1,
-  isCustomerStream = false
+  isCustomerStream = false,
+  companyShortLabel = 'PINGCON'
 } = {}) {
   const safeOurs = Math.max(0, Math.min(10, parseInt(ourCopyCount, 10) || 0));
   const safeOther = Math.max(0, Math.min(10, parseInt(otherCopyCount, 10) || 0));
   const totalCopies = safeOurs + safeOther;
   if (totalCopies === 0) return [];
 
+  const retainTag = String(companyShortLabel || 'COMPANY').trim().toUpperCase();
   const copies = [];
   let seq = 0;
 
   for (let i = 0; i < safeOurs; i++) {
     seq += 1;
     const roleLabel = i === 0
-      ? 'OUR COMPANY COPY (PINGCON RETAIN)'
+      ? `OUR COMPANY COPY (${retainTag} RETAIN)`
       : 'OUR COMPANY COPY (DUPLICATE)';
     copies.push({
       key: `ours-${i}`,
@@ -269,20 +272,20 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   const pad = compact ? 18 : 24;
   const innerX = startX + pad;
   const innerW = width - pad * 2;
+  const leftMaxW = innerW * 0.62;
 
-  // Badges row + right-side Ref/RMA strip
-  let badgeX = innerX;
-  const bw1 = drawBadge(ctx, badgeX, y, copyTitle.toUpperCase(), compact ? 15 : 16, compact);
-  badgeX += bw1 + 10;
-  if (info.batchCount > 1) {
-    const bwBatch = drawBadge(ctx, badgeX, y, `BATCH (${info.batchCount} RMAs)`, compact ? 15 : 16, compact);
-    badgeX += bwBatch + 10;
-  }
-  if (info.isTest) {
-    drawBadge(ctx, badgeX, y, '[TEST MODE RECORD]', compact ? 15 : 16, compact);
-  }
+  // Company Name & Address at very top-left
+  const companyName = info.ourCompanyName || 'Pingcon Marketing Corporation';
+  const companyAddress = info.ourCompanyAddress || '73 Kaingin Road Apolonio Samson 1106 Quezon City';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#000000';
+  ctx.textBaseline = 'top';
+  ctx.font = `900 ${compact ? 17 : 20}px Arial, Helvetica, sans-serif`;
+  ctx.fillText(companyName.toUpperCase(), innerX, y, leftMaxW);
+  ctx.font = `600 ${compact ? 12 : 13.5}px Arial, Helvetica, sans-serif`;
+  ctx.fillText(companyAddress, innerX, y + (compact ? 20 : 24), leftMaxW);
 
-  // Right column info
+  // Right column info (aligned with top-right)
   ctx.textAlign = 'right';
   ctx.fillStyle = '#000000';
   ctx.font = `900 ${compact ? 17 : 19}px "Courier New", Courier, monospace`;
@@ -303,17 +306,29 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   const statusLine = `${info.formattedTime ? `${info.formattedTime} • ` : ''}${photoSummaryLabel}`;
   ctx.fillText(statusLine, innerX + innerW, y + (compact ? 47 : 54), innerW * 0.42);
 
+  // Badges row below Company letterhead
+  y += compact ? 37 : 44;
+  let badgeX = innerX;
+  const bw1 = drawBadge(ctx, badgeX, y, copyTitle.toUpperCase(), compact ? 14 : 15, compact);
+  badgeX += bw1 + 10;
+  if (info.batchCount > 1) {
+    const bwBatch = drawBadge(ctx, badgeX, y, `BATCH (${info.batchCount} RMAs)`, compact ? 14 : 15, compact);
+    badgeX += bwBatch + 10;
+  }
+  if (info.isTest) {
+    drawBadge(ctx, badgeX, y, '[TEST MODE RECORD]', compact ? 14 : 15, compact);
+  }
+
   // Title on left
   ctx.textAlign = 'left';
-  const leftMaxW = innerW * 0.62;
-  y += compact ? 32 : 38;
-  ctx.font = `900 ${compact ? 22 : 27}px Arial, Helvetica, sans-serif`;
+  y += compact ? 28 : 34;
+  ctx.font = `900 ${compact ? 21 : 26}px Arial, Helvetica, sans-serif`;
   ctx.fillText(info.formHeaderTitle, innerX, y, leftMaxW);
-  y += compact ? 27 : 33;
-  ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
+  y += compact ? 25 : 31;
+  ctx.font = `700 ${compact ? 15 : 17}px Arial, Helvetica, sans-serif`;
   ctx.fillText(`Purpose: ${info.claimPurposeLabel}`, innerX, y, leftMaxW);
 
-  y = Math.max(y + (compact ? 24 : 28), startY + (compact ? 86 : 100));
+  y = Math.max(y + (compact ? 22 : 26), startY + (compact ? 112 : 132));
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(innerX, y);
@@ -724,7 +739,7 @@ function renderFullPageCopy(info, copyTitle) {
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillText(
-        `${copyTitle} (Continued) — ${info.formHeaderTitle} • ${info.batchCount > 1 ? `Claim: ${info.claimNumber || info.rmaNumber}` : `RMA #: ${info.rmaNumber}`}`,
+        `${copyTitle} (Continued) — ${info.formHeaderTitle} • ${info.batchCount > 1 ? `Credit Memo #: ${info.claimNumber || info.rmaNumber}` : `RMA #: ${info.rmaNumber}`}`,
         innerX,
         boxY + pad
       );
@@ -751,6 +766,7 @@ export function generatePickupFormPdfAttachment({
   allReports = [],
   catalogProducts = [],
   preparedByOverride = null,
+  ourCompanyName = null,
   combineIdentical = true,
   ourCopyCount = 1,
   otherCopyCount = 1,
@@ -792,9 +808,7 @@ export function generatePickupFormPdfAttachment({
           pickup.supplier_name,
           primaryReport.supplier_name,
           primaryReport.supplierName,
-          primaryReport.supplier,
-          matchedCatalogProd?.supplier_name,
-          matchedCatalogProd?.supplierName
+          primaryReport.supplier
         ];
     const supplierName = partyCandidates.find((cand) => !isPlaceholderSupplier(cand))
       || (isCustomerStream ? 'Wholesale Customer' : 'Pending Assignment');
@@ -824,7 +838,9 @@ export function generatePickupFormPdfAttachment({
 
     const refLineLabel = isCustomerStream
       ? (isReplacementForm ? `Buffer Ref #: ${claimNumber || rmaNumber}` : `Ref / CM #: ${claimNumber || rmaNumber}`)
-      : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Claim #: ${claimNumber || rmaNumber}`);
+      : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`);
+
+    const companyProfile = resolveCompanyProfile(ourCompanyName || pickup.our_company_name || meta.our_company_name);
 
     const { items: normalizedItems } = getConsolidatedPickupItems({
       report: primaryReport,
@@ -856,6 +872,9 @@ export function generatePickupFormPdfAttachment({
       isTest,
       isCustomerStream,
       isReplacementForm,
+      ourCompanyName: companyProfile.name,
+      ourCompanyAddress: companyProfile.address,
+      ourCompanyShortLabel: companyProfile.shortLabel,
       partyFieldLabel: isCustomerStream ? 'CUSTOMER / STORE BRANCH NAME' : 'SUPPLIER COMPANY NAME',
       formHeaderTitle,
       claimPurposeLabel,

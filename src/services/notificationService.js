@@ -1911,7 +1911,7 @@ export const notificationService = {
           <div class="content">
             ${isPickupEvent ? `
             <div style="background: #ecfdf5; border: 1px solid #86efac; border-left: 4px solid #10b981; color: #065f46; padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-size: 13px; line-height: 1.5;">
-              <strong>Status:</strong> Picked Up on <strong>${escapeEmailHtml(eventTimeMdyHm)} PHT</strong> (Format: MMM DD, YYYY) — Case Closed<br/>
+              <strong>Status:</strong> Picked Up on <strong>${escapeEmailHtml(eventTimeMdyHm)} PHT</strong> (Format: MMM DD, YYYY HHMM) — Case Closed<br/>
               <strong>Thank you!</strong> Return pickup is complete and this RMA case is now closed. No further follow-up reminders will be sent.
             </div>` : ''}
 
@@ -1968,7 +1968,7 @@ export const notificationService = {
                   <div class="col-val">${needsReorderFlag ? 'YES — Purchase Re-Order Requested' : 'NO — Scrap Write-Off Only'}</div>
                 </div>` : ''}
                 <div class="row">
-                  <div class="col-label">${isPickupEvent ? 'Pickup Date &amp; Time (MMM DD, YYYY):' : 'Action Date &amp; Time (MMM DD, YYYY):'}</div>
+                  <div class="col-label">${isPickupEvent ? 'Pickup Date &amp; Time (MMM DD, YYYY HHMM):' : 'Action Date &amp; Time (MMM DD, YYYY HHMM):'}</div>
                   <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(eventTimeMdyHm)} PHT${eventDateIso ? ` <span style="color:#64748b;font-weight:600;">(ISO: ${escapeEmailHtml(eventDateIso)})</span>` : ''}</div>
                 </div>
                 <div class="row">
@@ -2378,7 +2378,7 @@ export const notificationService = {
       const plainTextLines = [
         `${testActive ? '[TEST] ' : ''}${baseSubject}`,
         ...(isPickupEvent ? [
-          `Status: Picked Up on ${pickupDateTextMdy} PHT (Format: MMM DD, YYYY) — Case Closed`,
+          `Status: Picked Up on ${pickupDateTextMdy} PHT (Format: MMM DD, YYYY HHMM) — Case Closed`,
           'Thank you! Return pickup is complete and this RMA case is now closed.'
         ] : []),
         `${isCustomerStream && isPickupEvent ? 'Customer / Outlet' : 'Supplier / Vendor'}: ${partyDisplay}`,
