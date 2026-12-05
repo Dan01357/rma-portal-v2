@@ -54,6 +54,7 @@ import {
   normalizeWarehouseLocation,
   getRealPhotos,
   isUnlabeledBarcode,
+  isMissingBarcodeReport,
   isTestRecord,
   formatFourChoiceOutcome,
   getItemNeedsReorder,
@@ -1128,6 +1129,11 @@ export default function QuickRMAActionModal({
         const currentMeta = (updates.ai_document_metadata && typeof updates.ai_document_metadata === 'object')
           ? { ...updates.ai_document_metadata }
           : { ...baseMeta };
+        if (updates.barcode && !isUnlabeledBarcode(updates.barcode)) {
+          currentMeta.is_unlabeled = false;
+          delete currentMeta.provisional_barcode;
+          updates.ai_document_metadata = currentMeta;
+        }
         let currentNotes = report.notes || '';
         if (adminIsTest === false) {
           delete currentMeta.is_test;
@@ -1451,7 +1457,7 @@ export default function QuickRMAActionModal({
                 <div>
                   <span className="text-[10px] uppercase font-bold text-slate-400 block">Item Barcode</span>
                   <div className="font-mono font-bold text-slate-900 dark:text-white text-sm flex items-center gap-1.5 flex-wrap">
-                    {(isUnlabeledBarcode(report.barcode) || report.ai_document_metadata?.is_unlabeled) ? (
+                    {isMissingBarcodeReport(report) ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 font-bold text-xs border border-amber-300 dark:border-amber-700">
                         🏷️ Missing Barcode
                       </span>

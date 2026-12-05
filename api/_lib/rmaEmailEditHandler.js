@@ -389,12 +389,67 @@ export async function handleRmaEmailEdit(req, res) {
   delete prevFollowUp.by_supplier;
   delete prevFollowUp.item_emails;
 
-  const singleSupTo = u.supplier_email_to !== undefined ? String(u.supplier_email_to || '').trim() : prevFollowUp.supplier_email_to;
-  const singleSupCc = u.supplier_email_cc !== undefined ? String(u.supplier_email_cc || '').trim() : prevFollowUp.supplier_email_cc;
+  let singleSupTo = u.supplier_email_to !== undefined ? String(u.supplier_email_to || '').trim() : prevFollowUp.supplier_email_to;
+  let singleSupCc = u.supplier_email_cc !== undefined ? String(u.supplier_email_cc || '').trim() : prevFollowUp.supplier_email_cc;
+
+  // Tally Supplier Name with active mode's Supplier Emails Directory & auto-upsert new manual entries
+  const effectiveSupplierName = String(updates.supplier_name || report.supplier_name || '').trim();
+  const isPlaceholderSup = !effectiveSupplierName || /^(pending assignment|unassigned|warehouse|n\/a|unknown)$/i.test(effectiveSupplierName);
+  if (!isPlaceholderSup) {
+    try {
+      const dirKey = recordIsTest ? 'test_supplier_directory_store' : 'supplier_directory_store';
+      const { data: dirRow } = await supabase
+        .from('rma_settings')
+        .select('value')
+        .eq('key', dirKey)
+        .maybeSingle();
+      const rawDir = Array.isArray(dirRow?.value)
+        ? dirRow.value
+        : (typeof dirRow?.value === 'string' ? JSON.parse(dirRow.value || '[]') : []);
+      const dirList = Array.isArray(rawDir) ? rawDir : [];
+      const normKey = effectiveSupplierName.toLowerCase().replace(/\s+/g, ' ').trim();
+      const existingIdx = dirList.findIndex(
+        (c) => String(c?.supplier_name || c?.supplierName || '').toLowerCase().replace(/\s+/g, ' ').trim() === normKey
+      );
+      if (existingIdx >= 0) {
+        const matched = dirList[existingIdx];
+        if (!singleSupTo && matched?.email_to) singleSupTo = String(matched.email_to).trim();
+        if (!singleSupCc && matched?.email_cc) singleSupCc = String(matched.email_cc).trim();
+        if (
+          (u.supplier_email_to !== undefined && singleSupTo && singleSupTo !== String(matched.email_to || '').trim()) ||
+          (u.supplier_email_cc !== undefined && singleSupCc !== String(matched.email_cc || '').trim())
+        ) {
+          dirList[existingIdx] = {
+            ...matched,
+            email_to: singleSupTo || matched.email_to || '',
+            email_cc: singleSupCc !== undefined ? singleSupCc : (matched.email_cc || ''),
+            updated_at: nowIso
+          };
+          await supabase.from('rma_settings').upsert({ key: dirKey, value: dirList }, { onConflict: 'key' });
+        }
+      } else if (updates.supplier_name) {
+        // New manually entered supplier name -> save into active mode's Supplier Emails Directory
+        dirList.push({
+          id: `sup_${normKey.replace(/[^a-z0-9]+/g, '_')}`,
+          supplier_name: effectiveSupplierName,
+          email_to: singleSupTo || '',
+          email_cc: singleSupCc || '',
+          contact_person: '',
+          notes: 'Auto-added via RMA Email/Excel Edit',
+          updated_at: nowIso
+        });
+        await supabase.from('rma_settings').upsert({ key: dirKey, value: dirList }, { onConflict: 'key' });
+      }
+    } catch (dirErr) {
+      console.warn('[rmaEmailEditHandler] Supplier directory sync warning:', dirErr?.message || dirErr);
+    }
+  }
 
   const nextEffectiveDr = updates.dr_number !== undefined ? updates.dr_number : report.dr_number;
+  const barcodeResolved = Boolean(updates.barcode && !/^NO-LABEL/i.test(String(updates.barcode).trim()));
   updates.ai_document_metadata = {
     ...prevMeta,
+    ...(barcodeResolved ? { is_unlabeled: false, provisional_barcode: null } : {}),
     ...(updates.dr_number !== undefined ? {
       dr_number: nextEffectiveDr || null,
       invoice_dr_number: nextEffectiveDr || null,
@@ -404,8 +459,8 @@ export async function handleRmaEmailEdit(req, res) {
     follow_up: {
       ...prevFollowUp,
       ...(updates.supplier_name ? { supplier_name: updates.supplier_name } : {}),
-      ...(u.supplier_email_to !== undefined ? { supplier_email_to: singleSupTo || '', supplier_email_cleared: !singleSupTo } : {}),
-      ...(u.supplier_email_cc !== undefined ? { supplier_email_cc: singleSupCc || '' } : {})
+      ...(u.supplier_email_to !== undefined || singleSupTo ? { supplier_email_to: singleSupTo || '', supplier_email_cleared: !singleSupTo } : {}),
+      ...(u.supplier_email_cc !== undefined || singleSupCc ? { supplier_email_cc: singleSupCc || '' } : {})
     },
     last_email_edit: {
       edited_by_email: userEmail,

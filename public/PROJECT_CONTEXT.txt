@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-05T02:18:53.360Z
+Generated At: 2026-12-05T04:43:56.782Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -200,6 +200,7 @@ rma-portal-v2/
 │   │   │   │   └── testUtils.js
 │   │   ├── unit/
 │   │   │   │   ├── dailyFollowUpHandler.test.mjs
+│   │   │   │   ├── rmaFixes20261205.test.mjs
 │   │   │   │   └── supplierDirectoryIsolation.test.mjs
 │   │   ├── 01-public-intake.spec.js
 │   │   ├── 02-admin-catalog-invites.spec.js
@@ -213,6 +214,7 @@ rma-portal-v2/
 │   │   ├── 10-prompt8a-qa.spec.js
 │   │   ├── 11-member-roles-qa.spec.js
 │   │   ├── 12-batch-2026-12-04-verification.spec.js
+│   │   ├── 13-batch-2026-12-05-verification.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-rma-api-serializer.mjs
 │   │   └── unit-test-sla-timer.mjs
@@ -1560,6 +1562,19 @@ When answering prompts about this project in Google AI Studio:
 - **Critical Test Mode Email Isolation Fix**: Hardened `SimpleSupplierRtvWizardModal`, `ProductEditModal`, `notificationService`, and `api/send-email` so Global Test Mode never leaks `[TEST]` emails to Live recipients or Live external suppliers when operating on a Live RMA.
 - **Daily Summary Single-Date Picker**: `RMAMatrixExportModal` Daily Summary mode uses a single `Summary Date` picker (`Today` / `Yesterday`), single-day preview stats, and fixed `targetDate` / `dateYmd` handoff.
 
+
+---
+
+## Project Context Update (2026-12-05)
+1. **Missing Barcode Display (`src/utils/rmaHelpers.js`, `QuickRMAActionModal.jsx`, `SupplierClaimsTab.jsx`, `CustomerHubTab.jsx`, `PendingBarcodesModal.jsx`, `api/_lib/rmaEmailEditHandler.js`):**
+   - `isMissingBarcodeReport()` ensures any saved non-`NO-LABEL` barcode immediately clears the `"Missing Barcode"` badge, and edit handlers explicitly set `ai_document_metadata.is_unlabeled = false`.
+2. **Supplier Emails Directory Single Source of Truth (`AdminSidebar.jsx`, `SupplierDirectoryModal.jsx`, `SettingsTab.jsx`, `SupplierInput.jsx`, `rmaAlertXlsx.js`, `notificationService.js`, `api/_lib/rmaEmailEditHandler.js`):**
+   - Strictly visible/editable by `admin` and `super_admin` roles only, isolated between `supplier_directory_store` (Live) and `test_supplier_directory_store` (Test), supporting multiple `To` and `CC` recipients.
+   - New RMA `.xlsx` alerts embed a hidden `SupplierDirectory` sheet with non-blocking `<dataValidations>` dropdown + `VLOOKUP` To/CC formulas; email/Excel edits tally matched suppliers and auto-upsert newly typed suppliers.
+   - Public Supplier RTV portal (`SupplierInput`) surfaces saved directory names and tallies saved `To`/`CC` recipients onto `ai_document_metadata.follow_up` and `supplier_pickup` on submission.
+3. **Instant-QR Reliable DB Sync (`src/App.jsx`):**
+   - Core `rma_reports` insert now runs immediately *before* asynchronous Drive photo uploads (preventing dropped inserts and sequence skips like `99 → 101`), while preserving instant QR display and showing live `"Saving to database..."` → `"Confirmed saved to records"` or `"Failed to save to database"` with **Retry Save** and `beforeunload` warning.
+
 --- END FILE: GOOGLE_AI_STUDIO_CONTEXT.md ---
 
 --- START FILE: index.html ---
@@ -1850,6 +1865,12 @@ Open `http://localhost:5173` in your browser.
 > **Single Source of Truth**: [`docs/MANUAL_QA_TESTING_CHECKLIST.md`](file:///c:/Users/Danilo.Alvaro/Desktop/Finance%20Systems/rma-portal-v2/docs/MANUAL_QA_TESTING_CHECKLIST.md) is our binding Quality Assurance testing contract.
 > **Enforcement Rule**: WHENEVER any developer or AI assistant modifies, adds, or removes any UI button, modal, form input, or API endpoint in this project, they **MUST simultaneously update** `docs/MANUAL_QA_TESTING_CHECKLIST.md` with the new test cases and checkboxes `[ ]`.
 
+
+
+## Recent Updates (2026-12-05)
+- **Missing Barcode Resolution:** Added `isMissingBarcodeReport()` helper and cleared `ai_document_metadata.is_unlabeled` whenever a real barcode is saved.
+- **Supplier Emails Directory Single Source of Truth:** Enforced `admin`/`super_admin`-only visibility with Live/Test mode isolation; embedded hidden `SupplierDirectory` sheet + non-blocking Excel Data Validation dropdown + `VLOOKUP` To/CC formulas in New RMA `.xlsx` attachments; added auto-upsert on email/Excel edits and Public Supplier RTV dropdown tallying.
+- **Instant-QR Reliable DB Sync:** Persists core `rma_reports` rows immediately before background Drive photo uploads, with live save-confirmation status, `beforeunload` protection, and a **Retry Save** button on failure.
 
 --- END FILE: README.md ---
 
@@ -2783,6 +2804,15 @@ Used to reconcile **our warehouse records (`Self`)** against **the counterparty'
    - **Columns F–J:** `Assigned SKU`, `Barcode`, `Quantity`, `Packaging Unit`, `Defect Reason`
 4. **Step 1–4 SLA & Required Pickup Timeline Block:** Included directly below the item table inside `RMASTATUS` `.xlsx` workbooks, showing the 10-calendar-day Required Pickup Window, Days Elapsed, **Days Remaining Before Auto-Scrap**, and Steps 1–4 status.
 5. **Date & Time Present Inside All Excel Files:** Every Excel report (`RMA Alert` Mirror, `RMASTATUS` Follow-Up, `Overall RMA Matrix`, `Daily RMA Summary`, and `3-Tab Audit Matrix`) includes per-record Date & Time timestamps inside the worksheet.
+
+
+---
+
+## Update (2026-12-05) — Supplier Emails Directory Dropdown & Auto-Tally in New RMA `.xlsx` Alerts
+- New RMA Alert `.xlsx` attachments now embed a hidden `SupplierDirectory` worksheet populated from the active mode's **Supplier Emails Directory** (`supplier_directory_store` for Live, `test_supplier_directory_store` for Test).
+- The `Supplier / Vendor Name` cell includes an Excel Data Validation dropdown (`showErrorMessage="0"`) so editors can pick a saved supplier name without guessing spelling **or** type a new supplier name manually.
+- `Supplier Email (To)` and `Supplier Email (CC)` cells include `IFERROR(VLOOKUP(...))` formulas to display saved multiple `To`/`CC` recipients automatically when a dropdown supplier is chosen.
+- When an edited `.xlsx` / email edit is synced back, any matched supplier tallies its saved `To`/`CC` recipients, and any manually entered new supplier name (and emails) is automatically upserted into the active mode's Supplier Emails Directory.
 
 --- END FILE: docs/EXCEL_REPORTS_COLUMN_GUIDE.md ---
 
@@ -4910,6 +4940,16 @@ Each test scenario defines:
 - [ ] **TC-20261204-03 (Migrated Legacy `RMA-2026-0137-UGS9-1..4` & Legacy QR Scan Fallback)**: Verify `RMA-2026-0137-UGS9-1` is `picked_up` inside `RTV-2026-0038-94DD`, while `-2`, `-3`, and `-4` are `pending`. Confirm scanning the old printed QR `RMA-2026-0137-UGS9` resolves cleanly without error.
 - [ ] **TC-20261204-04 (Zero Batch UI Remnants + Split Qty Preserved + REST API `400 BATCH_RMA_REMOVED`)**: Verify Customer Hub, Supplier Claims Hub, Quick Actions Modal (with `Split Qty` `-B`/`-C` still functional), Email Editor, Follow-Up Modal, and ReturnQRModal show zero batch/manifest UI remnants, and verify `POST /api/v1/rma` with `items.length > 1` returns `400 BATCH_RMA_REMOVED`.
 
+
+---
+
+## Batch 2026-12-05 Manual QA Checks
+- [ ] **Missing Barcode Clearing:** Edit an unlabeled RMA in Quick Actions to save a real barcode → verify `"🏷️ Missing Barcode"` disappears immediately in Quick Actions, Supplier Claims, Customer Hub, and Pending Barcodes.
+- [ ] **Supplier Emails Directory Role & Mode Isolation:** Log in as `viewer` → confirm Supplier Directory is hidden from Sidebar and Settings; log in as `admin` / `super_admin` → verify Live vs. Test directories are isolated and support multiple `To` & `CC` emails.
+- [ ] **Excel Dropdown & Auto-Upsert:** Open a New RMA Alert `.xlsx` in Excel → verify `Supplier / Vendor Name` has a working dropdown of saved suppliers, allows manual typing, and auto-populates `To`/`CC` emails; verify manual entries upsert into the active mode's Supplier Emails Directory on sync.
+- [ ] **Public Supplier RTV Dropdown:** Verify Supplier Name dropdown lists saved directory names and tallies saved `To`/`CC` emails on submit.
+- [ ] **Instant-QR Reliable DB Sync:** Submit a new RMA → verify QR appears instantly with `"Saving to database..."` → `"Confirmed saved to records"`, and verify error banner + **Retry Save** when offline/failing.
+
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
 --- START FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
@@ -5174,6 +5214,18 @@ Each test scenario defines:
 - **What to Verify with Playwright:**
   1. Submit a new RMA for a catalog product that has a saved supplier in the `products` table.
   2. Assert the RMA is saved as `Pending Assignment` and displays **`Pending Assignment`** consistently across the New RMA Email, Admin Supplier Claims Hub, Customer Hub, and `GET /api/v1/rma` API response until an Admin explicitly assigns a supplier.
+
+
+---
+
+## Batch 2026-12-05 — Missing Barcode Clearing, Supplier Directory Single Source of Truth & Instant-QR Reliable DB Sync
+- **Unit Test:** `node --test tests/unit/rmaFixes20261205.test.mjs`
+- **Playwright Spec:** `npx playwright test tests/13-batch-2026-12-05-verification.spec.js`
+- **Coverage:**
+  1. Editing a missing-barcode RMA to save a real barcode clears `ai_document_metadata.is_unlabeled` and immediately hides `"🏷️ Missing Barcode"`.
+  2. Supplier Emails Directory is restricted to `admin` and `super_admin` roles with strict Live vs. Test isolation; New RMA `.xlsx` attachments embed a hidden `SupplierDirectory` sheet, non-blocking Supplier Name dropdown, and `VLOOKUP` To/CC formulas; email/Excel edits auto-upsert new manual suppliers.
+  3. Public Supplier RTV portal displays saved Supplier Directory names in the dropdown and tallies saved `To`/`CC` emails on submit.
+  4. Instant QR card persists the core `rma_reports` row first (before photo uploads) and shows live `"Saving to database..."` → `"Confirmed saved to records"` or `"Failed to save to database"` with **Retry Save**.
 
 --- END FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
 
@@ -5939,6 +5991,14 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 - **Email Date & Time Format Standard:** All outbound emails and Step 2 Daily Pickup Trackers omit relative offsets (`+0s`, `+1m`) and explicitly display `MMM DD, YYYY • HHMM` / `MMM DD, YYYY HHMM` whenever time is included.
 - **New RMA Supplier Default (`Pending Assignment`):** Every newly reported RMA starts with `supplier_name: "Pending Assignment"` across emails, Admin hubs, printable forms, and REST API responses (never overridden by a catalog product's saved supplier) until an Admin assigns the specific supplier.
 - **Coworker REST API `queue=reorder`:** `GET /api/v1/rma?queue=reorder` now returns all newly reported `Pending` / `Pending Triage` RMAs immediately (matching Admin UI `Reorder: Pending`) until patched with `PATCH /api/v1/rma/{id}` (`{"status": "reordered"}`).
+
+
+---
+
+## Operational Update (2026-12-05)
+- **Missing Barcode Resolution:** Saving a real barcode on an unlabeled RMA automatically clears `ai_document_metadata.is_unlabeled` and removes the `"Missing Barcode"` badge across all admin tables and modals.
+- **Supplier Emails Directory Single Source of Truth:** Restricted to `admin` and `super_admin` roles with strict Live vs. Test isolation. Drives the Supplier Name dropdown in both the Public Supplier RTV portal and New RMA Alert `.xlsx` attachments (with automatic `To`/`CC` email tallying and auto-upsert of manually typed suppliers).
+- **Instant-QR Reliable Database Sync:** Core RMA rows are now committed to Supabase immediately before asynchronous Google Drive photo uploads, displaying live save confirmation (`Confirmed saved to records`) or an error banner with **Retry Save** on the QR card without delaying QR display.
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -16094,12 +16154,67 @@ export async function handleRmaEmailEdit(req, res) {
   delete prevFollowUp.by_supplier;
   delete prevFollowUp.item_emails;
 
-  const singleSupTo = u.supplier_email_to !== undefined ? String(u.supplier_email_to || '').trim() : prevFollowUp.supplier_email_to;
-  const singleSupCc = u.supplier_email_cc !== undefined ? String(u.supplier_email_cc || '').trim() : prevFollowUp.supplier_email_cc;
+  let singleSupTo = u.supplier_email_to !== undefined ? String(u.supplier_email_to || '').trim() : prevFollowUp.supplier_email_to;
+  let singleSupCc = u.supplier_email_cc !== undefined ? String(u.supplier_email_cc || '').trim() : prevFollowUp.supplier_email_cc;
+
+  // Tally Supplier Name with active mode's Supplier Emails Directory & auto-upsert new manual entries
+  const effectiveSupplierName = String(updates.supplier_name || report.supplier_name || '').trim();
+  const isPlaceholderSup = !effectiveSupplierName || /^(pending assignment|unassigned|warehouse|n\/a|unknown)$/i.test(effectiveSupplierName);
+  if (!isPlaceholderSup) {
+    try {
+      const dirKey = recordIsTest ? 'test_supplier_directory_store' : 'supplier_directory_store';
+      const { data: dirRow } = await supabase
+        .from('rma_settings')
+        .select('value')
+        .eq('key', dirKey)
+        .maybeSingle();
+      const rawDir = Array.isArray(dirRow?.value)
+        ? dirRow.value
+        : (typeof dirRow?.value === 'string' ? JSON.parse(dirRow.value || '[]') : []);
+      const dirList = Array.isArray(rawDir) ? rawDir : [];
+      const normKey = effectiveSupplierName.toLowerCase().replace(/\s+/g, ' ').trim();
+      const existingIdx = dirList.findIndex(
+        (c) => String(c?.supplier_name || c?.supplierName || '').toLowerCase().replace(/\s+/g, ' ').trim() === normKey
+      );
+      if (existingIdx >= 0) {
+        const matched = dirList[existingIdx];
+        if (!singleSupTo && matched?.email_to) singleSupTo = String(matched.email_to).trim();
+        if (!singleSupCc && matched?.email_cc) singleSupCc = String(matched.email_cc).trim();
+        if (
+          (u.supplier_email_to !== undefined && singleSupTo && singleSupTo !== String(matched.email_to || '').trim()) ||
+          (u.supplier_email_cc !== undefined && singleSupCc !== String(matched.email_cc || '').trim())
+        ) {
+          dirList[existingIdx] = {
+            ...matched,
+            email_to: singleSupTo || matched.email_to || '',
+            email_cc: singleSupCc !== undefined ? singleSupCc : (matched.email_cc || ''),
+            updated_at: nowIso
+          };
+          await supabase.from('rma_settings').upsert({ key: dirKey, value: dirList }, { onConflict: 'key' });
+        }
+      } else if (updates.supplier_name) {
+        // New manually entered supplier name -> save into active mode's Supplier Emails Directory
+        dirList.push({
+          id: `sup_${normKey.replace(/[^a-z0-9]+/g, '_')}`,
+          supplier_name: effectiveSupplierName,
+          email_to: singleSupTo || '',
+          email_cc: singleSupCc || '',
+          contact_person: '',
+          notes: 'Auto-added via RMA Email/Excel Edit',
+          updated_at: nowIso
+        });
+        await supabase.from('rma_settings').upsert({ key: dirKey, value: dirList }, { onConflict: 'key' });
+      }
+    } catch (dirErr) {
+      console.warn('[rmaEmailEditHandler] Supplier directory sync warning:', dirErr?.message || dirErr);
+    }
+  }
 
   const nextEffectiveDr = updates.dr_number !== undefined ? updates.dr_number : report.dr_number;
+  const barcodeResolved = Boolean(updates.barcode && !/^NO-LABEL/i.test(String(updates.barcode).trim()));
   updates.ai_document_metadata = {
     ...prevMeta,
+    ...(barcodeResolved ? { is_unlabeled: false, provisional_barcode: null } : {}),
     ...(updates.dr_number !== undefined ? {
       dr_number: nextEffectiveDr || null,
       invoice_dr_number: nextEffectiveDr || null,
@@ -16109,8 +16224,8 @@ export async function handleRmaEmailEdit(req, res) {
     follow_up: {
       ...prevFollowUp,
       ...(updates.supplier_name ? { supplier_name: updates.supplier_name } : {}),
-      ...(u.supplier_email_to !== undefined ? { supplier_email_to: singleSupTo || '', supplier_email_cleared: !singleSupTo } : {}),
-      ...(u.supplier_email_cc !== undefined ? { supplier_email_cc: singleSupCc || '' } : {})
+      ...(u.supplier_email_to !== undefined || singleSupTo ? { supplier_email_to: singleSupTo || '', supplier_email_cleared: !singleSupTo } : {}),
+      ...(u.supplier_email_cc !== undefined || singleSupCc ? { supplier_email_cc: singleSupCc || '' } : {})
     },
     last_email_edit: {
       edited_by_email: userEmail,
@@ -20181,7 +20296,20 @@ export default function App() {
   const [photoFiles, setPhotoFiles] = useState([]); // Array of { file, previewUrl }
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccessReport, setSubmitSuccessReport] = useState(null);
+  const [submitSyncStatus, setSubmitSyncStatus] = useState(null); // { rmaNumber, status: 'saving' | 'saved' | 'failed', error?: string, retryPayload?: object }
   const [isUnlabeledItem, setIsUnlabeledItem] = useState(false); // Extra feature: Support reporting items with missing labels / unreadable barcodes
+
+  // Warn user if they attempt to close/reload the tab while an RMA DB insert is still in flight
+  useEffect(() => {
+    if (submitSyncStatus?.status !== 'saving') return undefined;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = 'Your RMA report is still saving to the database. Are you sure you want to leave?';
+      return e.returnValue;
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [submitSyncStatus?.status]);
 
   // Official Logistics Paperwork (DR / Invoice / PO) & Gemini Flash AI OCR (Multi-photo up to 3)
   const [paperworkPhotos, setPaperworkPhotos] = useState([]); // Array of { file, previewUrl, metadata } (max 3)
@@ -21431,134 +21559,210 @@ export default function App() {
     setCustomerHubResetTick(t => t + 1);
     setIsSubmitting(false);
 
-    // 6. Background execution: Google Drive upload, Supabase insertion, email
+    // 6. Background execution: Persist core RMA row to Supabase FIRST (instant reliability),
+    // then upload photos to Google Drive and attach URLs asynchronously.
+    const matchedPortalSupplierDir = resolvedSupplierFromPortal
+      ? supplierDirectoryService.findBySupplierName(resolvedSupplierFromPortal, { isTestMode: effectiveIsTestMode })
+      : null;
+    const talliedSupplierEmailTo = matchedPortalSupplierDir?.email_to || '';
+    const talliedSupplierEmailCc = matchedPortalSupplierDir?.email_cc || '';
+
+    const coreSubmitPayload = {
+      rmaNumber,
+      barcode: activeBarcode,
+      code: cleanActiveSku || null,
+      sku: cleanActiveSku || null,
+      name: effectiveItemName,
+      productName: effectiveItemName,
+      rma_type: determinedRmaType,
+      product: capturedDetectedProduct,
+      quantity: submitQty,
+      unit_name: finalUnit,
+      pieces_per_case: activeResolvedPiecesPerCase,
+      price: unitPrice,
+      price_with_vat: unitPriceVat,
+      reporterName: capturedReporterName,
+      reporterContact: capturedReporterContact,
+      reason: capturedReason,
+      explanation: cleanExplanation,
+      photos: [],
+      paperwork_photos: [],
+      si_number: capturedSiNumber,
+      dr_number: capturedDrNumber,
+      po_number: capturedPoNumber,
+      invoice_dr_number: capturedInvoiceDrNumber,
+      supplier_name: resolvedSupplierFromPortal,
+      store_branch: capturedStoreBranch,
+      expiry_date: capturedExpiryDate,
+      batch_lot_number: capturedBatchLotNumber,
+      condition_grade: mapReasonToConditionGrade(capturedReason),
+      notes: effectiveIsTestMode ? '[TEST_MODE] Sandbox Return' : null,
+      ai_document_metadata: {
+        ...(capturedPaperworkMetadata || {}),
+        ...(activeIsNoBarcode ? { is_unlabeled: true, provisional_barcode: activeBarcode } : {}),
+        ...(effectiveIsTestMode ? { is_test: true, test_mode: true } : {}),
+        ...(talliedSupplierEmailTo || talliedSupplierEmailCc
+          ? {
+              follow_up: {
+                ...(capturedPaperworkMetadata?.follow_up || {}),
+                supplier_name: resolvedSupplierFromPortal,
+                supplier_email_to: talliedSupplierEmailTo,
+                supplier_email_cc: talliedSupplierEmailCc
+              },
+              supplier_pickup: {
+                ...(capturedPaperworkMetadata?.supplier_pickup || {}),
+                supplier_name: resolvedSupplierFromPortal,
+                supplier_email_to: talliedSupplierEmailTo,
+                supplier_email_cc: talliedSupplierEmailCc
+              }
+            }
+          : {})
+      },
+      google_drive_folder_url: null,
+      google_drive_folder_id: null,
+      gps: capturedGps,
+      customRecipients: null
+    };
+
+    setSubmitSyncStatus({ rmaNumber, status: 'saving', error: null, retryPayload: coreSubmitPayload });
+
     (async () => {
       try {
-        const photoMeta = {
-          rmaType: determinedRmaType,
-          customerName: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
-          storeBranch: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
-          supplierName: resolvedSupplierFromPortal,
-          is_unlabeled: activeIsNoBarcode
-        };
+        // Step A: Save core RMA row to Supabase immediately (fast, small payload — prevents dropped inserts & skipped numbers)
+        const res = await catalogService.submitReport(coreSubmitPayload);
 
-        // 1. Upload damaged item photos sequentially so the folder is created once and reused
-        const allUploadedDamagedUrls = [];
-        let rmaDamagedFolderId = null;
-        let rmaDamagedFolderUrl = null;
-
-        for (const p of capturedPhotoFiles) {
-          if (!p?.file) continue;
-          const meta = { ...photoMeta, targetFolderId: rmaDamagedFolderId };
-          let res = null;
-          try {
-            res = await catalogService.uploadPhotoWithDetails(p.file, rmaNumber, 'damaged_items', meta);
-          } catch (upErr) {
-            console.warn('Drive upload error, falling back to base64:', upErr);
-          }
-          if (res?.url) {
-            allUploadedDamagedUrls.push(res.url);
-          } else {
-            try {
-              const b64 = await catalogService.fileToBase64(p.file);
-              if (b64) allUploadedDamagedUrls.push(b64);
-            } catch (b64Err) {
-              console.warn('Base64 fallback error:', b64Err);
-            }
-          }
-          if (res?.rmaFolderId && !rmaDamagedFolderId) {
-            rmaDamagedFolderId = res.rmaFolderId;
-            rmaDamagedFolderUrl = res.rmaFolderUrl;
-          }
-        }
-
-        // 2. Upload official paperwork photos sequentially
-        const paperworkResults = [];
-        let rmaPaperworkFolderId = null;
-        let rmaPaperworkFolderUrl = null;
-
-        for (const item of capturedPaperworkPhotos) {
-          if (!item.file) continue;
-          const meta = { ...photoMeta, targetFolderId: rmaPaperworkFolderId };
-          let res = null;
-          try {
-            res = await catalogService.uploadPhotoWithDetails(item.file, rmaNumber, 'official_paperwork', meta);
-          } catch (upErr) {
-            console.warn('Paperwork upload error, falling back to base64:', upErr);
-          }
-          if (res?.url) {
-            paperworkResults.push(res);
-          } else {
-            try {
-              const b64 = await catalogService.fileToBase64(item.file);
-              if (b64) paperworkResults.push({ url: b64 });
-            } catch (b64Err) {
-              console.warn('Paperwork base64 fallback error:', b64Err);
-            }
-          }
-          if (res?.rmaFolderId && !rmaPaperworkFolderId) {
-            rmaPaperworkFolderId = res.rmaFolderId;
-            rmaPaperworkFolderUrl = res.rmaFolderUrl;
-          }
-        }
-
-        const uploadedPaperworkUrls = paperworkResults.map(r => r?.url).filter(Boolean);
-        const gdriveFolderUrl = rmaDamagedFolderUrl || rmaPaperworkFolderUrl || paperworkResults[0]?.rmaFolderUrl || null;
-        const gdriveFolderId = rmaDamagedFolderId || rmaPaperworkFolderId || paperworkResults[0]?.rmaFolderId || null;
-
-        const res = await catalogService.submitReport({
-          rmaNumber,
-          barcode: activeBarcode,
-          code: cleanActiveSku || null,
-          sku: cleanActiveSku || null,
-          name: effectiveItemName,
-          productName: effectiveItemName,
-          rma_type: determinedRmaType,
-          product: capturedDetectedProduct,
-          quantity: submitQty,
-          unit_name: finalUnit,
-          pieces_per_case: activeResolvedPiecesPerCase,
-          price: unitPrice,
-          price_with_vat: unitPriceVat,
-          reporterName: capturedReporterName,
-          reporterContact: capturedReporterContact,
-          reason: capturedReason,
-          explanation: cleanExplanation,
-          photos: allUploadedDamagedUrls,
-          paperwork_photos: uploadedPaperworkUrls,
-          si_number: capturedSiNumber,
-          dr_number: capturedDrNumber,
-          po_number: capturedPoNumber,
-          invoice_dr_number: capturedInvoiceDrNumber,
-          supplier_name: resolvedSupplierFromPortal,
-          store_branch: capturedStoreBranch,
-          expiry_date: capturedExpiryDate,
-          batch_lot_number: capturedBatchLotNumber,
-          condition_grade: mapReasonToConditionGrade(capturedReason),
-          notes: effectiveIsTestMode ? '[TEST_MODE] Sandbox Return' : null,
-          ai_document_metadata: {
-            ...(capturedPaperworkMetadata || {}),
-            ...(activeIsNoBarcode ? { is_unlabeled: true, provisional_barcode: activeBarcode } : {}),
-            ...(effectiveIsTestMode ? { is_test: true, test_mode: true } : {})
-          },
-          google_drive_folder_url: gdriveFolderUrl,
-          google_drive_folder_id: gdriveFolderId,
-          gps: capturedGps,
-          customRecipients: null
-        });
+        setSubmitSyncStatus((prev) =>
+          prev?.rmaNumber === rmaNumber
+            ? { rmaNumber, status: 'saved', error: null, retryPayload: null }
+            : prev
+        );
 
         if (res?.report) {
           recordSessionSubmittedQr(res.report);
           setRecentReportsList(prev => [res.report, ...prev.filter(r => r.rma_number !== rmaNumber)]);
         }
+
+        // Step B: Upload photos & paperwork to Google Drive asynchronously and patch the saved row
+        if (capturedPhotoFiles.length > 0 || capturedPaperworkPhotos.length > 0) {
+          const photoMeta = {
+            rmaType: determinedRmaType,
+            customerName: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
+            storeBranch: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
+            supplierName: resolvedSupplierFromPortal,
+            is_unlabeled: activeIsNoBarcode
+          };
+
+          const allUploadedDamagedUrls = [];
+          let rmaDamagedFolderId = null;
+          let rmaDamagedFolderUrl = null;
+
+          for (const p of capturedPhotoFiles) {
+            if (!p?.file) continue;
+            const meta = { ...photoMeta, targetFolderId: rmaDamagedFolderId };
+            let upRes = null;
+            try {
+              upRes = await catalogService.uploadPhotoWithDetails(p.file, rmaNumber, 'damaged_items', meta);
+            } catch (upErr) {
+              console.warn('Drive upload error, falling back to base64:', upErr);
+            }
+            if (upRes?.url) {
+              allUploadedDamagedUrls.push(upRes.url);
+            } else {
+              try {
+                const b64 = await catalogService.fileToBase64(p.file);
+                if (b64) allUploadedDamagedUrls.push(b64);
+              } catch (b64Err) {
+                console.warn('Base64 fallback error:', b64Err);
+              }
+            }
+            if (upRes?.rmaFolderId && !rmaDamagedFolderId) {
+              rmaDamagedFolderId = upRes.rmaFolderId;
+              rmaDamagedFolderUrl = upRes.rmaFolderUrl;
+            }
+          }
+
+          const paperworkResults = [];
+          let rmaPaperworkFolderId = null;
+          let rmaPaperworkFolderUrl = null;
+
+          for (const item of capturedPaperworkPhotos) {
+            if (!item.file) continue;
+            const meta = { ...photoMeta, targetFolderId: rmaPaperworkFolderId };
+            let upRes = null;
+            try {
+              upRes = await catalogService.uploadPhotoWithDetails(item.file, rmaNumber, 'official_paperwork', meta);
+            } catch (upErr) {
+              console.warn('Paperwork upload error, falling back to base64:', upErr);
+            }
+            if (upRes?.url) {
+              paperworkResults.push(upRes);
+            } else {
+              try {
+                const b64 = await catalogService.fileToBase64(item.file);
+                if (b64) paperworkResults.push({ url: b64 });
+              } catch (b64Err) {
+                console.warn('Paperwork base64 fallback error:', b64Err);
+              }
+            }
+            if (upRes?.rmaFolderId && !rmaPaperworkFolderId) {
+              rmaPaperworkFolderId = upRes.rmaFolderId;
+              rmaPaperworkFolderUrl = upRes.rmaFolderUrl;
+            }
+          }
+
+          const uploadedPaperworkUrls = paperworkResults.map(r => r?.url).filter(Boolean);
+          const gdriveFolderUrl = rmaDamagedFolderUrl || rmaPaperworkFolderUrl || paperworkResults[0]?.rmaFolderUrl || null;
+          const gdriveFolderId = rmaDamagedFolderId || rmaPaperworkFolderId || paperworkResults[0]?.rmaFolderId || null;
+
+          if (res?.report?.id && (allUploadedDamagedUrls.length > 0 || uploadedPaperworkUrls.length > 0 || gdriveFolderUrl)) {
+            await supabase
+              .from('rma_reports')
+              .update({
+                photos: allUploadedDamagedUrls,
+                paperwork_photos: uploadedPaperworkUrls,
+                ...(gdriveFolderUrl ? { google_drive_folder_url: gdriveFolderUrl } : {}),
+                ...(gdriveFolderId ? { google_drive_folder_id: gdriveFolderId } : {})
+              })
+              .eq('id', res.report.id);
+          }
+        }
+
         setTimeout(() => {
           refreshAllData();
         }, 100);
       } catch (err) {
         console.error('Background report sync error:', err);
-        showToast(`Database sync warning: ${err.message || 'Could not sync report to database'}`, 'error');
+        const errMsg = err?.message || 'Could not save report to database';
+        setSubmitSyncStatus({
+          rmaNumber,
+          status: 'failed',
+          error: errMsg,
+          retryPayload: coreSubmitPayload
+        });
+        showToast(`Failed to save ${rmaNumber} to database: ${errMsg}. Click "Retry Save" on the QR card.`, 'error');
       }
     })();
+  };
+
+  const handleRetryFailedSubmit = async () => {
+    if (!submitSyncStatus?.retryPayload) return;
+    const payload = submitSyncStatus.retryPayload;
+    const targetRma = submitSyncStatus.rmaNumber;
+    setSubmitSyncStatus({ rmaNumber: targetRma, status: 'saving', error: null, retryPayload: payload });
+    try {
+      const res = await catalogService.submitReport(payload);
+      setSubmitSyncStatus({ rmaNumber: targetRma, status: 'saved', error: null, retryPayload: null });
+      if (res?.report) {
+        recordSessionSubmittedQr(res.report);
+        setRecentReportsList(prev => [res.report, ...prev.filter(r => r.rma_number !== targetRma)]);
+      }
+      showToast(`${targetRma} successfully saved to database!`, 'success');
+      setTimeout(() => refreshAllData(), 100);
+    } catch (err) {
+      const errMsg = err?.message || 'Retry failed';
+      setSubmitSyncStatus({ rmaNumber: targetRma, status: 'failed', error: errMsg, retryPayload: payload });
+      showToast(`Retry failed for ${targetRma}: ${errMsg}`, 'error');
+    }
   };
 
   return (
@@ -21928,6 +22132,40 @@ export default function App() {
                     <p className="print:hidden text-[11px] text-slate-500 dark:text-slate-400 pt-1">
                       Download QR (PNG) or resize &amp; print directly onto paper/labels for instant warehouse intake scanning.
                     </p>
+
+                    {/* Live Database Sync Confirmation / Error & Retry Banner */}
+                    {submitSyncStatus?.rmaNumber === submitSuccessReport.rmaNumber && (
+                      <div className="print:hidden pt-1">
+                        {submitSyncStatus.status === 'saving' && (
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[11px] font-bold">
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                            <span>Saving to database...</span>
+                          </div>
+                        )}
+                        {submitSyncStatus.status === 'saved' && (
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>Confirmed saved to records</span>
+                          </div>
+                        )}
+                        {submitSyncStatus.status === 'failed' && (
+                          <div role="alert" className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/70 border-2 border-rose-400 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-xs space-y-2">
+                            <div className="flex items-start gap-1.5 font-bold">
+                              <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                              <span>Failed to save to database: {submitSyncStatus.error || 'Network or server error'}</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={handleRetryFailedSubmit}
+                              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-black text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5" />
+                              <span>Retry Save</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -22347,6 +22585,7 @@ export default function App() {
                           name="intakeItemSupplierName"
                           value={itemSupplierName}
                           onChange={setItemSupplierName}
+                          isTestMode={effectiveIsTestMode}
                           placeholder="Optional: e.g., Supplier A, Suy Sing Commercial Corp"
                           className="w-full pl-10 pr-8 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-600 shadow-2xs"
                         />
@@ -24776,15 +25015,19 @@ export default function AdminSidebar({
       id: 'directory_locations',
       label: 'Directory & Locations',
       items: [
-        {
-          id: 'supplier_directory',
-          label: 'Supplier Directory',
-          shortLabel: 'Suppliers',
-          icon: BookOpen,
-          count: counts.supplierContacts,
-          accent: 'text-amber-600 dark:text-amber-400',
-          badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
-        },
+        ...(canManageInvites
+          ? [
+              {
+                id: 'supplier_directory',
+                label: 'Supplier Directory',
+                shortLabel: 'Suppliers',
+                icon: BookOpen,
+                count: counts.supplierContacts,
+                accent: 'text-amber-600 dark:text-amber-400',
+                badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+              }
+            ]
+          : []),
         ...(isSuperAdmin
           ? [
               {
@@ -29388,6 +29631,7 @@ import {
   isSplitChildTicket,
   isSplitParentTicket,
   isUnlabeledBarcode,
+  isMissingBarcodeReport,
   normalizeWarehouseLocation,
   formatDateYmd,
   doesCreditMemoLinkReport,
@@ -30490,7 +30734,7 @@ export default function CustomerHubTab({
                               <span className="text-slate-400"> • {item.code || matchedProduct?.code}</span>
                             )}
                           </div>
-                          {(isUnlabeledBarcode(item.barcode) || item.ai_document_metadata?.is_unlabeled) && (
+                          {isMissingBarcodeReport(item) && (
                             <span className="inline-flex items-center gap-0.5 mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
                               🏷️ Missing Barcode
                             </span>
@@ -30984,7 +31228,7 @@ export default function CustomerHubTab({
                     <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                       Qty: <strong className="text-slate-900 dark:text-white font-bold">{formatQuantityWithPackSize(item.quantity, item.unit_name, item.pieces_per_case || matchedProduct?.pieces_per_case)}</strong> • Barcode: <strong className="text-slate-800 dark:text-slate-200">{item.barcode}</strong>
                       {(item.code || matchedProduct?.code) && <span> • SKU: {item.code || matchedProduct?.code}</span>}
-                      {(isUnlabeledBarcode(item.barcode) || item.ai_document_metadata?.is_unlabeled) && (
+                      {isMissingBarcodeReport(item) && (
                         <span className="inline-flex items-center gap-1 ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
                           🏷️ Missing Barcode
                         </span>
@@ -36213,7 +36457,7 @@ import {
 import { catalogService } from '../services/catalogService';
 import { authService } from '../services/authService';
 import { notificationService } from '../services/notificationService';
-import { isUnlabeledBarcode, getRealPhotos } from '../utils/rmaHelpers';
+import { isMissingBarcodeReport, getRealPhotos } from '../utils/rmaHelpers';
 import ImageLightboxModal from './ImageLightboxModal';
 import TablePagination from './TablePagination';
 import SupplierInput from './SupplierInput';
@@ -36599,7 +36843,7 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                   ) : (
                     paginatedList.map((item, idx) => {
                       const photoList = getRealPhotos(item.photos);
-                      const isUnlabeled = isUnlabeledBarcode(item.barcode) || item.ai_document_metadata?.is_unlabeled;
+                      const isUnlabeled = isMissingBarcodeReport(item);
 
                       return (
                         <div 
@@ -41838,6 +42082,7 @@ import {
   normalizeWarehouseLocation,
   getRealPhotos,
   isUnlabeledBarcode,
+  isMissingBarcodeReport,
   isTestRecord,
   formatFourChoiceOutcome,
   getItemNeedsReorder,
@@ -42912,6 +43157,11 @@ export default function QuickRMAActionModal({
         const currentMeta = (updates.ai_document_metadata && typeof updates.ai_document_metadata === 'object')
           ? { ...updates.ai_document_metadata }
           : { ...baseMeta };
+        if (updates.barcode && !isUnlabeledBarcode(updates.barcode)) {
+          currentMeta.is_unlabeled = false;
+          delete currentMeta.provisional_barcode;
+          updates.ai_document_metadata = currentMeta;
+        }
         let currentNotes = report.notes || '';
         if (adminIsTest === false) {
           delete currentMeta.is_test;
@@ -43235,7 +43485,7 @@ export default function QuickRMAActionModal({
                 <div>
                   <span className="text-[10px] uppercase font-bold text-slate-400 block">Item Barcode</span>
                   <div className="font-mono font-bold text-slate-900 dark:text-white text-sm flex items-center gap-1.5 flex-wrap">
-                    {(isUnlabeledBarcode(report.barcode) || report.ai_document_metadata?.is_unlabeled) ? (
+                    {isMissingBarcodeReport(report) ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 font-bold text-xs border border-amber-300 dark:border-amber-700">
                         🏷️ Missing Barcode
                       </span>
@@ -50159,15 +50409,17 @@ export default function SettingsTab({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setIsDirectoryOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-black flex items-center gap-1.5 shadow-2xs cursor-pointer shrink-0"
-              title="Open Persistent Supplier Emails Directory (Add, Edit, Search, Delete contacts)"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-              <span>Supplier Emails Directory</span>
-            </button>
+            {(currentUser?.role === 'admin' || currentUser?.role === 'super_admin') && (
+              <button
+                type="button"
+                onClick={() => setIsDirectoryOpen(true)}
+                className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-black flex items-center gap-1.5 shadow-2xs cursor-pointer shrink-0"
+                title="Open Persistent Supplier Emails Directory (Add, Edit, Search, Delete contacts)"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+                <span>Supplier Emails Directory</span>
+              </button>
+            )}
 
             {(activeEmailProfileType === 'daily_matrix_auto' || activeEmailProfileType === 'manual_matrix') && (
               <button
@@ -55884,6 +56136,7 @@ import {
   getRealPhotos,
   normalizeWarehouseLocation,
   isUnlabeledBarcode,
+  isMissingBarcodeReport,
   isTestRecord,
   getItemNeedsReorder,
   isItemReadyToRestock,
@@ -57160,7 +57413,7 @@ export default function SupplierClaimsTab({
                               <span>
                                 SKU: <strong className={res.code ? 'text-slate-600 dark:text-slate-300' : 'text-amber-600 dark:text-amber-400'}>{res.code || 'Unassigned'}</strong>
                               </span>
-                              {(isUnlabeledBarcode(r.barcode) || r.ai_document_metadata?.is_unlabeled) ? (
+                              {isMissingBarcodeReport(r) ? (
                                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 font-bold text-[9px] border border-amber-300 dark:border-amber-700 w-fit">
                                   🏷️ Missing Barcode
                                 </span>
@@ -57841,9 +58094,9 @@ export default function SupplierDirectoryModal({
   // Always declare ALL React hooks unconditionally before any early returns
   const isDesktopMd = useIsDesktopMd();
   const effectiveUser = currentUser || authService.getCurrentUser();
-  const isViewer = effectiveUser?.role === 'viewer';
-  const canEditDirectory = Boolean(effectiveUser?.role && !isViewer);
-  const canDeleteDirectory = effectiveUser?.role === 'super_admin' || effectiveUser?.role === 'admin';
+  const isAdminOrSuperAdmin = effectiveUser?.role === 'super_admin' || effectiveUser?.role === 'admin';
+  const canEditDirectory = isAdminOrSuperAdmin;
+  const canDeleteDirectory = isAdminOrSuperAdmin;
   const modeIsTest = Boolean(isTestMode);
   const [contacts, setContacts] = useState(() => supplierDirectoryService.getCachedDirectory({ isTestMode: modeIsTest }));
   const [isLoading, setIsLoading] = useState(false);
@@ -57910,6 +58163,7 @@ export default function SupplierDirectoryModal({
     });
   }, [contacts, searchTerm]);
 
+  if (!isAdminOrSuperAdmin) return null;
   if (!isOpen && !isEmbeddedPage) return null;
 
   const handleStartAdd = () => {
@@ -57989,6 +58243,7 @@ export default function SupplierDirectoryModal({
     }
   };
 
+  if (!isAdminOrSuperAdmin) return null;
   if (!isOpen && !isEmbeddedPage) return null;
 
   return (
@@ -58778,6 +59033,7 @@ export default function SupplierFollowUpModal({
 import React, { useState, useEffect, useRef } from 'react';
 import { Building2, Check, Sparkles } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
+import { supplierDirectoryService, SUPPLIER_DIRECTORY_EVENT } from '../services/supplierDirectoryService';
 
 const DEFAULT_SUPPLIER_INPUT_CLASS =
   'w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 shadow-2xs transition-all';
@@ -58795,34 +59051,56 @@ export default function SupplierInput({
   className = DEFAULT_SUPPLIER_INPUT_CLASS,
   id = 'supplier-name-input',
   name = 'supplierName',
-  required = false
+  required = false,
+  isTestMode = false
 }) {
-  const [knownSuppliers, setKnownSuppliers] = useState([
-    'Savemore',
-    'Walter Mart',
-    'SM Supermarket',
-    'Puregold',
-    'Robinsons Supermarket',
-    'Mondelez',
-    'Universal Robina Corporation (URC)',
-    'Bonita',
-    'Keysys',
-    'A2Z2GO',
-    'Pingcon Marketing'
-  ]);
+  const [knownSuppliers, setKnownSuppliers] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const wrapperRef = useRef(null);
 
   useEffect(() => {
     let mounted = true;
-    catalogService.getUniqueSuppliers().then(list => {
-      if (mounted && Array.isArray(list) && list.length > 0) {
-        setKnownSuppliers(list);
+    const mergeUniqueSuppliers = (dirList = [], catalogList = []) => {
+      const seen = new Set();
+      const merged = [];
+      const pushName = (raw) => {
+        const clean = String(raw || '').trim();
+        if (!clean) return;
+        const key = clean.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        merged.push(clean);
+      };
+      (Array.isArray(dirList) ? dirList : []).forEach((c) => pushName(c?.supplier_name || c?.supplierName || c));
+      (Array.isArray(catalogList) ? catalogList : []).forEach((s) => pushName(s));
+      return merged;
+    };
+
+    const loadAll = async () => {
+      const [dirList, catalogList] = await Promise.all([
+        supplierDirectoryService.loadDirectory({ isTestMode: Boolean(isTestMode) }).catch(() => []),
+        catalogService.getUniqueSuppliers().catch(() => [])
+      ]);
+      if (mounted) {
+        setKnownSuppliers(mergeUniqueSuppliers(dirList, catalogList));
       }
-    }).catch(() => {});
-    return () => { mounted = false; };
-  }, []);
+    };
+    loadAll();
+
+    const onDirChange = (e) => {
+      const detail = e?.detail;
+      if (detail && typeof detail === 'object' && !Array.isArray(detail) && Boolean(detail.isTestMode) !== Boolean(isTestMode)) {
+        return;
+      }
+      loadAll();
+    };
+    window.addEventListener(SUPPLIER_DIRECTORY_EVENT, onDirChange);
+    return () => {
+      mounted = false;
+      window.removeEventListener(SUPPLIER_DIRECTORY_EVENT, onDirChange);
+    };
+  }, [isTestMode]);
 
   // Close on outside click
   useEffect(() => {
@@ -70073,10 +70351,17 @@ export const notificationService = {
       }));
       let xlsxMirrorAttachment = null;
       try {
+        let activeSupplierDirectory = [];
+        try {
+          activeSupplierDirectory = await supplierDirectoryService.loadDirectory({ isTestMode: Boolean(isTestMode) });
+        } catch {
+          activeSupplierDirectory = supplierDirectoryService.getCachedDirectory({ isTestMode: Boolean(isTestMode) }) || [];
+        }
         xlsxMirrorAttachment = buildRmaAlertXlsxAttachment(report, {
           subject,
           editUrl,
-          resolvedRecipients: { toList, ccList: finalCcList }
+          resolvedRecipients: { toList, ccList: finalCcList },
+          supplierDirectory: activeSupplierDirectory
         });
       } catch (xlsxErr) {
         console.warn('Notice generating RMA alert mirror .xlsx attachment:', xlsxErr?.message || xlsxErr);
@@ -81184,8 +81469,13 @@ function makeCellXml(ref, value, styleIdx = 2, type = 'text') {
   if (type === 'formula' && value && typeof value === 'object') {
     const formula = String(value.formula || '').trim();
     const cached = value.value;
-    const vTag = typeof cached === 'number' && Number.isFinite(cached) ? `<v>${cached}</v>` : '';
-    return `<c r="${ref}" s="${styleIdx}"><f>${escapeXml(formula)}</f>${vTag}</c>`;
+    if (typeof cached === 'number' && Number.isFinite(cached)) {
+      return `<c r="${ref}" s="${styleIdx}"><f>${escapeXml(formula)}</f><v>${cached}</v></c>`;
+    }
+    if (typeof cached === 'string') {
+      return `<c r="${ref}" t="str" s="${styleIdx}"><f>${escapeXml(formula)}</f><v>${escapeXml(cached)}</v></c>`;
+    }
+    return `<c r="${ref}" s="${styleIdx}"><f>${escapeXml(formula)}</f></c>`;
   }
   if (value === null || value === undefined || value === '') {
     return `<c r="${ref}" s="${styleIdx}"/>`;
@@ -81264,7 +81554,8 @@ export function buildRmaAlertXlsxBytes(
   {
     subject = '',
     editUrl = '',
-    resolvedRecipients = null
+    resolvedRecipients = null,
+    supplierDirectory = []
   } = {}
 ) {
   const activeReport = report || {};
@@ -81354,11 +81645,42 @@ export function buildRmaAlertXlsxBytes(
   rowsXml.push(`<row r="${rIdx}" ht="24" customHeight="1">${makeCellXml(`A${rIdx}`, 'Serial No.', 3)}${makeCellXml(`B${rIdx}`, 'Field', 3)}${makeCellXml(`C${rIdx}`, 'Value', 3)}${makeCellXml(`D${rIdx}`, 'Format / Notes', 3)}</row>`);
   rIdx += 1;
 
+  const cleanDirectory = Array.isArray(supplierDirectory)
+    ? supplierDirectory
+        .map((entry) => ({
+          supplier_name: String(entry?.supplier_name || entry?.supplierName || '').trim(),
+          email_to: String(entry?.email_to || entry?.supplier_email_to || '').trim(),
+          email_cc: String(entry?.email_cc || entry?.supplier_email_cc || '').trim()
+        }))
+        .filter((entry) => entry.supplier_name)
+    : [];
+  const hasDirectorySheet = cleanDirectory.length > 0;
+  const dirLastRow = cleanDirectory.length + 1;
+
+  let supplierNameRowIdx = null;
   fieldRows.forEach(([label, val, note, kind, isReadOnly], idx) => {
     const valStyle = isReadOnly
       ? (kind === 'currency' ? 6 : 2)
       : (kind === 'currency' ? 7 : 5);
-    const valType = (kind === 'number' || kind === 'currency') ? 'number' : 'text';
+    let valType = (kind === 'number' || kind === 'currency') ? 'number' : 'text';
+    let cellVal = val;
+
+    if (label === 'Supplier / Vendor Name') {
+      supplierNameRowIdx = rIdx;
+    } else if (hasDirectorySheet && supplierNameRowIdx && label === 'Supplier Email (To)') {
+      valType = 'formula';
+      cellVal = {
+        formula: `IFERROR(VLOOKUP(C${supplierNameRowIdx},SupplierDirectory!$A$2:$C$${dirLastRow},2,FALSE),"${String(val || '').replace(/"/g, '""')}")`,
+        value: String(val || '')
+      };
+    } else if (hasDirectorySheet && supplierNameRowIdx && label === 'Supplier Email (CC)') {
+      valType = 'formula';
+      cellVal = {
+        formula: `IFERROR(VLOOKUP(C${supplierNameRowIdx},SupplierDirectory!$A$2:$C$${dirLastRow},3,FALSE),"${String(val || '').replace(/"/g, '""')}")`,
+        value: String(val || '')
+      };
+    }
+
     const rowHt = estimateRowHeight([
       [label, colWidths[1]],
       [val, colWidths[2]],
@@ -81368,7 +81690,7 @@ export function buildRmaAlertXlsxBytes(
       `<row r="${rIdx}" ht="${rowHt}" customHeight="1">` +
       makeCellXml(`A${rIdx}`, idx + 1, 2, 'number') +
       makeCellXml(`B${rIdx}`, label, 4, 'text') +
-      makeCellXml(`C${rIdx}`, val, valStyle, valType) +
+      makeCellXml(`C${rIdx}`, cellVal, valStyle, valType) +
       makeCellXml(`D${rIdx}`, note, 2, 'text') +
       `</row>`
     );
@@ -81379,6 +81701,10 @@ export function buildRmaAlertXlsxBytes(
   const maxRow = rIdx - 1;
   const colsXml = `<cols>${colWidths.map((w, idx) => `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
 
+  const dataValidationsXml = (hasDirectorySheet && supplierNameRowIdx)
+    ? `<dataValidations count="1"><dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="0" errorStyle="information" promptTitle="Supplier Directory" prompt="Pick a saved supplier from the dropdown or type a new supplier name manually." sqref="C${supplierNameRowIdx}"><formula1>SupplierDirectory!$A$2:$A$${dirLastRow}</formula1></dataValidation></dataValidations>`
+    : '';
+
   const sheetXml = [
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
@@ -81387,8 +81713,36 @@ export function buildRmaAlertXlsxBytes(
     '<sheetFormatPr defaultRowHeight="20"/>',
     colsXml,
     `<sheetData>${rowsXml.join('')}</sheetData>`,
+    dataValidationsXml,
     '</worksheet>'
   ].join('');
+
+  let dirSheetXml = '';
+  if (hasDirectorySheet) {
+    const dirRowsXml = [
+      `<row r="1" ht="22" customHeight="1">${makeCellXml('A1', 'Supplier Name', 3)}${makeCellXml('B1', 'Supplier Email (To)', 3)}${makeCellXml('C1', 'Supplier Email (CC)', 3)}</row>`
+    ];
+    cleanDirectory.forEach((entry, idx) => {
+      const rowNum = idx + 2;
+      dirRowsXml.push(
+        `<row r="${rowNum}" ht="20" customHeight="1">` +
+        makeCellXml(`A${rowNum}`, entry.supplier_name, 2, 'text') +
+        makeCellXml(`B${rowNum}`, entry.email_to, 2, 'text') +
+        makeCellXml(`C${rowNum}`, entry.email_cc, 2, 'text') +
+        `</row>`
+      );
+    });
+    dirSheetXml = [
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
+      `<dimension ref="A1:C${dirLastRow}"/>`,
+      '<sheetViews><sheetView workbookViewId="0"/></sheetViews>',
+      '<sheetFormatPr defaultRowHeight="20"/>',
+      '<cols><col min="1" max="1" width="36" customWidth="1"/><col min="2" max="2" width="44" customWidth="1"/><col min="3" max="3" width="44" customWidth="1"/></cols>',
+      `<sheetData>${dirRowsXml.join('')}</sheetData>`,
+      '</worksheet>'
+    ].join('');
+  }
 
   const contentTypes = [
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
@@ -81398,6 +81752,9 @@ export function buildRmaAlertXlsxBytes(
     '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>',
     '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>',
     '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>',
+    ...(hasDirectorySheet
+      ? ['<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>']
+      : []),
     '</Types>'
   ].join('');
 
@@ -81411,7 +81768,12 @@ export function buildRmaAlertXlsxBytes(
   const workbookXml = [
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">',
-    '<sheets><sheet name="RMA Alert Mirror" sheetId="1" r:id="rId1"/></sheets>',
+    '<sheets>',
+    '<sheet name="RMA Alert Mirror" sheetId="1" r:id="rId1"/>',
+    ...(hasDirectorySheet
+      ? ['<sheet name="SupplierDirectory" sheetId="2" state="hidden" r:id="rId3"/>']
+      : []),
+    '</sheets>',
     '</workbook>'
   ].join('');
 
@@ -81420,17 +81782,23 @@ export function buildRmaAlertXlsxBytes(
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>',
     '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>',
+    ...(hasDirectorySheet
+      ? ['<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>']
+      : []),
     '</Relationships>'
   ].join('');
 
-  return buildStoredZip([
+  const zipFiles = [
     { name: '[Content_Types].xml', content: contentTypes },
     { name: '_rels/.rels', content: relsRoot },
     { name: 'xl/workbook.xml', content: workbookXml },
     { name: 'xl/_rels/workbook.xml.rels', content: workbookRels },
     { name: 'xl/styles.xml', content: buildMirrorStylesXml() },
-    { name: 'xl/worksheets/sheet1.xml', content: sheetXml }
-  ]);
+    { name: 'xl/worksheets/sheet1.xml', content: sheetXml },
+    ...(hasDirectorySheet ? [{ name: 'xl/worksheets/sheet2.xml', content: dirSheetXml }] : [])
+  ];
+
+  return buildStoredZip(zipFiles);
 }
 
 function uint8ToBase64(bytes) {
@@ -81722,6 +82090,22 @@ export function generateUnlabeledBarcode() {
 export function isUnlabeledBarcode(barcode) {
   if (!barcode) return false;
   return /^NO-LABEL/i.test(String(barcode).trim());
+}
+
+/**
+ * Determines whether an RMA report still has a missing / provisional barcode.
+ * A saved real (non-empty, non-NO-LABEL) barcode ALWAYS clears the missing-barcode state,
+ * even if legacy rows still carry `ai_document_metadata.is_unlabeled === true`.
+ */
+export function isMissingBarcodeReport(reportOrBarcode) {
+  if (!reportOrBarcode) return false;
+  if (typeof reportOrBarcode === 'string') {
+    const trimmed = reportOrBarcode.trim();
+    return !trimmed || isUnlabeledBarcode(trimmed);
+  }
+  const bc = String(reportOrBarcode.barcode || '').trim();
+  if (bc && !isUnlabeledBarcode(bc)) return false;
+  return !bc || isUnlabeledBarcode(bc) || Boolean(reportOrBarcode.ai_document_metadata?.is_unlabeled);
 }
 
 /**

@@ -759,3 +759,11 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 - **Email Date & Time Format Standard:** All outbound emails and Step 2 Daily Pickup Trackers omit relative offsets (`+0s`, `+1m`) and explicitly display `MMM DD, YYYY • HHMM` / `MMM DD, YYYY HHMM` whenever time is included.
 - **New RMA Supplier Default (`Pending Assignment`):** Every newly reported RMA starts with `supplier_name: "Pending Assignment"` across emails, Admin hubs, printable forms, and REST API responses (never overridden by a catalog product's saved supplier) until an Admin assigns the specific supplier.
 - **Coworker REST API `queue=reorder`:** `GET /api/v1/rma?queue=reorder` now returns all newly reported `Pending` / `Pending Triage` RMAs immediately (matching Admin UI `Reorder: Pending`) until patched with `PATCH /api/v1/rma/{id}` (`{"status": "reordered"}`).
+
+
+---
+
+## Operational Update (2026-12-05)
+- **Missing Barcode Resolution:** Saving a real barcode on an unlabeled RMA automatically clears `ai_document_metadata.is_unlabeled` and removes the `"Missing Barcode"` badge across all admin tables and modals.
+- **Supplier Emails Directory Single Source of Truth:** Restricted to `admin` and `super_admin` roles with strict Live vs. Test isolation. Drives the Supplier Name dropdown in both the Public Supplier RTV portal and New RMA Alert `.xlsx` attachments (with automatic `To`/`CC` email tallying and auto-upsert of manually typed suppliers).
+- **Instant-QR Reliable Database Sync:** Core RMA rows are now committed to Supabase immediately before asynchronous Google Drive photo uploads, displaying live save confirmation (`Confirmed saved to records`) or an error banner with **Retry Save** on the QR card without delaying QR display.

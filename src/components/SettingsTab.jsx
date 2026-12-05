@@ -1204,15 +1204,17 @@ export default function SettingsTab({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setIsDirectoryOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-black flex items-center gap-1.5 shadow-2xs cursor-pointer shrink-0"
-              title="Open Persistent Supplier Emails Directory (Add, Edit, Search, Delete contacts)"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-              <span>Supplier Emails Directory</span>
-            </button>
+            {(currentUser?.role === 'admin' || currentUser?.role === 'super_admin') && (
+              <button
+                type="button"
+                onClick={() => setIsDirectoryOpen(true)}
+                className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-black flex items-center gap-1.5 shadow-2xs cursor-pointer shrink-0"
+                title="Open Persistent Supplier Emails Directory (Add, Edit, Search, Delete contacts)"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+                <span>Supplier Emails Directory</span>
+              </button>
+            )}
 
             {(activeEmailProfileType === 'daily_matrix_auto' || activeEmailProfileType === 'manual_matrix') && (
               <button

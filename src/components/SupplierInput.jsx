@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Building2, Check, Sparkles } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
+import { supplierDirectoryService, SUPPLIER_DIRECTORY_EVENT } from '../services/supplierDirectoryService';
 
 const DEFAULT_SUPPLIER_INPUT_CLASS =
   'w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 shadow-2xs transition-all';
@@ -18,34 +19,56 @@ export default function SupplierInput({
   className = DEFAULT_SUPPLIER_INPUT_CLASS,
   id = 'supplier-name-input',
   name = 'supplierName',
-  required = false
+  required = false,
+  isTestMode = false
 }) {
-  const [knownSuppliers, setKnownSuppliers] = useState([
-    'Savemore',
-    'Walter Mart',
-    'SM Supermarket',
-    'Puregold',
-    'Robinsons Supermarket',
-    'Mondelez',
-    'Universal Robina Corporation (URC)',
-    'Bonita',
-    'Keysys',
-    'A2Z2GO',
-    'Pingcon Marketing'
-  ]);
+  const [knownSuppliers, setKnownSuppliers] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const wrapperRef = useRef(null);
 
   useEffect(() => {
     let mounted = true;
-    catalogService.getUniqueSuppliers().then(list => {
-      if (mounted && Array.isArray(list) && list.length > 0) {
-        setKnownSuppliers(list);
+    const mergeUniqueSuppliers = (dirList = [], catalogList = []) => {
+      const seen = new Set();
+      const merged = [];
+      const pushName = (raw) => {
+        const clean = String(raw || '').trim();
+        if (!clean) return;
+        const key = clean.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        merged.push(clean);
+      };
+      (Array.isArray(dirList) ? dirList : []).forEach((c) => pushName(c?.supplier_name || c?.supplierName || c));
+      (Array.isArray(catalogList) ? catalogList : []).forEach((s) => pushName(s));
+      return merged;
+    };
+
+    const loadAll = async () => {
+      const [dirList, catalogList] = await Promise.all([
+        supplierDirectoryService.loadDirectory({ isTestMode: Boolean(isTestMode) }).catch(() => []),
+        catalogService.getUniqueSuppliers().catch(() => [])
+      ]);
+      if (mounted) {
+        setKnownSuppliers(mergeUniqueSuppliers(dirList, catalogList));
       }
-    }).catch(() => {});
-    return () => { mounted = false; };
-  }, []);
+    };
+    loadAll();
+
+    const onDirChange = (e) => {
+      const detail = e?.detail;
+      if (detail && typeof detail === 'object' && !Array.isArray(detail) && Boolean(detail.isTestMode) !== Boolean(isTestMode)) {
+        return;
+      }
+      loadAll();
+    };
+    window.addEventListener(SUPPLIER_DIRECTORY_EVENT, onDirChange);
+    return () => {
+      mounted = false;
+      window.removeEventListener(SUPPLIER_DIRECTORY_EVENT, onDirChange);
+    };
+  }, [isTestMode]);
 
   // Close on outside click
   useEffect(() => {

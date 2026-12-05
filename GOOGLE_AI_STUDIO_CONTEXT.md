@@ -309,3 +309,16 @@ When answering prompts about this project in Google AI Studio:
 - **RBAC & Tab Cleanup**: Restricted `Test Mode Sandbox` (and Sandbox Credit Memos toggle) to `super_admin` only; restricted `Customer & RMA Invites` to `admin` + `super_admin` only; removed the duplicate `Full Audit & Reports` (`rma_reports`) tab.
 - **Critical Test Mode Email Isolation Fix**: Hardened `SimpleSupplierRtvWizardModal`, `ProductEditModal`, `notificationService`, and `api/send-email` so Global Test Mode never leaks `[TEST]` emails to Live recipients or Live external suppliers when operating on a Live RMA.
 - **Daily Summary Single-Date Picker**: `RMAMatrixExportModal` Daily Summary mode uses a single `Summary Date` picker (`Today` / `Yesterday`), single-day preview stats, and fixed `targetDate` / `dateYmd` handoff.
+
+
+---
+
+## Project Context Update (2026-12-05)
+1. **Missing Barcode Display (`src/utils/rmaHelpers.js`, `QuickRMAActionModal.jsx`, `SupplierClaimsTab.jsx`, `CustomerHubTab.jsx`, `PendingBarcodesModal.jsx`, `api/_lib/rmaEmailEditHandler.js`):**
+   - `isMissingBarcodeReport()` ensures any saved non-`NO-LABEL` barcode immediately clears the `"Missing Barcode"` badge, and edit handlers explicitly set `ai_document_metadata.is_unlabeled = false`.
+2. **Supplier Emails Directory Single Source of Truth (`AdminSidebar.jsx`, `SupplierDirectoryModal.jsx`, `SettingsTab.jsx`, `SupplierInput.jsx`, `rmaAlertXlsx.js`, `notificationService.js`, `api/_lib/rmaEmailEditHandler.js`):**
+   - Strictly visible/editable by `admin` and `super_admin` roles only, isolated between `supplier_directory_store` (Live) and `test_supplier_directory_store` (Test), supporting multiple `To` and `CC` recipients.
+   - New RMA `.xlsx` alerts embed a hidden `SupplierDirectory` sheet with non-blocking `<dataValidations>` dropdown + `VLOOKUP` To/CC formulas; email/Excel edits tally matched suppliers and auto-upsert newly typed suppliers.
+   - Public Supplier RTV portal (`SupplierInput`) surfaces saved directory names and tallies saved `To`/`CC` recipients onto `ai_document_metadata.follow_up` and `supplier_pickup` on submission.
+3. **Instant-QR Reliable DB Sync (`src/App.jsx`):**
+   - Core `rma_reports` insert now runs immediately *before* asynchronous Drive photo uploads (preventing dropped inserts and sequence skips like `99 → 101`), while preserving instant QR display and showing live `"Saving to database..."` → `"Confirmed saved to records"` or `"Failed to save to database"` with **Retry Save** and `beforeunload` warning.

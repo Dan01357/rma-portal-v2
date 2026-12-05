@@ -2120,3 +2120,13 @@ Each test scenario defines:
 - [ ] **TC-20261204-02 (Edit Consolidated Claim Removal Auto-Reset & Duplicate Email Prevention)**: Open an existing multi-RMA consolidated `RTV-...` claim in `SimpleSupplierRtvWizardModal`, remove one RMA from the claim, and confirm: (a) `[data-testid="removed-claim-rmas-notice"]` appears showing which RMA(s) will revert to `Pending`, (b) `[data-testid="wizard-send-pickup-email-checkbox"]` defaults to **unchecked** on edits, and (c) after saving, the removed RMA returns to `Pending` with its 10-day SLA clean and **zero** duplicate pickup email is dispatched unless explicitly checked.
 - [ ] **TC-20261204-03 (Migrated Legacy `RMA-2026-0137-UGS9-1..4` & Legacy QR Scan Fallback)**: Verify `RMA-2026-0137-UGS9-1` is `picked_up` inside `RTV-2026-0038-94DD`, while `-2`, `-3`, and `-4` are `pending`. Confirm scanning the old printed QR `RMA-2026-0137-UGS9` resolves cleanly without error.
 - [ ] **TC-20261204-04 (Zero Batch UI Remnants + Split Qty Preserved + REST API `400 BATCH_RMA_REMOVED`)**: Verify Customer Hub, Supplier Claims Hub, Quick Actions Modal (with `Split Qty` `-B`/`-C` still functional), Email Editor, Follow-Up Modal, and ReturnQRModal show zero batch/manifest UI remnants, and verify `POST /api/v1/rma` with `items.length > 1` returns `400 BATCH_RMA_REMOVED`.
+
+
+---
+
+## Batch 2026-12-05 Manual QA Checks
+- [ ] **Missing Barcode Clearing:** Edit an unlabeled RMA in Quick Actions to save a real barcode → verify `"🏷️ Missing Barcode"` disappears immediately in Quick Actions, Supplier Claims, Customer Hub, and Pending Barcodes.
+- [ ] **Supplier Emails Directory Role & Mode Isolation:** Log in as `viewer` → confirm Supplier Directory is hidden from Sidebar and Settings; log in as `admin` / `super_admin` → verify Live vs. Test directories are isolated and support multiple `To` & `CC` emails.
+- [ ] **Excel Dropdown & Auto-Upsert:** Open a New RMA Alert `.xlsx` in Excel → verify `Supplier / Vendor Name` has a working dropdown of saved suppliers, allows manual typing, and auto-populates `To`/`CC` emails; verify manual entries upsert into the active mode's Supplier Emails Directory on sync.
+- [ ] **Public Supplier RTV Dropdown:** Verify Supplier Name dropdown lists saved directory names and tallies saved `To`/`CC` emails on submit.
+- [ ] **Instant-QR Reliable DB Sync:** Submit a new RMA → verify QR appears instantly with `"Saving to database..."` → `"Confirmed saved to records"`, and verify error banner + **Retry Save** when offline/failing.

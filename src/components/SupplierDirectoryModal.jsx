@@ -47,9 +47,9 @@ export default function SupplierDirectoryModal({
   // Always declare ALL React hooks unconditionally before any early returns
   const isDesktopMd = useIsDesktopMd();
   const effectiveUser = currentUser || authService.getCurrentUser();
-  const isViewer = effectiveUser?.role === 'viewer';
-  const canEditDirectory = Boolean(effectiveUser?.role && !isViewer);
-  const canDeleteDirectory = effectiveUser?.role === 'super_admin' || effectiveUser?.role === 'admin';
+  const isAdminOrSuperAdmin = effectiveUser?.role === 'super_admin' || effectiveUser?.role === 'admin';
+  const canEditDirectory = isAdminOrSuperAdmin;
+  const canDeleteDirectory = isAdminOrSuperAdmin;
   const modeIsTest = Boolean(isTestMode);
   const [contacts, setContacts] = useState(() => supplierDirectoryService.getCachedDirectory({ isTestMode: modeIsTest }));
   const [isLoading, setIsLoading] = useState(false);
@@ -116,6 +116,7 @@ export default function SupplierDirectoryModal({
     });
   }, [contacts, searchTerm]);
 
+  if (!isAdminOrSuperAdmin) return null;
   if (!isOpen && !isEmbeddedPage) return null;
 
   const handleStartAdd = () => {
@@ -195,6 +196,7 @@ export default function SupplierDirectoryModal({
     }
   };
 
+  if (!isAdminOrSuperAdmin) return null;
   if (!isOpen && !isEmbeddedPage) return null;
 
   return (

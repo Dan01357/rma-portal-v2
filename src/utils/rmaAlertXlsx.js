@@ -40,8 +40,13 @@ function makeCellXml(ref, value, styleIdx = 2, type = 'text') {
   if (type === 'formula' && value && typeof value === 'object') {
     const formula = String(value.formula || '').trim();
     const cached = value.value;
-    const vTag = typeof cached === 'number' && Number.isFinite(cached) ? `<v>${cached}</v>` : '';
-    return `<c r="${ref}" s="${styleIdx}"><f>${escapeXml(formula)}</f>${vTag}</c>`;
+    if (typeof cached === 'number' && Number.isFinite(cached)) {
+      return `<c r="${ref}" s="${styleIdx}"><f>${escapeXml(formula)}</f><v>${cached}</v></c>`;
+    }
+    if (typeof cached === 'string') {
+      return `<c r="${ref}" t="str" s="${styleIdx}"><f>${escapeXml(formula)}</f><v>${escapeXml(cached)}</v></c>`;
+    }
+    return `<c r="${ref}" s="${styleIdx}"><f>${escapeXml(formula)}</f></c>`;
   }
   if (value === null || value === undefined || value === '') {
     return `<c r="${ref}" s="${styleIdx}"/>`;
@@ -120,7 +125,8 @@ export function buildRmaAlertXlsxBytes(
   {
     subject = '',
     editUrl = '',
-    resolvedRecipients = null
+    resolvedRecipients = null,
+    supplierDirectory = []
   } = {}
 ) {
   const activeReport = report || {};
@@ -210,11 +216,42 @@ export function buildRmaAlertXlsxBytes(
   rowsXml.push(`<row r="${rIdx}" ht="24" customHeight="1">${makeCellXml(`A${rIdx}`, 'Serial No.', 3)}${makeCellXml(`B${rIdx}`, 'Field', 3)}${makeCellXml(`C${rIdx}`, 'Value', 3)}${makeCellXml(`D${rIdx}`, 'Format / Notes', 3)}</row>`);
   rIdx += 1;
 
+  const cleanDirectory = Array.isArray(supplierDirectory)
+    ? supplierDirectory
+        .map((entry) => ({
+          supplier_name: String(entry?.supplier_name || entry?.supplierName || '').trim(),
+          email_to: String(entry?.email_to || entry?.supplier_email_to || '').trim(),
+          email_cc: String(entry?.email_cc || entry?.supplier_email_cc || '').trim()
+        }))
+        .filter((entry) => entry.supplier_name)
+    : [];
+  const hasDirectorySheet = cleanDirectory.length > 0;
+  const dirLastRow = cleanDirectory.length + 1;
+
+  let supplierNameRowIdx = null;
   fieldRows.forEach(([label, val, note, kind, isReadOnly], idx) => {
     const valStyle = isReadOnly
       ? (kind === 'currency' ? 6 : 2)
       : (kind === 'currency' ? 7 : 5);
-    const valType = (kind === 'number' || kind === 'currency') ? 'number' : 'text';
+    let valType = (kind === 'number' || kind === 'currency') ? 'number' : 'text';
+    let cellVal = val;
+
+    if (label === 'Supplier / Vendor Name') {
+      supplierNameRowIdx = rIdx;
+    } else if (hasDirectorySheet && supplierNameRowIdx && label === 'Supplier Email (To)') {
+      valType = 'formula';
+      cellVal = {
+        formula: `IFERROR(VLOOKUP(C${supplierNameRowIdx},SupplierDirectory!$A$2:$C$${dirLastRow},2,FALSE),"${String(val || '').replace(/"/g, '""')}")`,
+        value: String(val || '')
+      };
+    } else if (hasDirectorySheet && supplierNameRowIdx && label === 'Supplier Email (CC)') {
+      valType = 'formula';
+      cellVal = {
+        formula: `IFERROR(VLOOKUP(C${supplierNameRowIdx},SupplierDirectory!$A$2:$C$${dirLastRow},3,FALSE),"${String(val || '').replace(/"/g, '""')}")`,
+        value: String(val || '')
+      };
+    }
+
     const rowHt = estimateRowHeight([
       [label, colWidths[1]],
       [val, colWidths[2]],
@@ -224,7 +261,7 @@ export function buildRmaAlertXlsxBytes(
       `<row r="${rIdx}" ht="${rowHt}" customHeight="1">` +
       makeCellXml(`A${rIdx}`, idx + 1, 2, 'number') +
       makeCellXml(`B${rIdx}`, label, 4, 'text') +
-      makeCellXml(`C${rIdx}`, val, valStyle, valType) +
+      makeCellXml(`C${rIdx}`, cellVal, valStyle, valType) +
       makeCellXml(`D${rIdx}`, note, 2, 'text') +
       `</row>`
     );
@@ -235,6 +272,10 @@ export function buildRmaAlertXlsxBytes(
   const maxRow = rIdx - 1;
   const colsXml = `<cols>${colWidths.map((w, idx) => `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
 
+  const dataValidationsXml = (hasDirectorySheet && supplierNameRowIdx)
+    ? `<dataValidations count="1"><dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="0" errorStyle="information" promptTitle="Supplier Directory" prompt="Pick a saved supplier from the dropdown or type a new supplier name manually." sqref="C${supplierNameRowIdx}"><formula1>SupplierDirectory!$A$2:$A$${dirLastRow}</formula1></dataValidation></dataValidations>`
+    : '';
+
   const sheetXml = [
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
@@ -243,8 +284,36 @@ export function buildRmaAlertXlsxBytes(
     '<sheetFormatPr defaultRowHeight="20"/>',
     colsXml,
     `<sheetData>${rowsXml.join('')}</sheetData>`,
+    dataValidationsXml,
     '</worksheet>'
   ].join('');
+
+  let dirSheetXml = '';
+  if (hasDirectorySheet) {
+    const dirRowsXml = [
+      `<row r="1" ht="22" customHeight="1">${makeCellXml('A1', 'Supplier Name', 3)}${makeCellXml('B1', 'Supplier Email (To)', 3)}${makeCellXml('C1', 'Supplier Email (CC)', 3)}</row>`
+    ];
+    cleanDirectory.forEach((entry, idx) => {
+      const rowNum = idx + 2;
+      dirRowsXml.push(
+        `<row r="${rowNum}" ht="20" customHeight="1">` +
+        makeCellXml(`A${rowNum}`, entry.supplier_name, 2, 'text') +
+        makeCellXml(`B${rowNum}`, entry.email_to, 2, 'text') +
+        makeCellXml(`C${rowNum}`, entry.email_cc, 2, 'text') +
+        `</row>`
+      );
+    });
+    dirSheetXml = [
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
+      `<dimension ref="A1:C${dirLastRow}"/>`,
+      '<sheetViews><sheetView workbookViewId="0"/></sheetViews>',
+      '<sheetFormatPr defaultRowHeight="20"/>',
+      '<cols><col min="1" max="1" width="36" customWidth="1"/><col min="2" max="2" width="44" customWidth="1"/><col min="3" max="3" width="44" customWidth="1"/></cols>',
+      `<sheetData>${dirRowsXml.join('')}</sheetData>`,
+      '</worksheet>'
+    ].join('');
+  }
 
   const contentTypes = [
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
@@ -254,6 +323,9 @@ export function buildRmaAlertXlsxBytes(
     '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>',
     '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>',
     '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>',
+    ...(hasDirectorySheet
+      ? ['<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>']
+      : []),
     '</Types>'
   ].join('');
 
@@ -267,7 +339,12 @@ export function buildRmaAlertXlsxBytes(
   const workbookXml = [
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">',
-    '<sheets><sheet name="RMA Alert Mirror" sheetId="1" r:id="rId1"/></sheets>',
+    '<sheets>',
+    '<sheet name="RMA Alert Mirror" sheetId="1" r:id="rId1"/>',
+    ...(hasDirectorySheet
+      ? ['<sheet name="SupplierDirectory" sheetId="2" state="hidden" r:id="rId3"/>']
+      : []),
+    '</sheets>',
     '</workbook>'
   ].join('');
 
@@ -276,17 +353,23 @@ export function buildRmaAlertXlsxBytes(
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>',
     '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>',
+    ...(hasDirectorySheet
+      ? ['<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>']
+      : []),
     '</Relationships>'
   ].join('');
 
-  return buildStoredZip([
+  const zipFiles = [
     { name: '[Content_Types].xml', content: contentTypes },
     { name: '_rels/.rels', content: relsRoot },
     { name: 'xl/workbook.xml', content: workbookXml },
     { name: 'xl/_rels/workbook.xml.rels', content: workbookRels },
     { name: 'xl/styles.xml', content: buildMirrorStylesXml() },
-    { name: 'xl/worksheets/sheet1.xml', content: sheetXml }
-  ]);
+    { name: 'xl/worksheets/sheet1.xml', content: sheetXml },
+    ...(hasDirectorySheet ? [{ name: 'xl/worksheets/sheet2.xml', content: dirSheetXml }] : [])
+  ];
+
+  return buildStoredZip(zipFiles);
 }
 
 function uint8ToBase64(bytes) {

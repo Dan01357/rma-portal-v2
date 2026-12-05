@@ -48,6 +48,7 @@ import {
   getRealPhotos,
   normalizeWarehouseLocation,
   isUnlabeledBarcode,
+  isMissingBarcodeReport,
   isTestRecord,
   getItemNeedsReorder,
   isItemReadyToRestock,
@@ -1324,7 +1325,7 @@ export default function SupplierClaimsTab({
                               <span>
                                 SKU: <strong className={res.code ? 'text-slate-600 dark:text-slate-300' : 'text-amber-600 dark:text-amber-400'}>{res.code || 'Unassigned'}</strong>
                               </span>
-                              {(isUnlabeledBarcode(r.barcode) || r.ai_document_metadata?.is_unlabeled) ? (
+                              {isMissingBarcodeReport(r) ? (
                                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 font-bold text-[9px] border border-amber-300 dark:border-amber-700 w-fit">
                                   🏷️ Missing Barcode
                                 </span>

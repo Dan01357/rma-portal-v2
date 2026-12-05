@@ -232,3 +232,12 @@ Used to reconcile **our warehouse records (`Self`)** against **the counterparty'
    - **Columns F–J:** `Assigned SKU`, `Barcode`, `Quantity`, `Packaging Unit`, `Defect Reason`
 4. **Step 1–4 SLA & Required Pickup Timeline Block:** Included directly below the item table inside `RMASTATUS` `.xlsx` workbooks, showing the 10-calendar-day Required Pickup Window, Days Elapsed, **Days Remaining Before Auto-Scrap**, and Steps 1–4 status.
 5. **Date & Time Present Inside All Excel Files:** Every Excel report (`RMA Alert` Mirror, `RMASTATUS` Follow-Up, `Overall RMA Matrix`, `Daily RMA Summary`, and `3-Tab Audit Matrix`) includes per-record Date & Time timestamps inside the worksheet.
+
+
+---
+
+## Update (2026-12-05) — Supplier Emails Directory Dropdown & Auto-Tally in New RMA `.xlsx` Alerts
+- New RMA Alert `.xlsx` attachments now embed a hidden `SupplierDirectory` worksheet populated from the active mode's **Supplier Emails Directory** (`supplier_directory_store` for Live, `test_supplier_directory_store` for Test).
+- The `Supplier / Vendor Name` cell includes an Excel Data Validation dropdown (`showErrorMessage="0"`) so editors can pick a saved supplier name without guessing spelling **or** type a new supplier name manually.
+- `Supplier Email (To)` and `Supplier Email (CC)` cells include `IFERROR(VLOOKUP(...))` formulas to display saved multiple `To`/`CC` recipients automatically when a dropdown supplier is chosen.
+- When an edited `.xlsx` / email edit is synced back, any matched supplier tallies its saved `To`/`CC` recipients, and any manually entered new supplier name (and emails) is automatically upserted into the active mode's Supplier Emails Directory.

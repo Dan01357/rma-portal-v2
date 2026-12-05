@@ -57,6 +57,7 @@ import {
   isSplitChildTicket,
   isSplitParentTicket,
   isUnlabeledBarcode,
+  isMissingBarcodeReport,
   normalizeWarehouseLocation,
   formatDateYmd,
   doesCreditMemoLinkReport,
@@ -1159,7 +1160,7 @@ export default function CustomerHubTab({
                               <span className="text-slate-400"> • {item.code || matchedProduct?.code}</span>
                             )}
                           </div>
-                          {(isUnlabeledBarcode(item.barcode) || item.ai_document_metadata?.is_unlabeled) && (
+                          {isMissingBarcodeReport(item) && (
                             <span className="inline-flex items-center gap-0.5 mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
                               🏷️ Missing Barcode
                             </span>
@@ -1653,7 +1654,7 @@ export default function CustomerHubTab({
                     <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                       Qty: <strong className="text-slate-900 dark:text-white font-bold">{formatQuantityWithPackSize(item.quantity, item.unit_name, item.pieces_per_case || matchedProduct?.pieces_per_case)}</strong> • Barcode: <strong className="text-slate-800 dark:text-slate-200">{item.barcode}</strong>
                       {(item.code || matchedProduct?.code) && <span> • SKU: {item.code || matchedProduct?.code}</span>}
-                      {(isUnlabeledBarcode(item.barcode) || item.ai_document_metadata?.is_unlabeled) && (
+                      {isMissingBarcodeReport(item) && (
                         <span className="inline-flex items-center gap-1 ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
                           🏷️ Missing Barcode
                         </span>

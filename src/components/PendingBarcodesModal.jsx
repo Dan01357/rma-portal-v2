@@ -23,7 +23,7 @@ import {
 import { catalogService } from '../services/catalogService';
 import { authService } from '../services/authService';
 import { notificationService } from '../services/notificationService';
-import { isUnlabeledBarcode, getRealPhotos } from '../utils/rmaHelpers';
+import { isMissingBarcodeReport, getRealPhotos } from '../utils/rmaHelpers';
 import ImageLightboxModal from './ImageLightboxModal';
 import TablePagination from './TablePagination';
 import SupplierInput from './SupplierInput';
@@ -409,7 +409,7 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                   ) : (
                     paginatedList.map((item, idx) => {
                       const photoList = getRealPhotos(item.photos);
-                      const isUnlabeled = isUnlabeledBarcode(item.barcode) || item.ai_document_metadata?.is_unlabeled;
+                      const isUnlabeled = isMissingBarcodeReport(item);
 
                       return (
                         <div 

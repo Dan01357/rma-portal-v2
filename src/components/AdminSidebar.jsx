@@ -113,15 +113,19 @@ export default function AdminSidebar({
       id: 'directory_locations',
       label: 'Directory & Locations',
       items: [
-        {
-          id: 'supplier_directory',
-          label: 'Supplier Directory',
-          shortLabel: 'Suppliers',
-          icon: BookOpen,
-          count: counts.supplierContacts,
-          accent: 'text-amber-600 dark:text-amber-400',
-          badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
-        },
+        ...(canManageInvites
+          ? [
+              {
+                id: 'supplier_directory',
+                label: 'Supplier Directory',
+                shortLabel: 'Suppliers',
+                icon: BookOpen,
+                count: counts.supplierContacts,
+                accent: 'text-amber-600 dark:text-amber-400',
+                badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+              }
+            ]
+          : []),
         ...(isSuperAdmin
           ? [
               {

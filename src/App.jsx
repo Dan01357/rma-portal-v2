@@ -1983,7 +1983,20 @@ export default function App() {
   const [photoFiles, setPhotoFiles] = useState([]); // Array of { file, previewUrl }
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccessReport, setSubmitSuccessReport] = useState(null);
+  const [submitSyncStatus, setSubmitSyncStatus] = useState(null); // { rmaNumber, status: 'saving' | 'saved' | 'failed', error?: string, retryPayload?: object }
   const [isUnlabeledItem, setIsUnlabeledItem] = useState(false); // Extra feature: Support reporting items with missing labels / unreadable barcodes
+
+  // Warn user if they attempt to close/reload the tab while an RMA DB insert is still in flight
+  useEffect(() => {
+    if (submitSyncStatus?.status !== 'saving') return undefined;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = 'Your RMA report is still saving to the database. Are you sure you want to leave?';
+      return e.returnValue;
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [submitSyncStatus?.status]);
 
   // Official Logistics Paperwork (DR / Invoice / PO) & Gemini Flash AI OCR (Multi-photo up to 3)
   const [paperworkPhotos, setPaperworkPhotos] = useState([]); // Array of { file, previewUrl, metadata } (max 3)
@@ -3233,134 +3246,210 @@ export default function App() {
     setCustomerHubResetTick(t => t + 1);
     setIsSubmitting(false);
 
-    // 6. Background execution: Google Drive upload, Supabase insertion, email
+    // 6. Background execution: Persist core RMA row to Supabase FIRST (instant reliability),
+    // then upload photos to Google Drive and attach URLs asynchronously.
+    const matchedPortalSupplierDir = resolvedSupplierFromPortal
+      ? supplierDirectoryService.findBySupplierName(resolvedSupplierFromPortal, { isTestMode: effectiveIsTestMode })
+      : null;
+    const talliedSupplierEmailTo = matchedPortalSupplierDir?.email_to || '';
+    const talliedSupplierEmailCc = matchedPortalSupplierDir?.email_cc || '';
+
+    const coreSubmitPayload = {
+      rmaNumber,
+      barcode: activeBarcode,
+      code: cleanActiveSku || null,
+      sku: cleanActiveSku || null,
+      name: effectiveItemName,
+      productName: effectiveItemName,
+      rma_type: determinedRmaType,
+      product: capturedDetectedProduct,
+      quantity: submitQty,
+      unit_name: finalUnit,
+      pieces_per_case: activeResolvedPiecesPerCase,
+      price: unitPrice,
+      price_with_vat: unitPriceVat,
+      reporterName: capturedReporterName,
+      reporterContact: capturedReporterContact,
+      reason: capturedReason,
+      explanation: cleanExplanation,
+      photos: [],
+      paperwork_photos: [],
+      si_number: capturedSiNumber,
+      dr_number: capturedDrNumber,
+      po_number: capturedPoNumber,
+      invoice_dr_number: capturedInvoiceDrNumber,
+      supplier_name: resolvedSupplierFromPortal,
+      store_branch: capturedStoreBranch,
+      expiry_date: capturedExpiryDate,
+      batch_lot_number: capturedBatchLotNumber,
+      condition_grade: mapReasonToConditionGrade(capturedReason),
+      notes: effectiveIsTestMode ? '[TEST_MODE] Sandbox Return' : null,
+      ai_document_metadata: {
+        ...(capturedPaperworkMetadata || {}),
+        ...(activeIsNoBarcode ? { is_unlabeled: true, provisional_barcode: activeBarcode } : {}),
+        ...(effectiveIsTestMode ? { is_test: true, test_mode: true } : {}),
+        ...(talliedSupplierEmailTo || talliedSupplierEmailCc
+          ? {
+              follow_up: {
+                ...(capturedPaperworkMetadata?.follow_up || {}),
+                supplier_name: resolvedSupplierFromPortal,
+                supplier_email_to: talliedSupplierEmailTo,
+                supplier_email_cc: talliedSupplierEmailCc
+              },
+              supplier_pickup: {
+                ...(capturedPaperworkMetadata?.supplier_pickup || {}),
+                supplier_name: resolvedSupplierFromPortal,
+                supplier_email_to: talliedSupplierEmailTo,
+                supplier_email_cc: talliedSupplierEmailCc
+              }
+            }
+          : {})
+      },
+      google_drive_folder_url: null,
+      google_drive_folder_id: null,
+      gps: capturedGps,
+      customRecipients: null
+    };
+
+    setSubmitSyncStatus({ rmaNumber, status: 'saving', error: null, retryPayload: coreSubmitPayload });
+
     (async () => {
       try {
-        const photoMeta = {
-          rmaType: determinedRmaType,
-          customerName: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
-          storeBranch: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
-          supplierName: resolvedSupplierFromPortal,
-          is_unlabeled: activeIsNoBarcode
-        };
+        // Step A: Save core RMA row to Supabase immediately (fast, small payload — prevents dropped inserts & skipped numbers)
+        const res = await catalogService.submitReport(coreSubmitPayload);
 
-        // 1. Upload damaged item photos sequentially so the folder is created once and reused
-        const allUploadedDamagedUrls = [];
-        let rmaDamagedFolderId = null;
-        let rmaDamagedFolderUrl = null;
-
-        for (const p of capturedPhotoFiles) {
-          if (!p?.file) continue;
-          const meta = { ...photoMeta, targetFolderId: rmaDamagedFolderId };
-          let res = null;
-          try {
-            res = await catalogService.uploadPhotoWithDetails(p.file, rmaNumber, 'damaged_items', meta);
-          } catch (upErr) {
-            console.warn('Drive upload error, falling back to base64:', upErr);
-          }
-          if (res?.url) {
-            allUploadedDamagedUrls.push(res.url);
-          } else {
-            try {
-              const b64 = await catalogService.fileToBase64(p.file);
-              if (b64) allUploadedDamagedUrls.push(b64);
-            } catch (b64Err) {
-              console.warn('Base64 fallback error:', b64Err);
-            }
-          }
-          if (res?.rmaFolderId && !rmaDamagedFolderId) {
-            rmaDamagedFolderId = res.rmaFolderId;
-            rmaDamagedFolderUrl = res.rmaFolderUrl;
-          }
-        }
-
-        // 2. Upload official paperwork photos sequentially
-        const paperworkResults = [];
-        let rmaPaperworkFolderId = null;
-        let rmaPaperworkFolderUrl = null;
-
-        for (const item of capturedPaperworkPhotos) {
-          if (!item.file) continue;
-          const meta = { ...photoMeta, targetFolderId: rmaPaperworkFolderId };
-          let res = null;
-          try {
-            res = await catalogService.uploadPhotoWithDetails(item.file, rmaNumber, 'official_paperwork', meta);
-          } catch (upErr) {
-            console.warn('Paperwork upload error, falling back to base64:', upErr);
-          }
-          if (res?.url) {
-            paperworkResults.push(res);
-          } else {
-            try {
-              const b64 = await catalogService.fileToBase64(item.file);
-              if (b64) paperworkResults.push({ url: b64 });
-            } catch (b64Err) {
-              console.warn('Paperwork base64 fallback error:', b64Err);
-            }
-          }
-          if (res?.rmaFolderId && !rmaPaperworkFolderId) {
-            rmaPaperworkFolderId = res.rmaFolderId;
-            rmaPaperworkFolderUrl = res.rmaFolderUrl;
-          }
-        }
-
-        const uploadedPaperworkUrls = paperworkResults.map(r => r?.url).filter(Boolean);
-        const gdriveFolderUrl = rmaDamagedFolderUrl || rmaPaperworkFolderUrl || paperworkResults[0]?.rmaFolderUrl || null;
-        const gdriveFolderId = rmaDamagedFolderId || rmaPaperworkFolderId || paperworkResults[0]?.rmaFolderId || null;
-
-        const res = await catalogService.submitReport({
-          rmaNumber,
-          barcode: activeBarcode,
-          code: cleanActiveSku || null,
-          sku: cleanActiveSku || null,
-          name: effectiveItemName,
-          productName: effectiveItemName,
-          rma_type: determinedRmaType,
-          product: capturedDetectedProduct,
-          quantity: submitQty,
-          unit_name: finalUnit,
-          pieces_per_case: activeResolvedPiecesPerCase,
-          price: unitPrice,
-          price_with_vat: unitPriceVat,
-          reporterName: capturedReporterName,
-          reporterContact: capturedReporterContact,
-          reason: capturedReason,
-          explanation: cleanExplanation,
-          photos: allUploadedDamagedUrls,
-          paperwork_photos: uploadedPaperworkUrls,
-          si_number: capturedSiNumber,
-          dr_number: capturedDrNumber,
-          po_number: capturedPoNumber,
-          invoice_dr_number: capturedInvoiceDrNumber,
-          supplier_name: resolvedSupplierFromPortal,
-          store_branch: capturedStoreBranch,
-          expiry_date: capturedExpiryDate,
-          batch_lot_number: capturedBatchLotNumber,
-          condition_grade: mapReasonToConditionGrade(capturedReason),
-          notes: effectiveIsTestMode ? '[TEST_MODE] Sandbox Return' : null,
-          ai_document_metadata: {
-            ...(capturedPaperworkMetadata || {}),
-            ...(activeIsNoBarcode ? { is_unlabeled: true, provisional_barcode: activeBarcode } : {}),
-            ...(effectiveIsTestMode ? { is_test: true, test_mode: true } : {})
-          },
-          google_drive_folder_url: gdriveFolderUrl,
-          google_drive_folder_id: gdriveFolderId,
-          gps: capturedGps,
-          customRecipients: null
-        });
+        setSubmitSyncStatus((prev) =>
+          prev?.rmaNumber === rmaNumber
+            ? { rmaNumber, status: 'saved', error: null, retryPayload: null }
+            : prev
+        );
 
         if (res?.report) {
           recordSessionSubmittedQr(res.report);
           setRecentReportsList(prev => [res.report, ...prev.filter(r => r.rma_number !== rmaNumber)]);
         }
+
+        // Step B: Upload photos & paperwork to Google Drive asynchronously and patch the saved row
+        if (capturedPhotoFiles.length > 0 || capturedPaperworkPhotos.length > 0) {
+          const photoMeta = {
+            rmaType: determinedRmaType,
+            customerName: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
+            storeBranch: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
+            supplierName: resolvedSupplierFromPortal,
+            is_unlabeled: activeIsNoBarcode
+          };
+
+          const allUploadedDamagedUrls = [];
+          let rmaDamagedFolderId = null;
+          let rmaDamagedFolderUrl = null;
+
+          for (const p of capturedPhotoFiles) {
+            if (!p?.file) continue;
+            const meta = { ...photoMeta, targetFolderId: rmaDamagedFolderId };
+            let upRes = null;
+            try {
+              upRes = await catalogService.uploadPhotoWithDetails(p.file, rmaNumber, 'damaged_items', meta);
+            } catch (upErr) {
+              console.warn('Drive upload error, falling back to base64:', upErr);
+            }
+            if (upRes?.url) {
+              allUploadedDamagedUrls.push(upRes.url);
+            } else {
+              try {
+                const b64 = await catalogService.fileToBase64(p.file);
+                if (b64) allUploadedDamagedUrls.push(b64);
+              } catch (b64Err) {
+                console.warn('Base64 fallback error:', b64Err);
+              }
+            }
+            if (upRes?.rmaFolderId && !rmaDamagedFolderId) {
+              rmaDamagedFolderId = upRes.rmaFolderId;
+              rmaDamagedFolderUrl = upRes.rmaFolderUrl;
+            }
+          }
+
+          const paperworkResults = [];
+          let rmaPaperworkFolderId = null;
+          let rmaPaperworkFolderUrl = null;
+
+          for (const item of capturedPaperworkPhotos) {
+            if (!item.file) continue;
+            const meta = { ...photoMeta, targetFolderId: rmaPaperworkFolderId };
+            let upRes = null;
+            try {
+              upRes = await catalogService.uploadPhotoWithDetails(item.file, rmaNumber, 'official_paperwork', meta);
+            } catch (upErr) {
+              console.warn('Paperwork upload error, falling back to base64:', upErr);
+            }
+            if (upRes?.url) {
+              paperworkResults.push(upRes);
+            } else {
+              try {
+                const b64 = await catalogService.fileToBase64(item.file);
+                if (b64) paperworkResults.push({ url: b64 });
+              } catch (b64Err) {
+                console.warn('Paperwork base64 fallback error:', b64Err);
+              }
+            }
+            if (upRes?.rmaFolderId && !rmaPaperworkFolderId) {
+              rmaPaperworkFolderId = upRes.rmaFolderId;
+              rmaPaperworkFolderUrl = upRes.rmaFolderUrl;
+            }
+          }
+
+          const uploadedPaperworkUrls = paperworkResults.map(r => r?.url).filter(Boolean);
+          const gdriveFolderUrl = rmaDamagedFolderUrl || rmaPaperworkFolderUrl || paperworkResults[0]?.rmaFolderUrl || null;
+          const gdriveFolderId = rmaDamagedFolderId || rmaPaperworkFolderId || paperworkResults[0]?.rmaFolderId || null;
+
+          if (res?.report?.id && (allUploadedDamagedUrls.length > 0 || uploadedPaperworkUrls.length > 0 || gdriveFolderUrl)) {
+            await supabase
+              .from('rma_reports')
+              .update({
+                photos: allUploadedDamagedUrls,
+                paperwork_photos: uploadedPaperworkUrls,
+                ...(gdriveFolderUrl ? { google_drive_folder_url: gdriveFolderUrl } : {}),
+                ...(gdriveFolderId ? { google_drive_folder_id: gdriveFolderId } : {})
+              })
+              .eq('id', res.report.id);
+          }
+        }
+
         setTimeout(() => {
           refreshAllData();
         }, 100);
       } catch (err) {
         console.error('Background report sync error:', err);
-        showToast(`Database sync warning: ${err.message || 'Could not sync report to database'}`, 'error');
+        const errMsg = err?.message || 'Could not save report to database';
+        setSubmitSyncStatus({
+          rmaNumber,
+          status: 'failed',
+          error: errMsg,
+          retryPayload: coreSubmitPayload
+        });
+        showToast(`Failed to save ${rmaNumber} to database: ${errMsg}. Click "Retry Save" on the QR card.`, 'error');
       }
     })();
+  };
+
+  const handleRetryFailedSubmit = async () => {
+    if (!submitSyncStatus?.retryPayload) return;
+    const payload = submitSyncStatus.retryPayload;
+    const targetRma = submitSyncStatus.rmaNumber;
+    setSubmitSyncStatus({ rmaNumber: targetRma, status: 'saving', error: null, retryPayload: payload });
+    try {
+      const res = await catalogService.submitReport(payload);
+      setSubmitSyncStatus({ rmaNumber: targetRma, status: 'saved', error: null, retryPayload: null });
+      if (res?.report) {
+        recordSessionSubmittedQr(res.report);
+        setRecentReportsList(prev => [res.report, ...prev.filter(r => r.rma_number !== targetRma)]);
+      }
+      showToast(`${targetRma} successfully saved to database!`, 'success');
+      setTimeout(() => refreshAllData(), 100);
+    } catch (err) {
+      const errMsg = err?.message || 'Retry failed';
+      setSubmitSyncStatus({ rmaNumber: targetRma, status: 'failed', error: errMsg, retryPayload: payload });
+      showToast(`Retry failed for ${targetRma}: ${errMsg}`, 'error');
+    }
   };
 
   return (
@@ -3730,6 +3819,40 @@ export default function App() {
                     <p className="print:hidden text-[11px] text-slate-500 dark:text-slate-400 pt-1">
                       Download QR (PNG) or resize &amp; print directly onto paper/labels for instant warehouse intake scanning.
                     </p>
+
+                    {/* Live Database Sync Confirmation / Error & Retry Banner */}
+                    {submitSyncStatus?.rmaNumber === submitSuccessReport.rmaNumber && (
+                      <div className="print:hidden pt-1">
+                        {submitSyncStatus.status === 'saving' && (
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[11px] font-bold">
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                            <span>Saving to database...</span>
+                          </div>
+                        )}
+                        {submitSyncStatus.status === 'saved' && (
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>Confirmed saved to records</span>
+                          </div>
+                        )}
+                        {submitSyncStatus.status === 'failed' && (
+                          <div role="alert" className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/70 border-2 border-rose-400 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-xs space-y-2">
+                            <div className="flex items-start gap-1.5 font-bold">
+                              <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                              <span>Failed to save to database: {submitSyncStatus.error || 'Network or server error'}</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={handleRetryFailedSubmit}
+                              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-black text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5" />
+                              <span>Retry Save</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -4149,6 +4272,7 @@ export default function App() {
                           name="intakeItemSupplierName"
                           value={itemSupplierName}
                           onChange={setItemSupplierName}
+                          isTestMode={effectiveIsTestMode}
                           placeholder="Optional: e.g., Supplier A, Suy Sing Commercial Corp"
                           className="w-full pl-10 pr-8 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-600 shadow-2xs"
                         />

@@ -89,3 +89,9 @@ Open `http://localhost:5173` in your browser.
 > **Single Source of Truth**: [`docs/MANUAL_QA_TESTING_CHECKLIST.md`](file:///c:/Users/Danilo.Alvaro/Desktop/Finance%20Systems/rma-portal-v2/docs/MANUAL_QA_TESTING_CHECKLIST.md) is our binding Quality Assurance testing contract.
 > **Enforcement Rule**: WHENEVER any developer or AI assistant modifies, adds, or removes any UI button, modal, form input, or API endpoint in this project, they **MUST simultaneously update** `docs/MANUAL_QA_TESTING_CHECKLIST.md` with the new test cases and checkboxes `[ ]`.
 
+
+
+## Recent Updates (2026-12-05)
+- **Missing Barcode Resolution:** Added `isMissingBarcodeReport()` helper and cleared `ai_document_metadata.is_unlabeled` whenever a real barcode is saved.
+- **Supplier Emails Directory Single Source of Truth:** Enforced `admin`/`super_admin`-only visibility with Live/Test mode isolation; embedded hidden `SupplierDirectory` sheet + non-blocking Excel Data Validation dropdown + `VLOOKUP` To/CC formulas in New RMA `.xlsx` attachments; added auto-upsert on email/Excel edits and Public Supplier RTV dropdown tallying.
+- **Instant-QR Reliable DB Sync:** Persists core `rma_reports` rows immediately before background Drive photo uploads, with live save-confirmation status, `beforeunload` protection, and a **Retry Save** button on failure.

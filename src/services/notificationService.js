@@ -1495,10 +1495,17 @@ export const notificationService = {
       }));
       let xlsxMirrorAttachment = null;
       try {
+        let activeSupplierDirectory = [];
+        try {
+          activeSupplierDirectory = await supplierDirectoryService.loadDirectory({ isTestMode: Boolean(isTestMode) });
+        } catch {
+          activeSupplierDirectory = supplierDirectoryService.getCachedDirectory({ isTestMode: Boolean(isTestMode) }) || [];
+        }
         xlsxMirrorAttachment = buildRmaAlertXlsxAttachment(report, {
           subject,
           editUrl,
-          resolvedRecipients: { toList, ccList: finalCcList }
+          resolvedRecipients: { toList, ccList: finalCcList },
+          supplierDirectory: activeSupplierDirectory
         });
       } catch (xlsxErr) {
         console.warn('Notice generating RMA alert mirror .xlsx attachment:', xlsxErr?.message || xlsxErr);

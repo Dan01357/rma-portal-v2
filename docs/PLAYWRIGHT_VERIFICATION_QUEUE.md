@@ -259,3 +259,15 @@
 - **What to Verify with Playwright:**
   1. Submit a new RMA for a catalog product that has a saved supplier in the `products` table.
   2. Assert the RMA is saved as `Pending Assignment` and displays **`Pending Assignment`** consistently across the New RMA Email, Admin Supplier Claims Hub, Customer Hub, and `GET /api/v1/rma` API response until an Admin explicitly assigns a supplier.
+
+
+---
+
+## Batch 2026-12-05 — Missing Barcode Clearing, Supplier Directory Single Source of Truth & Instant-QR Reliable DB Sync
+- **Unit Test:** `node --test tests/unit/rmaFixes20261205.test.mjs`
+- **Playwright Spec:** `npx playwright test tests/13-batch-2026-12-05-verification.spec.js`
+- **Coverage:**
+  1. Editing a missing-barcode RMA to save a real barcode clears `ai_document_metadata.is_unlabeled` and immediately hides `"🏷️ Missing Barcode"`.
+  2. Supplier Emails Directory is restricted to `admin` and `super_admin` roles with strict Live vs. Test isolation; New RMA `.xlsx` attachments embed a hidden `SupplierDirectory` sheet, non-blocking Supplier Name dropdown, and `VLOOKUP` To/CC formulas; email/Excel edits auto-upsert new manual suppliers.
+  3. Public Supplier RTV portal displays saved Supplier Directory names in the dropdown and tallies saved `To`/`CC` emails on submit.
+  4. Instant QR card persists the core `rma_reports` row first (before photo uploads) and shows live `"Saving to database..."` → `"Confirmed saved to records"` or `"Failed to save to database"` with **Retry Save**.

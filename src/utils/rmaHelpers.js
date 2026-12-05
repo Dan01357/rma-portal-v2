@@ -40,6 +40,22 @@ export function isUnlabeledBarcode(barcode) {
 }
 
 /**
+ * Determines whether an RMA report still has a missing / provisional barcode.
+ * A saved real (non-empty, non-NO-LABEL) barcode ALWAYS clears the missing-barcode state,
+ * even if legacy rows still carry `ai_document_metadata.is_unlabeled === true`.
+ */
+export function isMissingBarcodeReport(reportOrBarcode) {
+  if (!reportOrBarcode) return false;
+  if (typeof reportOrBarcode === 'string') {
+    const trimmed = reportOrBarcode.trim();
+    return !trimmed || isUnlabeledBarcode(trimmed);
+  }
+  const bc = String(reportOrBarcode.barcode || '').trim();
+  if (bc && !isUnlabeledBarcode(bc)) return false;
+  return !bc || isUnlabeledBarcode(bc) || Boolean(reportOrBarcode.ai_document_metadata?.is_unlabeled);
+}
+
+/**
  * Automatically maps a user-selected defect reason to its corresponding condition grade.
  */
 export function mapReasonToConditionGrade(reason) {
