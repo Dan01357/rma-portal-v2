@@ -1524,18 +1524,12 @@ export default function SimpleSupplierRtvWizardModal({
                   {workingBatchReports.map((rep, repIdx) => {
                     const num = rep.rma_number || rep.rmaNumber || String(rep.id || '');
                     const canRemove = workingBatchReports.length > 1;
-                    const batchEntry = batchRmaEntries.find((e) => e.rmaKey === num);
                     return (
                       <span
                         key={num || repIdx}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 font-mono text-[11px] font-bold text-indigo-900 dark:text-indigo-100"
                       >
                         <span>{num}</span>
-                        {batchEntry && (
-                          <span className="px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-950/70 text-purple-800 dark:text-purple-200 font-sans text-[10px] font-black">
-                            {batchEntry.selectedKeys.length}/{batchEntry.lines.length} items
-                          </span>
-                        )}
                         {rep.supplier_name && rep.supplier_name !== 'Pending Assignment' && (
                           <span className="font-sans text-[10px] text-slate-500 font-normal">({rep.supplier_name})</span>
                         )}

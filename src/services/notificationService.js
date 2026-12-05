@@ -15,6 +15,7 @@
 import { supabase } from '../supabaseClient';
 import { authService } from './authService';
 import { inviteService } from './inviteService';
+import { supplierDirectoryService } from './supplierDirectoryService';
 import {
   DEFAULT_SANDBOX_EMAIL,
   DEFAULT_FOLLOWUP_CONFIG,
@@ -1497,9 +1498,9 @@ export const notificationService = {
       try {
         let activeSupplierDirectory = [];
         try {
-          activeSupplierDirectory = await supplierDirectoryService.loadDirectory({ isTestMode: Boolean(isTestMode) });
+          activeSupplierDirectory = await supplierDirectoryService.loadDirectory({ isTestMode: Boolean(testActive) });
         } catch {
-          activeSupplierDirectory = supplierDirectoryService.getCachedDirectory({ isTestMode: Boolean(isTestMode) }) || [];
+          activeSupplierDirectory = supplierDirectoryService.getCachedDirectory({ isTestMode: Boolean(testActive) }) || [];
         }
         xlsxMirrorAttachment = buildRmaAlertXlsxAttachment(report, {
           subject,
@@ -2742,6 +2743,12 @@ export const notificationService = {
         closeReason
       });
 
+      const closedIntakePhotos = collectIntakePhotosFromReports([report], allReports || [report]);
+      const closedPhotoAttachments = closedIntakePhotos.slice(0, MAX_REMOTE_IMAGE_ATTACHMENTS).map((url, idx) => ({
+        filename: `damaged_item_photo_${idx + 1}.jpg`,
+        path: url
+      }));
+
       const res = await fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2758,7 +2765,7 @@ export const notificationService = {
           ...(liveClosedPreview ? { liveRecipientsPreview: liveClosedPreview } : {}),
           emailType: 'followup_closed',
           sandboxEmail,
-          attachments: []
+          attachments: closedPhotoAttachments
         })
       });
       const data = await res.json().catch(() => null);

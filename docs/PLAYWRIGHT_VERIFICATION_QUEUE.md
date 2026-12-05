@@ -2,7 +2,7 @@
 
 > **Status Summary:**
 > - **Items #1–#22 (2026-12-03 – 2026-12-04):** **✅ FINISHED / COMPLETED** — Skip these during future Playwright debugging runs.
-> - **Items #23–#31 (2026-12-05 Batch):** **⏳ PENDING PLAYWRIGHT VERIFICATION** — Run Playwright checks on these items in the next debugging session.
+> - **Items #23–#31 & Batch 2026-12-05 (2026-12-05):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/13-batch-2026-12-05-verification.spec.js`, 6/6 passed) & unit tests (`tests/unit/rmaFixes20261205.test.mjs`, 2/2 passed), including fix for the public portal white-screen crash (`CheckCircle2` → `CheckCircle` in `src/App.jsx`).
 
 ---
 
@@ -201,7 +201,7 @@
 
 ---
 
-## ⏳ PENDING PLAYWRIGHT VERIFICATION — 2026-12-05 Batch (Items #23–#31)
+## ✅ COMPLETED / FINISHED — 2026-12-05 Batch (Items #23–#31 — SKIP)
 
 ### 23. Unencrypted `.xlsx` Attachments on ALL Supplier-Facing Emails
 - **Files Changed:** `api/send-email.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/dailyMatrixEmailHandler.js`
@@ -263,7 +263,7 @@
 
 ---
 
-## Batch 2026-12-05 — Missing Barcode Clearing, Supplier Directory Single Source of Truth & Instant-QR Reliable DB Sync
+## ✅ COMPLETED / FINISHED — Batch 2026-12-05 (Missing Barcode Clearing, Supplier Directory Single Source of Truth & Instant-QR Reliable DB Sync)
 - **Unit Test:** `node --test tests/unit/rmaFixes20261205.test.mjs`
 - **Playwright Spec:** `npx playwright test tests/13-batch-2026-12-05-verification.spec.js`
 - **Coverage:**

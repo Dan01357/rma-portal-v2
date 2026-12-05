@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-05T04:43:56.782Z
+Generated At: 2026-12-05T06:40:55.773Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -2814,6 +2814,8 @@ Used to reconcile **our warehouse records (`Self`)** against **the counterparty'
 - `Supplier Email (To)` and `Supplier Email (CC)` cells include `IFERROR(VLOOKUP(...))` formulas to display saved multiple `To`/`CC` recipients automatically when a dropdown supplier is chosen.
 - When an edited `.xlsx` / email edit is synced back, any matched supplier tallies its saved `To`/`CC` recipients, and any manually entered new supplier name (and emails) is automatically upserted into the active mode's Supplier Emails Directory.
 
+- **Hotfix (2026-12-05):** Fixed `supplierDirectoryService` import and `testActive` mode lookup in `notificationService.js` so New RMA Alert emails always attach the exact subject-matched `.xlsx` mirror workbook (`<Email Subject>.xlsx`, no date/time suffix) alongside all damaged item proof photos.
+
 --- END FILE: docs/EXCEL_REPORTS_COLUMN_GUIDE.md ---
 
 --- START FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
@@ -4949,6 +4951,8 @@ Each test scenario defines:
 - [ ] **Excel Dropdown & Auto-Upsert:** Open a New RMA Alert `.xlsx` in Excel → verify `Supplier / Vendor Name` has a working dropdown of saved suppliers, allows manual typing, and auto-populates `To`/`CC` emails; verify manual entries upsert into the active mode's Supplier Emails Directory on sync.
 - [ ] **Public Supplier RTV Dropdown:** Verify Supplier Name dropdown lists saved directory names and tallies saved `To`/`CC` emails on submit.
 - [ ] **Instant-QR Reliable DB Sync:** Submit a new RMA → verify QR appears instantly with `"Saving to database..."` → `"Confirmed saved to records"`, and verify error banner + **Retry Save** when offline/failing.
+- [ ] **New RMA Email Photos + Subject-Matched `.xlsx` Attachment:** Submit a new RMA with damaged-item photo(s) → confirm the QR card renders without white screen, and the delivered email includes both inline `PROOF PHOTOS` / photo attachments AND `<RMA-YYYY-NNNNN-XXXXX>.xlsx` (matching the exact email subject with no date/time suffix).
+- [ ] **Process Consolidated Batch Button:** Select 2+ RMAs in Supplier Claims Hub and click **⚡ Process Consolidated Batch** → confirm `SimpleSupplierRtvWizardModal` opens cleanly with zero white screen.
 
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
@@ -4957,7 +4961,7 @@ Each test scenario defines:
 
 > **Status Summary:**
 > - **Items #1–#22 (2026-12-03 – 2026-12-04):** **✅ FINISHED / COMPLETED** — Skip these during future Playwright debugging runs.
-> - **Items #23–#31 (2026-12-05 Batch):** **⏳ PENDING PLAYWRIGHT VERIFICATION** — Run Playwright checks on these items in the next debugging session.
+> - **Items #23–#31 & Batch 2026-12-05 (2026-12-05):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/13-batch-2026-12-05-verification.spec.js`, 6/6 passed) & unit tests (`tests/unit/rmaFixes20261205.test.mjs`, 2/2 passed), including fix for the public portal white-screen crash (`CheckCircle2` → `CheckCircle` in `src/App.jsx`).
 
 ---
 
@@ -5156,7 +5160,7 @@ Each test scenario defines:
 
 ---
 
-## ⏳ PENDING PLAYWRIGHT VERIFICATION — 2026-12-05 Batch (Items #23–#31)
+## ✅ COMPLETED / FINISHED — 2026-12-05 Batch (Items #23–#31 — SKIP)
 
 ### 23. Unencrypted `.xlsx` Attachments on ALL Supplier-Facing Emails
 - **Files Changed:** `api/send-email.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/dailyMatrixEmailHandler.js`
@@ -5218,7 +5222,7 @@ Each test scenario defines:
 
 ---
 
-## Batch 2026-12-05 — Missing Barcode Clearing, Supplier Directory Single Source of Truth & Instant-QR Reliable DB Sync
+## ✅ COMPLETED / FINISHED — Batch 2026-12-05 (Missing Barcode Clearing, Supplier Directory Single Source of Truth & Instant-QR Reliable DB Sync)
 - **Unit Test:** `node --test tests/unit/rmaFixes20261205.test.mjs`
 - **Playwright Spec:** `npx playwright test tests/13-batch-2026-12-05-verification.spec.js`
 - **Coverage:**
@@ -5999,6 +6003,9 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 - **Missing Barcode Resolution:** Saving a real barcode on an unlabeled RMA automatically clears `ai_document_metadata.is_unlabeled` and removes the `"Missing Barcode"` badge across all admin tables and modals.
 - **Supplier Emails Directory Single Source of Truth:** Restricted to `admin` and `super_admin` roles with strict Live vs. Test isolation. Drives the Supplier Name dropdown in both the Public Supplier RTV portal and New RMA Alert `.xlsx` attachments (with automatic `To`/`CC` email tallying and auto-upsert of manually typed suppliers).
 - **Instant-QR Reliable Database Sync:** Core RMA rows are now committed to Supabase immediately before asynchronous Google Drive photo uploads, displaying live save confirmation (`Confirmed saved to records`) or an error banner with **Retry Save** on the QR card without delaying QR display.
+
+- **New RMA Email Photo & Mirror Excel Reliability (2026-12-05 Hotfix):** New RMA alert emails wait until damaged-item photo uploads complete before dispatching (preserving instant QR display + instant DB persistence), ensuring every New RMA, `RMASTATUS` Follow-Up, Lifecycle, and Case Closed email includes inline & attached damaged item proof photos plus the exact subject-matched `.xlsx` mirror attachment (`RMA-YYYY-NNNNN-XXXXX.xlsx`, zero date/time suffix).
+- **Consolidated Batch & Submit Stability:** Fixed white-screen regressions on Public RMA submit (`CheckCircle` icon import) and Supplier Claims **⚡ Process Consolidated Batch** (`SimpleSupplierRtvWizardModal` stale `batchRmaEntries` removal).
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -21567,6 +21574,7 @@ export default function App() {
     const talliedSupplierEmailTo = matchedPortalSupplierDir?.email_to || '';
     const talliedSupplierEmailCc = matchedPortalSupplierDir?.email_cc || '';
 
+    const hasPendingMediaUploads = capturedPhotoFiles.length > 0 || capturedPaperworkPhotos.length > 0;
     const coreSubmitPayload = {
       rmaNumber,
       barcode: activeBarcode,
@@ -21621,7 +21629,8 @@ export default function App() {
       google_drive_folder_url: null,
       google_drive_folder_id: null,
       gps: capturedGps,
-      customRecipients: null
+      customRecipients: null,
+      deferEmail: hasPendingMediaUploads
     };
 
     setSubmitSyncStatus({ rmaNumber, status: 'saving', error: null, retryPayload: coreSubmitPayload });
@@ -21725,6 +21734,24 @@ export default function App() {
               })
               .eq('id', res.report.id);
           }
+
+          // Step C: Dispatch the New RMA Alert email NOW with all uploaded damaged item photos & mirror Excel attached!
+          const enrichedReportForEmail = {
+            ...(res?.report || coreSubmitPayload),
+            photos: allUploadedDamagedUrls,
+            paperwork_photos: uploadedPaperworkUrls,
+            ...(gdriveFolderUrl ? { google_drive_folder_url: gdriveFolderUrl } : {}),
+            ...(gdriveFolderId ? { google_drive_folder_id: gdriveFolderId } : {})
+          };
+          if (res?.report) {
+            recordSessionSubmittedQr(enrichedReportForEmail);
+            setRecentReportsList(prev => [enrichedReportForEmail, ...prev.filter(r => r.rma_number !== rmaNumber)]);
+          }
+          notificationService.sendRMANotification(enrichedReportForEmail, effectiveIsTestMode, {
+            customRecipients: null
+          }).catch(emailErr => {
+            console.warn('Background RMA report notification notice (with photos):', emailErr?.message || emailErr);
+          });
         }
 
         setTimeout(() => {
@@ -21746,7 +21773,7 @@ export default function App() {
 
   const handleRetryFailedSubmit = async () => {
     if (!submitSyncStatus?.retryPayload) return;
-    const payload = submitSyncStatus.retryPayload;
+    const payload = { ...submitSyncStatus.retryPayload, deferEmail: false };
     const targetRma = submitSyncStatus.rmaNumber;
     setSubmitSyncStatus({ rmaNumber: targetRma, status: 'saving', error: null, retryPayload: payload });
     try {
@@ -22144,7 +22171,7 @@ export default function App() {
                         )}
                         {submitSyncStatus.status === 'saved' && (
                           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
-                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            <CheckCircle className="w-3.5 h-3.5 shrink-0" />
                             <span>Confirmed saved to records</span>
                           </div>
                         )}
@@ -54117,18 +54144,12 @@ export default function SimpleSupplierRtvWizardModal({
                   {workingBatchReports.map((rep, repIdx) => {
                     const num = rep.rma_number || rep.rmaNumber || String(rep.id || '');
                     const canRemove = workingBatchReports.length > 1;
-                    const batchEntry = batchRmaEntries.find((e) => e.rmaKey === num);
                     return (
                       <span
                         key={num || repIdx}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 font-mono text-[11px] font-bold text-indigo-900 dark:text-indigo-100"
                       >
                         <span>{num}</span>
-                        {batchEntry && (
-                          <span className="px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-950/70 text-purple-800 dark:text-purple-200 font-sans text-[10px] font-black">
-                            {batchEntry.selectedKeys.length}/{batchEntry.lines.length} items
-                          </span>
-                        )}
                         {rep.supplier_name && rep.supplier_name !== 'Pending Assignment' && (
                           <span className="font-sans text-[10px] text-slate-500 font-normal">({rep.supplier_name})</span>
                         )}
@@ -65200,7 +65221,8 @@ export const catalogService = {
     parent_rma_id = null,
     condition_grade = null,
     notes = null,
-    customRecipients = null
+    customRecipients = null,
+    deferEmail = false
   }) {
     const cleanBarcode = String(barcode || '').trim();
     if (!cleanBarcode) throw new Error('A barcode is required to report a return.');
@@ -65460,11 +65482,13 @@ export const catalogService = {
       reportRow?.ai_document_metadata?.is_test === true ||
       reportRow?.ai_document_metadata?.test_mode === true
     );
-    notificationService.sendRMANotification(finalReport, isTestActive, {
-      customRecipients: customRecipients || null
-    }).catch(err => {
-      console.warn('Background RMA report notification notice:', err.message);
-    });
+    if (!deferEmail) {
+      notificationService.sendRMANotification(finalReport, isTestActive, {
+        customRecipients: customRecipients || null
+      }).catch(err => {
+        console.warn('Background RMA report notification notice:', err.message);
+      });
+    }
 
     // 3. Catalog database synchronization (asynchronous non-blocking to ensure instant submission):
     if (isKnown) {
@@ -68871,6 +68895,7 @@ export const inviteService = {
 import { supabase } from '../supabaseClient';
 import { authService } from './authService';
 import { inviteService } from './inviteService';
+import { supplierDirectoryService } from './supplierDirectoryService';
 import {
   DEFAULT_SANDBOX_EMAIL,
   DEFAULT_FOLLOWUP_CONFIG,
@@ -70353,9 +70378,9 @@ export const notificationService = {
       try {
         let activeSupplierDirectory = [];
         try {
-          activeSupplierDirectory = await supplierDirectoryService.loadDirectory({ isTestMode: Boolean(isTestMode) });
+          activeSupplierDirectory = await supplierDirectoryService.loadDirectory({ isTestMode: Boolean(testActive) });
         } catch {
-          activeSupplierDirectory = supplierDirectoryService.getCachedDirectory({ isTestMode: Boolean(isTestMode) }) || [];
+          activeSupplierDirectory = supplierDirectoryService.getCachedDirectory({ isTestMode: Boolean(testActive) }) || [];
         }
         xlsxMirrorAttachment = buildRmaAlertXlsxAttachment(report, {
           subject,
@@ -71598,6 +71623,12 @@ export const notificationService = {
         closeReason
       });
 
+      const closedIntakePhotos = collectIntakePhotosFromReports([report], allReports || [report]);
+      const closedPhotoAttachments = closedIntakePhotos.slice(0, MAX_REMOTE_IMAGE_ATTACHMENTS).map((url, idx) => ({
+        filename: `damaged_item_photo_${idx + 1}.jpg`,
+        path: url
+      }));
+
       const res = await fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -71614,7 +71645,7 @@ export const notificationService = {
           ...(liveClosedPreview ? { liveRecipientsPreview: liveClosedPreview } : {}),
           emailType: 'followup_closed',
           sandboxEmail,
-          attachments: []
+          attachments: closedPhotoAttachments
         })
       });
       const data = await res.json().catch(() => null);

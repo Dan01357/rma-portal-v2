@@ -3254,6 +3254,7 @@ export default function App() {
     const talliedSupplierEmailTo = matchedPortalSupplierDir?.email_to || '';
     const talliedSupplierEmailCc = matchedPortalSupplierDir?.email_cc || '';
 
+    const hasPendingMediaUploads = capturedPhotoFiles.length > 0 || capturedPaperworkPhotos.length > 0;
     const coreSubmitPayload = {
       rmaNumber,
       barcode: activeBarcode,
@@ -3308,7 +3309,8 @@ export default function App() {
       google_drive_folder_url: null,
       google_drive_folder_id: null,
       gps: capturedGps,
-      customRecipients: null
+      customRecipients: null,
+      deferEmail: hasPendingMediaUploads
     };
 
     setSubmitSyncStatus({ rmaNumber, status: 'saving', error: null, retryPayload: coreSubmitPayload });
@@ -3412,6 +3414,24 @@ export default function App() {
               })
               .eq('id', res.report.id);
           }
+
+          // Step C: Dispatch the New RMA Alert email NOW with all uploaded damaged item photos & mirror Excel attached!
+          const enrichedReportForEmail = {
+            ...(res?.report || coreSubmitPayload),
+            photos: allUploadedDamagedUrls,
+            paperwork_photos: uploadedPaperworkUrls,
+            ...(gdriveFolderUrl ? { google_drive_folder_url: gdriveFolderUrl } : {}),
+            ...(gdriveFolderId ? { google_drive_folder_id: gdriveFolderId } : {})
+          };
+          if (res?.report) {
+            recordSessionSubmittedQr(enrichedReportForEmail);
+            setRecentReportsList(prev => [enrichedReportForEmail, ...prev.filter(r => r.rma_number !== rmaNumber)]);
+          }
+          notificationService.sendRMANotification(enrichedReportForEmail, effectiveIsTestMode, {
+            customRecipients: null
+          }).catch(emailErr => {
+            console.warn('Background RMA report notification notice (with photos):', emailErr?.message || emailErr);
+          });
         }
 
         setTimeout(() => {
@@ -3433,7 +3453,7 @@ export default function App() {
 
   const handleRetryFailedSubmit = async () => {
     if (!submitSyncStatus?.retryPayload) return;
-    const payload = submitSyncStatus.retryPayload;
+    const payload = { ...submitSyncStatus.retryPayload, deferEmail: false };
     const targetRma = submitSyncStatus.rmaNumber;
     setSubmitSyncStatus({ rmaNumber: targetRma, status: 'saving', error: null, retryPayload: payload });
     try {
@@ -3831,7 +3851,7 @@ export default function App() {
                         )}
                         {submitSyncStatus.status === 'saved' && (
                           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
-                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            <CheckCircle className="w-3.5 h-3.5 shrink-0" />
                             <span>Confirmed saved to records</span>
                           </div>
                         )}

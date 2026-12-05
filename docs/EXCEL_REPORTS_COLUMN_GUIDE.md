@@ -241,3 +241,5 @@ Used to reconcile **our warehouse records (`Self`)** against **the counterparty'
 - The `Supplier / Vendor Name` cell includes an Excel Data Validation dropdown (`showErrorMessage="0"`) so editors can pick a saved supplier name without guessing spelling **or** type a new supplier name manually.
 - `Supplier Email (To)` and `Supplier Email (CC)` cells include `IFERROR(VLOOKUP(...))` formulas to display saved multiple `To`/`CC` recipients automatically when a dropdown supplier is chosen.
 - When an edited `.xlsx` / email edit is synced back, any matched supplier tallies its saved `To`/`CC` recipients, and any manually entered new supplier name (and emails) is automatically upserted into the active mode's Supplier Emails Directory.
+
+- **Hotfix (2026-12-05):** Fixed `supplierDirectoryService` import and `testActive` mode lookup in `notificationService.js` so New RMA Alert emails always attach the exact subject-matched `.xlsx` mirror workbook (`<Email Subject>.xlsx`, no date/time suffix) alongside all damaged item proof photos.

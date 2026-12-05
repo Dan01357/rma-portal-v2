@@ -1310,7 +1310,8 @@ export const catalogService = {
     parent_rma_id = null,
     condition_grade = null,
     notes = null,
-    customRecipients = null
+    customRecipients = null,
+    deferEmail = false
   }) {
     const cleanBarcode = String(barcode || '').trim();
     if (!cleanBarcode) throw new Error('A barcode is required to report a return.');
@@ -1570,11 +1571,13 @@ export const catalogService = {
       reportRow?.ai_document_metadata?.is_test === true ||
       reportRow?.ai_document_metadata?.test_mode === true
     );
-    notificationService.sendRMANotification(finalReport, isTestActive, {
-      customRecipients: customRecipients || null
-    }).catch(err => {
-      console.warn('Background RMA report notification notice:', err.message);
-    });
+    if (!deferEmail) {
+      notificationService.sendRMANotification(finalReport, isTestActive, {
+        customRecipients: customRecipients || null
+      }).catch(err => {
+        console.warn('Background RMA report notification notice:', err.message);
+      });
+    }
 
     // 3. Catalog database synchronization (asynchronous non-blocking to ensure instant submission):
     if (isKnown) {
