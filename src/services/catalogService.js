@@ -2746,10 +2746,137 @@ export const catalogService = {
   },
 
   /**
+   * Reliably persists uploaded proof photos, paperwork photos, and Google Drive folder links
+   * onto an existing rma_reports row.
+   * - Checks Supabase { data, error } explicitly (never silently ignores failed PATCHes)
+   * - Retries transient network/timeout failures with backoff
+   * - Strips optional unmigrated columns if reported by PostgREST schema cache
+   * - Falls back to matching by rma_number if numeric id is absent
+   * - Falls back to server-side /api/upload-photo (action: 'sync_report_photos') if direct browser->Supabase PATCH fails
+   */
+  async syncReportMedia(
+    { id = null, rmaNumber = null, rma_number = null } = {},
+    {
+      photos = undefined,
+      paperwork_photos = undefined,
+      google_drive_folder_url = null,
+      google_drive_folder_id = null,
+      audit_trail = undefined,
+      mergeExisting = true
+    } = {}
+  ) {
+    const cleanId = id !== null && id !== undefined && /^\d+$/.test(String(id).trim())
+      ? parseInt(String(id).trim(), 10)
+      : null;
+    const cleanRma = String(rmaNumber || rma_number || '').trim() || null;
+    if (!cleanId && !cleanRma) {
+      throw new Error('Cannot sync report media: missing report ID or RMA number.');
+    }
+
+    const cleanList = (val) => {
+      if (val === undefined) return undefined;
+      const arr = Array.isArray(val) ? val : (val ? [val] : []);
+      return Array.from(new Set(arr.map((u) => String(u || '').trim()).filter(Boolean)));
+    };
+
+    const nextPhotos = cleanList(photos);
+    const nextPaperwork = cleanList(paperwork_photos);
+    const basePayload = {};
+    if (nextPhotos !== undefined) basePayload.photos = nextPhotos;
+    if (nextPaperwork !== undefined) basePayload.paperwork_photos = nextPaperwork;
+    if (google_drive_folder_url) basePayload.google_drive_folder_url = String(google_drive_folder_url).trim();
+    if (google_drive_folder_id) basePayload.google_drive_folder_id = String(google_drive_folder_id).trim();
+    if (Array.isArray(audit_trail)) basePayload.audit_trail = audit_trail;
+
+    if (Object.keys(basePayload).length === 0) {
+      return null;
+    }
+
+    let currentPayload = { ...basePayload };
+    let lastError = null;
+
+    // 1. Direct Supabase PATCH with retry & missing-column stripping
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        let query = supabase.from('rma_reports').update(currentPayload);
+        query = cleanId ? query.eq('id', cleanId) : query.eq('rma_number', cleanRma);
+        const { data, error } = await query.select('*').maybeSingle();
+        if (!error) {
+          if (data) return data;
+          // If cleanId matched 0 rows and we also have cleanRma, try once by rma_number
+          if (cleanId && cleanRma) {
+            const { data: byRma, error: byRmaErr } = await supabase
+              .from('rma_reports')
+              .update(currentPayload)
+              .eq('rma_number', cleanRma)
+              .select('*')
+              .maybeSingle();
+            if (!byRmaErr && byRma) return byRma;
+            if (byRmaErr) lastError = byRmaErr;
+          } else {
+            return null;
+          }
+        } else {
+          lastError = error;
+          const msg = String(error.message || '');
+          const colMatch =
+            msg.match(/Could not find the '([^']+)' column/i) ||
+            msg.match(/column rma_reports\.([a-zA-Z0-9_]+) does not exist/i);
+          if (colMatch && colMatch[1] && colMatch[1] in currentPayload && colMatch[1] !== 'photos') {
+            delete currentPayload[colMatch[1]];
+            continue;
+          }
+        }
+      } catch (err) {
+        lastError = err;
+      }
+
+      if (attempt < 2) {
+        await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+      }
+    }
+
+    // 2. Server-side fallback via Vercel /api/upload-photo (bypasses browser->Supabase timeouts)
+    try {
+      const apiRes = await fetch('/api/upload-photo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'sync_report_photos',
+          reportId: cleanId,
+          rmaNumber: cleanRma,
+          photos: nextPhotos,
+          paperwork_photos: nextPaperwork,
+          google_drive_folder_url: google_drive_folder_url || null,
+          google_drive_folder_id: google_drive_folder_id || null,
+          audit_trail: Array.isArray(audit_trail) ? audit_trail : undefined,
+          mergeExisting
+        })
+      });
+      if (apiRes.ok) {
+        const apiJson = await apiRes.json();
+        if (apiJson?.success) {
+          return apiJson.report || null;
+        }
+        if (apiJson?.error) {
+          lastError = new Error(apiJson.error);
+        }
+      } else {
+        const errText = await apiRes.text().catch(() => '');
+        lastError = new Error(errText || `Server photo sync failed (HTTP ${apiRes.status})`);
+      }
+    } catch (apiErr) {
+      if (!lastError) lastError = apiErr;
+    }
+
+    throw lastError || new Error('Failed to persist report photos to database.');
+  },
+
+  /**
    * Appends newly uploaded evidence photo URLs to an existing recorded RMA report
    * (Customer Hub, Supplier RTV, or Test Mode Sandbox).
    */
-  async appendReportPhotos(report, newPhotoUrls = [], { googleDriveFolderUrl = null, actorName = 'Staff' } = {}) {
+  async appendReportPhotos(report, newPhotoUrls = [], { googleDriveFolderUrl = null, googleDriveFolderId = null, actorName = 'Staff' } = {}) {
     if (!report || (!report.id && !report.rma_number)) {
       throw new Error('Cannot attach photos: missing RMA report identifier.');
     }
@@ -2764,8 +2891,8 @@ export const catalogService = {
       ? report.photos
       : (Array.isArray(report.photo_urls) ? report.photo_urls : (report.photo_url ? [report.photo_url] : []));
     const mergedPhotos = Array.from(new Set([...existingPhotos.map((u) => String(u || '').trim()).filter(Boolean), ...cleanNewUrls]));
-    const primaryPhotoUrl = report.photo_url || mergedPhotos[0] || null;
     const mergedDriveFolder = report.google_drive_folder_url || googleDriveFolderUrl || null;
+    const mergedDriveFolderId = report.google_drive_folder_id || googleDriveFolderId || null;
 
     const nowIso = new Date().toISOString();
     const existingAudit = Array.isArray(report.audit_trail) ? report.audit_trail : [];
@@ -2778,24 +2905,23 @@ export const catalogService = {
     };
     const nextAudit = [...existingAudit, auditEntry];
 
-    const updatePayload = {
-      photos: mergedPhotos,
-      photo_url: primaryPhotoUrl,
-      ...(mergedDriveFolder ? { google_drive_folder_url: mergedDriveFolder } : {}),
-      audit_trail: nextAudit
-    };
-
-    const cleanId = report.id && /^\d+$/.test(String(report.id)) ? parseInt(report.id, 10) : null;
-    let query = supabase.from('rma_reports').update(updatePayload);
-    query = cleanId ? query.eq('id', cleanId) : query.eq('rma_number', report.rma_number);
-    const { data, error } = await query.select('*').maybeSingle();
-    if (error) {
-      throw error;
-    }
+    const data = await this.syncReportMedia(
+      { id: report.id, rmaNumber: report.rma_number },
+      {
+        photos: mergedPhotos,
+        google_drive_folder_url: mergedDriveFolder,
+        google_drive_folder_id: mergedDriveFolderId,
+        audit_trail: nextAudit,
+        mergeExisting: true
+      }
+    );
 
     const updated = data || {
       ...report,
-      ...updatePayload,
+      photos: mergedPhotos,
+      ...(mergedDriveFolder ? { google_drive_folder_url: mergedDriveFolder } : {}),
+      ...(mergedDriveFolderId ? { google_drive_folder_id: mergedDriveFolderId } : {}),
+      audit_trail: nextAudit,
       photo_urls: mergedPhotos
     };
     this.notifyChange('report-updated', { id: updated.id, rmaNumber: updated.rma_number, report: updated });

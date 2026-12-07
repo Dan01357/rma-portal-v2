@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { setCorsHeaders } from './_lib/auth.js';
 import { inspectPaperworkWithGemini, inspectDriverLicenseWithGemini, inspectTruckPlateWithGemini } from './_lib/geminiInspector.js';
+import { supabase } from './_lib/supabase.js';
 
 /**
  * Cache access token across warm lambda invocations
@@ -404,6 +405,104 @@ export default async function handler(req, res) {
 
   // Robust body parsing across Vercel / Node runtime
   const parsedBody = await parseRequestBody(req);
+
+  const isSyncReportPhotosAction =
+    req.query?.action === 'sync_report_photos' ||
+    parsedBody?.action === 'sync_report_photos';
+
+  if (isSyncReportPhotosAction) {
+    if (req.method !== 'POST') {
+      return res.status(405).json({ success: false, error: 'Method Not Allowed' });
+    }
+    try {
+      const rawId = parsedBody?.reportId ?? parsedBody?.id ?? null;
+      const cleanId = rawId !== null && /^\d+$/.test(String(rawId).trim()) ? parseInt(String(rawId).trim(), 10) : null;
+      const cleanRma = String(parsedBody?.rmaNumber || parsedBody?.rma_number || '').trim() || null;
+      if (!cleanId && !cleanRma) {
+        return res.status(400).json({ success: false, error: 'Missing reportId or rmaNumber' });
+      }
+
+      const toCleanUrlList = (val) => {
+        if (!val) return [];
+        const arr = Array.isArray(val) ? val : [val];
+        return arr.map((u) => String(u || '').trim()).filter(Boolean);
+      };
+
+      const incomingPhotos = parsedBody?.photos !== undefined ? toCleanUrlList(parsedBody.photos) : null;
+      const incomingPaperwork = parsedBody?.paperwork_photos !== undefined ? toCleanUrlList(parsedBody.paperwork_photos) : null;
+      const incomingFolderUrl = parsedBody?.google_drive_folder_url ? String(parsedBody.google_drive_folder_url).trim() : null;
+      const incomingFolderId = parsedBody?.google_drive_folder_id ? String(parsedBody.google_drive_folder_id).trim() : null;
+      const incomingAuditTrail = Array.isArray(parsedBody?.audit_trail) ? parsedBody.audit_trail : null;
+      const shouldMerge = parsedBody?.mergeExisting !== false;
+
+      let existingRow = null;
+      if (shouldMerge) {
+        let lookup = supabase.from('rma_reports').select('id, rma_number, photos, paperwork_photos, google_drive_folder_url, google_drive_folder_id, audit_trail');
+        lookup = cleanId ? lookup.eq('id', cleanId) : lookup.eq('rma_number', cleanRma);
+        const { data: found } = await lookup.maybeSingle();
+        if (found) existingRow = found;
+      }
+
+      const updatePayload = {};
+      if (incomingPhotos !== null) {
+        const basePhotos = shouldMerge && Array.isArray(existingRow?.photos) ? toCleanUrlList(existingRow.photos) : [];
+        updatePayload.photos = Array.from(new Set([...basePhotos, ...incomingPhotos]));
+      }
+      if (incomingPaperwork !== null) {
+        const basePaperwork = shouldMerge && Array.isArray(existingRow?.paperwork_photos) ? toCleanUrlList(existingRow.paperwork_photos) : [];
+        updatePayload.paperwork_photos = Array.from(new Set([...basePaperwork, ...incomingPaperwork]));
+      }
+      if (incomingFolderUrl) {
+        updatePayload.google_drive_folder_url = existingRow?.google_drive_folder_url || incomingFolderUrl;
+      }
+      if (incomingFolderId) {
+        updatePayload.google_drive_folder_id = existingRow?.google_drive_folder_id || incomingFolderId;
+      }
+      if (incomingAuditTrail) {
+        updatePayload.audit_trail = incomingAuditTrail;
+      }
+
+      if (Object.keys(updatePayload).length === 0) {
+        return res.status(200).json({ success: true, report: existingRow || null, skipped: true });
+      }
+
+      let currentPayload = { ...updatePayload };
+      let updatedRow = null;
+      let lastError = null;
+
+      for (let attempt = 0; attempt < 4; attempt++) {
+        let q = supabase.from('rma_reports').update(currentPayload);
+        q = (existingRow?.id || cleanId)
+          ? q.eq('id', existingRow?.id || cleanId)
+          : q.eq('rma_number', cleanRma);
+        const { data, error } = await q.select('*').maybeSingle();
+        if (!error) {
+          updatedRow = data;
+          lastError = null;
+          break;
+        }
+        lastError = error;
+        const msg = String(error.message || '');
+        const colMatch =
+          msg.match(/Could not find the '([^']+)' column/i) ||
+          msg.match(/column rma_reports\.([a-zA-Z0-9_]+) does not exist/i);
+        if (colMatch && colMatch[1] && colMatch[1] in currentPayload && colMatch[1] !== 'photos') {
+          delete currentPayload[colMatch[1]];
+          continue;
+        }
+        break;
+      }
+
+      if (lastError) {
+        return res.status(500).json({ success: false, error: lastError.message || 'Failed to sync report photos' });
+      }
+
+      return res.status(200).json({ success: true, report: updatedRow });
+    } catch (syncErr) {
+      console.error('[sync_report_photos error]:', syncErr);
+      return res.status(500).json({ success: false, error: syncErr?.message || 'Internal error syncing report photos' });
+    }
+  }
 
   const isDeleteAction = req.method === 'DELETE' || 
     req.query?.action === 'delete' || 

@@ -228,6 +228,7 @@ export default function QuickRMAActionModal({
     try {
       const uploadedUrls = [];
       let driveFolderUrl = report.google_drive_folder_url || null;
+      let driveFolderId = report.google_drive_folder_id || null;
       const isTest = isTestRecord(report);
       for (const file of files) {
         const res = await catalogService.uploadPhotoWithDetails(
@@ -236,18 +237,25 @@ export default function QuickRMAActionModal({
           'damaged_items',
           {
             isTestMode: isTest,
+            targetFolderId: driveFolderId || null,
             itemName: report.name || '',
             supplierName: report.supplier_name || ''
           }
         );
         if (res?.url) uploadedUrls.push(res.url);
-        if (!driveFolderUrl && res?.folderUrl) driveFolderUrl = res.folderUrl;
+        if (!driveFolderUrl && (res?.rmaFolderUrl || res?.folderUrl)) {
+          driveFolderUrl = res.rmaFolderUrl || res.folderUrl;
+        }
+        if (!driveFolderId && (res?.rmaFolderId || res?.folderId)) {
+          driveFolderId = res.rmaFolderId || res.folderId;
+        }
       }
       if (uploadedUrls.length === 0) {
         throw new Error('No photos could be uploaded. Please try again.');
       }
       const updated = await catalogService.appendReportPhotos(report, uploadedUrls, {
         googleDriveFolderUrl: driveFolderUrl,
+        googleDriveFolderId: driveFolderId,
         actorName: verifiedAdmin?.name || currentUser?.name || currentUser?.email || 'Admin'
       });
       setReport(updated);

@@ -3283,7 +3283,28 @@ export default function App() {
       deferEmail: hasPendingMediaUploads
     };
 
-    setSubmitSyncStatus({ rmaNumber, status: 'saving', error: null, retryPayload: coreSubmitPayload });
+    const pendingMediaBundle = hasPendingMediaUploads
+      ? {
+          photoFiles: capturedPhotoFiles,
+          paperworkPhotos: capturedPaperworkPhotos,
+          photoMeta: {
+            rmaType: determinedRmaType,
+            customerName: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
+            storeBranch: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
+            supplierName: resolvedSupplierFromPortal,
+            is_unlabeled: activeIsNoBarcode
+          },
+          effectiveIsTestMode
+        }
+      : null;
+
+    setSubmitSyncStatus({
+      rmaNumber,
+      status: 'saving',
+      error: null,
+      retryPayload: coreSubmitPayload,
+      pendingMedia: pendingMediaBundle
+    });
 
     (async () => {
       try {
@@ -3292,7 +3313,7 @@ export default function App() {
 
         setSubmitSyncStatus((prev) =>
           prev?.rmaNumber === rmaNumber
-            ? { rmaNumber, status: 'saved', error: null, retryPayload: null }
+            ? { rmaNumber, status: 'saved', error: null, retryPayload: null, pendingMedia: null }
             : prev
         );
 
@@ -3301,107 +3322,9 @@ export default function App() {
           setRecentReportsList(prev => [res.report, ...prev.filter(r => r.rma_number !== rmaNumber)]);
         }
 
-        // Step B: Upload photos & paperwork to Google Drive asynchronously and patch the saved row
-        if (capturedPhotoFiles.length > 0 || capturedPaperworkPhotos.length > 0) {
-          const photoMeta = {
-            rmaType: determinedRmaType,
-            customerName: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
-            storeBranch: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
-            supplierName: resolvedSupplierFromPortal,
-            is_unlabeled: activeIsNoBarcode
-          };
-
-          const allUploadedDamagedUrls = [];
-          let rmaDamagedFolderId = null;
-          let rmaDamagedFolderUrl = null;
-
-          for (const p of capturedPhotoFiles) {
-            if (!p?.file) continue;
-            const meta = { ...photoMeta, targetFolderId: rmaDamagedFolderId };
-            let upRes = null;
-            try {
-              upRes = await catalogService.uploadPhotoWithDetails(p.file, rmaNumber, 'damaged_items', meta);
-            } catch (upErr) {
-              console.warn('Drive upload error, falling back to base64:', upErr);
-            }
-            if (upRes?.url) {
-              allUploadedDamagedUrls.push(upRes.url);
-            } else {
-              try {
-                const b64 = await catalogService.fileToBase64(p.file);
-                if (b64) allUploadedDamagedUrls.push(b64);
-              } catch (b64Err) {
-                console.warn('Base64 fallback error:', b64Err);
-              }
-            }
-            if (upRes?.rmaFolderId && !rmaDamagedFolderId) {
-              rmaDamagedFolderId = upRes.rmaFolderId;
-              rmaDamagedFolderUrl = upRes.rmaFolderUrl;
-            }
-          }
-
-          const paperworkResults = [];
-          let rmaPaperworkFolderId = null;
-          let rmaPaperworkFolderUrl = null;
-
-          for (const item of capturedPaperworkPhotos) {
-            if (!item.file) continue;
-            const meta = { ...photoMeta, targetFolderId: rmaPaperworkFolderId };
-            let upRes = null;
-            try {
-              upRes = await catalogService.uploadPhotoWithDetails(item.file, rmaNumber, 'official_paperwork', meta);
-            } catch (upErr) {
-              console.warn('Paperwork upload error, falling back to base64:', upErr);
-            }
-            if (upRes?.url) {
-              paperworkResults.push(upRes);
-            } else {
-              try {
-                const b64 = await catalogService.fileToBase64(item.file);
-                if (b64) paperworkResults.push({ url: b64 });
-              } catch (b64Err) {
-                console.warn('Paperwork base64 fallback error:', b64Err);
-              }
-            }
-            if (upRes?.rmaFolderId && !rmaPaperworkFolderId) {
-              rmaPaperworkFolderId = upRes.rmaFolderId;
-              rmaPaperworkFolderUrl = upRes.rmaFolderUrl;
-            }
-          }
-
-          const uploadedPaperworkUrls = paperworkResults.map(r => r?.url).filter(Boolean);
-          const gdriveFolderUrl = rmaDamagedFolderUrl || rmaPaperworkFolderUrl || paperworkResults[0]?.rmaFolderUrl || null;
-          const gdriveFolderId = rmaDamagedFolderId || rmaPaperworkFolderId || paperworkResults[0]?.rmaFolderId || null;
-
-          if (res?.report?.id && (allUploadedDamagedUrls.length > 0 || uploadedPaperworkUrls.length > 0 || gdriveFolderUrl)) {
-            await supabase
-              .from('rma_reports')
-              .update({
-                photos: allUploadedDamagedUrls,
-                paperwork_photos: uploadedPaperworkUrls,
-                ...(gdriveFolderUrl ? { google_drive_folder_url: gdriveFolderUrl } : {}),
-                ...(gdriveFolderId ? { google_drive_folder_id: gdriveFolderId } : {})
-              })
-              .eq('id', res.report.id);
-          }
-
-          // Step C: Dispatch the New RMA Alert email NOW with all uploaded damaged item photos & mirror Excel attached!
-          const enrichedReportForEmail = {
-            ...(res?.report || coreSubmitPayload),
-            photos: allUploadedDamagedUrls,
-            paperwork_photos: uploadedPaperworkUrls,
-            ...(gdriveFolderUrl ? { google_drive_folder_url: gdriveFolderUrl } : {}),
-            ...(gdriveFolderId ? { google_drive_folder_id: gdriveFolderId } : {})
-          };
-          if (res?.report) {
-            recordSessionSubmittedQr(enrichedReportForEmail);
-            setRecentReportsList(prev => [enrichedReportForEmail, ...prev.filter(r => r.rma_number !== rmaNumber)]);
-          }
-          notificationService.sendRMANotification(enrichedReportForEmail, effectiveIsTestMode, {
-            customRecipients: null
-          }).catch(emailErr => {
-            console.warn('Background RMA report notification notice (with photos):', emailErr?.message || emailErr);
-          });
+        // Step B: Upload photos & paperwork to Google Drive asynchronously and reliably persist to rma_reports
+        if (pendingMediaBundle) {
+          await uploadAndSyncSubmissionMedia(res?.report || coreSubmitPayload, rmaNumber, pendingMediaBundle);
         }
 
         setTimeout(() => {
@@ -3414,30 +3337,157 @@ export default function App() {
           rmaNumber,
           status: 'failed',
           error: errMsg,
-          retryPayload: coreSubmitPayload
+          retryPayload: coreSubmitPayload,
+          pendingMedia: pendingMediaBundle
         });
         showToast(`Failed to save ${rmaNumber} to database: ${errMsg}. Click "Retry Save" on the QR card.`, 'error');
       }
     })();
   };
 
+  const uploadAndSyncSubmissionMedia = async (savedReport, targetRmaNumber, mediaBundle) => {
+    const {
+      photoFiles: bundlePhotoFiles = [],
+      paperworkPhotos: bundlePaperworkPhotos = [],
+      photoMeta = {},
+      effectiveIsTestMode: bundleIsTestMode = false
+    } = mediaBundle || {};
+
+    if (bundlePhotoFiles.length === 0 && bundlePaperworkPhotos.length === 0) return;
+
+    const compressFallbackBase64 = async (rawFile) => {
+      try {
+        const compressed = await catalogService.compressImage(rawFile, 1280, 0.7);
+        return await catalogService.fileToBase64(compressed);
+      } catch {
+        return await catalogService.fileToBase64(rawFile);
+      }
+    };
+
+    const allUploadedDamagedUrls = [];
+    let rmaDamagedFolderId = null;
+    let rmaDamagedFolderUrl = null;
+
+    for (const p of bundlePhotoFiles) {
+      if (!p?.file) continue;
+      const meta = { ...photoMeta, targetFolderId: rmaDamagedFolderId };
+      let upRes = null;
+      try {
+        upRes = await catalogService.uploadPhotoWithDetails(p.file, targetRmaNumber, 'damaged_items', meta);
+      } catch (upErr) {
+        console.warn('Drive upload error, falling back to compressed base64:', upErr);
+      }
+      if (upRes?.url) {
+        allUploadedDamagedUrls.push(upRes.url);
+      } else {
+        try {
+          const b64 = await compressFallbackBase64(p.file);
+          if (b64) allUploadedDamagedUrls.push(b64);
+        } catch (b64Err) {
+          console.warn('Base64 fallback error:', b64Err);
+        }
+      }
+      if (upRes?.rmaFolderId && !rmaDamagedFolderId) {
+        rmaDamagedFolderId = upRes.rmaFolderId;
+        rmaDamagedFolderUrl = upRes.rmaFolderUrl;
+      }
+    }
+
+    const paperworkResults = [];
+    let rmaPaperworkFolderId = null;
+    let rmaPaperworkFolderUrl = null;
+
+    for (const item of bundlePaperworkPhotos) {
+      if (!item?.file) continue;
+      const meta = { ...photoMeta, targetFolderId: rmaPaperworkFolderId };
+      let upRes = null;
+      try {
+        upRes = await catalogService.uploadPhotoWithDetails(item.file, targetRmaNumber, 'official_paperwork', meta);
+      } catch (upErr) {
+        console.warn('Paperwork upload error, falling back to compressed base64:', upErr);
+      }
+      if (upRes?.url) {
+        paperworkResults.push(upRes);
+      } else {
+        try {
+          const b64 = await compressFallbackBase64(item.file);
+          if (b64) paperworkResults.push({ url: b64 });
+        } catch (b64Err) {
+          console.warn('Paperwork base64 fallback error:', b64Err);
+        }
+      }
+      if (upRes?.rmaFolderId && !rmaPaperworkFolderId) {
+        rmaPaperworkFolderId = upRes.rmaFolderId;
+        rmaPaperworkFolderUrl = upRes.rmaFolderUrl;
+      }
+    }
+
+    const uploadedPaperworkUrls = paperworkResults.map(r => r?.url).filter(Boolean);
+    const gdriveFolderUrl = rmaDamagedFolderUrl || rmaPaperworkFolderUrl || paperworkResults[0]?.rmaFolderUrl || null;
+    const gdriveFolderId = rmaDamagedFolderId || rmaPaperworkFolderId || paperworkResults[0]?.rmaFolderId || null;
+
+    let syncedDbReport = null;
+    if (allUploadedDamagedUrls.length > 0 || uploadedPaperworkUrls.length > 0 || gdriveFolderUrl) {
+      try {
+        syncedDbReport = await catalogService.syncReportMedia(
+          { id: savedReport?.id, rmaNumber: targetRmaNumber },
+          {
+            photos: allUploadedDamagedUrls,
+            paperwork_photos: uploadedPaperworkUrls,
+            google_drive_folder_url: gdriveFolderUrl,
+            google_drive_folder_id: gdriveFolderId,
+            mergeExisting: true
+          }
+        );
+      } catch (syncErr) {
+        console.error(`Failed to persist uploaded photos for ${targetRmaNumber}:`, syncErr);
+        showToast(
+          `Warning: ${targetRmaNumber} was saved, but its photos could not be synced to the database (${syncErr?.message || 'network timeout'}). You can re-attach them from Admin -> Add Photo.`,
+          'error'
+        );
+      }
+    }
+
+    // Step C: Dispatch the New RMA Alert email NOW with all uploaded damaged item photos & mirror Excel attached!
+    const enrichedReportForEmail = {
+      ...(syncedDbReport || savedReport || {}),
+      photos: allUploadedDamagedUrls,
+      paperwork_photos: uploadedPaperworkUrls,
+      ...(gdriveFolderUrl ? { google_drive_folder_url: gdriveFolderUrl } : {}),
+      ...(gdriveFolderId ? { google_drive_folder_id: gdriveFolderId } : {})
+    };
+    if (savedReport) {
+      recordSessionSubmittedQr(enrichedReportForEmail);
+      setRecentReportsList(prev => [enrichedReportForEmail, ...prev.filter(r => r.rma_number !== targetRmaNumber)]);
+    }
+    notificationService.sendRMANotification(enrichedReportForEmail, bundleIsTestMode, {
+      customRecipients: null
+    }).catch(emailErr => {
+      console.warn('Background RMA report notification notice (with photos):', emailErr?.message || emailErr);
+    });
+  };
+
   const handleRetryFailedSubmit = async () => {
     if (!submitSyncStatus?.retryPayload) return;
-    const payload = { ...submitSyncStatus.retryPayload, deferEmail: false };
+    const pendingMedia = submitSyncStatus?.pendingMedia || null;
+    const payload = { ...submitSyncStatus.retryPayload, deferEmail: Boolean(pendingMedia) };
     const targetRma = submitSyncStatus.rmaNumber;
-    setSubmitSyncStatus({ rmaNumber: targetRma, status: 'saving', error: null, retryPayload: payload });
+    setSubmitSyncStatus({ rmaNumber: targetRma, status: 'saving', error: null, retryPayload: payload, pendingMedia });
     try {
       const res = await catalogService.submitReport(payload);
-      setSubmitSyncStatus({ rmaNumber: targetRma, status: 'saved', error: null, retryPayload: null });
+      setSubmitSyncStatus({ rmaNumber: targetRma, status: 'saved', error: null, retryPayload: null, pendingMedia: null });
       if (res?.report) {
         recordSessionSubmittedQr(res.report);
         setRecentReportsList(prev => [res.report, ...prev.filter(r => r.rma_number !== targetRma)]);
+      }
+      if (pendingMedia) {
+        await uploadAndSyncSubmissionMedia(res?.report || payload, targetRma, pendingMedia);
       }
       showToast(`${targetRma} successfully saved to database!`, 'success');
       setTimeout(() => refreshAllData(), 100);
     } catch (err) {
       const errMsg = err?.message || 'Retry failed';
-      setSubmitSyncStatus({ rmaNumber: targetRma, status: 'failed', error: errMsg, retryPayload: payload });
+      setSubmitSyncStatus({ rmaNumber: targetRma, status: 'failed', error: errMsg, retryPayload: payload, pendingMedia });
       showToast(`Retry failed for ${targetRma}: ${errMsg}`, 'error');
     }
   };
