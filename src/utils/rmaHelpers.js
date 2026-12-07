@@ -2008,5 +2008,60 @@ export function compareRmaNumbers(a, b) {
   return 0;
 }
 
+const REPORT_REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function randomReportSuffix(len = 5) {
+  let out = '';
+  for (let i = 0; i < len; i++) {
+    out += REPORT_REF_ALPHABET[Math.floor(Math.random() * REPORT_REF_ALPHABET.length)];
+  }
+  return out;
+}
+
+/**
+ * Generates a unique, human-readable Excel report reference number.
+ * Examples:
+ *  - Live: `RMA-AUDITMATRIX-2026-00001-3D45B`
+ *  - Test: `RMA-AUDITMATRIX-TEST-2026-00001-3D45B`
+ *  - Supplier: `RMASTATUS-SUMMARY-2026-00002-7K9P2`
+ */
+export function generateExcelReportRefNumber({
+  reportCode = 'RMA-MATRIX',
+  isTestMode = false,
+  sequenceNumber = null,
+  date = new Date()
+} = {}) {
+  const cleanCode = String(reportCode || 'RMA-MATRIX')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]+/g, '-');
+  let year = String(date.getFullYear());
+  try {
+    year = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric' }).format(date);
+  } catch { /* fallback */ }
+
+  let seq = Number(sequenceNumber);
+  if (!Number.isFinite(seq) || seq < 1) {
+    // Fallback client-side monotonic counter stored in localStorage if available
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const storageKey = `rma_excel_report_seq_${cleanCode}_${year}`;
+        const prev = parseInt(window.localStorage.getItem(storageKey) || '0', 10) || 0;
+        seq = prev + 1;
+        window.localStorage.setItem(storageKey, String(seq));
+      } else {
+        seq = 1;
+      }
+    } catch {
+      seq = 1;
+    }
+  }
+
+  const seqPadded = String(Math.floor(seq)).padStart(5, '0');
+  const testSeg = isTestMode ? '-TEST' : '';
+  return `${cleanCode}${testSeg}-${year}-${seqPadded}-${randomReportSuffix(5)}`;
+}
+
+
 
 

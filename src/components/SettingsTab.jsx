@@ -695,7 +695,7 @@ export default function SettingsTab({
     setSyncMatrixFeedback(
       scopeIsTest
         ? 'Synced Test Mode TO & CC recipients between Auto Daily Matrix and Manual Matrix!'
-        : 'Synced TO & CC recipients between Auto Daily 1:00 PM Matrix and Manual Matrix!'
+        : 'Synced TO & CC recipients between Auto Daily 8:00 AM Matrix and Manual Matrix!'
     );
     setTimeout(() => setSyncMatrixFeedback(''), 4000);
   };
@@ -723,6 +723,8 @@ export default function SettingsTab({
       rollingDays: matrixConfig.rollingDays,
       stream: matrixConfig.stream || 'overall',
       includeZeroCatalogSkus: Boolean(matrixConfig.includeZeroCatalogSkus),
+      sendSupplierStatusReports: Boolean(matrixConfig.supplierStatusReportsEnabled),
+      includeCompanionReports: true,
       toList: chosenProf.toList,
       ccList: chosenProf.ccList,
       isTestMode: Boolean(isTestMode),
@@ -730,12 +732,15 @@ export default function SettingsTab({
     });
     if (res?.success) {
       const ccTxt = Array.isArray(res.cc) && res.cc.length > 0 ? ` (CC: ${res.cc.join(', ')})` : '';
+      const refTag = res.reportRefNumber ? ` [${res.reportRefNumber}]` : '';
+      const supCount = Array.isArray(res.supplierDispatches) ? res.supplierDispatches.length : 0;
+      const supNote = supCount > 0 ? ` • +${supCount} supplier RMASTATUS email(s)` : '';
       setDailyMatrixStatus({
         loading: false,
         done: true,
         success: true,
-        message: `Daily Matrix dispatched to ${res.to || chosenProf.toEmail || mainRecipient}${ccTxt}`,
-        detail: `${res.filename || 'Overall_RMA_Matrix_Report.xlsx'} • ${res.dataset?.lineCount ?? 0} lines • ${res.dataset?.grandTotalPcs ?? 0} pcs`
+        message: `${isTestMode ? '[TEST] ' : ''}Daily Reports dispatched${refTag} to ${res.to || chosenProf.toEmail || mainRecipient}${ccTxt}`,
+        detail: `${res.filename || 'RMA-MATRIX.xlsx'} • ${res.dataset?.lineCount ?? 0} lines • ${res.dataset?.grandTotalPcs ?? 0} pcs${supNote}`
       });
     } else {
       setDailyMatrixStatus({
@@ -1771,12 +1776,35 @@ export default function SettingsTab({
       {showSchedulesTab && (
       <div className="space-y-5">
         {/* Configurable Auto Daily Matrix & Manual Matrix Schedule Controls */}
-        <div className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3.5 text-xs">
+        <div className={`p-5 sm:p-6 rounded-3xl shadow-sm space-y-3.5 text-xs border ${
+          isTestMode
+            ? 'bg-amber-50/40 dark:bg-amber-950/15 border-amber-300 dark:border-amber-800/80'
+            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+        }`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
-              Auto Daily ({formatTime12hFromHhmm(matrixConfig.autoSendTimePht || '13:00')} PHT) Excel Reports &amp; Manual Matrix Settings
-            </span>
             <div className="flex flex-wrap items-center gap-2">
+              <span className="font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                Auto Daily ({formatTime12hFromHhmm(matrixConfig.autoSendTimePht || '08:00')} PHT) Excel Reports &amp; Manual Matrix Settings
+              </span>
+              {isTestMode && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-500 text-white">
+                  Test Mode Active
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {isTestMode && (
+                <button
+                  type="button"
+                  onClick={handleSendDailyMatrixNow}
+                  disabled={dailyMatrixStatus.loading}
+                  className="px-3 py-1 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  title="Safely test the current Daily Excel Reports & checkbox settings in Sandbox (routes exclusively to Test Mode recipients)"
+                >
+                  <Send className="w-3 h-3" />
+                  <span>{dailyMatrixStatus.loading ? 'Sending Test...' : 'Send Test Daily Reports Now'}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleSyncAutoAndManualMatrixRecipients}
@@ -1795,6 +1823,22 @@ export default function SettingsTab({
               </button>
             </div>
           </div>
+
+          {isTestMode && dailyMatrixStatus.done && (
+            <div className={`p-2.5 rounded-xl border text-[11px] font-bold flex items-start gap-2 ${
+              dailyMatrixStatus.success
+                ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200'
+                : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-700 text-rose-800 dark:text-rose-200'
+            }`}>
+              {dailyMatrixStatus.success ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />}
+              <div className="min-w-0">
+                <div>{dailyMatrixStatus.message}</div>
+                {dailyMatrixStatus.detail && (
+                  <div className="text-[10.5px] font-medium opacity-85 mt-0.5">{dailyMatrixStatus.detail}</div>
+                )}
+              </div>
+            </div>
+          )}
 
           {matrixConfigFeedback && (
             <div className={`p-2.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 ${
@@ -2044,34 +2088,44 @@ export default function SettingsTab({
             );
           })()}
 
-          <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={Boolean(matrixConfig.includeZeroCatalogSkus)}
-              onChange={(e) => setMatrixConfig((p) => ({ ...p, includeZeroCatalogSkus: e.target.checked }))}
-              className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-            />
-            <span>Include 0-return catalog SKUs inside scheduled / manual Matrix exports</span>
-          </label>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70">
-            <label className="flex items-center gap-2 text-[11px] font-bold text-amber-950 dark:text-amber-200 cursor-pointer">
+          <div className="space-y-1">
+            <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
-                aria-label="Enable Automated Supplier Status Reports (RMASTATUS)"
-                checked={Boolean(matrixConfig.supplierStatusReportsEnabled)}
-                onChange={(e) => setMatrixConfig((p) => ({ ...p, supplierStatusReportsEnabled: e.target.checked }))}
-                className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                checked={Boolean(matrixConfig.includeZeroCatalogSkus)}
+                onChange={(e) => setMatrixConfig((p) => ({ ...p, includeZeroCatalogSkus: e.target.checked }))}
+                className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
               />
-              <span>Enable Automated Supplier Status Reports (RMASTATUS-SUMMARY / MATRIX / AUDITMATRIX — default OFF until tested)</span>
+              <span>Include 0-return catalog SKUs inside scheduled / manual Matrix exports</span>
             </label>
-            <button
-              type="button"
-              onClick={() => setIsSecondPartyModalOpen(true)}
-              className="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-black cursor-pointer shrink-0"
-            >
-              2nd Party Audit Counts ({secondPartyCounts.length})
-            </button>
+            <p className="text-[10.5px] text-slate-500 dark:text-slate-400 pl-6 leading-snug">
+              Checked: lists all Saved Products even with 0 returns. Unchecked (default): includes only SKUs with at least 1 return. (Always OFF for supplier RMASTATUS emails.)
+            </p>
+          </div>
+
+          <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-[11px] font-bold text-amber-950 dark:text-amber-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  aria-label="Enable Automated Supplier Status Reports (RMASTATUS)"
+                  checked={Boolean(matrixConfig.supplierStatusReportsEnabled)}
+                  onChange={(e) => setMatrixConfig((p) => ({ ...p, supplierStatusReportsEnabled: e.target.checked }))}
+                  className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                />
+                <span>Enable Automated Supplier Status Reports (RMASTATUS-SUMMARY / MATRIX / AUDITMATRIX — default OFF until tested)</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => setIsSecondPartyModalOpen(true)}
+                className="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-black cursor-pointer shrink-0"
+              >
+                2nd Party Audit Counts ({secondPartyCounts.length})
+              </button>
+            </div>
+            <p className="text-[10.5px] text-amber-900/80 dark:text-amber-300/85 pl-6 leading-snug">
+              Checked: also emails each supplier their own scoped RMASTATUS reports (in Test Mode, safely routed to your Test Sandbox email instead of real suppliers). Unchecked (default): sends internal reports only.
+            </p>
           </div>
 
           <EmailRecipientsEditor
@@ -2079,7 +2133,7 @@ export default function SettingsTab({
             compact={true}
             defaultExpanded={false}
             isTestMode={isTestMode}
-            title={`Auto Daily ${formatTime12hFromHhmm(matrixConfig.autoSendTimePht || '13:00')} PHT Matrix Recipients`}
+            title={`Auto Daily ${formatTime12hFromHhmm(matrixConfig.autoSendTimePht || '08:00')} PHT Matrix Recipients`}
           />
         </div>
 
@@ -2169,7 +2223,7 @@ export default function SettingsTab({
             <div>
               <span className="font-black uppercase tracking-wider text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-amber-600" />
-                <span>10-Calendar-Day Pickup Follow-Up Schedule ({formatTime12hFromHhmm(followUpConfig.autoSendTimePht || '13:00')} PHT)</span>
+                <span>10-Calendar-Day Pickup Follow-Up Schedule ({formatTime12hFromHhmm(followUpConfig.autoSendTimePht || '08:00')} PHT)</span>
               </span>
               <p className="text-[11px] text-amber-900/80 dark:text-amber-300/80 mt-0.5">
                 Automated backend scheduler sends daily pickup reminders up to Day 10, stops on pickup/case close, and auto-scraps overdue unclaimed items after Day 10.

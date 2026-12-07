@@ -2746,6 +2746,63 @@ export const catalogService = {
   },
 
   /**
+   * Appends newly uploaded evidence photo URLs to an existing recorded RMA report
+   * (Customer Hub, Supplier RTV, or Test Mode Sandbox).
+   */
+  async appendReportPhotos(report, newPhotoUrls = [], { googleDriveFolderUrl = null, actorName = 'Staff' } = {}) {
+    if (!report || (!report.id && !report.rma_number)) {
+      throw new Error('Cannot attach photos: missing RMA report identifier.');
+    }
+    const cleanNewUrls = (Array.isArray(newPhotoUrls) ? newPhotoUrls : [newPhotoUrls])
+      .map((u) => String(u || '').trim())
+      .filter(Boolean);
+    if (cleanNewUrls.length === 0) {
+      return report;
+    }
+
+    const existingPhotos = Array.isArray(report.photos)
+      ? report.photos
+      : (Array.isArray(report.photo_urls) ? report.photo_urls : (report.photo_url ? [report.photo_url] : []));
+    const mergedPhotos = Array.from(new Set([...existingPhotos.map((u) => String(u || '').trim()).filter(Boolean), ...cleanNewUrls]));
+    const primaryPhotoUrl = report.photo_url || mergedPhotos[0] || null;
+    const mergedDriveFolder = report.google_drive_folder_url || googleDriveFolderUrl || null;
+
+    const nowIso = new Date().toISOString();
+    const existingAudit = Array.isArray(report.audit_trail) ? report.audit_trail : [];
+    const auditEntry = {
+      timestamp: nowIso,
+      action: 'EVIDENCE_PHOTOS_ADDED',
+      stage: report.status || 'Updated',
+      actor: actorName || 'Staff',
+      notes: `Uploaded ${cleanNewUrls.length} additional evidence photo${cleanNewUrls.length === 1 ? '' : 's'} (total: ${mergedPhotos.length}).`
+    };
+    const nextAudit = [...existingAudit, auditEntry];
+
+    const updatePayload = {
+      photos: mergedPhotos,
+      photo_url: primaryPhotoUrl,
+      ...(mergedDriveFolder ? { google_drive_folder_url: mergedDriveFolder } : {}),
+      audit_trail: nextAudit
+    };
+
+    const cleanId = report.id && /^\d+$/.test(String(report.id)) ? parseInt(report.id, 10) : null;
+    let query = supabase.from('rma_reports').update(updatePayload);
+    query = cleanId ? query.eq('id', cleanId) : query.eq('rma_number', report.rma_number);
+    const { data, error } = await query.select('*').maybeSingle();
+    if (error) {
+      throw error;
+    }
+
+    const updated = data || {
+      ...report,
+      ...updatePayload,
+      photo_urls: mergedPhotos
+    };
+    this.notifyChange('report-updated', { id: updated.id, rmaNumber: updated.rma_number, report: updated });
+    return updated;
+  },
+
+  /**
    * ENTERPRISE SOFT-DELETE: Move report to 30-Day Trash Bin (<100ms instant execution)
    */
   async moveReportToTrash(id, rmaNumber, actorName = 'Staff') {

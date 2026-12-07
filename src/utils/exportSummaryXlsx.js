@@ -10,6 +10,7 @@ import {
   formatDateTimeYmdHm,
   formatFourChoiceOutcome,
   formatSaveFileTimestamp,
+  generateExcelReportRefNumber,
   getCleanSku,
   isRealSupplierName,
   isTestRecord,
@@ -180,8 +181,12 @@ export function buildRmaDailySummaryXlsxBytes(options = {}) {
   const isSupplierView = Boolean(options.supplierKeyFilter);
   const titlePrefix = options.isTestMode ? 'TEST MODE SANDBOX — ' : '';
   const reportCode = isSupplierView ? 'RMASTATUS-SUMMARY' : 'RMA-SUMMARY';
-  const title = `${titlePrefix}${reportCode} DAILY REPORT (${dataset.targetDate})`;
-  const subtitle = `Window: ${dataset.windowDisplay} | Lines: ${dataset.lineCount} | Returned: ${dataset.totalReturnedPcs} pcs | Picked Up: ${dataset.totalPickedUpPcs} pcs | Not Returned: ${dataset.totalNotReturnedPcs} pcs | Total Value: PHP ${dataset.totalValue.toFixed(2)}`;
+  const resolvedRefNumber = String(options.reportRefNumber || '').trim() || generateExcelReportRefNumber({
+    reportCode,
+    isTestMode: Boolean(options.isTestMode)
+  });
+  const title = `${titlePrefix}${reportCode} DAILY REPORT [${resolvedRefNumber}] (${dataset.targetDate})`;
+  const subtitle = `Report Ref #: ${resolvedRefNumber} | Window: ${dataset.windowDisplay} | Lines: ${dataset.lineCount} | Returned: ${dataset.totalReturnedPcs} pcs | Picked Up: ${dataset.totalPickedUpPcs} pcs | Not Returned: ${dataset.totalNotReturnedPcs} pcs | Total Value: PHP ${dataset.totalValue.toFixed(2)}`;
 
   const columns = [
     { key: 'serialNo', header: 'Serial No.', width: 11, type: 'number' },
@@ -266,16 +271,14 @@ export function buildRmaDailySummaryXlsxBytes(options = {}) {
     stylesXml: buildTableStylesXml()
   });
 
-  return { bytes, dataset };
+  return { bytes, dataset, reportRefNumber: resolvedRefNumber };
 }
 
 export async function downloadRmaDailySummaryXlsx(options = {}) {
-  const { bytes, dataset } = buildRmaDailySummaryXlsxBytes(options);
-  const prefix = options.isTestMode ? 'TEST_' : '';
-  const code = options.supplierKeyFilter ? 'RMASTATUS-SUMMARY' : 'RMA-SUMMARY';
+  const { bytes, dataset, reportRefNumber } = buildRmaDailySummaryXlsxBytes(options);
   const ts = formatSaveFileTimestamp(new Date());
-  const filename = `${prefix}${code}_${dataset.targetDate} ${ts}.xlsx`;
+  const filename = `${reportRefNumber}_${dataset.targetDate} ${ts}.xlsx`;
 
   await downloadXlsxBytes(bytes, filename);
-  return { filename, dataset };
+  return { filename, dataset, reportRefNumber };
 }

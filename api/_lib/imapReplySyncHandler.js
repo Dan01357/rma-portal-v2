@@ -514,7 +514,11 @@ export async function applyRmaXlsxUpdates({
   let effectivePasswords = Array.isArray(xlsxPasswords) ? xlsxPasswords : (xlsxPasswords ? [xlsxPasswords] : []);
   if (effectivePasswords.length === 0) {
     const protCfg = await resolveXlsxProtectionConfig(supabase);
-    if (protCfg?.rawPassword) effectivePasswords = [protCfg.rawPassword];
+    if (Array.isArray(protCfg?.allPasswords) && protCfg.allPasswords.length > 0) {
+      effectivePasswords = protCfg.allPasswords;
+    } else if (protCfg?.rawPassword) {
+      effectivePasswords = [protCfg.rawPassword];
+    }
   }
   const { buffer: decryptedBuffer } = await decryptXlsxBufferIfNeeded(buffer, effectivePasswords);
   const parsed = extractRmaUpdatesFromXlsxBuffer(decryptedBuffer, { subjectHint });
@@ -1614,6 +1618,7 @@ export async function syncEmailRepliesInternal({
 
           let allAttachmentsResolved = msg.attachments.length > 0;
           let hasGenuineRmaSuccess = false;
+          let hasPermanentDecryptQuarantine = false;
           for (const att of msg.attachments) {
             try {
               const applyRes = await applyXlsxFn({
@@ -1633,10 +1638,19 @@ export async function syncEmailRepliesInternal({
                 hasGenuineRmaSuccess = true;
               }
             } catch (attErr) {
-              allAttachmentsResolved = false;
+              const errMsg = attErr?.message || 'Failed applying .xlsx reply update.';
+              const isPermanentDecryptErr = /^XLSX_DECRYPT_FAILED:|^XLSX_PASSWORD_REQUIRED:/i.test(errMsg);
+              if (isPermanentDecryptErr) {
+                // Record once and quarantine this Message-ID so mismatched/legacy encrypted attachments
+                // never cause infinite poll retry loops (e.g. x70 / x26 repeated log errors).
+                hasPermanentDecryptQuarantine = true;
+              } else {
+                allAttachmentsResolved = false;
+              }
               results.push({
                 success: false,
-                error: attErr?.message || 'Failed applying .xlsx reply update.',
+                quarantined: isPermanentDecryptErr,
+                error: errMsg,
                 filename: att.filename,
                 from: msg.from,
                 messageId: msg.messageId
@@ -1644,9 +1658,10 @@ export async function syncEmailRepliesInternal({
             }
           }
 
-          // Cache Message-ID if every attachment succeeded OR was cleanly skipped as NOT_AN_RMA_WORKSHEET.
-          // Never burn failed or UNAUTHORIZED_SENDER replies, and only mark Gmail \Seen for genuine RMA workbooks.
-          if (allAttachmentsResolved) {
+          // Cache Message-ID if every attachment succeeded, was cleanly skipped as NOT_AN_RMA_WORKSHEET,
+          // or was permanently quarantined for password mismatch (so it logs once instead of looping forever).
+          // Never burn transient errors or UNAUTHORIZED_SENDER replies, and only mark Gmail \Seen for genuine RMA workbooks.
+          if (allAttachmentsResolved || hasPermanentDecryptQuarantine) {
             processedSet.add(dedupeKey);
             if (hasGenuineRmaSuccess) {
               seenUidsToMark.push(msg.uid);

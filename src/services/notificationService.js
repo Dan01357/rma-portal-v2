@@ -784,9 +784,13 @@ export const notificationService = {
       }
     } catch {}
     const password = String(saved?.password || '');
+    const previousPasswords = Array.isArray(saved?.previousPasswords)
+      ? saved.previousPasswords.map((p) => String(p || '')).filter(Boolean)
+      : [];
     return {
       enabled: Boolean(saved?.enabled && password.length > 0),
       password,
+      previousPasswords,
       updatedAt: saved?.updatedAt || null
     };
   },
@@ -795,9 +799,14 @@ export const notificationService = {
     const prev = this.getXlsxProtectionConfig();
     const password = cfg.password !== undefined ? String(cfg.password) : prev.password;
     const enabled = cfg.enabled !== undefined ? Boolean(cfg.enabled) : Boolean(password);
+    const prevList = Array.isArray(prev.previousPasswords) ? prev.previousPasswords : [];
+    const nextPrevious = (prev.password && prev.password !== password)
+      ? Array.from(new Set([prev.password, ...prevList].filter(Boolean))).slice(0, 10)
+      : prevList;
     const nextCfg = {
       enabled: Boolean(enabled && password.length > 0),
       password,
+      previousPasswords: nextPrevious,
       updatedAt: new Date().toISOString()
     };
     if (typeof window !== 'undefined') {
@@ -2484,6 +2493,8 @@ export const notificationService = {
     includeAllRecords,
     stream,
     includeZeroCatalogSkus,
+    sendSupplierStatusReports,
+    includeCompanionReports,
     to,
     toList,
     cc,
@@ -2524,6 +2535,12 @@ export const notificationService = {
       if (stream) payload.stream = stream;
       if (includeZeroCatalogSkus !== undefined) {
         payload.includeZeroCatalogSkus = Boolean(includeZeroCatalogSkus);
+      }
+      if (sendSupplierStatusReports !== undefined) {
+        payload.sendSupplierStatusReports = Boolean(sendSupplierStatusReports);
+      }
+      if (includeCompanionReports !== undefined) {
+        payload.includeCompanionReports = Boolean(includeCompanionReports);
       }
       if (toList !== undefined || to !== undefined) {
         payload.to = to ?? toList;

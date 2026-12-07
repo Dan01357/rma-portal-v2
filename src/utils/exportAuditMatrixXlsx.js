@@ -10,6 +10,7 @@ import {
   formatDateTimeYmdHm,
   formatFourChoiceOutcome,
   formatSaveFileTimestamp,
+  generateExcelReportRefNumber,
   getCleanSku,
   isRealSupplierName,
   isTestRecord,
@@ -274,6 +275,10 @@ export function buildRmaAuditMatrixXlsxBytes(options = {}) {
   const isSupplierView = Boolean(options.supplierKeyFilter);
   const titlePrefix = options.isTestMode ? 'TEST MODE SANDBOX — ' : '';
   const reportCode = isSupplierView ? 'RMASTATUS-AUDITMATRIX' : 'RMA-AUDITMATRIX';
+  const resolvedRefNumber = String(options.reportRefNumber || '').trim() || generateExcelReportRefNumber({
+    reportCode,
+    isTestMode: Boolean(options.isTestMode)
+  });
   const genTime = formatDateTimeYmdHm(new Date());
 
   const makeColumns = (mode) => [
@@ -344,8 +349,8 @@ export function buildRmaAuditMatrixXlsxBytes(options = {}) {
   ];
 
   const sheet1Xml = buildAuditSheetXml({
-    title: `${titlePrefix}${reportCode} — TAB 1: RESULT (SELF - SECOND PARTY)`,
-    subtitle: `Period: ${dataset.startDate} to ${dataset.endDate} | Generated (PHT): ${genTime} | Formula: Tab 1 (Result) = Tab 2 (Self) - Tab 3 (Second Party)`,
+    title: `${titlePrefix}${reportCode} [${resolvedRefNumber}] — TAB 1: RESULT (SELF - SECOND PARTY)`,
+    subtitle: `Report Ref #: ${resolvedRefNumber} | Period: ${dataset.startDate} to ${dataset.endDate} | Generated (PHT): ${genTime} | Formula: Tab 1 (Result) = Tab 2 (Self) - Tab 3 (Second Party)`,
     columns: makeColumns('result'),
     rows: dataset.rows,
     tabMode: 'result',
@@ -353,8 +358,8 @@ export function buildRmaAuditMatrixXlsxBytes(options = {}) {
   });
 
   const sheet2Xml = buildAuditSheetXml({
-    title: `${titlePrefix}${reportCode} — TAB 2: SELF (WAREHOUSE RECORDS)`,
-    subtitle: `Period: ${dataset.startDate} to ${dataset.endDate} | Generated (PHT): ${genTime} | Total Returned: ${dataset.selfTotals.returned} pcs | Not Returned: ${dataset.selfTotals.notReturned} pcs`,
+    title: `${titlePrefix}${reportCode} [${resolvedRefNumber}] — TAB 2: SELF (WAREHOUSE RECORDS)`,
+    subtitle: `Report Ref #: ${resolvedRefNumber} | Period: ${dataset.startDate} to ${dataset.endDate} | Generated (PHT): ${genTime} | Total Returned: ${dataset.selfTotals.returned} pcs | Not Returned: ${dataset.selfTotals.notReturned} pcs`,
     columns: makeColumns('self'),
     rows: dataset.rows,
     tabMode: 'self',
@@ -362,8 +367,8 @@ export function buildRmaAuditMatrixXlsxBytes(options = {}) {
   });
 
   const sheet3Xml = buildAuditSheetXml({
-    title: `${titlePrefix}${reportCode} — TAB 3: SECOND PARTY (COUNTERPARTY COUNTS)`,
-    subtitle: `Period: ${dataset.startDate} to ${dataset.endDate} | Generated (PHT): ${genTime} | Recorded 2nd Party Returned: ${dataset.secondPartyTotals.returned} pcs`,
+    title: `${titlePrefix}${reportCode} [${resolvedRefNumber}] — TAB 3: SECOND PARTY (COUNTERPARTY COUNTS)`,
+    subtitle: `Report Ref #: ${resolvedRefNumber} | Period: ${dataset.startDate} to ${dataset.endDate} | Generated (PHT): ${genTime} | Recorded 2nd Party Returned: ${dataset.secondPartyTotals.returned} pcs`,
     columns: makeColumns('second_party'),
     rows: dataset.rows,
     tabMode: 'second_party',
@@ -379,16 +384,14 @@ export function buildRmaAuditMatrixXlsxBytes(options = {}) {
     stylesXml: buildTableStylesXml()
   });
 
-  return { bytes, dataset };
+  return { bytes, dataset, reportRefNumber: resolvedRefNumber };
 }
 
 export async function downloadRmaAuditMatrixXlsx(options = {}) {
-  const { bytes, dataset } = buildRmaAuditMatrixXlsxBytes(options);
-  const prefix = options.isTestMode ? 'TEST_' : '';
-  const code = options.supplierKeyFilter ? 'RMASTATUS-AUDITMATRIX' : 'RMA-AUDITMATRIX';
+  const { bytes, dataset, reportRefNumber } = buildRmaAuditMatrixXlsxBytes(options);
   const ts = formatSaveFileTimestamp(new Date());
-  const filename = `${prefix}${code}_${dataset.startDate}_to_${dataset.endDate} ${ts}.xlsx`;
+  const filename = `${reportRefNumber}_${dataset.startDate}_to_${dataset.endDate} ${ts}.xlsx`;
 
   await downloadXlsxBytes(bytes, filename);
-  return { filename, dataset };
+  return { filename, dataset, reportRefNumber };
 }

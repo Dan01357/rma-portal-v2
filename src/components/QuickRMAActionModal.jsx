@@ -35,7 +35,8 @@ import {
   Send,
   MapPin,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  ImagePlus
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { authService } from '../services/authService';
@@ -213,6 +214,58 @@ export default function QuickRMAActionModal({
   const [reorderNotesInput, setReorderNotesInput] = useState('');
   const [isReorderBusy, setIsReorderBusy] = useState(false);
   const [reorderFeedback, setReorderFeedback] = useState(null);
+  const [isUploadingExtraPhotos, setIsUploadingExtraPhotos] = useState(false);
+  const [extraPhotoFeedback, setExtraPhotoFeedback] = useState(null);
+  const extraPhotoInputRef = useRef(null);
+
+  const handleUploadAdditionalPhotos = async (event) => {
+    const files = Array.from(event?.target?.files || []);
+    if (event?.target) event.target.value = '';
+    if (!report || files.length === 0 || isUploadingExtraPhotos) return;
+
+    setIsUploadingExtraPhotos(true);
+    setExtraPhotoFeedback(null);
+    try {
+      const uploadedUrls = [];
+      let driveFolderUrl = report.google_drive_folder_url || null;
+      const isTest = isTestRecord(report);
+      for (const file of files) {
+        const res = await catalogService.uploadPhotoWithDetails(
+          file,
+          report.rma_number || 'GENERAL',
+          'damaged_items',
+          {
+            isTestMode: isTest,
+            itemName: report.name || '',
+            supplierName: report.supplier_name || ''
+          }
+        );
+        if (res?.url) uploadedUrls.push(res.url);
+        if (!driveFolderUrl && res?.folderUrl) driveFolderUrl = res.folderUrl;
+      }
+      if (uploadedUrls.length === 0) {
+        throw new Error('No photos could be uploaded. Please try again.');
+      }
+      const updated = await catalogService.appendReportPhotos(report, uploadedUrls, {
+        googleDriveFolderUrl: driveFolderUrl,
+        actorName: verifiedAdmin?.name || currentUser?.name || currentUser?.email || 'Admin'
+      });
+      setReport(updated);
+      onReportUpdated?.(updated);
+      onRefresh?.(updated);
+      setExtraPhotoFeedback({
+        type: 'success',
+        text: `Added ${uploadedUrls.length} photo${uploadedUrls.length === 1 ? '' : 's'} to ${report.rma_number}.`
+      });
+    } catch (err) {
+      setExtraPhotoFeedback({
+        type: 'error',
+        text: err?.message || 'Failed to upload additional photo(s).'
+      });
+    } finally {
+      setIsUploadingExtraPhotos(false);
+    }
+  };
 
   useEffect(() => {
     const rMeta = (report?.ai_document_metadata && typeof report.ai_document_metadata === 'object')
@@ -1498,13 +1551,13 @@ export default function QuickRMAActionModal({
                 </div>
               </div>
 
-              {/* (d) Proof Photos + Google Drive Folder Link */}
-              {(photoList.length > 0 || report?.google_drive_folder_url) && (
-                <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
-                  {photoList.length > 0 && (
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[10px] font-bold uppercase text-slate-400">Proof Photos:</span>
-                      {photoList.map((url, idx) => (
+              {/* (d) Proof Photos + Post-Submission Photo Upload + Google Drive Folder Link */}
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] font-bold uppercase text-slate-400">Proof Photos:</span>
+                    {photoList.length > 0 ? (
+                      photoList.map((url, idx) => (
                         <button
                           key={idx}
                           type="button"
@@ -1530,9 +1583,39 @@ export default function QuickRMAActionModal({
                             className="w-full h-full object-cover"
                           />
                         </button>
-                      ))}
-                    </div>
-                  )}
+                      ))
+                    ) : (
+                      <span className="text-[11px] text-slate-400 italic">No photos attached yet</span>
+                    )}
+
+                    {!isViewerRole && (
+                      <>
+                        <input
+                          ref={extraPhotoInputRef}
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={handleUploadAdditionalPhotos}
+                          className="hidden"
+                          aria-label="Upload additional evidence photos for this RMA"
+                        />
+                        <button
+                          type="button"
+                          disabled={isUploadingExtraPhotos}
+                          onClick={() => extraPhotoInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-200 border border-blue-200 dark:border-blue-800 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                          title="Upload additional evidence photo(s) for this recorded RMA"
+                        >
+                          {isUploadingExtraPhotos ? (
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <ImagePlus className="w-3.5 h-3.5" />
+                          )}
+                          <span>{isUploadingExtraPhotos ? 'Uploading...' : 'Add Photo'}</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
 
                   {report?.google_drive_folder_url && (
                     <a
@@ -1548,7 +1631,22 @@ export default function QuickRMAActionModal({
                     </a>
                   )}
                 </div>
-              )}
+
+                {extraPhotoFeedback && (
+                  <div className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 ${
+                    extraPhotoFeedback.type === 'success'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                      : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+                  }`}>
+                    {extraPhotoFeedback.type === 'success' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span>{extraPhotoFeedback.text}</span>
+                  </div>
+                )}
+              </div>
 
               {/* (e) Edit Details & Documents (SI#, DR#, PO#, Supplier, Store Branch, Expiry Date, Batch/Lot#, + Super Admin Silent Restitution) */}
               <div className="pt-2.5 border-t border-slate-200 dark:border-slate-700 space-y-2">

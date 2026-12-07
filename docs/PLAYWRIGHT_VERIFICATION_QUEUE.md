@@ -3,6 +3,7 @@
 > **Status Summary:**
 > - **Items #1–#22 (2026-12-03 – 2026-12-04):** **✅ FINISHED / COMPLETED** — Skip these during future Playwright debugging runs.
 > - **Items #23–#31 & Batch 2026-12-05 (2026-12-05):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/13-batch-2026-12-05-verification.spec.js`, 6/6 passed) & unit tests (`tests/unit/rmaFixes20261205.test.mjs`, 2/2 passed), including fix for the public portal white-screen crash (`CheckCircle2` → `CheckCircle` in `src/App.jsx`).
+> - **Items #32–#36 (2026-12-07):** **⏳ PENDING PLAYWRIGHT VERIFICATION** — Implemented and build-verified; queued for Playwright E2E verification below.
 
 ---
 
@@ -271,3 +272,44 @@
   2. Supplier Emails Directory is restricted to `admin` and `super_admin` roles with strict Live vs. Test isolation; New RMA `.xlsx` attachments embed a hidden `SupplierDirectory` sheet, non-blocking Supplier Name dropdown, and `VLOOKUP` To/CC formulas; email/Excel edits auto-upsert new manual suppliers.
   3. Public Supplier RTV portal displays saved Supplier Directory names in the dropdown and tallies saved `To`/`CC` emails on submit.
   4. Instant QR card persists the core `rma_reports` row first (before photo uploads) and shows live `"Saving to database..."` → `"Confirmed saved to records"` or `"Failed to save to database"` with **Retry Save**.
+
+---
+
+## ⏳ PENDING — Batch 2026-12-07 (Items #32–#36)
+
+### 32. Removal of "WMS / ERP Sync — Coworker Inventory & Procurement Queues" Strip
+- **Files Changed:** `src/App.jsx`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`
+- **What to Verify with Playwright:**
+  1. Navigate across **Customer Hub**, **Supplier RTV**, and **Test Mode Sandbox** (both sub-tabs).
+  2. Assert `"WMS / ERP Sync"` and `"Coworker Inventory & Procurement Queues"` are completely absent from the DOM on every tab.
+
+### 33. Unique Reference Numbers on All System-Generated Excel Reports & 8:00 AM PHT Default
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/utils/exportMatrixXlsx.js`, `src/utils/exportSummaryXlsx.js`, `src/utils/exportAuditMatrixXlsx.js`, `api/_lib/dailyMatrixEmailHandler.js`, `src/components/SettingsTab.jsx`
+- **What to Verify with Playwright:**
+  1. Trigger manual Excel downloads and dry-run/Test Mode API calls (`daily-matrix`, `daily-summary`, `daily-audit-matrix`).
+  2. Assert every generated workbook and email includes a unique reference number matching `RMA-(MATRIX|SUMMARY|AUDITMATRIX)(-TEST)?-\d{4}-\d{5}-[A-Z0-9]{5}` (or `RMASTATUS-...` for supplier-scoped reports) in:
+     - Workbook Row 1 title & Row 2 metadata strip (`Report Ref #: ...`)
+     - Downloaded/attached `.xlsx` filename
+     - Email subject, HTML metadata card, text body, and JSON response (`reportRefNumber`)
+  3. Assert Settings default schedule time displays `08:00 AM PHT` (no stale `1:00 PM PHT` fallbacks).
+
+### 34. Post-Submission Image Upload for Existing Recorded RMAs (Public Portal Still Required)
+- **Files Changed:** `src/components/QuickRMAActionModal.jsx`, `src/services/catalogService.js`
+- **What to Verify with Playwright:**
+  1. Open an existing recorded RMA in **Quick Actions** (`QuickRMAActionModal`) across Customer Hub, Supplier RTV, and Sandbox.
+  2. Assert the **Add Photo** button is visible for non-viewer roles (even when 0 photos exist), uploads additional image(s), appends them to `photos` in Supabase, and renders thumbnails immediately with lightbox support.
+  3. Open the **Public Intake Portal** and attempt to submit without uploading a photo — assert photo upload remains strictly required and blocks submission.
+
+### 35. IMAP Sync `XLSX_DECRYPT_FAILED` Quarantine & Previous Password Fallback
+- **Files Changed:** `api/_lib/xlsxCrypto.js`, `api/_lib/imapReplySyncHandler.js`, `src/services/notificationService.js`
+- **What to Verify with Playwright / Unit Test:**
+  1. Save a new `.xlsx` password in **System Settings** and assert `previousPasswords` retains prior password(s) so in-flight replies encrypted with the old password still decrypt cleanly.
+  2. Simulate an inbound email with an encrypted `.xlsx` that fails decryption against all configured passwords — assert the error is logged **once** and the `Message-ID` is quarantined in `processedSet` so subsequent IMAP polls do NOT loop `×70` / `×26` times.
+
+### 36. Test Mode Controls & Plain-Language Hints for Auto Daily (8:00 AM PHT) Excel Reports
+- **Files Changed:** `src/components/SettingsTab.jsx`, `src/services/notificationService.js`, `api/_lib/dailyMatrixEmailHandler.js`
+- **What to Verify with Playwright:**
+  1. Open **System Settings → Schedules** while in **Test Mode**.
+  2. Assert the `Auto Daily (8:00 AM PHT) Excel Reports & Manual Matrix Settings` card displays the `Test Mode Active` badge and **Send Test Daily Reports Now** button.
+  3. Assert clear helper hints render under both `Include 0-return catalog SKUs` and `Enable Automated Supplier Status Reports (RMASTATUS-*)`.
+  4. Click **Send Test Daily Reports Now** (intercepting `/api/send-email?action=daily-matrix`) and assert `isTestMode: true`, `includeCompanionReports: true`, and `sendSupplierStatusReports` are sent, routing all internal and supplier status reports strictly to Test Mode recipients.

@@ -20,10 +20,16 @@ export function parseXlsxProtectionValue(rawValue) {
   const cfg = parseConfigValue(rawValue);
   const password = String(cfg.password ?? '');
   const enabled = Boolean(cfg.enabled !== false && password.length > 0);
+  const previousPasswords = Array.isArray(cfg.previousPasswords)
+    ? cfg.previousPasswords.map((p) => String(p ?? '')).filter((p) => p.length > 0)
+    : [];
+  const allPasswords = Array.from(new Set([password, ...previousPasswords].filter((p) => p.length > 0)));
   return {
     enabled,
     password: enabled ? password : '',
-    rawPassword: password
+    rawPassword: password,
+    previousPasswords,
+    allPasswords
   };
 }
 
@@ -41,12 +47,12 @@ export async function resolveXlsxProtectionConfig(dbClient = supabase) {
       .maybeSingle();
 
     if (error || !data?.value) {
-      return { enabled: false, password: '' };
+      return { enabled: false, password: '', rawPassword: '', previousPasswords: [], allPasswords: [] };
     }
 
     return parseXlsxProtectionValue(data.value);
   } catch {
-    return { enabled: false, password: '' };
+    return { enabled: false, password: '', rawPassword: '', previousPasswords: [], allPasswords: [] };
   }
 }
 

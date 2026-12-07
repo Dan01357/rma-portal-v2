@@ -2148,12 +2148,7 @@ export default function App() {
   const [lightboxPhoto, setLightboxPhoto] = useState(null);
   const [cameraCaptureTarget, setCameraCaptureTarget] = useState(null); // null | 'item' | 'paperwork'
 
-  const [coworkerQueueFilter, setCoworkerQueueFilter] = useState('all'); // 'all' | 'restock' | 'reorder' | 'scrap_no_reorder'
   const [updatingQueueId, setUpdatingQueueId] = useState(null);
-
-  useEffect(() => {
-    setCoworkerQueueFilter('all');
-  }, [adminActiveTab, sandboxSubTab]);
 
   const handleResetReportToPending = async (item) => {
     if (!canOperateWorkflow) {
@@ -2349,31 +2344,6 @@ export default function App() {
   const sandboxSupplierOutboundReports = React.useMemo(() => {
     return extractSupplierOutboundReports(testReportsList);
   }, [testReportsList, extractSupplierOutboundReports]);
-
-  // Hub-scoped Coworker Inventory & Procurement Queues (Full Parity for Live & Sandbox)
-  const scopeSourceReports = adminActiveTab === 'sandbox' ? testReportsList : liveReportsList;
-
-  const activeHubReports = React.useMemo(() => {
-    if (adminActiveTab === 'sandbox') {
-      return sandboxSubTab === 'supplier' ? sandboxSupplierOutboundReports : sandboxCustomerReports;
-    }
-    if (adminActiveTab === 'supplier_claims') {
-      return supplierOutboundReports;
-    }
-    return customerInboundReports;
-  }, [adminActiveTab, sandboxSubTab, sandboxSupplierOutboundReports, sandboxCustomerReports, supplierOutboundReports, customerInboundReports]);
-
-  const hubReadyToRestockCount = React.useMemo(() => {
-    return activeHubReports.filter(r => isItemReadyToRestock(r, scopeSourceReports)).length;
-  }, [activeHubReports, scopeSourceReports, isItemReadyToRestock]);
-
-  const hubReorderNeededCount = React.useMemo(() => {
-    return activeHubReports.filter(r => isItemReorderNeeded(r, scopeSourceReports)).length;
-  }, [activeHubReports, scopeSourceReports]);
-
-  const hubScrappedNoReorderCount = React.useMemo(() => {
-    return activeHubReports.filter(r => isItemScrappedNoReorder(r, scopeSourceReports)).length;
-  }, [activeHubReports, scopeSourceReports]);
 
 
   // Real-time synchronization & initial load
@@ -5193,71 +5163,6 @@ export default function App() {
                     />
                   )}
 
-                  {/* COMPACT COWORKER INVENTORY & PROCUREMENT QUEUES STRIP (Returns & Supplier Claims only) */}
-                  {(
-                    normalizedTab === 'customer_reports' ||
-                    normalizedTab === 'supplier_claims' ||
-                    normalizedTab === 'sandbox'
-                  ) && (
-                    <div className="print:hidden bg-slate-900 dark:bg-slate-950 border border-slate-800 rounded-2xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm">
-                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black uppercase tracking-wider shrink-0">
-                          WMS / ERP Sync
-                        </span>
-                        <span className="text-xs font-black text-white leading-snug">
-                          Coworker Inventory &amp; Procurement Queues {normalizedTab === 'sandbox' ? '(Sandbox)' : ''}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => setCoworkerQueueFilter(coworkerQueueFilter === 'restock' ? 'all' : 'restock')}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-black flex items-center gap-1 transition-all cursor-pointer border ${coworkerQueueFilter === 'restock'
-                            ? 'bg-emerald-600 text-white border-emerald-500 shadow-sm ring-2 ring-emerald-400/40'
-                            : 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border-emerald-500/40'
-                            }`}
-                          title="Filter table to items triaged as Restock to Inventory or Replacement Received"
-                        >
-                          <span>📦 Ready to Restock ({hubReadyToRestockCount})</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setCoworkerQueueFilter(coworkerQueueFilter === 'reorder' ? 'all' : 'reorder')}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-black flex items-center gap-1 transition-all cursor-pointer border ${coworkerQueueFilter === 'reorder'
-                            ? 'bg-amber-600 text-white border-amber-500 shadow-sm ring-2 ring-amber-400/40'
-                            : 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-amber-500/40'
-                            }`}
-                          title="Filter table to items flagged for Supplier Replacement PO re-order"
-                        >
-                          <span>🔄 Supplier Re-Order ({hubReorderNeededCount})</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setCoworkerQueueFilter(coworkerQueueFilter === 'scrap_no_reorder' ? 'all' : 'scrap_no_reorder')}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-black flex items-center gap-1 transition-all cursor-pointer border ${coworkerQueueFilter === 'scrap_no_reorder'
-                            ? 'bg-rose-700 text-white border-rose-600 shadow-sm ring-2 ring-rose-400/40'
-                            : 'bg-slate-800 hover:bg-slate-700 text-rose-300 border-rose-500/40'
-                            }`}
-                          title="Filter table to items marked as Scrap / Write-Off without supplier re-order"
-                        >
-                          <span>🚫 No Re-Order / Write-Off ({hubScrappedNoReorderCount})</span>
-                        </button>
-
-                        {coworkerQueueFilter !== 'all' && (
-                          <button
-                            type="button"
-                            onClick={() => setCoworkerQueueFilter('all')}
-                            className="px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors cursor-pointer"
-                          >
-                            Clear Filter
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
                   {/* OPERATIONS: CUSTOMER RETURNS HUB */}
                   {normalizedTab === 'customer_reports' && (
                     <CustomerHubTab
@@ -5265,8 +5170,6 @@ export default function App() {
                       creditMemosList={liveCreditMemosList}
                       savedProductsList={savedProductsList}
                       currentUser={currentUser}
-                      coworkerQueueFilter={coworkerQueueFilter}
-                      onClearCoworkerQueueFilter={() => setCoworkerQueueFilter('all')}
                       updatingQueueId={updatingQueueId}
                       isTestMode={false}
                       onOpenReportsModal={() => setAdminActiveTab('rma_reports')}
@@ -5329,7 +5232,6 @@ export default function App() {
                       onOpenMatrixExport={() => setMatrixExportModal({ isOpen: true, stream: 'overall', isTestMode: false })}
                       onResetToPending={handleResetReportToPending}
                       savedProductsList={savedProductsList}
-                      coworkerQueueFilter={coworkerQueueFilter}
                       isTestMode={false}
                     />
                   )}
@@ -5478,8 +5380,6 @@ export default function App() {
                       testCreditMemosList={testCreditMemosList}
                       savedProductsList={savedProductsList}
                       currentUser={currentUser}
-                      coworkerQueueFilter={coworkerQueueFilter}
-                      onClearCoworkerQueueFilter={() => setCoworkerQueueFilter('all')}
                       updatingQueueId={updatingQueueId}
                       activeSubTab={sandboxSubTab}
                       onSubTabChange={setSandboxSubTab}

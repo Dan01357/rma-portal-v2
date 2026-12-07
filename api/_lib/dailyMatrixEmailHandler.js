@@ -18,7 +18,7 @@ import {
 } from '../../src/utils/exportMatrixXlsx.js';
 import { buildRmaDailySummaryXlsxBytes } from '../../src/utils/exportSummaryXlsx.js';
 import { buildRmaAuditMatrixXlsxBytes } from '../../src/utils/exportAuditMatrixXlsx.js';
-import { isTestRecord, formatSaveFileTimestamp } from '../../src/utils/rmaHelpers.js';
+import { isTestRecord, formatSaveFileTimestamp, generateExcelReportRefNumber } from '../../src/utils/rmaHelpers.js';
 import {
   normalizeTimeHhmm,
   formatTime12hFromHhmm,
@@ -48,7 +48,43 @@ const LAST_SENT_PHT_KEY = 'daily_matrix_last_sent_pht_date';
 const LAST_SUMMARY_SENT_PHT_KEY = 'daily_summary_last_sent_pht_date';
 const LAST_AUDIT_SENT_PHT_KEY = 'daily_audit_matrix_last_sent_pht_date';
 const TEST_SANDBOX_EMAIL_KEY = 'test_sandbox_email';
+const EXCEL_REPORT_REF_COUNTERS_KEY = 'excel_report_ref_counters';
 export const SECOND_PARTY_COUNTS_KEY = 'second_party_audit_counts';
+
+async function allocateExcelReportRefNumber(reportCode, isTestMode = false) {
+  const cleanCode = String(reportCode || 'RMA-MATRIX').trim().toUpperCase();
+  const now = new Date();
+  let year = String(now.getFullYear());
+  try {
+    year = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric' }).format(now);
+  } catch { /* fallback */ }
+  const counterKey = `${cleanCode}${isTestMode ? '_TEST' : ''}_${year}`;
+  let nextSeq = 1;
+  try {
+    const { data } = await supabase
+      .from('rma_settings')
+      .select('value')
+      .eq('key', EXCEL_REPORT_REF_COUNTERS_KEY)
+      .maybeSingle();
+    const counters = parseJsonSetting(data?.value, {});
+    const prev = parseInt(counters?.[counterKey] || '0', 10) || 0;
+    nextSeq = prev + 1;
+    const updated = { ...(counters && typeof counters === 'object' ? counters : {}), [counterKey]: nextSeq };
+    await supabase.from('rma_settings').upsert({
+      key: EXCEL_REPORT_REF_COUNTERS_KEY,
+      value: JSON.stringify(updated),
+      updated_at: now.toISOString()
+    });
+  } catch {
+    nextSeq = Math.max(1, Math.floor((Date.now() % 90000) + 1));
+  }
+  return generateExcelReportRefNumber({
+    reportCode: cleanCode,
+    isTestMode,
+    sequenceNumber: nextSeq,
+    date: now
+  });
+}
 
 function splitEmailList(raw) {
   if (!raw) return [];
@@ -98,6 +134,7 @@ function buildReportEmailHtml({
   endDate,
   generatedManila,
   filename,
+  reportRefNumber = '',
   toEmail,
   ccList,
   liveRecipientsPreview = null,
@@ -164,6 +201,7 @@ function buildReportEmailHtml({
           </table>
 
           <div class="meta-card">
+            ${reportRefNumber ? `<div><strong>Report Reference #:</strong> <span style="font-family: monospace; font-weight: 800; color: #0f172a;">${escapeEmailHtml(reportRefNumber)}</span></div>` : ''}
             <div><strong>Reporting Window (YYYY-MM-DD):</strong> ${escapeEmailHtml(startDate)} to ${escapeEmailHtml(endDate)}</div>
             <div><strong>Generated At (YYYY-MM-DD HH:mm):</strong> ${escapeEmailHtml(generatedManila)}</div>
             <div><strong>Dispatched To:</strong> <span style="font-family: monospace;">${escapeEmailHtml(toEmail)}</span></div>
@@ -179,7 +217,7 @@ function buildReportEmailHtml({
 }
 
 function buildDailyMatrixEmailHtml(opts) {
-  const { dataset, targetTimePht = '13:00', isTestMode } = opts;
+  const { dataset, targetTimePht = '08:00', isTestMode } = opts;
   return buildReportEmailHtml({
     ...opts,
     badgeLabel: isTestMode ? '[TEST] DAILY MATRIX SANDBOX' : `DAILY ${formatTime12hFromHhmm(targetTimePht)} PHT REPORT`,
@@ -396,7 +434,7 @@ async function loadReportRuntimeContext(req, body, lastSentKey, reportType = 'ma
     : reportType === 'audit_matrix'
       ? autoAuditMatrixEnabled
       : autoMatrixEnabled;
-  const targetTimePht = normalizeTimeHhmm(matrixConfig.autoSendTimePht, '13:00');
+  const targetTimePht = normalizeTimeHhmm(matrixConfig.autoSendTimePht, '08:00');
   const lastSentPhtDate = String(settingsMap.get(lastSentKey) || '').trim();
   const secondPartyCounts = parseJsonSetting(settingsMap.get(SECOND_PARTY_COUNTS_KEY), []);
   const supplierDirEntries = parseSupplierDirectoryValue(
@@ -540,6 +578,7 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
 
     const shouldRunAllDailyReports = Boolean(
       body.includeAllDailyReports === true ||
+      body.includeCompanionReports === true ||
       req.query?.includeAllDailyReports === 'true' ||
       (ctx.caller?.callerType === 'cron' && body.includeAllDailyReports !== false)
     );
@@ -615,6 +654,7 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
       }
     }
 
+    const matrixReportRef = await allocateExcelReportRefNumber('RMA-MATRIX', requestedTestMode);
     const { bytes, dataset } = buildRmaMatrixXlsxBytes({
       reports: scopedReports,
       catalogProducts: allProducts,
@@ -624,36 +664,31 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
       stream: resolvedStream,
       isTestMode: requestedTestMode,
       includeAllRecords: useAllRecords,
-      includeZeroCatalogSkus: resolvedIncludeZero
+      includeZeroCatalogSkus: resolvedIncludeZero,
+      reportRefNumber: matrixReportRef
     });
 
     const nowDate = new Date();
-    const ts = formatSaveFileTimestamp(nowDate);
     const generatedManila = formatManilaTimestampDisplay(nowDate);
-    const streamSlug = resolvedStream === 'supplier_outbound'
-      ? 'Supplier_RTV_Matrix_Report'
-      : resolvedStream === 'customer_inbound'
-        ? 'Customer_Hub_Matrix_Report'
-        : 'Overall_RMA_Matrix_Report';
     const streamTitle = resolvedStream === 'supplier_outbound'
       ? 'Supplier RTV'
       : resolvedStream === 'customer_inbound'
         ? 'Customer Hub'
         : 'Overall RMA';
-    const baseSubject = `RMA-MATRIX (${startDate} to ${endDate}) — ${streamTitle} (${dataset.grandTotalPcs} pcs)`;
+    const baseSubject = `${matrixReportRef} (${startDate} to ${endDate}) — ${streamTitle} (${dataset.grandTotalPcs} pcs)`;
     const finalSubject = formatTestEmailSubject(baseSubject, requestedTestMode);
-    const filename = `${String(finalSubject || 'RMA-MATRIX').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
+    const filename = `${String(finalSubject || matrixReportRef).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
     const finalFromName = requestedTestMode ? '[TEST] Pingcon RMA Operations Portal' : 'Pingcon RMA Operations Portal';
 
     const htmlBody = buildDailyMatrixEmailHtml({
-      dataset, startDate, endDate, generatedManila, filename,
+      dataset, startDate, endDate, generatedManila, filename, reportRefNumber: matrixReportRef,
       toEmail: finalTo, ccList: finalCc, liveRecipientsPreview, isTestMode: requestedTestMode,
       triggeredBy: caller.actor, sandboxEmail, targetTimePht
     });
     const livePreviewLine = requestedTestMode && liveRecipientsPreview
       ? `\n[IF LIVE PRODUCTION -> TO: ${(liveRecipientsPreview.toList || []).join(', ') || 'None'}${(liveRecipientsPreview.ccList || []).length ? ` | CC: ${liveRecipientsPreview.ccList.join(', ')}` : ''}]`
       : '';
-    const textBody = `${finalSubject}\nLine Items: ${dataset.lineCount}, SKUs: ${dataset.monitoredSkuCount}, Total Pcs: ${dataset.grandTotalPcs}, Not Returned: ${Number(dataset.grandNotReturnedPcs || 0)}, Total Value: PHP ${dataset.grandTotalValue.toFixed(2)}\nGenerated (PHT): ${generatedManila}\nTo: ${finalTo}${finalCc.length ? `\nCC: ${finalCc.join(', ')}` : ''}${livePreviewLine}`;
+    const textBody = `${finalSubject}\nReport Ref #: ${matrixReportRef}\nLine Items: ${dataset.lineCount}, SKUs: ${dataset.monitoredSkuCount}, Total Pcs: ${dataset.grandTotalPcs}, Not Returned: ${Number(dataset.grandNotReturnedPcs || 0)}, Total Value: PHP ${dataset.grandTotalValue.toFixed(2)}\nGenerated (PHT): ${generatedManila}\nTo: ${finalTo}${finalCc.length ? `\nCC: ${finalCc.join(', ')}` : ''}${livePreviewLine}`;
 
     const smtp = createSmtpTransport();
     let emailMessageId = null;
@@ -686,6 +721,7 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
       if (sendSupplierStatusReports) {
         const supGroups = collectSupplierStatusGroups(scopedReports, supplierDirEntries);
         for (const sg of supGroups) {
+          const supRef = await allocateExcelReportRefNumber('RMASTATUS-MATRIX', requestedTestMode);
           const supRes = buildRmaMatrixXlsxBytes({
             reports: scopedReports.filter((r) => r?.rma_type === 'supplier_outbound' && normalizeSupplierGroupKey(r?.ai_document_metadata?.supplier_pickup?.supplier_name || r?.supplier_name || '') === sg.supplierKey),
             catalogProducts: [],
@@ -695,13 +731,15 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
             stream: 'supplier_outbound',
             isTestMode: requestedTestMode,
             includeAllRecords: useAllRecords,
-            includeZeroCatalogSkus: false
+            includeZeroCatalogSkus: false,
+            isSupplierStatusReport: true,
+            reportRefNumber: supRef
           });
           if (supRes.dataset.lineCount === 0) continue;
           const supTo = requestedTestMode ? sandboxEmail : sg.toList.join(', ');
           const supCc = requestedTestMode ? [] : sg.ccList;
-          const supSub = formatTestEmailSubject(`RMASTATUS-MATRIX (${startDate} to ${endDate}) — ${sg.supplierName} (${supRes.dataset.grandTotalPcs} pcs)`, requestedTestMode);
-          const supFile = `${String(supSub || 'RMASTATUS-MATRIX').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
+          const supSub = formatTestEmailSubject(`${supRef} (${startDate} to ${endDate}) — ${sg.supplierName} (${supRes.dataset.grandTotalPcs} pcs)`, requestedTestMode);
+          const supFile = `${String(supSub || supRef).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
           try {
             // Supplier-facing Excel files are intentionally unencrypted so suppliers can open them directly
             const supMatrixAttachment = {
@@ -714,10 +752,10 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
               to: supTo,
               cc: supCc.length > 0 ? supCc : undefined,
               subject: supSub,
-              text: `${supSub}\nSupplier: ${sg.supplierName}\nTotal Pcs: ${supRes.dataset.grandTotalPcs}\nNot Returned: ${Number(supRes.dataset.grandNotReturnedPcs || 0)}`,
+              text: `${supSub}\nReport Ref #: ${supRef}\nSupplier: ${sg.supplierName}\nTotal Pcs: ${supRes.dataset.grandTotalPcs}\nNot Returned: ${Number(supRes.dataset.grandNotReturnedPcs || 0)}`,
               attachments: [supMatrixAttachment]
             });
-            supplierDispatches.push({ supplierName: sg.supplierName, subject: supSub, to: supTo, lineCount: supRes.dataset.lineCount });
+            supplierDispatches.push({ supplierName: sg.supplierName, reportRefNumber: supRef, subject: supSub, to: supTo, lineCount: supRes.dataset.lineCount });
           } catch {}
         }
       }
@@ -739,7 +777,7 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
       includeAllRecords: useAllRecords, includeZeroCatalogSkus: resolvedIncludeZero,
       phtDate: todayManila, startDate, endDate, to: finalTo, toList: finalToList,
       sandboxEmail, targetTimePht, autoEnabled, cc: finalCc, subject: finalSubject,
-      fromName: finalFromName, filename, messageId: emailMessageId, triggeredBy: caller.actor,
+      fromName: finalFromName, filename, reportRefNumber: matrixReportRef, messageId: emailMessageId, triggeredBy: caller.actor,
       supplierDispatches,
       ...(companionReports ? { companionReports } : {}),
       dataset: {
@@ -775,27 +813,28 @@ async function executeDailySummaryEmail(req, payload = {}) {
     } = ctx;
 
     const summaryDateYmd = sanitizeYmd(body.targetDate || body.dateYmd || req.query?.targetDate || req.query?.dateYmd) || todayManila;
+    const summaryReportRef = await allocateExcelReportRefNumber('RMA-SUMMARY', requestedTestMode);
     const { bytes, dataset } = buildRmaDailySummaryXlsxBytes({
       reports: scopedReports,
       catalogProducts: ctx.allProducts || [],
       targetDate: summaryDateYmd,
       dateYmd: summaryDateYmd,
       stream: resolvedStream,
-      isTestMode: requestedTestMode
+      isTestMode: requestedTestMode,
+      reportRefNumber: summaryReportRef
     });
 
     const nowDate = new Date();
-    const ts = formatSaveFileTimestamp(nowDate);
     const generatedManila = formatManilaTimestampDisplay(nowDate);
-    const baseSubject = `RMA-SUMMARY (${summaryDateYmd}) — ${dataset.lineCount} items (${dataset.totalReturnedPcs} pcs)`;
+    const baseSubject = `${summaryReportRef} (${summaryDateYmd}) — ${dataset.lineCount} items (${dataset.totalReturnedPcs} pcs)`;
     const finalSubject = formatTestEmailSubject(baseSubject, requestedTestMode);
-    const filename = `${String(finalSubject || 'RMA-SUMMARY').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
+    const filename = `${String(finalSubject || summaryReportRef).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
     const finalFromName = requestedTestMode ? '[TEST] Pingcon RMA Operations Portal' : 'Pingcon RMA Operations Portal';
 
     const htmlBody = buildReportEmailHtml({
       badgeLabel: requestedTestMode ? '[TEST] DAILY RMA-SUMMARY' : `DAILY ${formatTime12hFromHhmm(targetTimePht)} PHT SUMMARY`,
       headlineTitle: 'Daily RMA Summary Report (00:00 – 23:59)',
-      subtitleText: `In-House Daily Snapshot for ${summaryDateYmd} (RMA-SUMMARY)`,
+      subtitleText: `In-House Daily Snapshot for ${summaryDateYmd} (${summaryReportRef})`,
       kpis: [
         { label: 'Line Items', value: dataset.lineCount.toLocaleString() },
         { label: 'Returned Pcs', value: dataset.totalReturnedPcs.toLocaleString() },
@@ -806,6 +845,7 @@ async function executeDailySummaryEmail(req, payload = {}) {
       endDate: summaryDateYmd,
       generatedManila,
       filename,
+      reportRefNumber: summaryReportRef,
       toEmail: finalTo,
       ccList: finalCc,
       liveRecipientsPreview,
@@ -814,7 +854,7 @@ async function executeDailySummaryEmail(req, payload = {}) {
       sandboxEmail,
       footerLabel: 'Pingcon Marketing Operations • Automated Daily RMA-SUMMARY (.xlsx)'
     });
-    const textBody = `${finalSubject}\nScope: ${summaryDateYmd} 00:00–23:59\nLines: ${dataset.lineCount}, Total Pcs: ${dataset.totalReturnedPcs}, Not Returned: ${dataset.totalNotReturnedPcs}\nTo: ${finalTo}${requestedTestMode && liveRecipientsPreview ? `\n[IF LIVE PRODUCTION -> TO: ${(liveRecipientsPreview.toList || []).join(', ') || 'None'}${(liveRecipientsPreview.ccList || []).length ? ` | CC: ${liveRecipientsPreview.ccList.join(', ')}` : ''}]` : ''}`;
+    const textBody = `${finalSubject}\nReport Ref #: ${summaryReportRef}\nScope: ${summaryDateYmd} 00:00–23:59\nLines: ${dataset.lineCount}, Total Pcs: ${dataset.totalReturnedPcs}, Not Returned: ${dataset.totalNotReturnedPcs}\nTo: ${finalTo}${requestedTestMode && liveRecipientsPreview ? `\n[IF LIVE PRODUCTION -> TO: ${(liveRecipientsPreview.toList || []).join(', ') || 'None'}${(liveRecipientsPreview.ccList || []).length ? ` | CC: ${liveRecipientsPreview.ccList.join(', ')}` : ''}]` : ''}`;
 
     const smtp = createSmtpTransport();
     let emailMessageId = null;
@@ -842,6 +882,7 @@ async function executeDailySummaryEmail(req, payload = {}) {
       if (sendSupplierStatusReports) {
         const supGroups = collectSupplierStatusGroups(scopedReports, supplierDirEntries);
         for (const sg of supGroups) {
+          const supRef = await allocateExcelReportRefNumber('RMASTATUS-SUMMARY', requestedTestMode);
           const supRes = buildRmaDailySummaryXlsxBytes({
             reports: scopedReports,
             catalogProducts: ctx.allProducts || [],
@@ -849,13 +890,14 @@ async function executeDailySummaryEmail(req, payload = {}) {
             dateYmd: summaryDateYmd,
             stream: 'supplier_outbound',
             supplierKeyFilter: sg.supplierKey,
-            isTestMode: requestedTestMode
+            isTestMode: requestedTestMode,
+            reportRefNumber: supRef
           });
           if (supRes.dataset.lineCount === 0) continue;
           const supTo = requestedTestMode ? sandboxEmail : sg.toList.join(', ');
           const supCc = requestedTestMode ? [] : sg.ccList;
-          const supSub = formatTestEmailSubject(`RMASTATUS-SUMMARY (${summaryDateYmd}) — ${sg.supplierName} (${supRes.dataset.totalReturnedPcs} pcs)`, requestedTestMode);
-          const supFile = `${String(supSub || 'RMASTATUS-SUMMARY').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
+          const supSub = formatTestEmailSubject(`${supRef} (${summaryDateYmd}) — ${sg.supplierName} (${supRes.dataset.totalReturnedPcs} pcs)`, requestedTestMode);
+          const supFile = `${String(supSub || supRef).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
           try {
             // Supplier-facing Excel files are intentionally unencrypted so suppliers can open them directly
             const supSummaryAttachment = {
@@ -868,10 +910,10 @@ async function executeDailySummaryEmail(req, payload = {}) {
               to: supTo,
               cc: supCc.length > 0 ? supCc : undefined,
               subject: supSub,
-              text: `${supSub}\nSupplier: ${sg.supplierName}\nItems: ${supRes.dataset.lineCount}, Total Pcs: ${supRes.dataset.totalReturnedPcs}, Not Returned: ${supRes.dataset.totalNotReturnedPcs}`,
+              text: `${supSub}\nReport Ref #: ${supRef}\nSupplier: ${sg.supplierName}\nItems: ${supRes.dataset.lineCount}, Total Pcs: ${supRes.dataset.totalReturnedPcs}, Not Returned: ${supRes.dataset.totalNotReturnedPcs}`,
               attachments: [supSummaryAttachment]
             });
-            supplierDispatches.push({ supplierName: sg.supplierName, subject: supSub, to: supTo, lineCount: supRes.dataset.lineCount });
+            supplierDispatches.push({ supplierName: sg.supplierName, reportRefNumber: supRef, subject: supSub, to: supTo, lineCount: supRes.dataset.lineCount });
           } catch {}
         }
       }
@@ -890,7 +932,7 @@ async function executeDailySummaryEmail(req, payload = {}) {
       status: 200,
       data: {
         success: true, dryRun, isTestMode: requestedTestMode, dateYmd: summaryDateYmd,
-        subject: finalSubject, filename, to: finalTo, cc: finalCc, messageId: emailMessageId,
+        subject: finalSubject, filename, reportRefNumber: summaryReportRef, to: finalTo, cc: finalCc, messageId: emailMessageId,
         supplierDispatches, dataset,
         ...(includeAttachmentBase64 ? { attachmentBase64: exportSummaryBuf.toString('base64') } : {})
       }
@@ -931,6 +973,7 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
     const endDate = sanitizeYmd(body.endDate || req.query?.endDate) || todayManila;
     const effectiveSecondParty = Array.isArray(body.secondPartyCounts) ? body.secondPartyCounts : secondPartyCounts;
 
+    const auditReportRef = await allocateExcelReportRefNumber('RMA-AUDITMATRIX', requestedTestMode);
     const { bytes, dataset } = buildRmaAuditMatrixXlsxBytes({
       reports: scopedReports,
       catalogProducts: allProducts,
@@ -938,21 +981,21 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
       startDate,
       endDate,
       stream: resolvedStream,
-      isTestMode: requestedTestMode
+      isTestMode: requestedTestMode,
+      reportRefNumber: auditReportRef
     });
 
     const nowDate = new Date();
-    const ts = formatSaveFileTimestamp(nowDate);
     const generatedManila = formatManilaTimestampDisplay(nowDate);
-    const baseSubject = `RMA-AUDITMATRIX (${startDate} to ${endDate}) — ${dataset.lineCount} lines (Self ${dataset.selfTotals.returned} vs 2nd Party ${dataset.secondPartyTotals.returned})`;
+    const baseSubject = `${auditReportRef} (${startDate} to ${endDate}) — ${dataset.lineCount} lines (Self ${dataset.selfTotals.returned} vs 2nd Party ${dataset.secondPartyTotals.returned})`;
     const finalSubject = formatTestEmailSubject(baseSubject, requestedTestMode);
-    const filename = `${String(finalSubject || 'RMA-AUDITMATRIX').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
+    const filename = `${String(finalSubject || auditReportRef).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
     const finalFromName = requestedTestMode ? '[TEST] Pingcon RMA Operations Portal' : 'Pingcon RMA Operations Portal';
 
     const htmlBody = buildReportEmailHtml({
       badgeLabel: requestedTestMode ? '[TEST] 3-TAB AUDIT MATRIX' : `DAILY ${formatTime12hFromHhmm(targetTimePht)} PHT AUDIT MATRIX`,
       headlineTitle: 'RMA 3-Tab Audit Matrix (Result = Self - Second Party)',
-      subtitleText: `Reconciliation Workbook: Tab 1 (Result), Tab 2 (Self), Tab 3 (Second Party)`,
+      subtitleText: `Reconciliation Workbook (${auditReportRef}): Tab 1 (Result), Tab 2 (Self), Tab 3 (Second Party)`,
       kpis: [
         { label: 'Audit Lines', value: dataset.lineCount.toLocaleString() },
         { label: 'Self Total Pcs', value: dataset.selfTotals.returned.toLocaleString() },
@@ -963,6 +1006,7 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
       endDate,
       generatedManila,
       filename,
+      reportRefNumber: auditReportRef,
       toEmail: finalTo,
       ccList: finalCc,
       liveRecipientsPreview,
@@ -971,7 +1015,7 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
       sandboxEmail,
       footerLabel: 'Pingcon Marketing Operations • Automated Daily RMA-AUDITMATRIX (.xlsx)'
     });
-    const textBody = `${finalSubject}\n3 Tabs: Result (=Self - Second Party), Self, Second Party\nLines: ${dataset.lineCount}, Self Pcs: ${dataset.selfTotals.returned}, Second Party Pcs: ${dataset.secondPartyTotals.returned}, Variance: ${dataset.resultTotals.returned}\nTo: ${finalTo}${requestedTestMode && liveRecipientsPreview ? `\n[IF LIVE PRODUCTION -> TO: ${(liveRecipientsPreview.toList || []).join(', ') || 'None'}${(liveRecipientsPreview.ccList || []).length ? ` | CC: ${liveRecipientsPreview.ccList.join(', ')}` : ''}]` : ''}`;
+    const textBody = `${finalSubject}\nReport Ref #: ${auditReportRef}\n3 Tabs: Result (=Self - Second Party), Self, Second Party\nLines: ${dataset.lineCount}, Self Pcs: ${dataset.selfTotals.returned}, Second Party Pcs: ${dataset.secondPartyTotals.returned}, Variance: ${dataset.resultTotals.returned}\nTo: ${finalTo}${requestedTestMode && liveRecipientsPreview ? `\n[IF LIVE PRODUCTION -> TO: ${(liveRecipientsPreview.toList || []).join(', ') || 'None'}${(liveRecipientsPreview.ccList || []).length ? ` | CC: ${liveRecipientsPreview.ccList.join(', ')}` : ''}]` : ''}`;
 
     const smtp = createSmtpTransport();
     let emailMessageId = null;
@@ -999,6 +1043,7 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
       if (sendSupplierStatusReports) {
         const supGroups = collectSupplierStatusGroups(scopedReports, supplierDirEntries);
         for (const sg of supGroups) {
+          const supRef = await allocateExcelReportRefNumber('RMASTATUS-AUDITMATRIX', requestedTestMode);
           const supRes = buildRmaAuditMatrixXlsxBytes({
             reports: scopedReports,
             catalogProducts: allProducts,
@@ -1007,13 +1052,14 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
             endDate,
             stream: 'supplier_outbound',
             supplierKeyFilter: sg.supplierKey,
-            isTestMode: requestedTestMode
+            isTestMode: requestedTestMode,
+            reportRefNumber: supRef
           });
           if (supRes.dataset.lineCount === 0) continue;
           const supTo = requestedTestMode ? sandboxEmail : sg.toList.join(', ');
           const supCc = requestedTestMode ? [] : sg.ccList;
-          const supSub = formatTestEmailSubject(`RMASTATUS-AUDITMATRIX (${startDate} to ${endDate}) — ${sg.supplierName}`, requestedTestMode);
-          const supFile = `${String(supSub || 'RMASTATUS-AUDITMATRIX').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
+          const supSub = formatTestEmailSubject(`${supRef} (${startDate} to ${endDate}) — ${sg.supplierName}`, requestedTestMode);
+          const supFile = `${String(supSub || supRef).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)}.xlsx`;
           try {
             // Supplier-facing Excel files are intentionally unencrypted so suppliers can open them directly
             const supAuditAttachment = {
@@ -1026,10 +1072,10 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
               to: supTo,
               cc: supCc.length > 0 ? supCc : undefined,
               subject: supSub,
-              text: `${supSub}\nSupplier: ${sg.supplierName}\nLines: ${supRes.dataset.lineCount}, Self Pcs: ${supRes.dataset.selfTotals.returned}, Variance: ${supRes.dataset.resultTotals.returned}`,
+              text: `${supSub}\nReport Ref #: ${supRef}\nSupplier: ${sg.supplierName}\nLines: ${supRes.dataset.lineCount}, Self Pcs: ${supRes.dataset.selfTotals.returned}, Variance: ${supRes.dataset.resultTotals.returned}`,
               attachments: [supAuditAttachment]
             });
-            supplierDispatches.push({ supplierName: sg.supplierName, subject: supSub, to: supTo, lineCount: supRes.dataset.lineCount });
+            supplierDispatches.push({ supplierName: sg.supplierName, reportRefNumber: supRef, subject: supSub, to: supTo, lineCount: supRes.dataset.lineCount });
           } catch {}
         }
       }
@@ -1048,7 +1094,7 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
       status: 200,
       data: {
         success: true, dryRun, isTestMode: requestedTestMode, startDate, endDate,
-        subject: finalSubject, filename, to: finalTo, cc: finalCc, messageId: emailMessageId,
+        subject: finalSubject, filename, reportRefNumber: auditReportRef, to: finalTo, cc: finalCc, messageId: emailMessageId,
         supplierDispatches, dataset,
         ...(includeAttachmentBase64 ? { attachmentBase64: exportAuditBuf.toString('base64') } : {})
       }

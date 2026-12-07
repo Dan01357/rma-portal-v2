@@ -15,6 +15,7 @@ import {
   formatDateYmd,
   formatFourChoiceOutcome,
   formatSaveFileTimestamp,
+  generateExcelReportRefNumber,
   getCleanSku,
   getCreditMemoRmaNumbers,
   getItemNeedsReorder,
@@ -166,8 +167,15 @@ export function buildRmaMatrixDataset({
   startDate = '',
   endDate = '',
   includeAllRecords = false,
-  includeZeroCatalogSkus = false
+  includeZeroCatalogSkus = false,
+  reportRefNumber = '',
+  isSupplierStatusReport = false
 }) {
+  const effectiveReportCode = isSupplierStatusReport ? 'RMASTATUS-MATRIX' : 'RMA-MATRIX';
+  const resolvedRefNumber = String(reportRefNumber || '').trim() || generateExcelReportRefNumber({
+    reportCode: effectiveReportCode,
+    isTestMode
+  });
   const normalizedStream = (stream === 'supplier_outbound' || stream === 'customer_inbound')
     ? stream
     : 'overall';
@@ -628,8 +636,15 @@ export function buildRmaMatrixXlsxBytes({
   startDate = '',
   endDate = '',
   includeAllRecords = false,
-  includeZeroCatalogSkus = false
+  includeZeroCatalogSkus = false,
+  reportRefNumber = '',
+  isSupplierStatusReport = false
 }) {
+  const effectiveReportCode = isSupplierStatusReport ? 'RMASTATUS-MATRIX' : 'RMA-MATRIX';
+  const resolvedRefNumber = String(reportRefNumber || '').trim() || generateExcelReportRefNumber({
+    reportCode: effectiveReportCode,
+    isTestMode
+  });
   const dataset = buildRmaMatrixDataset({
     reports,
     catalogProducts,
@@ -742,8 +757,8 @@ export function buildRmaMatrixXlsxBytes({
       ? 'CUSTOMER HUB'
       : 'OVERALL RMA (CUSTOMER HUB + SUPPLIER RTV)';
   const modePrefix = isTestMode ? 'TEST MODE SANDBOX — ' : '';
-  const row1Title = `${modePrefix}${scopeLabel} MATRIX REPORT`;
-  const row2Meta = `Generated: ${formatManilaTimestampDisplay()} | Period (YYYY-MM-DD): ${sDate} to ${eDate} | Line Items: ${lineCount} | SKUs: ${monitoredSkuCount} | Total Returned: ${grandTotalPcs.toLocaleString()} pcs | Not Returned: ${(dataset.totalNotReturnedPcs || 0).toLocaleString()} pcs | Total Value: PHP ${grandTotalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const row1Title = `${modePrefix}${scopeLabel} MATRIX REPORT [${resolvedRefNumber}]`;
+  const row2Meta = `Report Ref #: ${resolvedRefNumber} | Generated: ${formatManilaTimestampDisplay()} | Period (YYYY-MM-DD): ${sDate} to ${eDate} | Line Items: ${lineCount} | SKUs: ${monitoredSkuCount} | Total Returned: ${grandTotalPcs.toLocaleString()} pcs | Not Returned: ${(dataset.totalNotReturnedPcs || 0).toLocaleString()} pcs | Total Value: PHP ${grandTotalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   const sheetRows = [];
 
@@ -980,7 +995,7 @@ export function buildRmaMatrixXlsxBytes({
     { name: 'xl/worksheets/sheet1.xml', content: sheetXml }
   ]);
 
-  return { bytes, dataset };
+  return { bytes, dataset, reportRefNumber: resolvedRefNumber };
 }
 
 /**
@@ -988,17 +1003,11 @@ export function buildRmaMatrixXlsxBytes({
  * (password-protected when Admin `.xlsx` protection is enabled).
  */
 export async function downloadRmaMatrixXlsx(options) {
-  const { bytes, dataset } = buildRmaMatrixXlsxBytes(options);
+  const { bytes, dataset, reportRefNumber } = buildRmaMatrixXlsxBytes(options);
 
-  const prefix = options.isTestMode ? 'TEST_' : '';
   const ts = formatSaveFileTimestamp(new Date());
-  const streamTag = dataset.stream === 'supplier_outbound'
-    ? 'Supplier_RTV_Matrix_Report'
-    : dataset.stream === 'customer_inbound'
-      ? 'Customer_Hub_Matrix_Report'
-      : 'Overall_RMA_Matrix_Report';
-  const filename = `${prefix}${streamTag}_${dataset.startDate}_to_${dataset.endDate} ${ts}.xlsx`;
+  const filename = `${reportRefNumber}_${dataset.startDate}_to_${dataset.endDate} ${ts}.xlsx`;
 
   await downloadXlsxBytes(bytes, filename);
-  return { filename, dataset };
+  return { filename, dataset, reportRefNumber };
 }
