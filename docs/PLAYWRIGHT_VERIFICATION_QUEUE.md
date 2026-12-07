@@ -3,7 +3,7 @@
 > **Status Summary:**
 > - **Items #1–#22 (2026-12-03 – 2026-12-04):** **✅ FINISHED / COMPLETED** — Skip these during future Playwright debugging runs.
 > - **Items #23–#31 & Batch 2026-12-05 (2026-12-05):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/13-batch-2026-12-05-verification.spec.js`, 6/6 passed) & unit tests (`tests/unit/rmaFixes20261205.test.mjs`, 2/2 passed), including fix for the public portal white-screen crash (`CheckCircle2` → `CheckCircle` in `src/App.jsx`).
-> - **Items #32–#36 (2026-12-07):** **⏳ PENDING PLAYWRIGHT VERIFICATION** — Implemented and build-verified; queued for Playwright E2E verification below.
+> - **Items #32–#38 (2026-12-07):** **⏳ PENDING PLAYWRIGHT VERIFICATION** — Implemented and build-verified; queued for Playwright E2E verification below.
 
 ---
 
@@ -275,7 +275,7 @@
 
 ---
 
-## ⏳ PENDING — Batch 2026-12-07 (Items #32–#36)
+## ⏳ PENDING — Batch 2026-12-07 (Items #32–#38)
 
 ### 32. Removal of "WMS / ERP Sync — Coworker Inventory & Procurement Queues" Strip
 - **Files Changed:** `src/App.jsx`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`
@@ -313,3 +313,27 @@
   2. Assert the `Auto Daily (8:00 AM PHT) Excel Reports & Manual Matrix Settings` card displays the `Test Mode Active` badge and **Send Test Daily Reports Now** button.
   3. Assert clear helper hints render under both `Include 0-return catalog SKUs` and `Enable Automated Supplier Status Reports (RMASTATUS-*)`.
   4. Click **Send Test Daily Reports Now** (intercepting `/api/send-email?action=daily-matrix`) and assert `isTestMode: true`, `includeCompanionReports: true`, and `sendSupplierStatusReports` are sent, routing all internal and supplier status reports strictly to Test Mode recipients.
+
+### 37. Customer Hub vs. Supplier RTV Parity Redesign & Modal Cleanup (UX Audit)
+- **Files Changed:** `src/components/CustomerHubTab.jsx`, `src/components/SupplierClaimsTab.jsx`, `src/components/FollowUpTimelineCard.jsx`, `src/components/SimpleSupplierRtvWizardModal.jsx`
+- **What to Verify with Playwright:**
+  1. Open **Customer Returns** (Live & Test Mode Sandbox) on Desktop (`1440×900`) and Mobile (`390×844`):
+     - Assert the header banner uses the Customer Return blue palette (`Customer Returns & Credit Memo Hub`), proper singular/plural (`1 Return Active` vs `2 Returns Active`), and single primary `Credit Memos Ledger` CTA.
+     - Assert the compact 1-row filter bar (`Branch`, `Status: All 4-Choice Statuses`, `Reorder`, `More Filters`, `Search`) and outlined export strip match Supplier RTV, with no duplicate `Sandbox Overall Matrix (.xlsx)` button inside Sandbox Customer Hub.
+     - Assert `Rows List` columns match Supplier RTV (`SN`, Photo, `RMA # & Date`, `Branch & Bin`, `Product & SKU`, `Disposition & SLA`, `Defect & Notes`, `Qty`, `Total Credit`, `Actions`), with **zero** `+ Set Supplier & Email` links and **zero** duplicate status/reorder pills (`7- SCRAPPED / WRITTEN OFF` + `Re-Order: YES` removed).
+     - Assert `Cards` view displays `Qty` once (no duplicate) and uses the unified `primaryAction` + `...` overflow menu instead of 9 inline buttons.
+  2. Open a Customer Hub RMA in the 4-Choice modal (`SimpleSupplierRtvWizardModal`):
+     - Assert `FollowUpTimelineCard` displays `Routing (Customer Return ...): Internal Finance & Warehouse Team` (never `Supplier Email Pending`).
+     - Press `Escape` and assert the modal closes cleanly.
+  3. Open **Supplier Claims (RTV)** in Sandbox and assert long `RMA-TEST-...` identifiers do not overlap with the adjacent `Vendor & Bin` column.
+
+### 38. System Settings — Live vs. Test Mode Color Separation & Email Recipient Dropdown Clarity (UX Audit)
+- **Files Changed:** `src/components/SettingsTab.jsx`, `src/components/EmailRecipientsEditor.jsx`
+- **What to Verify with Playwright:**
+  1. Open **System Settings → Schedules & 10-Day SLA** in **Live Mode** (`1440×900` & `390×844`):
+     - Assert `10-Calendar-Day Pickup Follow-Up Schedule`, `Enable Automated Supplier Status Reports`, and `Outbound 10-Day Daily Follow-Up & Auto-Dispose — Health & Logs` use neutral/blue/emerald Live production styling (no amber/yellow borders or fills) and show the `Live Production` badge.
+     - Assert `Test Mode SLA Speed / Step Interval (Sandbox Only)` is un-nested as its own separate amber-bordered Sandbox-only card, and its cron checkbox dynamically references the configured `8:00 AM PHT` schedule gate (never stale `1:00 PM PHT`).
+     - Assert the `Schedules & 10-Day SLA` tab does **not** show an amber `Test 1m` pill while in Live Mode.
+  2. Inspect all 3 recipient accordions (`Auto Daily ... Matrix Recipients`, `10-Day Pickup Follow-Up — Extra Internal CCs`, `10-Day Auto-Dispose Alerts (Internal Only)`) in both **Live Mode** and **Test Mode**:
+     - Assert every accordion header displays an explicit mode pill (`● Live Recipients` in Live vs. `🧪 Test Mode (Sandbox)` in Test), a plain-language trigger + Primary TO vs. CC subtitle, and an accurate count pill (`Supplier TO (auto) • ...` on Follow-Up, `Internal TO: ...` on Auto-Dispose).
+     - Expand each accordion and assert the expanded body shows the matching Live Production (emerald) or Test Mode Sandbox (amber) banner.

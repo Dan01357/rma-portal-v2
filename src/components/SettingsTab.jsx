@@ -984,9 +984,9 @@ export default function SettingsTab({
               >
                 <Clock className="w-4 h-4 shrink-0" />
                 <span>Schedules &amp; 10-Day SLA</span>
-                {Number(followUpConfig?.testStepIntervalSeconds || 0) > 0 && (
+                {isTestMode && Number(followUpConfig?.testStepIntervalSeconds || 0) > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-700 shrink-0">
-                    Test {formatDurationCompact(followUpConfig.testStepIntervalSeconds)}
+                    Sandbox {formatDurationCompact(followUpConfig.testStepIntervalSeconds)}/d
                   </span>
                 )}
               </button>
@@ -2103,15 +2103,15 @@ export default function SettingsTab({
             </p>
           </div>
 
-          <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 space-y-1.5">
+          <div className="p-3 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-800/70 space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="flex items-center gap-2 text-[11px] font-bold text-amber-950 dark:text-amber-200 cursor-pointer">
+              <label className="flex items-center gap-2 text-[11px] font-bold text-slate-900 dark:text-slate-100 cursor-pointer">
                 <input
                   type="checkbox"
                   aria-label="Enable Automated Supplier Status Reports (RMASTATUS)"
                   checked={Boolean(matrixConfig.supplierStatusReportsEnabled)}
                   onChange={(e) => setMatrixConfig((p) => ({ ...p, supplierStatusReportsEnabled: e.target.checked }))}
-                  className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                  className="rounded border-indigo-400 text-indigo-600 focus:ring-indigo-500"
                 />
                 <span>Enable Automated Supplier Status Reports (RMASTATUS-SUMMARY / MATRIX / AUDITMATRIX — default OFF until tested)</span>
               </label>
@@ -2123,7 +2123,7 @@ export default function SettingsTab({
                 2nd Party Audit Counts ({secondPartyCounts.length})
               </button>
             </div>
-            <p className="text-[10.5px] text-amber-900/80 dark:text-amber-300/85 pl-6 leading-snug">
+            <p className="text-[10.5px] text-slate-600 dark:text-slate-400 pl-6 leading-snug">
               Checked: also emails each supplier their own scoped RMASTATUS reports (in Test Mode, safely routed to your Test Sandbox email instead of real suppliers). Unchecked (default): sends internal reports only.
             </p>
           </div>
@@ -2134,6 +2134,7 @@ export default function SettingsTab({
             defaultExpanded={false}
             isTestMode={isTestMode}
             title={`Auto Daily ${formatTime12hFromHhmm(matrixConfig.autoSendTimePht || '08:00')} PHT Matrix Recipients`}
+            description={`Triggered daily at ${formatTime12hFromHhmm(matrixConfig.autoSendTimePht || '08:00')} PHT with the checked Excel workbooks. Primary TO receives the report; CCs receive copies.`}
           />
         </div>
 
@@ -2217,15 +2218,26 @@ export default function SettingsTab({
           </div>
         </div>
 
-        {/* 10-Calendar-Day Pickup Follow-Up Schedule (Automated Backend Scheduler) */}
-        <div className="p-4 rounded-2xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/70 space-y-3.5 text-xs">
+        {/* 10-Calendar-Day Pickup Follow-Up Schedule (Automated Backend Scheduler — Live Production Styling) */}
+        <div className={`p-4 sm:p-5 rounded-3xl border shadow-sm space-y-3.5 text-xs ${
+          isTestMode
+            ? 'bg-amber-50/40 dark:bg-amber-950/20 border-2 border-amber-300 dark:border-amber-700'
+            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+        }`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="font-black uppercase tracking-wider text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-amber-600" />
+              <div className="font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                <Clock className={`w-4 h-4 shrink-0 ${isTestMode ? 'text-amber-600' : 'text-blue-600 dark:text-blue-400'}`} />
                 <span>10-Calendar-Day Pickup Follow-Up Schedule ({formatTime12hFromHhmm(followUpConfig.autoSendTimePht || '08:00')} PHT)</span>
-              </span>
-              <p className="text-[11px] text-amber-900/80 dark:text-amber-300/80 mt-0.5">
+                <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase ${
+                  isTestMode
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                }`}>
+                  {isTestMode ? 'Test Mode Active' : 'Live Production'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                 Automated backend scheduler sends daily pickup reminders up to Day 10, stops on pickup/case close, and auto-scraps overdue unclaimed items after Day 10.
               </p>
             </div>
@@ -2235,7 +2247,7 @@ export default function SettingsTab({
                 onClick={() => setIsDirectoryOpen(true)}
                 className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black flex items-center gap-1.5 cursor-pointer"
               >
-                <BookOpen className="w-3 h-3 text-amber-400" />
+                <BookOpen className="w-3 h-3 text-blue-400" />
                 <span>Supplier Emails Directory</span>
               </button>
               <button
@@ -2261,7 +2273,7 @@ export default function SettingsTab({
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3 rounded-xl bg-white dark:bg-slate-900 border border-amber-200/80 dark:border-slate-800">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
             <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
@@ -2271,7 +2283,7 @@ export default function SettingsTab({
                   followUpDirtyRef.current = true;
                   setFollowUpConfig((p) => ({ ...p, autoEnabled: e.target.checked }));
                 }}
-                className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
               />
               <span>Auto-Send Daily Follow-Ups (10-Day SLA)</span>
             </label>
@@ -2284,7 +2296,7 @@ export default function SettingsTab({
                   followUpDirtyRef.current = true;
                   setFollowUpConfig((p) => ({ ...p, customerFollowUpDefaultEnabled: e.target.checked }));
                 }}
-                className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
               />
               <span>Default Follow-Up ON for Customer Hub RMAs</span>
             </label>
@@ -2298,7 +2310,7 @@ export default function SettingsTab({
                   followUpDirtyRef.current = true;
                   setFollowUpConfig((p) => ({ ...p, autoSendTimePht: e.target.value || '13:00' }));
                 }}
-                className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono font-bold text-xs text-slate-900 dark:text-white"
+                className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-xs text-slate-900 dark:text-white"
               />
             </label>
           </div>
@@ -2309,7 +2321,8 @@ export default function SettingsTab({
             compact={true}
             defaultExpanded={false}
             isTestMode={isTestMode}
-            title="Supplier Follow-Up Extra Internal CCs"
+            title="10-Day Pickup Follow-Up — Extra Internal CCs"
+            description="Triggered daily (Day 1–Day 10) for unpicked RMAs. Primary TO is automatically the assigned Supplier email (from Supplier Directory); addresses here are added as extra internal CCs (or fallback TO when no supplier email is set)."
           />
 
           <EmailRecipientsEditor
@@ -2317,14 +2330,16 @@ export default function SettingsTab({
             compact={true}
             defaultExpanded={false}
             isTestMode={isTestMode}
-            title="10-Day Auto-Dispose Recipients (Internal Only)"
+            title="10-Day Auto-Dispose Alerts (Internal Only)"
+            description="Triggered automatically after Day 10 when an unclaimed RMA is auto-scrapped. Delivered to internal staff only — never emailed to external suppliers."
           />
+        </div>
 
-          {/* TEST MODE SANDBOX ACCELERATED 10-DAY SLA TIMER (STRICTLY ISOLATED TO TEST SANDBOX) */}
-          <div
-            data-testid="test-sla-acceleration-card"
-            className="p-4 rounded-2xl bg-amber-100/60 dark:bg-amber-950/40 border-2 border-amber-300 dark:border-amber-700 space-y-3 text-xs"
-          >
+        {/* SEPARATE SANDBOX-ONLY CARD: TEST MODE SLA SPEED / STEP INTERVAL (STRICTLY AMBER) */}
+        <div
+          data-testid="test-sla-acceleration-card"
+          className="p-4 sm:p-5 rounded-3xl bg-amber-50/70 dark:bg-amber-950/35 border-2 border-amber-300 dark:border-amber-700 shadow-sm space-y-3 text-xs"
+        >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="font-black uppercase tracking-wider text-amber-950 dark:text-amber-100 flex items-center gap-1.5">
@@ -2414,10 +2429,9 @@ export default function SettingsTab({
                   }}
                   className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
                 />
-                <span>Allow Automated 1-Minute Cron to Advance Test Mode Sandbox RMAs (bypasses 1:00 PM PHT gate for Sandbox only)</span>
+                <span>Allow Automated 1-Minute Cron to Advance Test Mode Sandbox RMAs (bypasses the daily {formatTime12hFromHhmm(followUpConfig.autoSendTimePht || '08:00')} PHT schedule gate for Sandbox only)</span>
               </label>
             </div>
-          </div>
         </div>
 
         {/* PANEL 1: Inbound Edited Excel Reply Sync (IMAP) Health & Persistent Logs */}
@@ -2626,14 +2640,14 @@ export default function SettingsTab({
         {/* PANEL 2: Outbound 10-Day Daily Follow-Up & Auto-Dispose Scheduler Health & Logs */}
         <div
           data-testid="followup-scheduler-logs-panel"
-          className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/70 shadow-sm space-y-3 text-xs"
+          className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 text-xs"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="font-black uppercase tracking-wider text-amber-950 dark:text-amber-100 flex items-center gap-1.5 flex-wrap">
-                <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <div className="font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-1.5 flex-wrap">
+                <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>Outbound 10-Day Daily Follow-Up &amp; Auto-Dispose — Health &amp; Logs</span>
-                <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300 uppercase">
+                <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 uppercase">
                   Outgoing SLA Reminders
                 </span>
               </div>
@@ -2645,7 +2659,7 @@ export default function SettingsTab({
               type="button"
               onClick={() => loadFollowUpLogs(true)}
               disabled={followUpLogsState.loading}
-              className="px-2.5 py-1 rounded-xl bg-white hover:bg-amber-50 dark:bg-slate-900 dark:hover:bg-slate-800 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              className="px-2.5 py-1 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3 h-3 ${followUpLogsState.loading ? 'animate-spin' : ''}`} />
               <span>Refresh Follow-Up Logs</span>
@@ -2660,7 +2674,7 @@ export default function SettingsTab({
 
           {followUpLogsState.statusSummary && (
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-[11px]">
-              <div className="p-2.5 rounded-xl bg-amber-50/40 dark:bg-slate-950/50 border border-amber-200/70 dark:border-slate-800">
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800">
                 <div className="text-[10px] font-bold uppercase text-slate-400">Last Sweep Run</div>
                 <div className="font-mono font-bold text-slate-800 dark:text-slate-100 mt-0.5">
                   {followUpLogsState.statusSummary.lastRunAt
@@ -2671,7 +2685,7 @@ export default function SettingsTab({
                   Trigger: {formatFollowUpTriggerLabel(followUpLogsState.statusSummary.lastTriggerSource)}
                 </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-amber-50/40 dark:bg-slate-950/50 border border-amber-200/70 dark:border-slate-800">
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800">
                 <div className="text-[10px] font-bold uppercase text-slate-400">Latest Status</div>
                 <div className="mt-0.5">
                   <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
@@ -2690,7 +2704,7 @@ export default function SettingsTab({
                   Mode: {followUpLogsState.statusSummary.lastMode || '—'}
                 </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-amber-50/40 dark:bg-slate-950/50 border border-amber-200/70 dark:border-slate-800">
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800">
                 <div className="text-[10px] font-bold uppercase text-slate-400">Last Email Sent</div>
                 <div className="font-mono font-bold text-slate-800 dark:text-slate-100 mt-0.5">
                   {followUpLogsState.statusSummary.lastDispatchAt
@@ -2701,7 +2715,7 @@ export default function SettingsTab({
                   Duration: {followUpLogsState.statusSummary.durationMs || 0} ms
                 </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-amber-50/40 dark:bg-slate-950/50 border border-amber-200/70 dark:border-slate-800">
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800">
                 <div className="text-[10px] font-bold uppercase text-slate-400">Last Run Counts</div>
                 <div className="font-mono font-bold text-slate-800 dark:text-slate-100 mt-0.5">
                   {followUpLogsState.statusSummary.lastStats?.followUpsSent ?? 0} sent / {followUpLogsState.statusSummary.lastStats?.autoDisposed ?? 0} disposed
@@ -2723,7 +2737,7 @@ export default function SettingsTab({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-[11px]">
                   <thead>
-                    <tr className="bg-amber-50/80 dark:bg-slate-800/70 text-[10px] font-black uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                    <tr className="bg-slate-50 dark:bg-slate-800/70 text-[10px] font-black uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
                       <th className="px-2.5 py-1.5">Time (PHT)</th>
                       <th className="px-2.5 py-1.5">Trigger / Mode</th>
                       <th className="px-2.5 py-1.5">Status</th>

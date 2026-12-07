@@ -80,6 +80,10 @@ export default function FollowUpTimelineCard({
   const days = Array.isArray(wf.timelineDays) ? wf.timelineDays : [];
   const activeEmails = wf.party.toEmails;
   const isInternalPending = !activeEmails || activeEmails.length === 0;
+  const isSupplierStream = report?.rma_type === 'supplier_outbound';
+  const customerBranchLabel = (report?.store_branch && report.store_branch !== 'Direct Return')
+    ? report.store_branch
+    : (report?.reporter_name || report?.reported_by || '');
 
   const getBadgeClasses = (state) => {
     switch (state) {
@@ -148,9 +152,11 @@ export default function FollowUpTimelineCard({
         <span className="inline-flex items-center gap-1.5 min-w-0">
           <Mail className="w-3.5 h-3.5 shrink-0 text-indigo-500" />
           <span className="break-words">
-            {isInternalPending
-              ? `Routing (${wf.party.supplierName}): Internal Employees Only (Supplier Email Pending)`
-              : `Follow-Up TO (${wf.party.supplierName}): ${activeEmails.join(', ')} (+ Internal CCs)`}
+            {!isSupplierStream
+              ? `Routing (Customer Return${customerBranchLabel ? ` • ${customerBranchLabel}` : ''}): Internal Finance & Warehouse Team`
+              : isInternalPending
+                ? `Routing (${wf.party.supplierName}): Internal Employees Only (Supplier Email Pending)`
+                : `Follow-Up TO (${wf.party.supplierName}): ${activeEmails.join(', ')} (+ Internal CCs)`}
           </span>
         </span>
       </div>

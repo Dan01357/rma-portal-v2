@@ -1003,7 +1003,7 @@ export default function SupplierClaimsTab({
                   {/* RMA Identifier & Quick QR */}
                   <th 
                     onClick={() => handleSort('rma_number')}
-                    className="py-2 px-1 w-[128px] cursor-pointer hover:text-amber-600 transition-colors group whitespace-nowrap"
+                    className="py-2 pl-1 pr-2.5 min-w-[175px] cursor-pointer hover:text-amber-600 transition-colors group whitespace-nowrap"
                   >
                     <div className="flex items-center gap-0.5">
                       <span>RMA # &amp; Date</span>
@@ -1174,8 +1174,8 @@ export default function SupplierClaimsTab({
                         </td>
 
                         {/* RMA Identifier & Inline Quick QR Button */}
-                        <td className="py-2.5 px-1 w-[128px] max-w-[155px] align-top">
-                          <div className="flex items-center gap-0.5 whitespace-nowrap text-[10.5px]">
+                        <td className="py-2.5 pl-1 pr-2.5 min-w-[175px] align-top">
+                          <div className="flex items-center gap-1 whitespace-nowrap text-[10.5px]">
                             <span className="font-mono font-black text-slate-900 dark:text-white hover:text-amber-600 hover:underline">
                               {r.rma_number}
                             </span>

@@ -226,30 +226,57 @@ export default function EmailRecipientsEditor({
 
   const displayTitle = title || meta.label;
   const displayDesc = description || meta.description;
+  const isSupplierFollowUp = emailType === 'supplier_followup';
+  const isAutoDispose = emailType === 'rma_auto_disposed';
+
+  const countSummaryLabel = isSupplierFollowUp
+    ? (toList.length > 0
+      ? `Supplier TO (auto) • Fallback TO: ${toList.length} • Extra CC: ${ccList.length}`
+      : `Supplier TO (auto) • Extra CC: ${ccList.length}`)
+    : isAutoDispose
+      ? `Internal TO: ${toList.length} • CC: ${ccList.length}`
+      : `TO: ${toList.length} • CC: ${ccList.length}`;
 
   return (
     <div
       data-email-recipients-editor={emailType}
-      className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs"
+      className={`rounded-2xl border overflow-hidden shadow-2xs ${
+        isTestMode
+          ? 'border-amber-300 dark:border-amber-700/80 bg-white dark:bg-slate-900'
+          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'
+      }`}
     >
       {/* Header / Compact Accordion Trigger */}
       <div
-        className={`px-3.5 py-2.5 flex items-center justify-between gap-2 flex-wrap bg-slate-50 dark:bg-slate-800/70 ${
-          compact ? 'cursor-pointer select-none hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors' : 'border-b border-slate-200 dark:border-slate-700'
+        className={`px-3.5 py-2.5 flex items-start sm:items-center justify-between gap-2.5 flex-wrap ${
+          isTestMode
+            ? 'bg-amber-50/50 dark:bg-amber-950/20'
+            : 'bg-slate-50 dark:bg-slate-800/70'
+        } ${
+          compact
+            ? (isTestMode ? 'cursor-pointer select-none hover:bg-amber-50 dark:hover:bg-amber-950/35 transition-colors' : 'cursor-pointer select-none hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors')
+            : 'border-b border-slate-200 dark:border-slate-700'
         }`}
         onClick={compact ? () => setIsExpanded((v) => !v) : undefined}
       >
-        <div className="flex items-center gap-2 min-w-0">
-          <Mail className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-          <div className="min-w-0">
+        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+          <Mail className={`w-4 h-4 shrink-0 mt-0.5 ${isTestMode ? 'text-amber-600 dark:text-amber-400' : 'text-blue-600 dark:text-blue-400'}`} />
+          <div className="min-w-0 flex-1">
             <div className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
               <span>{displayTitle}</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                TO: {toList.length} • CC: {ccList.length}
+              <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wide border shrink-0 ${
+                isTestMode
+                  ? 'bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700'
+                  : 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+              }`}>
+                {isTestMode ? '🧪 Test Mode (Sandbox)' : '● Live Recipients'}
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                {countSummaryLabel}
               </span>
             </div>
-            {!compact && displayDesc && (
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{displayDesc}</p>
+            {displayDesc && (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">{displayDesc}</p>
             )}
           </div>
         </div>
@@ -276,7 +303,7 @@ export default function EmailRecipientsEditor({
                 }`}
               >
                 <Save className="w-3 h-3" />
-                <span>{isSaving ? 'Saving...' : (isTestMode ? 'Save Test Recipients' : 'Save Recipients')}</span>
+                <span>{isSaving ? 'Saving...' : (isTestMode ? 'Save Test Recipients' : 'Save Live Recipients')}</span>
               </button>
             </>
           )}
@@ -296,11 +323,18 @@ export default function EmailRecipientsEditor({
       {/* Expandable Editor Body */}
       {isExpanded && (
         <div className="p-3.5 space-y-3 text-xs border-t border-slate-200/70 dark:border-slate-700/70">
-          {isTestMode && (
+          {isTestMode ? (
             <div className="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[11px] font-bold flex items-center gap-2">
               <FlaskConical className="w-4 h-4 text-amber-600 shrink-0" />
               <span>
-                🧪 Editing Test Mode Recipients (isolated from Live) — When empty/reset, falls back exclusively to <code className="font-mono font-black">{sandboxEmail}</code>. Live stakeholders will never receive Test Mode emails.
+                🧪 Editing <strong>Test Mode (Sandbox)</strong> Recipients — isolated from Live. When empty/reset, falls back exclusively to <code className="font-mono font-black">{sandboxEmail}</code>. Live stakeholders will never receive Test Mode emails.
+              </span>
+            </div>
+          ) : (
+            <div className="px-3 py-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-[11px] font-semibold flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>
+                Editing <strong>Live Production</strong> Recipients — changes saved here apply to real automated emails.
               </span>
             </div>
           )}
