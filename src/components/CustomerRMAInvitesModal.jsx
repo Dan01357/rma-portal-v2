@@ -393,7 +393,7 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
           {/* Stream Type Selector Toggle & Invite Generator Form (Hidden for Viewers) */}
           {canManageInvites ? (
             <>
-          <div className="flex flex-wrap p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl gap-2 border border-slate-200 dark:border-slate-700">
+          <div className="grid grid-cols-1 sm:grid-cols-3 p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl gap-2 border border-slate-200 dark:border-slate-700">
             <button
               type="button"
               onClick={() => {
@@ -401,9 +401,9 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                 setNoExpiry(false);
                 setErrorMessage(null);
               }}
-              className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              className={`w-full py-2.5 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${
                 streamType === 'customer_inbound'
-                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-md border border-slate-200 dark:border-slate-700 scale-[1.01]'
+                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-md border border-slate-200 dark:border-slate-700'
                   : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -421,9 +421,9 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                 setNoExpiry(false);
                 setErrorMessage(null);
               }}
-              className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              className={`w-full py-2.5 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${
                 streamType === 'supplier_outbound'
-                  ? 'bg-white dark:bg-slate-900 text-purple-600 dark:text-purple-400 shadow-md border border-slate-200 dark:border-slate-700 scale-[1.01]'
+                  ? 'bg-white dark:bg-slate-900 text-purple-600 dark:text-purple-400 shadow-md border border-slate-200 dark:border-slate-700'
                   : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -441,9 +441,9 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                 setNoExpiry(true);
                 setErrorMessage(null);
               }}
-              className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              className={`w-full py-2.5 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${
                 streamType === 'rma_editor'
-                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-md border border-slate-200 dark:border-slate-700 scale-[1.01]'
+                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-md border border-slate-200 dark:border-slate-700'
                   : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -515,10 +515,12 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
             </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
               {/* Authorized Google Email(s) — Unified EmailChipInput across all stream types (Live & Test modes) */}
-              <div className="sm:col-span-1 space-y-1">
+              <div className="md:col-span-1">
                 <EmailChipInput
+                  chipsBelow
+                  labelClassName="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 min-h-[20px] flex items-center"
                   label={
                     streamType === 'rma_editor'
                       ? 'Authorized Editor Google Email(s) *'
@@ -555,8 +557,8 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
               </div>
 
               {/* Entity / Branch Name OR Target RMA # */}
-              <div className="sm:col-span-1 space-y-1">
-                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+              <div className="md:col-span-1">
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 min-h-[20px] flex items-center">
                   {streamType === 'rma_editor'
                     ? 'Target RMA # (Optional Scope Lock)'
                     : streamType === 'supplier_outbound'
@@ -580,10 +582,10 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                           ? 'Optional: Walter Mart, Mondelez'
                           : 'Optional: Walter Mart, Savemore'
                     }
-                    className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                    className="w-full h-[38px] pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
                   />
                 </div>
-                <p className="text-[10px] text-slate-400">
+                <p className="text-[10px] text-slate-400 mt-1">
                   {streamType === 'rma_editor'
                     ? 'If specified, recipient can strictly view & edit only that RMA ticket'
                     : streamType === 'supplier_outbound'
@@ -593,8 +595,8 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
               </div>
 
               {/* Customizable Expiry Duration (Input Number + Unit Selector) */}
-              <div className="sm:col-span-1 space-y-1">
-                <div className="flex items-center justify-between">
+              <div className="md:col-span-1">
+                <div className="flex items-center justify-between gap-2 mb-1 min-h-[20px]">
                   <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
                     Expiry Duration *
                   </label>
@@ -626,7 +628,7 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                           setExpiryNumber(1);
                         }
                       }}
-                      className="w-full px-2.5 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-black font-mono text-center text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 shadow-2xs disabled:opacity-45"
+                      className="w-full h-[38px] px-2.5 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-black font-mono text-center text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 shadow-2xs disabled:opacity-45"
                       placeholder="24"
                     />
                   </div>
@@ -638,7 +640,7 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                         setNoExpiry(false);
                         setExpiryUnit(e.target.value);
                       }}
-                      className="w-full px-2.5 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 cursor-pointer shadow-2xs disabled:opacity-45"
+                      className="w-full h-[38px] px-2.5 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 cursor-pointer shadow-2xs disabled:opacity-45"
                     >
                       <option value="minutes">Minutes</option>
                       <option value="hours">Hours</option>

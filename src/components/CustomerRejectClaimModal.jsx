@@ -164,10 +164,10 @@ export default function CustomerRejectClaimModal({
               <XCircle className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-black truncate">
+              <h3 className="text-sm sm:text-base font-black leading-snug">
                 Reject Claim ({list.length} RMA{list.length > 1 ? 's' : ''})
               </h3>
-              <p className="text-[11px] text-rose-100 truncate">
+              <p className="text-[11px] text-rose-100 leading-snug">
                 Marks selected RMAs as Rejected and sends an email notification with the rejection reason.
               </p>
             </div>
@@ -208,7 +208,8 @@ export default function CustomerRejectClaimModal({
                   key={r.id || r.rma_number}
                   className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold"
                 >
-                  <strong className="font-mono text-rose-700 dark:text-rose-400">{r.rma_number}</strong> — {r.name}
+                  <strong className="font-mono text-rose-700 dark:text-rose-400">{r.rma_number}</strong>
+                  {String(r.name || '').trim() ? <> — {String(r.name).trim()}</> : null}
                 </span>
               ))}
             </div>

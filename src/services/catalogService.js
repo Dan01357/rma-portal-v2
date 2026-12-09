@@ -2041,6 +2041,17 @@ export const catalogService = {
     delete currentMeta.needs_reorder;
     delete currentMeta.credit_memo_no;
     delete currentMeta.credit_memo_date;
+    // Clear Customer Hub pickup/receipt, resolution, and rejection state so Reset to Pending
+    // reliably returns getCustomerRmaStage() === 'pending' and QR scans open Dispatch Pickup.
+    delete currentMeta.customer_pickup;
+    delete currentMeta.resolution_outcome;
+    delete currentMeta.disposition;
+    delete currentMeta.claim_number;
+    delete currentMeta.rejected_at;
+    delete currentMeta.rejected_by;
+    delete currentMeta.rejection_reason;
+    delete currentMeta.rejection_notes;
+    delete currentMeta.rejection_photos;
 
     const prevPickup = (currentMeta.supplier_pickup && typeof currentMeta.supplier_pickup === 'object')
       ? currentMeta.supplier_pickup

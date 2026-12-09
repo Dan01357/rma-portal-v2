@@ -7,7 +7,9 @@ import {
   AlertTriangle,
   Loader2,
   Trash2,
-  Send
+  Send,
+  ChevronDown,
+  ShieldAlert
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
@@ -46,21 +48,38 @@ export default function CustomerWarehouseReceiptModal({
   const [warehousePhotos, setWarehousePhotos] = useState([]);
   const [isUploading, setIsUploading] = useState(false);
   const [finalizeShortage, setFinalizeShortage] = useState(false);
+  const [showAdminOverride, setShowAdminOverride] = useState(false);
+  const [isSmUp, setIsSmUp] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 640px)').matches : true
+  );
   const [notes, setNotes] = useState('');
   const [customerEmailTo, setCustomerEmailTo] = useState('');
   const [customerEmailCc, setCustomerEmailCc] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  const canUseAdminOverride = ['admin', 'super_admin'].includes(String(currentUser?.role || '').toLowerCase());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const mq = window.matchMedia('(min-width: 640px)');
+    const onChange = (ev) => setIsSmUp(ev.matches);
+    setIsSmUp(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg('');
     setFinalizeShortage(false);
+    setShowAdminOverride(false);
     setNotes('');
     const initQty = {};
     const initReorder = {};
     list.forEach((r) => {
-      const prevRec = r?.ai_document_metadata?.customer_pickup?.received_quantity;
+      const cp = r?.ai_document_metadata?.customer_pickup || {};
+      const prevRec = cp.received_qty ?? cp.received_quantity;
       const expected = Math.max(1, Number(r.quantity || r.total_quantity || 1));
       initQty[r.id] = prevRec !== undefined && prevRec !== null ? Number(prevRec) : expected;
       initReorder[r.id] = resolveUnifiedReorderState(r).status;
@@ -175,10 +194,10 @@ export default function CustomerWarehouseReceiptModal({
               <PackageCheck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-black truncate">
+              <h3 className="text-sm sm:text-base font-black leading-snug">
                 Confirm Warehouse Arrival ({list.length} RMA{list.length > 1 ? 's' : ''})
               </h3>
-              <p className="text-[11px] text-emerald-100 truncate">
+              <p className="text-[11px] text-emerald-100 leading-snug">
                 Batch: {firstPickup.pickup_batch_id || 'Single RMA'} • Verify actual received quantities before proceeding to Credit Memo / Replacement / Resolution.
               </p>
             </div>
@@ -222,29 +241,113 @@ export default function CustomerWarehouseReceiptModal({
             </div>
           </div>
 
-          {/* Quantity Verification Table */}
-          <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase text-slate-500">
-                  <th className="py-2.5 px-3">RMA &amp; Product</th>
-                  <th className="py-2.5 px-2 text-right">Expected</th>
-                  <th className="py-2.5 px-2 text-center">Actual Received</th>
-                  <th className="py-2.5 px-2">Completeness</th>
-                  <th className="py-2.5 px-3 text-center">Reorder Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {analysis.rows.map(({ report: r, expected, received, shortage, isComplete }) => (
-                  <tr key={r.id || r.rma_number}>
-                    <td className="py-2.5 px-3">
-                      <div className="font-mono font-black text-blue-700 dark:text-blue-400">{r.rma_number}</div>
-                      <div className="font-semibold text-slate-800 dark:text-slate-200">{r.name}</div>
-                    </td>
-                    <td className="py-2.5 px-2 text-right font-mono font-bold">
-                      {expected} {r.unit_name || 'pc'}
-                    </td>
-                    <td className="py-2.5 px-2 text-center">
+          {/* Quantity Verification: Table on >= sm Desktop, Stacked Cards on < sm Mobile */}
+          {isSmUp ? (
+            <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase text-slate-500">
+                    <th className="py-2.5 px-3">RMA &amp; Product</th>
+                    <th className="py-2.5 px-2 text-right">Expected</th>
+                    <th className="py-2.5 px-2 text-center">Actual Received</th>
+                    <th className="py-2.5 px-2">Completeness</th>
+                    <th className="py-2.5 px-3 text-center">Reorder Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {analysis.rows.map(({ report: r, expected, shortage, isComplete }) => (
+                    <tr key={r.id || r.rma_number}>
+                      <td className="py-2.5 px-3">
+                        <div className="font-mono font-black text-blue-700 dark:text-blue-400">{r.rma_number}</div>
+                        {String(r.name || '').trim() && (
+                          <div className="font-semibold text-slate-800 dark:text-slate-200">{r.name}</div>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-2 text-right font-mono font-bold whitespace-nowrap">
+                        {expected} {r.unit_name || 'pc'}
+                      </td>
+                      <td className="py-2.5 px-2 text-center">
+                        <input
+                          type="number"
+                          min={0}
+                          max={expected * 5}
+                          aria-label={`Actual Received Quantity for ${r.rma_number}`}
+                          data-testid={`received-qty-${r.rma_number}`}
+                          value={qtyById[r.id] ?? 0}
+                          onChange={(e) => setQtyById((p) => ({ ...p, [r.id]: e.target.value }))}
+                          className="w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-center font-mono font-black"
+                        />
+                      </td>
+                      <td className="py-2.5 px-2 whitespace-nowrap">
+                        {isComplete ? (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">
+                            Complete
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800">
+                            Short by {shortage}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <select
+                          aria-label={`Reorder Status for ${r.rma_number}`}
+                          data-testid={`receipt-reorder-${r.rma_number}`}
+                          value={reorderById[r.id] || 'none'}
+                          onChange={(e) => setReorderById((p) => ({ ...p, [r.id]: e.target.value }))}
+                          className={`px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer focus:outline-none ${
+                            reorderById[r.id] === 'reordered'
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
+                              : reorderById[r.id] === 'needs_reorder'
+                                ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
+                                : 'bg-slate-50 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                          }`}
+                        >
+                          <option value="none">No</option>
+                          <option value="needs_reorder">Needs Reorder</option>
+                          <option value="reordered">Reordered</option>
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="space-y-2.5" data-testid="receipt-mobile-cards">
+              {analysis.rows.map(({ report: r, expected, shortage, isComplete }) => (
+                <div
+                  key={r.id || r.rma_number}
+                  className="p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/70 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-mono font-black text-blue-700 dark:text-blue-400 text-xs">{r.rma_number}</div>
+                      {String(r.name || '').trim() && (
+                        <div className="font-semibold text-slate-800 dark:text-slate-200 text-xs break-words">{r.name}</div>
+                      )}
+                    </div>
+                    {isComplete ? (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 shrink-0">
+                        Complete
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 shrink-0">
+                        Short by {shortage}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5 items-end">
+                    <div>
+                      <div className="text-[10px] font-bold uppercase text-slate-500 mb-1">Expected</div>
+                      <div className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-bold text-xs">
+                        {expected} {r.unit_name || 'pc'}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                        Actual Received
+                      </label>
                       <input
                         type="number"
                         min={0}
@@ -253,63 +356,80 @@ export default function CustomerWarehouseReceiptModal({
                         data-testid={`received-qty-${r.rma_number}`}
                         value={qtyById[r.id] ?? 0}
                         onChange={(e) => setQtyById((p) => ({ ...p, [r.id]: e.target.value }))}
-                        className="w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-center font-mono font-black"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-center font-mono font-black text-xs"
                       />
-                    </td>
-                    <td className="py-2.5 px-2 whitespace-nowrap">
-                      {isComplete ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">
-                          Complete
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800">
-                          Short by {shortage}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3 text-center">
-                      <select
-                        aria-label={`Reorder Status for ${r.rma_number}`}
-                        data-testid={`receipt-reorder-${r.rma_number}`}
-                        value={reorderById[r.id] || 'none'}
-                        onChange={(e) => setReorderById((p) => ({ ...p, [r.id]: e.target.value }))}
-                        className={`px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer focus:outline-none ${
-                          reorderById[r.id] === 'reordered'
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
-                            : reorderById[r.id] === 'needs_reorder'
-                              ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
-                              : 'bg-slate-50 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
-                        }`}
-                      >
-                        <option value="none">No</option>
-                        <option value="needs_reorder">Needs Reorder</option>
-                        <option value="reordered">Reordered</option>
-                      </select>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                      Reorder Status
+                    </label>
+                    <select
+                      aria-label={`Reorder Status for ${r.rma_number}`}
+                      data-testid={`receipt-reorder-${r.rma_number}`}
+                      value={reorderById[r.id] || 'none'}
+                      onChange={(e) => setReorderById((p) => ({ ...p, [r.id]: e.target.value }))}
+                      className={`w-full px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer focus:outline-none ${
+                        reorderById[r.id] === 'reordered'
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
+                          : reorderById[r.id] === 'needs_reorder'
+                            ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
+                            : 'bg-white text-slate-700 border-slate-300 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-700'
+                      }`}
+                    >
+                      <option value="none">No</option>
+                      <option value="needs_reorder">Needs Reorder</option>
+                      <option value="reordered">Reordered</option>
+                    </select>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
-          {/* Optional Admin Shortage Override */}
-          {!analysis.allComplete && (
-            <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={finalizeShortage}
-                onChange={(e) => setFinalizeShortage(e.target.checked)}
-                className="mt-0.5 rounded border-slate-300 text-amber-600"
-              />
-              <div className="text-[11px]">
-                <div className="font-black text-slate-800 dark:text-slate-100">
-                  Admin Override: Adjust RMA quantity to actual received units and unlock next process
+          {/* Collapsed-by-default Advanced / Admin Override Disclosure (Admin & Super Admin only) */}
+          {!analysis.allComplete && canUseAdminOverride && (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 overflow-hidden">
+              <button
+                type="button"
+                data-testid="receipt-admin-override-toggle"
+                onClick={() => setShowAdminOverride((v) => !v)}
+                aria-expanded={showAdminOverride}
+                className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left text-[11px] font-black text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <span>Advanced / Admin Override</span>
+                  {finalizeShortage && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9.5px] font-black">
+                      Active
+                    </span>
+                  )}
+                </span>
+                <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${showAdminOverride ? 'rotate-180' : ''}`} />
+              </button>
+              {showAdminOverride && (
+                <div className="px-3.5 pb-3 pt-1 border-t border-slate-200 dark:border-slate-800">
+                  <label className="flex items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      data-testid="receipt-admin-override-checkbox"
+                      checked={finalizeShortage}
+                      onChange={(e) => setFinalizeShortage(e.target.checked)}
+                      className="mt-0.5 rounded border-slate-300 text-amber-600"
+                    />
+                    <div className="text-[11px]">
+                      <div className="font-black text-slate-800 dark:text-slate-100">
+                        Admin Override: Adjust RMA quantity to actual received units and unlock next process
+                      </div>
+                      <div className="text-slate-500">
+                        Leave unchecked if the missing units will arrive in a follow-up delivery (keeps RMA blocked in "Incomplete Arrival").
+                      </div>
+                    </div>
+                  </label>
                 </div>
-                <div className="text-slate-500">
-                  Leave unchecked if the missing units will arrive in a follow-up delivery (keeps RMA blocked in "Incomplete Receipt").
-                </div>
-              </div>
-            </label>
+              )}
+            </div>
           )}
 
           {/* Brought-Back Damaged Items Photo Upload (Max 10, Optional) */}
@@ -412,10 +532,20 @@ export default function CustomerWarehouseReceiptModal({
             type="submit"
             disabled={isSubmitting || isUploading}
             data-testid="confirm-warehouse-receipt-btn"
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm cursor-pointer disabled:opacity-50"
+            className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-white text-xs font-black shadow-sm cursor-pointer disabled:opacity-50 transition-colors ${
+              !analysis.allComplete && !finalizeShortage
+                ? 'bg-amber-600 hover:bg-amber-700'
+                : 'bg-emerald-600 hover:bg-emerald-700'
+            }`}
           >
             {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            <span>{isSubmitting ? 'Saving...' : 'Confirm Received at Warehouse & Send Email'}</span>
+            <span>
+              {isSubmitting
+                ? 'Saving...'
+                : !analysis.allComplete && !finalizeShortage
+                  ? 'Save Incomplete Arrival & Send Email'
+                  : 'Confirm Received at Warehouse & Send Email'}
+            </span>
           </button>
         </div>
       </form>

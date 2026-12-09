@@ -6,6 +6,7 @@
 > - **Items #32–#38 (2026-12-07):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/15-batch-2026-12-07-verification.spec.js`, 4/4 passed) & IMAP unit tests (`tests/unit-imap-reply-sync.mjs`, 19/19 passed), including the `appendReportPhotos` fix removing the non-existent `photo_url` column from `rma_reports` PATCH payloads in `src/services/catalogService.js`.
 > - **Items #39–#48 (2026-12-09):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/16-batch-2026-12-09-verification.spec.js`, 3/3 passed), unit tests (`tests/unit/rmaFixes20261209.test.mjs`, 7/7 passed), and static undefined-reference check (`npm run lint:undef`, 0/122 errors).
 > - **Items #49–#52 (2026-12-09 Batch 2):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Customer Hub stage-driven overhaul, QR scanner stage gating, non-blocking Credit Memo direct-entry, unified Reorder pill, 3-schedule browser fallback, and EmailChipInput in Customer Invites.
+> - **Items #53–#55 (2026-12-09 Batch 3):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Reset-to-Pending metadata cleanup & QR live DB/batch sibling lookup, Customer Hub single active stage badge + sticky bulk bar + filter bar & column sizing, and Customer Hub / Credit Memo / Invites modal UX polish.
 
 ---
 
@@ -446,3 +447,36 @@
 - **What to Verify with Playwright:**
   1. Verify Admin browser fallback scheduler in `src/App.jsx` checks `matrixAutoSendTimePht`, `summaryAutoSendTimePht`, and `auditMatrixAutoSendTimePht` independently (`rma_bg_matrix_sent_ymd`, `rma_bg_summary_sent_ymd`, `rma_bg_audit_matrix_sent_ymd`) and calls `sendDailyMatrixEmailNow`, `sendDailySummaryEmailNow`, and `sendDailyAuditMatrixEmailNow`.
   2. Open **Customer & RMA Invites** across all 3 stream tabs (`Customer Return Invite`, `Supplier RTV Invite`, `RMA Details Editor`) in both Live and Test modes → assert `[data-testid="invite-customer-emails"]`, `[data-testid="invite-supplier-emails"]`, and `[data-testid="invite-rma-editor-emails"]` all render `EmailChipInput` with explicit `+ Add` button and removable chips.
+
+---
+
+## ⏳ READY FOR PLAYWRIGHT VERIFICATION — 2026-12-09 Batch 3 (Items #53–#55)
+
+### 53. QR Scan Stage Gating & `Reset to Pending` Full Metadata Cleanup
+- **Files Changed:** `src/services/catalogService.js`, `src/utils/rmaHelpers.js`, `src/App.jsx`, `tests/unit/customerHubStageOverhaul.test.mjs`
+- **What to Verify with Playwright:**
+  1. Take a `Complete Received` or `Rejected` Customer Return RMA and click **`Reset to Pending`**.
+  2. Assert `ai_document_metadata.customer_pickup`, `resolution_outcome`, `disposition`, and `rejected_at` are cleared so the row immediately displays **`Pending Pickup`** with primary button **`Dispatch Pickup`**.
+  3. Scan its QR code via the in-app scanner → assert **`CustomerPickupDispatchModal`** opens (NEVER the 4-Choice window).
+  4. Dispatch a multi-RMA pickup batch (2+ RMAs sharing one `pickup_batch_id`), then scan **1** RMA QR from that batch → assert **`CustomerWarehouseReceiptModal`** opens pre-loaded with **all sibling RMAs** in that `pickup_batch_id`.
+
+### 54. Customer Hub Single Active Stage Badge, Sticky Bulk Bar & Filter/Layout Polish
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/components/CustomerHubTab.jsx`
+- **What to Verify with Playwright:**
+  1. Inspect Customer Hub Rows List & Cards (Desktop `1440×900` & Mobile `390×844`):
+     - Assert each row/card renders **one** active stage badge in `Stage & Disposition` (`Pending Pickup`, `🚚 Being Picked Up`, `⚠️ Incomplete Arrival (x/y)`, `✅ Complete Received`, Resolution outcome, or `❌ Rejected`) — never `Pending` alongside `Complete Received` / `Being Picked Up`.
+  2. Select 1+ RMAs and scroll a long list (Desktop & Mobile) → assert `[data-testid="customer-hub-bulk-bar"]` stays pinned (`sticky bottom-0 z-40`) and Complete Received selections fit cleanly on one desktop row.
+  3. Inspect the Filter Bar: assert dropdown reads **`All Stages & Statuses`** and filters all 6 Customer Hub stages cleanly, search placeholder is not truncated, `Branch & Bin` is wider, and mobile card QR icon stays inline with the RMA #.
+
+### 55. Customer Hub & Invite Modals UX Polish
+- **Files Changed:** `src/components/CustomerWarehouseReceiptModal.jsx`, `src/components/CreditMemoModal.jsx`, `src/components/CustomerRMAInvitesModal.jsx`, `src/components/EmailChipInput.jsx`, `src/components/CustomerPickupDispatchModal.jsx`, `src/components/CustomerRejectClaimModal.jsx`
+- **What to Verify with Playwright:**
+  1. **`CustomerWarehouseReceiptModal`:**
+     - Enter a short received qty → assert submit button turns amber **`Save Incomplete Arrival & Send Email`**; assert **`Advanced / Admin Override`** (`[data-testid="receipt-admin-override-toggle"]`) is collapsed by default and visible only for `admin` / `super_admin`.
+     - On Mobile (`390×844`), assert `[data-testid="receipt-mobile-cards"]` renders stacked cards so `Reorder Status` never clips.
+  2. **`CreditMemoModal`:**
+     - Open on a Customer Return → assert `[data-testid="credit-memo-counterparty-label"]` shows **`Customer / Branch: ...`** (never `Supplier: Savemore`).
+     - On Mobile (`390×844`), assert the amber zero-price warning banner stacks vertically (`flex-col sm:flex-row`) and `Unit Price (PHP)` spans full width.
+  3. **`CustomerRMAInvitesModal`:**
+     - On Mobile (`390×844`), assert the 3 invite mode tabs stack cleanly (`grid-cols-1 sm:grid-cols-3`) without collision/overflow; on Desktop (`1440×900`), assert the 3-column form inputs align horizontally.
+  4. **Minor Polish:** Assert blank product names do not render a dangling `—` in RMA chips (`CustomerPickupDispatchModal`, `CustomerRejectClaimModal`) and mobile modal headers wrap instead of truncating.

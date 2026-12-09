@@ -1117,13 +1117,118 @@ export function getCustomerRmaStage(item, precomputedOutcome = null) {
 
   if (
     cpReceipt === 'complete' ||
-    cpStage === 'complete_received' ||
-    st === 'received_at_dock'
+    cpStage === 'complete_received'
   ) {
     return 'complete_received';
   }
 
   return 'pending';
+}
+
+/**
+ * Returns the single canonical active Customer Hub stage badge for Rows List & Cards
+ * (prevents contradictory dual badges such as "Pending" alongside "Complete Received").
+ * Reads both `received_qty` and `received_quantity` (plus `expected_qty` / `expected_quantity`).
+ */
+export function getCustomerHubStageDisplay(item, precomputedOutcome = null) {
+  const outcome = precomputedOutcome || formatFourChoiceOutcome(item);
+  const stage = getCustomerRmaStage(item, outcome);
+  const st = String(item?.status || '').toLowerCase().trim();
+  const meta = (item?.ai_document_metadata && typeof item.ai_document_metadata === 'object')
+    ? item.ai_document_metadata
+    : {};
+  const cp = (meta.customer_pickup && typeof meta.customer_pickup === 'object')
+    ? meta.customer_pickup
+    : {};
+  const cpStage = String(cp.stage || '').toLowerCase().trim();
+  const cpReceipt = String(cp.receipt_status || '').toLowerCase().trim();
+
+  const receivedRaw = cp.received_qty ?? cp.received_quantity ?? 0;
+  const expectedRaw = cp.expected_qty ?? cp.expected_quantity ?? item?.quantity ?? item?.total_quantity ?? 1;
+  const receivedQty = Number.isFinite(Number(receivedRaw)) ? Number(receivedRaw) : 0;
+  const expectedQty = Math.max(1, Number.isFinite(Number(expectedRaw)) ? Number(expectedRaw) : 1);
+
+  const isRejected = st === 'rejected' || Boolean(meta.rejected_at);
+  if (isRejected) {
+    const rejTs = meta.rejected_at || item?.updated_at || null;
+    const rejTime = formatDateTimeMinute(rejTs);
+    return {
+      key: 'rejected',
+      stage: 'resolved',
+      label: rejTime ? `❌ Rejected (${rejTime})` : '❌ Rejected',
+      shortLabel: 'Rejected',
+      badgeClass: 'bg-rose-100 text-rose-900 border-rose-300 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-700',
+      interactive: false,
+      receivedQty,
+      expectedQty
+    };
+  }
+
+  if (stage === 'resolved') {
+    return {
+      key: 'resolved',
+      stage: 'resolved',
+      label: outcome?.label || 'Resolved',
+      shortLabel: outcome?.shortStatus || 'Resolved',
+      badgeClass: outcome?.badgeColor || 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700',
+      interactive: false,
+      receivedQty,
+      expectedQty
+    };
+  }
+
+  if (stage === 'complete_received') {
+    return {
+      key: 'complete_received',
+      stage: 'complete_received',
+      label: '✅ Complete Received',
+      shortLabel: 'Complete Received',
+      badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-700',
+      interactive: false,
+      receivedQty,
+      expectedQty
+    };
+  }
+
+  if (stage === 'in_transit_or_incomplete') {
+    const isIncomplete =
+      st === 'partial_received' ||
+      cpStage === 'incomplete_received' ||
+      cpReceipt === 'incomplete';
+    if (isIncomplete) {
+      return {
+        key: 'incomplete_arrival',
+        stage: 'in_transit_or_incomplete',
+        label: `⚠️ Incomplete Arrival (${receivedQty}/${expectedQty})`,
+        shortLabel: `Incomplete Arrival (${receivedQty}/${expectedQty})`,
+        badgeClass: 'bg-rose-100 hover:bg-rose-200 text-rose-900 border-rose-300 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-700',
+        interactive: true,
+        receivedQty,
+        expectedQty
+      };
+    }
+    return {
+      key: 'being_picked_up',
+      stage: 'in_transit_or_incomplete',
+      label: '🚚 Being Picked Up',
+      shortLabel: 'Being Picked Up',
+      badgeClass: 'bg-sky-100 hover:bg-sky-200 text-sky-900 border-sky-300 dark:bg-sky-950/70 dark:text-sky-200 dark:border-sky-700',
+      interactive: true,
+      receivedQty,
+      expectedQty
+    };
+  }
+
+  return {
+    key: 'pending_pickup',
+    stage: 'pending',
+    label: 'Pending Pickup',
+    shortLabel: 'Pending Pickup',
+    badgeClass: 'bg-amber-50 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700',
+    interactive: false,
+    receivedQty,
+    expectedQty
+  };
 }
 
 /**

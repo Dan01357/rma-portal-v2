@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-09T06:16:35.324Z
+Generated At: 2026-12-09T07:23:07.083Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -5021,6 +5021,7 @@ Each test scenario defines:
 > - **Items #32–#38 (2026-12-07):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/15-batch-2026-12-07-verification.spec.js`, 4/4 passed) & IMAP unit tests (`tests/unit-imap-reply-sync.mjs`, 19/19 passed), including the `appendReportPhotos` fix removing the non-existent `photo_url` column from `rma_reports` PATCH payloads in `src/services/catalogService.js`.
 > - **Items #39–#48 (2026-12-09):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/16-batch-2026-12-09-verification.spec.js`, 3/3 passed), unit tests (`tests/unit/rmaFixes20261209.test.mjs`, 7/7 passed), and static undefined-reference check (`npm run lint:undef`, 0/122 errors).
 > - **Items #49–#52 (2026-12-09 Batch 2):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Customer Hub stage-driven overhaul, QR scanner stage gating, non-blocking Credit Memo direct-entry, unified Reorder pill, 3-schedule browser fallback, and EmailChipInput in Customer Invites.
+> - **Items #53–#55 (2026-12-09 Batch 3):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Reset-to-Pending metadata cleanup & QR live DB/batch sibling lookup, Customer Hub single active stage badge + sticky bulk bar + filter bar & column sizing, and Customer Hub / Credit Memo / Invites modal UX polish.
 
 ---
 
@@ -5461,6 +5462,39 @@ Each test scenario defines:
 - **What to Verify with Playwright:**
   1. Verify Admin browser fallback scheduler in `src/App.jsx` checks `matrixAutoSendTimePht`, `summaryAutoSendTimePht`, and `auditMatrixAutoSendTimePht` independently (`rma_bg_matrix_sent_ymd`, `rma_bg_summary_sent_ymd`, `rma_bg_audit_matrix_sent_ymd`) and calls `sendDailyMatrixEmailNow`, `sendDailySummaryEmailNow`, and `sendDailyAuditMatrixEmailNow`.
   2. Open **Customer & RMA Invites** across all 3 stream tabs (`Customer Return Invite`, `Supplier RTV Invite`, `RMA Details Editor`) in both Live and Test modes → assert `[data-testid="invite-customer-emails"]`, `[data-testid="invite-supplier-emails"]`, and `[data-testid="invite-rma-editor-emails"]` all render `EmailChipInput` with explicit `+ Add` button and removable chips.
+
+---
+
+## ⏳ READY FOR PLAYWRIGHT VERIFICATION — 2026-12-09 Batch 3 (Items #53–#55)
+
+### 53. QR Scan Stage Gating & `Reset to Pending` Full Metadata Cleanup
+- **Files Changed:** `src/services/catalogService.js`, `src/utils/rmaHelpers.js`, `src/App.jsx`, `tests/unit/customerHubStageOverhaul.test.mjs`
+- **What to Verify with Playwright:**
+  1. Take a `Complete Received` or `Rejected` Customer Return RMA and click **`Reset to Pending`**.
+  2. Assert `ai_document_metadata.customer_pickup`, `resolution_outcome`, `disposition`, and `rejected_at` are cleared so the row immediately displays **`Pending Pickup`** with primary button **`Dispatch Pickup`**.
+  3. Scan its QR code via the in-app scanner → assert **`CustomerPickupDispatchModal`** opens (NEVER the 4-Choice window).
+  4. Dispatch a multi-RMA pickup batch (2+ RMAs sharing one `pickup_batch_id`), then scan **1** RMA QR from that batch → assert **`CustomerWarehouseReceiptModal`** opens pre-loaded with **all sibling RMAs** in that `pickup_batch_id`.
+
+### 54. Customer Hub Single Active Stage Badge, Sticky Bulk Bar & Filter/Layout Polish
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/components/CustomerHubTab.jsx`
+- **What to Verify with Playwright:**
+  1. Inspect Customer Hub Rows List & Cards (Desktop `1440×900` & Mobile `390×844`):
+     - Assert each row/card renders **one** active stage badge in `Stage & Disposition` (`Pending Pickup`, `🚚 Being Picked Up`, `⚠️ Incomplete Arrival (x/y)`, `✅ Complete Received`, Resolution outcome, or `❌ Rejected`) — never `Pending` alongside `Complete Received` / `Being Picked Up`.
+  2. Select 1+ RMAs and scroll a long list (Desktop & Mobile) → assert `[data-testid="customer-hub-bulk-bar"]` stays pinned (`sticky bottom-0 z-40`) and Complete Received selections fit cleanly on one desktop row.
+  3. Inspect the Filter Bar: assert dropdown reads **`All Stages & Statuses`** and filters all 6 Customer Hub stages cleanly, search placeholder is not truncated, `Branch & Bin` is wider, and mobile card QR icon stays inline with the RMA #.
+
+### 55. Customer Hub & Invite Modals UX Polish
+- **Files Changed:** `src/components/CustomerWarehouseReceiptModal.jsx`, `src/components/CreditMemoModal.jsx`, `src/components/CustomerRMAInvitesModal.jsx`, `src/components/EmailChipInput.jsx`, `src/components/CustomerPickupDispatchModal.jsx`, `src/components/CustomerRejectClaimModal.jsx`
+- **What to Verify with Playwright:**
+  1. **`CustomerWarehouseReceiptModal`:**
+     - Enter a short received qty → assert submit button turns amber **`Save Incomplete Arrival & Send Email`**; assert **`Advanced / Admin Override`** (`[data-testid="receipt-admin-override-toggle"]`) is collapsed by default and visible only for `admin` / `super_admin`.
+     - On Mobile (`390×844`), assert `[data-testid="receipt-mobile-cards"]` renders stacked cards so `Reorder Status` never clips.
+  2. **`CreditMemoModal`:**
+     - Open on a Customer Return → assert `[data-testid="credit-memo-counterparty-label"]` shows **`Customer / Branch: ...`** (never `Supplier: Savemore`).
+     - On Mobile (`390×844`), assert the amber zero-price warning banner stacks vertically (`flex-col sm:flex-row`) and `Unit Price (PHP)` spans full width.
+  3. **`CustomerRMAInvitesModal`:**
+     - On Mobile (`390×844`), assert the 3 invite mode tabs stack cleanly (`grid-cols-1 sm:grid-cols-3`) without collision/overflow; on Desktop (`1440×900`), assert the 3-column form inputs align horizontally.
+  4. **Minor Polish:** Assert blank product names do not render a dangling `—` in RMA chips (`CustomerPickupDispatchModal`, `CustomerRejectClaimModal`) and mobile modal headers wrap instead of truncating.
 
 --- END FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
 
@@ -20051,11 +20085,12 @@ export default function App() {
         return null;
       };
 
-      // Check local state first, preferring a persisted DB row with numeric id (not an optimistic pre-insert row)
+      // Prefer fresh DB state so QR scans never act on stale cached status/metadata
+      // (e.g. immediately after Reset to Pending or Dispatch Pickup in another tab).
       const localMatches = recentReportsList.filter(
         (r) => String(r.rma_number || r.rmaNumber || '').toUpperCase() === scannedRma.toUpperCase()
       );
-      let matchedReport =
+      const localFallback =
         localMatches.find((r) => /^\d+$/.test(String(r.id || '')) && !isTrashedRecord(r)) ||
         localMatches.find((r) => /^\d+$/.test(String(r.id || ''))) ||
         null;
@@ -20065,22 +20100,24 @@ export default function App() {
         (submitSuccessReport && String(submitSuccessReport.rma_number || submitSuccessReport.rmaNumber || '').toUpperCase() === scannedRma.toUpperCase())
       );
 
-      if (!matchedReport) {
-        const maxAttempts = hasOptimisticPending ? 12 : 2;
-        for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-          try {
-            const dbRow = await fetchParentRmaFromDb();
-            if (dbRow) {
-              matchedReport = dbRow;
-              break;
-            }
-          } catch (lookupErr) {
-            console.warn('QR RMA DB lookup attempt failed:', lookupErr?.message || lookupErr);
+      let matchedReport = null;
+      const maxAttempts = hasOptimisticPending && !localFallback ? 12 : 2;
+      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        try {
+          const dbRow = await fetchParentRmaFromDb();
+          if (dbRow) {
+            matchedReport = dbRow;
+            break;
           }
-          if (attempt < maxAttempts - 1) {
-            await new Promise((resolve) => setTimeout(resolve, 450));
-          }
+        } catch (lookupErr) {
+          console.warn('QR RMA DB lookup attempt failed:', lookupErr?.message || lookupErr);
         }
+        if (attempt < maxAttempts - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 450));
+        }
+      }
+      if (!matchedReport && localFallback) {
+        matchedReport = localFallback;
       }
 
       const qrIsTest =
@@ -20143,11 +20180,32 @@ export default function App() {
         if (customerStage === 'in_transit_or_incomplete') {
           const pickupMeta = matchedReport?.ai_document_metadata?.customer_pickup || {};
           const batchId = pickupMeta.pickup_batch_id;
-          const pool = [...liveReportsList, ...testReportsList];
-          const batchSiblings = batchId
-            ? pool.filter((r) => r?.ai_document_metadata?.customer_pickup?.pickup_batch_id === batchId)
-            : [matchedReport];
-          setQrWarehouseReceiptReports(batchSiblings.length > 0 ? batchSiblings : [matchedReport]);
+          let batchSiblings = [];
+          if (batchId) {
+            try {
+              const { data: dbSiblings } = await supabase
+                .from('rma_reports')
+                .select('*')
+                .contains('ai_document_metadata', { customer_pickup: { pickup_batch_id: batchId } })
+                .order('id', { ascending: true });
+              if (Array.isArray(dbSiblings) && dbSiblings.length > 0) {
+                batchSiblings = dbSiblings.filter((r) => !isTrashedRecord(r));
+              }
+            } catch (sibErr) {
+              console.warn('Batch sibling DB lookup failed, using local cache:', sibErr?.message || sibErr);
+            }
+            if (batchSiblings.length === 0) {
+              const pool = [...liveReportsList, ...testReportsList];
+              batchSiblings = pool.filter(
+                (r) => !isTrashedRecord(r) && r?.ai_document_metadata?.customer_pickup?.pickup_batch_id === batchId
+              );
+            }
+          }
+          // Guarantee scanned matchedReport is always present in the modal list
+          const byKey = new Map();
+          batchSiblings.forEach((r) => byKey.set(r.id || r.rma_number, r));
+          byKey.set(matchedReport.id || matchedReport.rma_number, matchedReport);
+          setQrWarehouseReceiptReports(Array.from(byKey.values()));
           return;
         }
 
@@ -24770,6 +24828,7 @@ export default function App() {
         isTestMode={Boolean(qrPickupDispatchReports?.[0] && isTestRecord(qrPickupDispatchReports[0]))}
         currentUser={currentUser}
         onCompleted={({ pickupBatchId }) => {
+          refreshAllData();
           showToast(`Pickup Team dispatched (${pickupBatchId}). Email sent.`, 'success');
         }}
       />
@@ -24782,6 +24841,7 @@ export default function App() {
         isTestMode={Boolean(qrWarehouseReceiptReports?.[0] && isTestRecord(qrWarehouseReceiptReports[0]))}
         currentUser={currentUser}
         onCompleted={({ receiptSummary }) => {
+          refreshAllData();
           const incomplete = (receiptSummary || []).filter((s) => !s.isComplete).length;
           showToast(
             incomplete > 0
@@ -28068,6 +28128,14 @@ export default function CreditMemoModal({
   if (!isOpen) return null;
 
   const targetReport = activeReport || creditMemo || report || {};
+  const isTargetCustomerReturn = targetReport.rma_type !== 'supplier_outbound';
+  const resolveCustomerBranchLabel = (rep) => {
+    if (!rep) return 'Direct Customer Return';
+    const branch = String(rep.store_branch || '').trim();
+    if (branch && branch.toLowerCase() !== 'direct return') return branch;
+    const cust = String(rep.customer_name || rep.reporter_name || rep.reported_by || '').trim();
+    return cust || 'Direct Customer Return';
+  };
   const currentAeName = targetReport.ae_name || targetReport.customer_ae_name || 'Unassigned';
   const isConsolidatedActive = selectionMode === 'consolidated' && (consolidatedLineItems.length > 1 || selectedConsolidatedReports.length > 1);
 
@@ -28373,12 +28441,12 @@ export default function CreditMemoModal({
                   >
                     {report && !availableReports.some(r => getReportKey(r) === getReportKey(report)) && (
                       <option value={getReportKey(report)}>
-                        {report.rma_number} — {report.name || report.product_name || report.barcode} (Line Item: {report.quantity || 1} {report.unit_name || 'pc'} • {report.supplier_name || 'Savemore'})
+                        {report.rma_number} — {report.name || report.product_name || report.barcode} (Line Item: {report.quantity || 1} {report.unit_name || 'pc'} • {report.rma_type === 'supplier_outbound' ? (report.supplier_name || 'Supplier') : resolveCustomerBranchLabel(report)})
                       </option>
                     )}
                     {availableReports.map(r => (
                       <option key={getReportKey(r)} value={getReportKey(r)}>
-                        {r.rma_number} — {r.name || r.barcode} (Qty: {r.quantity || 1} • {r.supplier_name || 'Warehouse'})
+                        {r.rma_number} — {r.name || r.barcode} (Qty: {r.quantity || 1} • {r.rma_type === 'supplier_outbound' ? (r.supplier_name || 'Supplier') : resolveCustomerBranchLabel(r)})
                       </option>
                     ))}
                   </select>
@@ -28387,12 +28455,17 @@ export default function CreditMemoModal({
 
               {/* Linked RMA Report Summary Strip */}
               <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl space-y-2">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
                   <span className="font-mono font-bold text-blue-700 dark:text-blue-400">
                     Ticket: {targetReport.rma_number || 'N/A'}
                   </span>
-                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                    Supplier: {targetReport.supplier_name || 'Savemore'}
+                  <span
+                    data-testid="credit-memo-counterparty-label"
+                    className="text-[11px] font-bold text-slate-500 dark:text-slate-400"
+                  >
+                    {isTargetCustomerReturn
+                      ? `Customer / Branch: ${resolveCustomerBranchLabel(targetReport)}`
+                      : `Supplier: ${targetReport.supplier_name || 'Pending Assignment'}`}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -28417,7 +28490,7 @@ export default function CreditMemoModal({
               {isMissingSkuOrPriceSingle && (
                 <div
                   data-testid="credit-memo-single-price-notice"
-                  className="p-3.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-2xl flex items-start justify-between gap-3 animate-in fade-in"
+                  className="p-3.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-2xl flex flex-col sm:flex-row sm:items-start justify-between gap-3 animate-in fade-in"
                 >
                   <div className="flex items-start gap-2.5">
                     <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
@@ -28540,7 +28613,7 @@ export default function CreditMemoModal({
                   </select>
                 </div>
 
-                <div className="sm:col-span-2">
+                <div className="col-span-2">
                   <VatPriceInput
                     price={unitPrice ? (Number(unitPrice) / 1.12).toFixed(2) : ''}
                     priceWithVat={unitPrice}
@@ -28555,7 +28628,7 @@ export default function CreditMemoModal({
                   />
                 </div>
 
-                <div>
+                <div className="col-span-2 sm:col-span-4">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Gross Amount (₱)
                   </label>
@@ -30383,6 +30456,7 @@ import {
   buildPhotoLightboxGps,
   resolveUnifiedReorderState,
   getCustomerRmaStage,
+  getCustomerHubStageDisplay,
   getCustomerBranchKey,
   compareRmaNumbers
 } from '../utils/rmaHelpers';
@@ -30533,8 +30607,11 @@ export default function CustomerHubTab({
       const siblings = (reportsList || []).filter((r) =>
         batchIds.has(r?.ai_document_metadata?.customer_pickup?.pickup_batch_id)
       );
-      if (siblings.length > 0) {
-        setWarehouseReceiptReports(siblings);
+      const merged = new Map();
+      siblings.forEach((r) => merged.set(r.id || r.rma_number, r));
+      arr.forEach((r) => merged.set(r.id || r.rma_number, r));
+      if (merged.size > 0) {
+        setWarehouseReceiptReports(Array.from(merged.values()));
         return;
       }
     }
@@ -30764,10 +30841,21 @@ export default function CustomerHubTab({
       }
 
       if (reportsStatusFilter !== 'all') {
-        const s = String(item.status || 'received_at_dock').toLowerCase();
+        const s = String(item.status || 'pending').toLowerCase();
         const outcome = formatFourChoiceOutcome(item);
-        if (reportsStatusFilter === 'pending_decision') {
-          if (outcome.choiceKey !== 'pending') return false;
+        const stageDisplay = getCustomerHubStageDisplay(item, outcome);
+        if (reportsStatusFilter === 'pending_pickup' || reportsStatusFilter === 'pending_decision') {
+          if (stageDisplay.key !== 'pending_pickup') return false;
+        } else if (reportsStatusFilter === 'being_picked_up') {
+          if (stageDisplay.key !== 'being_picked_up') return false;
+        } else if (reportsStatusFilter === 'incomplete_arrival') {
+          if (stageDisplay.key !== 'incomplete_arrival') return false;
+        } else if (reportsStatusFilter === 'complete_received') {
+          if (stageDisplay.key !== 'complete_received') return false;
+        } else if (reportsStatusFilter === 'resolved') {
+          if (stageDisplay.key !== 'resolved') return false;
+        } else if (reportsStatusFilter === 'rejected') {
+          if (stageDisplay.key !== 'rejected') return false;
         } else if (reportsStatusFilter === 'waiting_debit') {
           if (!(outcome.choiceKey === 'debit' && !outcome.isPickedUp)) return false;
         } else if (reportsStatusFilter === 'picked_up_debit') {
@@ -30784,7 +30872,7 @@ export default function CustomerHubTab({
           const isUnmappedStandalone = !hasAssignedSku(item, savedProductsList) || s === 'pending_admin_details';
           if (!isUnmappedStandalone) return false;
         } else if (reportsStatusFilter === 'received_at_dock') {
-          if (s !== 'pending' && s !== 'received_at_dock') return false;
+          if (stageDisplay.key !== 'complete_received' && s !== 'received_at_dock') return false;
         } else if (reportsStatusFilter === 'draft') {
           if (s !== 'draft') return false;
         } else if (reportsStatusFilter === 'restocked') {
@@ -30996,41 +31084,41 @@ export default function CustomerHubTab({
     return (
       <div
         data-testid="customer-hub-bulk-bar"
-        className={`p-3 sm:px-4 bg-slate-900/95 dark:bg-slate-950/95 text-white flex flex-wrap items-center justify-between gap-3 animate-in fade-in ${
+        className={`sticky bottom-0 z-40 px-3 py-2.5 sm:px-3.5 bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-sm text-white flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 shadow-2xl animate-in fade-in ${
           isCardView ? 'rounded-2xl border border-slate-700' : 'border-t border-slate-700'
         }`}
       >
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-black">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[11px] font-black shrink-0">
             {selectedReportIds.size}
           </span>
-          <span className="text-xs font-bold text-slate-200">
-            {selectedReportIds.size} report{selectedReportIds.size > 1 ? 's' : ''} selected
+          <span className="text-[11px] font-bold text-slate-200 whitespace-nowrap">
+            {selectedReportIds.size} selected
           </span>
           {selectedReportIds.size < processedReports.length && (
             <button
               type="button"
               onClick={selectAllFilteredReports}
-              className="text-xs text-blue-300 hover:text-white underline font-semibold ml-1 cursor-pointer"
+              className="text-[11px] text-blue-300 hover:text-white underline font-semibold cursor-pointer whitespace-nowrap"
             >
-              Select all {processedReports.length} filtered
+              Select all {processedReports.length}
             </button>
           )}
           {!allPending && !allInTransit && !allComplete && !allResolved && (
-            <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10.5px] font-bold">
-              Mixed stages — select RMAs in the same stage for stage actions
+            <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-bold">
+              Mixed stages
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap lg:flex-nowrap justify-end">
           {/* Stage 1: Pending -> Dispatch Pickup */}
           {canOperateWorkflow && allPending && (
             <button
               type="button"
               data-testid="bulk-dispatch-pickup-btn"
               onClick={() => setDispatchModalReports(selectedReportsList)}
-              className="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              className="px-2.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-[11px] font-black flex items-center gap-1 shadow-sm transition-colors cursor-pointer whitespace-nowrap"
               title="Dispatch Pickup Team for selected pending Customer Hub RMAs"
             >
               <Truck className="w-3.5 h-3.5 shrink-0" />
@@ -31044,7 +31132,7 @@ export default function CustomerHubTab({
               type="button"
               data-testid="bulk-warehouse-arrival-btn"
               onClick={() => openWarehouseReceiptForReports(selectedReportsList)}
-              className="px-3.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              className="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-[11px] font-black flex items-center gap-1 shadow-sm transition-colors cursor-pointer whitespace-nowrap"
               title="Confirm items arrived at warehouse & verify received quantities"
             >
               <PackageCheck className="w-3.5 h-3.5 shrink-0" />
@@ -31058,7 +31146,7 @@ export default function CustomerHubTab({
               type="button"
               data-testid="bulk-process-resolution-btn"
               onClick={() => onOpenSimpleWizard(selectedReportsList.length > 1 ? selectedReportsList : selectedReportsList[0])}
-              className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-[11px] font-black flex items-center gap-1 shadow-sm transition-colors cursor-pointer whitespace-nowrap"
               title="Process Resolution (Credit Memo / Replacement / Scrap / Restock)"
             >
               <Zap className="w-3.5 h-3.5 shrink-0" />
@@ -31071,11 +31159,11 @@ export default function CustomerHubTab({
               type="button"
               data-testid="bulk-credit-memo-btn"
               onClick={() => onOpenCreditMemo(eligibleForCm.length > 1 ? eligibleForCm : eligibleForCm[0])}
-              className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-[11px] font-black flex items-center gap-1 shadow-sm transition-colors cursor-pointer whitespace-nowrap"
               title="Issue ONE Consolidated Credit Memo for selected Complete Received RMAs"
             >
               <Receipt className="w-3.5 h-3.5 shrink-0" />
-              <span>Consolidated Credit Memo ({eligibleForCm.length})</span>
+              <span>Consolidated CM ({eligibleForCm.length})</span>
             </button>
           )}
 
@@ -31084,7 +31172,7 @@ export default function CustomerHubTab({
               type="button"
               data-testid="bulk-reject-claim-btn"
               onClick={() => openRejectClaimForReports(selectedReportsList)}
-              className="px-3 py-1.5 bg-rose-700 hover:bg-rose-600 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              className="px-2.5 py-1.5 bg-rose-700 hover:bg-rose-600 text-white rounded-xl text-[11px] font-black flex items-center gap-1 shadow-sm transition-colors cursor-pointer whitespace-nowrap"
               title="Reject selected Customer Hub RMAs (must belong to the same customer/branch)"
             >
               <XCircle className="w-3.5 h-3.5 shrink-0" />
@@ -31097,7 +31185,7 @@ export default function CustomerHubTab({
             <button
               type="button"
               onClick={() => onViewQR(selectedReportsList.length === 1 ? selectedReportsList[0] : selectedReportsList)}
-              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-[11px] font-black flex items-center gap-1 shadow-sm transition-colors cursor-pointer whitespace-nowrap"
               title="Open Consolidated QR Print & PNG Studio for selected Customer Hub RMAs"
             >
               <QrCode className="w-3.5 h-3.5 shrink-0" />
@@ -31114,9 +31202,9 @@ export default function CustomerHubTab({
                 aria-haspopup="menu"
                 aria-expanded={bulkMoreOpen}
                 onClick={() => setBulkMoreOpen((prev) => !prev)}
-                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 rounded-xl text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span>More Actions</span>
+                <span>More</span>
                 <ChevronDown className={`w-3.5 h-3.5 transition-transform ${bulkMoreOpen ? 'rotate-180' : ''}`} />
               </button>
 
@@ -31187,7 +31275,7 @@ export default function CustomerHubTab({
           <button
             type="button"
             onClick={clearReportsSelection}
-            className="px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+            className="px-2.5 py-1.5 text-[11px] font-bold text-slate-300 hover:text-white hover:bg-slate-800 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
           >
             Deselect
           </button>
@@ -31534,29 +31622,33 @@ export default function CustomerHubTab({
             </select>
           </div>
 
-          {/* 4-Choice Status Filter */}
+          {/* Stage & Status Filter */}
           <div className="flex items-center gap-1.5 w-full md:w-auto min-w-0">
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">
-              Status:
+              Stage:
             </label>
             <select
-              aria-label="Customer 4-Choice Status Filter"
+              aria-label="Customer Stage & Status Filter"
               value={reportsStatusFilter}
               onChange={(e) => {
                 setReportsStatusFilter(e.target.value);
                 setReportsCurrentPage(1);
               }}
               className="w-full md:w-auto px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 cursor-pointer shadow-2xs truncate box-border"
-              title="Filter by 4-Choice Outcome"
+              title="Filter by Customer Hub Stage or Resolution Outcome"
             >
-              <option value="all">All 4-Choice Statuses</option>
-              <option value="pending_decision">Pending Decision</option>
-              <option value="waiting_debit">Waiting Handover (Credit Return)</option>
-              <option value="picked_up_debit">Completed — Credit Return</option>
-              <option value="waiting_replacement">Waiting Handover (Replacement)</option>
-              <option value="picked_up_replacement">Completed — Replacement</option>
-              <option value="scrap">Scrapped / Disposed</option>
-              <option value="restock_good">Restocked to Good Shelf</option>
+              <option value="all">All Stages &amp; Statuses</option>
+              <option value="pending_pickup">Pending Pickup</option>
+              <option value="being_picked_up">🚚 Being Picked Up</option>
+              <option value="incomplete_arrival">⚠️ Incomplete Arrival</option>
+              <option value="complete_received">✅ Complete Received</option>
+              <option value="rejected">❌ Rejected</option>
+              <option value="picked_up_debit">Resolution — Credit Return Handover</option>
+              <option value="waiting_debit">Resolution — Credit Return Pending</option>
+              <option value="picked_up_replacement">Resolution — Buffer Replaced</option>
+              <option value="waiting_replacement">Resolution — Buffer Replacement Pending</option>
+              <option value="restock_good">Resolution — Restocked</option>
+              <option value="scrap">Resolution — Scrapped / Disposed</option>
               <option value="pending_admin_details">Awaiting SKU</option>
             </select>
           </div>
@@ -31612,7 +31704,7 @@ export default function CustomerHubTab({
         </div>
 
         {/* Search Input */}
-        <div className="relative w-full md:w-auto md:min-w-[240px] min-w-0">
+        <div className="relative w-full md:w-auto md:min-w-[290px] lg:min-w-[320px] min-w-0">
           <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-slate-400" />
           <input
             type="text"
@@ -31782,7 +31874,7 @@ export default function CustomerHubTab({
       /* ============================================================ */
       /* ROWS / TABLE VIEW: WITH SORTABLE COLUMNS & LIGHTBOX PHOTOS   */
       /* ============================================================ */
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden shadow-xs">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-x-clip shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -31826,7 +31918,7 @@ export default function CustomerHubTab({
                 </th>
                 <th
                   onClick={() => handleReportsSort('store_branch')}
-                  className="py-2 px-1 min-w-[125px] cursor-pointer hover:text-blue-600 transition-colors group"
+                  className="py-2 px-1 min-w-[155px] cursor-pointer hover:text-blue-600 transition-colors group"
                   title="Click to sort by Customer / Store Branch"
                 >
                   <div className="flex items-center gap-0.5">
@@ -31903,6 +31995,7 @@ export default function CustomerHubTab({
                 const resolvedSku = item.code || item.sku || matchedProduct?.code || matchedProduct?.sku || '';
                 const rowKeyId = item.id || item.rma_number;
                 const outcome = formatFourChoiceOutcome(item);
+                const stageDisplay = getCustomerHubStageDisplay(item, outcome);
                 const reorderState = resolveUnifiedReorderState(item);
                 const existingMemo = creditMemosList.find(m => doesCreditMemoLinkReport(m, item));
                 const displayBranch = (item.store_branch && item.store_branch !== 'Direct Return')
@@ -32060,54 +32153,19 @@ export default function CustomerHubTab({
                             </span>
                           )}
                           {(() => {
-                            const cp = item?.ai_document_metadata?.customer_pickup || {};
                             const linkedRtv = item?.ai_document_metadata?.linked_supplier_rtv;
+                            if (!linkedRtv?.rma_number) return null;
                             return (
-                              <>
-                                {(item.status === 'pickup_dispatched' || cp.stage === 'pickup_dispatched') && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      openWarehouseReceiptForReports([item]);
-                                    }}
-                                    className="px-1.5 py-0.5 rounded bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-300 text-[9px] font-black cursor-pointer"
-                                    title="Click to confirm warehouse arrival"
-                                  >
-                                    🚚 Being Picked Up
-                                  </button>
-                                )}
-                                {(item.status === 'partial_received' || cp.receipt_status === 'incomplete') && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      openWarehouseReceiptForReports([item]);
-                                    }}
-                                    className="px-1.5 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 text-[9px] font-black cursor-pointer"
-                                    title="Incomplete receipt — click to record remaining units"
-                                  >
-                                    ⚠️ Incomplete ({cp.received_quantity ?? 0}/{cp.expected_quantity ?? item.quantity ?? 1})
-                                  </button>
-                                )}
-                                {cp.receipt_status === 'complete' && item.status === 'received_at_dock' && (
-                                  <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] font-black">
-                                    ✅ Complete Received
-                                  </span>
-                                )}
-                                {linkedRtv?.rma_number && (
-                                  <span className="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 border border-purple-300 font-mono text-[9px] font-black">
-                                    In Supplier RTV: {linkedRtv.rma_number}
-                                  </span>
-                                )}
-                              </>
+                              <span className="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 border border-purple-300 font-mono text-[9px] font-black">
+                                In Supplier RTV: {linkedRtv.rma_number}
+                              </span>
                             );
                           })()}
                         </div>
                       </td>
 
                       {/* 5. Branch & Bin (1:1 parity with Supplier RTV Vendor & Bin) */}
-                      <td className="py-2.5 px-1 min-w-[125px] max-w-[175px] align-top">
+                      <td className="py-2.5 px-1 min-w-[155px] max-w-[215px] align-top">
                         <div className="font-bold text-slate-900 dark:text-white text-[11.5px] leading-snug line-clamp-2 break-words" title={displayBranch}>
                           {displayBranch}
                         </div>
@@ -32158,12 +32216,30 @@ export default function CustomerHubTab({
                         )}
                       </td>
 
-                      {/* 7. Stage & Disposition (Single outcome pill + single unified Reorder pill; no 10-day SLA countdown) */}
-                      <td className="py-2.5 px-1 w-[132px] max-w-[150px] align-top">
+                      {/* 7. Stage & Disposition (Single canonical active stage pill + single unified Reorder pill) */}
+                      <td className="py-2.5 px-1 w-[142px] max-w-[165px] align-top">
                         <div className="flex flex-col items-start gap-1">
-                          <span className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border inline-block leading-snug shadow-2xs ${outcome.badgeColor}`}>
-                            {outcome.label}
-                          </span>
+                          {stageDisplay.interactive ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openWarehouseReceiptForReports([item]);
+                              }}
+                              data-testid={`stage-pill-${item.rma_number}`}
+                              className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border inline-block leading-snug shadow-2xs cursor-pointer transition-colors ${stageDisplay.badgeClass}`}
+                              title="Click to confirm warehouse arrival & verify received quantities"
+                            >
+                              {stageDisplay.label}
+                            </button>
+                          ) : (
+                            <span
+                              data-testid={`stage-pill-${item.rma_number}`}
+                              className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border inline-block leading-snug shadow-2xs ${stageDisplay.badgeClass}`}
+                            >
+                              {stageDisplay.label}
+                            </span>
+                          )}
                           {canOperateWorkflow ? (
                             <button
                               type="button"
@@ -32285,6 +32361,7 @@ export default function CustomerHubTab({
               : (matchedProduct?.name || item.name || `Unidentified (${item.barcode})`);
             const resolvedSku = item.code || item.sku || matchedProduct?.code || matchedProduct?.sku || '';
             const outcome = formatFourChoiceOutcome(item);
+            const cardStageDisplay = getCustomerHubStageDisplay(item, outcome);
             const reorderState = resolveUnifiedReorderState(item);
             const existingMemo = creditMemosList.find(m => doesCreditMemoLinkReport(m, item));
             const displayBranch = (item.store_branch && item.store_branch !== 'Direct Return')
@@ -32316,24 +32393,26 @@ export default function CustomerHubTab({
                     <span className="font-mono font-black text-[11px] text-blue-900 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800 px-1.5 py-0.5 rounded-lg">
                       #{(reportsCurrentPage - 1) * reportsPageSize + index + 1}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => onInspectTriage(item)}
-                      className="font-mono font-black text-blue-700 dark:text-blue-400 hover:underline text-xs cursor-pointer"
-                      title={`Inspect & process RMA #${item.rma_number}`}
-                    >
-                      {item.rma_number}
-                    </button>
-                    {onViewQR && (
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
                       <button
                         type="button"
-                        onClick={() => onViewQR({ ...item, name: resolvedName })}
-                        className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 rounded-md transition-colors cursor-pointer"
-                        title={`View & Print Box QR Sticker for ${item.rma_number}`}
+                        onClick={() => onInspectTriage(item)}
+                        className="font-mono font-black text-blue-700 dark:text-blue-400 hover:underline text-xs cursor-pointer"
+                        title={`Inspect & process RMA #${item.rma_number}`}
                       >
-                        <QrCode className="w-3.5 h-3.5" />
+                        {item.rma_number}
                       </button>
-                    )}
+                      {onViewQR && (
+                        <button
+                          type="button"
+                          onClick={() => onViewQR({ ...item, name: resolvedName })}
+                          className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 rounded-md transition-colors cursor-pointer shrink-0"
+                          title={`View & Print Box QR Sticker for ${item.rma_number}`}
+                        >
+                          <QrCode className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </span>
                     {existingMemo && (
                       <button
                         type="button"
@@ -32367,47 +32446,31 @@ export default function CustomerHubTab({
                   </div>
                 </div>
 
-                {/* Clean Status Row: Single Outcome Pill + Stage Pill + Single Unified Reorder Pill + Defect Pill */}
+                {/* Clean Status Row: Single Active Stage Pill + Linked RTV + Single Unified Reorder Pill + Defect Pill */}
                 <div className="flex items-center flex-wrap gap-1.5">
-                  <span className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border shadow-2xs ${outcome.badgeColor}`}>
-                    {outcome.label}
-                  </span>
-                  {(() => {
-                    const cp = item?.ai_document_metadata?.customer_pickup || {};
-                    const linkedRtv = item?.ai_document_metadata?.linked_supplier_rtv;
-                    return (
-                      <>
-                        {(item.status === 'pickup_dispatched' || cp.stage === 'pickup_dispatched') && (
-                          <button
-                            type="button"
-                            onClick={() => openWarehouseReceiptForReports([item])}
-                            className="px-2 py-0.5 rounded-md bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-300 text-[10px] font-black cursor-pointer"
-                          >
-                            🚚 Being Picked Up
-                          </button>
-                        )}
-                        {(item.status === 'partial_received' || cp.receipt_status === 'incomplete') && (
-                          <button
-                            type="button"
-                            onClick={() => openWarehouseReceiptForReports([item])}
-                            className="px-2 py-0.5 rounded-md bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 text-[10px] font-black cursor-pointer"
-                          >
-                            ⚠️ Incomplete ({cp.received_quantity ?? 0}/{cp.expected_quantity ?? item.quantity ?? 1})
-                          </button>
-                        )}
-                        {cp.receipt_status === 'complete' && item.status === 'received_at_dock' && (
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black">
-                            ✅ Complete Received
-                          </span>
-                        )}
-                        {linkedRtv?.rma_number && (
-                          <span className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 border border-purple-300 font-mono text-[10px] font-black">
-                            In Supplier RTV: {linkedRtv.rma_number}
-                          </span>
-                        )}
-                      </>
-                    );
-                  })()}
+                  {cardStageDisplay.interactive ? (
+                    <button
+                      type="button"
+                      onClick={() => openWarehouseReceiptForReports([item])}
+                      data-testid={`card-stage-pill-${item.rma_number}`}
+                      className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border shadow-2xs cursor-pointer transition-colors ${cardStageDisplay.badgeClass}`}
+                      title="Click to confirm warehouse arrival & verify received quantities"
+                    >
+                      {cardStageDisplay.label}
+                    </button>
+                  ) : (
+                    <span
+                      data-testid={`card-stage-pill-${item.rma_number}`}
+                      className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border shadow-2xs ${cardStageDisplay.badgeClass}`}
+                    >
+                      {cardStageDisplay.label}
+                    </span>
+                  )}
+                  {item?.ai_document_metadata?.linked_supplier_rtv?.rma_number && (
+                    <span className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 border border-purple-300 font-mono text-[10px] font-black">
+                      In Supplier RTV: {item.ai_document_metadata.linked_supplier_rtv.rma_number}
+                    </span>
+                  )}
                   {canOperateWorkflow ? (
                     <button
                       type="button"
@@ -32865,10 +32928,10 @@ export default function CustomerPickupDispatchModal({
               <Truck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-black truncate">
+              <h3 className="text-sm sm:text-base font-black leading-snug">
                 Dispatch Pickup Team ({list.length} RMA{list.length > 1 ? 's' : ''})
               </h3>
-              <p className="text-[11px] text-blue-100 truncate">
+              <p className="text-[11px] text-blue-100 leading-snug">
                 Marks selected RMAs as "Being Picked Up" and emails dispatch proof + customer's initial damage photos.
               </p>
             </div>
@@ -32908,7 +32971,9 @@ export default function CustomerPickupDispatchModal({
                   key={r.id || r.rma_number}
                   className="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-800 dark:text-slate-200"
                 >
-                  <strong className="font-mono text-blue-700 dark:text-blue-400">{r.rma_number}</strong> — {r.name} ({r.quantity || 1} {r.unit_name || 'pc'})
+                  <strong className="font-mono text-blue-700 dark:text-blue-400">{r.rma_number}</strong>
+                  {String(r.name || '').trim() ? <> — {String(r.name).trim()}</> : null}{' '}
+                  ({r.quantity || 1} {r.unit_name || 'pc'})
                 </span>
               ))}
             </div>
@@ -33256,10 +33321,10 @@ export default function CustomerRejectClaimModal({
               <XCircle className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-black truncate">
+              <h3 className="text-sm sm:text-base font-black leading-snug">
                 Reject Claim ({list.length} RMA{list.length > 1 ? 's' : ''})
               </h3>
-              <p className="text-[11px] text-rose-100 truncate">
+              <p className="text-[11px] text-rose-100 leading-snug">
                 Marks selected RMAs as Rejected and sends an email notification with the rejection reason.
               </p>
             </div>
@@ -33300,7 +33365,8 @@ export default function CustomerRejectClaimModal({
                   key={r.id || r.rma_number}
                   className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold"
                 >
-                  <strong className="font-mono text-rose-700 dark:text-rose-400">{r.rma_number}</strong> — {r.name}
+                  <strong className="font-mono text-rose-700 dark:text-rose-400">{r.rma_number}</strong>
+                  {String(r.name || '').trim() ? <> — {String(r.name).trim()}</> : null}
                 </span>
               ))}
             </div>
@@ -33835,7 +33901,7 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
           {/* Stream Type Selector Toggle & Invite Generator Form (Hidden for Viewers) */}
           {canManageInvites ? (
             <>
-          <div className="flex flex-wrap p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl gap-2 border border-slate-200 dark:border-slate-700">
+          <div className="grid grid-cols-1 sm:grid-cols-3 p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl gap-2 border border-slate-200 dark:border-slate-700">
             <button
               type="button"
               onClick={() => {
@@ -33843,9 +33909,9 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                 setNoExpiry(false);
                 setErrorMessage(null);
               }}
-              className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              className={`w-full py-2.5 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${
                 streamType === 'customer_inbound'
-                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-md border border-slate-200 dark:border-slate-700 scale-[1.01]'
+                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-md border border-slate-200 dark:border-slate-700'
                   : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -33863,9 +33929,9 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                 setNoExpiry(false);
                 setErrorMessage(null);
               }}
-              className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              className={`w-full py-2.5 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${
                 streamType === 'supplier_outbound'
-                  ? 'bg-white dark:bg-slate-900 text-purple-600 dark:text-purple-400 shadow-md border border-slate-200 dark:border-slate-700 scale-[1.01]'
+                  ? 'bg-white dark:bg-slate-900 text-purple-600 dark:text-purple-400 shadow-md border border-slate-200 dark:border-slate-700'
                   : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -33883,9 +33949,9 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                 setNoExpiry(true);
                 setErrorMessage(null);
               }}
-              className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              className={`w-full py-2.5 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${
                 streamType === 'rma_editor'
-                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-md border border-slate-200 dark:border-slate-700 scale-[1.01]'
+                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-md border border-slate-200 dark:border-slate-700'
                   : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -33957,10 +34023,12 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
             </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
               {/* Authorized Google Email(s) — Unified EmailChipInput across all stream types (Live & Test modes) */}
-              <div className="sm:col-span-1 space-y-1">
+              <div className="md:col-span-1">
                 <EmailChipInput
+                  chipsBelow
+                  labelClassName="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 min-h-[20px] flex items-center"
                   label={
                     streamType === 'rma_editor'
                       ? 'Authorized Editor Google Email(s) *'
@@ -33997,8 +34065,8 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
               </div>
 
               {/* Entity / Branch Name OR Target RMA # */}
-              <div className="sm:col-span-1 space-y-1">
-                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+              <div className="md:col-span-1">
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 min-h-[20px] flex items-center">
                   {streamType === 'rma_editor'
                     ? 'Target RMA # (Optional Scope Lock)'
                     : streamType === 'supplier_outbound'
@@ -34022,10 +34090,10 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                           ? 'Optional: Walter Mart, Mondelez'
                           : 'Optional: Walter Mart, Savemore'
                     }
-                    className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                    className="w-full h-[38px] pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
                   />
                 </div>
-                <p className="text-[10px] text-slate-400">
+                <p className="text-[10px] text-slate-400 mt-1">
                   {streamType === 'rma_editor'
                     ? 'If specified, recipient can strictly view & edit only that RMA ticket'
                     : streamType === 'supplier_outbound'
@@ -34035,8 +34103,8 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
               </div>
 
               {/* Customizable Expiry Duration (Input Number + Unit Selector) */}
-              <div className="sm:col-span-1 space-y-1">
-                <div className="flex items-center justify-between">
+              <div className="md:col-span-1">
+                <div className="flex items-center justify-between gap-2 mb-1 min-h-[20px]">
                   <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
                     Expiry Duration *
                   </label>
@@ -34068,7 +34136,7 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                           setExpiryNumber(1);
                         }
                       }}
-                      className="w-full px-2.5 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-black font-mono text-center text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 shadow-2xs disabled:opacity-45"
+                      className="w-full h-[38px] px-2.5 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-black font-mono text-center text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 shadow-2xs disabled:opacity-45"
                       placeholder="24"
                     />
                   </div>
@@ -34080,7 +34148,7 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                         setNoExpiry(false);
                         setExpiryUnit(e.target.value);
                       }}
-                      className="w-full px-2.5 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 cursor-pointer shadow-2xs disabled:opacity-45"
+                      className="w-full h-[38px] px-2.5 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 cursor-pointer shadow-2xs disabled:opacity-45"
                     >
                       <option value="minutes">Minutes</option>
                       <option value="hours">Hours</option>
@@ -34643,7 +34711,9 @@ import {
   AlertTriangle,
   Loader2,
   Trash2,
-  Send
+  Send,
+  ChevronDown,
+  ShieldAlert
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
@@ -34682,21 +34752,38 @@ export default function CustomerWarehouseReceiptModal({
   const [warehousePhotos, setWarehousePhotos] = useState([]);
   const [isUploading, setIsUploading] = useState(false);
   const [finalizeShortage, setFinalizeShortage] = useState(false);
+  const [showAdminOverride, setShowAdminOverride] = useState(false);
+  const [isSmUp, setIsSmUp] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 640px)').matches : true
+  );
   const [notes, setNotes] = useState('');
   const [customerEmailTo, setCustomerEmailTo] = useState('');
   const [customerEmailCc, setCustomerEmailCc] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  const canUseAdminOverride = ['admin', 'super_admin'].includes(String(currentUser?.role || '').toLowerCase());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const mq = window.matchMedia('(min-width: 640px)');
+    const onChange = (ev) => setIsSmUp(ev.matches);
+    setIsSmUp(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg('');
     setFinalizeShortage(false);
+    setShowAdminOverride(false);
     setNotes('');
     const initQty = {};
     const initReorder = {};
     list.forEach((r) => {
-      const prevRec = r?.ai_document_metadata?.customer_pickup?.received_quantity;
+      const cp = r?.ai_document_metadata?.customer_pickup || {};
+      const prevRec = cp.received_qty ?? cp.received_quantity;
       const expected = Math.max(1, Number(r.quantity || r.total_quantity || 1));
       initQty[r.id] = prevRec !== undefined && prevRec !== null ? Number(prevRec) : expected;
       initReorder[r.id] = resolveUnifiedReorderState(r).status;
@@ -34811,10 +34898,10 @@ export default function CustomerWarehouseReceiptModal({
               <PackageCheck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-black truncate">
+              <h3 className="text-sm sm:text-base font-black leading-snug">
                 Confirm Warehouse Arrival ({list.length} RMA{list.length > 1 ? 's' : ''})
               </h3>
-              <p className="text-[11px] text-emerald-100 truncate">
+              <p className="text-[11px] text-emerald-100 leading-snug">
                 Batch: {firstPickup.pickup_batch_id || 'Single RMA'} • Verify actual received quantities before proceeding to Credit Memo / Replacement / Resolution.
               </p>
             </div>
@@ -34858,29 +34945,113 @@ export default function CustomerWarehouseReceiptModal({
             </div>
           </div>
 
-          {/* Quantity Verification Table */}
-          <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase text-slate-500">
-                  <th className="py-2.5 px-3">RMA &amp; Product</th>
-                  <th className="py-2.5 px-2 text-right">Expected</th>
-                  <th className="py-2.5 px-2 text-center">Actual Received</th>
-                  <th className="py-2.5 px-2">Completeness</th>
-                  <th className="py-2.5 px-3 text-center">Reorder Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {analysis.rows.map(({ report: r, expected, received, shortage, isComplete }) => (
-                  <tr key={r.id || r.rma_number}>
-                    <td className="py-2.5 px-3">
-                      <div className="font-mono font-black text-blue-700 dark:text-blue-400">{r.rma_number}</div>
-                      <div className="font-semibold text-slate-800 dark:text-slate-200">{r.name}</div>
-                    </td>
-                    <td className="py-2.5 px-2 text-right font-mono font-bold">
-                      {expected} {r.unit_name || 'pc'}
-                    </td>
-                    <td className="py-2.5 px-2 text-center">
+          {/* Quantity Verification: Table on >= sm Desktop, Stacked Cards on < sm Mobile */}
+          {isSmUp ? (
+            <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase text-slate-500">
+                    <th className="py-2.5 px-3">RMA &amp; Product</th>
+                    <th className="py-2.5 px-2 text-right">Expected</th>
+                    <th className="py-2.5 px-2 text-center">Actual Received</th>
+                    <th className="py-2.5 px-2">Completeness</th>
+                    <th className="py-2.5 px-3 text-center">Reorder Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {analysis.rows.map(({ report: r, expected, shortage, isComplete }) => (
+                    <tr key={r.id || r.rma_number}>
+                      <td className="py-2.5 px-3">
+                        <div className="font-mono font-black text-blue-700 dark:text-blue-400">{r.rma_number}</div>
+                        {String(r.name || '').trim() && (
+                          <div className="font-semibold text-slate-800 dark:text-slate-200">{r.name}</div>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-2 text-right font-mono font-bold whitespace-nowrap">
+                        {expected} {r.unit_name || 'pc'}
+                      </td>
+                      <td className="py-2.5 px-2 text-center">
+                        <input
+                          type="number"
+                          min={0}
+                          max={expected * 5}
+                          aria-label={`Actual Received Quantity for ${r.rma_number}`}
+                          data-testid={`received-qty-${r.rma_number}`}
+                          value={qtyById[r.id] ?? 0}
+                          onChange={(e) => setQtyById((p) => ({ ...p, [r.id]: e.target.value }))}
+                          className="w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-center font-mono font-black"
+                        />
+                      </td>
+                      <td className="py-2.5 px-2 whitespace-nowrap">
+                        {isComplete ? (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">
+                            Complete
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800">
+                            Short by {shortage}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <select
+                          aria-label={`Reorder Status for ${r.rma_number}`}
+                          data-testid={`receipt-reorder-${r.rma_number}`}
+                          value={reorderById[r.id] || 'none'}
+                          onChange={(e) => setReorderById((p) => ({ ...p, [r.id]: e.target.value }))}
+                          className={`px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer focus:outline-none ${
+                            reorderById[r.id] === 'reordered'
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
+                              : reorderById[r.id] === 'needs_reorder'
+                                ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
+                                : 'bg-slate-50 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                          }`}
+                        >
+                          <option value="none">No</option>
+                          <option value="needs_reorder">Needs Reorder</option>
+                          <option value="reordered">Reordered</option>
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="space-y-2.5" data-testid="receipt-mobile-cards">
+              {analysis.rows.map(({ report: r, expected, shortage, isComplete }) => (
+                <div
+                  key={r.id || r.rma_number}
+                  className="p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/70 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-mono font-black text-blue-700 dark:text-blue-400 text-xs">{r.rma_number}</div>
+                      {String(r.name || '').trim() && (
+                        <div className="font-semibold text-slate-800 dark:text-slate-200 text-xs break-words">{r.name}</div>
+                      )}
+                    </div>
+                    {isComplete ? (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 shrink-0">
+                        Complete
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 shrink-0">
+                        Short by {shortage}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5 items-end">
+                    <div>
+                      <div className="text-[10px] font-bold uppercase text-slate-500 mb-1">Expected</div>
+                      <div className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-bold text-xs">
+                        {expected} {r.unit_name || 'pc'}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                        Actual Received
+                      </label>
                       <input
                         type="number"
                         min={0}
@@ -34889,63 +35060,80 @@ export default function CustomerWarehouseReceiptModal({
                         data-testid={`received-qty-${r.rma_number}`}
                         value={qtyById[r.id] ?? 0}
                         onChange={(e) => setQtyById((p) => ({ ...p, [r.id]: e.target.value }))}
-                        className="w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-center font-mono font-black"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-center font-mono font-black text-xs"
                       />
-                    </td>
-                    <td className="py-2.5 px-2 whitespace-nowrap">
-                      {isComplete ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">
-                          Complete
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800">
-                          Short by {shortage}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3 text-center">
-                      <select
-                        aria-label={`Reorder Status for ${r.rma_number}`}
-                        data-testid={`receipt-reorder-${r.rma_number}`}
-                        value={reorderById[r.id] || 'none'}
-                        onChange={(e) => setReorderById((p) => ({ ...p, [r.id]: e.target.value }))}
-                        className={`px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer focus:outline-none ${
-                          reorderById[r.id] === 'reordered'
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
-                            : reorderById[r.id] === 'needs_reorder'
-                              ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
-                              : 'bg-slate-50 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
-                        }`}
-                      >
-                        <option value="none">No</option>
-                        <option value="needs_reorder">Needs Reorder</option>
-                        <option value="reordered">Reordered</option>
-                      </select>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                      Reorder Status
+                    </label>
+                    <select
+                      aria-label={`Reorder Status for ${r.rma_number}`}
+                      data-testid={`receipt-reorder-${r.rma_number}`}
+                      value={reorderById[r.id] || 'none'}
+                      onChange={(e) => setReorderById((p) => ({ ...p, [r.id]: e.target.value }))}
+                      className={`w-full px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer focus:outline-none ${
+                        reorderById[r.id] === 'reordered'
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
+                          : reorderById[r.id] === 'needs_reorder'
+                            ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
+                            : 'bg-white text-slate-700 border-slate-300 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-700'
+                      }`}
+                    >
+                      <option value="none">No</option>
+                      <option value="needs_reorder">Needs Reorder</option>
+                      <option value="reordered">Reordered</option>
+                    </select>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
-          {/* Optional Admin Shortage Override */}
-          {!analysis.allComplete && (
-            <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={finalizeShortage}
-                onChange={(e) => setFinalizeShortage(e.target.checked)}
-                className="mt-0.5 rounded border-slate-300 text-amber-600"
-              />
-              <div className="text-[11px]">
-                <div className="font-black text-slate-800 dark:text-slate-100">
-                  Admin Override: Adjust RMA quantity to actual received units and unlock next process
+          {/* Collapsed-by-default Advanced / Admin Override Disclosure (Admin & Super Admin only) */}
+          {!analysis.allComplete && canUseAdminOverride && (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 overflow-hidden">
+              <button
+                type="button"
+                data-testid="receipt-admin-override-toggle"
+                onClick={() => setShowAdminOverride((v) => !v)}
+                aria-expanded={showAdminOverride}
+                className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left text-[11px] font-black text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <span>Advanced / Admin Override</span>
+                  {finalizeShortage && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9.5px] font-black">
+                      Active
+                    </span>
+                  )}
+                </span>
+                <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${showAdminOverride ? 'rotate-180' : ''}`} />
+              </button>
+              {showAdminOverride && (
+                <div className="px-3.5 pb-3 pt-1 border-t border-slate-200 dark:border-slate-800">
+                  <label className="flex items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      data-testid="receipt-admin-override-checkbox"
+                      checked={finalizeShortage}
+                      onChange={(e) => setFinalizeShortage(e.target.checked)}
+                      className="mt-0.5 rounded border-slate-300 text-amber-600"
+                    />
+                    <div className="text-[11px]">
+                      <div className="font-black text-slate-800 dark:text-slate-100">
+                        Admin Override: Adjust RMA quantity to actual received units and unlock next process
+                      </div>
+                      <div className="text-slate-500">
+                        Leave unchecked if the missing units will arrive in a follow-up delivery (keeps RMA blocked in "Incomplete Arrival").
+                      </div>
+                    </div>
+                  </label>
                 </div>
-                <div className="text-slate-500">
-                  Leave unchecked if the missing units will arrive in a follow-up delivery (keeps RMA blocked in "Incomplete Receipt").
-                </div>
-              </div>
-            </label>
+              )}
+            </div>
           )}
 
           {/* Brought-Back Damaged Items Photo Upload (Max 10, Optional) */}
@@ -35048,10 +35236,20 @@ export default function CustomerWarehouseReceiptModal({
             type="submit"
             disabled={isSubmitting || isUploading}
             data-testid="confirm-warehouse-receipt-btn"
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm cursor-pointer disabled:opacity-50"
+            className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-white text-xs font-black shadow-sm cursor-pointer disabled:opacity-50 transition-colors ${
+              !analysis.allComplete && !finalizeShortage
+                ? 'bg-amber-600 hover:bg-amber-700'
+                : 'bg-emerald-600 hover:bg-emerald-700'
+            }`}
           >
             {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            <span>{isSubmitting ? 'Saving...' : 'Confirm Received at Warehouse & Send Email'}</span>
+            <span>
+              {isSubmitting
+                ? 'Saving...'
+                : !analysis.allComplete && !finalizeShortage
+                  ? 'Save Incomplete Arrival & Send Email'
+                  : 'Confirm Received at Warehouse & Send Email'}
+            </span>
           </button>
         </div>
       </form>
@@ -35689,7 +35887,9 @@ export default function EmailChipInput({
   emptyText = 'No email addresses added yet.',
   addButtonLabel = 'Add',
   testId = '',
-  className = ''
+  className = '',
+  chipsBelow = false,
+  labelClassName = ''
 }) {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
@@ -35765,41 +35965,45 @@ export default function EmailChipInput({
     slate: 'bg-slate-800 hover:bg-slate-900 text-white'
   }[accent] || 'bg-indigo-600 hover:bg-indigo-700 text-white';
 
+  const chipsBlock = (
+    <div className={`flex flex-wrap gap-1.5 ${chipsBelow ? 'mt-2' : 'mb-2'} min-h-[24px] items-center`}>
+      {emails.length > 0 ? (
+        emails.map((email) => (
+          <span
+            key={email}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${chipPalette}`}
+          >
+            <Mail className="w-3 h-3 shrink-0 opacity-70" />
+            <span className="break-all">{email}</span>
+            {!disabled && (
+              <button
+                type="button"
+                onClick={() => handleRemove(email)}
+                className="p-0.5 rounded-full hover:bg-black/10 transition-colors"
+                aria-label={`Remove ${email}`}
+                title={`Remove ${email}`}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </span>
+        ))
+      ) : (
+        <span className="text-[11px] text-slate-400 italic">{emptyText}</span>
+      )}
+    </div>
+  );
+
   return (
     <div className={className} data-testid={testId || undefined}>
       {label && (
-        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+        <label className={labelClassName || 'block text-xs font-bold text-slate-700 mb-1.5'}>
           {label}
         </label>
       )}
 
-      {/* Existing email chips */}
-      <div className="flex flex-wrap gap-1.5 mb-2 min-h-[28px] items-center">
-        {emails.length > 0 ? (
-          emails.map((email) => (
-            <span
-              key={email}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${chipPalette}`}
-            >
-              <Mail className="w-3 h-3 shrink-0 opacity-70" />
-              <span className="break-all">{email}</span>
-              {!disabled && (
-                <button
-                  type="button"
-                  onClick={() => handleRemove(email)}
-                  className="p-0.5 rounded-full hover:bg-black/10 transition-colors"
-                  aria-label={`Remove ${email}`}
-                  title={`Remove ${email}`}
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              )}
-            </span>
-          ))
-        ) : (
-          <span className="text-[11px] text-slate-400 italic">{emptyText}</span>
-        )}
-      </div>
+      {/* Existing email chips (above input by default) */}
+      {!chipsBelow && chipsBlock}
 
       {/* Input + explicit Add button */}
       {!disabled && (
@@ -35827,6 +36031,9 @@ export default function EmailChipInput({
           </button>
         </div>
       )}
+
+      {/* Existing email chips (below input when chipsBelow=true) */}
+      {chipsBelow && chipsBlock}
 
       {error && (
         <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-rose-600">
@@ -69509,6 +69716,17 @@ export const catalogService = {
     delete currentMeta.needs_reorder;
     delete currentMeta.credit_memo_no;
     delete currentMeta.credit_memo_date;
+    // Clear Customer Hub pickup/receipt, resolution, and rejection state so Reset to Pending
+    // reliably returns getCustomerRmaStage() === 'pending' and QR scans open Dispatch Pickup.
+    delete currentMeta.customer_pickup;
+    delete currentMeta.resolution_outcome;
+    delete currentMeta.disposition;
+    delete currentMeta.claim_number;
+    delete currentMeta.rejected_at;
+    delete currentMeta.rejected_by;
+    delete currentMeta.rejection_reason;
+    delete currentMeta.rejection_notes;
+    delete currentMeta.rejection_photos;
 
     const prevPickup = (currentMeta.supplier_pickup && typeof currentMeta.supplier_pickup === 'object')
       ? currentMeta.supplier_pickup
@@ -87939,13 +88157,118 @@ export function getCustomerRmaStage(item, precomputedOutcome = null) {
 
   if (
     cpReceipt === 'complete' ||
-    cpStage === 'complete_received' ||
-    st === 'received_at_dock'
+    cpStage === 'complete_received'
   ) {
     return 'complete_received';
   }
 
   return 'pending';
+}
+
+/**
+ * Returns the single canonical active Customer Hub stage badge for Rows List & Cards
+ * (prevents contradictory dual badges such as "Pending" alongside "Complete Received").
+ * Reads both `received_qty` and `received_quantity` (plus `expected_qty` / `expected_quantity`).
+ */
+export function getCustomerHubStageDisplay(item, precomputedOutcome = null) {
+  const outcome = precomputedOutcome || formatFourChoiceOutcome(item);
+  const stage = getCustomerRmaStage(item, outcome);
+  const st = String(item?.status || '').toLowerCase().trim();
+  const meta = (item?.ai_document_metadata && typeof item.ai_document_metadata === 'object')
+    ? item.ai_document_metadata
+    : {};
+  const cp = (meta.customer_pickup && typeof meta.customer_pickup === 'object')
+    ? meta.customer_pickup
+    : {};
+  const cpStage = String(cp.stage || '').toLowerCase().trim();
+  const cpReceipt = String(cp.receipt_status || '').toLowerCase().trim();
+
+  const receivedRaw = cp.received_qty ?? cp.received_quantity ?? 0;
+  const expectedRaw = cp.expected_qty ?? cp.expected_quantity ?? item?.quantity ?? item?.total_quantity ?? 1;
+  const receivedQty = Number.isFinite(Number(receivedRaw)) ? Number(receivedRaw) : 0;
+  const expectedQty = Math.max(1, Number.isFinite(Number(expectedRaw)) ? Number(expectedRaw) : 1);
+
+  const isRejected = st === 'rejected' || Boolean(meta.rejected_at);
+  if (isRejected) {
+    const rejTs = meta.rejected_at || item?.updated_at || null;
+    const rejTime = formatDateTimeMinute(rejTs);
+    return {
+      key: 'rejected',
+      stage: 'resolved',
+      label: rejTime ? `❌ Rejected (${rejTime})` : '❌ Rejected',
+      shortLabel: 'Rejected',
+      badgeClass: 'bg-rose-100 text-rose-900 border-rose-300 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-700',
+      interactive: false,
+      receivedQty,
+      expectedQty
+    };
+  }
+
+  if (stage === 'resolved') {
+    return {
+      key: 'resolved',
+      stage: 'resolved',
+      label: outcome?.label || 'Resolved',
+      shortLabel: outcome?.shortStatus || 'Resolved',
+      badgeClass: outcome?.badgeColor || 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700',
+      interactive: false,
+      receivedQty,
+      expectedQty
+    };
+  }
+
+  if (stage === 'complete_received') {
+    return {
+      key: 'complete_received',
+      stage: 'complete_received',
+      label: '✅ Complete Received',
+      shortLabel: 'Complete Received',
+      badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-700',
+      interactive: false,
+      receivedQty,
+      expectedQty
+    };
+  }
+
+  if (stage === 'in_transit_or_incomplete') {
+    const isIncomplete =
+      st === 'partial_received' ||
+      cpStage === 'incomplete_received' ||
+      cpReceipt === 'incomplete';
+    if (isIncomplete) {
+      return {
+        key: 'incomplete_arrival',
+        stage: 'in_transit_or_incomplete',
+        label: `⚠️ Incomplete Arrival (${receivedQty}/${expectedQty})`,
+        shortLabel: `Incomplete Arrival (${receivedQty}/${expectedQty})`,
+        badgeClass: 'bg-rose-100 hover:bg-rose-200 text-rose-900 border-rose-300 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-700',
+        interactive: true,
+        receivedQty,
+        expectedQty
+      };
+    }
+    return {
+      key: 'being_picked_up',
+      stage: 'in_transit_or_incomplete',
+      label: '🚚 Being Picked Up',
+      shortLabel: 'Being Picked Up',
+      badgeClass: 'bg-sky-100 hover:bg-sky-200 text-sky-900 border-sky-300 dark:bg-sky-950/70 dark:text-sky-200 dark:border-sky-700',
+      interactive: true,
+      receivedQty,
+      expectedQty
+    };
+  }
+
+  return {
+    key: 'pending_pickup',
+    stage: 'pending',
+    label: 'Pending Pickup',
+    shortLabel: 'Pending Pickup',
+    badgeClass: 'bg-amber-50 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700',
+    interactive: false,
+    receivedQty,
+    expectedQty
+  };
 }
 
 /**

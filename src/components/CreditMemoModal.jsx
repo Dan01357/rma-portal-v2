@@ -575,6 +575,14 @@ export default function CreditMemoModal({
   if (!isOpen) return null;
 
   const targetReport = activeReport || creditMemo || report || {};
+  const isTargetCustomerReturn = targetReport.rma_type !== 'supplier_outbound';
+  const resolveCustomerBranchLabel = (rep) => {
+    if (!rep) return 'Direct Customer Return';
+    const branch = String(rep.store_branch || '').trim();
+    if (branch && branch.toLowerCase() !== 'direct return') return branch;
+    const cust = String(rep.customer_name || rep.reporter_name || rep.reported_by || '').trim();
+    return cust || 'Direct Customer Return';
+  };
   const currentAeName = targetReport.ae_name || targetReport.customer_ae_name || 'Unassigned';
   const isConsolidatedActive = selectionMode === 'consolidated' && (consolidatedLineItems.length > 1 || selectedConsolidatedReports.length > 1);
 
@@ -880,12 +888,12 @@ export default function CreditMemoModal({
                   >
                     {report && !availableReports.some(r => getReportKey(r) === getReportKey(report)) && (
                       <option value={getReportKey(report)}>
-                        {report.rma_number} — {report.name || report.product_name || report.barcode} (Line Item: {report.quantity || 1} {report.unit_name || 'pc'} • {report.supplier_name || 'Savemore'})
+                        {report.rma_number} — {report.name || report.product_name || report.barcode} (Line Item: {report.quantity || 1} {report.unit_name || 'pc'} • {report.rma_type === 'supplier_outbound' ? (report.supplier_name || 'Supplier') : resolveCustomerBranchLabel(report)})
                       </option>
                     )}
                     {availableReports.map(r => (
                       <option key={getReportKey(r)} value={getReportKey(r)}>
-                        {r.rma_number} — {r.name || r.barcode} (Qty: {r.quantity || 1} • {r.supplier_name || 'Warehouse'})
+                        {r.rma_number} — {r.name || r.barcode} (Qty: {r.quantity || 1} • {r.rma_type === 'supplier_outbound' ? (r.supplier_name || 'Supplier') : resolveCustomerBranchLabel(r)})
                       </option>
                     ))}
                   </select>
@@ -894,12 +902,17 @@ export default function CreditMemoModal({
 
               {/* Linked RMA Report Summary Strip */}
               <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl space-y-2">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
                   <span className="font-mono font-bold text-blue-700 dark:text-blue-400">
                     Ticket: {targetReport.rma_number || 'N/A'}
                   </span>
-                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                    Supplier: {targetReport.supplier_name || 'Savemore'}
+                  <span
+                    data-testid="credit-memo-counterparty-label"
+                    className="text-[11px] font-bold text-slate-500 dark:text-slate-400"
+                  >
+                    {isTargetCustomerReturn
+                      ? `Customer / Branch: ${resolveCustomerBranchLabel(targetReport)}`
+                      : `Supplier: ${targetReport.supplier_name || 'Pending Assignment'}`}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -924,7 +937,7 @@ export default function CreditMemoModal({
               {isMissingSkuOrPriceSingle && (
                 <div
                   data-testid="credit-memo-single-price-notice"
-                  className="p-3.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-2xl flex items-start justify-between gap-3 animate-in fade-in"
+                  className="p-3.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-2xl flex flex-col sm:flex-row sm:items-start justify-between gap-3 animate-in fade-in"
                 >
                   <div className="flex items-start gap-2.5">
                     <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
@@ -1047,7 +1060,7 @@ export default function CreditMemoModal({
                   </select>
                 </div>
 
-                <div className="sm:col-span-2">
+                <div className="col-span-2">
                   <VatPriceInput
                     price={unitPrice ? (Number(unitPrice) / 1.12).toFixed(2) : ''}
                     priceWithVat={unitPrice}
@@ -1062,7 +1075,7 @@ export default function CreditMemoModal({
                   />
                 </div>
 
-                <div>
+                <div className="col-span-2 sm:col-span-4">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Gross Amount (₱)
                   </label>

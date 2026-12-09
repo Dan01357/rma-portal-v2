@@ -184,10 +184,10 @@ export default function CustomerPickupDispatchModal({
               <Truck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-black truncate">
+              <h3 className="text-sm sm:text-base font-black leading-snug">
                 Dispatch Pickup Team ({list.length} RMA{list.length > 1 ? 's' : ''})
               </h3>
-              <p className="text-[11px] text-blue-100 truncate">
+              <p className="text-[11px] text-blue-100 leading-snug">
                 Marks selected RMAs as "Being Picked Up" and emails dispatch proof + customer's initial damage photos.
               </p>
             </div>
@@ -227,7 +227,9 @@ export default function CustomerPickupDispatchModal({
                   key={r.id || r.rma_number}
                   className="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-800 dark:text-slate-200"
                 >
-                  <strong className="font-mono text-blue-700 dark:text-blue-400">{r.rma_number}</strong> — {r.name} ({r.quantity || 1} {r.unit_name || 'pc'})
+                  <strong className="font-mono text-blue-700 dark:text-blue-400">{r.rma_number}</strong>
+                  {String(r.name || '').trim() ? <> — {String(r.name).trim()}</> : null}{' '}
+                  ({r.quantity || 1} {r.unit_name || 'pc'})
                 </span>
               ))}
             </div>

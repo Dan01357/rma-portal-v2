@@ -52,7 +52,9 @@ export default function EmailChipInput({
   emptyText = 'No email addresses added yet.',
   addButtonLabel = 'Add',
   testId = '',
-  className = ''
+  className = '',
+  chipsBelow = false,
+  labelClassName = ''
 }) {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
@@ -128,41 +130,45 @@ export default function EmailChipInput({
     slate: 'bg-slate-800 hover:bg-slate-900 text-white'
   }[accent] || 'bg-indigo-600 hover:bg-indigo-700 text-white';
 
+  const chipsBlock = (
+    <div className={`flex flex-wrap gap-1.5 ${chipsBelow ? 'mt-2' : 'mb-2'} min-h-[24px] items-center`}>
+      {emails.length > 0 ? (
+        emails.map((email) => (
+          <span
+            key={email}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${chipPalette}`}
+          >
+            <Mail className="w-3 h-3 shrink-0 opacity-70" />
+            <span className="break-all">{email}</span>
+            {!disabled && (
+              <button
+                type="button"
+                onClick={() => handleRemove(email)}
+                className="p-0.5 rounded-full hover:bg-black/10 transition-colors"
+                aria-label={`Remove ${email}`}
+                title={`Remove ${email}`}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </span>
+        ))
+      ) : (
+        <span className="text-[11px] text-slate-400 italic">{emptyText}</span>
+      )}
+    </div>
+  );
+
   return (
     <div className={className} data-testid={testId || undefined}>
       {label && (
-        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+        <label className={labelClassName || 'block text-xs font-bold text-slate-700 mb-1.5'}>
           {label}
         </label>
       )}
 
-      {/* Existing email chips */}
-      <div className="flex flex-wrap gap-1.5 mb-2 min-h-[28px] items-center">
-        {emails.length > 0 ? (
-          emails.map((email) => (
-            <span
-              key={email}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${chipPalette}`}
-            >
-              <Mail className="w-3 h-3 shrink-0 opacity-70" />
-              <span className="break-all">{email}</span>
-              {!disabled && (
-                <button
-                  type="button"
-                  onClick={() => handleRemove(email)}
-                  className="p-0.5 rounded-full hover:bg-black/10 transition-colors"
-                  aria-label={`Remove ${email}`}
-                  title={`Remove ${email}`}
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              )}
-            </span>
-          ))
-        ) : (
-          <span className="text-[11px] text-slate-400 italic">{emptyText}</span>
-        )}
-      </div>
+      {/* Existing email chips (above input by default) */}
+      {!chipsBelow && chipsBlock}
 
       {/* Input + explicit Add button */}
       {!disabled && (
@@ -190,6 +196,9 @@ export default function EmailChipInput({
           </button>
         </div>
       )}
+
+      {/* Existing email chips (below input when chipsBelow=true) */}
+      {chipsBelow && chipsBlock}
 
       {error && (
         <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-rose-600">

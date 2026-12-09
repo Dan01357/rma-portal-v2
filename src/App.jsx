@@ -1213,11 +1213,12 @@ export default function App() {
         return null;
       };
 
-      // Check local state first, preferring a persisted DB row with numeric id (not an optimistic pre-insert row)
+      // Prefer fresh DB state so QR scans never act on stale cached status/metadata
+      // (e.g. immediately after Reset to Pending or Dispatch Pickup in another tab).
       const localMatches = recentReportsList.filter(
         (r) => String(r.rma_number || r.rmaNumber || '').toUpperCase() === scannedRma.toUpperCase()
       );
-      let matchedReport =
+      const localFallback =
         localMatches.find((r) => /^\d+$/.test(String(r.id || '')) && !isTrashedRecord(r)) ||
         localMatches.find((r) => /^\d+$/.test(String(r.id || ''))) ||
         null;
@@ -1227,22 +1228,24 @@ export default function App() {
         (submitSuccessReport && String(submitSuccessReport.rma_number || submitSuccessReport.rmaNumber || '').toUpperCase() === scannedRma.toUpperCase())
       );
 
-      if (!matchedReport) {
-        const maxAttempts = hasOptimisticPending ? 12 : 2;
-        for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-          try {
-            const dbRow = await fetchParentRmaFromDb();
-            if (dbRow) {
-              matchedReport = dbRow;
-              break;
-            }
-          } catch (lookupErr) {
-            console.warn('QR RMA DB lookup attempt failed:', lookupErr?.message || lookupErr);
+      let matchedReport = null;
+      const maxAttempts = hasOptimisticPending && !localFallback ? 12 : 2;
+      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        try {
+          const dbRow = await fetchParentRmaFromDb();
+          if (dbRow) {
+            matchedReport = dbRow;
+            break;
           }
-          if (attempt < maxAttempts - 1) {
-            await new Promise((resolve) => setTimeout(resolve, 450));
-          }
+        } catch (lookupErr) {
+          console.warn('QR RMA DB lookup attempt failed:', lookupErr?.message || lookupErr);
         }
+        if (attempt < maxAttempts - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 450));
+        }
+      }
+      if (!matchedReport && localFallback) {
+        matchedReport = localFallback;
       }
 
       const qrIsTest =
@@ -1305,11 +1308,32 @@ export default function App() {
         if (customerStage === 'in_transit_or_incomplete') {
           const pickupMeta = matchedReport?.ai_document_metadata?.customer_pickup || {};
           const batchId = pickupMeta.pickup_batch_id;
-          const pool = [...liveReportsList, ...testReportsList];
-          const batchSiblings = batchId
-            ? pool.filter((r) => r?.ai_document_metadata?.customer_pickup?.pickup_batch_id === batchId)
-            : [matchedReport];
-          setQrWarehouseReceiptReports(batchSiblings.length > 0 ? batchSiblings : [matchedReport]);
+          let batchSiblings = [];
+          if (batchId) {
+            try {
+              const { data: dbSiblings } = await supabase
+                .from('rma_reports')
+                .select('*')
+                .contains('ai_document_metadata', { customer_pickup: { pickup_batch_id: batchId } })
+                .order('id', { ascending: true });
+              if (Array.isArray(dbSiblings) && dbSiblings.length > 0) {
+                batchSiblings = dbSiblings.filter((r) => !isTrashedRecord(r));
+              }
+            } catch (sibErr) {
+              console.warn('Batch sibling DB lookup failed, using local cache:', sibErr?.message || sibErr);
+            }
+            if (batchSiblings.length === 0) {
+              const pool = [...liveReportsList, ...testReportsList];
+              batchSiblings = pool.filter(
+                (r) => !isTrashedRecord(r) && r?.ai_document_metadata?.customer_pickup?.pickup_batch_id === batchId
+              );
+            }
+          }
+          // Guarantee scanned matchedReport is always present in the modal list
+          const byKey = new Map();
+          batchSiblings.forEach((r) => byKey.set(r.id || r.rma_number, r));
+          byKey.set(matchedReport.id || matchedReport.rma_number, matchedReport);
+          setQrWarehouseReceiptReports(Array.from(byKey.values()));
           return;
         }
 
@@ -5932,6 +5956,7 @@ export default function App() {
         isTestMode={Boolean(qrPickupDispatchReports?.[0] && isTestRecord(qrPickupDispatchReports[0]))}
         currentUser={currentUser}
         onCompleted={({ pickupBatchId }) => {
+          refreshAllData();
           showToast(`Pickup Team dispatched (${pickupBatchId}). Email sent.`, 'success');
         }}
       />
@@ -5944,6 +5969,7 @@ export default function App() {
         isTestMode={Boolean(qrWarehouseReceiptReports?.[0] && isTestRecord(qrWarehouseReceiptReports[0]))}
         currentUser={currentUser}
         onCompleted={({ receiptSummary }) => {
+          refreshAllData();
           const incomplete = (receiptSummary || []).filter((s) => !s.isComplete).length;
           showToast(
             incomplete > 0
