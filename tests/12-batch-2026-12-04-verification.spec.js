@@ -17,15 +17,16 @@ import { buildRmaAuditMatrixXlsxBytes } from '../src/utils/exportAuditMatrixXlsx
 import { buildRmaAlertXlsxBytes } from '../src/utils/rmaAlertXlsx.js';
 
 test.describe('2026-12-04 Upgrades & Bug Fixes Verification (Items #15–#22)', () => {
-  test('Item #15: Public Portal shows all 8 standardized defect reasons including 7- No Label / Damaged Label', async ({ page }) => {
+  test('Item #15: Public Portal shows all 9 standardized defect reasons including 5- Deflated / Bloated and 8- No Label / Damaged Label', async ({ page }) => {
     await page.goto('/');
     const reasonSelect = page.locator('select').filter({ hasText: 'Damaged Box / Damaged Packaging' }).first();
     await expect(reasonSelect).toBeVisible();
     const options = await reasonSelect.locator('option').allTextContents();
     expect(options).toEqual(DEFECT_REASONS);
-    expect(options).toHaveLength(8);
-    expect(options[6]).toBe('7- No Label / Damaged Label');
-    expect(options[7]).toBe('8- Other Defect');
+    expect(options).toHaveLength(9);
+    expect(options[4]).toBe('5- Deflated / Bloated');
+    expect(options[7]).toBe('8- No Label / Damaged Label');
+    expect(options[8]).toBe('9- Other Defect');
   });
 
   test('Items #16 & #17: Step 2 timeline format has no (+0s)/(+1m) offsets, uses Day N: colon format, HH:MM header, and zero Asia/Manila or & Manila', async () => {

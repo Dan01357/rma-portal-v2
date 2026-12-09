@@ -46,6 +46,7 @@ import {
   formatQuantityWithPackSize, 
   hasAssignedSku,
   getRealPhotos,
+  buildPhotoLightboxGps,
   normalizeWarehouseLocation,
   isUnlabeledBarcode,
   isMissingBarcodeReport,
@@ -592,7 +593,8 @@ export default function SupplierClaimsTab({
       initialIndex: 0,
       url: photos[0],
       title: report.name || `Return ${report.rma_number}`,
-      subtitle: `RMA #${report.rma_number} • Supplier: ${report.supplier_name || 'Savemore'} • ${report.reason || 'Damaged'}`
+      subtitle: `RMA #${report.rma_number} • Supplier: ${report.supplier_name || 'Savemore'} • ${report.reason || 'Damaged'}`,
+      ...buildPhotoLightboxGps(report)
     };
     if (onViewPhoto) {
       onViewPhoto(photoObj);
@@ -1915,6 +1917,10 @@ export default function SupplierClaimsTab({
           initialIndex={localLightboxPhoto?.initialIndex || 0}
           title={localLightboxPhoto?.title}
           subtitle={localLightboxPhoto?.subtitle}
+          gpsAddress={localLightboxPhoto?.gpsAddress}
+          gpsCoordinates={localLightboxPhoto?.gpsCoordinates}
+          gpsMapUrl={localLightboxPhoto?.gpsMapUrl}
+          gpsAccuracy={localLightboxPhoto?.gpsAccuracy}
           onClose={() => setLocalLightboxPhoto(null)}
         />
       )}

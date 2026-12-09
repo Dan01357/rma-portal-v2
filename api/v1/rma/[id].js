@@ -6,24 +6,6 @@ import {
   buildPoItemRecord
 } from '../../_lib/rmaApiSerializer.js';
 
-function mapReasonToConditionGrade(reason) {
-  if (!reason) return 'B - Damaged Packaging Only';
-  const r = String(reason).toLowerCase();
-  if (r.includes('wrong item') || r.includes('pull-out') || r.includes('unsold') || r.includes('resellable') || r.includes('like new') || r.includes('incorrect shipment')) {
-    return 'A - Like New / Resellable';
-  }
-  if (r.includes('expired') || r.includes('expiry') || r.includes('spoiled') || r.includes('leaking') || r.includes('broken seal') || r.includes('total loss') || r.includes('scrap')) {
-    return 'D - Total Loss / Scrap';
-  }
-  if (r.includes('factory defect') || r.includes('not working') || r.includes('parts only') || r.includes('other defect') || r.includes('defective')) {
-    return 'C - Defective / Parts Only';
-  }
-  if (r.includes('box') || r.includes('packaging') || r.includes('crushed') || r.includes('dent') || r.includes('damaged box') || r.includes('label')) {
-    return 'B - Damaged Packaging Only';
-  }
-  return 'B - Damaged Packaging Only';
-}
-
 export default async function handler(req, res) {
   setCorsHeaders(res);
 
@@ -182,10 +164,6 @@ export default async function handler(req, res) {
         }
       } else if (rawWorkflowResLower === 'restocked' || rawWorkflowResLower === 'scrapped_no_reorder') {
         requestedWorkflowResolution = rawWorkflowResLower;
-      }
-
-      if (updateData.reason && !updateData.condition_grade) {
-        updateData.condition_grade = mapReasonToConditionGrade(updateData.reason);
       }
 
       if (updateData.warehouse_location) {

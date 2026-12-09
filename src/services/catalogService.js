@@ -1479,7 +1479,6 @@ export const catalogService = {
       ae_name: isKnown ? (resolvedProduct.ae_name || resolvedProduct.aeName || null) : null,
       ae_email: isKnown ? (resolvedProduct.ae_email || resolvedProduct.aeEmail || null) : null,
       company: isKnown ? (resolvedProduct.company || null) : null,
-      condition_grade: effectiveGrade,
       disposition: 'Pending',
       warehouse_location: null,
       inspected_by: null,
@@ -2130,7 +2129,7 @@ export const catalogService = {
     try {
       const { data: activeReports, error: rError } = await supabase
         .from('rma_reports')
-        .select('id, rma_number, barcode, code, name, supplier_name, price, price_with_vat, unit_name, status, created_at, photos, ai_document_metadata')
+        .select('id, rma_number, barcode, code, name, supplier_name, price, price_with_vat, unit_name, status, created_at, photos, ai_document_metadata, gps_latitude, gps_longitude, gps_accuracy')
         .not('status', 'eq', 'deleted')
         .order('created_at', { ascending: false });
 
@@ -2623,9 +2622,10 @@ export const catalogService = {
   },
 
   /**
-   * Get unique list of verified and recorded suppliers across catalog and returns
+   * Get unique list of verified and recorded suppliers across catalog and returns,
+   * strictly isolated between Test Mode and Live Mode.
    */
-  async getUniqueSuppliers() {
+  async getUniqueSuppliers({ isTestMode = false } = {}) {
     const defaultSuppliers = [
       'Savemore',
       'Walter Mart',
@@ -2643,7 +2643,7 @@ export const catalogService = {
     const supplierSet = new Set(defaultSuppliers);
 
     try {
-      // 1. Fetch from Supabase products
+      // 1. Fetch from Supabase products (catalog master list)
       const { data: prodData } = await supabase
         .from('products')
         .select('supplier_name')
@@ -2657,14 +2657,15 @@ export const catalogService = {
         });
       }
 
-      // 2. Fetch from Supabase rma_reports
+      // 2. Fetch from Supabase rma_reports — strictly filtered by Test vs Live mode
       const { data: reportData } = await supabase
         .from('rma_reports')
-        .select('supplier_name')
-        .limit(200);
+        .select('supplier_name, rma_number, notes, ai_document_metadata')
+        .limit(300);
 
       if (reportData && Array.isArray(reportData)) {
         reportData.forEach(r => {
+          if (Boolean(isTestRecord(r)) !== Boolean(isTestMode)) return;
           if (r.supplier_name && r.supplier_name.trim() && r.supplier_name !== 'Pending Assignment') {
             supplierSet.add(r.supplier_name.trim());
           }
@@ -3472,6 +3473,418 @@ export const catalogService = {
     }
     this.notifyChange('triage-updated', { id: resolvedId, rmaNumber, status: savedRow?.status || nextStatus });
     return finalRecord;
+  },
+
+  /**
+   * Customer Hub Stage B: Dispatch Pickup Team for single or multi-RMA batch.
+   * Assigns shared pickup_batch_id, stores team details & optional photos, and sets status='pickup_dispatched'.
+   */
+  async dispatchCustomerPickupBatch(reports = [], dispatchPayload = {}, { isTestMode = false, currentUser = null } = {}) {
+    const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
+    if (list.length === 0) throw new Error('Select at least one Customer Hub RMA to dispatch.');
+
+    const nowIso = new Date().toISOString();
+    const year = new Date().getFullYear();
+    const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+    const pickupBatchId = String(dispatchPayload.pickup_batch_id || `PICKUP-${isTestMode ? 'TEST-' : ''}${year}-${rand}`).trim();
+    const actorName = String(dispatchPayload.dispatched_by || currentUser?.name || currentUser?.email || 'Admin').trim();
+
+    const updatedReports = [];
+    for (const rep of list) {
+      const prevMeta = (rep?.ai_document_metadata && typeof rep.ai_document_metadata === 'object')
+        ? rep.ai_document_metadata
+        : {};
+      const nextMeta = {
+        ...prevMeta,
+        customer_pickup: {
+          ...(prevMeta.customer_pickup && typeof prevMeta.customer_pickup === 'object' ? prevMeta.customer_pickup : {}),
+          pickup_batch_id: pickupBatchId,
+          stage: 'pickup_dispatched',
+          dispatched_at: dispatchPayload.dispatched_at || nowIso,
+          dispatched_by: actorName,
+          driver_name: String(dispatchPayload.driver_name || '').trim(),
+          driver_id_type: String(dispatchPayload.driver_id_type || '').trim(),
+          driver_license_no: String(dispatchPayload.driver_license_no || '').trim(),
+          truck_plate: String(dispatchPayload.truck_plate || '').trim(),
+          notes: String(dispatchPayload.notes || '').trim(),
+          customer_email_to: String(dispatchPayload.customer_email_to || '').trim(),
+          customer_email_cc: String(dispatchPayload.customer_email_cc || '').trim(),
+          dispatch_photos: dispatchPayload.photos || {},
+          expected_quantity: Number(rep.quantity || rep.total_quantity || 1)
+        }
+      };
+
+      const auditEntry = {
+        action: 'customer_pickup_dispatched',
+        stage: 'Being Picked Up',
+        by: actorName,
+        at: nowIso,
+        notes: `Pickup Team dispatched (${pickupBatchId}) — Driver: ${dispatchPayload.driver_name || 'Assigned'}, Plate: ${dispatchPayload.truck_plate || 'N/A'}`
+      };
+      const nextAudit = [...(Array.isArray(rep.audit_trail) ? rep.audit_trail : []), auditEntry];
+
+      const updates = {
+        status: 'pickup_dispatched',
+        ai_document_metadata: nextMeta,
+        audit_trail: nextAudit
+      };
+
+      let saved = null;
+      const { data, error } = await supabase.from('rma_reports').update(updates).eq('id', rep.id).select();
+      if (error && String(error.message || '').includes('rma_reports_status_check')) {
+        const retry = await supabase.from('rma_reports').update({ ...updates, status: 'under_inspection' }).eq('id', rep.id).select();
+        if (retry.error) throw retry.error;
+        saved = retry.data?.[0];
+      } else if (error) {
+        throw error;
+      } else {
+        saved = data?.[0];
+      }
+      updatedReports.push(saved || { ...rep, ...updates });
+    }
+
+    this.notifyChange('customer-pickup-dispatched', { pickupBatchId, count: updatedReports.length });
+    return { pickupBatchId, updatedReports };
+  },
+
+  /**
+   * Customer Hub Stage C: Confirm Warehouse Arrival & Completeness Verification.
+   * Updates each RMA with actual received qty, warehouse damaged-item photos, optional reorder flag,
+   * and marks Complete ('received_at_dock') or Incomplete ('partial_received').
+   */
+  async confirmCustomerWarehouseReceipt(reports = [], receiptPayload = {}, { isTestMode = false, currentUser = null } = {}) {
+    const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
+    if (list.length === 0) throw new Error('No RMAs provided for warehouse receipt confirmation.');
+
+    const nowIso = new Date().toISOString();
+    const actorName = String(receiptPayload.received_by || currentUser?.name || currentUser?.email || 'Warehouse Staff').trim();
+    const qtyById = receiptPayload.receivedQtyById || {};
+    const reorderById = receiptPayload.needsReorderById || {};
+    const finalizeShortage = Boolean(receiptPayload.finalizeShortage);
+    const warehousePhotos = Array.isArray(receiptPayload.warehousePhotos) ? receiptPayload.warehousePhotos : [];
+    const notes = String(receiptPayload.notes || '').trim();
+
+    const updatedReports = [];
+    const receiptSummary = [];
+
+    for (const rep of list) {
+      const expectedQty = Math.max(1, Number(rep.quantity || rep.total_quantity || 1));
+      const rawReceived = qtyById[rep.id] ?? qtyById[rep.rma_number] ?? expectedQty;
+      const receivedQty = Math.max(0, Math.floor(Number(rawReceived) || 0));
+      const isComplete = receivedQty >= expectedQty || (finalizeShortage && receivedQty > 0);
+      const shortageQty = Math.max(0, expectedQty - receivedQty);
+      const nextStage = isComplete ? 'complete_received' : 'incomplete_received';
+      const nextStatus = isComplete ? 'received_at_dock' : 'partial_received';
+
+      const prevMeta = (rep?.ai_document_metadata && typeof rep.ai_document_metadata === 'object')
+        ? rep.ai_document_metadata
+        : {};
+      const prevPickup = (prevMeta.customer_pickup && typeof prevMeta.customer_pickup === 'object')
+        ? prevMeta.customer_pickup
+        : {};
+      const prevReorder = (prevMeta.reorder && typeof prevMeta.reorder === 'object')
+        ? prevMeta.reorder
+        : {};
+      const flaggedReorder = Boolean(reorderById[rep.id] ?? reorderById[rep.rma_number]);
+
+      const nextMeta = {
+        ...prevMeta,
+        customer_pickup: {
+          ...prevPickup,
+          stage: nextStage,
+          receipt_status: isComplete ? 'complete' : 'incomplete',
+          received_at: nowIso,
+          received_by: actorName,
+          expected_quantity: expectedQty,
+          received_quantity: receivedQty,
+          shortage_quantity: shortageQty,
+          shortage_finalized: finalizeShortage && shortageQty > 0,
+          warehouse_received_photos: warehousePhotos.length > 0
+            ? warehousePhotos
+            : (prevPickup.warehouse_received_photos || []),
+          receipt_notes: notes
+        },
+        reorder: flaggedReorder
+          ? {
+              ...prevReorder,
+              status: prevReorder.status === 'reordered' ? 'reordered' : 'needs_reorder',
+              flagged_at: prevReorder.flagged_at || nowIso,
+              flagged_by: prevReorder.flagged_by || actorName
+            }
+          : {
+              ...prevReorder,
+              status: prevReorder.status === 'reordered' ? 'reordered' : 'none'
+            }
+      };
+
+      const auditEntry = {
+        action: 'customer_warehouse_received',
+        stage: isComplete ? 'Complete Received at Warehouse' : `Incomplete Receipt (${receivedQty}/${expectedQty})`,
+        by: actorName,
+        at: nowIso,
+        notes: `${receivedQty} of ${expectedQty} unit(s) received${shortageQty > 0 ? ` (Short by ${shortageQty}${finalizeShortage ? ' — adjusted to received qty' : ''})` : ' — Complete'}. ${notes}`.trim()
+      };
+      const nextAudit = [...(Array.isArray(rep.audit_trail) ? rep.audit_trail : []), auditEntry];
+
+      const updates = {
+        status: nextStatus,
+        warehouse_location: 'Receiving Area',
+        ai_document_metadata: nextMeta,
+        audit_trail: nextAudit,
+        ...(finalizeShortage && receivedQty > 0 && shortageQty > 0
+          ? { quantity: receivedQty, total_quantity: receivedQty }
+          : {})
+      };
+
+      let saved = null;
+      const { data, error } = await supabase.from('rma_reports').update(updates).eq('id', rep.id).select();
+      if (error && String(error.message || '').includes('rma_reports_status_check')) {
+        const retry = await supabase.from('rma_reports').update({ ...updates, status: 'received_at_dock' }).eq('id', rep.id).select();
+        if (retry.error) throw retry.error;
+        saved = retry.data?.[0];
+      } else if (error) {
+        throw error;
+      } else {
+        saved = data?.[0];
+      }
+
+      const finalRow = saved || { ...rep, ...updates };
+      updatedReports.push(finalRow);
+      receiptSummary.push({
+        id: rep.id,
+        rma_number: rep.rma_number,
+        name: rep.name,
+        sku: rep.code || rep.sku || rep.barcode || '',
+        expectedQty,
+        receivedQty,
+        shortageQty,
+        isComplete,
+        shortageFinalized: Boolean(finalizeShortage && shortageQty > 0)
+      });
+    }
+
+    this.notifyChange('customer-warehouse-received', { count: updatedReports.length });
+    return { updatedReports, receiptSummary };
+  },
+
+  /**
+   * Customer Hub Stage D5: Reject Claim (single or multi-RMA batch for the same customer).
+   */
+  async rejectCustomerClaimBatch(reports = [], { rejectionReason = '', notes = '', proofPhotos = [], customerEmailTo = '', customerEmailCc = '' } = {}, { currentUser = null } = {}) {
+    const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
+    if (list.length === 0) throw new Error('Select at least one RMA to reject.');
+    const cleanReason = String(rejectionReason || '').trim();
+    if (!cleanReason) throw new Error('Please provide a reason for rejecting this claim.');
+
+    const nowIso = new Date().toISOString();
+    const actorName = String(currentUser?.name || currentUser?.email || 'Admin').trim();
+    const updatedReports = [];
+
+    for (const rep of list) {
+      const prevMeta = (rep?.ai_document_metadata && typeof rep.ai_document_metadata === 'object')
+        ? rep.ai_document_metadata
+        : {};
+      const nextMeta = {
+        ...prevMeta,
+        rejection_reason: cleanReason,
+        rejection_notes: String(notes || '').trim(),
+        rejection_photos: Array.isArray(proofPhotos) ? proofPhotos : [],
+        rejected_at: nowIso,
+        rejected_by: actorName,
+        customer_email_to: String(customerEmailTo || prevMeta?.customer_pickup?.customer_email_to || '').trim(),
+        customer_email_cc: String(customerEmailCc || prevMeta?.customer_pickup?.customer_email_cc || '').trim()
+      };
+      const auditEntry = {
+        action: 'claim_rejected',
+        stage: 'Claim Rejected',
+        by: actorName,
+        at: nowIso,
+        notes: `Rejected: ${cleanReason}${notes ? ` — ${notes}` : ''}`
+      };
+      const updates = {
+        status: 'rejected',
+        disposition: '8- Rejected',
+        ai_document_metadata: nextMeta,
+        audit_trail: [...(Array.isArray(rep.audit_trail) ? rep.audit_trail : []), auditEntry]
+      };
+      const { data, error } = await supabase.from('rma_reports').update(updates).eq('id', rep.id).select();
+      if (error) throw error;
+      updatedReports.push(data?.[0] || { ...rep, ...updates });
+    }
+
+    this.notifyChange('customer-claim-rejected', { count: updatedReports.length });
+    return updatedReports;
+  },
+
+  /**
+   * Customer Hub Stage E: Non-Destructive Forward/Link to Supplier RTV.
+   * Keeps the Customer Hub record intact and creates a linked supplier_outbound RMA record.
+   */
+  async forwardCustomerRmaToSupplierRtv(reports = [], { isTestMode = false, currentUser = null } = {}) {
+    const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
+    if (list.length === 0) throw new Error('Select at least one Customer Hub RMA to forward to Supplier RTV.');
+
+    const nowIso = new Date().toISOString();
+    const actorName = String(currentUser?.name || currentUser?.email || 'Admin').trim();
+    const createdSupplierRmas = [];
+    const updatedCustomerRmas = [];
+
+    for (const custRep of list) {
+      const prevMeta = (custRep?.ai_document_metadata && typeof custRep.ai_document_metadata === 'object')
+        ? custRep.ai_document_metadata
+        : {};
+      if (prevMeta?.linked_supplier_rtv?.rma_number) {
+        updatedCustomerRmas.push(custRep);
+        continue;
+      }
+
+      const recordIsTest = Boolean(isTestMode || isTestRecord(custRep));
+      const newRtvNumber = await this.generateRMANumber(recordIsTest);
+      const warehousePhotos = prevMeta?.customer_pickup?.warehouse_received_photos;
+      const effectivePhotos = Array.isArray(warehousePhotos) && warehousePhotos.length > 0
+        ? warehousePhotos
+        : getRealPhotos(custRep.photos);
+      const verifiedQty = Number(prevMeta?.customer_pickup?.received_quantity || custRep.quantity || custRep.total_quantity || 1);
+
+      const supplierPayload = {
+        rma_number: newRtvNumber,
+        rma_type: 'supplier_outbound',
+        barcode: custRep.barcode || 'UNLABELED',
+        code: custRep.code || null,
+        name: custRep.name || 'Returned Product',
+        quantity: verifiedQty,
+        total_quantity: verifiedQty,
+        total_items: 1,
+        unit_name: custRep.unit_name || 'pc',
+        supplier_name: custRep.supplier_name || 'Pending Assignment',
+        price: Number(custRep.price || 0),
+        price_with_vat: Number(custRep.price_with_vat || 0),
+        status: 'pending',
+        disposition: 'Pending',
+        warehouse_location: 'Supplier Return Area (RTV)',
+        reason: custRep.reason || '1- Damaged Box / Damaged Packaging',
+        explanation: custRep.explanation || `Forwarded from Customer Hub RMA ${custRep.rma_number}`,
+        photos: effectivePhotos,
+        paperwork_photos: custRep.paperwork_photos || [],
+        si_number: custRep.si_number || null,
+        dr_number: custRep.dr_number || null,
+        po_number: custRep.po_number || null,
+        invoice_dr_number: custRep.invoice_dr_number || null,
+        expiry_date: custRep.expiry_date || null,
+        batch_lot_number: custRep.batch_lot_number || null,
+        reporter_name: actorName,
+        reporter_contact: currentUser?.email || custRep.reporter_contact || 'Warehouse',
+        reported_by: `${actorName} (Forwarded from ${custRep.rma_number})`,
+        gps_latitude: custRep.gps_latitude ?? null,
+        gps_longitude: custRep.gps_longitude ?? null,
+        gps_accuracy: custRep.gps_accuracy ?? null,
+        notes: recordIsTest
+          ? `[TEST_MODE] Forwarded from Customer Hub ${custRep.rma_number}`
+          : `Forwarded from Customer Hub ${custRep.rma_number}`,
+        ai_document_metadata: {
+          ...(recordIsTest ? { is_test: true, test_mode: true } : {}),
+          ...(prevMeta.gps_address ? { gps_address: prevMeta.gps_address } : {}),
+          linked_customer_rma: {
+            id: custRep.id,
+            rma_number: custRep.rma_number,
+            store_branch: custRep.store_branch || '',
+            forwarded_at: nowIso,
+            forwarded_by: actorName
+          },
+          reorder: { status: 'none' }
+        },
+        items: [],
+        audit_trail: [
+          {
+            action: 'created_from_customer_hub',
+            stage: 'Supplier RTV Queued',
+            by: actorName,
+            at: nowIso,
+            notes: `Created from Customer Hub RMA ${custRep.rma_number}`
+          }
+        ]
+      };
+
+      const { data: insertedRows, error: insertErr } = await supabase
+        .from('rma_reports')
+        .insert([supplierPayload])
+        .select();
+      if (insertErr) throw insertErr;
+      const createdRtv = insertedRows?.[0] || supplierPayload;
+      createdSupplierRmas.push(createdRtv);
+
+      // Update Customer Hub RMA metadata with non-destructive link badge
+      const nextCustMeta = {
+        ...prevMeta,
+        linked_supplier_rtv: {
+          id: createdRtv.id || null,
+          rma_number: createdRtv.rma_number,
+          forwarded_at: nowIso,
+          forwarded_by: actorName
+        }
+      };
+      const nextCustAudit = [
+        ...(Array.isArray(custRep.audit_trail) ? custRep.audit_trail : []),
+        {
+          action: 'forwarded_to_supplier_rtv',
+          stage: `In Supplier RTV (${createdRtv.rma_number})`,
+          by: actorName,
+          at: nowIso,
+          notes: `Linked Supplier RTV ${createdRtv.rma_number} created (Customer Hub record preserved).`
+        }
+      ];
+      const { data: updatedCustRows, error: updErr } = await supabase
+        .from('rma_reports')
+        .update({ ai_document_metadata: nextCustMeta, audit_trail: nextCustAudit })
+        .eq('id', custRep.id)
+        .select();
+      if (updErr) throw updErr;
+      updatedCustomerRmas.push(updatedCustRows?.[0] || { ...custRep, ai_document_metadata: nextCustMeta });
+    }
+
+    this.notifyChange('customer-forwarded-to-supplier-rtv', { count: createdSupplierRmas.length });
+    return { createdSupplierRmas, updatedCustomerRmas };
+  },
+
+  /**
+   * Customer Hub & Supplier RTV Stage F: Independent Reorder Flag (default: 'none' / No).
+   * Never modifies pickup, warehouse receipt, or resolution status.
+   */
+  async updateIndependentReorderFlag(report, { status = 'none', po_number = '', notes = '', actor = 'Admin' } = {}) {
+    if (!report?.id) throw new Error('Invalid RMA record.');
+    const nowIso = new Date().toISOString();
+    const validStatus = ['none', 'needs_reorder', 'reordered'].includes(status) ? status : 'none';
+    const prevMeta = (report?.ai_document_metadata && typeof report.ai_document_metadata === 'object')
+      ? report.ai_document_metadata
+      : {};
+    const prevReorder = (prevMeta.reorder && typeof prevMeta.reorder === 'object') ? prevMeta.reorder : {};
+
+    const nextReorder = {
+      ...prevReorder,
+      status: validStatus,
+      po_number: String(po_number ?? prevReorder.po_number ?? '').trim(),
+      notes: String(notes ?? prevReorder.notes ?? '').trim(),
+      updated_at: nowIso,
+      updated_by: actor,
+      ...(validStatus === 'reordered' ? { reordered_at: prevReorder.reordered_at || nowIso, reordered_by: actor } : {}),
+      ...(validStatus === 'needs_reorder' ? { flagged_at: prevReorder.flagged_at || nowIso, flagged_by: actor } : {})
+    };
+
+    const nextMeta = {
+      ...prevMeta,
+      needs_reorder: validStatus === 'needs_reorder',
+      reorder: nextReorder
+    };
+
+    const { data, error } = await supabase
+      .from('rma_reports')
+      .update({ ai_document_metadata: nextMeta })
+      .eq('id', report.id)
+      .select();
+    if (error) throw error;
+    const saved = data?.[0] || { ...report, ai_document_metadata: nextMeta };
+    this.notifyChange('reorder-flag-updated', { id: report.id, status: validStatus });
+    return saved;
   }
 };
 

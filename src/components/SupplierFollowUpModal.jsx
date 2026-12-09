@@ -12,6 +12,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import SupplierInput from './SupplierInput';
+import EmailChipInput from './EmailChipInput';
 import FollowUpTimelineCard from './FollowUpTimelineCard';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
@@ -258,44 +259,37 @@ export default function SupplierFollowUpModal({
               name="followUpSupplierName"
               value={supplierName}
               onChange={handleSupplierNameChange}
+              isTestMode={recordIsTest}
               placeholder="Search or type vendor / manufacturer (e.g. Mondelez, URC)..."
               className="w-full"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
-                Supplier Email (To)
-              </label>
-              <input
-                type="text"
-                aria-label="Supplier Primary Email(s) (TO)"
-                value={supplierEmailTo}
-                onChange={(e) => {
-                  userEditedEmailRef.current = true;
-                  setSupplierEmailTo(e.target.value);
-                }}
-                placeholder="claims@supplier.com, rtv@supplier.com"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-mono outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
-                Supplier Email (CC) (Optional)
-              </label>
-              <input
-                type="text"
-                aria-label="Supplier CC Email(s) (Optional)"
-                value={supplierEmailCc}
-                onChange={(e) => {
-                  userEditedEmailRef.current = true;
-                  setSupplierEmailCc(e.target.value);
-                }}
-                placeholder="coordinator@supplier.com"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-mono outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
+            <EmailChipInput
+              label="Supplier Email (To)"
+              value={supplierEmailTo}
+              onChange={(nextVal) => {
+                userEditedEmailRef.current = true;
+                setSupplierEmailTo(nextVal);
+              }}
+              placeholder="claims@supplier.com"
+              emptyText="No main recipient added yet."
+              accent="indigo"
+              testId="followup-supplier-email-to"
+            />
+            <EmailChipInput
+              label="Supplier Email (CC) (Optional)"
+              value={supplierEmailCc}
+              onChange={(nextVal) => {
+                userEditedEmailRef.current = true;
+                setSupplierEmailCc(nextVal);
+              }}
+              placeholder="coordinator@supplier.com"
+              emptyText="No CC recipients."
+              accent="slate"
+              testId="followup-supplier-email-cc"
+            />
           </div>
 
           {!supplierEmailTo.trim() && (

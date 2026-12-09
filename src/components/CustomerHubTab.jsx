@@ -26,12 +26,19 @@ import {
   Edit3,
   Zap,
   Scissors,
-  CheckCircle2
+  CheckCircle2,
+  Truck,
+  PackageCheck,
+  XCircle,
+  ArrowRightLeft
 } from 'lucide-react';
 import TablePagination from './TablePagination';
 import TableRowActionsMenu from './TableRowActionsMenu';
 import CreditMemosTab from './CreditMemosTab';
 import SupplierFollowUpModal from './SupplierFollowUpModal';
+import CustomerPickupDispatchModal from './CustomerPickupDispatchModal';
+import CustomerWarehouseReceiptModal from './CustomerWarehouseReceiptModal';
+import CustomerRejectClaimModal from './CustomerRejectClaimModal';
 import { exportCustomerInboundRMAsToXlsx } from '../utils/exportCsv';
 import { notificationService } from '../services/notificationService';
 import { catalogService } from '../services/catalogService';
@@ -63,6 +70,7 @@ import {
   findConsolidatedRtvBatchReports,
   getGpsAddressDisplay,
   getGpsMapUrl,
+  buildPhotoLightboxGps,
   resolveReorderStatus,
   compareRmaNumbers
 } from '../utils/rmaHelpers';
@@ -203,7 +211,6 @@ export default function CustomerHubTab({
   const [reportsStatusFilter, setReportsStatusFilter] = useState('all');
   const [reportsDispositionFilter, setReportsDispositionFilter] = useState('all');
   const [reportsReorderFilter, setReportsReorderFilter] = useState('all');
-  const [reportsConditionGradeFilter, setReportsConditionGradeFilter] = useState('all');
   const [reportsDateFrom, setReportsDateFrom] = useState('');
   const [reportsDateTo, setReportsDateTo] = useState('');
   const [showMoreFilters, setShowMoreFilters] = useState(false);
@@ -212,6 +219,83 @@ export default function CustomerHubTab({
   const [reportsCurrentPage, setReportsCurrentPage] = useState(1);
   const [reportsPageSize, setReportsPageSize] = useState(10);
   const [selectedReportIds, setSelectedReportIds] = useState(new Set());
+  const [dispatchModalReports, setDispatchModalReports] = useState(null);
+  const [warehouseReceiptReports, setWarehouseReceiptReports] = useState(null);
+  const [rejectClaimReports, setRejectClaimReports] = useState(null);
+  const [isForwardingToRtv, setIsForwardingToRtv] = useState(false);
+  const [hubActionBanner, setHubActionBanner] = useState(null);
+
+  const isRmaIncompleteOrInTransit = (rep) => {
+    const st = String(rep?.status || '').toLowerCase();
+    const stage = String(rep?.ai_document_metadata?.customer_pickup?.stage || '').toLowerCase();
+    const receiptStatus = String(rep?.ai_document_metadata?.customer_pickup?.receipt_status || '').toLowerCase();
+    return (
+      st === 'pickup_dispatched' ||
+      st === 'partial_received' ||
+      stage === 'pickup_dispatched' ||
+      stage === 'incomplete_received' ||
+      receiptStatus === 'incomplete'
+    );
+  };
+
+  const openWarehouseReceiptForReports = (targetList) => {
+    const arr = (Array.isArray(targetList) ? targetList : [targetList]).filter(Boolean);
+    if (!arr.length) return;
+    // If any selected RMA belongs to a pickup_batch_id, include all sibling RMAs from that batch
+    const batchIds = new Set(
+      arr.map((r) => r?.ai_document_metadata?.customer_pickup?.pickup_batch_id).filter(Boolean)
+    );
+    if (batchIds.size > 0) {
+      const siblings = (reportsList || []).filter((r) =>
+        batchIds.has(r?.ai_document_metadata?.customer_pickup?.pickup_batch_id)
+      );
+      if (siblings.length > 0) {
+        setWarehouseReceiptReports(siblings);
+        return;
+      }
+    }
+    setWarehouseReceiptReports(arr);
+  };
+
+  const handleForwardToSupplierRtv = async (targetList) => {
+    const arr = (Array.isArray(targetList) ? targetList : [targetList]).filter(Boolean);
+    if (!arr.length) return;
+    const unforwarded = arr.filter((r) => !r?.ai_document_metadata?.linked_supplier_rtv?.rma_number);
+    if (unforwarded.length === 0) {
+      setHubActionBanner({ type: 'info', message: 'Selected RMA(s) are already linked to Supplier RTV.' });
+      return;
+    }
+    setIsForwardingToRtv(true);
+    setHubActionBanner(null);
+    try {
+      const { createdSupplierRmas } = await catalogService.forwardCustomerRmaToSupplierRtv(unforwarded, {
+        isTestMode: Boolean(isTestMode),
+        currentUser
+      });
+      setHubActionBanner({
+        type: 'success',
+        message: `Forwarded ${createdSupplierRmas.length} RMA(s) to Supplier RTV (Customer Hub record preserved).`
+      });
+      clearReportsSelection();
+    } catch (err) {
+      setHubActionBanner({ type: 'error', message: err?.message || 'Failed forwarding to Supplier RTV.' });
+    } finally {
+      setIsForwardingToRtv(false);
+    }
+  };
+
+  const handleToggleReorderFlag = async (rep) => {
+    const currentStatus = String(rep?.ai_document_metadata?.reorder?.status || 'none').toLowerCase();
+    const nextStatus = currentStatus === 'needs_reorder' ? 'none' : 'needs_reorder';
+    try {
+      await catalogService.updateIndependentReorderFlag(rep, {
+        status: nextStatus,
+        actor: currentUser?.name || currentUser?.email || 'Admin'
+      });
+    } catch (err) {
+      setHubActionBanner({ type: 'error', message: err?.message || 'Failed updating reorder status.' });
+    }
+  };
 
 
   useEffect(() => {
@@ -399,12 +483,6 @@ export default function CustomerHubTab({
         const itemDispNorm = (item.disposition || 'Pending Triage').replace(/^\d+-\s*/, '').toLowerCase().trim();
         const filterDispNorm = reportsDispositionFilter.replace(/^\d+-\s*/, '').toLowerCase().trim();
         if (itemDispNorm !== filterDispNorm) return false;
-      }
-
-      // Condition Grade filter
-      if (reportsConditionGradeFilter !== 'all') {
-        const itemGrade = item.condition_grade || 'Unassessed';
-        if (!itemGrade.toLowerCase().startsWith(reportsConditionGradeFilter.toLowerCase().charAt(0))) return false;
       }
 
       // Date Range filters
@@ -606,10 +684,44 @@ export default function CustomerHubTab({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {canOperateWorkflow && (
+            <button
+              type="button"
+              data-testid="bulk-dispatch-pickup-btn"
+              onClick={() => setDispatchModalReports(selectedReportsList)}
+              className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              title="Dispatch Pickup Team for selected Customer Hub RMAs"
+            >
+              <Truck className="w-3.5 h-3.5 shrink-0" />
+              <span>Dispatch Pickup ({selectedReportIds.size})</span>
+            </button>
+          )}
+          {canOperateWorkflow && (
+            <button
+              type="button"
+              data-testid="bulk-warehouse-arrival-btn"
+              onClick={() => openWarehouseReceiptForReports(selectedReportsList)}
+              className="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              title="Confirm items arrived at warehouse & verify received quantities"
+            >
+              <PackageCheck className="w-3.5 h-3.5 shrink-0" />
+              <span>Confirm Warehouse Arrival</span>
+            </button>
+          )}
           {canManageCreditMemos && onOpenCreditMemo && eligibleForCm.length > 0 && (
             <button
               type="button"
-              onClick={() => onOpenCreditMemo(eligibleForCm.length > 1 ? eligibleForCm : eligibleForCm[0])}
+              onClick={() => {
+                const blocked = eligibleForCm.filter(isRmaIncompleteOrInTransit);
+                if (blocked.length > 0) {
+                  setHubActionBanner({
+                    type: 'error',
+                    message: `${blocked.length} selected RMA(s) are still Being Picked Up or Incomplete Receipt. Confirm complete warehouse arrival before issuing a Credit Memo.`
+                  });
+                  return;
+                }
+                onOpenCreditMemo(eligibleForCm.length > 1 ? eligibleForCm : eligibleForCm[0]);
+              }}
               className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
               title="Issue ONE Consolidated Credit Memo for all selected Customer Hub RMAs"
             >
@@ -620,11 +732,56 @@ export default function CustomerHubTab({
           {canOperateWorkflow && onOpenSimpleWizard && (
             <button
               type="button"
-              onClick={() => onOpenSimpleWizard(selectedReportsList.length > 1 ? selectedReportsList : selectedReportsList[0])}
+              onClick={() => {
+                const blocked = selectedReportsList.filter(isRmaIncompleteOrInTransit);
+                if (blocked.length > 0) {
+                  setHubActionBanner({
+                    type: 'error',
+                    message: `${blocked.length} selected RMA(s) are still Being Picked Up or Incomplete Receipt. Confirm complete warehouse arrival first.`
+                  });
+                  return;
+                }
+                onOpenSimpleWizard(selectedReportsList.length > 1 ? selectedReportsList : selectedReportsList[0]);
+              }}
               className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-              title="Process 4-Choice Outcome & Pickup Form for all selected Customer Hub RMAs in one consolidated batch"
+              title="Process Resolution (Credit Memo / Replacement / Scrap / Restock) for completed RMAs"
             >
-              <span>⚡ Process Consolidated 4-Choice ({selectedReportIds.size} RMA{selectedReportIds.size > 1 ? 's' : ''})</span>
+              <span>⚡ Process Resolution ({selectedReportIds.size})</span>
+            </button>
+          )}
+          {canOperateWorkflow && (
+            <button
+              type="button"
+              data-testid="bulk-reject-claim-btn"
+              onClick={() => {
+                const blocked = selectedReportsList.filter(isRmaIncompleteOrInTransit);
+                if (blocked.length > 0) {
+                  setHubActionBanner({
+                    type: 'error',
+                    message: `${blocked.length} selected RMA(s) must be confirmed Complete Received at Warehouse before rejecting.`
+                  });
+                  return;
+                }
+                setRejectClaimReports(selectedReportsList);
+              }}
+              className="px-3 py-1.5 bg-rose-700 hover:bg-rose-600 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              title="Reject selected Customer Hub RMAs and send rejection email with reason"
+            >
+              <XCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>Reject Claim</span>
+            </button>
+          )}
+          {canOperateWorkflow && (
+            <button
+              type="button"
+              data-testid="bulk-forward-supplier-rtv-btn"
+              disabled={isForwardingToRtv}
+              onClick={() => handleForwardToSupplierRtv(selectedReportsList)}
+              className="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+              title="Create linked Supplier RTV record(s) without removing Customer Hub record(s)"
+            >
+              <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
+              <span>{isForwardingToRtv ? 'Forwarding...' : 'Send to Supplier RTV'}</span>
             </button>
           )}
           {onViewQR && (
@@ -1375,7 +1532,8 @@ export default function CustomerHubTab({
                               initialIndex: 0,
                               url: photoList[0],
                               title: resolvedName || `Return ${item.rma_number}`,
-                              subtitle: `RMA #${item.rma_number} • Reported by ${item.reporter_name || item.reported_by || 'Staff'} • ${item.reason || 'Damaged'}`
+                              subtitle: `RMA #${item.rma_number} • Reported by ${item.reporter_name || item.reported_by || 'Staff'} • ${item.reason || 'Damaged'}`,
+                              ...buildPhotoLightboxGps(item)
                             })}
                             className="relative w-8 h-8 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 inline-block hover:scale-105 transition-all shadow-2xs cursor-zoom-in"
                             title="Click to view full-size proof photo"
@@ -1477,6 +1635,74 @@ export default function CustomerHubTab({
                               PO: {docs.po}
                             </span>
                           )}
+                          {(() => {
+                            const cp = item?.ai_document_metadata?.customer_pickup || {};
+                            const linkedRtv = item?.ai_document_metadata?.linked_supplier_rtv;
+                            const reorderSt = String(item?.ai_document_metadata?.reorder?.status || 'none').toLowerCase();
+                            return (
+                              <>
+                                {(item.status === 'pickup_dispatched' || cp.stage === 'pickup_dispatched') && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openWarehouseReceiptForReports([item]);
+                                    }}
+                                    className="px-1.5 py-0.5 rounded bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-300 text-[9px] font-black cursor-pointer"
+                                    title="Click to confirm warehouse arrival"
+                                  >
+                                    🚚 Being Picked Up
+                                  </button>
+                                )}
+                                {(item.status === 'partial_received' || cp.receipt_status === 'incomplete') && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openWarehouseReceiptForReports([item]);
+                                    }}
+                                    className="px-1.5 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 text-[9px] font-black cursor-pointer"
+                                    title="Incomplete receipt — click to record remaining units"
+                                  >
+                                    ⚠️ Incomplete ({cp.received_quantity ?? 0}/{cp.expected_quantity ?? item.quantity ?? 1})
+                                  </button>
+                                )}
+                                {cp.receipt_status === 'complete' && item.status === 'received_at_dock' && (
+                                  <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] font-black">
+                                    ✅ Complete Received
+                                  </span>
+                                )}
+                                {linkedRtv?.rma_number && (
+                                  <span className="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 border border-purple-300 font-mono text-[9px] font-black">
+                                    In Supplier RTV: {linkedRtv.rma_number}
+                                  </span>
+                                )}
+                                {canOperateWorkflow && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleToggleReorderFlag(item);
+                                    }}
+                                    className={`px-1.5 py-0.5 rounded border text-[9px] font-bold cursor-pointer ${
+                                      reorderSt === 'reordered'
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                                        : reorderSt === 'needs_reorder'
+                                          ? 'bg-amber-100 text-amber-900 border-amber-300 font-black'
+                                          : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
+                                    }`}
+                                    title="Toggle independent Needs Reorder flag (default: No)"
+                                  >
+                                    {reorderSt === 'reordered'
+                                      ? 'Reordered'
+                                      : reorderSt === 'needs_reorder'
+                                        ? 'Reorder: YES'
+                                        : 'Reorder: No'}
+                                  </button>
+                                )}
+                              </>
+                            );
+                          })()}
                         </div>
                       </td>
 
@@ -1825,6 +2051,33 @@ export default function CustomerHubTab({
                       )}
                     </div>
                   )}
+                  {(() => {
+                    const cardGpsMapUrl = getGpsMapUrl(item);
+                    const cardGpsAddr = getGpsAddressDisplay(item);
+                    if (!cardGpsMapUrl && !cardGpsAddr) return null;
+                    return (
+                      <div className="pt-0.5">
+                        {cardGpsMapUrl ? (
+                          <a
+                            href={cardGpsMapUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline max-w-full"
+                            title="Open GPS location in Google Maps"
+                          >
+                            <MapPin className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{cardGpsAddr || 'View GPS on Google Maps'}</span>
+                          </a>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 max-w-full">
+                            <MapPin className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{cardGpsAddr}</span>
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Photos preview */}
@@ -1843,7 +2096,8 @@ export default function CustomerHubTab({
                             initialIndex: i,
                             url,
                             title: resolvedName || `Return ${item.rma_number}`,
-                            subtitle: `Photo ${i + 1} of ${photoList.length} • RMA #${item.rma_number}`
+                            subtitle: `Photo ${i + 1} of ${photoList.length} • RMA #${item.rma_number}`,
+                            ...buildPhotoLightboxGps(item)
                           })}
                           className="w-10 h-10 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-zoom-in hover:opacity-85 transition-opacity shrink-0"
                           title="Click to zoom proof photo"
@@ -1889,6 +2143,73 @@ export default function CustomerHubTab({
   </div>
     )}
 
+
+    {/* Action feedback banner (completeness gate / RTV forward / etc.) */}
+    {hubActionBanner && (
+      <div
+        className={`fixed bottom-4 right-4 z-[90] max-w-md p-3.5 rounded-2xl shadow-xl border text-xs font-bold flex items-center justify-between gap-3 ${
+          hubActionBanner.type === 'error'
+            ? 'bg-rose-600 text-white border-rose-500'
+            : hubActionBanner.type === 'success'
+              ? 'bg-emerald-600 text-white border-emerald-500'
+              : 'bg-slate-900 text-white border-slate-700'
+        }`}
+      >
+        <span>{hubActionBanner.message}</span>
+        <button
+          type="button"
+          onClick={() => setHubActionBanner(null)}
+          className="p-1 rounded-lg bg-white/15 hover:bg-white/25 cursor-pointer"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    )}
+
+    {/* Customer Hub Stage B: Dispatch Pickup Team Modal */}
+    <CustomerPickupDispatchModal
+      isOpen={Boolean(dispatchModalReports)}
+      onClose={() => setDispatchModalReports(null)}
+      reports={dispatchModalReports || []}
+      isTestMode={isTestMode}
+      currentUser={currentUser}
+      onCompleted={({ pickupBatchId }) => {
+        clearReportsSelection();
+        setHubActionBanner({ type: 'success', message: `Pickup Team dispatched (${pickupBatchId}). Email sent.` });
+      }}
+    />
+
+    {/* Customer Hub Stage C: Warehouse Arrival & Completeness Modal */}
+    <CustomerWarehouseReceiptModal
+      isOpen={Boolean(warehouseReceiptReports)}
+      onClose={() => setWarehouseReceiptReports(null)}
+      reports={warehouseReceiptReports || []}
+      isTestMode={isTestMode}
+      currentUser={currentUser}
+      onCompleted={({ receiptSummary }) => {
+        clearReportsSelection();
+        const incomplete = (receiptSummary || []).filter((s) => !s.isComplete).length;
+        setHubActionBanner({
+          type: incomplete > 0 ? 'info' : 'success',
+          message: incomplete > 0
+            ? `Warehouse receipt logged (${incomplete} RMA incomplete — blocked until completed). Email sent.`
+            : 'All items confirmed Complete Received at Warehouse. Ready for resolution. Email sent.'
+        });
+      }}
+    />
+
+    {/* Customer Hub Stage D5: Reject Claim Modal */}
+    <CustomerRejectClaimModal
+      isOpen={Boolean(rejectClaimReports)}
+      onClose={() => setRejectClaimReports(null)}
+      reports={rejectClaimReports || []}
+      isTestMode={isTestMode}
+      currentUser={currentUser}
+      onCompleted={(updated) => {
+        clearReportsSelection();
+        setHubActionBanner({ type: 'success', message: `Rejected ${updated.length} RMA claim(s) and sent rejection email.` });
+      }}
+    />
 
     {/* Supplier & Email Details Modal */}
     <SupplierFollowUpModal

@@ -28,6 +28,7 @@ import {
 } from '../services/inviteService';
 import TablePagination from './TablePagination';
 import EmailRecipientsEditor from './EmailRecipientsEditor';
+import EmailChipInput from './EmailChipInput';
 import { notificationService } from '../services/notificationService';
 import { copyTextSafe } from '../utils/clipboard';
 import { formatDateTimeYmdHm } from '../utils/rmaHelpers';
@@ -517,37 +518,46 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {/* Authorized Google Email */}
               <div className="sm:col-span-1 space-y-1">
-                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                  {streamType === 'rma_editor'
-                    ? 'Authorized Editor Google Email *'
-                    : streamType === 'supplier_outbound'
-                      ? 'Authorized Supplier / Vendor Representative Email *'
-                      : 'Authorized Customer Google Email *'}
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-                  <input
-                    type={streamType === 'rma_editor' ? 'text' : 'email'}
-                    required
+                {streamType === 'rma_editor' ? (
+                  <EmailChipInput
+                    label="Authorized Editor Google Email(s) *"
                     value={authorizedEmail}
-                    onChange={(e) => setAuthorizedEmail(e.target.value)}
-                    placeholder={
-                      streamType === 'rma_editor'
-                        ? 'e.g. azgodev@gmail.com, mgan@pingconmarketing.com'
-                        : streamType === 'supplier_outbound'
-                          ? 'e.g. vendor.qa@liwayway.com'
-                          : 'e.g. daniloalvaro031717@gmail.com'
-                    }
-                    className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                    onChange={setAuthorizedEmail}
+                    placeholder="editor@pingconmarketing.com"
+                    hint="Add one or more Google emails allowed to edit details & commercial docs."
+                    emptyText="Add at least one authorized Google email."
+                    accent="blue"
+                    testId="invite-rma-editor-emails"
                   />
-                </div>
-                <p className="text-[10px] text-slate-400">
-                  {streamType === 'rma_editor'
-                    ? 'Comma-separated Google emails allowed to edit details & commercial docs'
-                    : streamType === 'supplier_outbound'
-                      ? 'Vendor QA or delivery lead Google account'
-                      : 'Store manager or receiving supervisor Google account'}
-                </p>
+                ) : (
+                  <>
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                      {streamType === 'supplier_outbound'
+                        ? 'Authorized Supplier / Vendor Representative Email *'
+                        : 'Authorized Customer Google Email *'}
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                      <input
+                        type="email"
+                        required
+                        value={authorizedEmail}
+                        onChange={(e) => setAuthorizedEmail(e.target.value)}
+                        placeholder={
+                          streamType === 'supplier_outbound'
+                            ? 'e.g. vendor.qa@liwayway.com'
+                            : 'e.g. daniloalvaro031717@gmail.com'
+                        }
+                        className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                      />
+                    </div>
+                    <p className="text-[10px] text-slate-400">
+                      {streamType === 'supplier_outbound'
+                        ? 'Vendor QA or delivery lead Google account'
+                        : 'Store manager or receiving supervisor Google account'}
+                    </p>
+                  </>
+                )}
               </div>
 
               {/* Entity / Branch Name OR Target RMA # */}

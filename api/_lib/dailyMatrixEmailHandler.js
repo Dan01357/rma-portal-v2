@@ -74,7 +74,7 @@ async function allocateExcelReportRefNumber(reportCode, isTestMode = false) {
       key: EXCEL_REPORT_REF_COUNTERS_KEY,
       value: JSON.stringify(updated),
       updated_at: now.toISOString()
-    });
+    }, { onConflict: 'key' });
   } catch {
     nextSeq = Math.max(1, Math.floor((Date.now() % 90000) + 1));
   }
@@ -434,7 +434,12 @@ async function loadReportRuntimeContext(req, body, lastSentKey, reportType = 'ma
     : reportType === 'audit_matrix'
       ? autoAuditMatrixEnabled
       : autoMatrixEnabled;
-  const targetTimePht = normalizeTimeHhmm(matrixConfig.autoSendTimePht, '08:00');
+  const fallbackSchedule = normalizeTimeHhmm(matrixConfig.autoSendTimePht, '08:00');
+  const targetTimePht = reportType === 'summary'
+    ? normalizeTimeHhmm(matrixConfig.summaryAutoSendTimePht, fallbackSchedule)
+    : reportType === 'audit_matrix'
+      ? normalizeTimeHhmm(matrixConfig.auditMatrixAutoSendTimePht, fallbackSchedule)
+      : normalizeTimeHhmm(matrixConfig.matrixAutoSendTimePht, fallbackSchedule);
   const lastSentPhtDate = String(settingsMap.get(lastSentKey) || '').trim();
   const secondPartyCounts = parseJsonSetting(settingsMap.get(SECOND_PARTY_COUNTS_KEY), []);
   const supplierDirEntries = parseSupplierDirectoryValue(
@@ -604,7 +609,12 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
     };
 
     if (ctx.skipResponse) {
-      if ((ctx.skipResponse.reason === 'ALREADY_SENT_TODAY' || ctx.skipResponse.reason === 'REPORT_AUTO_DISABLED') && shouldRunAllDailyReports) {
+      if (
+        (ctx.skipResponse.reason === 'ALREADY_SENT_TODAY' ||
+          ctx.skipResponse.reason === 'REPORT_AUTO_DISABLED' ||
+          ctx.skipResponse.reason === 'BEFORE_SCHEDULED_TIME') &&
+        shouldRunAllDailyReports
+      ) {
         const companionReports = await runCompanionReports();
         return sendJson(res, 200, { ...ctx.skipResponse, companionReports }, req);
       }

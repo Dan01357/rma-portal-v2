@@ -654,7 +654,8 @@ export function buildRmaMatrixXlsxBytes({
     startDate,
     endDate,
     includeAllRecords,
-    includeZeroCatalogSkus
+    includeZeroCatalogSkus,
+    reportRefNumber: resolvedRefNumber
   });
 
   const {

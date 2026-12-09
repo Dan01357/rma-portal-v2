@@ -3,7 +3,7 @@
 > **Status Summary:**
 > - **Items #1–#22 (2026-12-03 – 2026-12-04):** **✅ FINISHED / COMPLETED** — Skip these during future Playwright debugging runs.
 > - **Items #23–#31 & Batch 2026-12-05 (2026-12-05):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/13-batch-2026-12-05-verification.spec.js`, 6/6 passed) & unit tests (`tests/unit/rmaFixes20261205.test.mjs`, 2/2 passed), including fix for the public portal white-screen crash (`CheckCircle2` → `CheckCircle` in `src/App.jsx`).
-> - **Items #32–#38 (2026-12-07):** **⏳ PENDING PLAYWRIGHT VERIFICATION** — Implemented and build-verified; queued for Playwright E2E verification below.
+> - **Items #32–#38 (2026-12-07):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/15-batch-2026-12-07-verification.spec.js`, 4/4 passed) & IMAP unit tests (`tests/unit-imap-reply-sync.mjs`, 19/19 passed), including the `appendReportPhotos` fix removing the non-existent `photo_url` column from `rma_reports` PATCH payloads in `src/services/catalogService.js`.
 
 ---
 
@@ -275,7 +275,7 @@
 
 ---
 
-## ⏳ PENDING — Batch 2026-12-07 (Items #32–#38)
+## ✅ COMPLETED / FINISHED — Batch 2026-12-07 (Items #32–#38 — SKIP)
 
 ### 32. Removal of "WMS / ERP Sync — Coworker Inventory & Procurement Queues" Strip
 - **Files Changed:** `src/App.jsx`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`
@@ -337,3 +337,52 @@
   2. Inspect all 3 recipient accordions (`Auto Daily ... Matrix Recipients`, `10-Day Pickup Follow-Up — Extra Internal CCs`, `10-Day Auto-Dispose Alerts (Internal Only)`) in both **Live Mode** and **Test Mode**:
      - Assert every accordion header displays an explicit mode pill (`● Live Recipients` in Live vs. `🧪 Test Mode (Sandbox)` in Test), a plain-language trigger + Primary TO vs. CC subtitle, and an accurate count pill (`Supplier TO (auto) • ...` on Follow-Up, `Internal TO: ...` on Auto-Dispose).
      - Expand each accordion and assert the expanded body shows the matching Live Production (emerald) or Test Mode Sandbox (amber) banner.
+
+---
+
+## Batch: 2026-12-09 — 11-Item Operational, Customer Hub & UX Upgrade
+
+### 39. Admin Photo Preview GPS Badge & Gallery Watermark Fallback
+- **Files Changed:** `src/components/ImageLightboxModal.jsx`, `src/utils/rmaHelpers.js`, `src/App.jsx`, `src/components/CustomerHubTab.jsx`, `src/components/SupplierClaimsTab.jsx`, `src/components/QuickRMAActionModal.jsx`, `src/services/catalogService.js`
+- **What to Verify with Playwright:**
+  1. Open any RMA photo in Admin (Customer Hub Table & Grid views, Supplier Claims, Quick Action Modal) and assert `[data-testid="lightbox-gps-badge"]` renders the clickable GPS address/coordinates link matching the email.
+  2. Assert Customer Hub Grid/Card view renders the clickable GPS location link on cards.
+
+### 40. Supplier Directory Strict Live vs. Test Mode Separation, Auto-Save, Auto-Populate & Backfill
+- **Files Changed:** `src/services/supplierDirectoryService.js`, `src/components/SupplierDirectoryModal.jsx`, `src/components/SupplierInput.jsx`, `src/services/catalogService.js`, `src/components/QuickRMAActionModal.jsx`, `src/components/SupplierFollowUpModal.jsx`, `src/components/SimpleSupplierRtvWizardModal.jsx`
+- **What to Verify with Playwright:**
+  1. Open Supplier Directory sidebar page, toggle between `[data-testid="supplier-dir-scope-live"]` and `[data-testid="supplier-dir-scope-test"]`, save a supplier in Test Mode, switch to Live Mode, and assert zero cross-mode leakage.
+  2. Save a supplier name + email on an RMA record and assert it auto-inserts into that mode's Supplier Directory and auto-populates TO/CC when selecting the supplier again in Quick Actions, Follow-Up, or 4-Choice Wizard.
+
+### 41. Dedicated Debit Claims Ledger Tab & Customer Hub KPI Cleanup
+- **Files Changed:** `src/components/DebitClaimsTab.jsx`, `src/components/AdminSidebar.jsx`, `src/App.jsx`
+- **What to Verify with Playwright:**
+  1. Assert **Debit Claims Ledger** appears in the Admin Sidebar alongside **Credit Memos Ledger** and renders `[data-testid="debit-claims-ledger-tab"]` with Live/Sandbox switcher, KPI strip, search, status filter, and Print Form button.
+  2. Assert the **Customer Inbound** KPI header card no longer displays the `CM (0) →` pill.
+
+### 42. Customer Hub End-to-End Flow (Pickup Dispatch → Warehouse Arrival & Completeness Gate → Reject Claim / Supplier RTV Link / Reorder Flag)
+- **Files Changed:** `src/components/CustomerPickupDispatchModal.jsx`, `src/components/CustomerWarehouseReceiptModal.jsx`, `src/components/CustomerRejectClaimModal.jsx`, `src/components/CustomerHubTab.jsx`, `src/services/catalogService.js`, `src/services/notificationService.js`, `src/App.jsx`
+- **What to Verify with Playwright:**
+  1. Select one or more Customer Hub RMAs → click `[data-testid="bulk-dispatch-pickup-btn"]` → submit Dispatch Pickup Team (verify all 4 photo slots are optional, max 10 each) → assert RMA badge updates to `🚚 Being Picked Up`.
+  2. Click `[data-testid="bulk-warehouse-arrival-btn"]` (or scan 1 QR from the batch) → enter a short received quantity → submit → assert `⚠️ Incomplete` badge renders and Credit Memo / Resolution / Reject Claim actions are blocked with a clear error banner.
+  3. Confirm full received quantity → assert `✅ Complete Received` unlocks Resolution & Reject Claim (`[data-testid="bulk-reject-claim-btn"]`).
+  4. Click `[data-testid="bulk-forward-supplier-rtv-btn"]` → assert Customer Hub RMA stays intact and displays `In Supplier RTV: RMA-...` badge.
+  5. Toggle independent Reorder flag (default `Reorder: No` → `Reorder: YES`) and assert it never alters pickup/receipt/resolution status.
+
+### 43. Defect Reason #5 `"5- Deflated / Bloated"` (9 Total) & Removal of `Condition Grade`
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/utils/exportCsv.js`, `src/components/CustomerHubTab.jsx`, `src/components/QuickRMAActionModal.jsx`, `src/App.jsx`, `src/services/catalogService.js`, `api/v1/rma/index.js`, `api/v1/rma/[id].js`
+- **What to Verify with Playwright:**
+  1. Open Public Portal `/` and assert the Defect Reason dropdown has 9 options with `5- Deflated / Bloated` at index 4 and `9- Other Defect` at index 8.
+  2. Assert `Condition Grade` does not appear in Customer Hub, Quick RMA Action Modal, or CSV export headers.
+
+### 44. Excel Report Reference Numbers Increment Only on Email Send + 3 Independent Daily Report Schedules
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/utils/exportMatrixXlsx.js`, `src/services/notificationService.js`, `api/_lib/dailyMatrixEmailHandler.js`, `src/components/SettingsTab.jsx`
+- **What to Verify with Playwright:**
+  1. Download RMA Matrix / Summary / Audit Matrix twice and assert no counter is incremented (`-DL-` download reference).
+  2. Open Settings → Schedules and assert `[data-testid="schedule-auto-matrix"]`, `[data-testid="schedule-auto-summary"]`, and `[data-testid="schedule-auto-audit-matrix"]` each save and persist independent PHT times.
+
+### 45. Clear "+ Add" Button Email Chip UI (Live & Test Modes) & Editable Company Addresses
+- **Files Changed:** `src/components/EmailChipInput.jsx`, `src/components/SettingsTab.jsx`, `src/components/SupplierFollowUpModal.jsx`, `src/components/QuickRMAActionModal.jsx`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/components/SupplierDirectoryModal.jsx`, `src/components/RmaEmailEditorView.jsx`, `src/components/CustomerRMAInvitesModal.jsx`, `src/utils/companyProfiles.js`, `src/utils/pickupFormPdf.js`
+- **What to Verify with Playwright:**
+  1. Assert Main TO & CC email inputs across Settings (Live & Test), Supplier Directory, Quick Action, Follow-Up, and RTV Wizard use explicit `+ Add` buttons with removable email chips instead of comma-separated text boxes.
+  2. Open Settings → `[data-testid="company-profiles-settings-card"]`, edit addresses for Pingcon, Keysys, A2Z2GO, and Bonita, click `[data-testid="save-company-addresses-btn"]`, reload, and verify updated addresses persist and render on printable forms.

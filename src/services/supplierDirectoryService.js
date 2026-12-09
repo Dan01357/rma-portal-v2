@@ -268,5 +268,106 @@ export const supplierDirectoryService = {
       (c) => c.id !== idTarget && normalizeSupplierKey(c.supplier_name) !== rawKey
     );
     return persistDirectoryToDb(filtered, modeFlag);
+  },
+
+  /**
+   * Idempotent backfill: scans existing rma_reports (strictly filtered by isTestMode)
+   * and auto-saves any supplier_name + email_to/email_cc pairs not yet in the directory.
+   * Never overwrites manually edited entries that already have emails.
+   */
+  async backfillFromReports({ isTestMode = false } = {}) {
+    const modeFlag = Boolean(isTestMode);
+    let existing = this.getCachedDirectory({ isTestMode: modeFlag });
+    try {
+      const dbList = await fetchDirectoryFromDb(modeFlag);
+      if (Array.isArray(dbList)) existing = dbList;
+    } catch {}
+
+    const byKey = new Map();
+    existing.forEach((c) => {
+      const k = normalizeSupplierKey(c.supplier_name);
+      if (k) byKey.set(k, c);
+    });
+
+    const { data: rows, error } = await supabase
+      .from('rma_reports')
+      .select('supplier_name, rma_number, notes, ai_document_metadata, created_at')
+      .order('created_at', { ascending: false })
+      .limit(1000);
+
+    if (error || !Array.isArray(rows)) {
+      return { added: 0, updated: 0, directory: existing };
+    }
+
+    let added = 0;
+    let updated = 0;
+    const nowIso = new Date().toISOString();
+
+    for (const row of rows) {
+      const meta = (row?.ai_document_metadata && typeof row.ai_document_metadata === 'object')
+        ? row.ai_document_metadata
+        : {};
+      const rowIsTest = Boolean(
+        meta.is_test === true ||
+        meta.test_mode === true ||
+        String(row?.notes || '').includes('[TEST_MODE]') ||
+        String(row?.rma_number || '').toUpperCase().includes('-TEST-')
+      );
+      if (rowIsTest !== modeFlag) continue;
+
+      const supName = String(
+        row.supplier_name ||
+        meta?.follow_up?.supplier_name ||
+        meta?.supplier_pickup?.supplier_name ||
+        ''
+      ).trim();
+      if (isPlaceholderSupplierName(supName)) continue;
+
+      const emailTo = normalizeEmailString(
+        meta?.follow_up?.supplier_email_to ||
+        meta?.supplier_pickup?.supplier_email_to ||
+        ''
+      );
+      const emailCc = normalizeEmailString(
+        meta?.follow_up?.supplier_email_cc ||
+        meta?.supplier_pickup?.supplier_email_cc ||
+        ''
+      );
+      if (!emailTo && !emailCc) continue;
+      if (!modeFlag && isBlockedLiveDirectoryContact(supName, emailTo, emailCc)) continue;
+
+      const key = normalizeSupplierKey(supName);
+      if (!key) continue;
+      const prev = byKey.get(key);
+      if (!prev) {
+        byKey.set(key, {
+          id: `sup_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          supplier_name: supName,
+          email_to: emailTo,
+          email_cc: emailCc,
+          contact_person: '',
+          notes: 'Auto-synced from existing RMA records',
+          created_at: nowIso,
+          updated_at: nowIso
+        });
+        added += 1;
+      } else if ((!prev.email_to && emailTo) || (!prev.email_cc && emailCc)) {
+        byKey.set(key, {
+          ...prev,
+          email_to: prev.email_to || emailTo,
+          email_cc: prev.email_cc || emailCc,
+          updated_at: nowIso
+        });
+        updated += 1;
+      }
+    }
+
+    if (added > 0 || updated > 0) {
+      const nextList = Array.from(byKey.values());
+      const persisted = await persistDirectoryToDb(nextList, modeFlag);
+      return { added, updated, directory: persisted };
+    }
+
+    return { added: 0, updated: 0, directory: existing };
   }
 };

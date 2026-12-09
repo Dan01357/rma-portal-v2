@@ -18,6 +18,7 @@ import {
   Mail
 } from 'lucide-react';
 import ProductAutoSuggest from './ProductAutoSuggest';
+import EmailChipInput from './EmailChipInput';
 import { supabase } from '../supabaseClient';
 import {
   formatDateTimeYmdHm,
@@ -585,26 +586,24 @@ export default function RmaEmailEditorView({
                   ))}
                 </datalist>
               </div>
-              <div>
-                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Supplier Email (To)</label>
-                <input
-                  type="text"
-                  value={supplierEmailTo}
-                  onChange={(e) => setSupplierEmailTo(e.target.value)}
-                  placeholder="claims@supplier.com"
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Supplier Email (CC)</label>
-                <input
-                  type="text"
-                  value={supplierEmailCc}
-                  onChange={(e) => setSupplierEmailCc(e.target.value)}
-                  placeholder="Optional CC emails"
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white"
-                />
-              </div>
+              <EmailChipInput
+                label="Supplier Email (To)"
+                value={supplierEmailTo}
+                onChange={setSupplierEmailTo}
+                placeholder="claims@supplier.com"
+                emptyText="No primary recipient added."
+                accent="indigo"
+                testId="email-editor-supplier-to"
+              />
+              <EmailChipInput
+                label="Supplier Email (CC)"
+                value={supplierEmailCc}
+                onChange={setSupplierEmailCc}
+                placeholder="coordinator@supplier.com"
+                emptyText="No CC recipients."
+                accent="slate"
+                testId="email-editor-supplier-cc"
+              />
               {loadedReport?.rma_type !== 'supplier_outbound' && (
                 <div>
                   <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Store / Customer Branch</label>

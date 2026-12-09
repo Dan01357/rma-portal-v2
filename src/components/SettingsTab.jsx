@@ -29,7 +29,8 @@ import {
   Zap,
   Timer,
   Eye,
-  EyeOff
+  EyeOff,
+  Building2
 } from 'lucide-react';
 import { rmaApi, supabase } from '../supabaseClient';
 import {
@@ -47,6 +48,13 @@ import {
 } from '../utils/followUpWorkflow';
 import { DEFAULT_MATRIX_START_DATE } from '../utils/exportMatrixXlsx';
 import { notificationService, EMAIL_PROFILE_TYPES } from '../services/notificationService';
+import {
+  getCompanyProfiles,
+  loadCompanyProfiles,
+  saveCompanyProfiles,
+  resetCompanyProfiles
+} from '../utils/companyProfiles';
+import EmailChipInput from './EmailChipInput';
 import { purchaseOrdersApi } from '../services/purchaseOrdersApi';
 import ApiKeysManagementSection from './ApiKeysManagementSection';
 import WarehouseLocationsModal from './WarehouseLocationsModal';
@@ -114,6 +122,55 @@ export default function SettingsTab({
   const [matrixConfig, setMatrixConfig] = useState(() => notificationService.getDailyMatrixConfig());
   const [isSavingMatrixConfig, setIsSavingMatrixConfig] = useState(false);
   const [matrixConfigFeedback, setMatrixConfigFeedback] = useState(null);
+
+  // Editable Operating Company Profiles & Addresses (Pingcon, Keysys, Bonita, A2Z2GO)
+  const [companyProfiles, setCompanyProfiles] = useState(() => getCompanyProfiles());
+  const [isSavingCompanyProfiles, setIsSavingCompanyProfiles] = useState(false);
+  const [companyProfilesFeedback, setCompanyProfilesFeedback] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    loadCompanyProfiles().then((loaded) => {
+      if (active && Array.isArray(loaded)) {
+        setCompanyProfiles(loaded);
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const handleUpdateCompanyAddress = (shortLabel, nextAddress) => {
+    setCompanyProfiles((prev) =>
+      prev.map((c) => (c.shortLabel === shortLabel ? { ...c, address: nextAddress } : c))
+    );
+  };
+
+  const handleSaveCompanyProfiles = async () => {
+    setIsSavingCompanyProfiles(true);
+    setCompanyProfilesFeedback(null);
+    try {
+      const saved = await saveCompanyProfiles(companyProfiles);
+      setCompanyProfiles(saved);
+      setCompanyProfilesFeedback({ type: 'success', message: 'Company addresses saved and synced to all printable forms & PDFs.' });
+    } catch (err) {
+      setCompanyProfilesFeedback({ type: 'error', message: err?.message || 'Failed to save company addresses.' });
+    } finally {
+      setIsSavingCompanyProfiles(false);
+    }
+  };
+
+  const handleResetCompanyProfiles = async () => {
+    setIsSavingCompanyProfiles(true);
+    setCompanyProfilesFeedback(null);
+    try {
+      const defaults = await resetCompanyProfiles();
+      setCompanyProfiles(defaults);
+      setCompanyProfilesFeedback({ type: 'success', message: 'Company addresses restored to factory defaults.' });
+    } catch (err) {
+      setCompanyProfilesFeedback({ type: 'error', message: err?.message || 'Failed to reset company addresses.' });
+    } finally {
+      setIsSavingCompanyProfiles(false);
+    }
+  };
 
   // Known Warehouse / Dock GPS Anchors State
   const [knownGpsAnchors, setKnownGpsAnchors] = useState(() => {
@@ -1075,23 +1132,16 @@ export default function SettingsTab({
         <div className="grid grid-cols-1 gap-6">
           {/* Main Primary Recipient (TO) */}
           <div className="space-y-2">
-            <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center justify-between">
-              <span>Primary Main Recipient (TO Address)</span>
-              <span className="text-[11px] font-normal text-slate-400 lowercase">Single Primary Target</span>
-            </label>
-            <div className="relative">
-              <AtSign className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="email"
-                value={mainRecipient}
-                onChange={(e) => setMainRecipient(e.target.value)}
-                placeholder="e.g. azgodev@gmail.com or finance@company.com"
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl text-xs font-mono text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              The primary destination mailbox for automated RMA alerts. In Live Mode, emails are dispatched directly to this address.
-            </p>
+            <EmailChipInput
+              label="Primary Main Recipient(s) (TO Address)"
+              value={mainRecipient}
+              onChange={(nextVal) => setMainRecipient(nextVal)}
+              placeholder="e.g. azgodev@gmail.com or finance@company.com"
+              hint="The primary destination mailbox(es) for automated Live Mode RMA alerts. Use the Add button to add recipients."
+              emptyText="No primary recipient configured. Add one below."
+              accent="blue"
+              testId="settings-live-main-to"
+            />
           </div>
 
           {/* CC Distribution List */}
@@ -2004,7 +2054,7 @@ export default function SettingsTab({
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[11px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                      Auto-Email Daily Excel Workbooks (3 Reports)
+                      Auto-Email Daily Excel Workbooks (3 Independent Schedules)
                     </span>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
                       activeCount > 0
@@ -2014,75 +2064,111 @@ export default function SettingsTab({
                       {activeCount}/3 Scheduled
                     </span>
                   </div>
-                  <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                    <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-emerald-600" /> Auto-Send Time (Asia/Manila):</span>
-                    <input
-                      type="time"
-                      aria-label="Matrix Auto-Send Time (Asia/Manila HH:mm)"
-                      value={matrixConfig.autoSendTimePht || '13:00'}
-                      onChange={(e) => setMatrixConfig((p) => ({ ...p, autoSendTimePht: e.target.value || '13:00' }))}
-                      className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono font-bold text-xs text-slate-900 dark:text-white"
-                    />
-                  </label>
+                  <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5 text-emerald-600" />
+                    All times use Asia/Manila (PHT)
+                  </span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                  <label className="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700">
-                    <input
-                      type="checkbox"
-                      aria-label="Auto-Email 1: Overall RMA Matrix (RMA-MATRIX)"
-                      data-testid="toggle-auto-matrix"
-                      checked={mOn}
-                      onChange={(e) => updateReportToggle('autoMatrixEnabled', e.target.checked)}
-                      className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-black text-slate-900 dark:text-white leading-tight">
-                        1. Overall RMA Matrix
+                  <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 hover:border-emerald-300 dark:hover:border-emerald-700 space-y-2">
+                    <label className="flex items-start gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        aria-label="Auto-Email 1: Overall RMA Matrix (RMA-MATRIX)"
+                        data-testid="toggle-auto-matrix"
+                        checked={mOn}
+                        onChange={(e) => updateReportToggle('autoMatrixEnabled', e.target.checked)}
+                        className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-black text-slate-900 dark:text-white leading-tight">
+                          1. Overall RMA Matrix
+                        </div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                          <code>RMA-MATRIX.xlsx</code> — Cumulative SKU matrix &amp; totals
+                        </div>
                       </div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                        <code>RMA-MATRIX.xlsx</code> — Cumulative SKU matrix &amp; totals
-                      </div>
-                    </div>
-                  </label>
+                    </label>
+                    <label className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 dark:border-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                      <span>Send Time (PHT):</span>
+                      <input
+                        type="time"
+                        aria-label="Overall RMA Matrix Auto-Send Time (PHT)"
+                        data-testid="schedule-auto-matrix"
+                        disabled={!mOn}
+                        value={matrixConfig.matrixAutoSendTimePht || matrixConfig.autoSendTimePht || '08:00'}
+                        onChange={(e) => setMatrixConfig((p) => ({ ...p, matrixAutoSendTimePht: e.target.value || '08:00', autoSendTimePht: e.target.value || '08:00' }))}
+                        className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-xs text-slate-900 dark:text-white disabled:opacity-50"
+                      />
+                    </label>
+                  </div>
 
-                  <label className="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700">
-                    <input
-                      type="checkbox"
-                      aria-label="Auto-Email 2: Daily RMA Summary (RMA-SUMMARY)"
-                      data-testid="toggle-auto-summary"
-                      checked={sOn}
-                      onChange={(e) => updateReportToggle('autoSummaryEnabled', e.target.checked)}
-                      className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-black text-slate-900 dark:text-white leading-tight">
-                        2. Daily RMA Summary
+                  <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 hover:border-emerald-300 dark:hover:border-emerald-700 space-y-2">
+                    <label className="flex items-start gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        aria-label="Auto-Email 2: Daily RMA Summary (RMA-SUMMARY)"
+                        data-testid="toggle-auto-summary"
+                        checked={sOn}
+                        onChange={(e) => updateReportToggle('autoSummaryEnabled', e.target.checked)}
+                        className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-black text-slate-900 dark:text-white leading-tight">
+                          2. Daily RMA Summary
+                        </div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                          <code>RMA-SUMMARY.xlsx</code> — 00:00–23:59 daily snapshot
+                        </div>
                       </div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                        <code>RMA-SUMMARY.xlsx</code> — 00:00–23:59 daily snapshot
-                      </div>
-                    </div>
-                  </label>
+                    </label>
+                    <label className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 dark:border-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                      <span>Send Time (PHT):</span>
+                      <input
+                        type="time"
+                        aria-label="Daily RMA Summary Auto-Send Time (PHT)"
+                        data-testid="schedule-auto-summary"
+                        disabled={!sOn}
+                        value={matrixConfig.summaryAutoSendTimePht || matrixConfig.autoSendTimePht || '08:00'}
+                        onChange={(e) => setMatrixConfig((p) => ({ ...p, summaryAutoSendTimePht: e.target.value || '08:00' }))}
+                        className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-xs text-slate-900 dark:text-white disabled:opacity-50"
+                      />
+                    </label>
+                  </div>
 
-                  <label className="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700">
-                    <input
-                      type="checkbox"
-                      aria-label="Auto-Email 3: 3-Tab Audit Matrix (RMA-AUDITMATRIX)"
-                      data-testid="toggle-auto-audit-matrix"
-                      checked={aOn}
-                      onChange={(e) => updateReportToggle('autoAuditMatrixEnabled', e.target.checked)}
-                      className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-black text-slate-900 dark:text-white leading-tight">
-                        3. 3-Tab Audit Matrix
+                  <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 hover:border-emerald-300 dark:hover:border-emerald-700 space-y-2">
+                    <label className="flex items-start gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        aria-label="Auto-Email 3: 3-Tab Audit Matrix (RMA-AUDITMATRIX)"
+                        data-testid="toggle-auto-audit-matrix"
+                        checked={aOn}
+                        onChange={(e) => updateReportToggle('autoAuditMatrixEnabled', e.target.checked)}
+                        className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-black text-slate-900 dark:text-white leading-tight">
+                          3. 3-Tab Audit Matrix
+                        </div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                          <code>RMA-AUDITMATRIX.xlsx</code> — Result (= Self − 2nd Party)
+                        </div>
                       </div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                        <code>RMA-AUDITMATRIX.xlsx</code> — Result (= Self − 2nd Party)
-                      </div>
-                    </div>
-                  </label>
+                    </label>
+                    <label className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 dark:border-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                      <span>Send Time (PHT):</span>
+                      <input
+                        type="time"
+                        aria-label="3-Tab Audit Matrix Auto-Send Time (PHT)"
+                        data-testid="schedule-auto-audit-matrix"
+                        disabled={!aOn}
+                        value={matrixConfig.auditMatrixAutoSendTimePht || matrixConfig.autoSendTimePht || '08:00'}
+                        onChange={(e) => setMatrixConfig((p) => ({ ...p, auditMatrixAutoSendTimePht: e.target.value || '08:00' }))}
+                        className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-xs text-slate-900 dark:text-white disabled:opacity-50"
+                      />
+                    </label>
+                  </div>
                 </div>
               </div>
             );
@@ -2985,6 +3071,98 @@ export default function SettingsTab({
         </div>
       </div>
 
+      {/* 5B. EDITABLE OPERATING COMPANY ADDRESSES (PINGCON, KEYSYS, BONITA, A2Z2GO) */}
+      <div
+        data-testid="company-profiles-settings-card"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 rounded-2xl">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-black text-slate-900 dark:text-white">
+                Operating Company Addresses
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Editable company addresses printed on Debit Claim forms, Credit Memo vouchers, Replacement forms, and PDFs (Pingcon, Keysys, A2Z2GO, Bonita).
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleResetCompanyProfiles}
+              disabled={isSavingCompanyProfiles}
+              className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset Defaults</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveCompanyProfiles}
+              disabled={isSavingCompanyProfiles}
+              data-testid="save-company-addresses-btn"
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{isSavingCompanyProfiles ? 'Saving...' : 'Save Addresses'}</span>
+            </button>
+          </div>
+        </div>
+
+        {companyProfilesFeedback && (
+          <div
+            className={`p-3 rounded-2xl text-xs font-bold flex items-center gap-2 ${
+              companyProfilesFeedback.type === 'success'
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+            }`}
+          >
+            {companyProfilesFeedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{companyProfilesFeedback.message}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {companyProfiles.map((company) => (
+            <div
+              key={company.shortLabel}
+              className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-slate-900 dark:text-white">
+                  {company.name}
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">
+                  {company.shortLabel}
+                </span>
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">
+                  Company Address
+                </label>
+                <input
+                  type="text"
+                  data-testid={`company-address-${company.shortLabel.toLowerCase()}`}
+                  value={company.address}
+                  onChange={(e) => handleUpdateCompanyAddress(company.shortLabel, e.target.value)}
+                  placeholder="Enter full street, barangay, city, and ZIP address"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* 6. MULTI-SYSTEM REST API KEYS & INTEGRATION (SHA-256 HASHED) */}
       <ApiKeysManagementSection />
       </>
@@ -3265,6 +3443,98 @@ export default function SettingsTab({
               </div>
             );
           })}
+        </div>
+      </div>
+
+      {/* 5B. EDITABLE OPERATING COMPANY ADDRESSES (PINGCON, KEYSYS, BONITA, A2Z2GO) */}
+      <div
+        data-testid="company-profiles-settings-card"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 rounded-2xl">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-black text-slate-900 dark:text-white">
+                Operating Company Addresses
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Editable company addresses printed on Debit Claim forms, Credit Memo vouchers, Replacement forms, and PDFs (Pingcon, Keysys, A2Z2GO, Bonita).
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleResetCompanyProfiles}
+              disabled={isSavingCompanyProfiles}
+              className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset Defaults</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveCompanyProfiles}
+              disabled={isSavingCompanyProfiles}
+              data-testid="save-company-addresses-btn"
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{isSavingCompanyProfiles ? 'Saving...' : 'Save Addresses'}</span>
+            </button>
+          </div>
+        </div>
+
+        {companyProfilesFeedback && (
+          <div
+            className={`p-3 rounded-2xl text-xs font-bold flex items-center gap-2 ${
+              companyProfilesFeedback.type === 'success'
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+            }`}
+          >
+            {companyProfilesFeedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{companyProfilesFeedback.message}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {companyProfiles.map((company) => (
+            <div
+              key={company.shortLabel}
+              className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-slate-900 dark:text-white">
+                  {company.name}
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">
+                  {company.shortLabel}
+                </span>
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">
+                  Company Address
+                </label>
+                <input
+                  type="text"
+                  data-testid={`company-address-${company.shortLabel.toLowerCase()}`}
+                  value={company.address}
+                  onChange={(e) => handleUpdateCompanyAddress(company.shortLabel, e.target.value)}
+                  placeholder="Enter full street, barangay, city, and ZIP address"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 

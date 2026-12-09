@@ -56,24 +56,11 @@ export function isMissingBarcodeReport(reportOrBarcode) {
 }
 
 /**
- * Automatically maps a user-selected defect reason to its corresponding condition grade.
+ * Deprecated: Condition Grade has been removed from the operational UI.
+ * Kept as a harmless no-op export for backward compatibility.
  */
-export function mapReasonToConditionGrade(reason) {
-  if (!reason) return 'B - Damaged Packaging Only';
-  const r = String(reason).toLowerCase();
-  if (r.includes('wrong item') || r.includes('pull-out') || r.includes('unsold') || r.includes('resellable') || r.includes('like new') || r.includes('incorrect shipment')) {
-    return 'A - Like New / Resellable';
-  }
-  if (r.includes('expired') || r.includes('expiry') || r.includes('spoiled') || r.includes('leaking') || r.includes('broken seal') || r.includes('total loss') || r.includes('scrap')) {
-    return 'D - Total Loss / Scrap';
-  }
-  if (r.includes('factory defect') || r.includes('not working') || r.includes('parts only') || r.includes('other defect') || r.includes('defective')) {
-    return 'C - Defective / Parts Only';
-  }
-  if (r.includes('box') || r.includes('packaging') || r.includes('crushed') || r.includes('dent') || r.includes('damaged box') || r.includes('label')) {
-    return 'B - Damaged Packaging Only';
-  }
-  return 'B - Damaged Packaging Only';
+export function mapReasonToConditionGrade() {
+  return '';
 }
 
 /**
@@ -549,6 +536,27 @@ export function getGpsMapUrl(record) {
     return `https://www.google.com/maps?q=${lat},${lng}`;
   }
   return null;
+}
+
+/**
+ * Extracts unified GPS metadata for ImageLightboxModal so Admin photo previews
+ * display the exact same reliable GPS address/coordinates/map URL as emails.
+ */
+export function buildPhotoLightboxGps(record) {
+  if (!record || typeof record !== 'object') {
+    return { gpsAddress: '', gpsCoordinates: '', gpsMapUrl: null, gpsAccuracy: null };
+  }
+  const meta = (record.ai_document_metadata && typeof record.ai_document_metadata === 'object')
+    ? record.ai_document_metadata
+    : {};
+  const gpsAddress = getGpsAddressDisplay(record);
+  const gpsCoordinates = getGpsCoordinatesText(record);
+  const gpsMapUrl = getGpsMapUrl(record);
+  const rawAcc = record.gps_accuracy ?? record.accuracy ?? meta.gps_accuracy ?? null;
+  const gpsAccuracy = (rawAcc !== null && rawAcc !== undefined && rawAcc !== '' && Number.isFinite(Number(rawAcc)))
+    ? Math.round(Number(rawAcc))
+    : null;
+  return { gpsAddress, gpsCoordinates, gpsMapUrl, gpsAccuracy };
 }
 
 /**
@@ -1302,10 +1310,11 @@ export const DEFECT_REASONS = [
   '2- Crushed / Dented Can',
   '3- Expired / Near Expiry Date',
   '4- Spoiled / Broken Seal / Leaking',
-  '5- Wrong Item / Incorrect Shipment',
-  '6- Customer Pull-out / Unsold',
-  '7- No Label / Damaged Label',
-  '8- Other Defect'
+  '5- Deflated / Bloated',
+  '6- Wrong Item / Incorrect Shipment',
+  '7- Customer Pull-out / Unsold',
+  '8- No Label / Damaged Label',
+  '9- Other Defect'
 ];
 
 /**
@@ -2040,26 +2049,16 @@ export function generateExcelReportRefNumber({
     year = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric' }).format(date);
   } catch { /* fallback */ }
 
-  let seq = Number(sequenceNumber);
-  if (!Number.isFinite(seq) || seq < 1) {
-    // Fallback client-side monotonic counter stored in localStorage if available
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        const storageKey = `rma_excel_report_seq_${cleanCode}_${year}`;
-        const prev = parseInt(window.localStorage.getItem(storageKey) || '0', 10) || 0;
-        seq = prev + 1;
-        window.localStorage.setItem(storageKey, String(seq));
-      } else {
-        seq = 1;
-      }
-    } catch {
-      seq = 1;
-    }
+  const seq = Number(sequenceNumber);
+  const testSeg = isTestMode ? '-TEST' : '';
+  // Sequence numbers ONLY increment on official server-side Email Sends (which pass explicit sequenceNumber).
+  // Client-side downloads and modal previews never increment any counter.
+  if (Number.isFinite(seq) && seq >= 1) {
+    const seqPadded = String(Math.floor(seq)).padStart(5, '0');
+    return `${cleanCode}${testSeg}-${year}-${seqPadded}-${randomReportSuffix(5)}`;
   }
 
-  const seqPadded = String(Math.floor(seq)).padStart(5, '0');
-  const testSeg = isTestMode ? '-TEST' : '';
-  return `${cleanCode}${testSeg}-${year}-${seqPadded}-${randomReportSuffix(5)}`;
+  return `${cleanCode}${testSeg}-${year}-DL-${randomReportSuffix(5)}`;
 }
 
 

@@ -48,7 +48,7 @@ export default function SupplierInput({
     const loadAll = async () => {
       const [dirList, catalogList] = await Promise.all([
         supplierDirectoryService.loadDirectory({ isTestMode: Boolean(isTestMode) }).catch(() => []),
-        catalogService.getUniqueSuppliers().catch(() => [])
+        catalogService.getUniqueSuppliers({ isTestMode: Boolean(isTestMode) }).catch(() => [])
       ]);
       if (mounted) {
         setKnownSuppliers(mergeUniqueSuppliers(dirList, catalogList));

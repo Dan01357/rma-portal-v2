@@ -574,6 +574,9 @@ export const notificationService = {
       autoAuditMatrixEnabled,
       autoEnabled: Boolean(autoMatrixEnabled || autoSummaryEnabled || autoAuditMatrixEnabled),
       autoSendTimePht: normalizeTimeHhmm(saved?.autoSendTimePht, DEFAULT_MATRIX_SEND_TIME_PHT),
+      matrixAutoSendTimePht: normalizeTimeHhmm(saved?.matrixAutoSendTimePht ?? saved?.autoSendTimePht, DEFAULT_MATRIX_SEND_TIME_PHT),
+      summaryAutoSendTimePht: normalizeTimeHhmm(saved?.summaryAutoSendTimePht ?? saved?.autoSendTimePht, DEFAULT_MATRIX_SEND_TIME_PHT),
+      auditMatrixAutoSendTimePht: normalizeTimeHhmm(saved?.auditMatrixAutoSendTimePht ?? saved?.autoSendTimePht, DEFAULT_MATRIX_SEND_TIME_PHT),
       supplierStatusReportsEnabled: Boolean(saved?.supplierStatusReportsEnabled)
     };
   },
@@ -629,7 +632,10 @@ export const notificationService = {
       autoSummaryEnabled: nextSummaryEnabled,
       autoAuditMatrixEnabled: nextAuditEnabled,
       autoEnabled: Boolean(nextMatrixEnabled || nextSummaryEnabled || nextAuditEnabled),
-      autoSendTimePht: normalizeTimeHhmm(cfg.autoSendTimePht ?? prev.autoSendTimePht, DEFAULT_MATRIX_SEND_TIME_PHT),
+      autoSendTimePht: normalizeTimeHhmm(cfg.matrixAutoSendTimePht ?? cfg.autoSendTimePht ?? prev.autoSendTimePht, DEFAULT_MATRIX_SEND_TIME_PHT),
+      matrixAutoSendTimePht: normalizeTimeHhmm(cfg.matrixAutoSendTimePht ?? cfg.autoSendTimePht ?? prev.matrixAutoSendTimePht ?? prev.autoSendTimePht, DEFAULT_MATRIX_SEND_TIME_PHT),
+      summaryAutoSendTimePht: normalizeTimeHhmm(cfg.summaryAutoSendTimePht ?? cfg.autoSendTimePht ?? prev.summaryAutoSendTimePht ?? prev.autoSendTimePht, DEFAULT_MATRIX_SEND_TIME_PHT),
+      auditMatrixAutoSendTimePht: normalizeTimeHhmm(cfg.auditMatrixAutoSendTimePht ?? cfg.autoSendTimePht ?? prev.auditMatrixAutoSendTimePht ?? prev.autoSendTimePht, DEFAULT_MATRIX_SEND_TIME_PHT),
       supplierStatusReportsEnabled: cfg.supplierStatusReportsEnabled !== undefined
         ? Boolean(cfg.supplierStatusReportsEnabled)
         : Boolean(prev.supplierStatusReportsEnabled),
@@ -3006,6 +3012,315 @@ export const notificationService = {
     } catch (err) {
       return { success: false, error: err.message };
     }
+  },
+
+  /**
+   * Customer Hub Stage B Email: [Pickup Team Dispatched]
+   * Counterpart to Supplier RTV [Driver Picked Up - Debit Claim].
+   * Includes pickup team details/photos + customer's original intake damage photos.
+   */
+  async sendCustomerPickupDispatchEmail({
+    reports = [],
+    dispatchInfo = {},
+    isTestMode = false,
+    customRecipients = null,
+    customerEmailTo = '',
+    customerEmailCc = ''
+  } = {}) {
+    const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
+    if (list.length === 0) return { success: false, error: 'No RMAs provided.' };
+
+    const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', Boolean(isTestMode));
+    const extraTo = splitEmailList(customerEmailTo);
+    const extraCc = splitEmailList(customerEmailCc);
+    const toList = Array.from(new Set([...(baseProfile.toList || []), ...extraTo]));
+    const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...extraCc])).filter((e) => !toList.includes(e));
+
+    const first = list[0];
+    const batchId = dispatchInfo.pickup_batch_id || 'PICKUP-BATCH';
+    const customerLabel = first.store_branch || first.reporter_name || 'Customer';
+    const subjectPrefix = isTestMode ? '[TEST] ' : '';
+    const subject = `${subjectPrefix}[Pickup Team Dispatched] ${batchId}: ${customerLabel} (${list.length} RMA${list.length > 1 ? 's' : ''})`;
+
+    const rowsHtml = list.map((r, idx) => `
+      <tr style="border-bottom:1px solid #e2e8f0;">
+        <td style="padding:8px;font-family:monospace;font-weight:700;">${idx + 1}. ${r.rma_number || ''}</td>
+        <td style="padding:8px;">${r.name || 'Item'}<br/><span style="color:#64748b;font-size:11px;">SKU: ${r.code || r.sku || r.barcode || 'N/A'}</span></td>
+        <td style="padding:8px;text-align:right;font-weight:700;">${r.quantity || r.total_quantity || 1} ${r.unit_name || 'pc'}</td>
+        <td style="padding:8px;font-size:12px;">${r.reason || 'Damaged'}</td>
+      </tr>
+    `).join('');
+
+    const dispatchPhotoGroups = dispatchInfo.photos || {};
+    const teamPhotoUrls = [
+      ...(dispatchPhotoGroups.driver_license_front || []),
+      ...(dispatchPhotoGroups.driver_license_back || []),
+      ...(dispatchPhotoGroups.driver_handover || []),
+      ...(dispatchPhotoGroups.truck_plate || [])
+    ].filter(Boolean);
+
+    const intakePhotoUrls = list.flatMap((r) => getRealPhotos(r.photos)).filter(Boolean);
+
+    const renderPhotoGrid = (title, urls) => {
+      if (!urls.length) return '';
+      return `
+        <div style="margin-top:16px;">
+          <h4 style="margin:0 0 8px 0;font-size:13px;color:#0f172a;">${title} (${urls.length})</h4>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            ${urls.slice(0, 12).map((u, i) => `
+              <a href="${u}" target="_blank" style="display:inline-block;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;text-decoration:none;">
+                <img src="${u}" alt="${title} ${i + 1}" style="width:120px;height:90px;object-fit:cover;display:block;" />
+              </a>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    };
+
+    const html = `
+      <div style="font-family:Arial,Helvetica,sans-serif;max-width:720px;margin:0 auto;color:#0f172a;">
+        <div style="background:#1e3a8a;color:#ffffff;padding:16px 20px;border-radius:12px 12px 0 0;">
+          <h2 style="margin:0;font-size:18px;">🚚 Pickup Team Dispatched — Customer Return</h2>
+          <p style="margin:4px 0 0 0;font-size:12px;opacity:0.9;">Batch ID: <strong>${batchId}</strong> • Customer / Store: <strong>${customerLabel}</strong></p>
+        </div>
+        <div style="padding:18px 20px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 12px 12px;background:#ffffff;">
+          <p style="font-size:13px;margin-top:0;">Our company has dispatched a pickup team to collect the reported return item(s) below. Status is now <strong>Being Picked Up</strong>.</p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:14px;font-size:12px;">
+            <strong>Pickup Team Details:</strong><br/>
+            Driver / Staff: <strong>${dispatchInfo.driver_name || 'Assigned Team'}</strong><br/>
+            Valid ID: ${dispatchInfo.driver_id_type || 'N/A'} ${dispatchInfo.driver_license_no ? `(${dispatchInfo.driver_license_no})` : ''}<br/>
+            Vehicle Plate #: <strong>${dispatchInfo.truck_plate || 'N/A'}</strong><br/>
+            Dispatched By: ${dispatchInfo.dispatched_by || 'Admin'}
+            ${dispatchInfo.notes ? `<br/>Notes: ${dispatchInfo.notes}` : ''}
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <thead>
+              <tr style="background:#f1f5f9;text-align:left;">
+                <th style="padding:8px;">RMA #</th>
+                <th style="padding:8px;">Product</th>
+                <th style="padding:8px;text-align:right;">Expected Qty</th>
+                <th style="padding:8px;">Reason</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+          ${renderPhotoGrid('Pickup Team, Valid ID & Vehicle Plate Photos', teamPhotoUrls)}
+          ${renderPhotoGrid('Initial Reported Damaged Item Photos (Submitted by Customer)', intakePhotoUrls)}
+        </div>
+      </div>
+    `;
+
+    const res = await fetch('/api/send-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        to: toList.join(', '),
+        cc: ccList.join(', '),
+        subject,
+        html,
+        isTestMode: Boolean(isTestMode)
+      })
+    });
+    return res.json().catch(() => ({ success: res.ok }));
+  },
+
+  /**
+   * Customer Hub Stage C Email: [Items Arrived at Warehouse]
+   * Includes Expected vs Received Qty completeness table, pickup team info/photos,
+   * and NEW warehouse photos of brought-back damaged items (replacing initial customer photos).
+   */
+  async sendCustomerWarehouseArrivalEmail({
+    reports = [],
+    receiptSummary = [],
+    dispatchInfo = {},
+    warehousePhotos = [],
+    isTestMode = false,
+    customRecipients = null,
+    customerEmailTo = '',
+    customerEmailCc = ''
+  } = {}) {
+    const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
+    if (list.length === 0) return { success: false, error: 'No RMAs provided.' };
+
+    const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', Boolean(isTestMode));
+    const extraTo = splitEmailList(customerEmailTo);
+    const extraCc = splitEmailList(customerEmailCc);
+    const toList = Array.from(new Set([...(baseProfile.toList || []), ...extraTo]));
+    const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...extraCc])).filter((e) => !toList.includes(e));
+
+    const first = list[0];
+    const batchId = dispatchInfo.pickup_batch_id || first?.ai_document_metadata?.customer_pickup?.pickup_batch_id || 'WAREHOUSE-RECEIPT';
+    const customerLabel = first.store_branch || first.reporter_name || 'Customer';
+    const allComplete = receiptSummary.length > 0 && receiptSummary.every((s) => s.isComplete);
+    const completenessLabel = allComplete ? 'COMPLETE' : 'INCOMPLETE / SHORT';
+    const subjectPrefix = isTestMode ? '[TEST] ' : '';
+    const subject = `${subjectPrefix}[Items Arrived at Warehouse - ${completenessLabel}] ${batchId}: ${customerLabel}`;
+
+    const rowsHtml = receiptSummary.map((s, idx) => `
+      <tr style="border-bottom:1px solid #e2e8f0;">
+        <td style="padding:8px;font-family:monospace;font-weight:700;">${idx + 1}. ${s.rma_number}</td>
+        <td style="padding:8px;">${s.name || 'Item'}<br/><span style="color:#64748b;font-size:11px;">${s.sku || ''}</span></td>
+        <td style="padding:8px;text-align:right;">${s.expectedQty}</td>
+        <td style="padding:8px;text-align:right;font-weight:700;">${s.receivedQty}</td>
+        <td style="padding:8px;font-weight:700;color:${s.isComplete ? '#047857' : '#b91c1c'};">
+          ${s.isComplete ? '✅ Complete' : `⚠️ Short by ${s.shortageQty}`}
+        </td>
+      </tr>
+    `).join('');
+
+    const dispatchPhotoGroups = dispatchInfo.dispatch_photos || dispatchInfo.photos || {};
+    const teamPhotoUrls = [
+      ...(dispatchPhotoGroups.driver_license_front || []),
+      ...(dispatchPhotoGroups.driver_license_back || []),
+      ...(dispatchPhotoGroups.driver_handover || []),
+      ...(dispatchPhotoGroups.truck_plate || [])
+    ].filter(Boolean);
+
+    const renderPhotoGrid = (title, urls) => {
+      if (!urls.length) return '';
+      return `
+        <div style="margin-top:16px;">
+          <h4 style="margin:0 0 8px 0;font-size:13px;color:#0f172a;">${title} (${urls.length})</h4>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            ${urls.slice(0, 12).map((u, i) => `
+              <a href="${u}" target="_blank" style="display:inline-block;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;text-decoration:none;">
+                <img src="${u}" alt="${title} ${i + 1}" style="width:120px;height:90px;object-fit:cover;display:block;" />
+              </a>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    };
+
+    const html = `
+      <div style="font-family:Arial,Helvetica,sans-serif;max-width:720px;margin:0 auto;color:#0f172a;">
+        <div style="background:${allComplete ? '#065f46' : '#9a3412'};color:#ffffff;padding:16px 20px;border-radius:12px 12px 0 0;">
+          <h2 style="margin:0;font-size:18px;">📦 Customer Return Items Arrived at Warehouse (${completenessLabel})</h2>
+          <p style="margin:4px 0 0 0;font-size:12px;opacity:0.9;">Batch ID: <strong>${batchId}</strong> • Customer / Store: <strong>${customerLabel}</strong></p>
+        </div>
+        <div style="padding:18px 20px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 12px 12px;background:#ffffff;">
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:14px;font-size:12px;">
+            <strong>Pickup Team &amp; Receiving Details:</strong><br/>
+            Driver / Staff: <strong>${dispatchInfo.driver_name || 'N/A'}</strong> • Vehicle Plate: <strong>${dispatchInfo.truck_plate || 'N/A'}</strong><br/>
+            Received &amp; Verified By: <strong>${dispatchInfo.received_by || 'Warehouse Staff'}</strong>
+            ${dispatchInfo.receipt_notes ? `<br/>Notes: ${dispatchInfo.receipt_notes}` : ''}
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <thead>
+              <tr style="background:#f1f5f9;text-align:left;">
+                <th style="padding:8px;">RMA #</th>
+                <th style="padding:8px;">Product</th>
+                <th style="padding:8px;text-align:right;">Expected</th>
+                <th style="padding:8px;text-align:right;">Received</th>
+                <th style="padding:8px;">Status</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+          ${renderPhotoGrid('Warehouse Arrival Photos — Brought-Back Damaged Items', warehousePhotos)}
+          ${renderPhotoGrid('Pickup Team, Valid ID & Vehicle Plate Photos', teamPhotoUrls)}
+        </div>
+      </div>
+    `;
+
+    const res = await fetch('/api/send-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        to: toList.join(', '),
+        cc: ccList.join(', '),
+        subject,
+        html,
+        isTestMode: Boolean(isTestMode)
+      })
+    });
+    return res.json().catch(() => ({ success: res.ok }));
+  },
+
+  /**
+   * Customer Hub Stage D5 Email: [Claim Rejected]
+   */
+  async sendCustomerClaimRejectedEmail({
+    reports = [],
+    rejectionReason = '',
+    notes = '',
+    proofPhotos = [],
+    isTestMode = false,
+    customRecipients = null,
+    customerEmailTo = '',
+    customerEmailCc = ''
+  } = {}) {
+    const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
+    if (list.length === 0) return { success: false, error: 'No RMAs provided.' };
+
+    const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', Boolean(isTestMode));
+    const extraTo = splitEmailList(customerEmailTo);
+    const extraCc = splitEmailList(customerEmailCc);
+    const toList = Array.from(new Set([...(baseProfile.toList || []), ...extraTo]));
+    const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...extraCc])).filter((e) => !toList.includes(e));
+
+    const first = list[0];
+    const customerLabel = first.store_branch || first.reporter_name || 'Customer';
+    const subjectPrefix = isTestMode ? '[TEST] ' : '';
+    const subject = `${subjectPrefix}[Claim Rejected] ${customerLabel} (${list.length} RMA${list.length > 1 ? 's' : ''})`;
+
+    const rowsHtml = list.map((r, idx) => `
+      <tr style="border-bottom:1px solid #e2e8f0;">
+        <td style="padding:8px;font-family:monospace;font-weight:700;">${idx + 1}. ${r.rma_number || ''}</td>
+        <td style="padding:8px;">${r.name || 'Item'}</td>
+        <td style="padding:8px;text-align:right;font-weight:700;">${r.quantity || r.total_quantity || 1} ${r.unit_name || 'pc'}</td>
+      </tr>
+    `).join('');
+
+    const html = `
+      <div style="font-family:Arial,Helvetica,sans-serif;max-width:720px;margin:0 auto;color:#0f172a;">
+        <div style="background:#9f1239;color:#ffffff;padding:16px 20px;border-radius:12px 12px 0 0;">
+          <h2 style="margin:0;font-size:18px;">❌ Customer Return Claim Rejected</h2>
+          <p style="margin:4px 0 0 0;font-size:12px;opacity:0.9;">Customer / Store: <strong>${customerLabel}</strong></p>
+        </div>
+        <div style="padding:18px 20px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 12px 12px;background:#ffffff;">
+          <div style="background:#fff1f2;border:1px solid #fecdd3;border-radius:10px;padding:12px;margin-bottom:14px;font-size:13px;">
+            <strong>Rejection Reason:</strong> ${rejectionReason}
+            ${notes ? `<br/><span style="font-size:12px;color:#475569;">Details: ${notes}</span>` : ''}
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <thead>
+              <tr style="background:#f1f5f9;text-align:left;">
+                <th style="padding:8px;">RMA #</th>
+                <th style="padding:8px;">Product</th>
+                <th style="padding:8px;text-align:right;">Qty</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+          ${proofPhotos.length > 0 ? `
+            <div style="margin-top:16px;">
+              <h4 style="margin:0 0 8px 0;font-size:13px;">Inspection Proof Photos (${proofPhotos.length})</h4>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                ${proofPhotos.slice(0, 10).map((u, i) => `
+                  <a href="${u}" target="_blank" style="display:inline-block;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;">
+                    <img src="${u}" alt="Proof ${i + 1}" style="width:120px;height:90px;object-fit:cover;display:block;" />
+                  </a>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    `;
+
+    const res = await fetch('/api/send-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        to: toList.join(', '),
+        cc: ccList.join(', '),
+        subject,
+        html,
+        isTestMode: Boolean(isTestMode)
+      })
+    });
+    return res.json().catch(() => ({ success: res.ok }));
   },
 
   /**

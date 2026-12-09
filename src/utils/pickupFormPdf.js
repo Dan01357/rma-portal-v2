@@ -274,9 +274,10 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   const innerW = width - pad * 2;
   const leftMaxW = innerW * 0.62;
 
-  // Company Name & Address at very top-left
-  const companyName = info.ourCompanyName || 'Pingcon Marketing Corporation';
-  const companyAddress = info.ourCompanyAddress || '73 Kaingin Road Apolonio Samson 1106 Quezon City';
+  // Company Name & Address at very top-left (always dynamically resolved from editable settings)
+  const fallbackProfile = resolveCompanyProfile(info.ourCompanyName);
+  const companyName = info.ourCompanyName || fallbackProfile.name;
+  const companyAddress = info.ourCompanyAddress || fallbackProfile.address;
   ctx.textAlign = 'left';
   ctx.fillStyle = '#000000';
   ctx.textBaseline = 'top';

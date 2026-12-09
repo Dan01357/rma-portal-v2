@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, ExternalLink, ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
+import { X, ExternalLink, ChevronLeft, ChevronRight, Image as ImageIcon, MapPin } from 'lucide-react';
 
 export default function ImageLightboxModal({ 
   isOpen, 
@@ -8,6 +8,10 @@ export default function ImageLightboxModal({
   initialIndex = 0, 
   title, 
   subtitle, 
+  gpsAddress = '',
+  gpsCoordinates = '',
+  gpsMapUrl = null,
+  gpsAccuracy = null,
   onClose 
 }) {
   const imageList = useMemo(() => {
@@ -95,6 +99,34 @@ export default function ImageLightboxModal({
               <p className="text-[11px] text-white/70 font-mono truncate mt-0.5">
                 {subtitle}
               </p>
+            )}
+            {(gpsAddress || gpsCoordinates || gpsMapUrl) && (
+              <div className="mt-1 flex items-center gap-1.5 flex-wrap" data-testid="lightbox-gps-badge">
+                {gpsMapUrl ? (
+                  <a
+                    href={gpsMapUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-[11px] font-semibold text-emerald-200 transition-colors max-w-full"
+                    title="Open GPS location in Google Maps"
+                  >
+                    <MapPin className="w-3 h-3 shrink-0 text-emerald-300" />
+                    <span className="truncate">
+                      {gpsAddress || gpsCoordinates || 'View on Google Maps'}
+                      {gpsAccuracy ? ` (±${gpsAccuracy}m)` : ''}
+                    </span>
+                    <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-80" />
+                  </a>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 text-[11px] font-semibold text-white/85 max-w-full">
+                    <MapPin className="w-3 h-3 shrink-0 text-emerald-300" />
+                    <span className="truncate">
+                      {gpsAddress || gpsCoordinates}
+                      {gpsAccuracy ? ` (±${gpsAccuracy}m)` : ''}
+                    </span>
+                  </span>
+                )}
+              </div>
             )}
           </div>
 

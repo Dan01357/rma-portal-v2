@@ -243,3 +243,16 @@ Used to reconcile **our warehouse records (`Self`)** against **the counterparty'
 - When an edited `.xlsx` / email edit is synced back, any matched supplier tallies its saved `To`/`CC` recipients, and any manually entered new supplier name (and emails) is automatically upserted into the active mode's Supplier Emails Directory.
 
 - **Hotfix (2026-12-05):** Fixed `supplierDirectoryService` import and `testActive` mode lookup in `notificationService.js` so New RMA Alert emails always attach the exact subject-matched `.xlsx` mirror workbook (`<Email Subject>.xlsx`, no date/time suffix) alongside all damaged item proof photos.
+
+
+---
+
+## 2026-12-09 Updates: Reference Number Increment Policy & Individual Report Schedules
+
+- **Reference Number Increment Only on Email Send**:
+  - Sequential report reference numbers (`RMA-MATRIX-YYYY-00001-XXXXX`, `RMA-SUMMARY-YYYY-00001-XXXXX`, `RMA-AUDITMATRIX-YYYY-00001-XXXXX`) increment **strictly** when an official email is sent (manual send or scheduled auto-send via `api/_lib/dailyMatrixEmailHandler.js`).
+  - Manual browser downloads and modal previews use a non-incrementing `-DL-` reference suffix and never advance the counter.
+- **3 Independent Auto-Send Schedules (Asia/Manila PHT)**:
+  - Each of the 3 daily reports (`1. Overall RMA Matrix`, `2. Daily RMA Summary`, `3. 3-Tab Audit Matrix`) now has its own independent Enable toggle and PHT schedule time in **System Settings → Schedules** (`matrixAutoSendTimePht`, `summaryAutoSendTimePht`, `auditMatrixAutoSendTimePht`).
+- **`Condition Grade` Column Removed**:
+  - Removed from all CSV/Excel table exports (`src/utils/exportCsv.js`) for operational clarity.

@@ -770,3 +770,20 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 
 - **New RMA Email Photo & Mirror Excel Reliability (2026-12-05 Hotfix):** New RMA alert emails wait until damaged-item photo uploads complete before dispatching (preserving instant QR display + instant DB persistence), ensuring every New RMA, `RMASTATUS` Follow-Up, Lifecycle, and Case Closed email includes inline & attached damaged item proof photos plus the exact subject-matched `.xlsx` mirror attachment (`RMA-YYYY-NNNNN-XXXXX.xlsx`, zero date/time suffix).
 - **Consolidated Batch & Submit Stability:** Fixed white-screen regressions on Public RMA submit (`CheckCircle` icon import) and Supplier Claims **⚡ Process Consolidated Batch** (`SimpleSupplierRtvWizardModal` stale `batchRmaEntries` removal).
+
+
+---
+
+## 2026-12-09 Operational Upgrade Summary
+
+1. **Admin Photo Preview GPS Badge**: All Admin photo lightboxes (`ImageLightboxModal`) and Customer Hub Grid cards display the clickable GPS street address / coordinates link matching the email notification.
+2. **Supplier Directory Live vs. Test Separation + Auto-Sync**: Test Mode and Live Mode Supplier Directories are strictly isolated (`supplier_directory_store` vs `test_supplier_directory_store`). Saving a supplier name + email on any RMA automatically upserts it into that mode's Supplier Directory, auto-populates TO/CC on selection, and backfills existing RMA records.
+3. **Dedicated Debit Claims Ledger**: Added standalone **Debit Claims Ledger** tab alongside **Credit Memos Ledger** in the Admin Sidebar, and removed the `CM (0)` pill from the Customer Inbound KPI card.
+4. **Customer Hub End-to-End Flow**:
+   - **Dispatch Pickup Team**: Single or multi-RMA batch dispatch with optional ID front/back, pickup team, and vehicle plate photos (max 10 each), marking RMAs **Being Picked Up** and emailing dispatch proof + the customer's original intake photos.
+   - **Warehouse Arrival & Completeness Gate**: Triggered via QR scan of any 1 RMA in the batch OR Admin button. Verifies actual received qty per RMA against expected qty, captures optional warehouse arrival photos (replacing intake photos in the arrival email), blocks Credit Memo / Replacement / Scrap / Restock / Reject Claim if incomplete, and unlocks resolution once complete.
+   - **Reject Claim**: Supports single or multi-RMA rejection with required reason, optional proof photos, and `[Claim Rejected]` email.
+   - **Non-Destructive Forward to Supplier RTV**: Creates linked Supplier RTV record(s) while preserving the Customer Hub record with an `In Supplier RTV: RMA-...` badge.
+   - **Independent Reorder Flag**: Defaults to `No` (`none`), independently toggleable (`No` / `Needs Reorder` / `Reordered`) without altering pickup, receipt, or resolution status.
+5. **Defect Reason #5 (`5- Deflated / Bloated`) & `Condition Grade` Removal**: Added `5- Deflated / Bloated` (renumbering `5-8` → `6-9`, 9 total) and removed `Condition Grade` across UI, exports, and APIs.
+6. **Email Recipient "+ Add" Chips & Editable Company Addresses**: Standardized Main TO & CC inputs with explicit `+ Add` buttons and removable chips in both Live and Test modes, and added **Operating Company Addresses** (Pingcon, Keysys, A2Z2GO, Bonita) in Admin Settings.

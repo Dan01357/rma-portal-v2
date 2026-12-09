@@ -67,6 +67,9 @@ import {
 } from 'lucide-react';
 import AdminSidebar from './components/AdminSidebar';
 import CreditMemosTab from './components/CreditMemosTab';
+import DebitClaimsTab from './components/DebitClaimsTab';
+import CustomerWarehouseReceiptModal from './components/CustomerWarehouseReceiptModal';
+import { loadCompanyProfiles } from './utils/companyProfiles';
 import SupplierDirectoryModal from './components/SupplierDirectoryModal';
 import { downloadQrCodePng, downloadBoxStickerPng } from './utils/qrDownload';
 import { downloadCustomSizedStickerPng } from './utils/customStickerCanvas';
@@ -131,7 +134,8 @@ import {
   formatLifecycleStage as formatLifecycleStageHelper,
   generateUnlabeledBarcode,
   isUnlabeledBarcode,
-  mapReasonToConditionGrade,
+  getGpsCoordinatesText,
+  buildPhotoLightboxGps,
   isTestRecord,
   isTrashedRecord,
   isArchivedRecord,
@@ -301,6 +305,12 @@ export default function App() {
   });
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [creditMemoScopeIsTest, setCreditMemoScopeIsTest] = useState(false);
+  const [debitClaimScopeIsTest, setDebitClaimScopeIsTest] = useState(false);
+  const [qrWarehouseReceiptReports, setQrWarehouseReceiptReports] = useState(null);
+
+  useEffect(() => {
+    loadCompanyProfiles().catch(() => {});
+  }, []);
   const adminMainScrollRef = useRef(null);
 
   useEffect(() => {
@@ -1233,6 +1243,26 @@ export default function App() {
 
       setPortalScanAlert(null);
       playBeep('success');
+
+      // Customer Hub Stage C: Scanning ANY 1 QR code from a dispatched/incomplete pickup batch
+      // automatically loads the entire pickup batch into the Confirm Warehouse Arrival modal!
+      const isCustomerInbound = matchedReport.rma_type !== 'supplier_outbound';
+      const pickupMeta = matchedReport?.ai_document_metadata?.customer_pickup || {};
+      const isBeingPickedUp = isCustomerInbound && (
+        matchedReport.status === 'pickup_dispatched' ||
+        matchedReport.status === 'partial_received' ||
+        pickupMeta.stage === 'pickup_dispatched' ||
+        pickupMeta.stage === 'incomplete_received'
+      );
+      if (isBeingPickedUp && (!isAdminView || hasAdminAuth)) {
+        const batchId = pickupMeta.pickup_batch_id;
+        const pool = [...liveReportsList, ...testReportsList];
+        const batchSiblings = batchId
+          ? pool.filter((r) => r?.ai_document_metadata?.customer_pickup?.pickup_batch_id === batchId)
+          : [matchedReport];
+        setQrWarehouseReceiptReports(batchSiblings.length > 0 ? batchSiblings : [matchedReport]);
+        return;
+      }
 
       // On BOTH Public Portal ('/') and Admin Portal ('/admin'), scanning any valid generated RMA QR
       // opens the 4-option wizard directly (Customer perspective for Customer Hub, Supplier perspective for Supplier RTV)
@@ -2844,8 +2874,9 @@ export default function App() {
       showToast(`Added ${availableSlots} photo(s). Maximum 10 photos allowed.`, 'info');
     }
 
+    const fallbackCoords = getGpsCoordinatesText(gpsLocation);
     const stampedFiles = await stampWatermarkOnFiles(filesToProcess, {
-      addressText: gpsLocation?.address || '',
+      addressText: gpsLocation?.address || (fallbackCoords ? `Coords: ${fallbackCoords}` : ''),
       addressLines: gpsLocation?.addressLines || [],
       tagText: currentUser?.name || reporterName.trim() || gateSession?.profileName || 'Reporter'
     });
@@ -2900,8 +2931,9 @@ export default function App() {
       return;
     }
 
+    const fallbackPaperworkCoords = getGpsCoordinatesText(gpsLocation);
     const filesToProcess = await stampWatermarkOnFiles(files.slice(0, availableSlots), {
-      addressText: gpsLocation?.address || '',
+      addressText: gpsLocation?.address || (fallbackPaperworkCoords ? `Coords: ${fallbackPaperworkCoords}` : ''),
       addressLines: gpsLocation?.addressLines || [],
       tagText: currentUser?.name || reporterName.trim() || gateSession?.profileName || 'Reporter'
     });
@@ -3253,7 +3285,6 @@ export default function App() {
       store_branch: capturedStoreBranch,
       expiry_date: capturedExpiryDate,
       batch_lot_number: capturedBatchLotNumber,
-      condition_grade: mapReasonToConditionGrade(capturedReason),
       notes: effectiveIsTestMode ? '[TEST_MODE] Sandbox Return' : null,
       ai_document_metadata: {
         ...(capturedPaperworkMetadata || {}),
@@ -4978,6 +5009,7 @@ export default function App() {
             reports: 'Customer Returns Hub',
             supplier_claims: 'Supplier Claims (RTV)',
             credit_memos: 'Credit Memos Ledger',
+            debit_claims: 'Debit Claims Ledger',
             pending_barcodes: 'Awaiting SKU Queue',
             archive_trash: 'Archive & 30-Day Trash Bin',
             supplier_directory: 'Supplier Emails Directory',
@@ -5123,30 +5155,16 @@ export default function App() {
                       <Package className="w-5 h-5 text-indigo-500/80 shrink-0" />
                     </div>
 
-                    {/* KPI 2: Customer Inbound + Quick Jump to Credit Memos Ledger */}
+                    {/* KPI 2: Customer Inbound */}
                     <div
                       onClick={() => openLiveCustomerHub('returns')}
                       className={`bg-white dark:bg-slate-900 border rounded-2xl px-3.5 py-2.5 shadow-2xs cursor-pointer transition-all hover:shadow-sm flex items-center justify-between gap-2 ${normalizedTab === 'customer_reports' ? 'border-blue-500 ring-2 ring-blue-100 dark:ring-blue-900/40' : 'border-slate-200 dark:border-slate-800'}`}
                     >
                       <div className="min-w-0">
                         <div className="text-[10px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400">Customer Inbound</div>
-                        <div className="flex items-center flex-wrap gap-2 mt-0.5">
-                          <span className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-mono leading-tight">{customerInboundReports.length}</span>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setCreditMemoScopeIsTest(false);
-                              setAdminActiveTab('credit_memos');
-                            }}
-                            className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[9.5px] font-black bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 cursor-pointer whitespace-nowrap"
-                            title="Open Credit Memos Ledger"
-                          >
-                            <span>CM ({liveCreditMemosList.length}) →</span>
-                          </button>
-                        </div>
+                        <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-mono leading-tight mt-0.5">{customerInboundReports.length}</div>
                         <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
-                          ₱{liveCreditMemosList.reduce((acc, m) => acc + Number(m.credit_amount || m.amount || 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} credited
+                          Customer returns queue
                         </div>
                       </div>
                       <FileText className="w-5 h-5 text-blue-500/80 shrink-0" />
@@ -5331,6 +5349,50 @@ export default function App() {
                         recentReportsList={creditMemoScopeIsTest ? testReportsList : liveReportsList}
                         currentUser={currentUser}
                         isTestMode={creditMemoScopeIsTest}
+                      />
+                    </div>
+                  )}
+
+                  {/* OPERATIONS: DEDICATED DEBIT CLAIMS LEDGER */}
+                  {normalizedTab === 'debit_claims' && (
+                    <div className="space-y-3">
+                      {currentUser?.role === 'super_admin' && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-2.5 shadow-2xs">
+                          <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                            Ledger Environment Scope:
+                          </div>
+                          <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700" role="group" aria-label="Debit Claims Environment Scope">
+                            <button
+                              type="button"
+                              onClick={() => setDebitClaimScopeIsTest(false)}
+                              className={`px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-all ${
+                                !debitClaimScopeIsTest
+                                  ? 'bg-white dark:bg-slate-900 text-purple-700 dark:text-purple-300 shadow-2xs'
+                                  : 'text-slate-600 dark:text-slate-400'
+                              }`}
+                            >
+                              🟢 Live Debit Claims
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDebitClaimScopeIsTest(true)}
+                              className={`px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-all ${
+                                debitClaimScopeIsTest
+                                  ? 'bg-amber-500 text-slate-950 shadow-2xs'
+                                  : 'text-slate-600 dark:text-slate-400'
+                              }`}
+                            >
+                              🧪 Sandbox Debit Claims
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      <DebitClaimsTab
+                        reportsList={debitClaimScopeIsTest ? testReportsList : liveReportsList}
+                        savedProductsList={savedProductsList}
+                        onOpenReport={(rep) => handleOpenQuickActionModal(rep)}
+                        isTestMode={debitClaimScopeIsTest}
+                        currentUser={currentUser}
                       />
                     </div>
                   )}
@@ -5798,6 +5860,24 @@ export default function App() {
         creditMemos={voucherModalMemos}
       />
 
+      {/* QR-Triggered Customer Hub Warehouse Arrival Modal */}
+      <CustomerWarehouseReceiptModal
+        isOpen={Boolean(qrWarehouseReceiptReports)}
+        onClose={() => setQrWarehouseReceiptReports(null)}
+        reports={qrWarehouseReceiptReports || []}
+        isTestMode={Boolean(qrWarehouseReceiptReports?.[0] && isTestRecord(qrWarehouseReceiptReports[0]))}
+        currentUser={currentUser}
+        onCompleted={({ receiptSummary }) => {
+          const incomplete = (receiptSummary || []).filter((s) => !s.isComplete).length;
+          showToast(
+            incomplete > 0
+              ? `Warehouse receipt logged (${incomplete} incomplete RMA blocked until completed).`
+              : 'All scanned batch items confirmed Complete Received at Warehouse!',
+            incomplete > 0 ? 'info' : 'success'
+          );
+        }}
+      />
+
       {/* Fullscreen Image Lightbox Modal */}
       <ImageLightboxModal
         isOpen={Boolean(lightboxPhoto)}
@@ -5806,6 +5886,10 @@ export default function App() {
         initialIndex={lightboxPhoto?.initialIndex || 0}
         title={lightboxPhoto?.title}
         subtitle={lightboxPhoto?.subtitle}
+        gpsAddress={lightboxPhoto?.gpsAddress}
+        gpsCoordinates={lightboxPhoto?.gpsCoordinates}
+        gpsMapUrl={lightboxPhoto?.gpsMapUrl}
+        gpsAccuracy={lightboxPhoto?.gpsAccuracy}
         onClose={() => setLightboxPhoto(null)}
       />
 

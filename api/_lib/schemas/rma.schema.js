@@ -2,6 +2,8 @@ import { z, StandardErrorSchema, PaginationQuerySchema } from './common.js';
 
 export const RMAStatusEnum = z.enum([
   'draft',
+  'pickup_dispatched',
+  'partial_received',
   'received_at_dock',
   'under_inspection',
   'picked_up',
@@ -58,10 +60,12 @@ export const PickupPhotoSlotsSchema = z.object({
 }).optional();
 
 export const ReorderStatusEnum = z.enum([
+  'none',
+  'needs_reorder',
   'pending',
   'reordered'
 ]).openapi({
-  description: 'Independent Replacement Purchase Order status (never alters 4-Choice Outcome or 10-day SLA)'
+  description: 'Independent Replacement Purchase Order status (default: none / No; never alters pickup, receipt, or resolution status)'
 });
 
 export const ReorderMetadataSchema = z.object({

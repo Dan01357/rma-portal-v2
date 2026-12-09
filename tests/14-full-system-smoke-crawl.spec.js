@@ -205,13 +205,14 @@ test.describe('Suite 14: Full-System Automated QA Crawl (Public + Admin + All Mo
       await page.waitForTimeout(200);
     }
 
-    // Verify all 8 defect reasons exist
+    // Verify all 9 defect reasons exist (including 5- Deflated / Bloated)
     const reasonSelect = page.locator('select').filter({ hasText: /Damaged Box/i }).first();
     if (await reasonSelect.isVisible().catch(() => false)) {
       const opts = await reasonSelect.locator('option').allTextContents();
-      expect(opts.length).toBeGreaterThanOrEqual(8);
-      expect(opts.some((t) => /7-\s*No Label/i.test(t))).toBe(true);
-      expect(opts.some((t) => /8-\s*Other Defect/i.test(t))).toBe(true);
+      expect(opts.length).toBeGreaterThanOrEqual(9);
+      expect(opts.some((t) => /5-\s*Deflated/i.test(t))).toBe(true);
+      expect(opts.some((t) => /8-\s*No Label/i.test(t))).toBe(true);
+      expect(opts.some((t) => /9-\s*Other Defect/i.test(t))).toBe(true);
     }
 
     // Fill out and submit a new RMA with 1 damaged item photo

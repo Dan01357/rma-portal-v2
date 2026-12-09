@@ -32,6 +32,7 @@ import {
 import SupplierPickupFormModal from './SupplierPickupFormModal';
 import CameraCaptureModal from './CameraCaptureModal';
 import EmailRecipientsEditor from './EmailRecipientsEditor';
+import EmailChipInput from './EmailChipInput';
 import FollowUpTimelineCard from './FollowUpTimelineCard';
 
 function getFourOptions(isSupplierStream) {
@@ -687,13 +688,21 @@ export default function SimpleSupplierRtvWizardModal({
   });
 
   const handlePartyNameChange = (nextVal) => {
+    const prevClean = String(supplierName || '').trim().toLowerCase();
+    const nextClean = String(nextVal || '').trim().toLowerCase();
     setSupplierName(nextVal);
     if (errorMsg) setErrorMsg('');
     if (!partyStreamIsSupplier) return;
     const dirMatch = supplierDirectoryService.findBySupplierName(nextVal, { isTestMode: wizardCurrentIsTest });
     if (dirMatch) {
-      setSupplierEmailTo((prev) => (prev.trim() ? prev : (dirMatch.email_to || '')));
-      setSupplierEmailCc((prev) => (prev.trim() ? prev : (dirMatch.email_cc || '')));
+      // Always populate saved directory email when selecting/changing to a known supplier
+      if (prevClean !== nextClean || !supplierEmailTo.trim()) {
+        setSupplierEmailTo(dirMatch.email_to || '');
+        setSupplierEmailCc(dirMatch.email_cc || '');
+      }
+    } else if (prevClean !== nextClean) {
+      setSupplierEmailTo('');
+      setSupplierEmailCc('');
     }
   };
 
@@ -2099,40 +2108,28 @@ export default function SimpleSupplierRtvWizardModal({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        <Mail className="w-3.5 h-3.5 text-slate-400" />
-                        <span>
-                          {isSupplierStream
-                            ? 'Supplier Email — Main Recipient (To)'
-                            : 'Customer / Store Email — Main Recipient (To)'}
-                        </span>
-                      </label>
-                      <input
-                        type="email"
-                        value={supplierEmailTo}
-                        onChange={(e) => setSupplierEmailTo(e.target.value)}
-                        placeholder={isSupplierStream ? 'e.g. claims@supplier.com' : 'e.g. branch.manager@customer.com'}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-500 outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        <Mail className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{isSupplierStream ? 'Supplier Email — CC(s)' : 'Customer / Store Email — CC(s)'}</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={supplierEmailCc}
-                        onChange={(e) => setSupplierEmailCc(e.target.value)}
-                        placeholder={
-                          isSupplierStream
-                            ? 'comma-separated (e.g. rep@supplier.com, billing@supplier.com)'
-                            : 'comma-separated (e.g. accounting@customer.com)'
-                        }
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-500 outline-none"
-                      />
-                    </div>
+                    <EmailChipInput
+                      label={
+                        isSupplierStream
+                          ? 'Supplier Email — Main Recipient (To)'
+                          : 'Customer / Store Email — Main Recipient (To)'
+                      }
+                      value={supplierEmailTo}
+                      onChange={setSupplierEmailTo}
+                      placeholder={isSupplierStream ? 'claims@supplier.com' : 'branch.manager@customer.com'}
+                      emptyText="No main recipient added yet."
+                      accent="amber"
+                      testId="wizard-party-email-to"
+                    />
+                    <EmailChipInput
+                      label={isSupplierStream ? 'Supplier Email — CC(s)' : 'Customer / Store Email — CC(s)'}
+                      value={supplierEmailCc}
+                      onChange={setSupplierEmailCc}
+                      placeholder={isSupplierStream ? 'rep@supplier.com' : 'accounting@customer.com'}
+                      emptyText="No CC recipients."
+                      accent="slate"
+                      testId="wizard-party-email-cc"
+                    />
                   </div>
 
                   {/* Base Internal / Finance Recipients for Pickup Email (Admin Only) */}

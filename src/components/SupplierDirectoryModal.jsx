@@ -21,6 +21,7 @@ import {
 import { authService } from '../services/authService';
 import { formatDateTimeYmdHm } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
+import EmailChipInput from './EmailChipInput';
 
 const EMPTY_FORM = {
   id: '',
@@ -50,9 +51,14 @@ export default function SupplierDirectoryModal({
   const isAdminOrSuperAdmin = effectiveUser?.role === 'super_admin' || effectiveUser?.role === 'admin';
   const canEditDirectory = isAdminOrSuperAdmin;
   const canDeleteDirectory = isAdminOrSuperAdmin;
-  const modeIsTest = Boolean(isTestMode);
+  const [scopeIsTest, setScopeIsTest] = useState(() => Boolean(isTestMode));
+  useEffect(() => {
+    setScopeIsTest(Boolean(isTestMode));
+  }, [isTestMode]);
+  const modeIsTest = isEmbeddedPage ? scopeIsTest : Boolean(isTestMode);
   const [contacts, setContacts] = useState(() => supplierDirectoryService.getCachedDirectory({ isTestMode: modeIsTest }));
   const [isLoading, setIsLoading] = useState(false);
+  const [isSyncingBackfill, setIsSyncingBackfill] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -93,7 +99,14 @@ export default function SupplierDirectoryModal({
         if (active && Array.isArray(list)) {
           setContacts(list);
         }
+        return supplierDirectoryService.backfillFromReports({ isTestMode: modeIsTest });
       })
+      .then((res) => {
+        if (active && res && (res.added > 0 || res.updated > 0) && Array.isArray(res.directory)) {
+          setContacts(res.directory);
+        }
+      })
+      .catch(() => {})
       .finally(() => {
         if (active) setIsLoading(false);
       });
@@ -115,6 +128,26 @@ export default function SupplierDirectoryModal({
       );
     });
   }, [contacts, searchTerm]);
+
+  const handleManualSyncFromReports = async () => {
+    setIsSyncingBackfill(true);
+    setFeedback(null);
+    try {
+      const res = await supplierDirectoryService.backfillFromReports({ isTestMode: modeIsTest });
+      if (Array.isArray(res?.directory)) {
+        setContacts(res.directory);
+      }
+      const msg = (res?.added || 0) + (res?.updated || 0) > 0
+        ? `Synced ${res.added} new and ${res.updated} updated supplier(s) from ${modeIsTest ? 'Test' : 'Live'} RMAs.`
+        : `All ${modeIsTest ? 'Test' : 'Live'} RMA supplier emails are already up to date.`;
+      setFeedback({ type: 'success', message: msg });
+      onShowToast?.(msg, 'success');
+    } catch (err) {
+      setFeedback({ type: 'error', message: err?.message || 'Failed syncing suppliers from RMAs.' });
+    } finally {
+      setIsSyncingBackfill(false);
+    }
+  };
 
   if (!isAdminOrSuperAdmin) return null;
   if (!isOpen && !isEmbeddedPage) return null;
@@ -248,16 +281,59 @@ export default function SupplierDirectoryModal({
             </div>
           </div>
 
-          {!isEmbeddedPage && (
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {isEmbeddedPage && (
+              <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setScopeIsTest(false)}
+                  data-testid="supplier-dir-scope-live"
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                    !scopeIsTest
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                  }`}
+                >
+                  Live Mode
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScopeIsTest(true)}
+                  data-testid="supplier-dir-scope-test"
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                    scopeIsTest
+                      ? 'bg-amber-600 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                  }`}
+                >
+                  Test Mode
+                </button>
+              </div>
+            )}
             <button
               type="button"
-              onClick={onClose}
-              aria-label="Close Supplier Emails Directory"
-              className="p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-xl transition-colors cursor-pointer shrink-0"
+              onClick={handleManualSyncFromReports}
+              disabled={isSyncingBackfill}
+              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer disabled:opacity-50 ${
+                isEmbeddedPage
+                  ? 'bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                  : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
+              }`}
+              title="Import any existing supplier name & email pairs from RMA records in this mode"
             >
-              <X className="w-5 h-5" />
+              {isSyncingBackfill ? 'Syncing...' : 'Sync Existing RMAs'}
             </button>
-          )}
+            {!isEmbeddedPage && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close Supplier Emails Directory"
+                className="p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-xl transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Controls Bar */}
@@ -361,30 +437,24 @@ export default function SupplierDirectoryModal({
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-black text-slate-700 dark:text-slate-200 mb-1">
-                    Primary Email(s) — TO
-                  </label>
-                  <input
-                    type="text"
-                    value={form.email_to}
-                    onChange={(e) => setForm((p) => ({ ...p, email_to: e.target.value }))}
-                    placeholder="claims@supplier.com, rtv@supplier.com"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-black text-slate-700 dark:text-slate-200 mb-1">
-                    CC Email(s) (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={form.email_cc}
-                    onChange={(e) => setForm((p) => ({ ...p, email_cc: e.target.value }))}
-                    placeholder="billing@supplier.com, rep@supplier.com"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
+                <EmailChipInput
+                  label="Primary Email(s) — TO"
+                  value={form.email_to}
+                  onChange={(nextVal) => setForm((p) => ({ ...p, email_to: nextVal }))}
+                  placeholder="claims@supplier.com"
+                  emptyText="No primary recipient added."
+                  accent="indigo"
+                  testId="supplier-dir-email-to"
+                />
+                <EmailChipInput
+                  label="CC Email(s) (Optional)"
+                  value={form.email_cc}
+                  onChange={(nextVal) => setForm((p) => ({ ...p, email_cc: nextVal }))}
+                  placeholder="billing@supplier.com"
+                  emptyText="No CC recipients."
+                  accent="slate"
+                  testId="supplier-dir-email-cc"
+                />
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-black text-slate-700 dark:text-slate-200 mb-1">
                     Notes / Pickup Instructions (Optional)

@@ -45,13 +45,14 @@ import { notificationService } from '../services/notificationService';
 import { supplierDirectoryService } from '../services/supplierDirectoryService';
 import SupplierFollowUpModal from './SupplierFollowUpModal';
 import FollowUpTimelineCard from './FollowUpTimelineCard';
+import EmailChipInput from './EmailChipInput';
 import { getCleanHumanWorkflowStatus, normalizeSupplierGroupKey } from '../utils/followUpWorkflow';
 import {
   isSplitChildTicket,
   isSplitParentTicket,
   hasAssignedSku,
   cleanExplanationText,
-  mapReasonToConditionGrade,
+  buildPhotoLightboxGps,
   normalizeWarehouseLocation,
   getRealPhotos,
   isUnlabeledBarcode,
@@ -492,7 +493,6 @@ export default function QuickRMAActionModal({
       const childRmaNumber = candidateSuffixes.find((num) => !takenSet.has(num)) || `${report.rma_number}-F`;
 
       const timestamp = new Date().toISOString();
-      const autoGrade = mapReasonToConditionGrade(report.reason);
       const p1Disp = splitPart1Choice === 'pending' ? 'Pending' : splitPart1Choice;
       const p2Disp = splitPart2Choice === 'pending' ? 'Pending' : splitPart2Choice;
 
@@ -516,7 +516,6 @@ export default function QuickRMAActionModal({
         unit_name: report.unit_name || 'pc',
         quantity: p2Qty,
         total_quantity: p2Qty,
-        condition_grade: autoGrade,
         disposition: p2Disp,
         warehouse_location: resolveSplitLocation(splitPart2Choice, report),
         status: resolveSplitDbStatus(splitPart2Choice, isSupplier),
@@ -809,13 +808,14 @@ export default function QuickRMAActionModal({
         set.add(s);
       }
     });
+    const modeIsTest = Boolean(report ? isTestRecord(report) : isTestMode);
     (recentReportsList || []).forEach(r => {
+      if (Boolean(isTestRecord(r)) !== modeIsTest) return;
       const s = (r.supplier_name || '').trim();
       if (isRealSupplierName(s)) {
         set.add(s);
       }
     });
-    const modeIsTest = Boolean(report && isTestRecord(report));
     (supplierDirectoryService.getCachedDirectory({ isTestMode: modeIsTest }) || []).forEach(c => {
       const s = (c.supplier_name || '').trim();
       if (isRealSupplierName(s)) {
@@ -823,7 +823,7 @@ export default function QuickRMAActionModal({
       }
     });
     return Array.from(set).sort();
-  }, [savedProductsList, recentReportsList, report]);
+  }, [savedProductsList, recentReportsList, report, isTestMode]);
 
   // Reset edit mode & Advanced accordions only when opening modal or switching to a different RMA ticket
   useEffect(() => {
@@ -1262,7 +1262,7 @@ export default function QuickRMAActionModal({
       };
 
       const saveIsTest = Boolean((adminIsTest !== null && adminIsTest !== undefined) ? adminIsTest : isTestRecord(report));
-      if (isSupplierEditStream && isRealSupplierName(cleanSupplier) && (cleanSupplierEmailTo || cleanSupplierEmailCc)) {
+      if (isRealSupplierName(cleanSupplier) && (cleanSupplierEmailTo || cleanSupplierEmailCc)) {
         supplierDirectoryService.upsertFromSubmission(
           {
             supplier_name: cleanSupplier,
@@ -1574,7 +1574,8 @@ export default function QuickRMAActionModal({
                             initialIndex: idx,
                             url,
                             title: report.name || `Return ${report.rma_number}`,
-                            subtitle: `Photo ${idx + 1}/${photoList.length} • RMA #${report.rma_number}`
+                            subtitle: `Photo ${idx + 1}/${photoList.length} • RMA #${report.rma_number}`,
+                            ...buildPhotoLightboxGps(report)
                           })}
                           className="w-10 h-10 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-600 hover:scale-105 shadow-xs transition-transform cursor-zoom-in inline-block"
                           title="Click to zoom proof photo"
@@ -1701,7 +1702,8 @@ export default function QuickRMAActionModal({
                             initialIndex: pIdx,
                             url: photoUrl,
                             title: aiMetadata?.document_type || 'Paperwork Document',
-                            subtitle: `Paperwork ${pIdx + 1}/${paperworkList.length} • DR #${adminDrNumber || report.invoice_dr_number || 'N/A'}`
+                            subtitle: `Paperwork ${pIdx + 1}/${paperworkList.length} • DR #${adminDrNumber || report.invoice_dr_number || 'N/A'}`,
+                            ...buildPhotoLightboxGps(report)
                           })}
                           className="w-12 h-12 rounded-xl overflow-hidden border border-violet-200 dark:border-violet-800 hover:scale-105 shadow-xs transition-transform cursor-zoom-in shrink-0 relative"
                           title={`Click to view paperwork photo ${pIdx + 1}`}
@@ -2036,24 +2038,24 @@ export default function QuickRMAActionModal({
                         </div>
                         {isSupplierStream && (
                           <>
-                            <div>
-                              <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Supplier Email (To)</label>
-                              <input
-                                type="text"
+                            <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                              <EmailChipInput
+                                label="Supplier Email (To)"
                                 value={adminSupplierEmailTo}
-                                onChange={(e) => setAdminSupplierEmailTo(e.target.value)}
-                                placeholder="claims@supplier.com (auto-fills)"
-                                className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono"
+                                onChange={setAdminSupplierEmailTo}
+                                placeholder="claims@supplier.com"
+                                emptyText="Auto-fills from Supplier Directory or add manually."
+                                accent="indigo"
+                                testId="quick-modal-supplier-email-to"
                               />
-                            </div>
-                            <div>
-                              <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Supplier Email (CC)</label>
-                              <input
-                                type="text"
+                              <EmailChipInput
+                                label="Supplier Email (CC)"
                                 value={adminSupplierEmailCc}
-                                onChange={(e) => setAdminSupplierEmailCc(e.target.value)}
-                                placeholder="coordinator@supplier.com (optional)"
-                                className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono"
+                                onChange={setAdminSupplierEmailCc}
+                                placeholder="coordinator@supplier.com"
+                                emptyText="No CC recipients."
+                                accent="slate"
+                                testId="quick-modal-supplier-email-cc"
                               />
                             </div>
                           </>
