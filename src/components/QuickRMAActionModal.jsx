@@ -511,7 +511,7 @@ export default function QuickRMAActionModal({
         barcode: report.barcode,
         code: report.code,
         name: report.name,
-        supplier_name: report.supplier_name || 'Pending Assignment',
+        supplier_name: isSupplier ? (report.supplier_name || 'Pending Assignment') : null,
         price: report.price || 0,
         price_with_vat: report.price_with_vat || 0,
         unit_name: report.unit_name || 'pc',
@@ -946,18 +946,20 @@ export default function QuickRMAActionModal({
     ) {
       setAdminSku(candidateSku);
     }
-    const sup = String(item.supplierName || item.supplier_name || item.supplier || '').trim();
-    if (sup && !/^(pending assignment|unassigned|warehouse|n\/a)$/i.test(sup)) {
-      const prevSupKey = normalizeSupplierGroupKey(adminSupplierName);
-      const nextSupKey = normalizeSupplierGroupKey(sup);
-      setAdminSupplierName(sup);
-      const dirMatch = supplierDirectoryService.findBySupplierName(sup, { isTestMode: Boolean(report && isTestRecord(report)) });
-      if (dirMatch) {
-        setAdminSupplierEmailTo((prev) => (prevSupKey !== nextSupKey || !prev.trim()) ? (dirMatch.email_to || '') : prev);
-        setAdminSupplierEmailCc((prev) => (prevSupKey !== nextSupKey || !prev.trim()) ? (dirMatch.email_cc || '') : prev);
-      } else if (prevSupKey !== nextSupKey) {
-        setAdminSupplierEmailTo('');
-        setAdminSupplierEmailCc('');
+    if (report?.rma_type === 'supplier_outbound') {
+      const sup = String(item.supplierName || item.supplier_name || item.supplier || '').trim();
+      if (sup && !/^(pending assignment|unassigned|warehouse|n\/a)$/i.test(sup)) {
+        const prevSupKey = normalizeSupplierGroupKey(adminSupplierName);
+        const nextSupKey = normalizeSupplierGroupKey(sup);
+        setAdminSupplierName(sup);
+        const dirMatch = supplierDirectoryService.findBySupplierName(sup, { isTestMode: Boolean(report && isTestRecord(report)) });
+        if (dirMatch) {
+          setAdminSupplierEmailTo((prev) => (prevSupKey !== nextSupKey || !prev.trim()) ? (dirMatch.email_to || '') : prev);
+          setAdminSupplierEmailCc((prev) => (prevSupKey !== nextSupKey || !prev.trim()) ? (dirMatch.email_cc || '') : prev);
+        } else if (prevSupKey !== nextSupKey) {
+          setAdminSupplierEmailTo('');
+          setAdminSupplierEmailCc('');
+        }
       }
     }
     if (item.unitName || item.unit_name) {
@@ -1145,11 +1147,10 @@ export default function QuickRMAActionModal({
         updates.price = safeNetPrice;
         updates.price_with_vat = safeVatPrice;
       }
-      if (cleanSupplier) {
-        updates.supplier_name = cleanSupplier;
-      }
-
-      if (isSupplierEditStream || cleanSupplierEmailTo || cleanSupplierEmailCc) {
+      if (isSupplierEditStream) {
+        if (cleanSupplier) {
+          updates.supplier_name = cleanSupplier;
+        }
         const cleanFu = { ...prevFu };
         delete cleanFu.by_supplier;
         delete cleanFu.item_emails;
@@ -1169,12 +1170,9 @@ export default function QuickRMAActionModal({
           };
         }
         updates.ai_document_metadata = baseMeta;
-      } else if (cleanSupplier && Object.keys(prevPu).length > 0) {
-        baseMeta.supplier_pickup = {
-          ...prevPu,
-          supplier_name: cleanSupplier
-        };
-        updates.ai_document_metadata = baseMeta;
+      } else {
+        // Customer Hub RMAs must have zero supplier linkage
+        updates.supplier_name = null;
       }
 
       if (isAdminOrSuperRole && adminQuantity) {
@@ -1243,7 +1241,9 @@ export default function QuickRMAActionModal({
         if (fbErr) throw fbErr;
       }
 
-      const resolvedSupplierDisplay = updates.supplier_name || cleanSupplier || report.supplier_name || 'Pending Assignment';
+      const resolvedSupplierDisplay = isSupplierEditStream
+        ? (updates.supplier_name || cleanSupplier || report.supplier_name || 'Pending Assignment')
+        : null;
 
       const updatedReport = {
         ...report,
@@ -1261,7 +1261,7 @@ export default function QuickRMAActionModal({
       };
 
       const saveIsTest = Boolean((adminIsTest !== null && adminIsTest !== undefined) ? adminIsTest : isTestRecord(report));
-      if (isRealSupplierName(cleanSupplier) && (cleanSupplierEmailTo || cleanSupplierEmailCc)) {
+      if (isSupplierEditStream && isRealSupplierName(cleanSupplier) && (cleanSupplierEmailTo || cleanSupplierEmailCc)) {
         supplierDirectoryService.upsertFromSubmission(
           {
             supplier_name: cleanSupplier,
@@ -1766,12 +1766,14 @@ export default function QuickRMAActionModal({
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 text-[11px]">
-                      <div className="flex items-start gap-1.5 min-w-0">
-                        <span className="text-slate-400 text-[10px] uppercase font-bold shrink-0">Supplier:</span>
-                        <strong className={`break-words ${adminSupplierName || report.supplier_name ? 'text-slate-800 dark:text-slate-200' : 'text-amber-600 dark:text-amber-400'}`}>
-                          {adminSupplierName || report.supplier_name || 'Pending Assignment'}
-                        </strong>
-                      </div>
+                      {isSupplierStream && (
+                        <div className="flex items-start gap-1.5 min-w-0">
+                          <span className="text-slate-400 text-[10px] uppercase font-bold shrink-0">Supplier:</span>
+                          <strong className={`break-words ${adminSupplierName || report.supplier_name ? 'text-slate-800 dark:text-slate-200' : 'text-amber-600 dark:text-amber-400'}`}>
+                            {adminSupplierName || report.supplier_name || 'Pending Assignment'}
+                          </strong>
+                        </div>
+                      )}
                       {report.rma_type !== 'supplier_outbound' && (adminStoreBranch || (report.store_branch && report.store_branch !== 'Direct Return')) && (
                         <div className="flex items-start gap-1.5 min-w-0">
                           <span className="text-slate-400 text-[10px] uppercase font-bold shrink-0">Store Branch:</span>
@@ -1994,38 +1996,40 @@ export default function QuickRMAActionModal({
                       </div>
                     )}
 
-                    {/* Supplier, Warehouse Location, AE & Product Expiry Information */}
+                    {/* Supplier (Supplier RTV only), Warehouse Location, AE & Product Expiry Information */}
                     <div className="space-y-2">
                       <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Supplier, Logistics &amp; Product Expiry Information
+                        {isSupplierStream ? 'Supplier, Logistics & Product Expiry Information' : 'Logistics & Product Expiry Information'}
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div>
-                          <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Supplier Name</label>
-                          <input
-                            type="text"
-                            list="admin-supplier-suggestions"
-                            value={adminSupplierName}
-                            onChange={(e) => {
-                              const nextVal = e.target.value;
-                              const prevKey = normalizeSupplierGroupKey(adminSupplierName);
-                              const nextKey = normalizeSupplierGroupKey(nextVal);
-                              setAdminSupplierName(nextVal);
-                              const dirMatch = supplierDirectoryService.findBySupplierName(nextVal, { isTestMode: Boolean(report && isTestRecord(report)) });
-                              if (dirMatch) {
-                                if (prevKey !== nextKey || !adminSupplierEmailTo.trim()) {
-                                  setAdminSupplierEmailTo(dirMatch.email_to || '');
-                                  setAdminSupplierEmailCc(dirMatch.email_cc || '');
+                        {isSupplierStream && (
+                          <div>
+                            <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Supplier Name</label>
+                            <input
+                              type="text"
+                              list="admin-supplier-suggestions"
+                              value={adminSupplierName}
+                              onChange={(e) => {
+                                const nextVal = e.target.value;
+                                const prevKey = normalizeSupplierGroupKey(adminSupplierName);
+                                const nextKey = normalizeSupplierGroupKey(nextVal);
+                                setAdminSupplierName(nextVal);
+                                const dirMatch = supplierDirectoryService.findBySupplierName(nextVal, { isTestMode: Boolean(report && isTestRecord(report)) });
+                                if (dirMatch) {
+                                  if (prevKey !== nextKey || !adminSupplierEmailTo.trim()) {
+                                    setAdminSupplierEmailTo(dirMatch.email_to || '');
+                                    setAdminSupplierEmailCc(dirMatch.email_cc || '');
+                                  }
+                                } else if (prevKey !== nextKey) {
+                                  setAdminSupplierEmailTo('');
+                                  setAdminSupplierEmailCc('');
                                 }
-                              } else if (prevKey !== nextKey) {
-                                setAdminSupplierEmailTo('');
-                                setAdminSupplierEmailCc('');
-                              }
-                            }}
-                            placeholder="e.g. Suy Sing Commercial Corp"
-                            className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
-                          />
-                        </div>
+                              }}
+                              placeholder="e.g. Suy Sing Commercial Corp"
+                              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
+                            />
+                          </div>
+                        )}
                         <div>
                           <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Product Expiry Date</label>
                           <input

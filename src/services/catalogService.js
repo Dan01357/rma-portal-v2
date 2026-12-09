@@ -1371,24 +1371,20 @@ export const catalogService = {
     const effectiveGrade = condition_grade || mapReasonToConditionGrade(reason);
 
     const isSupplierOutbound = effectiveRmaType === 'supplier_outbound';
-    // Every new RMA defaults to "Pending Assignment" unless an explicit supplier was provided
-    const resolvedSupplierName = this._pickRealSupplier(
-      supplier_name,
-      supplier
-    );
+    // Strict Customer Hub vs. Supplier RTV separation:
+    // - Customer Hub (customer_inbound) RMAs MUST save with NO supplier_name (null) and ZERO Supplier Directory linkage.
+    // - Supplier RTV (supplier_outbound) RMAs default to "Pending Assignment" unless an explicit supplier was provided.
+    const resolvedSupplierName = isSupplierOutbound
+      ? this._pickRealSupplier(supplier_name, supplier)
+      : null;
 
     const nowIso = new Date().toISOString();
     const existingFollowUpMeta = (ai_document_metadata?.follow_up && typeof ai_document_metadata.follow_up === 'object')
       ? { ...ai_document_metadata.follow_up }
       : {};
-    let customerFollowUpDefault = true;
-    try {
-      customerFollowUpDefault = notificationService.getDailyFollowUpConfig()?.customerFollowUpDefaultEnabled !== false;
-    } catch {}
 
-    const shouldStartFollowUp =
-      existingFollowUpMeta.enabled !== false &&
-      (effectiveRmaType === 'supplier_outbound' || customerFollowUpDefault || existingFollowUpMeta.enabled === true);
+    // 10-Calendar-Day Supplier Pickup Follow-Up applies STRICTLY to Supplier RTV (supplier_outbound) only.
+    const shouldStartFollowUp = isSupplierOutbound && existingFollowUpMeta.enabled !== false;
 
     if (shouldStartFollowUp) {
       existingFollowUpMeta.enabled = true;
@@ -1415,9 +1411,15 @@ export const catalogService = {
           }
         } catch {}
       }
-    } else if (existingFollowUpMeta.enabled === undefined) {
+    } else {
       existingFollowUpMeta.enabled = false;
-      existingFollowUpMeta.manually_disabled = true;
+      if (!isSupplierOutbound) {
+        delete existingFollowUpMeta.supplier_name;
+        delete existingFollowUpMeta.supplier_email_to;
+        delete existingFollowUpMeta.supplier_email_cc;
+      } else if (existingFollowUpMeta.enabled === undefined) {
+        existingFollowUpMeta.manually_disabled = true;
+      }
     }
 
     const mergedMetadata = {
@@ -2305,24 +2307,36 @@ export const catalogService = {
       console.warn('Notice querying pending rma_reports:', e.message);
     }
 
-    // 3. Update all pending RMA reports that referenced this barcode
+    // 3. Update all pending RMA reports that referenced this barcode.
+    // Strict Customer Hub vs Supplier RTV separation: NEVER backfill catalog supplier_name onto customer_inbound RMAs!
     try {
+      const commonBackfill = {
+        code: updates.code,
+        name: updates.name,
+        price: updates.price,
+        price_with_vat: updates.price_with_vat,
+        unit_name: updates.unit_name,
+        ae_name: updates.ae_name,
+        ae_email: updates.ae_email,
+        company: updates.company,
+        status: 'pending'
+      };
       await supabase
         .from('rma_reports')
         .update({
-          code: updates.code,
-          name: updates.name,
-          supplier_name: updates.supplier_name,
-          price: updates.price,
-          price_with_vat: updates.price_with_vat,
-          unit_name: updates.unit_name,
-          ae_name: updates.ae_name,
-          ae_email: updates.ae_email,
-          company: updates.company,
-          status: 'pending'
+          ...commonBackfill,
+          supplier_name: updates.supplier_name
         })
         .eq('barcode', cleanBarcode)
-        .eq('status', 'pending_admin_details');
+        .eq('status', 'pending_admin_details')
+        .eq('rma_type', 'supplier_outbound');
+
+      await supabase
+        .from('rma_reports')
+        .update(commonBackfill)
+        .eq('barcode', cleanBarcode)
+        .eq('status', 'pending_admin_details')
+        .neq('rma_type', 'supplier_outbound');
     } catch (e) {
       console.warn('Failed to backfill rma_reports:', e.message);
     }
@@ -2334,11 +2348,12 @@ export const catalogService = {
       try {
         const isTestActive = isSuperAdminTestModeActive();
         for (const rep of pendingReportsToNotify) {
+          const isSupplierRep = rep?.rma_type === 'supplier_outbound';
           const enrichedReport = {
             ...rep,
             code: updates.code,
             name: updates.name,
-            supplier_name: updates.supplier_name,
+            ...(isSupplierRep ? { supplier_name: updates.supplier_name } : { supplier_name: null }),
             price: updates.price,
             price_with_vat: updates.price_with_vat,
             unit_name: updates.unit_name,
@@ -3167,26 +3182,37 @@ export const catalogService = {
       delete updatedMeta.resolved_by;
     }
 
+    const isSupplierRtvRow = (payload.rma_type || existing?.rma_type) === 'supplier_outbound';
     const prevFollowUp = (existingMeta.follow_up && typeof existingMeta.follow_up === 'object')
       ? { ...existingMeta.follow_up }
       : {};
     const isPickupRecorded = payload.status === 'picked_up' || Boolean(payload.metadataPatch?.supplier_pickup?.picked_up_at);
-    const effectiveSup = payload.supplier_name || existing?.supplier_name;
 
-    if (isPickupRecorded) {
+    if (isSupplierRtvRow) {
+      if (isPickupRecorded) {
+        updatedMeta.follow_up = {
+          ...prevFollowUp,
+          enabled: false,
+          picked_up_at: payload.metadataPatch?.supplier_pickup?.picked_up_at || prevFollowUp.picked_up_at || nowIso,
+          case_closed_at: prevFollowUp.case_closed_at || nowIso,
+          case_status: 'picked_up_closed'
+        };
+      } else if (prevFollowUp.manually_disabled !== true && prevFollowUp.enabled !== false) {
+        updatedMeta.follow_up = {
+          ...prevFollowUp,
+          enabled: true,
+          started_at: prevFollowUp.started_at || nowIso
+        };
+      }
+    } else {
+      // Customer Hub RMAs NEVER run the Supplier RTV 10-day pickup countdown or attach supplier emails
       updatedMeta.follow_up = {
         ...prevFollowUp,
-        enabled: false,
-        picked_up_at: payload.metadataPatch?.supplier_pickup?.picked_up_at || prevFollowUp.picked_up_at || nowIso,
-        case_closed_at: prevFollowUp.case_closed_at || nowIso,
-        case_status: 'picked_up_closed'
+        enabled: false
       };
-    } else if (prevFollowUp.manually_disabled !== true && prevFollowUp.enabled !== false) {
-      updatedMeta.follow_up = {
-        ...prevFollowUp,
-        enabled: true,
-        started_at: prevFollowUp.started_at || nowIso
-      };
+      delete updatedMeta.follow_up.supplier_name;
+      delete updatedMeta.follow_up.supplier_email_to;
+      delete updatedMeta.follow_up.supplier_email_cc;
     }
 
     let baseNotes = String(existing?.notes || '').replace(/\s*\[REORDER:[^\]]*\]/gi, '').trim();
@@ -3206,12 +3232,20 @@ export const catalogService = {
       ...(preservedNotes !== undefined ? { notes: preservedNotes } : {})
     };
 
-    if (payload.supplier_name && String(payload.supplier_name).trim()) {
+    if (isSupplierRtvRow && payload.supplier_name && String(payload.supplier_name).trim()) {
       updates.supplier_name = String(payload.supplier_name).trim();
       if (updatedMeta.supplier_pickup && typeof updatedMeta.supplier_pickup === 'object') {
         updatedMeta.supplier_pickup = {
           ...updatedMeta.supplier_pickup,
           supplier_name: updates.supplier_name
+        };
+      }
+    } else if (!isSupplierRtvRow) {
+      updates.supplier_name = null;
+      if (updatedMeta.supplier_pickup && typeof updatedMeta.supplier_pickup === 'object') {
+        updatedMeta.supplier_pickup = {
+          ...updatedMeta.supplier_pickup,
+          supplier_name: ''
         };
       }
     }
@@ -3777,6 +3811,20 @@ export const catalogService = {
         : getRealPhotos(custRep.photos);
       const verifiedQty = Number(prevMeta?.customer_pickup?.received_quantity || custRep.quantity || custRep.total_quantity || 1);
 
+      // Only when explicitly forwarded to Supplier RTV should the resulting supplier_outbound record
+      // resolve a supplier_name (from the product catalog if available, otherwise 'Pending Assignment').
+      let resolvedRtvSupplier = isRealSupplierName(custRep.supplier_name) ? custRep.supplier_name.trim() : '';
+      if (!resolvedRtvSupplier && custRep.barcode && !isUnlabeledBarcode(custRep.barcode)) {
+        try {
+          const matchedProd = await this.findProduct(custRep.barcode);
+          const prodSup = matchedProd?.supplier_name || matchedProd?.supplierName || '';
+          if (isRealSupplierName(prodSup)) {
+            resolvedRtvSupplier = prodSup.trim();
+          }
+        } catch {}
+      }
+      const finalRtvSupplier = resolvedRtvSupplier || 'Pending Assignment';
+
       const supplierPayload = {
         rma_number: newRtvNumber,
         rma_type: 'supplier_outbound',
@@ -3787,7 +3835,7 @@ export const catalogService = {
         total_quantity: verifiedQty,
         total_items: 1,
         unit_name: custRep.unit_name || 'pc',
-        supplier_name: isRealSupplierName(custRep.supplier_name) ? custRep.supplier_name.trim() : 'Pending Assignment',
+        supplier_name: finalRtvSupplier,
         price: Number(custRep.price || 0),
         price_with_vat: Number(custRep.price_with_vat || 0),
         status: 'pending',

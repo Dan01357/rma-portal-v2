@@ -291,7 +291,8 @@ export const supplierDirectoryService = {
 
     const { data: rows, error } = await supabase
       .from('rma_reports')
-      .select('supplier_name, rma_number, notes, ai_document_metadata, created_at')
+      .select('rma_type, supplier_name, rma_number, notes, ai_document_metadata, created_at')
+      .eq('rma_type', 'supplier_outbound')
       .order('created_at', { ascending: false })
       .limit(1000);
 
@@ -304,6 +305,7 @@ export const supplierDirectoryService = {
     const nowIso = new Date().toISOString();
 
     for (const row of rows) {
+      if (row?.rma_type !== 'supplier_outbound') continue;
       const meta = (row?.ai_document_metadata && typeof row.ai_document_metadata === 'object')
         ? row.ai_document_metadata
         : {};

@@ -70,6 +70,21 @@ const splitEmailList = (raw) => {
   return Array.from(seen);
 };
 
+// Preserves synthetic/fake test emails (e.g. .local, .test, .example) for Test Mode audit previews;
+// api/send-email.js strips unroutable domains before SMTP delivery while showing them in the Test Isolation Audit banner.
+const splitEmailListPreserveSynthetic = (raw) => {
+  if (!raw) return [];
+  const arr = Array.isArray(raw) ? raw : String(raw).split(/[,;\s]+/);
+  const seen = new Set();
+  for (const entry of arr) {
+    const clean = String(entry || '').trim().toLowerCase();
+    if (clean && clean.includes('@') && clean.includes('.')) {
+      seen.add(clean);
+    }
+  }
+  return Array.from(seen);
+};
+
 export const EMAIL_PROFILE_TYPES = [
   { id: 'new_rma', label: 'New RMA Return Report Alert', badge: 'Intake', description: 'Dispatched immediately when any new Customer or Supplier RMA report is filed.' },
   { id: 'pickup_debit_claim', label: 'Driver Pickup — Debit Claim', badge: 'Pickup + PDF', description: 'Vendor pickup verification with signed Debit Claim PDF attachment & photos.' },
@@ -1032,6 +1047,8 @@ export const notificationService = {
 
     (effectiveReports || []).forEach((rep) => {
       if (!rep) return;
+      // Strict Customer Hub vs. Supplier RTV separation: NEVER collect Supplier Directory emails for Customer Hub RMAs!
+      if (rep.rma_type !== 'supplier_outbound') return;
       const meta = (rep.ai_document_metadata && typeof rep.ai_document_metadata === 'object') ? rep.ai_document_metadata : {};
       const pu = (meta.supplier_pickup && typeof meta.supplier_pickup === 'object') ? meta.supplier_pickup : {};
       addTo(pu.supplier_email_to);
@@ -1092,8 +1109,9 @@ export const notificationService = {
 
     let supplierToList = [];
     let supplierCcList = [];
-    if (includeFollowUpRecipients && !excludeSuppliers) {
-      // Look up Live Supplier Directory contacts for the supplier names on the report (never using Test Supplier emails)
+    const hasSupplierOutboundReport = effectiveReports.some((rep) => rep?.rma_type === 'supplier_outbound');
+    if (includeFollowUpRecipients && !excludeSuppliers && hasSupplierOutboundReport) {
+      // Look up Live Supplier Directory contacts ONLY for supplier_outbound reports (never Customer Hub, never Test Supplier emails)
       const liveDir = this._readCachedSupplierDirectory(false);
       const liveDirMap = new Map();
       liveDir.forEach((ent) => {
@@ -1107,6 +1125,7 @@ export const notificationService = {
       });
       const supNames = new Set();
       effectiveReports.forEach((rep) => {
+        if (rep?.rma_type !== 'supplier_outbound') return;
         const puSup = rep?.ai_document_metadata?.supplier_pickup?.supplier_name;
         if (puSup && isRealSupplierName(puSup)) supNames.add(puSup);
         if (rep?.supplier_name && isRealSupplierName(rep.supplier_name)) {
@@ -1236,10 +1255,11 @@ export const notificationService = {
         </div>`
       : '';
 
+    const isSupplierReport = report?.rma_type === 'supplier_outbound';
     const statusDate = formatMonthDayYear(report.created_at || new Date());
-    const greetingTarget = report.supplier_name && isRealSupplierName(report.supplier_name)
-      ? report.supplier_name
-      : (config.companyName || 'Team');
+    const greetingTarget = isSupplierReport
+      ? (report.supplier_name && isRealSupplierName(report.supplier_name) ? report.supplier_name : (config.companyName || 'Team'))
+      : (report.store_branch || config.companyName || 'Team');
 
     const introHtml = `A new RMA return report <strong>${escapeEmailHtml(rmaNumber)}</strong> has been filed (${escapeEmailHtml(formatDateTimeYmdHm(report.created_at || new Date()))}).`;
 
@@ -1252,7 +1272,7 @@ export const notificationService = {
       ...(report.code ? [['SKU / Item Code', `<span style="font-family: monospace;">${escapeEmailHtml(report.code)}</span>`]] : []),
       ['Return Quantity', `<strong>${escapeEmailHtml(String(report.quantity || 1))} ${escapeEmailHtml(report.unit_name || report.unit || 'pc')}</strong>`],
       ['Expiry Date (YYYY-MM-DD)', expiryInfo.html],
-      ['Supplier / Brand', escapeEmailHtml(report.supplier_name || report.supplierName || 'Pending Assignment')],
+      ...(isSupplierReport ? [['Supplier / Brand', escapeEmailHtml(report.supplier_name || report.supplierName || 'Pending Assignment')]] : []),
       ...((report.si_number || report.dr_number || report.po_number)
         ? [['Commercial Docs', `<span style="font-family: monospace; font-size: 12px;">${[
             report.si_number ? `SI: ${escapeEmailHtml(report.si_number)}` : '',
@@ -1292,7 +1312,7 @@ export const notificationService = {
           `).join('')}
         </tbody>
       </table>
-      ${renderIncidentWorkflowBulletsHtml(wf)}
+      ${isSupplierReport ? renderIncidentWorkflowBulletsHtml(wf) : ''}
     `;
 
     const itemsRows = [{
@@ -1328,8 +1348,8 @@ export const notificationService = {
         </thead>
         <tbody>
           ${itemsRows.map((it) => {
-            const itSup = it.supplier_name || it.supplierName || it.supplier || '';
-            const supBadge = isRealSupplierName(itSup) ? ` • Supplier: ${escapeEmailHtml(itSup)}` : '';
+            const itSup = isSupplierReport ? (it.supplier_name || it.supplierName || it.supplier || '') : '';
+            const supBadge = (isSupplierReport && isRealSupplierName(itSup)) ? ` • Supplier: ${escapeEmailHtml(itSup)}` : '';
             const itSku = it.code && it.code !== it.barcode ? `SKU: ${escapeEmailHtml(it.code)}` : '';
             const itBc = it.barcode ? `BC: ${escapeEmailHtml(it.barcode)}` : '';
             const itExp = formatDateYmd(it.expiry_date) || 'N/A';
@@ -1833,9 +1853,11 @@ export const notificationService = {
       },
       pickup_debit_claim: {
         badge: isCustomerStream
-          ? (isBatch ? `CONSOLIDATED CUSTOMER HANDOVER — CREDIT / RETURN (${effectiveReports.length} RMAs)` : 'CUSTOMER HANDOVER — CREDIT / RETURN')
+          ? (isBatch ? `CONSOLIDATED CUSTOMER RETURN — CREDIT MEMO / HANDOVER (${effectiveReports.length} RMAs)` : 'CUSTOMER RETURN — CREDIT MEMO / HANDOVER')
           : (isBatch ? `CONSOLIDATED DRIVER PICKUP — DEBIT CLAIM (${effectiveReports.length} RMAs)` : 'DRIVER PICKUP — DEBIT CLAIM'),
-        title: `Driver Picked Up for Debit Claim: ${refHeadline}`,
+        title: isCustomerStream
+          ? `Customer Return — Credit Memo / Handover: ${refHeadline}`
+          : `Driver Picked Up for Debit Claim: ${refHeadline}`,
         headerBg: '#1e3a8a',
         subtitle: isCustomerStream
           ? 'Customer Return Handover • Credit Return Form PDF Attached'
@@ -1843,9 +1865,11 @@ export const notificationService = {
       },
       pickup_replacement: {
         badge: isCustomerStream
-          ? (isBatch ? `CONSOLIDATED CUSTOMER BUFFER REPLACEMENT (${effectiveReports.length} RMAs)` : 'CUSTOMER BUFFER REPLACEMENT / EXCHANGE')
+          ? (isBatch ? `CONSOLIDATED CUSTOMER RETURN — REPLACEMENT (${effectiveReports.length} RMAs)` : 'CUSTOMER RETURN — REPLACEMENT')
           : (isBatch ? `CONSOLIDATED DRIVER PICKUP — REPLACEMENT (${effectiveReports.length} RMAs)` : 'DRIVER PICKUP — REPLACEMENT / EXCHANGE'),
-        title: `Driver Picked Up for Replacement: ${refHeadline}`,
+        title: isCustomerStream
+          ? `Customer Return — Replacement: ${refHeadline}`
+          : `Driver Picked Up for Replacement: ${refHeadline}`,
         headerBg: '#4338ca',
         subtitle: isCustomerStream
           ? 'Customer Buffer Replacement Completed • Buffer Replacement Form PDF Attached'
@@ -1870,7 +1894,7 @@ export const notificationService = {
     const totalPickupPhotosCount = normalizedPhotoGroups.reduce((sum, grp) => sum + grp.urls.length, 0);
 
     const partyDisplayName = isCustomerStream
-      ? (pickup.customer_name || pickup.supplier_name || primaryReport.store_branch || primaryReport.reporter_name || 'Wholesale Customer')
+      ? (pickup.customer_name || primaryReport.store_branch || primaryReport.reporter_name || 'Wholesale Customer')
       : (pickup.supplier_name || primaryReport.supplier_name || primaryReport.supplierName || 'Pending Assignment');
     const rawEventDateObj =
       (isPickupEvent && pickup.picked_up_at) ||
@@ -1960,7 +1984,7 @@ export const notificationService = {
                   <div class="col-val" style="font-family: monospace; color: #4338ca;">${escapeEmailHtml(claimNo)}</div>
                 </div>` : ''}
                 <div class="row">
-                  <div class="col-label">${isCustomerStream && isPickupEvent ? 'Customer / Outlet:' : 'Supplier / Vendor:'}</div>
+                  <div class="col-label">${isCustomerStream ? 'Customer / Outlet:' : 'Supplier / Vendor:'}</div>
                   <div class="col-val">${escapeEmailHtml(partyDisplayName)}</div>
                 </div>
                 ${(!isDebitClaimEvent && primaryReport.rma_type !== 'supplier_outbound') ? `
@@ -2027,23 +2051,24 @@ export const notificationService = {
                   <div class="col-label">Truck Plate #:</div>
                   <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(pickup.truck_plate || 'Not specified')}</div>
                 </div>
-                ${pickup.supplier_email_to ? `
+                ${(isCustomerStream ? (pickup.customer_email_to || meta?.customer_pickup?.customer_email_to) : pickup.supplier_email_to) ? `
                 <div class="row">
                   <div class="col-label">${isCustomerStream ? 'Customer Email TO:' : 'Supplier Email TO:'}</div>
-                  <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(pickup.supplier_email_to)}</div>
+                  <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(isCustomerStream ? (pickup.customer_email_to || meta?.customer_pickup?.customer_email_to) : pickup.supplier_email_to)}</div>
                 </div>` : ''}
-                ${pickup.supplier_email_cc ? `
+                ${(isCustomerStream ? (pickup.customer_email_cc || meta?.customer_pickup?.customer_email_cc) : pickup.supplier_email_cc) ? `
                 <div class="row">
                   <div class="col-label">${isCustomerStream ? 'Customer Email CC:' : 'Supplier Email CC:'}</div>
-                  <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(pickup.supplier_email_cc)}</div>
+                  <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(isCustomerStream ? (pickup.customer_email_cc || meta?.customer_pickup?.customer_email_cc) : pickup.supplier_email_cc)}</div>
                 </div>` : ''}
               </div>
             </div>` : ''}
 
+            ${!isCustomerStream ? `
             <div class="section-title">Full 4-Step &amp; 10-Calendar-Day Pickup Timeline</div>
             <div class="card" style="padding: 12px 14px;">
               ${renderWorkflowStepsHtml(lifecycleWf)}
-            </div>
+            </div>` : ''}
 
             <div class="section-title">Itemized Return Breakdown (${itemsTable.length} line${itemsTable.length > 1 ? 's' : ''})</div>
             <table class="items">
@@ -2167,15 +2192,25 @@ export const notificationService = {
       const isLiveRecordInGlobalTest = testActive && !effectiveReports.some((r) => isTestRecord(r));
       const isScrapEvent = eventType === 'scrapped' || profileKey === 'rma_scrapped';
       const isPickupEvent = !isScrapEvent && (isDebitClaimEvent || eventType === 'pickup_replacement');
-      const followUpCollected = (isPickupEvent && !isLiveRecordInGlobalTest)
+      const followUpCollected = (isPickupEvent && !isCustomerStream && !isLiveRecordInGlobalTest)
         ? this._collectFollowUpSupplierEmails(effectiveReports, allReports, catalogProducts, { isTestMode: testActive })
         : { toList: [], ccList: [] };
-      const supplierToList = (isPickupEvent && !isLiveRecordInGlobalTest)
-        ? Array.from(new Set([...splitEmailList(pickup.supplier_email_to), ...followUpCollected.toList]))
+      const customerHandoverTo = (isPickupEvent && isCustomerStream && !isLiveRecordInGlobalTest)
+        ? splitEmailListPreserveSynthetic(pickup.customer_email_to || meta?.customer_pickup?.customer_email_to || '')
         : [];
-      const supplierCcList = (isPickupEvent && !isLiveRecordInGlobalTest)
-        ? Array.from(new Set([...splitEmailList(pickup.supplier_email_cc), ...followUpCollected.ccList])).filter((e) => !supplierToList.includes(e))
+      const customerHandoverCc = (isPickupEvent && isCustomerStream && !isLiveRecordInGlobalTest)
+        ? splitEmailListPreserveSynthetic(pickup.customer_email_cc || meta?.customer_pickup?.customer_email_cc || '')
         : [];
+      const supplierToList = isCustomerStream
+        ? customerHandoverTo
+        : ((isPickupEvent && !isLiveRecordInGlobalTest)
+            ? Array.from(new Set([...splitEmailList(pickup.supplier_email_to), ...followUpCollected.toList]))
+            : []);
+      const supplierCcList = isCustomerStream
+        ? customerHandoverCc.filter((e) => !supplierToList.includes(e))
+        : ((isPickupEvent && !isLiveRecordInGlobalTest)
+            ? Array.from(new Set([...splitEmailList(pickup.supplier_email_cc), ...followUpCollected.ccList])).filter((e) => !supplierToList.includes(e))
+            : []);
 
       const blockedSupplierEmails = new Set();
       if (isScrapEvent) {
@@ -2287,11 +2322,17 @@ export const notificationService = {
       );
 
       const batchTag = isBatch ? `Consolidated (${effectiveReports.length} RMAs) — ` : '';
+      const customerPartySubject = pickup.customer_name || primaryReport.store_branch || primaryReport.reporter_name || 'Customer';
+      const supplierPartySubject = pickup.supplier_name || primaryReport.supplier_name || 'Supplier';
       const subjectLabelMap = {
         scrapped: `[RMA Scrapped] ${batchTag}${claimNo || rmaNumber}: ${primaryReport.name || primaryReport.barcode || 'Items'}`,
         restocked: `[RMA Restocked] ${batchTag}${claimNo || rmaNumber}: ${primaryReport.name || primaryReport.barcode || 'Items'}`,
-        pickup_debit_claim: `[Driver Picked Up - Debit Claim] ${batchTag}${claimNo || rmaNumber}: ${pickup.supplier_name || primaryReport.supplier_name || 'Supplier'}`,
-        pickup_replacement: `[Driver Picked Up - Replacement] ${batchTag}${claimNo || rmaNumber}: ${pickup.supplier_name || primaryReport.supplier_name || 'Supplier'}`
+        pickup_debit_claim: isCustomerStream
+          ? `[Customer Return - Credit Memo / Handover] ${batchTag}${claimNo || rmaNumber}: ${customerPartySubject}`
+          : `[Driver Picked Up - Debit Claim] ${batchTag}${claimNo || rmaNumber}: ${supplierPartySubject}`,
+        pickup_replacement: isCustomerStream
+          ? `[Customer Return - Replacement] ${batchTag}${claimNo || rmaNumber}: ${customerPartySubject}`
+          : `[Driver Picked Up - Replacement] ${batchTag}${claimNo || rmaNumber}: ${supplierPartySubject}`
       };
       const baseSubject = subjectLabelMap[eventType] || `[RMA Update] ${batchTag}${rmaNumber}`;
       const subject = formatTestEmailSubject(baseSubject, testActive);
@@ -2384,8 +2425,8 @@ export const notificationService = {
       });
 
       const eventTimeStr = formatDateTimeYmdHm(new Date());
-      const partyDisplay = isCustomerStream && isPickupEvent
-        ? (pickup.customer_name || pickup.supplier_name || primaryReport.store_branch || primaryReport.reporter_name || 'Wholesale Customer')
+      const partyDisplay = isCustomerStream
+        ? (pickup.customer_name || primaryReport.store_branch || primaryReport.reporter_name || 'Wholesale Customer')
         : (pickup.supplier_name || primaryReport.supplier_name || primaryReport.supplierName || 'Pending Assignment');
       const branchSummaryText = Array.from(new Set(
         effectiveReports.map((r) => String(r.store_branch || '').trim()).filter(Boolean)
@@ -2395,7 +2436,7 @@ export const notificationService = {
       const wfForText = computeFourStepWorkflow(primaryReport, catalogProducts, {
         customerFollowUpDefaultEnabled: followUpCfgForText.customerFollowUpDefaultEnabled,
         testStepIntervalSeconds: testActive ? followUpCfgForText.testStepIntervalSeconds : 0,
-        directory: this._readCachedSupplierDirectory(testActive)
+        directory: isCustomerStream ? [] : this._readCachedSupplierDirectory(testActive)
       });
       const pickupDateTextMdy = formatMonthDayYearHm(pickup.picked_up_at || meta.resolved_at || new Date());
       const plainTextLines = [
@@ -2404,7 +2445,7 @@ export const notificationService = {
           `Status: Picked Up on ${pickupDateTextMdy} PHT (Format: MMM DD, YYYY HHMM) — Case Closed`,
           'Thank you! Return pickup is complete and this RMA case is now closed.'
         ] : []),
-        `${isCustomerStream && isPickupEvent ? 'Customer / Outlet' : 'Supplier / Vendor'}: ${partyDisplay}`,
+        `${isCustomerStream ? 'Customer / Outlet' : 'Supplier / Vendor'}: ${partyDisplay}`,
         ...(isDebitClaimEvent
           ? [
               `Defect / Return Reason: ${primaryReport.reason || 'Damaged / Defective'}`,
@@ -2415,14 +2456,16 @@ export const notificationService = {
               `Defect / Return Reason: ${primaryReport.reason || 'Damaged / Defective'}`,
               `Warehouse Location: ${primaryReport.warehouse_location || 'Receiving / Warehouse'}`
             ]),
-        `Workflow Timeline: Step 1 Report=${wfForText.step1.dateDisplay} | Step 2=${wfForText.step2.text} | Step 3 Picked Up=${wfForText.step3.dateDisplay} | Step 4=${wfForText.step4.dateDisplay}`,
-        ...(Array.isArray(wfForText.timelineDays)
-          ? wfForText.timelineDays.map((d) => (
-              d.day === 0
-                ? `  - Day 0 (Report Date): ${d.dateLabel} => ${d.statusText}`
-                : `  - Day ${d.day}: ${d.dateLabel} => ${d.statusText}`
-            ))
-          : []),
+        ...(!isCustomerStream ? [
+          `Workflow Timeline: Step 1 Report=${wfForText.step1.dateDisplay} | Step 2=${wfForText.step2.text} | Step 3 Picked Up=${wfForText.step3.dateDisplay} | Step 4=${wfForText.step4.dateDisplay}`,
+          ...(Array.isArray(wfForText.timelineDays)
+            ? wfForText.timelineDays.map((d) => (
+                d.day === 0
+                  ? `  - Day 0 (Report Date): ${d.dateLabel} => ${d.statusText}`
+                  : `  - Day ${d.day}: ${d.dateLabel} => ${d.statusText}`
+              ))
+            : [])
+        ] : []),
         ...(itemsTable.length > 0
           ? [
               `Items (${itemsTable.length} line${itemsTable.length > 1 ? 's' : ''}):`,
@@ -3030,16 +3073,29 @@ export const notificationService = {
     const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
     if (list.length === 0) return { success: false, error: 'No RMAs provided.' };
 
-    const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', Boolean(isTestMode));
-    const extraTo = splitEmailList(customerEmailTo);
-    const extraCc = splitEmailList(customerEmailCc);
+    const testActive = Boolean(
+      this.resolveTestModeActive(list[0], isTestMode) ||
+      list.some((r) => isTestRecord(r))
+    );
+    const sandboxEmail = this.getTestSandboxEmail();
+    const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
+    const extraTo = splitEmailListPreserveSynthetic(customerEmailTo);
+    const extraCc = splitEmailListPreserveSynthetic(customerEmailCc);
     const toList = Array.from(new Set([...(baseProfile.toList || []), ...extraTo]));
     const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...extraCc])).filter((e) => !toList.includes(e));
+
+    const liveBaseProfile = testActive ? this.getEmailProfile('pickup_debit_claim', false) : null;
+    const livePreviewTo = testActive
+      ? Array.from(new Set([...(liveBaseProfile?.toList || []), ...extraTo]))
+      : [];
+    const livePreviewCc = testActive
+      ? Array.from(new Set([...(liveBaseProfile?.ccList || []), ...extraCc])).filter((e) => !livePreviewTo.includes(e))
+      : [];
 
     const first = list[0];
     const batchId = dispatchInfo.pickup_batch_id || 'PICKUP-BATCH';
     const customerLabel = first.store_branch || first.reporter_name || 'Customer';
-    const subjectPrefix = isTestMode ? '[TEST] ' : '';
+    const subjectPrefix = testActive ? '[TEST] ' : '';
     const subject = `${subjectPrefix}[Pickup Team Dispatched] ${batchId}: ${customerLabel} (${list.length} RMA${list.length > 1 ? 's' : ''})`;
 
     const rowsHtml = list.map((r, idx) => `
@@ -3118,7 +3174,23 @@ export const notificationService = {
         cc: ccList.join(', '),
         subject,
         html,
-        isTestMode: Boolean(isTestMode)
+        emailType: 'customer_pickup_dispatch',
+        sandboxEmail,
+        isTestMode: testActive,
+        isTestModeExplicitRecipients: testActive,
+        ...(testActive ? {
+          hasCustomTestRecipients: Boolean(extraTo.length > 0 || extraCc.length > 0 || customRecipients),
+          testToList: toList,
+          testCcList: ccList,
+          liveRecipientsPreview: {
+            toList: livePreviewTo,
+            ccList: livePreviewCc,
+            customerToList: extraTo,
+            customerCcList: extraCc,
+            supplierToList: [],
+            supplierCcList: []
+          }
+        } : {})
       })
     });
     return res.json().catch(() => ({ success: res.ok }));
@@ -3142,18 +3214,31 @@ export const notificationService = {
     const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
     if (list.length === 0) return { success: false, error: 'No RMAs provided.' };
 
-    const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', Boolean(isTestMode));
-    const extraTo = splitEmailList(customerEmailTo);
-    const extraCc = splitEmailList(customerEmailCc);
+    const testActive = Boolean(
+      this.resolveTestModeActive(list[0], isTestMode) ||
+      list.some((r) => isTestRecord(r))
+    );
+    const sandboxEmail = this.getTestSandboxEmail();
+    const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
+    const extraTo = splitEmailListPreserveSynthetic(customerEmailTo);
+    const extraCc = splitEmailListPreserveSynthetic(customerEmailCc);
     const toList = Array.from(new Set([...(baseProfile.toList || []), ...extraTo]));
     const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...extraCc])).filter((e) => !toList.includes(e));
+
+    const liveBaseProfile = testActive ? this.getEmailProfile('pickup_debit_claim', false) : null;
+    const livePreviewTo = testActive
+      ? Array.from(new Set([...(liveBaseProfile?.toList || []), ...extraTo]))
+      : [];
+    const livePreviewCc = testActive
+      ? Array.from(new Set([...(liveBaseProfile?.ccList || []), ...extraCc])).filter((e) => !livePreviewTo.includes(e))
+      : [];
 
     const first = list[0];
     const batchId = dispatchInfo.pickup_batch_id || first?.ai_document_metadata?.customer_pickup?.pickup_batch_id || 'WAREHOUSE-RECEIPT';
     const customerLabel = first.store_branch || first.reporter_name || 'Customer';
     const allComplete = receiptSummary.length > 0 && receiptSummary.every((s) => s.isComplete);
     const completenessLabel = allComplete ? 'COMPLETE' : 'INCOMPLETE / SHORT';
-    const subjectPrefix = isTestMode ? '[TEST] ' : '';
+    const subjectPrefix = testActive ? '[TEST] ' : '';
     const subject = `${subjectPrefix}[Items Arrived at Warehouse - ${completenessLabel}] ${batchId}: ${customerLabel}`;
 
     const rowsHtml = receiptSummary.map((s, idx) => `
@@ -3231,7 +3316,23 @@ export const notificationService = {
         cc: ccList.join(', '),
         subject,
         html,
-        isTestMode: Boolean(isTestMode)
+        emailType: 'customer_warehouse_arrival',
+        sandboxEmail,
+        isTestMode: testActive,
+        isTestModeExplicitRecipients: testActive,
+        ...(testActive ? {
+          hasCustomTestRecipients: Boolean(extraTo.length > 0 || extraCc.length > 0 || customRecipients),
+          testToList: toList,
+          testCcList: ccList,
+          liveRecipientsPreview: {
+            toList: livePreviewTo,
+            ccList: livePreviewCc,
+            customerToList: extraTo,
+            customerCcList: extraCc,
+            supplierToList: [],
+            supplierCcList: []
+          }
+        } : {})
       })
     });
     return res.json().catch(() => ({ success: res.ok }));
@@ -3253,15 +3354,28 @@ export const notificationService = {
     const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
     if (list.length === 0) return { success: false, error: 'No RMAs provided.' };
 
-    const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', Boolean(isTestMode));
-    const extraTo = splitEmailList(customerEmailTo);
-    const extraCc = splitEmailList(customerEmailCc);
+    const testActive = Boolean(
+      this.resolveTestModeActive(list[0], isTestMode) ||
+      list.some((r) => isTestRecord(r))
+    );
+    const sandboxEmail = this.getTestSandboxEmail();
+    const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
+    const extraTo = splitEmailListPreserveSynthetic(customerEmailTo);
+    const extraCc = splitEmailListPreserveSynthetic(customerEmailCc);
     const toList = Array.from(new Set([...(baseProfile.toList || []), ...extraTo]));
     const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...extraCc])).filter((e) => !toList.includes(e));
 
+    const liveBaseProfile = testActive ? this.getEmailProfile('pickup_debit_claim', false) : null;
+    const livePreviewTo = testActive
+      ? Array.from(new Set([...(liveBaseProfile?.toList || []), ...extraTo]))
+      : [];
+    const livePreviewCc = testActive
+      ? Array.from(new Set([...(liveBaseProfile?.ccList || []), ...extraCc])).filter((e) => !livePreviewTo.includes(e))
+      : [];
+
     const first = list[0];
     const customerLabel = first.store_branch || first.reporter_name || 'Customer';
-    const subjectPrefix = isTestMode ? '[TEST] ' : '';
+    const subjectPrefix = testActive ? '[TEST] ' : '';
     const subject = `${subjectPrefix}[Claim Rejected] ${customerLabel} (${list.length} RMA${list.length > 1 ? 's' : ''})`;
 
     const rowsHtml = list.map((r, idx) => `
@@ -3317,7 +3431,23 @@ export const notificationService = {
         cc: ccList.join(', '),
         subject,
         html,
-        isTestMode: Boolean(isTestMode)
+        emailType: 'customer_claim_rejected',
+        sandboxEmail,
+        isTestMode: testActive,
+        isTestModeExplicitRecipients: testActive,
+        ...(testActive ? {
+          hasCustomTestRecipients: Boolean(extraTo.length > 0 || extraCc.length > 0 || customRecipients),
+          testToList: toList,
+          testCcList: ccList,
+          liveRecipientsPreview: {
+            toList: livePreviewTo,
+            ccList: livePreviewCc,
+            customerToList: extraTo,
+            customerCcList: extraCc,
+            supplierToList: [],
+            supplierCcList: []
+          }
+        } : {})
       })
     });
     return res.json().catch(() => ({ success: res.ok }));

@@ -28,7 +28,9 @@ import {
 import {
   SUPPLIER_DIRECTORY_SETTINGS_KEY,
   TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
-  parseSupplierDirectoryValue
+  CUSTOMER_DIRECTORY_SETTINGS_KEY,
+  parseSupplierDirectoryValue,
+  isSyntheticUnroutableEmail
 } from '../src/utils/supplierDirectoryHelpers.js';
 
 export default async function handler(req, res) {
@@ -145,13 +147,14 @@ export default async function handler(req, res) {
     const senderEmail = from || smtpUser;
     const formattedFrom = fromName ? `"${fromName}" <${senderEmail}>` : senderEmail;
 
-    const normalizeEmailArray = (raw) => {
+    // Preserves synthetic/unroutable test domains (.local, .test, .invalid, .example) for audit banner previews only
+    const normalizeEmailArrayForPreview = (raw) => {
       if (!raw) return [];
       const items = Array.isArray(raw) ? raw : String(raw).split(/[,;\s]+/);
       const seen = new Set();
       for (const entry of items) {
         const clean = String(entry || '').trim();
-        if (clean && clean.includes('@') && clean.includes('.') && !clean.toLowerCase().endsWith('.test')) {
+        if (clean && clean.includes('@') && clean.includes('.')) {
           const lower = clean.toLowerCase();
           if (!seen.has(lower)) seen.add(lower);
         }
@@ -159,6 +162,12 @@ export default async function handler(req, res) {
       return Array.from(seen);
     };
 
+    // Strict SMTP-deliverable normalizer: NEVER passes synthetic/unroutable test domains to real Gmail SMTP
+    const normalizeEmailArray = (raw) =>
+      normalizeEmailArrayForPreview(raw).filter((e) => !isSyntheticUnroutableEmail(e));
+
+    const rawPreviewToList = normalizeEmailArrayForPreview(to);
+    const rawPreviewCcList = normalizeEmailArrayForPreview(cc).filter((e) => !rawPreviewToList.includes(e));
     const validToList = normalizeEmailArray(to);
     const normalizedTo = validToList.length > 0 ? validToList.join(', ') : 'azgodev@gmail.com';
     const validCc = normalizeEmailArray(cc).filter((e) => !validToList.includes(e));
@@ -170,7 +179,7 @@ export default async function handler(req, res) {
     let finalText = text || '';
 
     // If Test Mode is active:
-    // NEVER send to Live recipients or Live customer AE unless explicitly configured inside Test Mode settings!
+    // NEVER send to Live recipients, Live Supplier/Customer Directory contacts, or synthetic unroutable domains!
     // Priority:
     //   1. Explicit Test Mode TO/CC passed from Test Mode frontend profile/editor (isTestModeExplicitRecipients)
     //   2. Saved per-type Test Mode profile (test_email_recipients_by_type[emailType])
@@ -184,6 +193,7 @@ export default async function handler(req, res) {
       let savedTestByType = null;
       let savedLiveGlobal = null;
       let savedLiveByType = null;
+      const liveDirectoryEmailSet = new Set();
 
       try {
         const { data: testSettingRows } = await supabase
@@ -194,7 +204,9 @@ export default async function handler(req, res) {
             'test_email_recipients',
             'test_email_recipients_by_type',
             'email_recipients',
-            'email_recipients_by_type'
+            'email_recipients_by_type',
+            SUPPLIER_DIRECTORY_SETTINGS_KEY,
+            CUSTOMER_DIRECTORY_SETTINGS_KEY
           ]);
         const parseMaybeJson = (v) => (typeof v === 'string' ? (() => { try { return JSON.parse(v); } catch { return null; } })() : v);
         for (const row of testSettingRows || []) {
@@ -208,6 +220,11 @@ export default async function handler(req, res) {
             savedLiveGlobal = parseMaybeJson(row.value);
           } else if (row.key === 'email_recipients_by_type') {
             savedLiveByType = parseMaybeJson(row.value);
+          } else if (row.key === SUPPLIER_DIRECTORY_SETTINGS_KEY || row.key === CUSTOMER_DIRECTORY_SETTINGS_KEY) {
+            parseSupplierDirectoryValue(row.value).forEach((entry) => {
+              normalizeEmailArrayForPreview(entry?.email_to ?? entry?.emailTo).forEach((e) => liveDirectoryEmailSet.add(e));
+              normalizeEmailArrayForPreview(entry?.email_cc ?? entry?.emailCc).forEach((e) => liveDirectoryEmailSet.add(e));
+            });
           }
         }
       } catch {}
@@ -216,51 +233,76 @@ export default async function handler(req, res) {
       const typeProf = cleanTypeKey && savedTestByType && typeof savedTestByType === 'object'
         ? savedTestByType[cleanTypeKey]
         : null;
-      const typeToList = normalizeEmailArray(typeProf?.toList ?? typeProf?.toEmail ?? typeProf?.to);
-      const typeCcList = normalizeEmailArray(typeProf?.ccList ?? typeProf?.cc);
-      const globalTestToList = normalizeEmailArray(savedTestGlobal?.toList ?? savedTestGlobal?.toEmail);
-      const globalTestCcList = normalizeEmailArray(savedTestGlobal?.baseCcList ?? savedTestGlobal?.ccList);
+      const typeToList = normalizeEmailArrayForPreview(typeProf?.toList ?? typeProf?.toEmail ?? typeProf?.to);
+      const typeCcList = normalizeEmailArrayForPreview(typeProf?.ccList ?? typeProf?.cc);
+      const globalTestToList = normalizeEmailArrayForPreview(savedTestGlobal?.toList ?? savedTestGlobal?.toEmail);
+      const globalTestCcList = normalizeEmailArrayForPreview(savedTestGlobal?.baseCcList ?? savedTestGlobal?.ccList);
 
       const allowPayloadTestRecipients = payload?.allowCustomTestRecipients !== false;
       const payloadTestToList = (allowPayloadTestRecipients && payload?.hasCustomTestRecipients)
-        ? normalizeEmailArray(payload?.testToList)
+        ? normalizeEmailArrayForPreview(payload?.testToList)
         : [];
       const payloadTestCcList = (allowPayloadTestRecipients && payload?.hasCustomTestRecipients)
-        ? normalizeEmailArray(payload?.testCcList)
+        ? normalizeEmailArrayForPreview(payload?.testCcList)
         : [];
 
-      let testToList = [];
-      let testCcList = [];
+      let requestedTestToList = [];
+      let requestedTestCcList = [];
       if (payloadTestToList.length > 0) {
-        testToList = payloadTestToList;
-        testCcList = payloadTestCcList.filter((e) => !testToList.includes(e));
-      } else if (allowPayloadTestRecipients && isTestModeExplicitRecipients && validToList.length > 0) {
-        testToList = validToList;
-        testCcList = validCc.filter((e) => !testToList.includes(e));
+        requestedTestToList = payloadTestToList;
+        requestedTestCcList = payloadTestCcList.filter((e) => !requestedTestToList.includes(e));
+      } else if (allowPayloadTestRecipients && isTestModeExplicitRecipients && rawPreviewToList.length > 0) {
+        requestedTestToList = rawPreviewToList;
+        requestedTestCcList = rawPreviewCcList.filter((e) => !requestedTestToList.includes(e));
       } else if (typeToList.length > 0) {
-        testToList = typeToList;
-        testCcList = typeCcList.filter((e) => !testToList.includes(e));
+        requestedTestToList = typeToList;
+        requestedTestCcList = typeCcList.filter((e) => !requestedTestToList.includes(e));
       } else if (globalTestToList.length > 0) {
-        testToList = globalTestToList;
-        testCcList = globalTestCcList.filter((e) => !testToList.includes(e));
+        requestedTestToList = globalTestToList;
+        requestedTestCcList = globalTestCcList.filter((e) => !requestedTestToList.includes(e));
       } else {
-        testToList = [resolvedSandboxEmail];
-        testCcList = [];
+        requestedTestToList = [resolvedSandboxEmail];
+        requestedTestCcList = [];
       }
 
-      // Resolve exact Live Production TO / CC / Supplier emails for read-only audit display (NEVER emailed in Test Mode)
+      // Server-side defense-in-depth:
+      // 1. NEVER deliver Test Mode SMTP emails to real Live Supplier/Customer Directory addresses (unless === resolvedSandboxEmail).
+      // 2. NEVER pass synthetic/unroutable domains (.local, .test, .invalid, .example, @pingcon-test.local) to Gmail SMTP.
+      const blockedLiveDirEmails = [];
+      const blockedSyntheticEmails = [];
+      const isBlockedLiveDir = (e) => liveDirectoryEmailSet.has(e) && e !== resolvedSandboxEmail;
+      const filterSafeTestRecipient = (e) => {
+        if (isSyntheticUnroutableEmail(e)) {
+          if (!blockedSyntheticEmails.includes(e)) blockedSyntheticEmails.push(e);
+          return false;
+        }
+        if (isBlockedLiveDir(e)) {
+          if (!blockedLiveDirEmails.includes(e)) blockedLiveDirEmails.push(e);
+          return false;
+        }
+        return true;
+      };
+
+      let testToList = requestedTestToList.filter(filterSafeTestRecipient);
+      let testCcList = requestedTestCcList.filter(filterSafeTestRecipient).filter((e) => !testToList.includes(e));
+      if (testToList.length === 0) {
+        testToList = [resolvedSandboxEmail];
+        testCcList = testCcList.filter((e) => e !== resolvedSandboxEmail);
+      }
+
+      // Resolve exact Live Production TO / CC / Supplier / Customer emails for read-only audit display (NEVER emailed in Test Mode)
       const previewInput = (payload?.liveRecipientsPreview && typeof payload.liveRecipientsPreview === 'object')
         ? payload.liveRecipientsPreview
         : null;
       const liveTypeProf = cleanTypeKey && savedLiveByType && typeof savedLiveByType === 'object'
         ? savedLiveByType[cleanTypeKey]
         : null;
-      const liveTypeTo = normalizeEmailArray(liveTypeProf?.toList ?? liveTypeProf?.toEmail ?? liveTypeProf?.to);
-      const liveTypeCc = normalizeEmailArray(liveTypeProf?.ccList ?? liveTypeProf?.cc);
-      const liveGlobalTo = normalizeEmailArray(savedLiveGlobal?.toList ?? savedLiveGlobal?.toEmail);
-      const liveGlobalCc = normalizeEmailArray(savedLiveGlobal?.baseCcList ?? savedLiveGlobal?.ccList);
-      const defaultLiveTo = normalizeEmailArray(DEFAULT_EMAIL_RECIPIENTS?.toList ?? DEFAULT_EMAIL_RECIPIENTS?.toEmail ?? DEFAULT_EMAIL_RECIPIENTS?.to);
-      const defaultLiveCc = normalizeEmailArray(DEFAULT_EMAIL_RECIPIENTS?.baseCcList ?? DEFAULT_EMAIL_RECIPIENTS?.cc);
+      const liveTypeTo = normalizeEmailArrayForPreview(liveTypeProf?.toList ?? liveTypeProf?.toEmail ?? liveTypeProf?.to);
+      const liveTypeCc = normalizeEmailArrayForPreview(liveTypeProf?.ccList ?? liveTypeProf?.cc);
+      const liveGlobalTo = normalizeEmailArrayForPreview(savedLiveGlobal?.toList ?? savedLiveGlobal?.toEmail);
+      const liveGlobalCc = normalizeEmailArrayForPreview(savedLiveGlobal?.baseCcList ?? savedLiveGlobal?.ccList);
+      const defaultLiveTo = normalizeEmailArrayForPreview(DEFAULT_EMAIL_RECIPIENTS?.toList ?? DEFAULT_EMAIL_RECIPIENTS?.toEmail ?? DEFAULT_EMAIL_RECIPIENTS?.to);
+      const defaultLiveCc = normalizeEmailArrayForPreview(DEFAULT_EMAIL_RECIPIENTS?.baseCcList ?? DEFAULT_EMAIL_RECIPIENTS?.cc);
 
       const fallbackLiveTo = liveTypeTo.length > 0
         ? liveTypeTo
@@ -268,14 +310,16 @@ export default async function handler(req, res) {
       const fallbackLiveCc = (liveTypeTo.length > 0 ? liveTypeCc : (liveGlobalTo.length > 0 ? liveGlobalCc : defaultLiveCc))
         .filter((e) => !fallbackLiveTo.includes(e));
 
-      const previewLiveTo = previewInput && normalizeEmailArray(previewInput.toList).length > 0
-        ? normalizeEmailArray(previewInput.toList)
-        : (!isTestModeExplicitRecipients && validToList.length > 0 ? validToList : fallbackLiveTo);
+      const previewLiveTo = previewInput && normalizeEmailArrayForPreview(previewInput.toList).length > 0
+        ? normalizeEmailArrayForPreview(previewInput.toList)
+        : (!isTestModeExplicitRecipients && rawPreviewToList.length > 0 ? rawPreviewToList : fallbackLiveTo);
       const previewLiveCc = previewInput
-        ? normalizeEmailArray(previewInput.ccList).filter((e) => !previewLiveTo.includes(e))
-        : (!isTestModeExplicitRecipients && validCc.length > 0 ? validCc : fallbackLiveCc).filter((e) => !previewLiveTo.includes(e));
-      const previewLiveSupTo = previewInput ? normalizeEmailArray(previewInput.supplierToList) : [];
-      const previewLiveSupCc = previewInput ? normalizeEmailArray(previewInput.supplierCcList) : [];
+        ? normalizeEmailArrayForPreview(previewInput.ccList).filter((e) => !previewLiveTo.includes(e))
+        : (!isTestModeExplicitRecipients && rawPreviewCcList.length > 0 ? rawPreviewCcList : fallbackLiveCc).filter((e) => !previewLiveTo.includes(e));
+      const previewLiveSupTo = previewInput ? normalizeEmailArrayForPreview(previewInput.supplierToList) : [];
+      const previewLiveSupCc = previewInput ? normalizeEmailArrayForPreview(previewInput.supplierCcList) : [];
+      const previewLiveCustTo = previewInput ? normalizeEmailArrayForPreview(previewInput.customerToList) : [];
+      const previewLiveCustCc = previewInput ? normalizeEmailArrayForPreview(previewInput.customerCcList) : [];
       const isScrapTypePreview =
         cleanTypeKey.toLowerCase() === 'rma_scrapped' ||
         cleanTypeKey.toLowerCase() === 'rma_auto_disposed' ||
@@ -296,11 +340,20 @@ export default async function handler(req, res) {
             • <strong>Actual Test Mode CC:</strong> <span style="font-family: monospace;">${finalCc.length ? escBanner(finalCc.join(', ')) : 'None'}</span><br/>
             • <strong>Would Send in LIVE Production — TO:</strong> <span style="font-family: monospace;">${escBanner(previewLiveTo.join(', ') || 'None configured')}</span><br/>
             • <strong>Would Send in LIVE Production — CC:</strong> <span style="font-family: monospace;">${previewLiveCc.length ? escBanner(previewLiveCc.join(', ')) : 'None'}</span>
+            ${previewLiveCustTo.length > 0 || previewLiveCustCc.length > 0
+              ? `<br/>• <strong>Customer / Store Email(s) (Live):</strong> <span style="font-family: monospace;">${escBanner(previewLiveCustTo.join(', ') || 'None')}</span>${previewLiveCustCc.length ? ` (CC: <span style="font-family: monospace;">${escBanner(previewLiveCustCc.join(', '))}</span>)` : ''}`
+              : ''}
             ${isScrapTypePreview
               ? '<br/>• <strong>External Suppliers (Live):</strong> Excluded (Strictly Internal Only)'
               : (previewLiveSupTo.length > 0 || previewLiveSupCc.length > 0
                   ? `<br/>• <strong>Additional / Supplier Email(s) (Live):</strong> <span style="font-family: monospace;">${escBanner(previewLiveSupTo.join(', ') || 'Pending Assignment')}</span>${previewLiveSupCc.length ? ` (CC: <span style="font-family: monospace;">${escBanner(previewLiveSupCc.join(', '))}</span>)` : ''}`
                   : '')}
+            ${blockedLiveDirEmails.length > 0
+              ? `<br/>• <strong>Blocked Live Directory Email(s) (Protected in Test Mode):</strong> <span style="font-family: monospace;">${escBanner(blockedLiveDirEmails.join(', '))}</span>`
+              : ''}
+            ${blockedSyntheticEmails.length > 0
+              ? `<br/>• <strong>Simulated / Unroutable Test Email(s) (Audit Only, Skipped by SMTP):</strong> <span style="font-family: monospace;">${escBanner(blockedSyntheticEmails.join(', '))}</span>`
+              : ''}
           </div>
         </div>
       `;

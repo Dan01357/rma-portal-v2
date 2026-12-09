@@ -386,9 +386,12 @@ export default async function handler(req, res) {
       const singleUnit = singleFallbackItem?.unit_name || singleFallbackItem?.unit || unit_name || 'pc';
       const rawSupCandidate = String(singleFallbackItem?.supplier_name || supplier_name || '').trim();
       const supLower = rawSupCandidate.toLowerCase();
-      const singleSupplier = (!rawSupCandidate || ['pending assignment', 'pending', 'unassigned', 'unknown', 'warehouse', 'n/a', 'direct return'].includes(supLower))
-        ? 'Pending Assignment'
-        : rawSupCandidate;
+      // Customer Hub (customer_inbound) RMAs must NEVER save a supplier_name
+      const singleSupplier = effRmaType === 'supplier_outbound'
+        ? ((!rawSupCandidate || ['pending assignment', 'pending', 'unassigned', 'unknown', 'warehouse', 'n/a', 'direct return'].includes(supLower))
+            ? 'Pending Assignment'
+            : rawSupCandidate)
+        : null;
 
       const reportPayload = {
         rma_number: rmaNumber,
@@ -401,7 +404,7 @@ export default async function handler(req, res) {
         quantity: singleQty,
         total_items: 1,
         total_quantity: singleQty,
-        supplier_name: String(singleSupplier).trim(),
+        supplier_name: singleSupplier ? String(singleSupplier).trim() : null,
         price: singleUnitPrice,
         price_with_vat: singlePriceVat,
         unit_name: singleUnit,

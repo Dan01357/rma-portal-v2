@@ -252,8 +252,11 @@ test.describe('Suite 07: Emails (Intake + 4 Lifecycle Events w/ PDF), mgan@pingc
       });
       await page.route('**/rest/v1/rma_settings**', async (route) => {
         const req = route.request();
-        if (interceptLiveInviteWrites && (req.method() === 'POST' || req.method() === 'PATCH') && req.url().includes('rma_settings')) {
-          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
+        if ((req.method() === 'POST' || req.method() === 'PATCH' || req.method() === 'PUT') && req.url().includes('rma_settings')) {
+          const postData = req.postData() || '';
+          if (interceptLiveInviteWrites || /pingcon-test\.local/i.test(postData)) {
+            return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
+          }
         }
         return route.continue();
       });
@@ -522,9 +525,10 @@ test.describe('Suite 07: Emails (Intake + 4 Lifecycle Events w/ PDF), mgan@pingc
         processorName: 'Playwright Debit Processor'
       });
       expect(debitMail.isTestMode).toBe(true);
-      expect(debitMail.subject).toMatch(/^\[TEST\] \[Driver Picked Up - Debit Claim\]/);
+      expect(debitMail.subject).toMatch(/^\[TEST\] \[Customer Return - Credit Memo \/ Handover\]/);
       expect(debitMail.to).toContain('pw-customer-branch@pingcon-test.local');
       expect(debitMail.cc).toContain('pw-customer-cc@pingcon-test.local');
+      expect(debitMail.html).not.toContain('10-Calendar-Day Pickup Timeline');
       expect(debitMail.html).toContain('Driver Pickup Verification Photos (5/5 categories');
       expect(debitMail.html).toContain('7 photos');
       expect(debitMail.html).toContain('PhilSys National ID (PhilID / ePhilID)');
@@ -549,9 +553,10 @@ test.describe('Suite 07: Emails (Intake + 4 Lifecycle Events w/ PDF), mgan@pingc
         processorName: 'Playwright Debit Processor'
       });
       expect(replaceMail.isTestMode).toBe(true);
-      expect(replaceMail.subject).toMatch(/^\[TEST\] \[Driver Picked Up - Replacement\]/);
+      expect(replaceMail.subject).toMatch(/^\[TEST\] \[Customer Return - Replacement\]/);
       expect(replaceMail.to).toContain('pw-customer-branch@pingcon-test.local');
       expect(replaceMail.cc).toContain('pw-customer-cc@pingcon-test.local');
+      expect(replaceMail.html).not.toContain('10-Calendar-Day Pickup Timeline');
       expect(replaceMail.html).toContain('Store / Branch:');
       expect(replaceMail.html).toContain('Warehouse Location:');
       expect(replaceMail.html).toContain('Driver Pickup Verification Photos (5/5 categories');

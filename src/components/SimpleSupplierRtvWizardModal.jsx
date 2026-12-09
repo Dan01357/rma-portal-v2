@@ -420,7 +420,6 @@ export default function SimpleSupplierRtvWizardModal({
       ]
       : [
         pickup.customer_name,
-        !isPendingSupplierName(pickup.supplier_name) ? pickup.supplier_name : '',
         targetReport.store_branch,
         targetReport.customer_name,
         targetReport.reporter_name
@@ -428,13 +427,12 @@ export default function SimpleSupplierRtvWizardModal({
     const initialSupplier = partyCandidates.find((s) => !isPendingSupplierName(s)) || '';
     const cleanInitSupplier = String(initialSupplier).trim();
     const modalIsTest = activeBatchSnapshot.some((r) => notificationService.resolveTestModeActive(r, false));
-    const cachedDirList = supplierDirectoryService.getCachedDirectory({ isTestMode: modalIsTest });
+    const cachedDirList = reportIsSupplier
+      ? supplierDirectoryService.getCachedDirectory({ isTestMode: modalIsTest })
+      : [];
     const dirInitial = (reportIsSupplier && cleanInitSupplier)
       ? supplierDirectoryService.findBySupplierName(cleanInitSupplier, { isTestMode: modalIsTest })
       : null;
-    const followUpParty = resolveReportPartyAndEmails(targetReport, catalogProducts, {
-      directory: cachedDirList
-    });
     const initFollowUpToSet = new Set();
     const initFollowUpCcSet = new Set();
     const pushRawEmails = (set, raw) => {
@@ -444,15 +442,26 @@ export default function SimpleSupplierRtvWizardModal({
         .filter((s) => s && s.includes('@'))
         .forEach((s) => set.add(s));
     };
-    pushRawEmails(initFollowUpToSet, pickup.supplier_email_to);
-    pushRawEmails(initFollowUpCcSet, pickup.supplier_email_cc);
-    (followUpParty.toEmails || []).forEach((e) => initFollowUpToSet.add(e));
-    (followUpParty.ccEmails || []).forEach((e) => initFollowUpCcSet.add(e));
-    if (initFollowUpToSet.size === 0 && dirInitial?.email_to) {
-      pushRawEmails(initFollowUpToSet, dirInitial.email_to);
-    }
-    if (initFollowUpCcSet.size === 0 && dirInitial?.email_cc) {
-      pushRawEmails(initFollowUpCcSet, dirInitial.email_cc);
+
+    if (reportIsSupplier) {
+      const followUpParty = resolveReportPartyAndEmails(targetReport, catalogProducts, {
+        directory: cachedDirList
+      });
+      pushRawEmails(initFollowUpToSet, pickup.supplier_email_to);
+      pushRawEmails(initFollowUpCcSet, pickup.supplier_email_cc);
+      (followUpParty.toEmails || []).forEach((e) => initFollowUpToSet.add(e));
+      (followUpParty.ccEmails || []).forEach((e) => initFollowUpCcSet.add(e));
+      if (initFollowUpToSet.size === 0 && dirInitial?.email_to) {
+        pushRawEmails(initFollowUpToSet, dirInitial.email_to);
+      }
+      if (initFollowUpCcSet.size === 0 && dirInitial?.email_cc) {
+        pushRawEmails(initFollowUpCcSet, dirInitial.email_cc);
+      }
+    } else {
+      // Customer Hub: NEVER auto-fill Supplier Directory emails; only read customer emails saved on this report
+      const custPickup = (meta.customer_pickup && typeof meta.customer_pickup === 'object') ? meta.customer_pickup : {};
+      pushRawEmails(initFollowUpToSet, custPickup.customer_email_to || pickup.customer_email_to || '');
+      pushRawEmails(initFollowUpCcSet, custPickup.customer_email_cc || pickup.customer_email_cc || '');
     }
     const initToArr = Array.from(initFollowUpToSet);
     const initCcArr = Array.from(initFollowUpCcSet).filter((e) => !initFollowUpToSet.has(e));
@@ -463,16 +472,18 @@ export default function SimpleSupplierRtvWizardModal({
     setSupplierEmailCc(initCcArr.join(', '));
     setConfirmUnifySupplier(false);
 
-    supplierDirectoryService.loadDirectory({ isTestMode: modalIsTest }).then((dirList) => {
-      if (!isMounted || !Array.isArray(dirList)) return;
-      setDirectoryContacts(dirList);
-      if (!reportIsSupplier || !cleanInitSupplier) return;
-      const freshMatch = supplierDirectoryService.findBySupplierName(cleanInitSupplier, { isTestMode: modalIsTest });
-      if (freshMatch) {
-        setSupplierEmailTo((prev) => prev.trim() ? prev : (freshMatch.email_to || ''));
-        setSupplierEmailCc((prev) => prev.trim() ? prev : (freshMatch.email_cc || ''));
-      }
-    }).catch(() => { });
+    if (reportIsSupplier) {
+      supplierDirectoryService.loadDirectory({ isTestMode: modalIsTest }).then((dirList) => {
+        if (!isMounted || !Array.isArray(dirList)) return;
+        setDirectoryContacts(dirList);
+        if (!cleanInitSupplier) return;
+        const freshMatch = supplierDirectoryService.findBySupplierName(cleanInitSupplier, { isTestMode: modalIsTest });
+        if (freshMatch) {
+          setSupplierEmailTo((prev) => prev.trim() ? prev : (freshMatch.email_to || ''));
+          setSupplierEmailCc((prev) => prev.trim() ? prev : (freshMatch.email_cc || ''));
+        }
+      }).catch(() => { });
+    }
 
     const matchedOptId = resolveSavedOptionId(targetReport, reportIsSupplier);
     setSelectedOption(matchedOptId);
@@ -1000,10 +1011,20 @@ export default function SimpleSupplierRtvWizardModal({
             ...repPickup,
             disposition: optionId,
             disposition_label: opt.title,
-            supplier_name: isSupplierStream ? effectiveSupplier : (!isPendingSupplierName(rep.supplier_name) ? rep.supplier_name : ''),
-            ...(isSupplierStream ? {} : { customer_name: cleanSupplier || repPickup.customer_name || rep.store_branch || '' }),
-            supplier_email_to: supplierEmailTo.trim(),
-            supplier_email_cc: supplierEmailCc.trim(),
+            ...(isSupplierStream
+              ? {
+                  supplier_name: effectiveSupplier,
+                  supplier_email_to: supplierEmailTo.trim(),
+                  supplier_email_cc: supplierEmailCc.trim()
+                }
+              : {
+                  supplier_name: '',
+                  customer_name: cleanSupplier || repPickup.customer_name || rep.store_branch || '',
+                  customer_email_to: supplierEmailTo.trim(),
+                  customer_email_cc: supplierEmailCc.trim(),
+                  supplier_email_to: '',
+                  supplier_email_cc: ''
+                }),
             ...(isConsolidatedBatch ? { consolidated_rma_numbers: batchRmaNumbers } : {}),
             picked_up_at: null,
             updated_at: nowIso,
@@ -1026,7 +1047,7 @@ export default function SimpleSupplierRtvWizardModal({
           disposition: optionId,
           status: nextStatus,
           warehouse_location: nextLocation,
-          supplier_name: isSupplierStream ? effectiveSupplier : (rep.supplier_name || effectiveSupplier),
+          ...(isSupplierStream ? { supplier_name: effectiveSupplier } : {}),
           actorName: cleanProcessedBy,
           inspected_by: cleanProcessedBy,
           clearWorkflowResolution: true,
@@ -1287,10 +1308,20 @@ export default function SimpleSupplierRtvWizardModal({
           disposition_label: activeOpt.title,
           claim_number: resolvedClaimNumber || null,
           consolidated_rma_numbers: batchRmaNumbers,
-          supplier_name: isSupplierStream ? cleanSupplier : (!isPendingSupplierName(rep.supplier_name) ? rep.supplier_name : ''),
-          ...(isSupplierStream ? {} : { customer_name: cleanSupplier }),
-          supplier_email_to: cleanEmailTo,
-          supplier_email_cc: cleanEmailCc,
+          ...(isSupplierStream
+            ? {
+                supplier_name: cleanSupplier,
+                supplier_email_to: cleanEmailTo,
+                supplier_email_cc: cleanEmailCc
+              }
+            : {
+                supplier_name: '',
+                customer_name: cleanSupplier,
+                customer_email_to: cleanEmailTo,
+                customer_email_cc: cleanEmailCc,
+                supplier_email_to: '',
+                supplier_email_cc: ''
+              }),
           driver_name: driverName.trim(),
           driver_id_type: driverIdType.trim() || "Driver's License (LTO)",
           driver_license_no: driverLicenseNo.trim(),
@@ -1308,7 +1339,7 @@ export default function SimpleSupplierRtvWizardModal({
           disposition: activeOpt.id,
           status: 'picked_up',
           warehouse_location: nextLocation,
-          supplier_name: isSupplierStream ? cleanSupplier : (rep.supplier_name || cleanSupplier),
+          ...(isSupplierStream ? { supplier_name: cleanSupplier } : {}),
           actorName: cleanProcessedBy,
           inspected_by: cleanProcessedBy,
           clearWorkflowResolution: true,
@@ -1534,8 +1565,11 @@ export default function SimpleSupplierRtvWizardModal({
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 font-mono text-[11px] font-bold text-indigo-900 dark:text-indigo-100"
                       >
                         <span>{num}</span>
-                        {rep.supplier_name && rep.supplier_name !== 'Pending Assignment' && (
+                        {isSupplierStream && rep.supplier_name && rep.supplier_name !== 'Pending Assignment' && (
                           <span className="font-sans text-[10px] text-slate-500 font-normal">({rep.supplier_name})</span>
+                        )}
+                        {!isSupplierStream && rep.store_branch && (
+                          <span className="font-sans text-[10px] text-slate-500 font-normal">({rep.store_branch})</span>
                         )}
                         {canRemove && (
                           <button
@@ -1595,9 +1629,14 @@ export default function SimpleSupplierRtvWizardModal({
                                   {(cand.code || cand.sku) && (
                                     <span className="font-mono text-[10px] text-slate-500">SKU: {cand.code || cand.sku}</span>
                                   )}
-                                  {cand.supplier_name && cand.supplier_name !== 'Pending Assignment' && (
+                                  {isSupplierStream && cand.supplier_name && cand.supplier_name !== 'Pending Assignment' && (
                                     <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-700 dark:text-slate-300">
                                       {cand.supplier_name}
+                                    </span>
+                                  )}
+                                  {!isSupplierStream && cand.store_branch && (
+                                    <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-700 dark:text-slate-300">
+                                      {cand.store_branch}
                                     </span>
                                   )}
                                 </div>
@@ -1752,8 +1791,8 @@ export default function SimpleSupplierRtvWizardModal({
               )}
             </div>
 
-            {/* Full 4-Step & 10-Calendar-Day Pickup Timeline */}
-            {step !== 'pickup' && (
+            {/* Full 4-Step & 10-Calendar-Day Pickup Timeline (Supplier RTV ONLY — never Customer Hub) */}
+            {isSupplierStream && step !== 'pickup' && (
               <FollowUpTimelineCard
                 report={activeReport}
                 catalogProducts={catalogProducts}

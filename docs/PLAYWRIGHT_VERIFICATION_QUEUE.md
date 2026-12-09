@@ -7,6 +7,37 @@
 > - **Items #39–#48 (2026-12-09):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/16-batch-2026-12-09-verification.spec.js`, 3/3 passed), unit tests (`tests/unit/rmaFixes20261209.test.mjs`, 7/7 passed), and static undefined-reference check (`npm run lint:undef`, 0/122 errors).
 > - **Items #49–#52 (2026-12-09 Batch 2):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Customer Hub stage-driven overhaul, QR scanner stage gating, non-blocking Credit Memo direct-entry, unified Reorder pill, 3-schedule browser fallback, and EmailChipInput in Customer Invites.
 > - **Items #53–#55 (2026-12-09 Batch 3):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Reset-to-Pending metadata cleanup & QR live DB/batch sibling lookup, Customer Hub single active stage badge + sticky bulk bar + filter bar & column sizing, and Customer Hub / Credit Memo / Invites modal UX polish.
+> - **Items #56–#59 (2026-12-09 Batch 4):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Strict Customer Hub vs. Supplier RTV data/UI/email separation (zero `supplier_name` on Customer Hub RMAs, no Supplier RTV templates or 10-day countdown), server-side Test Mode Live-Directory & synthetic-domain SMTP guards (`api/send-email.js`), Customer Dispatch/Arrival/Reject Test Mode To/CC routing, and Playwright `@pingcon-test.local` leak cleanup.
+
+---
+
+## ⏳ READY FOR PLAYWRIGHT VERIFICATION — 2026-12-09 Batch 4 (Items #56–#59)
+
+### 56. Customer Hub Zero Supplier Linkage (Intake, Catalog Sync, Edit Modals & Forward to Supplier RTV)
+- **Files Changed:** `src/App.jsx`, `src/services/catalogService.js`, `src/components/QuickRMAActionModal.jsx`, `src/components/RmaEmailEditorView.jsx`, `src/components/CreditMemoModal.jsx`, `api/v1/rma/index.js`
+- **What to Verify with Playwright:**
+  1. Submit a new Customer Hub (`customer_inbound`) Test RMA for a catalogued product (e.g., Suy Sing product) → assert `supplier_name` is `null` (never `"Suy Sing Commercial Corp"` or `"Pending Assignment"`).
+  2. Open `QuickRMAActionModal` on that Customer Hub RMA → assert the `Supplier:` summary field and `Supplier Name` edit input are **hidden**.
+  3. Edit the product in Saved Products Catalog → assert the Customer Hub RMA's `supplier_name` remains `null` (not overwritten by catalog sync).
+  4. Click **Forward to Supplier RTV** → assert the newly created `supplier_outbound` RMA resolves the catalog supplier name while the original Customer Hub RMA remains `customer_inbound` with `supplier_name: null`.
+
+### 57. Customer Hub Resolution Emails: Zero Supplier RTV Templates, Zero Supplier Directory Auto-Fill & Zero 10-Day Countdown
+- **Files Changed:** `src/utils/followUpWorkflow.js`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/services/notificationService.js`, `src/services/supplierDirectoryService.js`
+- **What to Verify with Playwright:**
+  1. Open `SimpleSupplierRtvWizardModal` on a Customer Hub Test RMA → assert `<FollowUpTimelineCard>` (10-Day Countdown) is **not** rendered and Supplier Directory emails are **never** auto-filled.
+  2. Complete Customer Credit Memo / Handover or Replacement → intercept `POST /api/send-email` and assert subject starts with `[TEST] [Customer Return - Credit Memo / Handover]` or `[TEST] [Customer Return - Replacement]`, counterparty is the Customer / Store Branch, and HTML contains zero `10-Calendar-Day Pickup Timeline` or `[Driver Picked Up - Debit Claim]`.
+
+### 58. Server-Side Test Mode Live-Directory & Synthetic-Domain SMTP Guards (`api/send-email.js`, `api/_lib/dailyFollowUpHandler.js`)
+- **Files Changed:** `api/send-email.js`, `api/_lib/dailyFollowUpHandler.js`, `src/utils/supplierDirectoryHelpers.js`
+- **What to Verify:**
+  1. Unit tests (`tests/unit/customerSupplierSeparation.test.mjs`) pass 5/5.
+  2. In Test Mode, any Live Supplier/Customer Directory address (e.g., `s9_sales@suysing.com`) or synthetic unroutable domain (`.local`, `.test`, `.invalid`, `.example`, `@pingcon-test.local`) is stripped from actual Gmail SMTP `to`/`cc` headers (falling back to sandbox email if needed) while still displayed transparently in the Test Isolation Audit banner.
+
+### 59. Customer Dispatch Pickup Team, Warehouse Arrival & Claim Rejected Test Mode To/CC Routing + Leak Prevention
+- **Files Changed:** `src/services/notificationService.js`, `tests/07-email-and-xlsx-qa.spec.js`, `tests/helpers/testUtils.js`
+- **What to Verify with Playwright:**
+  1. In Test Mode Customer Hub, open **Dispatch Pickup Team** (`CustomerPickupDispatchModal`), enter Customer To and CC emails (including a test/fake email), and submit → intercept `POST /api/send-email` and assert `isTestModeExplicitRecipients: true`, `hasCustomTestRecipients: true`, `testToList` / `testCcList`, and `liveRecipientsPreview.customerToList` / `customerCcList` include the entered addresses.
+  2. Assert `rma_settings` in Supabase contains **zero** `@pingcon-test.local` leaks after Playwright runs.
 
 ---
 

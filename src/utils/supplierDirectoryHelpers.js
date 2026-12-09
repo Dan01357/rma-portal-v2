@@ -3,6 +3,11 @@ export const TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY = 'test_supplier_directory_sto
 export const SUPPLIER_DIRECTORY_STORAGE_KEY = 'rma_portal_supplier_directory_store';
 export const TEST_SUPPLIER_DIRECTORY_STORAGE_KEY = 'rma_portal_test_supplier_directory_store';
 
+export const CUSTOMER_DIRECTORY_SETTINGS_KEY = 'customer_directory_store';
+export const TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY = 'test_customer_directory_store';
+export const CUSTOMER_DIRECTORY_STORAGE_KEY = 'rma_portal_customer_directory_store';
+export const TEST_CUSTOMER_DIRECTORY_STORAGE_KEY = 'rma_portal_test_customer_directory_store';
+
 const PLACEHOLDER_SUPPLIER_NAMES = new Set([
   '',
   'pending',
@@ -32,6 +37,8 @@ const BLOCKED_LIVE_EMAIL_DOMAINS = [
 const BLOCKED_LIVE_EMAIL_PREFIXES = [
   'pw-test-',
   'pw-invite-',
+  'pw-customer-',
+  'pw-reply-',
   'vendor-claims@',
   'vendor-cc@',
   'batch-claims@',
@@ -43,6 +50,30 @@ const BLOCKED_LIVE_EMAIL_PREFIXES = [
   'vendor-fu@',
   'cc-fu@'
 ];
+
+/**
+ * Detects synthetic/unroutable test email domains (.local, .test, .invalid, .example,
+ * @pingcon-test.local, @example.com/org/net) that must NEVER be passed to real SMTP headers.
+ */
+export function isSyntheticUnroutableEmail(rawEmail) {
+  const email = String(rawEmail || '').trim().toLowerCase();
+  const atIdx = email.lastIndexOf('@');
+  if (atIdx < 1) return false;
+  const domain = email.slice(atIdx + 1);
+  if (
+    domain === 'pingcon-test.local' ||
+    domain.endsWith('.local') ||
+    domain.endsWith('.test') ||
+    domain.endsWith('.invalid') ||
+    domain.endsWith('.example') ||
+    domain === 'example.com' ||
+    domain === 'example.org' ||
+    domain === 'example.net'
+  ) {
+    return true;
+  }
+  return false;
+}
 
 export function isPlaceholderSupplierName(name) {
   return PLACEHOLDER_SUPPLIER_NAMES.has(String(name || '').trim().toLowerCase());
@@ -107,15 +138,11 @@ export function isPlaceholderOrTestEmail(rawEmail) {
   const emails = splitDirectoryEmails(rawEmail);
   if (emails.length === 0) return false;
   return emails.some((email) => {
+    if (isSyntheticUnroutableEmail(email)) return true;
     const atIdx = email.lastIndexOf('@');
     if (atIdx < 1) return false;
     const domain = email.slice(atIdx + 1);
-    if (
-      domain.endsWith('.local') ||
-      domain.endsWith('.test') ||
-      domain.endsWith('.example') ||
-      BLOCKED_LIVE_EMAIL_DOMAINS.includes(domain)
-    ) {
+    if (BLOCKED_LIVE_EMAIL_DOMAINS.includes(domain)) {
       return true;
     }
     if (/^pw-ed\d+-/i.test(email)) return true;

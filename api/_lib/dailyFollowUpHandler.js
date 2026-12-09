@@ -41,7 +41,8 @@ import {
   SUPPLIER_DIRECTORY_SETTINGS_KEY,
   TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
   normalizeSupplierDirectoryKey,
-  parseSupplierDirectoryValue
+  parseSupplierDirectoryValue,
+  isSyntheticUnroutableEmail
 } from '../../src/utils/supplierDirectoryHelpers.js';
 
 const EMAIL_RECIPIENTS_KEY = 'email_recipients';
@@ -471,6 +472,26 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const liveDirectoryMap = buildDirectoryLookupMap(settingsMap.get(SUPPLIER_DIRECTORY_KEY));
   const testDirectoryMap = buildDirectoryLookupMap(settingsMap.get(TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY));
 
+  // Build set of all Live Directory emails so Test Mode SMTP can NEVER deliver to real Live suppliers
+  const liveDirectoryEmailSet = new Set();
+  liveDirectoryMap.forEach((dirHit) => {
+    (dirHit.emailToList || []).forEach((e) => liveDirectoryEmailSet.add(e));
+    (dirHit.emailCcList || []).forEach((e) => liveDirectoryEmailSet.add(e));
+  });
+
+  const sanitizeSmtpRecipients = (toArr = [], ccArr = [], isTest = false) => {
+    const isSafe = (raw) => {
+      const e = String(raw || '').trim().toLowerCase();
+      if (!e || !e.includes('@') || isSyntheticUnroutableEmail(e)) return false;
+      if (isTest && liveDirectoryEmailSet.has(e) && e !== sandboxEmail) return false;
+      return true;
+    };
+    const safeTo = Array.from(new Set((toArr || []).map((e) => String(e || '').trim().toLowerCase()).filter(isSafe)));
+    const effectiveTo = safeTo.length > 0 ? safeTo : (isTest ? [sandboxEmail] : []);
+    const safeCc = Array.from(new Set((ccArr || []).map((e) => String(e || '').trim().toLowerCase()).filter((e) => isSafe(e) && !effectiveTo.includes(e))));
+    return { smtpTo: effectiveTo, smtpCc: safeCc };
+  };
+
   // Helper: collect all known external supplier emails for a report so scrap/auto-dispose emails NEVER reach suppliers
   const collectReportSupplierEmailsSet = (report, allRows = [], catalogProducts = [], activeDirMap = null) => {
     const blocked = new Set();
@@ -754,19 +775,22 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
             }, db);
 
             if (finalTo.length > 0 && transporter) {
-              const cidPayload = await inlineCidEmailImages({
-                html: emailPayload.html,
-                attachments: []
-              });
-              await transporter.sendMail({
-                from: `Pingcon Marketing RMA <${smtpUser}>`,
-                to: finalTo.join(', '),
-                ...(finalCc.length > 0 ? { cc: finalCc.join(', ') } : {}),
-                subject: emailPayload.subject,
-                html: cidPayload.html,
-                text: emailPayload.text,
-                ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
-              });
+              const { smtpTo, smtpCc } = sanitizeSmtpRecipients(finalTo, finalCc, effectiveTestRecord);
+              if (smtpTo.length > 0) {
+                const cidPayload = await inlineCidEmailImages({
+                  html: emailPayload.html,
+                  attachments: []
+                });
+                await transporter.sendMail({
+                  from: `Pingcon Marketing RMA <${smtpUser}>`,
+                  to: smtpTo.join(', '),
+                  ...(smtpCc.length > 0 ? { cc: smtpCc.join(', ') } : {}),
+                  subject: emailPayload.subject,
+                  html: cidPayload.html,
+                  text: emailPayload.text,
+                  ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
+                });
+              }
             }
           }
 
@@ -1004,19 +1028,22 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
 
       try {
         if (!dryRun && transporter && finalTo.length > 0) {
-          const cidPayload = await inlineCidEmailImages({
-            html: emailPayload.html,
-            attachments: scopedXlsxAttachment ? [scopedXlsxAttachment] : []
-          });
-          await transporter.sendMail({
-            from: `Pingcon Marketing RMA <${smtpUser}>`,
-            to: finalTo.join(', '),
-            ...(finalCc.length > 0 ? { cc: finalCc.join(', ') } : {}),
-            subject: emailPayload.subject,
-            html: cidPayload.html,
-            text: emailPayload.text,
-            ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
-          });
+          const { smtpTo, smtpCc } = sanitizeSmtpRecipients(finalTo, finalCc, effectiveTestRecord);
+          if (smtpTo.length > 0) {
+            const cidPayload = await inlineCidEmailImages({
+              html: emailPayload.html,
+              attachments: scopedXlsxAttachment ? [scopedXlsxAttachment] : []
+            });
+            await transporter.sendMail({
+              from: `Pingcon Marketing RMA <${smtpUser}>`,
+              to: smtpTo.join(', '),
+              ...(smtpCc.length > 0 ? { cc: smtpCc.join(', ') } : {}),
+              subject: emailPayload.subject,
+              html: cidPayload.html,
+              text: emailPayload.text,
+              ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
+            });
+          }
         }
 
         if (!dryRun) {

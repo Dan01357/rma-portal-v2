@@ -676,7 +676,7 @@ export async function cleanupTestRecords(
             targetSuppliers.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean)
           );
           const rePwSup = /^(pw\s+test\b|playwright\b|reset preservation supplier$|supplier\s+[ab]$|other guard vendor$)/i;
-          const rePwEmail = /@example\.(com|org|net)|@[a-z0-9.-]+\.local\b|@testgmail\.com|^(pw-test-|pw-invite-|pw-ed\d+-)/i;
+          const rePwEmail = /@example\.(com|org|net)|@[a-z0-9.-]+\.(?:local|test|invalid|example)\b|@testgmail\.com|\b(?:pw-test-|pw-invite-|pw-customer-|pw-reply-|pw-ed\d+-)/i;
           for (const dirKey of ['test_supplier_directory_store', 'supplier_directory_store']) {
             const dRes = await fetch(`${url}/rest/v1/rma_settings?key=eq.${dirKey}&select=value`, { headers });
             if (!dRes.ok) continue;
@@ -702,7 +702,7 @@ export async function cleanupTestRecords(
             }
           }
 
-          // Scrub pw-test-* emails from test_email_recipients_by_type when requested
+          // Scrub pw-* / synthetic test emails from test_email_recipients_by_type when requested
           if (shouldResetTestRecs) {
             const recRes = await fetch(
               `${url}/rest/v1/rma_settings?key=eq.test_email_recipients_by_type&select=value`,
@@ -717,7 +717,7 @@ export async function cleanupTestRecords(
                 for (const prof of Object.values(nextVal)) {
                   if (!prof || typeof prof !== 'object') continue;
                   if (Array.isArray(prof.toList)) {
-                    const filteredTo = prof.toList.filter((e) => !/^pw-test-/i.test(String(e || '').trim()));
+                    const filteredTo = prof.toList.filter((e) => !rePwEmail.test(String(e || '').trim()));
                     if (filteredTo.length !== prof.toList.length) {
                       prof.toList = filteredTo;
                       prof.toEmail = filteredTo.join(', ');
@@ -725,7 +725,7 @@ export async function cleanupTestRecords(
                     }
                   }
                   if (Array.isArray(prof.ccList)) {
-                    const filteredCc = prof.ccList.filter((e) => !/^pw-test-/i.test(String(e || '').trim()));
+                    const filteredCc = prof.ccList.filter((e) => !rePwEmail.test(String(e || '').trim()));
                     if (filteredCc.length !== prof.ccList.length) {
                       prof.ccList = filteredCc;
                       changed = true;

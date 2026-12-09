@@ -164,7 +164,9 @@ export default function CreditMemoModal({
         barcode: rep.barcode || 'N/A',
         sku: (rep.code && rep.code !== rep.barcode ? rep.code : (rep.sku && rep.sku !== rep.barcode ? rep.sku : (matched?.code || matched?.sku || ''))) || '',
         product_name: rep.name || rep.product_name || matched?.name || 'Item',
-        supplier_name: rep.supplier_name || rep.supplierName || matched?.supplier_name || 'Savemore',
+        supplier_name: rep.rma_type === 'supplier_outbound'
+          ? (rep.supplier_name || rep.supplierName || 'Pending Assignment')
+          : (resolveCustomerBranchLabel(rep) || 'Customer'),
         ae_name: rep.ae_name || '',
         ae_email: rep.ae_email || '',
         quantity: qty,
@@ -536,7 +538,9 @@ export default function CreditMemoModal({
         barcode: target?.barcode,
         product_name: String(productName || '').trim() || (isEditing ? (creditMemo?.product_name || target?.name) : (target?.name || target?.product_name)),
         sku: String(skuInput || '').trim() || target?.code || target?.sku || null,
-        supplier_name: target?.supplier_name || 'Savemore',
+        supplier_name: target?.rma_type === 'supplier_outbound'
+          ? (target?.supplier_name || 'Pending Assignment')
+          : (resolveCustomerBranchLabel(target) || 'Customer'),
         company: 'Wholesale Distribution',
         customer_ae_name: target?.ae_name || target?.customer_ae_name || 'N/A',
         customer_ae_email: target?.ae_email || target?.customer_ae_email || '',

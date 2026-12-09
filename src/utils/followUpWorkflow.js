@@ -276,15 +276,57 @@ function firstNonEmptyEmailString(candidates = []) {
 }
 
 export function resolveReportPartyAndEmails(report, catalogProducts = [], options = {}) {
+  const isSupplierStream = report?.rma_type === 'supplier_outbound';
   const meta = (report?.ai_document_metadata && typeof report.ai_document_metadata === 'object')
     ? report.ai_document_metadata
     : {};
   const pickup = (meta.supplier_pickup && typeof meta.supplier_pickup === 'object')
     ? meta.supplier_pickup
     : {};
+  const customerPickup = (meta.customer_pickup && typeof meta.customer_pickup === 'object')
+    ? meta.customer_pickup
+    : {};
   const followUp = (meta.follow_up && typeof meta.follow_up === 'object')
     ? meta.follow_up
     : {};
+
+  const customerBranch = !isPlaceholderSupplier(pickup.customer_name)
+    ? String(pickup.customer_name).trim()
+    : (!isPlaceholderSupplier(report?.store_branch) ? String(report.store_branch).trim() : '');
+
+  // Strict Customer Hub vs. Supplier RTV separation:
+  // Customer Hub (customer_inbound) RMAs MUST NEVER read supplier_name or look up Supplier Directory emails!
+  if (!isSupplierStream) {
+    const custEmailTo = firstNonEmptyEmailString([
+      customerPickup.customer_email_to,
+      pickup.customer_email_to,
+      meta.customer_email_to
+    ]);
+    const custEmailCc = firstNonEmptyEmailString([
+      customerPickup.customer_email_cc,
+      pickup.customer_email_cc,
+      meta.customer_email_cc
+    ]);
+    const custToEmails = splitEmailStringOrList(custEmailTo);
+    const custCcEmails = splitEmailStringOrList(custEmailCc).filter((e) => !custToEmails.includes(e));
+
+    return {
+      supplierName: '',
+      supplierKey: '__unassigned__',
+      hasValidSupplier: false,
+      customerBranch: customerBranch || 'Wholesale Customer',
+      supplierEmailTo: '',
+      supplierEmailCc: '',
+      customerEmailTo: custEmailTo,
+      customerEmailCc: custEmailCc,
+      toEmails: custToEmails,
+      ccEmails: custCcEmails,
+      aeEmail: String(report?.ae_email || '').trim().toLowerCase(),
+      pickupMeta: pickup,
+      followUpMeta: followUp,
+      meta
+    };
+  }
 
   const explicitSupplier = options.supplierName;
   const rawSup = String(report?.supplier_name || report?.supplierName || '').trim();
@@ -300,10 +342,6 @@ export function resolveReportPartyAndEmails(report, catalogProducts = [], option
   const supplierName = supplierCandidate ? String(supplierCandidate).trim() : '';
   const hasValidSupplier = Boolean(supplierName);
   const supplierKey = normalizeSupplierGroupKey(supplierName);
-
-  const customerBranch = !isPlaceholderSupplier(pickup.customer_name)
-    ? String(pickup.customer_name).trim()
-    : (!isPlaceholderSupplier(report?.store_branch) ? String(report.store_branch).trim() : '');
 
   const isExplicitlyCleared = Boolean(
     options.emailCleared ||
@@ -438,15 +476,16 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
     ))
   );
 
-  let followUpEnabled = true;
-  if (wasExplicitlyDisabled) {
+  let followUpEnabled = false;
+  if (!isSupplierStream) {
+    // 10-Calendar-Day Pickup Countdown applies strictly to Supplier RTV (supplier_outbound), never Customer Hub
+    followUpEnabled = false;
+  } else if (wasExplicitlyDisabled) {
     followUpEnabled = false;
   } else if (followUpMeta.enabled === true) {
     followUpEnabled = true;
-  } else if (isSupplierStream) {
-    followUpEnabled = true;
   } else {
-    followUpEnabled = defaultCustomerEnabled;
+    followUpEnabled = true;
   }
 
   const reportDateIso = report?.created_at || followUpMeta.started_at || meta.simple_rtv_updated_at || report?.updated_at || nowDate.toISOString();

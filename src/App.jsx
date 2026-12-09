@@ -3208,8 +3208,11 @@ export default function App() {
     const inviteDefaultSup = isSupplierStream ? inviteEntity : '';
     const explicitSup = isSupplierStream && !isPlaceholderSupplier(itemSupplierName) ? itemSupplierName.trim() : '';
     const defaultPortalSup = inviteDefaultSup && !isPlaceholderSupplier(inviteDefaultSup) ? inviteDefaultSup : '';
-    // Every new RMA defaults to "Pending Assignment" for supplier_name (items can come from different suppliers)
-    const resolvedSupplierFromPortal = explicitSup || defaultPortalSup || 'Pending Assignment';
+    // Strict Customer Hub vs. Supplier RTV separation:
+    // Customer Hub (customer_inbound) RMAs MUST save with NO supplier_name (null) and ZERO Supplier Directory linkage.
+    const resolvedSupplierFromPortal = isSupplierStream
+      ? (explicitSup || defaultPortalSup || 'Pending Assignment')
+      : null;
 
     // Persist reporter contact info in localStorage for 1-tap zero-typing returns
     try {
@@ -3329,11 +3332,11 @@ export default function App() {
     //  1) Blank / Pending Assignment -> strictly Pending Assignment, NO external supplier email.
     //  2) Explicit Supplier RTV name WITH saved Supplier Directory entry -> saved & directory TO/CC attached.
     //  3) Explicit Supplier RTV name NOT yet in Supplier Directory -> saved as that name, internal-only until email added.
-    const matchedPortalSupplierDir = !isPlaceholderSupplier(resolvedSupplierFromPortal)
+    const matchedPortalSupplierDir = (isSupplierStream && !isPlaceholderSupplier(resolvedSupplierFromPortal))
       ? supplierDirectoryService.findBySupplierName(resolvedSupplierFromPortal, { isTestMode: effectiveIsTestMode })
       : null;
-    const talliedSupplierEmailTo = matchedPortalSupplierDir?.email_to || '';
-    const talliedSupplierEmailCc = matchedPortalSupplierDir?.email_cc || '';
+    const talliedSupplierEmailTo = isSupplierStream ? (matchedPortalSupplierDir?.email_to || '') : '';
+    const talliedSupplierEmailCc = isSupplierStream ? (matchedPortalSupplierDir?.email_cc || '') : '';
 
     const hasPendingMediaUploads = capturedPhotoFiles.length > 0 || capturedPaperworkPhotos.length > 0;
     const coreSubmitPayload = {
@@ -3370,7 +3373,7 @@ export default function App() {
         ...(activeIsNoBarcode ? { is_unlabeled: true, provisional_barcode: activeBarcode } : {}),
         ...(effectiveIsTestMode ? { is_test: true, test_mode: true } : {}),
         ...(hasPendingMediaUploads ? { media_upload_pending: true } : {}),
-        ...(!isPlaceholderSupplier(resolvedSupplierFromPortal) && (talliedSupplierEmailTo || talliedSupplierEmailCc)
+        ...(isSupplierStream && !isPlaceholderSupplier(resolvedSupplierFromPortal) && (talliedSupplierEmailTo || talliedSupplierEmailCc)
           ? {
               follow_up: {
                 ...(capturedPaperworkMetadata?.follow_up || {}),
@@ -5712,15 +5715,17 @@ export default function App() {
           const aeEmail = prod?.ae_email || prod?.aeEmail || null;
 
           if (barcode) {
-            // Optimistically update in-memory reports state so UI shows Logged & SKU immediately
+            // Optimistically update in-memory reports state so UI shows Logged & SKU immediately.
+            // Strict Customer Hub separation: NEVER backfill catalog supplier_name onto customer_inbound RMAs!
             setRecentReportsList(prev => prev.map(rep => {
               if (rep.barcode && String(rep.barcode).trim() === barcode) {
+                const isSupplierRep = rep.rma_type === 'supplier_outbound';
                 return {
                   ...rep,
                   name: name || rep.name,
                   code: code || rep.code,
                   status: 'under_inspection',
-                  supplier_name: supplierName,
+                  ...(isSupplierRep ? { supplier_name: supplierName } : {}),
                   price: price,
                   price_with_vat: priceWithVat,
                   unit_name: unitName,
@@ -5756,7 +5761,8 @@ export default function App() {
               return [...prev, newEntry];
             });
 
-            // Persist to Supabase rma_reports matching barcode
+            // Persist to Supabase rma_reports matching barcode.
+            // Strict Customer Hub separation: ONLY write catalog supplier_name to supplier_outbound rows!
             try {
               const { data: matchedPending } = await supabase
                 .from('rma_reports')
@@ -5764,32 +5770,44 @@ export default function App() {
                 .eq('barcode', barcode)
                 .or('status.eq.pending_admin_details,name.ilike.%unidentified%');
 
+              const commonSyncFields = {
+                name: name,
+                code: code,
+                price: price,
+                price_with_vat: priceWithVat,
+                unit_name: unitName,
+                ae_name: aeName,
+                ae_email: aeEmail,
+                status: 'under_inspection'
+              };
+
               await supabase
                 .from('rma_reports')
                 .update({
-                  name: name,
-                  code: code,
-                  price: price,
-                  price_with_vat: priceWithVat,
-                  supplier_name: supplierName,
-                  unit_name: unitName,
-                  ae_name: aeName,
-                  ae_email: aeEmail,
-                  status: 'under_inspection'
+                  ...commonSyncFields,
+                  supplier_name: supplierName
                 })
-                .eq('barcode', barcode);
+                .eq('barcode', barcode)
+                .eq('rma_type', 'supplier_outbound');
+
+              await supabase
+                .from('rma_reports')
+                .update(commonSyncFields)
+                .eq('barcode', barcode)
+                .neq('rma_type', 'supplier_outbound');
 
               // If this return was waiting for SKU assignment, dispatch the official RMA report notification email!
               if (matchedPending && matchedPending.length > 0) {
                 for (const rep of matchedPending) {
                   const isTestActive = isTestRecord(rep) || effectiveIsTestMode || (typeof window !== 'undefined' && localStorage.getItem('rma_portal_test_mode') === 'true');
+                  const isSupplierRep = rep?.rma_type === 'supplier_outbound';
                   const enrichedReport = {
                     ...rep,
                     name: name,
                     code: code,
                     price: price,
                     price_with_vat: priceWithVat,
-                    supplier_name: supplierName,
+                    ...(isSupplierRep ? { supplier_name: supplierName } : { supplier_name: null }),
                     unit_name: unitName,
                     ae_name: aeName,
                     ae_email: aeEmail,
