@@ -62,8 +62,11 @@ export default function CreditMemoModal({
 
   const [quantity, setQuantity] = useState(1);
   const [unitName, setUnitName] = useState('pc');
+  const [productName, setProductName] = useState('');
+  const [skuInput, setSkuInput] = useState('');
   const [unitPrice, setUnitPrice] = useState('0.00');
   const [amount, setAmount] = useState('0.00');
+  const [consolidatedPriceOverrides, setConsolidatedPriceOverrides] = useState({});
   const [pullOutRef, setPullOutRef] = useState('');
   const [pullOutDate, setPullOutDate] = useState(() => formatDateYmd(new Date()));
   const [creditAmount, setCreditAmount] = useState('0.00');
@@ -140,16 +143,21 @@ export default function CreditMemoModal({
     }
 
     return selectedConsolidatedReports.map((rep) => {
+      const k = getReportKey(rep);
       const bc = String(rep.barcode || '').trim();
       const matched = bc ? savedProductsList.find((p) => p.barcode && String(p.barcode).trim() === bc) : null;
       const qty = Math.max(1, Number(rep.quantity) || 1);
-      const unitPr = Number(
+      const defaultUnitPr = Number(
         (Number(rep.price_with_vat ?? rep.price ?? matched?.price_with_vat ?? matched?.price ?? 0)).toFixed(2)
       );
+      const rawOverride = consolidatedPriceOverrides[k];
+      const unitPr = rawOverride !== undefined && rawOverride !== ''
+        ? Number((parseFloat(rawOverride) || 0).toFixed(2))
+        : defaultUnitPr;
       const lineAmt = Number((qty * unitPr).toFixed(2));
       const { totalPieces } = computeItemPiecesAndValue(rep, savedProductsList);
       return {
-        key: getReportKey(rep),
+        key: k,
         report: rep,
         report_id: rep.id || rep.report_id || null,
         rma_number: rep.rma_number || '',
@@ -167,24 +175,30 @@ export default function CreditMemoModal({
         hasSku: hasAssignedSku(rep, savedProductsList)
       };
     });
-  }, [isEditing, creditMemo, selectedConsolidatedReports, savedProductsList]);
+  }, [isEditing, creditMemo, selectedConsolidatedReports, savedProductsList, consolidatedPriceOverrides]);
 
-  const missingSkuConsolidatedItems = useMemo(() => {
+  const missingDetailsConsolidatedItems = useMemo(() => {
     if (isEditing || selectionMode !== 'consolidated') return [];
-    return consolidatedLineItems.filter((it) => !it.hasSku);
+    return consolidatedLineItems.filter((it) => !it.hasSku || Number(it.unit_price || 0) <= 0);
   }, [isEditing, selectionMode, consolidatedLineItems]);
 
-  const isMissingSkuSingle = useMemo(() => {
+  const zeroPriceConsolidatedItems = useMemo(() => {
+    if (isEditing || selectionMode !== 'consolidated') return [];
+    return consolidatedLineItems.filter((it) => Number(it.unit_price || 0) <= 0);
+  }, [isEditing, selectionMode, consolidatedLineItems]);
+
+  const isMissingSkuOrPriceSingle = useMemo(() => {
     if (isEditing || selectionMode !== 'single') return false;
     const target = activeReport || report;
     if (!target) return false;
-    return !hasAssignedSku(target, savedProductsList);
-  }, [isEditing, selectionMode, activeReport, report, savedProductsList]);
+    return !hasAssignedSku(target, savedProductsList) || (parseFloat(unitPrice) || 0) <= 0;
+  }, [isEditing, selectionMode, activeReport, report, savedProductsList, unitPrice]);
 
+  // Only block submission when required selection/price/name is actually missing (NEVER hard-block on catalog SKU)
   const hasValidationBlocker =
     selectionMode === 'consolidated'
-      ? (selectedConsolidatedReports.length === 0 || missingSkuConsolidatedItems.length > 0)
-      : isMissingSkuSingle;
+      ? (!isEditing && (selectedConsolidatedReports.length === 0 || zeroPriceConsolidatedItems.length > 0))
+      : ((parseFloat(unitPrice) || 0) <= 0 || !String(productName || '').trim());
 
   const filteredConsolidatedOptions = useMemo(() => {
     const q = consolidatedSearch.trim().toLowerCase();
@@ -202,11 +216,15 @@ export default function CreditMemoModal({
   // Synchronize all form data when a single RMA return ticket is selected
   const applyReportToForm = (rep) => {
     if (!rep) return;
+    const bc = String(rep.barcode || '').trim();
+    const matched = bc ? savedProductsList.find((p) => p.barcode && String(p.barcode).trim() === bc) : null;
     const qty = Math.max(1, Number(rep.quantity) || 1);
-    const price = Number((Number(rep.price_with_vat ?? rep.price ?? 0)).toFixed(2));
+    const price = Number((Number(rep.price_with_vat ?? rep.price ?? matched?.price_with_vat ?? matched?.price ?? 0)).toFixed(2));
     const gross = Number((qty * price).toFixed(2));
 
     setSelectedReportId(getReportKey(rep));
+    setProductName(rep.name || rep.product_name || matched?.name || '');
+    setSkuInput((rep.code && rep.code !== rep.barcode ? rep.code : (rep.sku && rep.sku !== rep.barcode ? rep.sku : (matched?.code || matched?.sku || ''))) || '');
     setQuantity(qty);
     setUnitName(rep.unit_name || rep.unit || 'pc');
     setUnitPrice(price.toFixed(2));
@@ -257,12 +275,15 @@ export default function CreditMemoModal({
       setErrorMessage(null);
       setIsLoading(false);
       setConsolidatedSearch('');
+      setConsolidatedPriceOverrides({});
 
       if (isEditing && creditMemo) {
         const cmItems = getCreditMemoConsolidatedItems(creditMemo);
         const isMultiCm = cmItems.length > 1 || getCreditMemoRmaNumbers(creditMemo).length > 1;
         setSelectionMode(isMultiCm ? 'consolidated' : 'single');
         setSelectedReportId(creditMemo.report_id || creditMemo.rma_number || '');
+        setProductName(creditMemo.product_name || '');
+        setSkuInput(creditMemo.sku || '');
         setQuantity(creditMemo.quantity || 1);
         setUnitName(creditMemo.unit_name || 'pc');
         setUnitPrice(Number(creditMemo.unit_price || 0).toFixed(2));
@@ -403,19 +424,25 @@ export default function CreditMemoModal({
         setErrorMessage('Please select at least one Customer Hub RMA to issue a Credit Memo.');
         return;
       }
-      if (missingSkuConsolidatedItems.length > 0) {
-        const listStr = missingSkuConsolidatedItems.map((m) => m.rma_number || m.barcode).join(', ');
-        setErrorMessage(`Assign SKU required before issuing Consolidated Credit Memo for: ${listStr}`);
+      if (zeroPriceConsolidatedItems.length > 0) {
+        const listStr = zeroPriceConsolidatedItems.map((m) => m.rma_number || m.barcode).join(', ');
+        setErrorMessage(`Please enter a Unit Price greater than ₱0.00 directly in the table for: ${listStr}`);
         return;
       }
-    } else if (isMissingSkuSingle) {
-      setErrorMessage("Cannot issue Finance Credit Memo for ₱0.00 or unassigned SKU. Please click 'Assign SKU' first to register the official item code and verified price in the catalog.");
-      return;
+    } else {
+      if (!String(productName || '').trim()) {
+        setErrorMessage('Please enter the Product / Item Name before issuing this Credit Memo.');
+        return;
+      }
+      if ((parseFloat(unitPrice) || 0) <= 0) {
+        setErrorMessage('Please enter a Unit Price greater than ₱0.00 before issuing this Credit Memo.');
+        return;
+      }
     }
 
     const finalCredit = parseFloat(creditAmount);
-    if (isNaN(finalCredit) || finalCredit < 0) {
-      setErrorMessage('Please enter a valid Credit Amount (up to 2 decimals).');
+    if (isNaN(finalCredit) || finalCredit <= 0) {
+      setErrorMessage('Please enter a valid Credit Amount greater than ₱0.00.');
       return;
     }
 
@@ -507,8 +534,8 @@ export default function CreditMemoModal({
         rma_number: target?.rma_number,
         report_id: target?.id || target?.report_id,
         barcode: target?.barcode,
-        product_name: isEditing ? (creditMemo?.product_name || target?.name) : (target?.name || target?.product_name),
-        sku: target?.code || target?.sku,
+        product_name: String(productName || '').trim() || (isEditing ? (creditMemo?.product_name || target?.name) : (target?.name || target?.product_name)),
+        sku: String(skuInput || '').trim() || target?.code || target?.sku || null,
         supplier_name: target?.supplier_name || 'Savemore',
         company: 'Wholesale Distribution',
         customer_ae_name: target?.ae_name || target?.customer_ae_name || 'N/A',
@@ -658,14 +685,11 @@ export default function CreditMemoModal({
                       <button
                         type="button"
                         onClick={() => {
-                          const eligibleKeys = availableReports
-                            .filter((r) => hasAssignedSku(r, savedProductsList))
-                            .map(getReportKey);
-                          setSelectedConsolidatedKeys(eligibleKeys);
+                          setSelectedConsolidatedKeys(availableReports.map(getReportKey));
                         }}
                         className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                       >
-                        Select All With SKU
+                        Select All
                       </button>
                       {selectedConsolidatedKeys.length > 0 && (
                         <button
@@ -728,47 +752,41 @@ export default function CreditMemoModal({
                 </div>
               )}
 
-              {/* Validation Guard Listing Any Item Missing SKU */}
-              {missingSkuConsolidatedItems.length > 0 && (
-                <div className="p-3.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-2xl space-y-2">
+              {/* Non-Blocking Inline Notice for Items Missing SKU or Unit Price */}
+              {missingDetailsConsolidatedItems.length > 0 && (
+                <div
+                  data-testid="credit-memo-consolidated-price-notice"
+                  className="p-3.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-2xl space-y-2"
+                >
                   <div className="flex items-start gap-2">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <div className="text-xs">
                       <div className="font-black text-amber-900 dark:text-amber-200">
-                        Financial Validation Guard: {missingSkuConsolidatedItems.length} Selected RMA(s) Missing SKU or Price
+                        {missingDetailsConsolidatedItems.length} Selected RMA(s) Missing Catalog SKU or ₱0.00 Unit Price
                       </div>
                       <p className="text-[11px] text-amber-800 dark:text-amber-300">
-                        Every RMA included on a Credit Memo must have an assigned SKU and verified unit price. Click &apos;Assign SKU&apos; on each flagged item below:
+                        Catalog SKU assignment is optional — you can enter the Unit Price directly in the table below to issue this Credit Memo, or optionally assign the SKU to the catalog.
                       </p>
                     </div>
                   </div>
-                  <div className="space-y-1.5">
-                    {missingSkuConsolidatedItems.map((mItem) => (
-                      <div
-                        key={mItem.key || mItem.rma_number}
-                        className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 text-xs"
-                      >
-                        <div className="min-w-0 truncate">
-                          <span className="font-mono font-bold text-amber-800 dark:text-amber-300">{mItem.rma_number}</span>
-                          {' — '}
-                          <span className="text-slate-700 dark:text-slate-300">{mItem.product_name} ({mItem.barcode})</span>
-                        </div>
-                        {onAssignSku && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClose();
-                              onAssignSku(mItem.report);
-                            }}
-                            className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
-                          >
-                            <Package className="w-3 h-3" />
-                            <span>Assign SKU</span>
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
+                  {onAssignSku && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {missingDetailsConsolidatedItems.filter((m) => !m.hasSku).map((mItem) => (
+                        <button
+                          key={mItem.key || mItem.rma_number}
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onAssignSku(mItem.report);
+                          }}
+                          className="px-2.5 py-1 bg-white hover:bg-amber-100 dark:bg-slate-900 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Package className="w-3 h-3" />
+                          <span>Optional: Assign SKU ({mItem.rma_number})</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -808,7 +826,33 @@ export default function CreditMemoModal({
                               {it.quantity} {it.unit_name}
                             </td>
                             <td className="py-1.5 px-2.5 text-right font-mono whitespace-nowrap">
-                              {formatPeso(it.unit_price)}
+                              {!isEditing ? (
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  aria-label={`Unit Price for ${it.rma_number}`}
+                                  data-testid={`cm-consolidated-price-${it.rma_number}`}
+                                  value={
+                                    consolidatedPriceOverrides[it.key] !== undefined
+                                      ? consolidatedPriceOverrides[it.key]
+                                      : Number(it.unit_price || 0).toFixed(2)
+                                  }
+                                  onFocus={(e) => e.target.select()}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (val === '' || /^\d*\.?\d{0,2}$/.test(val)) {
+                                      setConsolidatedPriceOverrides((prev) => ({ ...prev, [it.key]: val }));
+                                    }
+                                  }}
+                                  className={`w-24 px-2 py-1 text-right font-mono text-[11px] font-bold rounded-lg border focus:outline-none ${
+                                    Number(it.unit_price || 0) <= 0
+                                      ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-400 text-amber-900 dark:text-amber-200'
+                                      : 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
+                                  }`}
+                                />
+                              ) : (
+                                formatPeso(it.unit_price)
+                              )}
                             </td>
                             <td className="py-1.5 px-2.5 text-right font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
                               {formatPeso(it.amount)}
@@ -876,17 +920,20 @@ export default function CreditMemoModal({
                 </div>
               </div>
 
-              {/* Financial Validation Guard for Single Ticket */}
-              {isMissingSkuSingle && (
-                <div className="p-3.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-2xl flex items-start justify-between gap-3 animate-in fade-in">
+              {/* Non-Blocking Inline Warning for Unassigned SKU or ₱0.00 Unit Price */}
+              {isMissingSkuOrPriceSingle && (
+                <div
+                  data-testid="credit-memo-single-price-notice"
+                  className="p-3.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-2xl flex items-start justify-between gap-3 animate-in fade-in"
+                >
                   <div className="flex items-start gap-2.5">
                     <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                     <div>
                       <div className="text-xs font-black text-amber-900 dark:text-amber-200">
-                        Financial Validation &amp; Safety Guard
+                        Unassigned SKU or ₱0.00 Unit Price — Enter Details Directly
                       </div>
                       <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed">
-                        Cannot issue Finance Credit Memo for ₱0.00 or unassigned SKU. Please click &apos;Assign SKU&apos; first to set the official item code and verified price in the catalog.
+                        Catalog SKU assignment is not required. Enter the <strong>Product Name</strong> and <strong>Unit Price</strong> directly below to issue this Credit Memo.
                       </p>
                     </div>
                   </div>
@@ -897,10 +944,10 @@ export default function CreditMemoModal({
                         onClose();
                         onAssignSku(targetReport);
                       }}
-                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm shrink-0 cursor-pointer"
+                      className="px-3 py-1.5 bg-white hover:bg-amber-100 dark:bg-slate-900 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs shrink-0 cursor-pointer"
                     >
                       <Package className="w-3.5 h-3.5" />
-                      <span>Assign SKU Now</span>
+                      <span>Assign SKU (Optional)</span>
                     </button>
                   )}
                 </div>
@@ -909,6 +956,39 @@ export default function CreditMemoModal({
           )}
 
           <form id="credit-memo-form" onSubmit={(e) => handleSubmit(e, false)} className="space-y-3.5 text-xs">
+
+            {/* ROW 0: Direct Item Details (Product Name & Optional SKU) in Single Mode */}
+            {selectionMode === 'single' && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Product / Item Description *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    data-testid="credit-memo-product-name-input"
+                    value={productName}
+                    onChange={(e) => setProductName(e.target.value)}
+                    placeholder="Enter product name / description"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600 focus:bg-white dark:focus:bg-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    SKU / Item Code (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    data-testid="credit-memo-sku-input"
+                    value={skuInput}
+                    onChange={(e) => setSkuInput(e.target.value)}
+                    placeholder="e.g. P2257P (optional)"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600 focus:bg-white dark:focus:bg-slate-800"
+                  />
+                </div>
+              </div>
+            )}
 
             {/* ROW 1: Quantity, Unit, Unit Price, Amount (shown in single mode; consolidated mode auto-sums from items) */}
             {selectionMode === 'single' && (
@@ -1152,7 +1232,7 @@ export default function CreditMemoModal({
             onClick={(e) => handleSubmit(e, true)}
             disabled={isLoading || hasValidationBlocker}
             className="touch-target px-3 sm:px-3.5 py-2 sm:py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95 sm:ml-auto"
-            title={hasValidationBlocker ? "Assign SKU to all selected RMAs first" : "Save Credit Memo and open printable official voucher"}
+            title={hasValidationBlocker ? "Enter a valid unit price (> ₱0.00) and item description first" : "Save Credit Memo and open printable official voucher"}
           >
             <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400 shrink-0" />
             <span className="truncate">Save &amp; View Voucher</span>
@@ -1163,7 +1243,7 @@ export default function CreditMemoModal({
             form="credit-memo-form"
             disabled={isLoading || hasValidationBlocker}
             className="col-span-2 sm:col-span-1 touch-target px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all cursor-pointer active:scale-95"
-            title={hasValidationBlocker ? "Assign SKU to all selected RMAs first" : "Issue Credit Memo"}
+            title={hasValidationBlocker ? "Enter a valid unit price (> ₱0.00) and item description first" : "Issue Credit Memo"}
           >
             {isLoading ? (
               <RefreshCw className="w-3.5 h-3.5 animate-spin" />

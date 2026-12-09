@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-09T03:45:02.704Z
+Generated At: 2026-12-09T06:16:35.324Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -206,6 +206,7 @@ rma-portal-v2/
 │   │   ├── helpers/
 │   │   │   │   └── testUtils.js
 │   │   ├── unit/
+│   │   │   │   ├── customerHubStageOverhaul.test.mjs
 │   │   │   │   ├── dailyFollowUpHandler.test.mjs
 │   │   │   │   ├── rmaFixes20261205.test.mjs
 │   │   │   │   ├── rmaFixes20261209.test.mjs
@@ -1586,6 +1587,18 @@ When answering prompts about this project in Google AI Studio:
 3. **Instant-QR Reliable DB Sync (`src/App.jsx`):**
    - Core `rma_reports` insert now runs immediately *before* asynchronous Drive photo uploads (preventing dropped inserts and sequence skips like `99 → 101`), while preserving instant QR display and showing live `"Saving to database..."` → `"Confirmed saved to records"` or `"Failed to save to database"` with **Retry Save** and `beforeunload` warning.
 
+---
+
+## Project Context Update (2026-12-09 Batch 2)
+1. **Customer Hub Stage-Driven Overhaul (`src/utils/rmaHelpers.js`, `src/components/CustomerHubTab.jsx`, `src/components/TableRowActionsMenu.jsx`, `src/components/CustomerRejectClaimModal.jsx`, `src/components/CustomerWarehouseReceiptModal.jsx`):**
+   - `getCustomerRmaStage()` enforces a single source of truth across table rows, card views, stage-aware bulk bar (with `More Actions ▾` dropdown), and QR scanner gating (`pending` → `Dispatch Pickup`, `in_transit_or_incomplete` → `Confirm Arrival` with full batch, `complete_received` → `Process Resolution` / per-row & same-customer bulk `Reject Claim` / `Send to Supplier RTV`, `resolved` → `Edit Resolution` / `Details`).
+   - Removed 10-day SLA countdowns from Customer Hub (strictly Supplier RTV only) and unified the independent 3-state Reorder status (`Reorder: No` / `Needs Reorder` / `✓ Reordered`) via `resolveUnifiedReorderState()`.
+2. **Non-Blocking Credit Memo Direct Entry (`src/App.jsx`, `src/components/CreditMemoModal.jsx`):**
+   - Removed the hard catalog SKU blocker; unassigned-SKU / ₱0.00 RMAs open `CreditMemoModal` with an inline warning and allow direct Product Name, optional SKU, and Unit Price entry (Single & Consolidated modes).
+3. **3-Schedule Browser Fallback & Invite Email Chips (`src/App.jsx`, `src/components/CustomerRMAInvitesModal.jsx`):**
+   - Admin browser fallback scheduler independently checks `matrixAutoSendTimePht`, `summaryAutoSendTimePht`, and `auditMatrixAutoSendTimePht` (`sendDailyMatrixEmailNow`, `sendDailySummaryEmailNow`, `sendDailyAuditMatrixEmailNow`).
+   - `CustomerRMAInvitesModal` uses `EmailChipInput` (`+ Add` + removable chips) across all 3 stream tabs (`customer_inbound`, `supplier_outbound`, `rma_editor`) in both Live and Test modes.
+
 --- END FILE: GOOGLE_AI_STUDIO_CONTEXT.md ---
 
 --- START FILE: index.html ---
@@ -1882,6 +1895,7 @@ Open `http://localhost:5173` in your browser.
 - **Missing Barcode Resolution:** Added `isMissingBarcodeReport()` helper and cleared `ai_document_metadata.is_unlabeled` whenever a real barcode is saved.
 - **Supplier Emails Directory Single Source of Truth:** Enforced `admin`/`super_admin`-only visibility with Live/Test mode isolation; embedded hidden `SupplierDirectory` sheet + non-blocking Excel Data Validation dropdown + `VLOOKUP` To/CC formulas in New RMA `.xlsx` attachments; added auto-upsert on email/Excel edits and Public Supplier RTV dropdown tallying.
 - **Instant-QR Reliable DB Sync:** Persists core `rma_reports` rows immediately before background Drive photo uploads, with live save-confirmation status, `beforeunload` protection, and a **Retry Save** button on failure.
+- **Stage-Driven Customer Hub & Non-Blocking Credit Memo (2026-12-09):** Enforces strict 4-stage Customer Hub row/bulk/QR actions (`Dispatch Pickup` → `Confirm Arrival` → `Process Resolution` / `Reject Claim` → `Edit Resolution`), removes the Supplier-only 10-day SLA countdown from Customer Hub, unifies the independent 3-state Reorder pill (`No` / `Needs Reorder` / `Reordered`), allows direct item/price entry on unassigned-SKU Credit Memos, checks all 3 independent daily Excel report schedules in the Admin browser fallback scheduler, and uses `EmailChipInput` across all Invite streams.
 
 --- END FILE: README.md ---
 
@@ -4986,6 +5000,16 @@ Each test scenario defines:
 - [x] **TC-PHO-01 (RMASTATUS Follow-Up Proof Photos & Race Guard)**: Verify `daily-followup` skips `media_upload_pending: true` / fresh (<3 min) empty-photo RMAs, inlines proof photos via CID (with Google Drive thumbnail retry & clickable link fallback).
 - [x] **TC-RUN-01 (Zero Undefined References & Hard-Refresh Stability)**: Verify `npm run lint:undef` exits 0 (0/122 undefined references) and `/admin` hard refresh + all 7 sidebar tabs pass Playwright with zero `pageerror` / `ReferenceError`.
 
+---
+
+## Section 2026-12-09 (Batch 2): Customer Hub Stage-Driven Overhaul, Credit Memo Direct Entry & Parity Fixes
+- [ ] **TC-CHUB-01 (No 10-Day Countdown in Customer Hub)**: Verify Customer Hub table/cards/menus display zero 10-day SLA countdown badges, zero `Sent: N` counters, and zero `"10-Day SLA"` tooltips while Supplier RTV retains its 10-day countdown.
+- [ ] **TC-CHUB-02 (Stage-Driven Row Actions & QR Gating)**: Verify `pending` → `Dispatch Pickup` (row button & QR scan), `pickup_dispatched`/`partial_received` → `Confirm Arrival` (loads full batch), `complete_received` → `Process Resolution` (+ per-row `Reject Claim`, `+ Credit Memo`, `Send to Supplier RTV` in `...`), and `resolved`/`rejected` → `Edit Resolution` / `Details`.
+- [ ] **TC-CHUB-03 (Stage-Aware Bulk Bar & Same-Customer Reject Guard)**: Verify bulk bar renders only valid stage action(s) + `Print QRs (N)` + `More Actions ▾` (`Send to Supplier RTV`, `Archive Selected`, `Move to Trash`) + `Deselect`, and blocks bulk `Reject Claim` across multiple customers/branches.
+- [ ] **TC-CHUB-04 (Unified Single Reorder Pill)**: Verify Customer Hub displays a single interactive Reorder pill (`Reorder: No` / `Needs Reorder` / `✓ Reordered`) with zero legacy `Reorder: Pending` badge, matching the 3-state Reorder selector in `CustomerWarehouseReceiptModal`.
+- [ ] **TC-CM-01 (Non-Blocking Credit Memo SKU/Price Entry)**: Verify clicking `+ Credit Memo` on an unassigned-SKU / ₱0.00 RMA opens `CreditMemoModal` directly with an inline warning and allows entering Product Name, optional SKU, and Unit Price (> ₱0.00) directly in Single or Consolidated mode.
+- [ ] **TC-SCHED-01 (3-Schedule Browser Fallback & Invite Email Chips)**: Verify Admin browser fallback scheduler checks `matrixAutoSendTimePht`, `summaryAutoSendTimePht`, and `auditMatrixAutoSendTimePht` independently, and `CustomerRMAInvitesModal` renders `EmailChipInput` (`+ Add` + removable chips) across all 3 stream tabs in Live & Test modes.
+
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
 --- START FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
@@ -4996,6 +5020,7 @@ Each test scenario defines:
 > - **Items #23–#31 & Batch 2026-12-05 (2026-12-05):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/13-batch-2026-12-05-verification.spec.js`, 6/6 passed) & unit tests (`tests/unit/rmaFixes20261205.test.mjs`, 2/2 passed), including fix for the public portal white-screen crash (`CheckCircle2` → `CheckCircle` in `src/App.jsx`).
 > - **Items #32–#38 (2026-12-07):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/15-batch-2026-12-07-verification.spec.js`, 4/4 passed) & IMAP unit tests (`tests/unit-imap-reply-sync.mjs`, 19/19 passed), including the `appendReportPhotos` fix removing the non-existent `photo_url` column from `rma_reports` PATCH payloads in `src/services/catalogService.js`.
 > - **Items #39–#48 (2026-12-09):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/16-batch-2026-12-09-verification.spec.js`, 3/3 passed), unit tests (`tests/unit/rmaFixes20261209.test.mjs`, 7/7 passed), and static undefined-reference check (`npm run lint:undef`, 0/122 errors).
+> - **Items #49–#52 (2026-12-09 Batch 2):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Customer Hub stage-driven overhaul, QR scanner stage gating, non-blocking Credit Memo direct-entry, unified Reorder pill, 3-schedule browser fallback, and EmailChipInput in Customer Invites.
 
 ---
 
@@ -5398,6 +5423,44 @@ Each test scenario defines:
   1. Added `isTestMode = false` prop to `QuickRMAActionModal` and passed `isTestMode={isTestMode}` from `App.jsx`.
   2. Removed 3 leftover `reportsConditionGradeFilter` / `setReportsConditionGradeFilter` references in `CustomerHubTab.jsx`, fixed `DebitClaimsTab` `onOpenReport` in `App.jsx`, and imported `getRealPhotos` + fixed `generateRMANumber(null, recordIsTest)` in `catalogService.js`.
   3. `npm run lint:undef` exits 0 with **0 parse errors, 0 undefined references** across all 122 files, and `/admin` hard-refresh + full sidebar crawl passes with zero `pageerror`s.
+
+---
+
+## ⏳ READY FOR PLAYWRIGHT VERIFICATION — 2026-12-09 Batch 2 (Items #49–#52)
+
+### 49. Customer Hub Stage-Driven Workflow & UI Overhaul (Live & Test Mode)
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/components/TableRowActionsMenu.jsx`, `src/components/CustomerHubTab.jsx`, `src/components/CustomerRejectClaimModal.jsx`, `src/components/CustomerWarehouseReceiptModal.jsx`, `src/services/catalogService.js`
+- **What to Verify with Playwright:**
+  1. **Zero 10-Day Countdown in Customer Hub:** Assert Customer Hub table rows, card views, headers (`Stage & Disposition`), and menus contain zero 10-day SLA countdown badges, zero `Sent: N` counters, and zero `"10-Day SLA"` tooltips (while Supplier RTV keeps its 10-day countdown intact).
+  2. **Stage-Driven Row Actions:**
+     - Stage 1 (`pending`): primary button is `Dispatch Pickup` (opens `CustomerPickupDispatchModal` for that single RMA); `Process Resolution`, `+ Credit Memo`, and `Reject Claim` are hidden.
+     - Stage 2 (`pickup_dispatched` / `partial_received`): primary button is `Confirm Arrival` (opens `CustomerWarehouseReceiptModal` with the full pickup batch); Resolution / Credit Memo / Reject Claim remain hidden.
+     - Stage 3 (`complete_received`): primary button is `Process Resolution`; `...` menu includes `+ Credit Memo`, per-row `Reject Claim`, and `Send to Supplier RTV`.
+     - Stage 4 (`resolved` / `rejected`): primary button is `Edit Resolution` (or `Details` for rejected).
+  3. **Decluttered Stage-Aware Bulk Bar:** Select RMAs and assert `[data-testid="customer-hub-bulk-bar"]` renders only valid stage action(s) + `Print QRs (N)` + `[data-testid="bulk-more-actions-btn"]` (`More Actions ▾` containing `Send to Supplier RTV`, `Archive Selected`, `Move to Trash`) + `Deselect`.
+  4. **Same-Customer Reject Claim Validation:** Select 2 `complete_received` RMAs from different store branches and click `[data-testid="bulk-reject-claim-btn"]` → assert error banner blocks cross-customer batch rejection.
+  5. **Unified Reorder Pill:** Assert each row/card displays exactly ONE Reorder pill (`Reorder: No` → `Needs Reorder` → `✓ Reordered`), zero legacy `Reorder: Pending` pill, and matching 3-state selector (`No` / `Needs Reorder` / `Reordered`) in `CustomerWarehouseReceiptModal`.
+
+### 50. QR Scanner Stage Gating for Customer Hub (`App.jsx`)
+- **Files Changed:** `src/App.jsx`, `src/utils/rmaHelpers.js`
+- **What to Verify with Playwright:**
+  1. Scan a `pending` Customer Hub RMA QR → assert `CustomerPickupDispatchModal` opens (NOT the 4-Choice wizard).
+  2. Scan a `pickup_dispatched` or `partial_received` Customer Hub RMA QR → assert `CustomerWarehouseReceiptModal` opens pre-loaded with all sibling RMAs in that pickup batch.
+  3. Scan a `complete_received` Customer Hub RMA QR → assert the Resolution wizard opens cleanly.
+
+### 51. Non-Blocking Credit Memo SKU/Price Flow (`App.jsx` & `CreditMemoModal.jsx`)
+- **Files Changed:** `src/App.jsx`, `src/components/CreditMemoModal.jsx`
+- **What to Verify with Playwright:**
+  1. Open `+ Credit Memo` on a Customer Hub RMA with an unassigned SKU / ₱0.00 price → assert `CreditMemoModal` opens directly (no hard SKU blocker modal).
+  2. Assert `[data-testid="credit-memo-single-price-notice"]` appears with editable `[data-testid="credit-memo-product-name-input"]`, `[data-testid="credit-memo-sku-input"]`, and `VatPriceInput`.
+  3. Enter a valid Unit Price > ₱0.00 and issue → assert Credit Memo saves cleanly without requiring catalog SKU assignment.
+  4. In Consolidated mode, verify per-row inline `[data-testid="cm-consolidated-price-<RMA>"]` inputs allow entering unit prices directly for unassigned-SKU / ₱0.00 items.
+
+### 52. Remaining Audit Items #8 (3-Schedule Browser Fallback) & #9 (`EmailChipInput` in Customer Invites)
+- **Files Changed:** `src/App.jsx`, `src/components/CustomerRMAInvitesModal.jsx`
+- **What to Verify with Playwright:**
+  1. Verify Admin browser fallback scheduler in `src/App.jsx` checks `matrixAutoSendTimePht`, `summaryAutoSendTimePht`, and `auditMatrixAutoSendTimePht` independently (`rma_bg_matrix_sent_ymd`, `rma_bg_summary_sent_ymd`, `rma_bg_audit_matrix_sent_ymd`) and calls `sendDailyMatrixEmailNow`, `sendDailySummaryEmailNow`, and `sendDailyAuditMatrixEmailNow`.
+  2. Open **Customer & RMA Invites** across all 3 stream tabs (`Customer Return Invite`, `Supplier RTV Invite`, `RMA Details Editor`) in both Live and Test modes → assert `[data-testid="invite-customer-emails"]`, `[data-testid="invite-supplier-emails"]`, and `[data-testid="invite-rma-editor-emails"]` all render `EmailChipInput` with explicit `+ Add` button and removable chips.
 
 --- END FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
 
@@ -6200,6 +6263,21 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 - **Case 2 (Explicit Supplier RTV Name in Supplier Directory)**: If a Public Supplier RTV reporter enters/selects a supplier that already has a saved email entry in the active mode's Supplier Directory, the RMA is saved under that supplier name and follow-up emails route to its directory TO/CC recipients.
 - **Case 3 (Explicit Supplier RTV Name NOT Yet in Supplier Directory)**: The RMA is saved under that exact supplier name, but because no email exists in the directory, follow-up emails remain strictly internal-only until an email is added.
 - **Proof-of-Damage Photos in `RMASTATUS-...` Follow-Ups**: New submissions flag `media_upload_pending: true` until Google Drive/Storage uploads finish. `daily-followup` skips pending/fresh (<3 min) 0-photo RMAs, retries Google Drive thumbnail URLs if primary CDN links return HTML interstitials, and renders clickable fallback links if any remote fetch fails.
+
+---
+
+## 2026-12-09 (Batch 2): Customer Hub Stage-Driven Overhaul, Non-Blocking Credit Memo & Scheduler/Invite Parity
+- **Customer Hub Strict 4-Stage Workflow (Live & Test Mode):**
+  1. **Pending / Newly Reported:** Row primary action is **`Dispatch Pickup`** (opens `CustomerPickupDispatchModal` for that single RMA). `Process Resolution`, `+ Credit Memo`, and `Reject Claim` are gated/hidden until warehouse arrival is confirmed complete.
+  2. **Being Picked Up / Incomplete Arrival (`pickup_dispatched` / `partial_received`):** Row primary action is **`Confirm Arrival`** (opens `CustomerWarehouseReceiptModal` pre-loaded with the entire pickup batch).
+  3. **Complete Received in Warehouse:** Row primary action is **`Process Resolution`**, with `+ Credit Memo`, per-row **`Reject Claim`**, and **`Send to Supplier RTV`** in the `...` row menu.
+  4. **Resolved / Rejected:** Row primary action is **`Edit Resolution`** (or **`Details`** for rejected RMAs).
+- **10-Day Countdown Strictly Supplier RTV Only:** Disabled/hidden in Customer Hub rows, cards, headers (`Stage & Disposition`), and menus; retained strictly for Supplier RTV.
+- **Stage-Aware Bulk Bar & Same-Customer Reject Guard:** Bulk selection bar shows only valid stage action(s) + `Print QRs (N)` + compact `More Actions ▾` dropdown (`Send to Supplier RTV`, `Archive Selected`, `Move to Trash`) + `Deselect`. Bulk `Reject Claim` blocks cross-customer/branch selections so each customer only receives their own rejection email.
+- **QR Scanner Stage Gating:** Scanning a `pending` Customer Hub RMA opens `Dispatch Pickup` (or RMA Details for read-only users); scanning an in-transit/incomplete RMA opens `Confirm Arrival` with its pickup batch; scanning a complete-received RMA opens Resolution.
+- **Non-Blocking Credit Memo Direct Entry:** Admins can open `CreditMemoModal` even for unassigned-SKU or ₱0.00 RMAs. An inline warning prompts entering the Product Name, optional SKU, and Unit Price directly (both Single and Consolidated modes) without forcing catalog SKU assignment first.
+- **Unified 3-State Reorder Pill:** Removed legacy `Reorder: Pending` pill; every Customer Hub RMA and Warehouse Arrival row shares a single independent 3-state Reorder status (`Reorder: No` / `Needs Reorder` / `✓ Reordered`).
+- **3-Schedule Browser Fallback & Invite Email Chips:** Admin browser fallback scheduler checks all 3 independent PHT schedules (`Overall RMA Matrix`, `Daily RMA Summary`, `3-Tab Audit Matrix`), and `CustomerRMAInvitesModal` uses `EmailChipInput` (`+ Add` + chips) across all 3 stream tabs in both Live and Test modes.
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -18829,6 +18907,7 @@ import AdminSidebar from './components/AdminSidebar';
 import CreditMemosTab from './components/CreditMemosTab';
 import DebitClaimsTab from './components/DebitClaimsTab';
 import CustomerWarehouseReceiptModal from './components/CustomerWarehouseReceiptModal';
+import CustomerPickupDispatchModal from './components/CustomerPickupDispatchModal';
 import { loadCompanyProfiles } from './utils/companyProfiles';
 import SupplierDirectoryModal from './components/SupplierDirectoryModal';
 import { downloadQrCodePng, downloadBoxStickerPng } from './utils/qrDownload';
@@ -18911,7 +18990,8 @@ import {
   formatDateTimeYmdHm,
   findConsolidatedRtvBatchReports,
   doesCreditMemoLinkReport,
-  getCreditMemoRmaNumbers
+  getCreditMemoRmaNumbers,
+  getCustomerRmaStage
 } from './utils/rmaHelpers';
 
 /**
@@ -19067,6 +19147,7 @@ export default function App() {
   const [creditMemoScopeIsTest, setCreditMemoScopeIsTest] = useState(false);
   const [debitClaimScopeIsTest, setDebitClaimScopeIsTest] = useState(false);
   const [qrWarehouseReceiptReports, setQrWarehouseReceiptReports] = useState(null);
+  const [qrPickupDispatchReports, setQrPickupDispatchReports] = useState(null);
 
   useEffect(() => {
     loadCompanyProfiles().catch(() => {});
@@ -19729,14 +19810,50 @@ export default function App() {
 
         const todayYmd = getManilaDateYmd();
         const matrixCfg = notificationService.getDailyMatrixConfig();
+
+        // 1. Overall RMA Matrix (independent schedule)
         if (
-          matrixCfg.autoEnabled !== false &&
-          hasReachedManilaSchedule(normalizeTimeHhmm(matrixCfg.autoSendTimePht, '13:00'))
+          matrixCfg.autoMatrixEnabled !== false &&
+          hasReachedManilaSchedule(normalizeTimeHhmm(matrixCfg.matrixAutoSendTimePht ?? matrixCfg.autoSendTimePht, '13:00'))
         ) {
           const lastMatrixDay = localStorage.getItem('rma_bg_matrix_sent_ymd');
           if (lastMatrixDay !== todayYmd) {
             localStorage.setItem('rma_bg_matrix_sent_ymd', todayYmd);
             notificationService.sendDailyMatrixEmailNow({
+              isTestMode: false,
+              force: false,
+              dryRun: false,
+              respectSchedule: true
+            }).catch(() => {});
+          }
+        }
+
+        // 2. Daily RMA Summary (independent schedule)
+        if (
+          matrixCfg.autoSummaryEnabled !== false &&
+          hasReachedManilaSchedule(normalizeTimeHhmm(matrixCfg.summaryAutoSendTimePht ?? matrixCfg.autoSendTimePht, '13:00'))
+        ) {
+          const lastSummaryDay = localStorage.getItem('rma_bg_summary_sent_ymd');
+          if (lastSummaryDay !== todayYmd) {
+            localStorage.setItem('rma_bg_summary_sent_ymd', todayYmd);
+            notificationService.sendDailySummaryEmailNow({
+              isTestMode: false,
+              force: false,
+              dryRun: false,
+              respectSchedule: true
+            }).catch(() => {});
+          }
+        }
+
+        // 3. 3-Tab Audit Matrix (independent schedule)
+        if (
+          matrixCfg.autoAuditMatrixEnabled !== false &&
+          hasReachedManilaSchedule(normalizeTimeHhmm(matrixCfg.auditMatrixAutoSendTimePht ?? matrixCfg.autoSendTimePht, '13:00'))
+        ) {
+          const lastAuditDay = localStorage.getItem('rma_bg_audit_matrix_sent_ymd');
+          if (lastAuditDay !== todayYmd) {
+            localStorage.setItem('rma_bg_audit_matrix_sent_ymd', todayYmd);
+            notificationService.sendDailyAuditMatrixEmailNow({
               isTestMode: false,
               force: false,
               dryRun: false,
@@ -20004,28 +20121,47 @@ export default function App() {
       setPortalScanAlert(null);
       playBeep('success');
 
-      // Customer Hub Stage C: Scanning ANY 1 QR code from a dispatched/incomplete pickup batch
-      // automatically loads the entire pickup batch into the Confirm Warehouse Arrival modal!
+      // Customer Hub Strict Stage-Driven QR Gating:
+      // 1. pending                  -> Open Dispatch Pickup (or RMA Details for read-only/viewer) — NEVER jump straight to 4-Choice
+      // 2. in_transit_or_incomplete -> Open Confirm Warehouse Arrival with all sibling RMAs in that pickup batch
+      // 3. complete_received        -> Open Resolution flow (4-Choice)
+      // 4. resolved / rejected      -> Open Resolution flow (or RMA Details if rejected)
       const isCustomerInbound = matchedReport.rma_type !== 'supplier_outbound';
-      const pickupMeta = matchedReport?.ai_document_metadata?.customer_pickup || {};
-      const isBeingPickedUp = isCustomerInbound && (
-        matchedReport.status === 'pickup_dispatched' ||
-        matchedReport.status === 'partial_received' ||
-        pickupMeta.stage === 'pickup_dispatched' ||
-        pickupMeta.stage === 'incomplete_received'
-      );
-      if (isBeingPickedUp && (!isAdminView || hasAdminAuth)) {
-        const batchId = pickupMeta.pickup_batch_id;
-        const pool = [...liveReportsList, ...testReportsList];
-        const batchSiblings = batchId
-          ? pool.filter((r) => r?.ai_document_metadata?.customer_pickup?.pickup_batch_id === batchId)
-          : [matchedReport];
-        setQrWarehouseReceiptReports(batchSiblings.length > 0 ? batchSiblings : [matchedReport]);
+      if (isCustomerInbound && (!isAdminView || hasAdminAuth)) {
+        const customerStage = getCustomerRmaStage(matchedReport);
+        const canOperateQrWorkflow = !isAdminView || (currentUser?.role && currentUser.role !== 'viewer');
+
+        if (customerStage === 'pending') {
+          if (canOperateQrWorkflow) {
+            setQrPickupDispatchReports([matchedReport]);
+          } else {
+            handleInspectTriageForReport(matchedReport);
+          }
+          return;
+        }
+
+        if (customerStage === 'in_transit_or_incomplete') {
+          const pickupMeta = matchedReport?.ai_document_metadata?.customer_pickup || {};
+          const batchId = pickupMeta.pickup_batch_id;
+          const pool = [...liveReportsList, ...testReportsList];
+          const batchSiblings = batchId
+            ? pool.filter((r) => r?.ai_document_metadata?.customer_pickup?.pickup_batch_id === batchId)
+            : [matchedReport];
+          setQrWarehouseReceiptReports(batchSiblings.length > 0 ? batchSiblings : [matchedReport]);
+          return;
+        }
+
+        const isRejectedCustomerRma = String(matchedReport.status || '').toLowerCase() === 'rejected' || Boolean(matchedReport?.ai_document_metadata?.rejected_at);
+        if (isRejectedCustomerRma) {
+          handleInspectTriageForReport(matchedReport);
+          return;
+        }
+
+        openSimpleWizardModal(matchedReport, 'wizard');
         return;
       }
 
-      // On BOTH Public Portal ('/') and Admin Portal ('/admin'), scanning any valid generated RMA QR
-      // opens the 4-option wizard directly (Customer perspective for Customer Hub, Supplier perspective for Supplier RTV)
+      // Supplier RTV: scanning any valid generated RMA QR opens the 4-option wizard directly
       if (!isAdminView || hasAdminAuth) {
         openSimpleWizardModal(matchedReport, 'wizard');
         return;
@@ -20445,15 +20581,8 @@ export default function App() {
       : (reportOrList ? [reportOrList] : []);
     if (list.length === 0) return;
 
-    if (list.length === 1 && !hasAssignedSku(list[0], savedProductsList)) {
-      setCreditMemoWarningTarget({
-        item: list[0],
-        title: "Financial Validation & Safety Guard",
-        message: "Cannot issue Finance Credit Memo for ₱0.00 or unassigned SKU. Please click 'Assign SKU' first to register the official item code and verified price into the catalog."
-      });
-      return;
-    }
-
+    // Non-blocking: open CreditMemoModal directly even if SKU is unassigned or price is ₱0.00
+    // (inline warning & direct price/item editing are handled inside CreditMemoModal)
     setSelectedCreditMemoReport(list[0]);
     setSelectedCreditMemoReports(list);
     setEditingCreditMemo(null);
@@ -24633,6 +24762,18 @@ export default function App() {
         creditMemos={voucherModalMemos}
       />
 
+      {/* QR-Triggered Customer Hub Pickup Dispatch Modal (Stage 1: Pending) */}
+      <CustomerPickupDispatchModal
+        isOpen={Boolean(qrPickupDispatchReports)}
+        onClose={() => setQrPickupDispatchReports(null)}
+        reports={qrPickupDispatchReports || []}
+        isTestMode={Boolean(qrPickupDispatchReports?.[0] && isTestRecord(qrPickupDispatchReports[0]))}
+        currentUser={currentUser}
+        onCompleted={({ pickupBatchId }) => {
+          showToast(`Pickup Team dispatched (${pickupBatchId}). Email sent.`, 'success');
+        }}
+      />
+
       {/* QR-Triggered Customer Hub Warehouse Arrival Modal */}
       <CustomerWarehouseReceiptModal
         isOpen={Boolean(qrWarehouseReceiptReports)}
@@ -27414,8 +27555,11 @@ export default function CreditMemoModal({
 
   const [quantity, setQuantity] = useState(1);
   const [unitName, setUnitName] = useState('pc');
+  const [productName, setProductName] = useState('');
+  const [skuInput, setSkuInput] = useState('');
   const [unitPrice, setUnitPrice] = useState('0.00');
   const [amount, setAmount] = useState('0.00');
+  const [consolidatedPriceOverrides, setConsolidatedPriceOverrides] = useState({});
   const [pullOutRef, setPullOutRef] = useState('');
   const [pullOutDate, setPullOutDate] = useState(() => formatDateYmd(new Date()));
   const [creditAmount, setCreditAmount] = useState('0.00');
@@ -27492,16 +27636,21 @@ export default function CreditMemoModal({
     }
 
     return selectedConsolidatedReports.map((rep) => {
+      const k = getReportKey(rep);
       const bc = String(rep.barcode || '').trim();
       const matched = bc ? savedProductsList.find((p) => p.barcode && String(p.barcode).trim() === bc) : null;
       const qty = Math.max(1, Number(rep.quantity) || 1);
-      const unitPr = Number(
+      const defaultUnitPr = Number(
         (Number(rep.price_with_vat ?? rep.price ?? matched?.price_with_vat ?? matched?.price ?? 0)).toFixed(2)
       );
+      const rawOverride = consolidatedPriceOverrides[k];
+      const unitPr = rawOverride !== undefined && rawOverride !== ''
+        ? Number((parseFloat(rawOverride) || 0).toFixed(2))
+        : defaultUnitPr;
       const lineAmt = Number((qty * unitPr).toFixed(2));
       const { totalPieces } = computeItemPiecesAndValue(rep, savedProductsList);
       return {
-        key: getReportKey(rep),
+        key: k,
         report: rep,
         report_id: rep.id || rep.report_id || null,
         rma_number: rep.rma_number || '',
@@ -27519,24 +27668,30 @@ export default function CreditMemoModal({
         hasSku: hasAssignedSku(rep, savedProductsList)
       };
     });
-  }, [isEditing, creditMemo, selectedConsolidatedReports, savedProductsList]);
+  }, [isEditing, creditMemo, selectedConsolidatedReports, savedProductsList, consolidatedPriceOverrides]);
 
-  const missingSkuConsolidatedItems = useMemo(() => {
+  const missingDetailsConsolidatedItems = useMemo(() => {
     if (isEditing || selectionMode !== 'consolidated') return [];
-    return consolidatedLineItems.filter((it) => !it.hasSku);
+    return consolidatedLineItems.filter((it) => !it.hasSku || Number(it.unit_price || 0) <= 0);
   }, [isEditing, selectionMode, consolidatedLineItems]);
 
-  const isMissingSkuSingle = useMemo(() => {
+  const zeroPriceConsolidatedItems = useMemo(() => {
+    if (isEditing || selectionMode !== 'consolidated') return [];
+    return consolidatedLineItems.filter((it) => Number(it.unit_price || 0) <= 0);
+  }, [isEditing, selectionMode, consolidatedLineItems]);
+
+  const isMissingSkuOrPriceSingle = useMemo(() => {
     if (isEditing || selectionMode !== 'single') return false;
     const target = activeReport || report;
     if (!target) return false;
-    return !hasAssignedSku(target, savedProductsList);
-  }, [isEditing, selectionMode, activeReport, report, savedProductsList]);
+    return !hasAssignedSku(target, savedProductsList) || (parseFloat(unitPrice) || 0) <= 0;
+  }, [isEditing, selectionMode, activeReport, report, savedProductsList, unitPrice]);
 
+  // Only block submission when required selection/price/name is actually missing (NEVER hard-block on catalog SKU)
   const hasValidationBlocker =
     selectionMode === 'consolidated'
-      ? (selectedConsolidatedReports.length === 0 || missingSkuConsolidatedItems.length > 0)
-      : isMissingSkuSingle;
+      ? (!isEditing && (selectedConsolidatedReports.length === 0 || zeroPriceConsolidatedItems.length > 0))
+      : ((parseFloat(unitPrice) || 0) <= 0 || !String(productName || '').trim());
 
   const filteredConsolidatedOptions = useMemo(() => {
     const q = consolidatedSearch.trim().toLowerCase();
@@ -27554,11 +27709,15 @@ export default function CreditMemoModal({
   // Synchronize all form data when a single RMA return ticket is selected
   const applyReportToForm = (rep) => {
     if (!rep) return;
+    const bc = String(rep.barcode || '').trim();
+    const matched = bc ? savedProductsList.find((p) => p.barcode && String(p.barcode).trim() === bc) : null;
     const qty = Math.max(1, Number(rep.quantity) || 1);
-    const price = Number((Number(rep.price_with_vat ?? rep.price ?? 0)).toFixed(2));
+    const price = Number((Number(rep.price_with_vat ?? rep.price ?? matched?.price_with_vat ?? matched?.price ?? 0)).toFixed(2));
     const gross = Number((qty * price).toFixed(2));
 
     setSelectedReportId(getReportKey(rep));
+    setProductName(rep.name || rep.product_name || matched?.name || '');
+    setSkuInput((rep.code && rep.code !== rep.barcode ? rep.code : (rep.sku && rep.sku !== rep.barcode ? rep.sku : (matched?.code || matched?.sku || ''))) || '');
     setQuantity(qty);
     setUnitName(rep.unit_name || rep.unit || 'pc');
     setUnitPrice(price.toFixed(2));
@@ -27609,12 +27768,15 @@ export default function CreditMemoModal({
       setErrorMessage(null);
       setIsLoading(false);
       setConsolidatedSearch('');
+      setConsolidatedPriceOverrides({});
 
       if (isEditing && creditMemo) {
         const cmItems = getCreditMemoConsolidatedItems(creditMemo);
         const isMultiCm = cmItems.length > 1 || getCreditMemoRmaNumbers(creditMemo).length > 1;
         setSelectionMode(isMultiCm ? 'consolidated' : 'single');
         setSelectedReportId(creditMemo.report_id || creditMemo.rma_number || '');
+        setProductName(creditMemo.product_name || '');
+        setSkuInput(creditMemo.sku || '');
         setQuantity(creditMemo.quantity || 1);
         setUnitName(creditMemo.unit_name || 'pc');
         setUnitPrice(Number(creditMemo.unit_price || 0).toFixed(2));
@@ -27755,19 +27917,25 @@ export default function CreditMemoModal({
         setErrorMessage('Please select at least one Customer Hub RMA to issue a Credit Memo.');
         return;
       }
-      if (missingSkuConsolidatedItems.length > 0) {
-        const listStr = missingSkuConsolidatedItems.map((m) => m.rma_number || m.barcode).join(', ');
-        setErrorMessage(`Assign SKU required before issuing Consolidated Credit Memo for: ${listStr}`);
+      if (zeroPriceConsolidatedItems.length > 0) {
+        const listStr = zeroPriceConsolidatedItems.map((m) => m.rma_number || m.barcode).join(', ');
+        setErrorMessage(`Please enter a Unit Price greater than ₱0.00 directly in the table for: ${listStr}`);
         return;
       }
-    } else if (isMissingSkuSingle) {
-      setErrorMessage("Cannot issue Finance Credit Memo for ₱0.00 or unassigned SKU. Please click 'Assign SKU' first to register the official item code and verified price in the catalog.");
-      return;
+    } else {
+      if (!String(productName || '').trim()) {
+        setErrorMessage('Please enter the Product / Item Name before issuing this Credit Memo.');
+        return;
+      }
+      if ((parseFloat(unitPrice) || 0) <= 0) {
+        setErrorMessage('Please enter a Unit Price greater than ₱0.00 before issuing this Credit Memo.');
+        return;
+      }
     }
 
     const finalCredit = parseFloat(creditAmount);
-    if (isNaN(finalCredit) || finalCredit < 0) {
-      setErrorMessage('Please enter a valid Credit Amount (up to 2 decimals).');
+    if (isNaN(finalCredit) || finalCredit <= 0) {
+      setErrorMessage('Please enter a valid Credit Amount greater than ₱0.00.');
       return;
     }
 
@@ -27859,8 +28027,8 @@ export default function CreditMemoModal({
         rma_number: target?.rma_number,
         report_id: target?.id || target?.report_id,
         barcode: target?.barcode,
-        product_name: isEditing ? (creditMemo?.product_name || target?.name) : (target?.name || target?.product_name),
-        sku: target?.code || target?.sku,
+        product_name: String(productName || '').trim() || (isEditing ? (creditMemo?.product_name || target?.name) : (target?.name || target?.product_name)),
+        sku: String(skuInput || '').trim() || target?.code || target?.sku || null,
         supplier_name: target?.supplier_name || 'Savemore',
         company: 'Wholesale Distribution',
         customer_ae_name: target?.ae_name || target?.customer_ae_name || 'N/A',
@@ -28010,14 +28178,11 @@ export default function CreditMemoModal({
                       <button
                         type="button"
                         onClick={() => {
-                          const eligibleKeys = availableReports
-                            .filter((r) => hasAssignedSku(r, savedProductsList))
-                            .map(getReportKey);
-                          setSelectedConsolidatedKeys(eligibleKeys);
+                          setSelectedConsolidatedKeys(availableReports.map(getReportKey));
                         }}
                         className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                       >
-                        Select All With SKU
+                        Select All
                       </button>
                       {selectedConsolidatedKeys.length > 0 && (
                         <button
@@ -28080,47 +28245,41 @@ export default function CreditMemoModal({
                 </div>
               )}
 
-              {/* Validation Guard Listing Any Item Missing SKU */}
-              {missingSkuConsolidatedItems.length > 0 && (
-                <div className="p-3.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-2xl space-y-2">
+              {/* Non-Blocking Inline Notice for Items Missing SKU or Unit Price */}
+              {missingDetailsConsolidatedItems.length > 0 && (
+                <div
+                  data-testid="credit-memo-consolidated-price-notice"
+                  className="p-3.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-2xl space-y-2"
+                >
                   <div className="flex items-start gap-2">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <div className="text-xs">
                       <div className="font-black text-amber-900 dark:text-amber-200">
-                        Financial Validation Guard: {missingSkuConsolidatedItems.length} Selected RMA(s) Missing SKU or Price
+                        {missingDetailsConsolidatedItems.length} Selected RMA(s) Missing Catalog SKU or ₱0.00 Unit Price
                       </div>
                       <p className="text-[11px] text-amber-800 dark:text-amber-300">
-                        Every RMA included on a Credit Memo must have an assigned SKU and verified unit price. Click &apos;Assign SKU&apos; on each flagged item below:
+                        Catalog SKU assignment is optional — you can enter the Unit Price directly in the table below to issue this Credit Memo, or optionally assign the SKU to the catalog.
                       </p>
                     </div>
                   </div>
-                  <div className="space-y-1.5">
-                    {missingSkuConsolidatedItems.map((mItem) => (
-                      <div
-                        key={mItem.key || mItem.rma_number}
-                        className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 text-xs"
-                      >
-                        <div className="min-w-0 truncate">
-                          <span className="font-mono font-bold text-amber-800 dark:text-amber-300">{mItem.rma_number}</span>
-                          {' — '}
-                          <span className="text-slate-700 dark:text-slate-300">{mItem.product_name} ({mItem.barcode})</span>
-                        </div>
-                        {onAssignSku && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClose();
-                              onAssignSku(mItem.report);
-                            }}
-                            className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
-                          >
-                            <Package className="w-3 h-3" />
-                            <span>Assign SKU</span>
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
+                  {onAssignSku && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {missingDetailsConsolidatedItems.filter((m) => !m.hasSku).map((mItem) => (
+                        <button
+                          key={mItem.key || mItem.rma_number}
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onAssignSku(mItem.report);
+                          }}
+                          className="px-2.5 py-1 bg-white hover:bg-amber-100 dark:bg-slate-900 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Package className="w-3 h-3" />
+                          <span>Optional: Assign SKU ({mItem.rma_number})</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -28160,7 +28319,33 @@ export default function CreditMemoModal({
                               {it.quantity} {it.unit_name}
                             </td>
                             <td className="py-1.5 px-2.5 text-right font-mono whitespace-nowrap">
-                              {formatPeso(it.unit_price)}
+                              {!isEditing ? (
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  aria-label={`Unit Price for ${it.rma_number}`}
+                                  data-testid={`cm-consolidated-price-${it.rma_number}`}
+                                  value={
+                                    consolidatedPriceOverrides[it.key] !== undefined
+                                      ? consolidatedPriceOverrides[it.key]
+                                      : Number(it.unit_price || 0).toFixed(2)
+                                  }
+                                  onFocus={(e) => e.target.select()}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (val === '' || /^\d*\.?\d{0,2}$/.test(val)) {
+                                      setConsolidatedPriceOverrides((prev) => ({ ...prev, [it.key]: val }));
+                                    }
+                                  }}
+                                  className={`w-24 px-2 py-1 text-right font-mono text-[11px] font-bold rounded-lg border focus:outline-none ${
+                                    Number(it.unit_price || 0) <= 0
+                                      ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-400 text-amber-900 dark:text-amber-200'
+                                      : 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
+                                  }`}
+                                />
+                              ) : (
+                                formatPeso(it.unit_price)
+                              )}
                             </td>
                             <td className="py-1.5 px-2.5 text-right font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
                               {formatPeso(it.amount)}
@@ -28228,17 +28413,20 @@ export default function CreditMemoModal({
                 </div>
               </div>
 
-              {/* Financial Validation Guard for Single Ticket */}
-              {isMissingSkuSingle && (
-                <div className="p-3.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-2xl flex items-start justify-between gap-3 animate-in fade-in">
+              {/* Non-Blocking Inline Warning for Unassigned SKU or ₱0.00 Unit Price */}
+              {isMissingSkuOrPriceSingle && (
+                <div
+                  data-testid="credit-memo-single-price-notice"
+                  className="p-3.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-2xl flex items-start justify-between gap-3 animate-in fade-in"
+                >
                   <div className="flex items-start gap-2.5">
                     <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                     <div>
                       <div className="text-xs font-black text-amber-900 dark:text-amber-200">
-                        Financial Validation &amp; Safety Guard
+                        Unassigned SKU or ₱0.00 Unit Price — Enter Details Directly
                       </div>
                       <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed">
-                        Cannot issue Finance Credit Memo for ₱0.00 or unassigned SKU. Please click &apos;Assign SKU&apos; first to set the official item code and verified price in the catalog.
+                        Catalog SKU assignment is not required. Enter the <strong>Product Name</strong> and <strong>Unit Price</strong> directly below to issue this Credit Memo.
                       </p>
                     </div>
                   </div>
@@ -28249,10 +28437,10 @@ export default function CreditMemoModal({
                         onClose();
                         onAssignSku(targetReport);
                       }}
-                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm shrink-0 cursor-pointer"
+                      className="px-3 py-1.5 bg-white hover:bg-amber-100 dark:bg-slate-900 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs shrink-0 cursor-pointer"
                     >
                       <Package className="w-3.5 h-3.5" />
-                      <span>Assign SKU Now</span>
+                      <span>Assign SKU (Optional)</span>
                     </button>
                   )}
                 </div>
@@ -28261,6 +28449,39 @@ export default function CreditMemoModal({
           )}
 
           <form id="credit-memo-form" onSubmit={(e) => handleSubmit(e, false)} className="space-y-3.5 text-xs">
+
+            {/* ROW 0: Direct Item Details (Product Name & Optional SKU) in Single Mode */}
+            {selectionMode === 'single' && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Product / Item Description *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    data-testid="credit-memo-product-name-input"
+                    value={productName}
+                    onChange={(e) => setProductName(e.target.value)}
+                    placeholder="Enter product name / description"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600 focus:bg-white dark:focus:bg-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    SKU / Item Code (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    data-testid="credit-memo-sku-input"
+                    value={skuInput}
+                    onChange={(e) => setSkuInput(e.target.value)}
+                    placeholder="e.g. P2257P (optional)"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600 focus:bg-white dark:focus:bg-slate-800"
+                  />
+                </div>
+              </div>
+            )}
 
             {/* ROW 1: Quantity, Unit, Unit Price, Amount (shown in single mode; consolidated mode auto-sums from items) */}
             {selectionMode === 'single' && (
@@ -28504,7 +28725,7 @@ export default function CreditMemoModal({
             onClick={(e) => handleSubmit(e, true)}
             disabled={isLoading || hasValidationBlocker}
             className="touch-target px-3 sm:px-3.5 py-2 sm:py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95 sm:ml-auto"
-            title={hasValidationBlocker ? "Assign SKU to all selected RMAs first" : "Save Credit Memo and open printable official voucher"}
+            title={hasValidationBlocker ? "Enter a valid unit price (> ₱0.00) and item description first" : "Save Credit Memo and open printable official voucher"}
           >
             <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400 shrink-0" />
             <span className="truncate">Save &amp; View Voucher</span>
@@ -28515,7 +28736,7 @@ export default function CreditMemoModal({
             form="credit-memo-form"
             disabled={isLoading || hasValidationBlocker}
             className="col-span-2 sm:col-span-1 touch-target px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all cursor-pointer active:scale-95"
-            title={hasValidationBlocker ? "Assign SKU to all selected RMAs first" : "Issue Credit Memo"}
+            title={hasValidationBlocker ? "Enter a valid unit price (> ₱0.00) and item description first" : "Issue Credit Memo"}
           >
             {isLoading ? (
               <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -30138,21 +30359,13 @@ import CustomerPickupDispatchModal from './CustomerPickupDispatchModal';
 import CustomerWarehouseReceiptModal from './CustomerWarehouseReceiptModal';
 import CustomerRejectClaimModal from './CustomerRejectClaimModal';
 import { exportCustomerInboundRMAsToXlsx } from '../utils/exportCsv';
-import { notificationService } from '../services/notificationService';
 import { catalogService } from '../services/catalogService';
-import {
-  computeFourStepWorkflow,
-  getCleanHumanWorkflowStatus,
-  isPlaceholderSupplier
-} from '../utils/followUpWorkflow';
 import {
   DEFECT_REASONS,
   cleanExplanationText,
   formatFourChoiceOutcome,
-  formatLifecycleStage,
   formatQuantityWithPackSize,
   getDocumentNumbers,
-  getItemNeedsReorder,
   getRealPhotos,
   hasAssignedSku,
   isItemRejected,
@@ -30160,7 +30373,6 @@ import {
   isItemScrappedNoReorder,
   isSplitChildTicket,
   isSplitParentTicket,
-  isUnlabeledBarcode,
   isMissingBarcodeReport,
   normalizeWarehouseLocation,
   formatDateYmd,
@@ -30169,7 +30381,9 @@ import {
   getGpsAddressDisplay,
   getGpsMapUrl,
   buildPhotoLightboxGps,
-  resolveReorderStatus,
+  resolveUnifiedReorderState,
+  getCustomerRmaStage,
+  getCustomerBranchKey,
   compareRmaNumbers
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
@@ -30223,38 +30437,9 @@ export default function CustomerHubTab({
     defaultSubTab === 'credit_memos' ? 'credit_memos' : 'returns'
   ));
   const [followUpModalReport, setFollowUpModalReport] = useState(null);
-  const [followUpConfig, setFollowUpConfig] = useState(() => notificationService.getDailyFollowUpConfig());
   const [customerRowBusyId, setCustomerRowBusyId] = useState(null);
   const [customerFollowUpBanner, setCustomerFollowUpBanner] = useState(null);
-
-  useEffect(() => {
-    const syncCfg = () => setFollowUpConfig(notificationService.getDailyFollowUpConfig());
-    window.addEventListener('rma-settings-changed', syncCfg);
-    return () => window.removeEventListener('rma-settings-changed', syncCfg);
-  }, []);
-
-  const handleCustomerCloseCase = async (item) => {
-    if (!canOperateWorkflow) return;
-    const key = item.id || item.rma_number;
-    setCustomerRowBusyId(key);
-    setCustomerFollowUpBanner(null);
-    try {
-      await catalogService.closeFollowUpCase(item, {
-        markPickedUp: true,
-        reason: 'Handover Completed — Case Closed',
-        actorName: currentUser?.name || currentUser?.email || 'Admin'
-      });
-      setCustomerFollowUpBanner({
-        type: 'success',
-        text: `${item.rma_number} marked Case Closed.`
-      });
-      window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type: 'followup-closed', rmaNumber: item.rma_number } }));
-    } catch (err) {
-      setCustomerFollowUpBanner({ type: 'error', text: err?.message || 'Failed closing case.' });
-    } finally {
-      setCustomerRowBusyId(null);
-    }
-  };
+  const [bulkMoreOpen, setBulkMoreOpen] = useState(false);
 
   const handleMarkReordered = async (item, nextStatus = 'reordered') => {
     if (!canOperateWorkflow || !item || customerRowBusyId) return;
@@ -30262,16 +30447,17 @@ export default function CustomerHubTab({
     setCustomerRowBusyId(key);
     setCustomerFollowUpBanner(null);
     try {
-      await catalogService.markAsReordered({
-        item,
-        reorderStatus: nextStatus,
-        actorName: currentUser?.name || currentUser?.email || 'Admin'
+      await catalogService.updateIndependentReorderFlag(item, {
+        status: nextStatus,
+        actor: currentUser?.name || currentUser?.email || 'Admin'
       });
       setCustomerFollowUpBanner({
         type: 'success',
         text: nextStatus === 'reordered'
-          ? `${item.rma_number} marked Reordered (4-Choice Outcome & 10-Day SLA unchanged).`
-          : `${item.rma_number} reorder status reset to Pending.`
+          ? `${item.rma_number} marked Reordered.`
+          : nextStatus === 'needs_reorder'
+            ? `${item.rma_number} flagged as Needs Reorder.`
+            : `${item.rma_number} reorder status set to No.`
       });
       window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type: 'reorder-updated', rmaNumber: item.rma_number } }));
     } catch (err) {
@@ -30383,16 +30569,51 @@ export default function CustomerHubTab({
   };
 
   const handleToggleReorderFlag = async (rep) => {
-    const currentStatus = String(rep?.ai_document_metadata?.reorder?.status || 'none').toLowerCase();
-    const nextStatus = currentStatus === 'needs_reorder' ? 'none' : 'needs_reorder';
+    if (!canOperateWorkflow || !rep || customerRowBusyId) return;
+    const currentStatus = resolveUnifiedReorderState(rep).status;
+    const nextStatus = currentStatus === 'none'
+      ? 'needs_reorder'
+      : currentStatus === 'needs_reorder'
+        ? 'reordered'
+        : 'none';
+    const key = rep.id || rep.rma_number;
+    setCustomerRowBusyId(key);
     try {
       await catalogService.updateIndependentReorderFlag(rep, {
         status: nextStatus,
         actor: currentUser?.name || currentUser?.email || 'Admin'
       });
+      window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type: 'reorder-updated', rmaNumber: rep.rma_number } }));
     } catch (err) {
       setHubActionBanner({ type: 'error', message: err?.message || 'Failed updating reorder status.' });
+    } finally {
+      setCustomerRowBusyId(null);
     }
+  };
+
+  const openRejectClaimForReports = (targetList) => {
+    const arr = (Array.isArray(targetList) ? targetList : [targetList]).filter(Boolean);
+    if (!arr.length) return;
+    const blocked = arr.filter((r) => {
+      const stg = getCustomerRmaStage(r);
+      return stg === 'pending' || stg === 'in_transit_or_incomplete';
+    });
+    if (blocked.length > 0) {
+      setHubActionBanner({
+        type: 'error',
+        message: `${blocked.length} selected RMA(s) must be confirmed Complete Received at Warehouse before rejecting.`
+      });
+      return;
+    }
+    const customerKeys = Array.from(new Set(arr.map((r) => getCustomerBranchKey(r)).filter(Boolean)));
+    if (arr.length > 1 && customerKeys.length > 1) {
+      setHubActionBanner({
+        type: 'error',
+        message: 'Cannot reject RMAs from multiple customers/branches in one batch. Select RMAs from the same customer/branch.'
+      });
+      return;
+    }
+    setRejectClaimReports(arr);
   };
 
 
@@ -30607,9 +30828,11 @@ export default function CustomerHubTab({
       }
 
       if (reportsReorderFilter !== 'all') {
-        const rInfo = resolveReorderStatus(item);
-        if (reportsReorderFilter === 'reordered' && !rInfo.isReordered) return false;
-        if (reportsReorderFilter === 'pending' && rInfo.isReordered) return false;
+        const rState = resolveUnifiedReorderState(item);
+        if (reportsReorderFilter === 'reordered' && !rState.isReordered) return false;
+        if (reportsReorderFilter === 'needs_reorder' && !rState.isNeedsReorder) return false;
+        if (reportsReorderFilter === 'none' && !rState.isNone) return false;
+        if (reportsReorderFilter === 'pending' && rState.isReordered) return false;
       }
 
       return true;
@@ -30744,6 +30967,7 @@ export default function CustomerHubTab({
 
   const clearReportsSelection = () => {
     setSelectedReportIds(new Set());
+    setBulkMoreOpen(false);
   };
 
   const selectedReportsList = React.useMemo(() => {
@@ -30752,11 +30976,26 @@ export default function CustomerHubTab({
 
   const renderBulkActionBar = (isCardView = false) => {
     if (selectedReportIds.size === 0) return null;
+
+    const stageCounts = selectedReportsList.reduce((acc, r) => {
+      const stg = getCustomerRmaStage(r);
+      acc[stg] = (acc[stg] || 0) + 1;
+      return acc;
+    }, { pending: 0, in_transit_or_incomplete: 0, complete_received: 0, resolved: 0 });
+
+    const allPending = stageCounts.pending === selectedReportsList.length;
+    const allInTransit = stageCounts.in_transit_or_incomplete === selectedReportsList.length;
+    const allComplete = stageCounts.complete_received === selectedReportsList.length;
+    const allResolved = stageCounts.resolved === selectedReportsList.length;
+    const allReadyForResolution = (stageCounts.complete_received + stageCounts.resolved) === selectedReportsList.length;
+
     const eligibleForCm = selectedReportsList.filter(
-      (r) => !isItemOnHold(r, reportsList) && !isItemRejected(r, reportsList)
+      (r) => !isItemOnHold(r, reportsList) && !isItemRejected(r, reportsList) && !isRmaIncompleteOrInTransit(r) && getCustomerRmaStage(r) !== 'pending'
     );
+
     return (
       <div
+        data-testid="customer-hub-bulk-bar"
         className={`p-3 sm:px-4 bg-slate-900/95 dark:bg-slate-950/95 text-white flex flex-wrap items-center justify-between gap-3 animate-in fade-in ${
           isCardView ? 'rounded-2xl border border-slate-700' : 'border-t border-slate-700'
         }`}
@@ -30777,120 +31016,174 @@ export default function CustomerHubTab({
               Select all {processedReports.length} filtered
             </button>
           )}
+          {!allPending && !allInTransit && !allComplete && !allResolved && (
+            <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10.5px] font-bold">
+              Mixed stages — select RMAs in the same stage for stage actions
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {canOperateWorkflow && (
+          {/* Stage 1: Pending -> Dispatch Pickup */}
+          {canOperateWorkflow && allPending && (
             <button
               type="button"
               data-testid="bulk-dispatch-pickup-btn"
               onClick={() => setDispatchModalReports(selectedReportsList)}
-              className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-              title="Dispatch Pickup Team for selected Customer Hub RMAs"
+              className="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              title="Dispatch Pickup Team for selected pending Customer Hub RMAs"
             >
               <Truck className="w-3.5 h-3.5 shrink-0" />
               <span>Dispatch Pickup ({selectedReportIds.size})</span>
             </button>
           )}
-          {canOperateWorkflow && (
+
+          {/* Stage 2: Being Picked Up / Incomplete -> Confirm Arrival */}
+          {canOperateWorkflow && allInTransit && (
             <button
               type="button"
               data-testid="bulk-warehouse-arrival-btn"
               onClick={() => openWarehouseReceiptForReports(selectedReportsList)}
-              className="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
               title="Confirm items arrived at warehouse & verify received quantities"
             >
               <PackageCheck className="w-3.5 h-3.5 shrink-0" />
-              <span>Confirm Warehouse Arrival</span>
+              <span>Confirm Arrival ({selectedReportIds.size})</span>
             </button>
           )}
-          {canManageCreditMemos && onOpenCreditMemo && eligibleForCm.length > 0 && (
+
+          {/* Stage 3 (Complete Received) & Stage 4 (Resolved): Process Resolution / Consolidated CM / Reject Claim */}
+          {canOperateWorkflow && allReadyForResolution && onOpenSimpleWizard && (
             <button
               type="button"
-              onClick={() => {
-                const blocked = eligibleForCm.filter(isRmaIncompleteOrInTransit);
-                if (blocked.length > 0) {
-                  setHubActionBanner({
-                    type: 'error',
-                    message: `${blocked.length} selected RMA(s) are still Being Picked Up or Incomplete Receipt. Confirm complete warehouse arrival before issuing a Credit Memo.`
-                  });
-                  return;
-                }
-                onOpenCreditMemo(eligibleForCm.length > 1 ? eligibleForCm : eligibleForCm[0]);
-              }}
+              data-testid="bulk-process-resolution-btn"
+              onClick={() => onOpenSimpleWizard(selectedReportsList.length > 1 ? selectedReportsList : selectedReportsList[0])}
+              className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              title="Process Resolution (Credit Memo / Replacement / Scrap / Restock)"
+            >
+              <Zap className="w-3.5 h-3.5 shrink-0" />
+              <span>Process Resolution ({selectedReportIds.size})</span>
+            </button>
+          )}
+
+          {canManageCreditMemos && allReadyForResolution && onOpenCreditMemo && eligibleForCm.length > 0 && (
+            <button
+              type="button"
+              data-testid="bulk-credit-memo-btn"
+              onClick={() => onOpenCreditMemo(eligibleForCm.length > 1 ? eligibleForCm : eligibleForCm[0])}
               className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-              title="Issue ONE Consolidated Credit Memo for all selected Customer Hub RMAs"
+              title="Issue ONE Consolidated Credit Memo for selected Complete Received RMAs"
             >
               <Receipt className="w-3.5 h-3.5 shrink-0" />
-              <span>+ Consolidated Credit Memo ({eligibleForCm.length} RMA{eligibleForCm.length > 1 ? 's' : ''})</span>
+              <span>Consolidated Credit Memo ({eligibleForCm.length})</span>
             </button>
           )}
-          {canOperateWorkflow && onOpenSimpleWizard && (
-            <button
-              type="button"
-              onClick={() => {
-                const blocked = selectedReportsList.filter(isRmaIncompleteOrInTransit);
-                if (blocked.length > 0) {
-                  setHubActionBanner({
-                    type: 'error',
-                    message: `${blocked.length} selected RMA(s) are still Being Picked Up or Incomplete Receipt. Confirm complete warehouse arrival first.`
-                  });
-                  return;
-                }
-                onOpenSimpleWizard(selectedReportsList.length > 1 ? selectedReportsList : selectedReportsList[0]);
-              }}
-              className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-              title="Process Resolution (Credit Memo / Replacement / Scrap / Restock) for completed RMAs"
-            >
-              <span>⚡ Process Resolution ({selectedReportIds.size})</span>
-            </button>
-          )}
-          {canOperateWorkflow && (
+
+          {canOperateWorkflow && allComplete && (
             <button
               type="button"
               data-testid="bulk-reject-claim-btn"
-              onClick={() => {
-                const blocked = selectedReportsList.filter(isRmaIncompleteOrInTransit);
-                if (blocked.length > 0) {
-                  setHubActionBanner({
-                    type: 'error',
-                    message: `${blocked.length} selected RMA(s) must be confirmed Complete Received at Warehouse before rejecting.`
-                  });
-                  return;
-                }
-                setRejectClaimReports(selectedReportsList);
-              }}
+              onClick={() => openRejectClaimForReports(selectedReportsList)}
               className="px-3 py-1.5 bg-rose-700 hover:bg-rose-600 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-              title="Reject selected Customer Hub RMAs and send rejection email with reason"
+              title="Reject selected Customer Hub RMAs (must belong to the same customer/branch)"
             >
               <XCircle className="w-3.5 h-3.5 shrink-0" />
-              <span>Reject Claim</span>
+              <span>Reject Claim ({selectedReportIds.size})</span>
             </button>
           )}
-          {canOperateWorkflow && (
-            <button
-              type="button"
-              data-testid="bulk-forward-supplier-rtv-btn"
-              disabled={isForwardingToRtv}
-              onClick={() => handleForwardToSupplierRtv(selectedReportsList)}
-              className="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
-              title="Create linked Supplier RTV record(s) without removing Customer Hub record(s)"
-            >
-              <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
-              <span>{isForwardingToRtv ? 'Forwarding...' : 'Send to Supplier RTV'}</span>
-            </button>
-          )}
+
+          {/* Always Accessible: Print QRs */}
           {onViewQR && (
             <button
               type="button"
               onClick={() => onViewQR(selectedReportsList.length === 1 ? selectedReportsList[0] : selectedReportsList)}
-              className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-              title="Open Consolidated QR Print & PNG Studio for all selected Customer Hub RMAs"
+              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              title="Open Consolidated QR Print & PNG Studio for selected Customer Hub RMAs"
             >
               <QrCode className="w-3.5 h-3.5 shrink-0" />
-              <span>🖨️ Print / Save QRs ({selectedReportIds.size})</span>
+              <span>Print QRs ({selectedReportIds.size})</span>
             </button>
           )}
+
+          {/* Compact "More Actions ▾" Dropdown for Secondary & Destructive Actions */}
+          {(canOperateWorkflow || canDeleteReports) && (
+            <div className="relative">
+              <button
+                type="button"
+                data-testid="bulk-more-actions-btn"
+                aria-haspopup="menu"
+                aria-expanded={bulkMoreOpen}
+                onClick={() => setBulkMoreOpen((prev) => !prev)}
+                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <span>More Actions</span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${bulkMoreOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {bulkMoreOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-[95]"
+                    onClick={() => setBulkMoreOpen(false)}
+                  />
+                  <div
+                    role="menu"
+                    data-testid="bulk-more-actions-menu"
+                    className="absolute right-0 bottom-full mb-2 w-56 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-[100] text-slate-800 dark:text-slate-100"
+                  >
+                    {canOperateWorkflow && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="bulk-forward-supplier-rtv-btn"
+                        disabled={isForwardingToRtv}
+                        onClick={() => {
+                          setBulkMoreOpen(false);
+                          handleForwardToSupplierRtv(selectedReportsList);
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs font-bold text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/50 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                      >
+                        <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
+                        <span>{isForwardingToRtv ? 'Forwarding...' : 'Send to Supplier RTV'}</span>
+                      </button>
+                    )}
+                    {canOperateWorkflow && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setBulkMoreOpen(false);
+                          onBulkArchiveReports(selectedReportsList);
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                      >
+                        <Archive className="w-3.5 h-3.5 shrink-0 text-slate-500" />
+                        <span>Archive Selected ({selectedReportIds.size})</span>
+                      </button>
+                    )}
+                    {canDeleteReports && (
+                      <>
+                        <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setBulkMoreOpen(false);
+                            onRequestBulkDeleteReports(selectedReportsList);
+                          }}
+                          className="w-full px-3 py-2 text-left text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center gap-2 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Move to Trash ({selectedReportIds.size})</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={clearReportsSelection}
@@ -30898,26 +31191,6 @@ export default function CustomerHubTab({
           >
             Deselect
           </button>
-          {canOperateWorkflow && (
-            <button
-              type="button"
-              onClick={() => onBulkArchiveReports(selectedReportsList)}
-              className="px-3.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-            >
-              <Archive className="w-3.5 h-3.5 text-slate-300" />
-              <span>Archive Selected ({selectedReportIds.size})</span>
-            </button>
-          )}
-          {canDeleteReports && (
-            <button
-              type="button"
-              onClick={() => onRequestBulkDeleteReports(selectedReportsList)}
-              className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Move to Trash ({selectedReportIds.size})</span>
-            </button>
-          )}
         </div>
       </div>
     );
@@ -30937,37 +31210,80 @@ export default function CustomerHubTab({
 
   const buildCustomerRowActions = (item, outcome) => {
     const busyRow = customerRowBusyId === (item.id || item.rma_number) || updatingQueueId === (item.id || item.rma_number);
+    const stage = getCustomerRmaStage(item, outcome);
+    const isRejected = isItemRejected(item, reportsList) || String(item.status || '').toLowerCase() === 'rejected';
+    const isLinkedToRtv = Boolean(item?.ai_document_metadata?.linked_supplier_rtv?.rma_number);
+    const reorderState = resolveUnifiedReorderState(item);
     const canResetPending = Boolean(
+      stage !== 'pending' ||
       outcome.hasDecision ||
-      String(item.status || 'pending').toLowerCase() !== 'pending' ||
-      item.ai_document_metadata?.follow_up?.case_closed_at
+      String(item.status || 'pending').toLowerCase() !== 'pending'
     );
     const isUnassignedSku = canUpdateItemDetails && !savedProductsList.some(p => p.barcode && String(p.barcode) === String(item.barcode));
 
-    const primaryAction = canOperateWorkflow && onOpenSimpleWizard
-      ? {
-          label: outcome.hasDecision ? 'Edit Claim' : '4-Choice',
-          ariaLabel: outcome.hasDecision ? 'Edit Claim / 4-Choice' : '4-Choice / Pickup',
-          title: outcome.hasDecision
-            ? 'Edit saved 4-Choice decision, claim details, or handover photos'
-            : 'Open 4-Choice / Handover Verification Wizard',
-          variant: outcome.hasDecision ? 'indigoSubtle' : 'indigoSolid',
-          icon: outcome.hasDecision ? <Edit3 className="w-3 h-3 shrink-0" /> : <Zap className="w-3 h-3 shrink-0" />,
-          onClick: () => {
-            const batchGroup = findConsolidatedRtvBatchReports(item, reportsList);
-            onOpenSimpleWizard(batchGroup.length > 1 ? batchGroup : item);
-          }
+    // Stage-Driven Primary Action directly on every row
+    let primaryAction;
+    if (!canOperateWorkflow) {
+      primaryAction = {
+        label: 'Details',
+        title: `View details, documents, or audit trail for ${item.rma_number}`,
+        variant: 'slateSubtle',
+        icon: <FileText className="w-3 h-3 shrink-0" />,
+        onClick: () => onInspectTriage(item)
+      };
+    } else if (stage === 'pending') {
+      primaryAction = {
+        label: 'Dispatch Pickup',
+        ariaLabel: `Dispatch Pickup for ${item.rma_number}`,
+        title: 'Dispatch Pickup Team for this customer return',
+        variant: 'skySolid',
+        icon: <Truck className="w-3 h-3 shrink-0" />,
+        onClick: () => setDispatchModalReports([item])
+      };
+    } else if (stage === 'in_transit_or_incomplete') {
+      primaryAction = {
+        label: 'Confirm Arrival',
+        ariaLabel: `Confirm Warehouse Arrival for ${item.rma_number}`,
+        title: 'Confirm warehouse arrival & verify received quantities for this pickup batch',
+        variant: 'tealSolid',
+        icon: <PackageCheck className="w-3 h-3 shrink-0" />,
+        onClick: () => openWarehouseReceiptForReports([item])
+      };
+    } else if (stage === 'complete_received' && onOpenSimpleWizard) {
+      primaryAction = {
+        label: 'Process Resolution',
+        ariaLabel: `Process Resolution for ${item.rma_number}`,
+        title: 'Process Resolution (Credit Memo / Replacement / Scrap / Restock)',
+        variant: 'indigoSolid',
+        icon: <Zap className="w-3 h-3 shrink-0" />,
+        onClick: () => {
+          const batchGroup = findConsolidatedRtvBatchReports(item, reportsList);
+          onOpenSimpleWizard(batchGroup.length > 1 ? batchGroup : item);
         }
-      : {
-          label: (Number(item.quantity) > 1 && canOperateWorkflow) ? 'Split Qty' : 'Details',
-          title: (Number(item.quantity) > 1 && canOperateWorkflow)
-            ? `Split Qty or edit details for ${item.rma_number}`
-            : `View details, documents, or audit trail for ${item.rma_number}`,
-          variant: 'slateSubtle',
-          icon: (Number(item.quantity) > 1 && canOperateWorkflow) ? <Scissors className="w-3 h-3 shrink-0" /> : <FileText className="w-3 h-3 shrink-0" />,
-          onClick: () => onInspectTriage(item)
-        };
+      };
+    } else if (stage === 'resolved' && !isRejected && onOpenSimpleWizard) {
+      primaryAction = {
+        label: 'Edit Resolution',
+        ariaLabel: `Edit Resolution for ${item.rma_number}`,
+        title: 'Edit saved resolution, claim details, or handover photos',
+        variant: 'indigoSubtle',
+        icon: <Edit3 className="w-3 h-3 shrink-0" />,
+        onClick: () => {
+          const batchGroup = findConsolidatedRtvBatchReports(item, reportsList);
+          onOpenSimpleWizard(batchGroup.length > 1 ? batchGroup : item);
+        }
+      };
+    } else {
+      primaryAction = {
+        label: 'Details',
+        title: `View details, documents, or audit trail for ${item.rma_number}`,
+        variant: 'slateSubtle',
+        icon: <FileText className="w-3 h-3 shrink-0" />,
+        onClick: () => onInspectTriage(item)
+      };
+    }
 
+    // Credit Memo menu item: strictly gated until Complete Received / Resolved (unless voucher already exists)
     let creditMemoMenuItem = null;
     const existingMemo = creditMemosList.find(m => doesCreditMemoLinkReport(m, item));
     if (existingMemo) {
@@ -30979,9 +31295,8 @@ export default function CustomerHubTab({
         icon: <Receipt className="w-3.5 h-3.5" />,
         onClick: () => onViewCreditMemoVoucher(existingMemo)
       };
-    } else if (canManageCreditMemos) {
+    } else if (canManageCreditMemos && (stage === 'complete_received' || stage === 'resolved') && !isRejected) {
       const isReportOnHold = isItemOnHold(item, reportsList);
-      const isReportRejected = isItemRejected(item, reportsList);
       creditMemoMenuItem = {
         key: 'issue_cm',
         label: isReportOnHold ? 'On Hold (CM locked)' : '+ Credit Memo',
@@ -30989,11 +31304,11 @@ export default function CustomerHubTab({
           ? 'Item is on Hold / Quarantine. Resolve hold before issuing financial claims.'
           : 'Issue Finance Credit Memo for this Return',
         tone: 'success',
-        disabled: isReportOnHold || isReportRejected,
+        disabled: isReportOnHold,
         icon: isReportOnHold ? <Lock className="w-3.5 h-3.5 text-amber-500" /> : <Receipt className="w-3.5 h-3.5" />,
         onClick: () => {
           if (isReportOnHold) {
-            alert('Item is on Hold / Quarantine. Resolve hold before issuing financial claims.');
+            setHubActionBanner({ type: 'error', message: 'Item is on Hold / Quarantine. Resolve hold before issuing financial claims.' });
             return;
           }
           onOpenCreditMemo(item);
@@ -31002,16 +31317,16 @@ export default function CustomerHubTab({
     }
 
     const menuItems = [
-      canOperateWorkflow && onOpenSimpleWizard && {
+      canOperateWorkflow && {
         key: 'details',
-        label: Number(item.quantity) > 1 ? 'Split Qty' : 'Details',
+        label: Number(item.quantity) > 1 ? 'Split Qty / Details' : 'Details',
         title: Number(item.quantity) > 1
           ? `Split Qty or edit details for ${item.rma_number}`
           : `View details, documents, or audit trail for ${item.rma_number}`,
         icon: Number(item.quantity) > 1 ? <Scissors className="w-3.5 h-3.5 text-slate-500" /> : <FileText className="w-3.5 h-3.5 text-slate-500" />,
         onClick: () => onInspectTriage(item)
       },
-      onOpenPickupForm && outcome.formType && {
+      onOpenPickupForm && outcome.formType && (stage === 'complete_received' || stage === 'resolved') && {
         key: 'pickup_form',
         label: outcome.formType === 'replacement' ? 'Buffer Replacement Form' : 'Credit Return Form',
         title: outcome.formType === 'replacement'
@@ -31025,7 +31340,24 @@ export default function CustomerHubTab({
         }
       },
       creditMemoMenuItem,
-      canOperateWorkflow && isItemReadyToRestock(item, reportsList) && {
+      canOperateWorkflow && stage === 'complete_received' && {
+        key: 'reject_claim',
+        label: 'Reject Claim',
+        title: `Reject ${item.rma_number} and send rejection email with reason`,
+        tone: 'danger',
+        icon: <XCircle className="w-3.5 h-3.5" />,
+        onClick: () => openRejectClaimForReports([item])
+      },
+      canOperateWorkflow && (stage === 'complete_received' || stage === 'resolved') && !isLinkedToRtv && {
+        key: 'forward_supplier_rtv',
+        label: 'Send to Supplier RTV',
+        title: 'Create linked Supplier RTV record while preserving this Customer Hub record',
+        tone: 'primary',
+        disabled: isForwardingToRtv,
+        icon: <ArrowRightLeft className="w-3.5 h-3.5" />,
+        onClick: () => handleForwardToSupplierRtv([item])
+      },
+      canOperateWorkflow && stage === 'resolved' && isItemReadyToRestock(item, reportsList) && {
         key: 'restocked_wms',
         label: 'Restocked in WMS',
         title: '1-click confirm that this item has been stocked in WMS (updates status to 6- Restocked)',
@@ -31034,16 +31366,16 @@ export default function CustomerHubTab({
         icon: <CheckCircle2 className="w-3.5 h-3.5" />,
         onClick: () => onConfirmCoworkerAction(item, 'restocked')
       },
-      canOperateWorkflow && !resolveReorderStatus(item).isReordered && !['rejected', 'deleted', 'trashed'].includes(String(item.status || '').toLowerCase()) && {
+      canOperateWorkflow && !reorderState.isReordered && !isRejected && !['deleted', 'trashed'].includes(String(item.status || '').toLowerCase()) && {
         key: 'mark_reordered',
         label: 'Mark Reordered',
-        title: 'Mark replacement PO as Reordered (keeps 4-Choice Outcome & 10-Day SLA unchanged)',
+        title: 'Mark replacement PO as Reordered (independent of resolution status)',
         tone: 'primary',
         disabled: busyRow,
         icon: <RotateCcw className="w-3.5 h-3.5" />,
         onClick: () => handleMarkReordered(item, 'reordered')
       },
-      canOperateWorkflow && isItemScrappedNoReorder(item, reportsList) && {
+      canOperateWorkflow && stage === 'resolved' && isItemScrappedNoReorder(item, reportsList) && {
         key: 'written_off',
         label: 'Written Off',
         title: '1-click confirm that this total loss is written off without re-ordering',
@@ -31052,10 +31384,10 @@ export default function CustomerHubTab({
         icon: <CheckCircle2 className="w-3.5 h-3.5" />,
         onClick: () => onConfirmCoworkerAction(item, 'scrapped')
       },
-      canOperateWorkflow && isItemOnHold(item, reportsList) && {
+      canOperateWorkflow && stage === 'resolved' && isItemOnHold(item, reportsList) && {
         key: 'release_hold',
         label: 'Release Hold',
-        title: 'Release hold via 4-Choice window',
+        title: 'Release hold via Resolution window',
         tone: 'warning',
         icon: <Unlock className="w-3.5 h-3.5" />,
         onClick: () => (onOpenSimpleWizard ? onOpenSimpleWizard(item) : onInspectTriage(item))
@@ -31071,7 +31403,7 @@ export default function CustomerHubTab({
       canOperateWorkflow && canResetPending && {
         key: 'reset_pending',
         label: 'Reset to Pending',
-        title: 'Re-open item and reset to pending so coworker queues can test restocking/reordering again',
+        title: 'Re-open item and reset to pending',
         disabled: updatingQueueId === (item.id || item.rma_number),
         icon: <RotateCcw className="w-3.5 h-3.5 text-slate-500" />,
         onClick: () => onResetToPending && onResetToPending(item)
@@ -31242,10 +31574,11 @@ export default function CustomerHubTab({
                 setReportsCurrentPage(1);
               }}
               className="w-full md:w-auto px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-600 cursor-pointer shadow-2xs truncate box-border"
-              title="Filter by Reorder Status (independent of 4-Choice Outcome)"
+              title="Filter by independent Reorder Status"
             >
               <option value="all">All Reorder Statuses</option>
-              <option value="pending">Reorder: Pending</option>
+              <option value="none">Reorder: No</option>
+              <option value="needs_reorder">Needs Reorder</option>
               <option value="reordered">✓ Reordered</option>
             </select>
           </div>
@@ -31517,11 +31850,11 @@ export default function CustomerHubTab({
                 </th>
                 <th
                   onClick={() => handleReportsSort('disposition')}
-                  className="py-2 px-1 w-[122px] cursor-pointer hover:text-blue-600 transition-colors group"
-                  title="Click to sort by Disposition & SLA"
+                  className="py-2 px-1 w-[132px] cursor-pointer hover:text-blue-600 transition-colors group"
+                  title="Click to sort by Stage & Disposition"
                 >
                   <div className="flex items-center gap-0.5">
-                    <span>Disposition &amp; SLA</span>
+                    <span>Stage &amp; Disposition</span>
                     {reportsSortField === 'disposition' || reportsSortField === 'lifecycle_stage' ? (
                       reportsSortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-blue-600 shrink-0" /> : <ArrowDown className="w-3 h-3 text-blue-600 shrink-0" />
                     ) : <ArrowUpDown className="w-3 h-3 text-slate-300 group-hover:text-slate-400 shrink-0" />}
@@ -31570,12 +31903,8 @@ export default function CustomerHubTab({
                 const resolvedSku = item.code || item.sku || matchedProduct?.code || matchedProduct?.sku || '';
                 const rowKeyId = item.id || item.rma_number;
                 const outcome = formatFourChoiceOutcome(item);
-                const reorderInfo = resolveReorderStatus(item);
+                const reorderState = resolveUnifiedReorderState(item);
                 const existingMemo = creditMemosList.find(m => doesCreditMemoLinkReport(m, item));
-                const wf = computeFourStepWorkflow(item, savedProductsList, {
-                  customerFollowUpDefaultEnabled: followUpConfig.customerFollowUpDefaultEnabled,
-                  testStepIntervalSeconds: isTestMode ? followUpConfig.testStepIntervalSeconds : 0
-                });
                 const displayBranch = (item.store_branch && item.store_branch !== 'Direct Return')
                   ? item.store_branch
                   : (item.reporter_name || item.reported_by || 'Direct Customer Return');
@@ -31733,7 +32062,6 @@ export default function CustomerHubTab({
                           {(() => {
                             const cp = item?.ai_document_metadata?.customer_pickup || {};
                             const linkedRtv = item?.ai_document_metadata?.linked_supplier_rtv;
-                            const reorderSt = String(item?.ai_document_metadata?.reorder?.status || 'none').toLowerCase();
                             return (
                               <>
                                 {(item.status === 'pickup_dispatched' || cp.stage === 'pickup_dispatched') && (
@@ -31771,29 +32099,6 @@ export default function CustomerHubTab({
                                   <span className="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 border border-purple-300 font-mono text-[9px] font-black">
                                     In Supplier RTV: {linkedRtv.rma_number}
                                   </span>
-                                )}
-                                {canOperateWorkflow && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleToggleReorderFlag(item);
-                                    }}
-                                    className={`px-1.5 py-0.5 rounded border text-[9px] font-bold cursor-pointer ${
-                                      reorderSt === 'reordered'
-                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                                        : reorderSt === 'needs_reorder'
-                                          ? 'bg-amber-100 text-amber-900 border-amber-300 font-black'
-                                          : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
-                                    }`}
-                                    title="Toggle independent Needs Reorder flag (default: No)"
-                                  >
-                                    {reorderSt === 'reordered'
-                                      ? 'Reordered'
-                                      : reorderSt === 'needs_reorder'
-                                        ? 'Reorder: YES'
-                                        : 'Reorder: No'}
-                                  </button>
                                 )}
                               </>
                             );
@@ -31853,33 +32158,34 @@ export default function CustomerHubTab({
                         )}
                       </td>
 
-                      {/* 7. Disposition & SLA (Single canonical status + single reorder pill + SLA counter) */}
-                      <td className="py-2.5 px-1 w-[122px] max-w-[140px] align-top">
+                      {/* 7. Stage & Disposition (Single outcome pill + single unified Reorder pill; no 10-day SLA countdown) */}
+                      <td className="py-2.5 px-1 w-[132px] max-w-[150px] align-top">
                         <div className="flex flex-col items-start gap-1">
                           <span className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border inline-block leading-snug shadow-2xs ${outcome.badgeColor}`}>
                             {outcome.label}
                           </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-md text-[9.5px] font-extrabold border inline-flex flex-wrap items-center gap-0.5 leading-tight ${reorderInfo.badgeColor}`}
-                            title={reorderInfo.isReordered
-                              ? `Reordered${reorderInfo.formattedTime ? ` on ${reorderInfo.formattedTime}` : ''}${reorderInfo.poNumber ? ` • PO #${reorderInfo.poNumber}` : ''}${reorderInfo.reorderedBy ? ` by ${reorderInfo.reorderedBy}` : ''}`
-                              : 'Replacement PO not yet ordered'}
-                          >
-                            <span>{reorderInfo.isReordered ? '✓ Reordered' : 'Reorder: Pending'}</span>
-                            {reorderInfo.poNumber && <span className="font-mono">({reorderInfo.poNumber})</span>}
-                          </span>
-                          {wf.isCountdownActive && !wf.isClosed && (
-                            <span className="text-[9.5px] font-bold text-amber-700 dark:text-amber-400 inline-flex items-center gap-1 whitespace-nowrap">
-                              <Clock className="w-2.5 h-2.5 shrink-0" />
-                              <span>{wf.step2.text}</span>
-                            </span>
-                          )}
-                          {wf.sentCount > 0 && (
-                            <span
-                              className="text-[9.5px] font-mono font-bold text-indigo-600 dark:text-indigo-400 leading-tight"
-                              title={wf.lastSentPhtDate ? `Last follow-up email sent on ${wf.lastSentPhtDate} (PHT)` : 'Follow-up emails sent'}
+                          {canOperateWorkflow ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleReorderFlag(item);
+                              }}
+                              data-testid={`reorder-pill-${item.rma_number}`}
+                              className={`px-2 py-0.5 rounded-md text-[9.5px] border inline-flex flex-wrap items-center gap-0.5 leading-tight cursor-pointer transition-colors ${reorderState.pillClass}`}
+                              title={reorderState.isReordered
+                                ? `Reordered${reorderState.formattedTime ? ` on ${reorderState.formattedTime}` : ''}${reorderState.poNumber ? ` • PO #${reorderState.poNumber}` : ''} — Click to cycle`
+                                : 'Click to cycle Reorder status: No → Needs Reorder → Reordered'}
                             >
-                              📧 Sent: {wf.sentCount}{wf.lastSentPhtDate ? ` (${wf.lastSentPhtDate})` : ''}
+                              <span>{reorderState.label}</span>
+                              {reorderState.poNumber && <span className="font-mono">({reorderState.poNumber})</span>}
+                            </button>
+                          ) : (
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[9.5px] border inline-flex flex-wrap items-center gap-0.5 leading-tight ${reorderState.pillClass}`}
+                            >
+                              <span>{reorderState.label}</span>
+                              {reorderState.poNumber && <span className="font-mono">({reorderState.poNumber})</span>}
                             </span>
                           )}
                         </div>
@@ -31979,7 +32285,7 @@ export default function CustomerHubTab({
               : (matchedProduct?.name || item.name || `Unidentified (${item.barcode})`);
             const resolvedSku = item.code || item.sku || matchedProduct?.code || matchedProduct?.sku || '';
             const outcome = formatFourChoiceOutcome(item);
-            const reorderInfo = resolveReorderStatus(item);
+            const reorderState = resolveUnifiedReorderState(item);
             const existingMemo = creditMemosList.find(m => doesCreditMemoLinkReport(m, item));
             const displayBranch = (item.store_branch && item.store_branch !== 'Direct Return')
               ? item.store_branch
@@ -32061,15 +32367,63 @@ export default function CustomerHubTab({
                   </div>
                 </div>
 
-                {/* Clean Status Row: Single Outcome Pill + Single Reorder Pill + Defect Pill */}
+                {/* Clean Status Row: Single Outcome Pill + Stage Pill + Single Unified Reorder Pill + Defect Pill */}
                 <div className="flex items-center flex-wrap gap-1.5">
                   <span className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border shadow-2xs ${outcome.badgeColor}`}>
                     {outcome.label}
                   </span>
-                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${reorderInfo.badgeColor}`}>
-                    {reorderInfo.isReordered ? '✓ Reordered' : 'Reorder: Pending'}
-                    {reorderInfo.poNumber ? ` (${reorderInfo.poNumber})` : ''}
-                  </span>
+                  {(() => {
+                    const cp = item?.ai_document_metadata?.customer_pickup || {};
+                    const linkedRtv = item?.ai_document_metadata?.linked_supplier_rtv;
+                    return (
+                      <>
+                        {(item.status === 'pickup_dispatched' || cp.stage === 'pickup_dispatched') && (
+                          <button
+                            type="button"
+                            onClick={() => openWarehouseReceiptForReports([item])}
+                            className="px-2 py-0.5 rounded-md bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-300 text-[10px] font-black cursor-pointer"
+                          >
+                            🚚 Being Picked Up
+                          </button>
+                        )}
+                        {(item.status === 'partial_received' || cp.receipt_status === 'incomplete') && (
+                          <button
+                            type="button"
+                            onClick={() => openWarehouseReceiptForReports([item])}
+                            className="px-2 py-0.5 rounded-md bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 text-[10px] font-black cursor-pointer"
+                          >
+                            ⚠️ Incomplete ({cp.received_quantity ?? 0}/{cp.expected_quantity ?? item.quantity ?? 1})
+                          </button>
+                        )}
+                        {cp.receipt_status === 'complete' && item.status === 'received_at_dock' && (
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black">
+                            ✅ Complete Received
+                          </span>
+                        )}
+                        {linkedRtv?.rma_number && (
+                          <span className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 border border-purple-300 font-mono text-[10px] font-black">
+                            In Supplier RTV: {linkedRtv.rma_number}
+                          </span>
+                        )}
+                      </>
+                    );
+                  })()}
+                  {canOperateWorkflow ? (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleReorderFlag(item)}
+                      className={`px-2 py-0.5 rounded-md text-[10px] border cursor-pointer transition-colors ${reorderState.pillClass}`}
+                      title="Click to cycle Reorder status: No → Needs Reorder → Reordered"
+                    >
+                      {reorderState.label}
+                      {reorderState.poNumber ? ` (${reorderState.poNumber})` : ''}
+                    </button>
+                  ) : (
+                    <span className={`px-2 py-0.5 rounded-md text-[10px] border ${reorderState.pillClass}`}>
+                      {reorderState.label}
+                      {reorderState.poNumber ? ` (${reorderState.poNumber})` : ''}
+                    </span>
+                  )}
                   <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[10px] font-bold">
                     {item.reason || 'Damaged'}
                   </span>
@@ -32748,6 +33102,7 @@ import {
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
+import { getCustomerBranchKey } from '../utils/rmaHelpers';
 import EmailChipInput from './EmailChipInput';
 
 const PRESET_REJECTION_REASONS = [
@@ -32810,6 +33165,11 @@ export default function CustomerRejectClaimModal({
 
   const effectiveReason = presetReason.startsWith('Other') ? customReason.trim() : presetReason;
 
+  const uniqueCustomerBranches = Array.from(
+    new Set(list.map((r) => getCustomerBranchKey(r)).filter(Boolean))
+  );
+  const hasMixedCustomers = list.length > 1 && uniqueCustomerBranches.length > 1;
+
   const handlePhotoUpload = async (fileList) => {
     const files = Array.from(fileList || []).filter(Boolean);
     if (!files.length) return;
@@ -32836,6 +33196,10 @@ export default function CustomerRejectClaimModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (hasMixedCustomers) {
+      setErrorMsg('Cannot reject RMAs from multiple customers/branches in one email. Please select RMAs from the same customer/branch.');
+      return;
+    }
     if (!effectiveReason) {
       setErrorMsg('Please enter the reason why this claim is being rejected.');
       return;
@@ -32912,6 +33276,12 @@ export default function CustomerRejectClaimModal({
 
         {/* Single Scrollable Body */}
         <div className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+          {hasMixedCustomers && (
+            <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-bold flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>Selected RMAs belong to multiple customers/branches. Please reject RMAs for one customer/branch at a time so each customer only receives their own rejection email.</span>
+            </div>
+          )}
           {errorMsg && (
             <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-bold flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -33054,7 +33424,7 @@ export default function CustomerRejectClaimModal({
           </button>
           <button
             type="submit"
-            disabled={isSubmitting || isUploading}
+            disabled={isSubmitting || isUploading || hasMixedCustomers}
             data-testid="confirm-reject-claim-btn"
             className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-sm cursor-pointer disabled:opacity-50"
           >
@@ -33225,10 +33595,10 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
     if (parsedEmails.length === 0) {
       setErrorMessage(
         streamType === 'rma_editor'
-          ? 'Please enter one or more authorized Google emails (comma-separated for multiple recipients).'
+          ? 'Please add at least one authorized editor Google email using the + Add button.'
           : streamType === 'supplier_outbound'
-            ? 'Please enter the authorized supplier / vendor representative email.'
-            : 'Please enter the authorized customer / reporter email.'
+            ? 'Please add at least one authorized supplier / vendor representative email using the + Add button.'
+            : 'Please add at least one authorized customer / reporter email using the + Add button.'
       );
       return;
     }
@@ -33588,48 +33958,42 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {/* Authorized Google Email */}
+              {/* Authorized Google Email(s) — Unified EmailChipInput across all stream types (Live & Test modes) */}
               <div className="sm:col-span-1 space-y-1">
-                {streamType === 'rma_editor' ? (
-                  <EmailChipInput
-                    label="Authorized Editor Google Email(s) *"
-                    value={authorizedEmail}
-                    onChange={setAuthorizedEmail}
-                    placeholder="editor@pingconmarketing.com"
-                    hint="Add one or more Google emails allowed to edit details & commercial docs."
-                    emptyText="Add at least one authorized Google email."
-                    accent="blue"
-                    testId="invite-rma-editor-emails"
-                  />
-                ) : (
-                  <>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                      {streamType === 'supplier_outbound'
-                        ? 'Authorized Supplier / Vendor Representative Email *'
-                        : 'Authorized Customer Google Email *'}
-                    </label>
-                    <div className="relative">
-                      <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-                      <input
-                        type="email"
-                        required
-                        value={authorizedEmail}
-                        onChange={(e) => setAuthorizedEmail(e.target.value)}
-                        placeholder={
-                          streamType === 'supplier_outbound'
-                            ? 'e.g. vendor.qa@liwayway.com'
-                            : 'e.g. daniloalvaro031717@gmail.com'
-                        }
-                        className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
-                      />
-                    </div>
-                    <p className="text-[10px] text-slate-400">
-                      {streamType === 'supplier_outbound'
-                        ? 'Vendor QA or delivery lead Google account'
-                        : 'Store manager or receiving supervisor Google account'}
-                    </p>
-                  </>
-                )}
+                <EmailChipInput
+                  label={
+                    streamType === 'rma_editor'
+                      ? 'Authorized Editor Google Email(s) *'
+                      : streamType === 'supplier_outbound'
+                        ? 'Authorized Supplier / Vendor Email(s) *'
+                        : 'Authorized Customer Google Email(s) *'
+                  }
+                  value={authorizedEmail}
+                  onChange={setAuthorizedEmail}
+                  placeholder={
+                    streamType === 'rma_editor'
+                      ? 'editor@pingconmarketing.com'
+                      : streamType === 'supplier_outbound'
+                        ? 'vendor.qa@liwayway.com'
+                        : 'store.manager@customer.com'
+                  }
+                  hint={
+                    streamType === 'rma_editor'
+                      ? 'Add one or more Google emails allowed to edit details & commercial docs.'
+                      : streamType === 'supplier_outbound'
+                        ? 'Vendor QA or delivery lead Google account(s).'
+                        : 'Store manager or receiving supervisor Google account(s).'
+                  }
+                  emptyText="Add at least one authorized Google email."
+                  accent={streamType === 'supplier_outbound' ? 'indigo' : 'blue'}
+                  testId={
+                    streamType === 'rma_editor'
+                      ? 'invite-rma-editor-emails'
+                      : streamType === 'supplier_outbound'
+                        ? 'invite-supplier-emails'
+                        : 'invite-customer-emails'
+                  }
+                />
               </div>
 
               {/* Entity / Branch Name OR Target RMA # */}
@@ -34283,6 +34647,7 @@ import {
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
+import { resolveUnifiedReorderState } from '../utils/rmaHelpers';
 import EmailChipInput from './EmailChipInput';
 
 const MAX_WAREHOUSE_PHOTOS = 10;
@@ -34334,7 +34699,7 @@ export default function CustomerWarehouseReceiptModal({
       const prevRec = r?.ai_document_metadata?.customer_pickup?.received_quantity;
       const expected = Math.max(1, Number(r.quantity || r.total_quantity || 1));
       initQty[r.id] = prevRec !== undefined && prevRec !== null ? Number(prevRec) : expected;
-      initReorder[r.id] = r?.ai_document_metadata?.reorder?.status === 'needs_reorder';
+      initReorder[r.id] = resolveUnifiedReorderState(r).status;
     });
     setQtyById(initQty);
     setReorderById(initReorder);
@@ -34393,7 +34758,10 @@ export default function CustomerWarehouseReceiptModal({
         list,
         {
           receivedQtyById: qtyById,
-          needsReorderById: reorderById,
+          reorderStatusById: reorderById,
+          needsReorderById: Object.fromEntries(
+            Object.entries(reorderById).map(([k, v]) => [k, v === 'needs_reorder'])
+          ),
           warehousePhotos,
           finalizeShortage,
           notes,
@@ -34499,7 +34867,7 @@ export default function CustomerWarehouseReceiptModal({
                   <th className="py-2.5 px-2 text-right">Expected</th>
                   <th className="py-2.5 px-2 text-center">Actual Received</th>
                   <th className="py-2.5 px-2">Completeness</th>
-                  <th className="py-2.5 px-3 text-center">Needs Reorder?</th>
+                  <th className="py-2.5 px-3 text-center">Reorder Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -34536,15 +34904,23 @@ export default function CustomerWarehouseReceiptModal({
                       )}
                     </td>
                     <td className="py-2.5 px-3 text-center">
-                      <label className="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-bold">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(reorderById[r.id])}
-                          onChange={(e) => setReorderById((p) => ({ ...p, [r.id]: e.target.checked }))}
-                          className="rounded border-slate-300 text-indigo-600"
-                        />
-                        <span>{reorderById[r.id] ? 'Yes' : 'No'}</span>
-                      </label>
+                      <select
+                        aria-label={`Reorder Status for ${r.rma_number}`}
+                        data-testid={`receipt-reorder-${r.rma_number}`}
+                        value={reorderById[r.id] || 'none'}
+                        onChange={(e) => setReorderById((p) => ({ ...p, [r.id]: e.target.value }))}
+                        className={`px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer focus:outline-none ${
+                          reorderById[r.id] === 'reordered'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
+                            : reorderById[r.id] === 'needs_reorder'
+                              ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
+                              : 'bg-slate-50 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                        }`}
+                      >
+                        <option value="none">No</option>
+                        <option value="needs_reorder">Needs Reorder</option>
+                        <option value="reordered">Reordered</option>
+                      </select>
                     </td>
                   </tr>
                 ))}
@@ -63398,6 +63774,8 @@ import { MoreHorizontal } from 'lucide-react';
 const PRIMARY_VARIANTS = {
   indigoSolid: 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600 shadow-2xs',
   indigoSubtle: 'bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 text-indigo-800 dark:text-indigo-200 border-indigo-200 dark:border-indigo-700',
+  skySolid: 'bg-sky-600 hover:bg-sky-700 text-white border-sky-600 shadow-2xs',
+  tealSolid: 'bg-teal-600 hover:bg-teal-700 text-white border-teal-600 shadow-2xs',
   emeraldSolid: 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-2xs',
   emeraldSubtle: 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/70 dark:hover:bg-emerald-900/70 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700',
   slateSubtle: 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
@@ -70686,10 +71064,22 @@ export const catalogService = {
       const prevReorder = (prevMeta.reorder && typeof prevMeta.reorder === 'object')
         ? prevMeta.reorder
         : {};
-      const flaggedReorder = Boolean(reorderById[rep.id] ?? reorderById[rep.rma_number]);
+      const rawReorderChoice = receiptPayload.reorderStatusById
+        ? (receiptPayload.reorderStatusById[rep.id] ?? receiptPayload.reorderStatusById[rep.rma_number])
+        : undefined;
+      let nextReorderStatus;
+      if (['none', 'needs_reorder', 'reordered'].includes(String(rawReorderChoice || '').toLowerCase())) {
+        nextReorderStatus = String(rawReorderChoice).toLowerCase();
+      } else {
+        const flaggedReorder = Boolean(reorderById[rep.id] ?? reorderById[rep.rma_number]);
+        nextReorderStatus = flaggedReorder
+          ? (prevReorder.status === 'reordered' ? 'reordered' : 'needs_reorder')
+          : (prevReorder.status === 'reordered' ? 'reordered' : 'none');
+      }
 
       const nextMeta = {
         ...prevMeta,
+        needs_reorder: nextReorderStatus === 'needs_reorder',
         customer_pickup: {
           ...prevPickup,
           stage: nextStage,
@@ -70705,17 +71095,14 @@ export const catalogService = {
             : (prevPickup.warehouse_received_photos || []),
           receipt_notes: notes
         },
-        reorder: flaggedReorder
-          ? {
-              ...prevReorder,
-              status: prevReorder.status === 'reordered' ? 'reordered' : 'needs_reorder',
-              flagged_at: prevReorder.flagged_at || nowIso,
-              flagged_by: prevReorder.flagged_by || actorName
-            }
-          : {
-              ...prevReorder,
-              status: prevReorder.status === 'reordered' ? 'reordered' : 'none'
-            }
+        reorder: {
+          ...prevReorder,
+          status: nextReorderStatus,
+          updated_at: nowIso,
+          updated_by: actorName,
+          ...(nextReorderStatus === 'needs_reorder' ? { flagged_at: prevReorder.flagged_at || nowIso, flagged_by: prevReorder.flagged_by || actorName } : {}),
+          ...(nextReorderStatus === 'reordered' ? { reordered_at: prevReorder.reordered_at || nowIso, reordered_by: prevReorder.reordered_by || actorName } : {})
+        }
       };
 
       const auditEntry = {
@@ -87433,6 +87820,132 @@ export function resolveReorderStatus(item) {
       ? 'bg-indigo-50 text-indigo-800 border-indigo-300 dark:bg-indigo-950/70 dark:text-indigo-200 dark:border-indigo-700'
       : 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
   };
+}
+
+/**
+ * Unified 3-state independent Reorder status for Customer Hub & Warehouse Arrival modal.
+ * Default is 'none' ("Reorder: No"), switchable to 'needs_reorder' ("Needs Reorder") or 'reordered' ("Reordered").
+ */
+export function resolveUnifiedReorderState(item) {
+  const meta = (item?.ai_document_metadata && typeof item.ai_document_metadata === 'object')
+    ? item.ai_document_metadata
+    : {};
+  const reorderMeta = (meta.reorder && typeof meta.reorder === 'object') ? meta.reorder : {};
+  const explicit = String(reorderMeta.status || item?.reorder_status || '').toLowerCase().trim();
+  const workflowRes = String(meta.workflow_resolution || item?.workflow_resolution || '').toLowerCase().trim();
+
+  let status = 'none';
+  if (explicit === 'reordered' || (!['none', 'needs_reorder', 'pending', 'pending_reorder'].includes(explicit) && (Boolean(reorderMeta.reordered_at || item?.reordered_at) || workflowRes === 'reordered'))) {
+    status = 'reordered';
+  } else if (explicit === 'needs_reorder') {
+    status = 'needs_reorder';
+  } else {
+    status = 'none';
+  }
+
+  const poNumber = String(
+    reorderMeta.po_number || item?.reorder_po_number || item?.reordered_po_number || ''
+  ).trim();
+  const reorderedAt = status === 'reordered' ? (reorderMeta.reordered_at || item?.reordered_at || null) : null;
+  const reorderedBy = status === 'reordered' ? (reorderMeta.reordered_by || item?.reordered_by || null) : null;
+  const formattedTime = reorderedAt ? formatDateTimeMinute(reorderedAt) : '';
+
+  const label = status === 'reordered'
+    ? '✓ Reordered'
+    : status === 'needs_reorder'
+      ? 'Needs Reorder'
+      : 'Reorder: No';
+
+  const pillClass = status === 'reordered'
+    ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700 font-extrabold'
+    : status === 'needs_reorder'
+      ? 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300 dark:bg-amber-950/70 dark:text-amber-200 dark:border-amber-700 font-black'
+      : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 font-bold';
+
+  return {
+    status,
+    isNone: status === 'none',
+    isNeedsReorder: status === 'needs_reorder',
+    isReordered: status === 'reordered',
+    label,
+    poNumber,
+    reorderedAt,
+    reorderedBy,
+    formattedTime,
+    pillClass
+  };
+}
+
+/**
+ * Normalizes the customer / store branch key for a Customer Hub RMA.
+ * Used for same-customer validation on bulk actions such as Reject Claim.
+ */
+export function getCustomerBranchKey(item) {
+  if (!item) return '';
+  const rawBranch = String(item.store_branch || '').trim();
+  if (rawBranch && rawBranch.toLowerCase() !== 'direct return') {
+    return rawBranch.toLowerCase();
+  }
+  return String(item.reporter_name || item.reported_by || '').trim().toLowerCase();
+}
+
+/**
+ * Single source of truth for Customer Hub stage-driven lifecycle:
+ * 1. 'pending'                — Newly reported / awaiting pickup dispatch
+ * 2. 'in_transit_or_incomplete' — Dispatched for pickup or partial/incomplete warehouse receipt
+ * 3. 'complete_received'      — Confirmed complete at warehouse; ready for resolution
+ * 4. 'resolved'               — Resolution decided, completed, closed, or rejected
+ */
+export function getCustomerRmaStage(item, precomputedOutcome = null) {
+  if (!item) return 'pending';
+  const st = String(item.status || '').toLowerCase().trim();
+  const meta = (item.ai_document_metadata && typeof item.ai_document_metadata === 'object')
+    ? item.ai_document_metadata
+    : {};
+  const cp = (meta.customer_pickup && typeof meta.customer_pickup === 'object')
+    ? meta.customer_pickup
+    : {};
+  const cpStage = String(cp.stage || '').toLowerCase().trim();
+  const cpReceipt = String(cp.receipt_status || '').toLowerCase().trim();
+  const outcome = precomputedOutcome || formatFourChoiceOutcome(item);
+
+  const isRejected = st === 'rejected' || Boolean(meta.rejected_at);
+  const isTerminalStatus = [
+    'rejected',
+    'closed',
+    'resolved',
+    'restocked',
+    'scrapped',
+    'disposed',
+    'picked_up',
+    'picked_up_by_supplier',
+    'buffer_replacement_dispatched',
+    'buffer_dispatched'
+  ].includes(st);
+
+  if (isRejected || isTerminalStatus || outcome?.hasDecision) {
+    return 'resolved';
+  }
+
+  if (
+    st === 'pickup_dispatched' ||
+    st === 'partial_received' ||
+    cpStage === 'pickup_dispatched' ||
+    cpStage === 'incomplete_received' ||
+    cpReceipt === 'incomplete'
+  ) {
+    return 'in_transit_or_incomplete';
+  }
+
+  if (
+    cpReceipt === 'complete' ||
+    cpStage === 'complete_received' ||
+    st === 'received_at_dock'
+  ) {
+    return 'complete_received';
+  }
+
+  return 'pending';
 }
 
 /**

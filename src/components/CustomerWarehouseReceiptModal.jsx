@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
+import { resolveUnifiedReorderState } from '../utils/rmaHelpers';
 import EmailChipInput from './EmailChipInput';
 
 const MAX_WAREHOUSE_PHOTOS = 10;
@@ -62,7 +63,7 @@ export default function CustomerWarehouseReceiptModal({
       const prevRec = r?.ai_document_metadata?.customer_pickup?.received_quantity;
       const expected = Math.max(1, Number(r.quantity || r.total_quantity || 1));
       initQty[r.id] = prevRec !== undefined && prevRec !== null ? Number(prevRec) : expected;
-      initReorder[r.id] = r?.ai_document_metadata?.reorder?.status === 'needs_reorder';
+      initReorder[r.id] = resolveUnifiedReorderState(r).status;
     });
     setQtyById(initQty);
     setReorderById(initReorder);
@@ -121,7 +122,10 @@ export default function CustomerWarehouseReceiptModal({
         list,
         {
           receivedQtyById: qtyById,
-          needsReorderById: reorderById,
+          reorderStatusById: reorderById,
+          needsReorderById: Object.fromEntries(
+            Object.entries(reorderById).map(([k, v]) => [k, v === 'needs_reorder'])
+          ),
           warehousePhotos,
           finalizeShortage,
           notes,
@@ -227,7 +231,7 @@ export default function CustomerWarehouseReceiptModal({
                   <th className="py-2.5 px-2 text-right">Expected</th>
                   <th className="py-2.5 px-2 text-center">Actual Received</th>
                   <th className="py-2.5 px-2">Completeness</th>
-                  <th className="py-2.5 px-3 text-center">Needs Reorder?</th>
+                  <th className="py-2.5 px-3 text-center">Reorder Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -264,15 +268,23 @@ export default function CustomerWarehouseReceiptModal({
                       )}
                     </td>
                     <td className="py-2.5 px-3 text-center">
-                      <label className="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-bold">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(reorderById[r.id])}
-                          onChange={(e) => setReorderById((p) => ({ ...p, [r.id]: e.target.checked }))}
-                          className="rounded border-slate-300 text-indigo-600"
-                        />
-                        <span>{reorderById[r.id] ? 'Yes' : 'No'}</span>
-                      </label>
+                      <select
+                        aria-label={`Reorder Status for ${r.rma_number}`}
+                        data-testid={`receipt-reorder-${r.rma_number}`}
+                        value={reorderById[r.id] || 'none'}
+                        onChange={(e) => setReorderById((p) => ({ ...p, [r.id]: e.target.value }))}
+                        className={`px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer focus:outline-none ${
+                          reorderById[r.id] === 'reordered'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
+                            : reorderById[r.id] === 'needs_reorder'
+                              ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
+                              : 'bg-slate-50 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                        }`}
+                      >
+                        <option value="none">No</option>
+                        <option value="needs_reorder">Needs Reorder</option>
+                        <option value="reordered">Reordered</option>
+                      </select>
                     </td>
                   </tr>
                 ))}

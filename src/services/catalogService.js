@@ -3596,10 +3596,22 @@ export const catalogService = {
       const prevReorder = (prevMeta.reorder && typeof prevMeta.reorder === 'object')
         ? prevMeta.reorder
         : {};
-      const flaggedReorder = Boolean(reorderById[rep.id] ?? reorderById[rep.rma_number]);
+      const rawReorderChoice = receiptPayload.reorderStatusById
+        ? (receiptPayload.reorderStatusById[rep.id] ?? receiptPayload.reorderStatusById[rep.rma_number])
+        : undefined;
+      let nextReorderStatus;
+      if (['none', 'needs_reorder', 'reordered'].includes(String(rawReorderChoice || '').toLowerCase())) {
+        nextReorderStatus = String(rawReorderChoice).toLowerCase();
+      } else {
+        const flaggedReorder = Boolean(reorderById[rep.id] ?? reorderById[rep.rma_number]);
+        nextReorderStatus = flaggedReorder
+          ? (prevReorder.status === 'reordered' ? 'reordered' : 'needs_reorder')
+          : (prevReorder.status === 'reordered' ? 'reordered' : 'none');
+      }
 
       const nextMeta = {
         ...prevMeta,
+        needs_reorder: nextReorderStatus === 'needs_reorder',
         customer_pickup: {
           ...prevPickup,
           stage: nextStage,
@@ -3615,17 +3627,14 @@ export const catalogService = {
             : (prevPickup.warehouse_received_photos || []),
           receipt_notes: notes
         },
-        reorder: flaggedReorder
-          ? {
-              ...prevReorder,
-              status: prevReorder.status === 'reordered' ? 'reordered' : 'needs_reorder',
-              flagged_at: prevReorder.flagged_at || nowIso,
-              flagged_by: prevReorder.flagged_by || actorName
-            }
-          : {
-              ...prevReorder,
-              status: prevReorder.status === 'reordered' ? 'reordered' : 'none'
-            }
+        reorder: {
+          ...prevReorder,
+          status: nextReorderStatus,
+          updated_at: nowIso,
+          updated_by: actorName,
+          ...(nextReorderStatus === 'needs_reorder' ? { flagged_at: prevReorder.flagged_at || nowIso, flagged_by: prevReorder.flagged_by || actorName } : {}),
+          ...(nextReorderStatus === 'reordered' ? { reordered_at: prevReorder.reordered_at || nowIso, reordered_by: prevReorder.reordered_by || actorName } : {})
+        }
       };
 
       const auditEntry = {

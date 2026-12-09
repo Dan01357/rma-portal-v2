@@ -40,21 +40,13 @@ import CustomerPickupDispatchModal from './CustomerPickupDispatchModal';
 import CustomerWarehouseReceiptModal from './CustomerWarehouseReceiptModal';
 import CustomerRejectClaimModal from './CustomerRejectClaimModal';
 import { exportCustomerInboundRMAsToXlsx } from '../utils/exportCsv';
-import { notificationService } from '../services/notificationService';
 import { catalogService } from '../services/catalogService';
-import {
-  computeFourStepWorkflow,
-  getCleanHumanWorkflowStatus,
-  isPlaceholderSupplier
-} from '../utils/followUpWorkflow';
 import {
   DEFECT_REASONS,
   cleanExplanationText,
   formatFourChoiceOutcome,
-  formatLifecycleStage,
   formatQuantityWithPackSize,
   getDocumentNumbers,
-  getItemNeedsReorder,
   getRealPhotos,
   hasAssignedSku,
   isItemRejected,
@@ -62,7 +54,6 @@ import {
   isItemScrappedNoReorder,
   isSplitChildTicket,
   isSplitParentTicket,
-  isUnlabeledBarcode,
   isMissingBarcodeReport,
   normalizeWarehouseLocation,
   formatDateYmd,
@@ -71,7 +62,9 @@ import {
   getGpsAddressDisplay,
   getGpsMapUrl,
   buildPhotoLightboxGps,
-  resolveReorderStatus,
+  resolveUnifiedReorderState,
+  getCustomerRmaStage,
+  getCustomerBranchKey,
   compareRmaNumbers
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
@@ -125,38 +118,9 @@ export default function CustomerHubTab({
     defaultSubTab === 'credit_memos' ? 'credit_memos' : 'returns'
   ));
   const [followUpModalReport, setFollowUpModalReport] = useState(null);
-  const [followUpConfig, setFollowUpConfig] = useState(() => notificationService.getDailyFollowUpConfig());
   const [customerRowBusyId, setCustomerRowBusyId] = useState(null);
   const [customerFollowUpBanner, setCustomerFollowUpBanner] = useState(null);
-
-  useEffect(() => {
-    const syncCfg = () => setFollowUpConfig(notificationService.getDailyFollowUpConfig());
-    window.addEventListener('rma-settings-changed', syncCfg);
-    return () => window.removeEventListener('rma-settings-changed', syncCfg);
-  }, []);
-
-  const handleCustomerCloseCase = async (item) => {
-    if (!canOperateWorkflow) return;
-    const key = item.id || item.rma_number;
-    setCustomerRowBusyId(key);
-    setCustomerFollowUpBanner(null);
-    try {
-      await catalogService.closeFollowUpCase(item, {
-        markPickedUp: true,
-        reason: 'Handover Completed — Case Closed',
-        actorName: currentUser?.name || currentUser?.email || 'Admin'
-      });
-      setCustomerFollowUpBanner({
-        type: 'success',
-        text: `${item.rma_number} marked Case Closed.`
-      });
-      window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type: 'followup-closed', rmaNumber: item.rma_number } }));
-    } catch (err) {
-      setCustomerFollowUpBanner({ type: 'error', text: err?.message || 'Failed closing case.' });
-    } finally {
-      setCustomerRowBusyId(null);
-    }
-  };
+  const [bulkMoreOpen, setBulkMoreOpen] = useState(false);
 
   const handleMarkReordered = async (item, nextStatus = 'reordered') => {
     if (!canOperateWorkflow || !item || customerRowBusyId) return;
@@ -164,16 +128,17 @@ export default function CustomerHubTab({
     setCustomerRowBusyId(key);
     setCustomerFollowUpBanner(null);
     try {
-      await catalogService.markAsReordered({
-        item,
-        reorderStatus: nextStatus,
-        actorName: currentUser?.name || currentUser?.email || 'Admin'
+      await catalogService.updateIndependentReorderFlag(item, {
+        status: nextStatus,
+        actor: currentUser?.name || currentUser?.email || 'Admin'
       });
       setCustomerFollowUpBanner({
         type: 'success',
         text: nextStatus === 'reordered'
-          ? `${item.rma_number} marked Reordered (4-Choice Outcome & 10-Day SLA unchanged).`
-          : `${item.rma_number} reorder status reset to Pending.`
+          ? `${item.rma_number} marked Reordered.`
+          : nextStatus === 'needs_reorder'
+            ? `${item.rma_number} flagged as Needs Reorder.`
+            : `${item.rma_number} reorder status set to No.`
       });
       window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type: 'reorder-updated', rmaNumber: item.rma_number } }));
     } catch (err) {
@@ -285,16 +250,51 @@ export default function CustomerHubTab({
   };
 
   const handleToggleReorderFlag = async (rep) => {
-    const currentStatus = String(rep?.ai_document_metadata?.reorder?.status || 'none').toLowerCase();
-    const nextStatus = currentStatus === 'needs_reorder' ? 'none' : 'needs_reorder';
+    if (!canOperateWorkflow || !rep || customerRowBusyId) return;
+    const currentStatus = resolveUnifiedReorderState(rep).status;
+    const nextStatus = currentStatus === 'none'
+      ? 'needs_reorder'
+      : currentStatus === 'needs_reorder'
+        ? 'reordered'
+        : 'none';
+    const key = rep.id || rep.rma_number;
+    setCustomerRowBusyId(key);
     try {
       await catalogService.updateIndependentReorderFlag(rep, {
         status: nextStatus,
         actor: currentUser?.name || currentUser?.email || 'Admin'
       });
+      window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type: 'reorder-updated', rmaNumber: rep.rma_number } }));
     } catch (err) {
       setHubActionBanner({ type: 'error', message: err?.message || 'Failed updating reorder status.' });
+    } finally {
+      setCustomerRowBusyId(null);
     }
+  };
+
+  const openRejectClaimForReports = (targetList) => {
+    const arr = (Array.isArray(targetList) ? targetList : [targetList]).filter(Boolean);
+    if (!arr.length) return;
+    const blocked = arr.filter((r) => {
+      const stg = getCustomerRmaStage(r);
+      return stg === 'pending' || stg === 'in_transit_or_incomplete';
+    });
+    if (blocked.length > 0) {
+      setHubActionBanner({
+        type: 'error',
+        message: `${blocked.length} selected RMA(s) must be confirmed Complete Received at Warehouse before rejecting.`
+      });
+      return;
+    }
+    const customerKeys = Array.from(new Set(arr.map((r) => getCustomerBranchKey(r)).filter(Boolean)));
+    if (arr.length > 1 && customerKeys.length > 1) {
+      setHubActionBanner({
+        type: 'error',
+        message: 'Cannot reject RMAs from multiple customers/branches in one batch. Select RMAs from the same customer/branch.'
+      });
+      return;
+    }
+    setRejectClaimReports(arr);
   };
 
 
@@ -509,9 +509,11 @@ export default function CustomerHubTab({
       }
 
       if (reportsReorderFilter !== 'all') {
-        const rInfo = resolveReorderStatus(item);
-        if (reportsReorderFilter === 'reordered' && !rInfo.isReordered) return false;
-        if (reportsReorderFilter === 'pending' && rInfo.isReordered) return false;
+        const rState = resolveUnifiedReorderState(item);
+        if (reportsReorderFilter === 'reordered' && !rState.isReordered) return false;
+        if (reportsReorderFilter === 'needs_reorder' && !rState.isNeedsReorder) return false;
+        if (reportsReorderFilter === 'none' && !rState.isNone) return false;
+        if (reportsReorderFilter === 'pending' && rState.isReordered) return false;
       }
 
       return true;
@@ -646,6 +648,7 @@ export default function CustomerHubTab({
 
   const clearReportsSelection = () => {
     setSelectedReportIds(new Set());
+    setBulkMoreOpen(false);
   };
 
   const selectedReportsList = React.useMemo(() => {
@@ -654,11 +657,26 @@ export default function CustomerHubTab({
 
   const renderBulkActionBar = (isCardView = false) => {
     if (selectedReportIds.size === 0) return null;
+
+    const stageCounts = selectedReportsList.reduce((acc, r) => {
+      const stg = getCustomerRmaStage(r);
+      acc[stg] = (acc[stg] || 0) + 1;
+      return acc;
+    }, { pending: 0, in_transit_or_incomplete: 0, complete_received: 0, resolved: 0 });
+
+    const allPending = stageCounts.pending === selectedReportsList.length;
+    const allInTransit = stageCounts.in_transit_or_incomplete === selectedReportsList.length;
+    const allComplete = stageCounts.complete_received === selectedReportsList.length;
+    const allResolved = stageCounts.resolved === selectedReportsList.length;
+    const allReadyForResolution = (stageCounts.complete_received + stageCounts.resolved) === selectedReportsList.length;
+
     const eligibleForCm = selectedReportsList.filter(
-      (r) => !isItemOnHold(r, reportsList) && !isItemRejected(r, reportsList)
+      (r) => !isItemOnHold(r, reportsList) && !isItemRejected(r, reportsList) && !isRmaIncompleteOrInTransit(r) && getCustomerRmaStage(r) !== 'pending'
     );
+
     return (
       <div
+        data-testid="customer-hub-bulk-bar"
         className={`p-3 sm:px-4 bg-slate-900/95 dark:bg-slate-950/95 text-white flex flex-wrap items-center justify-between gap-3 animate-in fade-in ${
           isCardView ? 'rounded-2xl border border-slate-700' : 'border-t border-slate-700'
         }`}
@@ -679,120 +697,174 @@ export default function CustomerHubTab({
               Select all {processedReports.length} filtered
             </button>
           )}
+          {!allPending && !allInTransit && !allComplete && !allResolved && (
+            <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10.5px] font-bold">
+              Mixed stages — select RMAs in the same stage for stage actions
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {canOperateWorkflow && (
+          {/* Stage 1: Pending -> Dispatch Pickup */}
+          {canOperateWorkflow && allPending && (
             <button
               type="button"
               data-testid="bulk-dispatch-pickup-btn"
               onClick={() => setDispatchModalReports(selectedReportsList)}
-              className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-              title="Dispatch Pickup Team for selected Customer Hub RMAs"
+              className="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              title="Dispatch Pickup Team for selected pending Customer Hub RMAs"
             >
               <Truck className="w-3.5 h-3.5 shrink-0" />
               <span>Dispatch Pickup ({selectedReportIds.size})</span>
             </button>
           )}
-          {canOperateWorkflow && (
+
+          {/* Stage 2: Being Picked Up / Incomplete -> Confirm Arrival */}
+          {canOperateWorkflow && allInTransit && (
             <button
               type="button"
               data-testid="bulk-warehouse-arrival-btn"
               onClick={() => openWarehouseReceiptForReports(selectedReportsList)}
-              className="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
               title="Confirm items arrived at warehouse & verify received quantities"
             >
               <PackageCheck className="w-3.5 h-3.5 shrink-0" />
-              <span>Confirm Warehouse Arrival</span>
+              <span>Confirm Arrival ({selectedReportIds.size})</span>
             </button>
           )}
-          {canManageCreditMemos && onOpenCreditMemo && eligibleForCm.length > 0 && (
+
+          {/* Stage 3 (Complete Received) & Stage 4 (Resolved): Process Resolution / Consolidated CM / Reject Claim */}
+          {canOperateWorkflow && allReadyForResolution && onOpenSimpleWizard && (
             <button
               type="button"
-              onClick={() => {
-                const blocked = eligibleForCm.filter(isRmaIncompleteOrInTransit);
-                if (blocked.length > 0) {
-                  setHubActionBanner({
-                    type: 'error',
-                    message: `${blocked.length} selected RMA(s) are still Being Picked Up or Incomplete Receipt. Confirm complete warehouse arrival before issuing a Credit Memo.`
-                  });
-                  return;
-                }
-                onOpenCreditMemo(eligibleForCm.length > 1 ? eligibleForCm : eligibleForCm[0]);
-              }}
+              data-testid="bulk-process-resolution-btn"
+              onClick={() => onOpenSimpleWizard(selectedReportsList.length > 1 ? selectedReportsList : selectedReportsList[0])}
+              className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              title="Process Resolution (Credit Memo / Replacement / Scrap / Restock)"
+            >
+              <Zap className="w-3.5 h-3.5 shrink-0" />
+              <span>Process Resolution ({selectedReportIds.size})</span>
+            </button>
+          )}
+
+          {canManageCreditMemos && allReadyForResolution && onOpenCreditMemo && eligibleForCm.length > 0 && (
+            <button
+              type="button"
+              data-testid="bulk-credit-memo-btn"
+              onClick={() => onOpenCreditMemo(eligibleForCm.length > 1 ? eligibleForCm : eligibleForCm[0])}
               className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-              title="Issue ONE Consolidated Credit Memo for all selected Customer Hub RMAs"
+              title="Issue ONE Consolidated Credit Memo for selected Complete Received RMAs"
             >
               <Receipt className="w-3.5 h-3.5 shrink-0" />
-              <span>+ Consolidated Credit Memo ({eligibleForCm.length} RMA{eligibleForCm.length > 1 ? 's' : ''})</span>
+              <span>Consolidated Credit Memo ({eligibleForCm.length})</span>
             </button>
           )}
-          {canOperateWorkflow && onOpenSimpleWizard && (
-            <button
-              type="button"
-              onClick={() => {
-                const blocked = selectedReportsList.filter(isRmaIncompleteOrInTransit);
-                if (blocked.length > 0) {
-                  setHubActionBanner({
-                    type: 'error',
-                    message: `${blocked.length} selected RMA(s) are still Being Picked Up or Incomplete Receipt. Confirm complete warehouse arrival first.`
-                  });
-                  return;
-                }
-                onOpenSimpleWizard(selectedReportsList.length > 1 ? selectedReportsList : selectedReportsList[0]);
-              }}
-              className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-              title="Process Resolution (Credit Memo / Replacement / Scrap / Restock) for completed RMAs"
-            >
-              <span>⚡ Process Resolution ({selectedReportIds.size})</span>
-            </button>
-          )}
-          {canOperateWorkflow && (
+
+          {canOperateWorkflow && allComplete && (
             <button
               type="button"
               data-testid="bulk-reject-claim-btn"
-              onClick={() => {
-                const blocked = selectedReportsList.filter(isRmaIncompleteOrInTransit);
-                if (blocked.length > 0) {
-                  setHubActionBanner({
-                    type: 'error',
-                    message: `${blocked.length} selected RMA(s) must be confirmed Complete Received at Warehouse before rejecting.`
-                  });
-                  return;
-                }
-                setRejectClaimReports(selectedReportsList);
-              }}
+              onClick={() => openRejectClaimForReports(selectedReportsList)}
               className="px-3 py-1.5 bg-rose-700 hover:bg-rose-600 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-              title="Reject selected Customer Hub RMAs and send rejection email with reason"
+              title="Reject selected Customer Hub RMAs (must belong to the same customer/branch)"
             >
               <XCircle className="w-3.5 h-3.5 shrink-0" />
-              <span>Reject Claim</span>
+              <span>Reject Claim ({selectedReportIds.size})</span>
             </button>
           )}
-          {canOperateWorkflow && (
-            <button
-              type="button"
-              data-testid="bulk-forward-supplier-rtv-btn"
-              disabled={isForwardingToRtv}
-              onClick={() => handleForwardToSupplierRtv(selectedReportsList)}
-              className="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
-              title="Create linked Supplier RTV record(s) without removing Customer Hub record(s)"
-            >
-              <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
-              <span>{isForwardingToRtv ? 'Forwarding...' : 'Send to Supplier RTV'}</span>
-            </button>
-          )}
+
+          {/* Always Accessible: Print QRs */}
           {onViewQR && (
             <button
               type="button"
               onClick={() => onViewQR(selectedReportsList.length === 1 ? selectedReportsList[0] : selectedReportsList)}
-              className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-              title="Open Consolidated QR Print & PNG Studio for all selected Customer Hub RMAs"
+              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              title="Open Consolidated QR Print & PNG Studio for selected Customer Hub RMAs"
             >
               <QrCode className="w-3.5 h-3.5 shrink-0" />
-              <span>🖨️ Print / Save QRs ({selectedReportIds.size})</span>
+              <span>Print QRs ({selectedReportIds.size})</span>
             </button>
           )}
+
+          {/* Compact "More Actions ▾" Dropdown for Secondary & Destructive Actions */}
+          {(canOperateWorkflow || canDeleteReports) && (
+            <div className="relative">
+              <button
+                type="button"
+                data-testid="bulk-more-actions-btn"
+                aria-haspopup="menu"
+                aria-expanded={bulkMoreOpen}
+                onClick={() => setBulkMoreOpen((prev) => !prev)}
+                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <span>More Actions</span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${bulkMoreOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {bulkMoreOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-[95]"
+                    onClick={() => setBulkMoreOpen(false)}
+                  />
+                  <div
+                    role="menu"
+                    data-testid="bulk-more-actions-menu"
+                    className="absolute right-0 bottom-full mb-2 w-56 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-[100] text-slate-800 dark:text-slate-100"
+                  >
+                    {canOperateWorkflow && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="bulk-forward-supplier-rtv-btn"
+                        disabled={isForwardingToRtv}
+                        onClick={() => {
+                          setBulkMoreOpen(false);
+                          handleForwardToSupplierRtv(selectedReportsList);
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs font-bold text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/50 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                      >
+                        <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
+                        <span>{isForwardingToRtv ? 'Forwarding...' : 'Send to Supplier RTV'}</span>
+                      </button>
+                    )}
+                    {canOperateWorkflow && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setBulkMoreOpen(false);
+                          onBulkArchiveReports(selectedReportsList);
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                      >
+                        <Archive className="w-3.5 h-3.5 shrink-0 text-slate-500" />
+                        <span>Archive Selected ({selectedReportIds.size})</span>
+                      </button>
+                    )}
+                    {canDeleteReports && (
+                      <>
+                        <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setBulkMoreOpen(false);
+                            onRequestBulkDeleteReports(selectedReportsList);
+                          }}
+                          className="w-full px-3 py-2 text-left text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center gap-2 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Move to Trash ({selectedReportIds.size})</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={clearReportsSelection}
@@ -800,26 +872,6 @@ export default function CustomerHubTab({
           >
             Deselect
           </button>
-          {canOperateWorkflow && (
-            <button
-              type="button"
-              onClick={() => onBulkArchiveReports(selectedReportsList)}
-              className="px-3.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-            >
-              <Archive className="w-3.5 h-3.5 text-slate-300" />
-              <span>Archive Selected ({selectedReportIds.size})</span>
-            </button>
-          )}
-          {canDeleteReports && (
-            <button
-              type="button"
-              onClick={() => onRequestBulkDeleteReports(selectedReportsList)}
-              className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Move to Trash ({selectedReportIds.size})</span>
-            </button>
-          )}
         </div>
       </div>
     );
@@ -839,37 +891,80 @@ export default function CustomerHubTab({
 
   const buildCustomerRowActions = (item, outcome) => {
     const busyRow = customerRowBusyId === (item.id || item.rma_number) || updatingQueueId === (item.id || item.rma_number);
+    const stage = getCustomerRmaStage(item, outcome);
+    const isRejected = isItemRejected(item, reportsList) || String(item.status || '').toLowerCase() === 'rejected';
+    const isLinkedToRtv = Boolean(item?.ai_document_metadata?.linked_supplier_rtv?.rma_number);
+    const reorderState = resolveUnifiedReorderState(item);
     const canResetPending = Boolean(
+      stage !== 'pending' ||
       outcome.hasDecision ||
-      String(item.status || 'pending').toLowerCase() !== 'pending' ||
-      item.ai_document_metadata?.follow_up?.case_closed_at
+      String(item.status || 'pending').toLowerCase() !== 'pending'
     );
     const isUnassignedSku = canUpdateItemDetails && !savedProductsList.some(p => p.barcode && String(p.barcode) === String(item.barcode));
 
-    const primaryAction = canOperateWorkflow && onOpenSimpleWizard
-      ? {
-          label: outcome.hasDecision ? 'Edit Claim' : '4-Choice',
-          ariaLabel: outcome.hasDecision ? 'Edit Claim / 4-Choice' : '4-Choice / Pickup',
-          title: outcome.hasDecision
-            ? 'Edit saved 4-Choice decision, claim details, or handover photos'
-            : 'Open 4-Choice / Handover Verification Wizard',
-          variant: outcome.hasDecision ? 'indigoSubtle' : 'indigoSolid',
-          icon: outcome.hasDecision ? <Edit3 className="w-3 h-3 shrink-0" /> : <Zap className="w-3 h-3 shrink-0" />,
-          onClick: () => {
-            const batchGroup = findConsolidatedRtvBatchReports(item, reportsList);
-            onOpenSimpleWizard(batchGroup.length > 1 ? batchGroup : item);
-          }
+    // Stage-Driven Primary Action directly on every row
+    let primaryAction;
+    if (!canOperateWorkflow) {
+      primaryAction = {
+        label: 'Details',
+        title: `View details, documents, or audit trail for ${item.rma_number}`,
+        variant: 'slateSubtle',
+        icon: <FileText className="w-3 h-3 shrink-0" />,
+        onClick: () => onInspectTriage(item)
+      };
+    } else if (stage === 'pending') {
+      primaryAction = {
+        label: 'Dispatch Pickup',
+        ariaLabel: `Dispatch Pickup for ${item.rma_number}`,
+        title: 'Dispatch Pickup Team for this customer return',
+        variant: 'skySolid',
+        icon: <Truck className="w-3 h-3 shrink-0" />,
+        onClick: () => setDispatchModalReports([item])
+      };
+    } else if (stage === 'in_transit_or_incomplete') {
+      primaryAction = {
+        label: 'Confirm Arrival',
+        ariaLabel: `Confirm Warehouse Arrival for ${item.rma_number}`,
+        title: 'Confirm warehouse arrival & verify received quantities for this pickup batch',
+        variant: 'tealSolid',
+        icon: <PackageCheck className="w-3 h-3 shrink-0" />,
+        onClick: () => openWarehouseReceiptForReports([item])
+      };
+    } else if (stage === 'complete_received' && onOpenSimpleWizard) {
+      primaryAction = {
+        label: 'Process Resolution',
+        ariaLabel: `Process Resolution for ${item.rma_number}`,
+        title: 'Process Resolution (Credit Memo / Replacement / Scrap / Restock)',
+        variant: 'indigoSolid',
+        icon: <Zap className="w-3 h-3 shrink-0" />,
+        onClick: () => {
+          const batchGroup = findConsolidatedRtvBatchReports(item, reportsList);
+          onOpenSimpleWizard(batchGroup.length > 1 ? batchGroup : item);
         }
-      : {
-          label: (Number(item.quantity) > 1 && canOperateWorkflow) ? 'Split Qty' : 'Details',
-          title: (Number(item.quantity) > 1 && canOperateWorkflow)
-            ? `Split Qty or edit details for ${item.rma_number}`
-            : `View details, documents, or audit trail for ${item.rma_number}`,
-          variant: 'slateSubtle',
-          icon: (Number(item.quantity) > 1 && canOperateWorkflow) ? <Scissors className="w-3 h-3 shrink-0" /> : <FileText className="w-3 h-3 shrink-0" />,
-          onClick: () => onInspectTriage(item)
-        };
+      };
+    } else if (stage === 'resolved' && !isRejected && onOpenSimpleWizard) {
+      primaryAction = {
+        label: 'Edit Resolution',
+        ariaLabel: `Edit Resolution for ${item.rma_number}`,
+        title: 'Edit saved resolution, claim details, or handover photos',
+        variant: 'indigoSubtle',
+        icon: <Edit3 className="w-3 h-3 shrink-0" />,
+        onClick: () => {
+          const batchGroup = findConsolidatedRtvBatchReports(item, reportsList);
+          onOpenSimpleWizard(batchGroup.length > 1 ? batchGroup : item);
+        }
+      };
+    } else {
+      primaryAction = {
+        label: 'Details',
+        title: `View details, documents, or audit trail for ${item.rma_number}`,
+        variant: 'slateSubtle',
+        icon: <FileText className="w-3 h-3 shrink-0" />,
+        onClick: () => onInspectTriage(item)
+      };
+    }
 
+    // Credit Memo menu item: strictly gated until Complete Received / Resolved (unless voucher already exists)
     let creditMemoMenuItem = null;
     const existingMemo = creditMemosList.find(m => doesCreditMemoLinkReport(m, item));
     if (existingMemo) {
@@ -881,9 +976,8 @@ export default function CustomerHubTab({
         icon: <Receipt className="w-3.5 h-3.5" />,
         onClick: () => onViewCreditMemoVoucher(existingMemo)
       };
-    } else if (canManageCreditMemos) {
+    } else if (canManageCreditMemos && (stage === 'complete_received' || stage === 'resolved') && !isRejected) {
       const isReportOnHold = isItemOnHold(item, reportsList);
-      const isReportRejected = isItemRejected(item, reportsList);
       creditMemoMenuItem = {
         key: 'issue_cm',
         label: isReportOnHold ? 'On Hold (CM locked)' : '+ Credit Memo',
@@ -891,11 +985,11 @@ export default function CustomerHubTab({
           ? 'Item is on Hold / Quarantine. Resolve hold before issuing financial claims.'
           : 'Issue Finance Credit Memo for this Return',
         tone: 'success',
-        disabled: isReportOnHold || isReportRejected,
+        disabled: isReportOnHold,
         icon: isReportOnHold ? <Lock className="w-3.5 h-3.5 text-amber-500" /> : <Receipt className="w-3.5 h-3.5" />,
         onClick: () => {
           if (isReportOnHold) {
-            alert('Item is on Hold / Quarantine. Resolve hold before issuing financial claims.');
+            setHubActionBanner({ type: 'error', message: 'Item is on Hold / Quarantine. Resolve hold before issuing financial claims.' });
             return;
           }
           onOpenCreditMemo(item);
@@ -904,16 +998,16 @@ export default function CustomerHubTab({
     }
 
     const menuItems = [
-      canOperateWorkflow && onOpenSimpleWizard && {
+      canOperateWorkflow && {
         key: 'details',
-        label: Number(item.quantity) > 1 ? 'Split Qty' : 'Details',
+        label: Number(item.quantity) > 1 ? 'Split Qty / Details' : 'Details',
         title: Number(item.quantity) > 1
           ? `Split Qty or edit details for ${item.rma_number}`
           : `View details, documents, or audit trail for ${item.rma_number}`,
         icon: Number(item.quantity) > 1 ? <Scissors className="w-3.5 h-3.5 text-slate-500" /> : <FileText className="w-3.5 h-3.5 text-slate-500" />,
         onClick: () => onInspectTriage(item)
       },
-      onOpenPickupForm && outcome.formType && {
+      onOpenPickupForm && outcome.formType && (stage === 'complete_received' || stage === 'resolved') && {
         key: 'pickup_form',
         label: outcome.formType === 'replacement' ? 'Buffer Replacement Form' : 'Credit Return Form',
         title: outcome.formType === 'replacement'
@@ -927,7 +1021,24 @@ export default function CustomerHubTab({
         }
       },
       creditMemoMenuItem,
-      canOperateWorkflow && isItemReadyToRestock(item, reportsList) && {
+      canOperateWorkflow && stage === 'complete_received' && {
+        key: 'reject_claim',
+        label: 'Reject Claim',
+        title: `Reject ${item.rma_number} and send rejection email with reason`,
+        tone: 'danger',
+        icon: <XCircle className="w-3.5 h-3.5" />,
+        onClick: () => openRejectClaimForReports([item])
+      },
+      canOperateWorkflow && (stage === 'complete_received' || stage === 'resolved') && !isLinkedToRtv && {
+        key: 'forward_supplier_rtv',
+        label: 'Send to Supplier RTV',
+        title: 'Create linked Supplier RTV record while preserving this Customer Hub record',
+        tone: 'primary',
+        disabled: isForwardingToRtv,
+        icon: <ArrowRightLeft className="w-3.5 h-3.5" />,
+        onClick: () => handleForwardToSupplierRtv([item])
+      },
+      canOperateWorkflow && stage === 'resolved' && isItemReadyToRestock(item, reportsList) && {
         key: 'restocked_wms',
         label: 'Restocked in WMS',
         title: '1-click confirm that this item has been stocked in WMS (updates status to 6- Restocked)',
@@ -936,16 +1047,16 @@ export default function CustomerHubTab({
         icon: <CheckCircle2 className="w-3.5 h-3.5" />,
         onClick: () => onConfirmCoworkerAction(item, 'restocked')
       },
-      canOperateWorkflow && !resolveReorderStatus(item).isReordered && !['rejected', 'deleted', 'trashed'].includes(String(item.status || '').toLowerCase()) && {
+      canOperateWorkflow && !reorderState.isReordered && !isRejected && !['deleted', 'trashed'].includes(String(item.status || '').toLowerCase()) && {
         key: 'mark_reordered',
         label: 'Mark Reordered',
-        title: 'Mark replacement PO as Reordered (keeps 4-Choice Outcome & 10-Day SLA unchanged)',
+        title: 'Mark replacement PO as Reordered (independent of resolution status)',
         tone: 'primary',
         disabled: busyRow,
         icon: <RotateCcw className="w-3.5 h-3.5" />,
         onClick: () => handleMarkReordered(item, 'reordered')
       },
-      canOperateWorkflow && isItemScrappedNoReorder(item, reportsList) && {
+      canOperateWorkflow && stage === 'resolved' && isItemScrappedNoReorder(item, reportsList) && {
         key: 'written_off',
         label: 'Written Off',
         title: '1-click confirm that this total loss is written off without re-ordering',
@@ -954,10 +1065,10 @@ export default function CustomerHubTab({
         icon: <CheckCircle2 className="w-3.5 h-3.5" />,
         onClick: () => onConfirmCoworkerAction(item, 'scrapped')
       },
-      canOperateWorkflow && isItemOnHold(item, reportsList) && {
+      canOperateWorkflow && stage === 'resolved' && isItemOnHold(item, reportsList) && {
         key: 'release_hold',
         label: 'Release Hold',
-        title: 'Release hold via 4-Choice window',
+        title: 'Release hold via Resolution window',
         tone: 'warning',
         icon: <Unlock className="w-3.5 h-3.5" />,
         onClick: () => (onOpenSimpleWizard ? onOpenSimpleWizard(item) : onInspectTriage(item))
@@ -973,7 +1084,7 @@ export default function CustomerHubTab({
       canOperateWorkflow && canResetPending && {
         key: 'reset_pending',
         label: 'Reset to Pending',
-        title: 'Re-open item and reset to pending so coworker queues can test restocking/reordering again',
+        title: 'Re-open item and reset to pending',
         disabled: updatingQueueId === (item.id || item.rma_number),
         icon: <RotateCcw className="w-3.5 h-3.5 text-slate-500" />,
         onClick: () => onResetToPending && onResetToPending(item)
@@ -1144,10 +1255,11 @@ export default function CustomerHubTab({
                 setReportsCurrentPage(1);
               }}
               className="w-full md:w-auto px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-600 cursor-pointer shadow-2xs truncate box-border"
-              title="Filter by Reorder Status (independent of 4-Choice Outcome)"
+              title="Filter by independent Reorder Status"
             >
               <option value="all">All Reorder Statuses</option>
-              <option value="pending">Reorder: Pending</option>
+              <option value="none">Reorder: No</option>
+              <option value="needs_reorder">Needs Reorder</option>
               <option value="reordered">✓ Reordered</option>
             </select>
           </div>
@@ -1419,11 +1531,11 @@ export default function CustomerHubTab({
                 </th>
                 <th
                   onClick={() => handleReportsSort('disposition')}
-                  className="py-2 px-1 w-[122px] cursor-pointer hover:text-blue-600 transition-colors group"
-                  title="Click to sort by Disposition & SLA"
+                  className="py-2 px-1 w-[132px] cursor-pointer hover:text-blue-600 transition-colors group"
+                  title="Click to sort by Stage & Disposition"
                 >
                   <div className="flex items-center gap-0.5">
-                    <span>Disposition &amp; SLA</span>
+                    <span>Stage &amp; Disposition</span>
                     {reportsSortField === 'disposition' || reportsSortField === 'lifecycle_stage' ? (
                       reportsSortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-blue-600 shrink-0" /> : <ArrowDown className="w-3 h-3 text-blue-600 shrink-0" />
                     ) : <ArrowUpDown className="w-3 h-3 text-slate-300 group-hover:text-slate-400 shrink-0" />}
@@ -1472,12 +1584,8 @@ export default function CustomerHubTab({
                 const resolvedSku = item.code || item.sku || matchedProduct?.code || matchedProduct?.sku || '';
                 const rowKeyId = item.id || item.rma_number;
                 const outcome = formatFourChoiceOutcome(item);
-                const reorderInfo = resolveReorderStatus(item);
+                const reorderState = resolveUnifiedReorderState(item);
                 const existingMemo = creditMemosList.find(m => doesCreditMemoLinkReport(m, item));
-                const wf = computeFourStepWorkflow(item, savedProductsList, {
-                  customerFollowUpDefaultEnabled: followUpConfig.customerFollowUpDefaultEnabled,
-                  testStepIntervalSeconds: isTestMode ? followUpConfig.testStepIntervalSeconds : 0
-                });
                 const displayBranch = (item.store_branch && item.store_branch !== 'Direct Return')
                   ? item.store_branch
                   : (item.reporter_name || item.reported_by || 'Direct Customer Return');
@@ -1635,7 +1743,6 @@ export default function CustomerHubTab({
                           {(() => {
                             const cp = item?.ai_document_metadata?.customer_pickup || {};
                             const linkedRtv = item?.ai_document_metadata?.linked_supplier_rtv;
-                            const reorderSt = String(item?.ai_document_metadata?.reorder?.status || 'none').toLowerCase();
                             return (
                               <>
                                 {(item.status === 'pickup_dispatched' || cp.stage === 'pickup_dispatched') && (
@@ -1673,29 +1780,6 @@ export default function CustomerHubTab({
                                   <span className="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 border border-purple-300 font-mono text-[9px] font-black">
                                     In Supplier RTV: {linkedRtv.rma_number}
                                   </span>
-                                )}
-                                {canOperateWorkflow && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleToggleReorderFlag(item);
-                                    }}
-                                    className={`px-1.5 py-0.5 rounded border text-[9px] font-bold cursor-pointer ${
-                                      reorderSt === 'reordered'
-                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                                        : reorderSt === 'needs_reorder'
-                                          ? 'bg-amber-100 text-amber-900 border-amber-300 font-black'
-                                          : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
-                                    }`}
-                                    title="Toggle independent Needs Reorder flag (default: No)"
-                                  >
-                                    {reorderSt === 'reordered'
-                                      ? 'Reordered'
-                                      : reorderSt === 'needs_reorder'
-                                        ? 'Reorder: YES'
-                                        : 'Reorder: No'}
-                                  </button>
                                 )}
                               </>
                             );
@@ -1755,33 +1839,34 @@ export default function CustomerHubTab({
                         )}
                       </td>
 
-                      {/* 7. Disposition & SLA (Single canonical status + single reorder pill + SLA counter) */}
-                      <td className="py-2.5 px-1 w-[122px] max-w-[140px] align-top">
+                      {/* 7. Stage & Disposition (Single outcome pill + single unified Reorder pill; no 10-day SLA countdown) */}
+                      <td className="py-2.5 px-1 w-[132px] max-w-[150px] align-top">
                         <div className="flex flex-col items-start gap-1">
                           <span className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border inline-block leading-snug shadow-2xs ${outcome.badgeColor}`}>
                             {outcome.label}
                           </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-md text-[9.5px] font-extrabold border inline-flex flex-wrap items-center gap-0.5 leading-tight ${reorderInfo.badgeColor}`}
-                            title={reorderInfo.isReordered
-                              ? `Reordered${reorderInfo.formattedTime ? ` on ${reorderInfo.formattedTime}` : ''}${reorderInfo.poNumber ? ` • PO #${reorderInfo.poNumber}` : ''}${reorderInfo.reorderedBy ? ` by ${reorderInfo.reorderedBy}` : ''}`
-                              : 'Replacement PO not yet ordered'}
-                          >
-                            <span>{reorderInfo.isReordered ? '✓ Reordered' : 'Reorder: Pending'}</span>
-                            {reorderInfo.poNumber && <span className="font-mono">({reorderInfo.poNumber})</span>}
-                          </span>
-                          {wf.isCountdownActive && !wf.isClosed && (
-                            <span className="text-[9.5px] font-bold text-amber-700 dark:text-amber-400 inline-flex items-center gap-1 whitespace-nowrap">
-                              <Clock className="w-2.5 h-2.5 shrink-0" />
-                              <span>{wf.step2.text}</span>
-                            </span>
-                          )}
-                          {wf.sentCount > 0 && (
-                            <span
-                              className="text-[9.5px] font-mono font-bold text-indigo-600 dark:text-indigo-400 leading-tight"
-                              title={wf.lastSentPhtDate ? `Last follow-up email sent on ${wf.lastSentPhtDate} (PHT)` : 'Follow-up emails sent'}
+                          {canOperateWorkflow ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleReorderFlag(item);
+                              }}
+                              data-testid={`reorder-pill-${item.rma_number}`}
+                              className={`px-2 py-0.5 rounded-md text-[9.5px] border inline-flex flex-wrap items-center gap-0.5 leading-tight cursor-pointer transition-colors ${reorderState.pillClass}`}
+                              title={reorderState.isReordered
+                                ? `Reordered${reorderState.formattedTime ? ` on ${reorderState.formattedTime}` : ''}${reorderState.poNumber ? ` • PO #${reorderState.poNumber}` : ''} — Click to cycle`
+                                : 'Click to cycle Reorder status: No → Needs Reorder → Reordered'}
                             >
-                              📧 Sent: {wf.sentCount}{wf.lastSentPhtDate ? ` (${wf.lastSentPhtDate})` : ''}
+                              <span>{reorderState.label}</span>
+                              {reorderState.poNumber && <span className="font-mono">({reorderState.poNumber})</span>}
+                            </button>
+                          ) : (
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[9.5px] border inline-flex flex-wrap items-center gap-0.5 leading-tight ${reorderState.pillClass}`}
+                            >
+                              <span>{reorderState.label}</span>
+                              {reorderState.poNumber && <span className="font-mono">({reorderState.poNumber})</span>}
                             </span>
                           )}
                         </div>
@@ -1881,7 +1966,7 @@ export default function CustomerHubTab({
               : (matchedProduct?.name || item.name || `Unidentified (${item.barcode})`);
             const resolvedSku = item.code || item.sku || matchedProduct?.code || matchedProduct?.sku || '';
             const outcome = formatFourChoiceOutcome(item);
-            const reorderInfo = resolveReorderStatus(item);
+            const reorderState = resolveUnifiedReorderState(item);
             const existingMemo = creditMemosList.find(m => doesCreditMemoLinkReport(m, item));
             const displayBranch = (item.store_branch && item.store_branch !== 'Direct Return')
               ? item.store_branch
@@ -1963,15 +2048,63 @@ export default function CustomerHubTab({
                   </div>
                 </div>
 
-                {/* Clean Status Row: Single Outcome Pill + Single Reorder Pill + Defect Pill */}
+                {/* Clean Status Row: Single Outcome Pill + Stage Pill + Single Unified Reorder Pill + Defect Pill */}
                 <div className="flex items-center flex-wrap gap-1.5">
                   <span className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border shadow-2xs ${outcome.badgeColor}`}>
                     {outcome.label}
                   </span>
-                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${reorderInfo.badgeColor}`}>
-                    {reorderInfo.isReordered ? '✓ Reordered' : 'Reorder: Pending'}
-                    {reorderInfo.poNumber ? ` (${reorderInfo.poNumber})` : ''}
-                  </span>
+                  {(() => {
+                    const cp = item?.ai_document_metadata?.customer_pickup || {};
+                    const linkedRtv = item?.ai_document_metadata?.linked_supplier_rtv;
+                    return (
+                      <>
+                        {(item.status === 'pickup_dispatched' || cp.stage === 'pickup_dispatched') && (
+                          <button
+                            type="button"
+                            onClick={() => openWarehouseReceiptForReports([item])}
+                            className="px-2 py-0.5 rounded-md bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-300 text-[10px] font-black cursor-pointer"
+                          >
+                            🚚 Being Picked Up
+                          </button>
+                        )}
+                        {(item.status === 'partial_received' || cp.receipt_status === 'incomplete') && (
+                          <button
+                            type="button"
+                            onClick={() => openWarehouseReceiptForReports([item])}
+                            className="px-2 py-0.5 rounded-md bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 text-[10px] font-black cursor-pointer"
+                          >
+                            ⚠️ Incomplete ({cp.received_quantity ?? 0}/{cp.expected_quantity ?? item.quantity ?? 1})
+                          </button>
+                        )}
+                        {cp.receipt_status === 'complete' && item.status === 'received_at_dock' && (
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black">
+                            ✅ Complete Received
+                          </span>
+                        )}
+                        {linkedRtv?.rma_number && (
+                          <span className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 border border-purple-300 font-mono text-[10px] font-black">
+                            In Supplier RTV: {linkedRtv.rma_number}
+                          </span>
+                        )}
+                      </>
+                    );
+                  })()}
+                  {canOperateWorkflow ? (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleReorderFlag(item)}
+                      className={`px-2 py-0.5 rounded-md text-[10px] border cursor-pointer transition-colors ${reorderState.pillClass}`}
+                      title="Click to cycle Reorder status: No → Needs Reorder → Reordered"
+                    >
+                      {reorderState.label}
+                      {reorderState.poNumber ? ` (${reorderState.poNumber})` : ''}
+                    </button>
+                  ) : (
+                    <span className={`px-2 py-0.5 rounded-md text-[10px] border ${reorderState.pillClass}`}>
+                      {reorderState.label}
+                      {reorderState.poNumber ? ` (${reorderState.poNumber})` : ''}
+                    </span>
+                  )}
                   <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[10px] font-bold">
                     {item.reason || 'Damaged'}
                   </span>

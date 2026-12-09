@@ -322,3 +322,15 @@ When answering prompts about this project in Google AI Studio:
    - Public Supplier RTV portal (`SupplierInput`) surfaces saved directory names and tallies saved `To`/`CC` recipients onto `ai_document_metadata.follow_up` and `supplier_pickup` on submission.
 3. **Instant-QR Reliable DB Sync (`src/App.jsx`):**
    - Core `rma_reports` insert now runs immediately *before* asynchronous Drive photo uploads (preventing dropped inserts and sequence skips like `99 → 101`), while preserving instant QR display and showing live `"Saving to database..."` → `"Confirmed saved to records"` or `"Failed to save to database"` with **Retry Save** and `beforeunload` warning.
+
+---
+
+## Project Context Update (2026-12-09 Batch 2)
+1. **Customer Hub Stage-Driven Overhaul (`src/utils/rmaHelpers.js`, `src/components/CustomerHubTab.jsx`, `src/components/TableRowActionsMenu.jsx`, `src/components/CustomerRejectClaimModal.jsx`, `src/components/CustomerWarehouseReceiptModal.jsx`):**
+   - `getCustomerRmaStage()` enforces a single source of truth across table rows, card views, stage-aware bulk bar (with `More Actions ▾` dropdown), and QR scanner gating (`pending` → `Dispatch Pickup`, `in_transit_or_incomplete` → `Confirm Arrival` with full batch, `complete_received` → `Process Resolution` / per-row & same-customer bulk `Reject Claim` / `Send to Supplier RTV`, `resolved` → `Edit Resolution` / `Details`).
+   - Removed 10-day SLA countdowns from Customer Hub (strictly Supplier RTV only) and unified the independent 3-state Reorder status (`Reorder: No` / `Needs Reorder` / `✓ Reordered`) via `resolveUnifiedReorderState()`.
+2. **Non-Blocking Credit Memo Direct Entry (`src/App.jsx`, `src/components/CreditMemoModal.jsx`):**
+   - Removed the hard catalog SKU blocker; unassigned-SKU / ₱0.00 RMAs open `CreditMemoModal` with an inline warning and allow direct Product Name, optional SKU, and Unit Price entry (Single & Consolidated modes).
+3. **3-Schedule Browser Fallback & Invite Email Chips (`src/App.jsx`, `src/components/CustomerRMAInvitesModal.jsx`):**
+   - Admin browser fallback scheduler independently checks `matrixAutoSendTimePht`, `summaryAutoSendTimePht`, and `auditMatrixAutoSendTimePht` (`sendDailyMatrixEmailNow`, `sendDailySummaryEmailNow`, `sendDailyAuditMatrixEmailNow`).
+   - `CustomerRMAInvitesModal` uses `EmailChipInput` (`+ Add` + removable chips) across all 3 stream tabs (`customer_inbound`, `supplier_outbound`, `rma_editor`) in both Live and Test modes.

@@ -69,6 +69,7 @@ import AdminSidebar from './components/AdminSidebar';
 import CreditMemosTab from './components/CreditMemosTab';
 import DebitClaimsTab from './components/DebitClaimsTab';
 import CustomerWarehouseReceiptModal from './components/CustomerWarehouseReceiptModal';
+import CustomerPickupDispatchModal from './components/CustomerPickupDispatchModal';
 import { loadCompanyProfiles } from './utils/companyProfiles';
 import SupplierDirectoryModal from './components/SupplierDirectoryModal';
 import { downloadQrCodePng, downloadBoxStickerPng } from './utils/qrDownload';
@@ -151,7 +152,8 @@ import {
   formatDateTimeYmdHm,
   findConsolidatedRtvBatchReports,
   doesCreditMemoLinkReport,
-  getCreditMemoRmaNumbers
+  getCreditMemoRmaNumbers,
+  getCustomerRmaStage
 } from './utils/rmaHelpers';
 
 /**
@@ -307,6 +309,7 @@ export default function App() {
   const [creditMemoScopeIsTest, setCreditMemoScopeIsTest] = useState(false);
   const [debitClaimScopeIsTest, setDebitClaimScopeIsTest] = useState(false);
   const [qrWarehouseReceiptReports, setQrWarehouseReceiptReports] = useState(null);
+  const [qrPickupDispatchReports, setQrPickupDispatchReports] = useState(null);
 
   useEffect(() => {
     loadCompanyProfiles().catch(() => {});
@@ -969,14 +972,50 @@ export default function App() {
 
         const todayYmd = getManilaDateYmd();
         const matrixCfg = notificationService.getDailyMatrixConfig();
+
+        // 1. Overall RMA Matrix (independent schedule)
         if (
-          matrixCfg.autoEnabled !== false &&
-          hasReachedManilaSchedule(normalizeTimeHhmm(matrixCfg.autoSendTimePht, '13:00'))
+          matrixCfg.autoMatrixEnabled !== false &&
+          hasReachedManilaSchedule(normalizeTimeHhmm(matrixCfg.matrixAutoSendTimePht ?? matrixCfg.autoSendTimePht, '13:00'))
         ) {
           const lastMatrixDay = localStorage.getItem('rma_bg_matrix_sent_ymd');
           if (lastMatrixDay !== todayYmd) {
             localStorage.setItem('rma_bg_matrix_sent_ymd', todayYmd);
             notificationService.sendDailyMatrixEmailNow({
+              isTestMode: false,
+              force: false,
+              dryRun: false,
+              respectSchedule: true
+            }).catch(() => {});
+          }
+        }
+
+        // 2. Daily RMA Summary (independent schedule)
+        if (
+          matrixCfg.autoSummaryEnabled !== false &&
+          hasReachedManilaSchedule(normalizeTimeHhmm(matrixCfg.summaryAutoSendTimePht ?? matrixCfg.autoSendTimePht, '13:00'))
+        ) {
+          const lastSummaryDay = localStorage.getItem('rma_bg_summary_sent_ymd');
+          if (lastSummaryDay !== todayYmd) {
+            localStorage.setItem('rma_bg_summary_sent_ymd', todayYmd);
+            notificationService.sendDailySummaryEmailNow({
+              isTestMode: false,
+              force: false,
+              dryRun: false,
+              respectSchedule: true
+            }).catch(() => {});
+          }
+        }
+
+        // 3. 3-Tab Audit Matrix (independent schedule)
+        if (
+          matrixCfg.autoAuditMatrixEnabled !== false &&
+          hasReachedManilaSchedule(normalizeTimeHhmm(matrixCfg.auditMatrixAutoSendTimePht ?? matrixCfg.autoSendTimePht, '13:00'))
+        ) {
+          const lastAuditDay = localStorage.getItem('rma_bg_audit_matrix_sent_ymd');
+          if (lastAuditDay !== todayYmd) {
+            localStorage.setItem('rma_bg_audit_matrix_sent_ymd', todayYmd);
+            notificationService.sendDailyAuditMatrixEmailNow({
               isTestMode: false,
               force: false,
               dryRun: false,
@@ -1244,28 +1283,47 @@ export default function App() {
       setPortalScanAlert(null);
       playBeep('success');
 
-      // Customer Hub Stage C: Scanning ANY 1 QR code from a dispatched/incomplete pickup batch
-      // automatically loads the entire pickup batch into the Confirm Warehouse Arrival modal!
+      // Customer Hub Strict Stage-Driven QR Gating:
+      // 1. pending                  -> Open Dispatch Pickup (or RMA Details for read-only/viewer) — NEVER jump straight to 4-Choice
+      // 2. in_transit_or_incomplete -> Open Confirm Warehouse Arrival with all sibling RMAs in that pickup batch
+      // 3. complete_received        -> Open Resolution flow (4-Choice)
+      // 4. resolved / rejected      -> Open Resolution flow (or RMA Details if rejected)
       const isCustomerInbound = matchedReport.rma_type !== 'supplier_outbound';
-      const pickupMeta = matchedReport?.ai_document_metadata?.customer_pickup || {};
-      const isBeingPickedUp = isCustomerInbound && (
-        matchedReport.status === 'pickup_dispatched' ||
-        matchedReport.status === 'partial_received' ||
-        pickupMeta.stage === 'pickup_dispatched' ||
-        pickupMeta.stage === 'incomplete_received'
-      );
-      if (isBeingPickedUp && (!isAdminView || hasAdminAuth)) {
-        const batchId = pickupMeta.pickup_batch_id;
-        const pool = [...liveReportsList, ...testReportsList];
-        const batchSiblings = batchId
-          ? pool.filter((r) => r?.ai_document_metadata?.customer_pickup?.pickup_batch_id === batchId)
-          : [matchedReport];
-        setQrWarehouseReceiptReports(batchSiblings.length > 0 ? batchSiblings : [matchedReport]);
+      if (isCustomerInbound && (!isAdminView || hasAdminAuth)) {
+        const customerStage = getCustomerRmaStage(matchedReport);
+        const canOperateQrWorkflow = !isAdminView || (currentUser?.role && currentUser.role !== 'viewer');
+
+        if (customerStage === 'pending') {
+          if (canOperateQrWorkflow) {
+            setQrPickupDispatchReports([matchedReport]);
+          } else {
+            handleInspectTriageForReport(matchedReport);
+          }
+          return;
+        }
+
+        if (customerStage === 'in_transit_or_incomplete') {
+          const pickupMeta = matchedReport?.ai_document_metadata?.customer_pickup || {};
+          const batchId = pickupMeta.pickup_batch_id;
+          const pool = [...liveReportsList, ...testReportsList];
+          const batchSiblings = batchId
+            ? pool.filter((r) => r?.ai_document_metadata?.customer_pickup?.pickup_batch_id === batchId)
+            : [matchedReport];
+          setQrWarehouseReceiptReports(batchSiblings.length > 0 ? batchSiblings : [matchedReport]);
+          return;
+        }
+
+        const isRejectedCustomerRma = String(matchedReport.status || '').toLowerCase() === 'rejected' || Boolean(matchedReport?.ai_document_metadata?.rejected_at);
+        if (isRejectedCustomerRma) {
+          handleInspectTriageForReport(matchedReport);
+          return;
+        }
+
+        openSimpleWizardModal(matchedReport, 'wizard');
         return;
       }
 
-      // On BOTH Public Portal ('/') and Admin Portal ('/admin'), scanning any valid generated RMA QR
-      // opens the 4-option wizard directly (Customer perspective for Customer Hub, Supplier perspective for Supplier RTV)
+      // Supplier RTV: scanning any valid generated RMA QR opens the 4-option wizard directly
       if (!isAdminView || hasAdminAuth) {
         openSimpleWizardModal(matchedReport, 'wizard');
         return;
@@ -1685,15 +1743,8 @@ export default function App() {
       : (reportOrList ? [reportOrList] : []);
     if (list.length === 0) return;
 
-    if (list.length === 1 && !hasAssignedSku(list[0], savedProductsList)) {
-      setCreditMemoWarningTarget({
-        item: list[0],
-        title: "Financial Validation & Safety Guard",
-        message: "Cannot issue Finance Credit Memo for ₱0.00 or unassigned SKU. Please click 'Assign SKU' first to register the official item code and verified price into the catalog."
-      });
-      return;
-    }
-
+    // Non-blocking: open CreditMemoModal directly even if SKU is unassigned or price is ₱0.00
+    // (inline warning & direct price/item editing are handled inside CreditMemoModal)
     setSelectedCreditMemoReport(list[0]);
     setSelectedCreditMemoReports(list);
     setEditingCreditMemo(null);
@@ -5871,6 +5922,18 @@ export default function App() {
         }}
         creditMemo={voucherModalMemo}
         creditMemos={voucherModalMemos}
+      />
+
+      {/* QR-Triggered Customer Hub Pickup Dispatch Modal (Stage 1: Pending) */}
+      <CustomerPickupDispatchModal
+        isOpen={Boolean(qrPickupDispatchReports)}
+        onClose={() => setQrPickupDispatchReports(null)}
+        reports={qrPickupDispatchReports || []}
+        isTestMode={Boolean(qrPickupDispatchReports?.[0] && isTestRecord(qrPickupDispatchReports[0]))}
+        currentUser={currentUser}
+        onCompleted={({ pickupBatchId }) => {
+          showToast(`Pickup Team dispatched (${pickupBatchId}). Email sent.`, 'success');
+        }}
       />
 
       {/* QR-Triggered Customer Hub Warehouse Arrival Modal */}

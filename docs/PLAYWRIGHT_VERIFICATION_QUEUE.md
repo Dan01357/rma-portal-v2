@@ -5,6 +5,7 @@
 > - **Items #23–#31 & Batch 2026-12-05 (2026-12-05):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/13-batch-2026-12-05-verification.spec.js`, 6/6 passed) & unit tests (`tests/unit/rmaFixes20261205.test.mjs`, 2/2 passed), including fix for the public portal white-screen crash (`CheckCircle2` → `CheckCircle` in `src/App.jsx`).
 > - **Items #32–#38 (2026-12-07):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/15-batch-2026-12-07-verification.spec.js`, 4/4 passed) & IMAP unit tests (`tests/unit-imap-reply-sync.mjs`, 19/19 passed), including the `appendReportPhotos` fix removing the non-existent `photo_url` column from `rma_reports` PATCH payloads in `src/services/catalogService.js`.
 > - **Items #39–#48 (2026-12-09):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/16-batch-2026-12-09-verification.spec.js`, 3/3 passed), unit tests (`tests/unit/rmaFixes20261209.test.mjs`, 7/7 passed), and static undefined-reference check (`npm run lint:undef`, 0/122 errors).
+> - **Items #49–#52 (2026-12-09 Batch 2):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Customer Hub stage-driven overhaul, QR scanner stage gating, non-blocking Credit Memo direct-entry, unified Reorder pill, 3-schedule browser fallback, and EmailChipInput in Customer Invites.
 
 ---
 
@@ -407,3 +408,41 @@
   1. Added `isTestMode = false` prop to `QuickRMAActionModal` and passed `isTestMode={isTestMode}` from `App.jsx`.
   2. Removed 3 leftover `reportsConditionGradeFilter` / `setReportsConditionGradeFilter` references in `CustomerHubTab.jsx`, fixed `DebitClaimsTab` `onOpenReport` in `App.jsx`, and imported `getRealPhotos` + fixed `generateRMANumber(null, recordIsTest)` in `catalogService.js`.
   3. `npm run lint:undef` exits 0 with **0 parse errors, 0 undefined references** across all 122 files, and `/admin` hard-refresh + full sidebar crawl passes with zero `pageerror`s.
+
+---
+
+## ⏳ READY FOR PLAYWRIGHT VERIFICATION — 2026-12-09 Batch 2 (Items #49–#52)
+
+### 49. Customer Hub Stage-Driven Workflow & UI Overhaul (Live & Test Mode)
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/components/TableRowActionsMenu.jsx`, `src/components/CustomerHubTab.jsx`, `src/components/CustomerRejectClaimModal.jsx`, `src/components/CustomerWarehouseReceiptModal.jsx`, `src/services/catalogService.js`
+- **What to Verify with Playwright:**
+  1. **Zero 10-Day Countdown in Customer Hub:** Assert Customer Hub table rows, card views, headers (`Stage & Disposition`), and menus contain zero 10-day SLA countdown badges, zero `Sent: N` counters, and zero `"10-Day SLA"` tooltips (while Supplier RTV keeps its 10-day countdown intact).
+  2. **Stage-Driven Row Actions:**
+     - Stage 1 (`pending`): primary button is `Dispatch Pickup` (opens `CustomerPickupDispatchModal` for that single RMA); `Process Resolution`, `+ Credit Memo`, and `Reject Claim` are hidden.
+     - Stage 2 (`pickup_dispatched` / `partial_received`): primary button is `Confirm Arrival` (opens `CustomerWarehouseReceiptModal` with the full pickup batch); Resolution / Credit Memo / Reject Claim remain hidden.
+     - Stage 3 (`complete_received`): primary button is `Process Resolution`; `...` menu includes `+ Credit Memo`, per-row `Reject Claim`, and `Send to Supplier RTV`.
+     - Stage 4 (`resolved` / `rejected`): primary button is `Edit Resolution` (or `Details` for rejected).
+  3. **Decluttered Stage-Aware Bulk Bar:** Select RMAs and assert `[data-testid="customer-hub-bulk-bar"]` renders only valid stage action(s) + `Print QRs (N)` + `[data-testid="bulk-more-actions-btn"]` (`More Actions ▾` containing `Send to Supplier RTV`, `Archive Selected`, `Move to Trash`) + `Deselect`.
+  4. **Same-Customer Reject Claim Validation:** Select 2 `complete_received` RMAs from different store branches and click `[data-testid="bulk-reject-claim-btn"]` → assert error banner blocks cross-customer batch rejection.
+  5. **Unified Reorder Pill:** Assert each row/card displays exactly ONE Reorder pill (`Reorder: No` → `Needs Reorder` → `✓ Reordered`), zero legacy `Reorder: Pending` pill, and matching 3-state selector (`No` / `Needs Reorder` / `Reordered`) in `CustomerWarehouseReceiptModal`.
+
+### 50. QR Scanner Stage Gating for Customer Hub (`App.jsx`)
+- **Files Changed:** `src/App.jsx`, `src/utils/rmaHelpers.js`
+- **What to Verify with Playwright:**
+  1. Scan a `pending` Customer Hub RMA QR → assert `CustomerPickupDispatchModal` opens (NOT the 4-Choice wizard).
+  2. Scan a `pickup_dispatched` or `partial_received` Customer Hub RMA QR → assert `CustomerWarehouseReceiptModal` opens pre-loaded with all sibling RMAs in that pickup batch.
+  3. Scan a `complete_received` Customer Hub RMA QR → assert the Resolution wizard opens cleanly.
+
+### 51. Non-Blocking Credit Memo SKU/Price Flow (`App.jsx` & `CreditMemoModal.jsx`)
+- **Files Changed:** `src/App.jsx`, `src/components/CreditMemoModal.jsx`
+- **What to Verify with Playwright:**
+  1. Open `+ Credit Memo` on a Customer Hub RMA with an unassigned SKU / ₱0.00 price → assert `CreditMemoModal` opens directly (no hard SKU blocker modal).
+  2. Assert `[data-testid="credit-memo-single-price-notice"]` appears with editable `[data-testid="credit-memo-product-name-input"]`, `[data-testid="credit-memo-sku-input"]`, and `VatPriceInput`.
+  3. Enter a valid Unit Price > ₱0.00 and issue → assert Credit Memo saves cleanly without requiring catalog SKU assignment.
+  4. In Consolidated mode, verify per-row inline `[data-testid="cm-consolidated-price-<RMA>"]` inputs allow entering unit prices directly for unassigned-SKU / ₱0.00 items.
+
+### 52. Remaining Audit Items #8 (3-Schedule Browser Fallback) & #9 (`EmailChipInput` in Customer Invites)
+- **Files Changed:** `src/App.jsx`, `src/components/CustomerRMAInvitesModal.jsx`
+- **What to Verify with Playwright:**
+  1. Verify Admin browser fallback scheduler in `src/App.jsx` checks `matrixAutoSendTimePht`, `summaryAutoSendTimePht`, and `auditMatrixAutoSendTimePht` independently (`rma_bg_matrix_sent_ymd`, `rma_bg_summary_sent_ymd`, `rma_bg_audit_matrix_sent_ymd`) and calls `sendDailyMatrixEmailNow`, `sendDailySummaryEmailNow`, and `sendDailyAuditMatrixEmailNow`.
+  2. Open **Customer & RMA Invites** across all 3 stream tabs (`Customer Return Invite`, `Supplier RTV Invite`, `RMA Details Editor`) in both Live and Test modes → assert `[data-testid="invite-customer-emails"]`, `[data-testid="invite-supplier-emails"]`, and `[data-testid="invite-rma-editor-emails"]` all render `EmailChipInput` with explicit `+ Add` button and removable chips.

@@ -5,6 +5,8 @@ import { MoreHorizontal } from 'lucide-react';
 const PRIMARY_VARIANTS = {
   indigoSolid: 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600 shadow-2xs',
   indigoSubtle: 'bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 text-indigo-800 dark:text-indigo-200 border-indigo-200 dark:border-indigo-700',
+  skySolid: 'bg-sky-600 hover:bg-sky-700 text-white border-sky-600 shadow-2xs',
+  tealSolid: 'bg-teal-600 hover:bg-teal-700 text-white border-teal-600 shadow-2xs',
   emeraldSolid: 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-2xs',
   emeraldSubtle: 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/70 dark:hover:bg-emerald-900/70 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700',
   slateSubtle: 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'

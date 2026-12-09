@@ -796,3 +796,18 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 - **Case 2 (Explicit Supplier RTV Name in Supplier Directory)**: If a Public Supplier RTV reporter enters/selects a supplier that already has a saved email entry in the active mode's Supplier Directory, the RMA is saved under that supplier name and follow-up emails route to its directory TO/CC recipients.
 - **Case 3 (Explicit Supplier RTV Name NOT Yet in Supplier Directory)**: The RMA is saved under that exact supplier name, but because no email exists in the directory, follow-up emails remain strictly internal-only until an email is added.
 - **Proof-of-Damage Photos in `RMASTATUS-...` Follow-Ups**: New submissions flag `media_upload_pending: true` until Google Drive/Storage uploads finish. `daily-followup` skips pending/fresh (<3 min) 0-photo RMAs, retries Google Drive thumbnail URLs if primary CDN links return HTML interstitials, and renders clickable fallback links if any remote fetch fails.
+
+---
+
+## 2026-12-09 (Batch 2): Customer Hub Stage-Driven Overhaul, Non-Blocking Credit Memo & Scheduler/Invite Parity
+- **Customer Hub Strict 4-Stage Workflow (Live & Test Mode):**
+  1. **Pending / Newly Reported:** Row primary action is **`Dispatch Pickup`** (opens `CustomerPickupDispatchModal` for that single RMA). `Process Resolution`, `+ Credit Memo`, and `Reject Claim` are gated/hidden until warehouse arrival is confirmed complete.
+  2. **Being Picked Up / Incomplete Arrival (`pickup_dispatched` / `partial_received`):** Row primary action is **`Confirm Arrival`** (opens `CustomerWarehouseReceiptModal` pre-loaded with the entire pickup batch).
+  3. **Complete Received in Warehouse:** Row primary action is **`Process Resolution`**, with `+ Credit Memo`, per-row **`Reject Claim`**, and **`Send to Supplier RTV`** in the `...` row menu.
+  4. **Resolved / Rejected:** Row primary action is **`Edit Resolution`** (or **`Details`** for rejected RMAs).
+- **10-Day Countdown Strictly Supplier RTV Only:** Disabled/hidden in Customer Hub rows, cards, headers (`Stage & Disposition`), and menus; retained strictly for Supplier RTV.
+- **Stage-Aware Bulk Bar & Same-Customer Reject Guard:** Bulk selection bar shows only valid stage action(s) + `Print QRs (N)` + compact `More Actions ▾` dropdown (`Send to Supplier RTV`, `Archive Selected`, `Move to Trash`) + `Deselect`. Bulk `Reject Claim` blocks cross-customer/branch selections so each customer only receives their own rejection email.
+- **QR Scanner Stage Gating:** Scanning a `pending` Customer Hub RMA opens `Dispatch Pickup` (or RMA Details for read-only users); scanning an in-transit/incomplete RMA opens `Confirm Arrival` with its pickup batch; scanning a complete-received RMA opens Resolution.
+- **Non-Blocking Credit Memo Direct Entry:** Admins can open `CreditMemoModal` even for unassigned-SKU or ₱0.00 RMAs. An inline warning prompts entering the Product Name, optional SKU, and Unit Price directly (both Single and Consolidated modes) without forcing catalog SKU assignment first.
+- **Unified 3-State Reorder Pill:** Removed legacy `Reorder: Pending` pill; every Customer Hub RMA and Warehouse Arrival row shares a single independent 3-state Reorder status (`Reorder: No` / `Needs Reorder` / `✓ Reordered`).
+- **3-Schedule Browser Fallback & Invite Email Chips:** Admin browser fallback scheduler checks all 3 independent PHT schedules (`Overall RMA Matrix`, `Daily RMA Summary`, `3-Tab Audit Matrix`), and `CustomerRMAInvitesModal` uses `EmailChipInput` (`+ Add` + chips) across all 3 stream tabs in both Live and Test modes.

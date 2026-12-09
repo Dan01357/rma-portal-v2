@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
+import { getCustomerBranchKey } from '../utils/rmaHelpers';
 import EmailChipInput from './EmailChipInput';
 
 const PRESET_REJECTION_REASONS = [
@@ -72,6 +73,11 @@ export default function CustomerRejectClaimModal({
 
   const effectiveReason = presetReason.startsWith('Other') ? customReason.trim() : presetReason;
 
+  const uniqueCustomerBranches = Array.from(
+    new Set(list.map((r) => getCustomerBranchKey(r)).filter(Boolean))
+  );
+  const hasMixedCustomers = list.length > 1 && uniqueCustomerBranches.length > 1;
+
   const handlePhotoUpload = async (fileList) => {
     const files = Array.from(fileList || []).filter(Boolean);
     if (!files.length) return;
@@ -98,6 +104,10 @@ export default function CustomerRejectClaimModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (hasMixedCustomers) {
+      setErrorMsg('Cannot reject RMAs from multiple customers/branches in one email. Please select RMAs from the same customer/branch.');
+      return;
+    }
     if (!effectiveReason) {
       setErrorMsg('Please enter the reason why this claim is being rejected.');
       return;
@@ -174,6 +184,12 @@ export default function CustomerRejectClaimModal({
 
         {/* Single Scrollable Body */}
         <div className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+          {hasMixedCustomers && (
+            <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-bold flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>Selected RMAs belong to multiple customers/branches. Please reject RMAs for one customer/branch at a time so each customer only receives their own rejection email.</span>
+            </div>
+          )}
           {errorMsg && (
             <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-bold flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -316,7 +332,7 @@ export default function CustomerRejectClaimModal({
           </button>
           <button
             type="submit"
-            disabled={isSubmitting || isUploading}
+            disabled={isSubmitting || isUploading || hasMixedCustomers}
             data-testid="confirm-reject-claim-btn"
             className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-sm cursor-pointer disabled:opacity-50"
           >

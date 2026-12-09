@@ -153,10 +153,10 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
     if (parsedEmails.length === 0) {
       setErrorMessage(
         streamType === 'rma_editor'
-          ? 'Please enter one or more authorized Google emails (comma-separated for multiple recipients).'
+          ? 'Please add at least one authorized editor Google email using the + Add button.'
           : streamType === 'supplier_outbound'
-            ? 'Please enter the authorized supplier / vendor representative email.'
-            : 'Please enter the authorized customer / reporter email.'
+            ? 'Please add at least one authorized supplier / vendor representative email using the + Add button.'
+            : 'Please add at least one authorized customer / reporter email using the + Add button.'
       );
       return;
     }
@@ -516,48 +516,42 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {/* Authorized Google Email */}
+              {/* Authorized Google Email(s) — Unified EmailChipInput across all stream types (Live & Test modes) */}
               <div className="sm:col-span-1 space-y-1">
-                {streamType === 'rma_editor' ? (
-                  <EmailChipInput
-                    label="Authorized Editor Google Email(s) *"
-                    value={authorizedEmail}
-                    onChange={setAuthorizedEmail}
-                    placeholder="editor@pingconmarketing.com"
-                    hint="Add one or more Google emails allowed to edit details & commercial docs."
-                    emptyText="Add at least one authorized Google email."
-                    accent="blue"
-                    testId="invite-rma-editor-emails"
-                  />
-                ) : (
-                  <>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                      {streamType === 'supplier_outbound'
-                        ? 'Authorized Supplier / Vendor Representative Email *'
-                        : 'Authorized Customer Google Email *'}
-                    </label>
-                    <div className="relative">
-                      <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-                      <input
-                        type="email"
-                        required
-                        value={authorizedEmail}
-                        onChange={(e) => setAuthorizedEmail(e.target.value)}
-                        placeholder={
-                          streamType === 'supplier_outbound'
-                            ? 'e.g. vendor.qa@liwayway.com'
-                            : 'e.g. daniloalvaro031717@gmail.com'
-                        }
-                        className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
-                      />
-                    </div>
-                    <p className="text-[10px] text-slate-400">
-                      {streamType === 'supplier_outbound'
-                        ? 'Vendor QA or delivery lead Google account'
-                        : 'Store manager or receiving supervisor Google account'}
-                    </p>
-                  </>
-                )}
+                <EmailChipInput
+                  label={
+                    streamType === 'rma_editor'
+                      ? 'Authorized Editor Google Email(s) *'
+                      : streamType === 'supplier_outbound'
+                        ? 'Authorized Supplier / Vendor Email(s) *'
+                        : 'Authorized Customer Google Email(s) *'
+                  }
+                  value={authorizedEmail}
+                  onChange={setAuthorizedEmail}
+                  placeholder={
+                    streamType === 'rma_editor'
+                      ? 'editor@pingconmarketing.com'
+                      : streamType === 'supplier_outbound'
+                        ? 'vendor.qa@liwayway.com'
+                        : 'store.manager@customer.com'
+                  }
+                  hint={
+                    streamType === 'rma_editor'
+                      ? 'Add one or more Google emails allowed to edit details & commercial docs.'
+                      : streamType === 'supplier_outbound'
+                        ? 'Vendor QA or delivery lead Google account(s).'
+                        : 'Store manager or receiving supervisor Google account(s).'
+                  }
+                  emptyText="Add at least one authorized Google email."
+                  accent={streamType === 'supplier_outbound' ? 'indigo' : 'blue'}
+                  testId={
+                    streamType === 'rma_editor'
+                      ? 'invite-rma-editor-emails'
+                      : streamType === 'supplier_outbound'
+                        ? 'invite-supplier-emails'
+                        : 'invite-customer-emails'
+                  }
+                />
               </div>
 
               {/* Entity / Branch Name OR Target RMA # */}

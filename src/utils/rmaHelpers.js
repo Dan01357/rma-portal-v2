@@ -1001,6 +1001,132 @@ export function resolveReorderStatus(item) {
 }
 
 /**
+ * Unified 3-state independent Reorder status for Customer Hub & Warehouse Arrival modal.
+ * Default is 'none' ("Reorder: No"), switchable to 'needs_reorder' ("Needs Reorder") or 'reordered' ("Reordered").
+ */
+export function resolveUnifiedReorderState(item) {
+  const meta = (item?.ai_document_metadata && typeof item.ai_document_metadata === 'object')
+    ? item.ai_document_metadata
+    : {};
+  const reorderMeta = (meta.reorder && typeof meta.reorder === 'object') ? meta.reorder : {};
+  const explicit = String(reorderMeta.status || item?.reorder_status || '').toLowerCase().trim();
+  const workflowRes = String(meta.workflow_resolution || item?.workflow_resolution || '').toLowerCase().trim();
+
+  let status = 'none';
+  if (explicit === 'reordered' || (!['none', 'needs_reorder', 'pending', 'pending_reorder'].includes(explicit) && (Boolean(reorderMeta.reordered_at || item?.reordered_at) || workflowRes === 'reordered'))) {
+    status = 'reordered';
+  } else if (explicit === 'needs_reorder') {
+    status = 'needs_reorder';
+  } else {
+    status = 'none';
+  }
+
+  const poNumber = String(
+    reorderMeta.po_number || item?.reorder_po_number || item?.reordered_po_number || ''
+  ).trim();
+  const reorderedAt = status === 'reordered' ? (reorderMeta.reordered_at || item?.reordered_at || null) : null;
+  const reorderedBy = status === 'reordered' ? (reorderMeta.reordered_by || item?.reordered_by || null) : null;
+  const formattedTime = reorderedAt ? formatDateTimeMinute(reorderedAt) : '';
+
+  const label = status === 'reordered'
+    ? '✓ Reordered'
+    : status === 'needs_reorder'
+      ? 'Needs Reorder'
+      : 'Reorder: No';
+
+  const pillClass = status === 'reordered'
+    ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700 font-extrabold'
+    : status === 'needs_reorder'
+      ? 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300 dark:bg-amber-950/70 dark:text-amber-200 dark:border-amber-700 font-black'
+      : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 font-bold';
+
+  return {
+    status,
+    isNone: status === 'none',
+    isNeedsReorder: status === 'needs_reorder',
+    isReordered: status === 'reordered',
+    label,
+    poNumber,
+    reorderedAt,
+    reorderedBy,
+    formattedTime,
+    pillClass
+  };
+}
+
+/**
+ * Normalizes the customer / store branch key for a Customer Hub RMA.
+ * Used for same-customer validation on bulk actions such as Reject Claim.
+ */
+export function getCustomerBranchKey(item) {
+  if (!item) return '';
+  const rawBranch = String(item.store_branch || '').trim();
+  if (rawBranch && rawBranch.toLowerCase() !== 'direct return') {
+    return rawBranch.toLowerCase();
+  }
+  return String(item.reporter_name || item.reported_by || '').trim().toLowerCase();
+}
+
+/**
+ * Single source of truth for Customer Hub stage-driven lifecycle:
+ * 1. 'pending'                — Newly reported / awaiting pickup dispatch
+ * 2. 'in_transit_or_incomplete' — Dispatched for pickup or partial/incomplete warehouse receipt
+ * 3. 'complete_received'      — Confirmed complete at warehouse; ready for resolution
+ * 4. 'resolved'               — Resolution decided, completed, closed, or rejected
+ */
+export function getCustomerRmaStage(item, precomputedOutcome = null) {
+  if (!item) return 'pending';
+  const st = String(item.status || '').toLowerCase().trim();
+  const meta = (item.ai_document_metadata && typeof item.ai_document_metadata === 'object')
+    ? item.ai_document_metadata
+    : {};
+  const cp = (meta.customer_pickup && typeof meta.customer_pickup === 'object')
+    ? meta.customer_pickup
+    : {};
+  const cpStage = String(cp.stage || '').toLowerCase().trim();
+  const cpReceipt = String(cp.receipt_status || '').toLowerCase().trim();
+  const outcome = precomputedOutcome || formatFourChoiceOutcome(item);
+
+  const isRejected = st === 'rejected' || Boolean(meta.rejected_at);
+  const isTerminalStatus = [
+    'rejected',
+    'closed',
+    'resolved',
+    'restocked',
+    'scrapped',
+    'disposed',
+    'picked_up',
+    'picked_up_by_supplier',
+    'buffer_replacement_dispatched',
+    'buffer_dispatched'
+  ].includes(st);
+
+  if (isRejected || isTerminalStatus || outcome?.hasDecision) {
+    return 'resolved';
+  }
+
+  if (
+    st === 'pickup_dispatched' ||
+    st === 'partial_received' ||
+    cpStage === 'pickup_dispatched' ||
+    cpStage === 'incomplete_received' ||
+    cpReceipt === 'incomplete'
+  ) {
+    return 'in_transit_or_incomplete';
+  }
+
+  if (
+    cpReceipt === 'complete' ||
+    cpStage === 'complete_received' ||
+    st === 'received_at_dock'
+  ) {
+    return 'complete_received';
+  }
+
+  return 'pending';
+}
+
+/**
  * Resolves the explicit or inferred purchasing replenishment flag (needs_reorder).
  * Returns true if the lost stock should be reordered from supplier, false otherwise.
  */
