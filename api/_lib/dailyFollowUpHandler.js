@@ -17,7 +17,8 @@ import {
 import {
   isTrashedRecord,
   isArchivedRecord,
-  isTestRecord
+  isTestRecord,
+  collectIntakePhotosFromReports
 } from '../../src/utils/rmaHelpers.js';
 import {
   FOLLOW_UP_MAX_DAYS,
@@ -833,9 +834,11 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         : {};
       const existingAudit = Array.isArray(report.audit_trail) ? report.audit_trail : [];
 
-      const supplierName = wf.party?.supplierName || report.supplier_name || 'Pending Assignment';
+      const supplierName = wf.party?.hasValidSupplier
+        ? wf.party.supplierName
+        : 'Pending Assignment';
       const supplierKey = normalizeSupplierGroupKey(supplierName);
-      const isUnassigned = supplierKey === '__unassigned__';
+      const isUnassigned = !wf.party?.hasValidSupplier || supplierKey === '__unassigned__';
 
       if (!wf.isCountdownActive || wf.calendarDay > FOLLOW_UP_MAX_DAYS) {
         if (targetRmaNumber) {
@@ -846,6 +849,22 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           });
         }
         continue;
+      }
+
+      // Guard against Step A -> Step B submission media upload race condition:
+      // Never dispatch a Day 0 follow-up with 0 photos while proof-of-damage uploads are still in flight.
+      if (!force) {
+        const intakePhotos = collectIntakePhotosFromReports([report], activeRows);
+        const createdMs = report?.created_at ? new Date(report.created_at).getTime() : NaN;
+        const reportAgeMs = Number.isFinite(createdMs) ? (nowDate.getTime() - createdMs) : Infinity;
+        if (existingMeta.media_upload_pending === true && intakePhotos.length === 0 && reportAgeMs < 10 * 60 * 1000) {
+          skippedItems.push({ rmaNumber, supplierName, reason: 'MEDIA_UPLOAD_PENDING' });
+          continue;
+        }
+        if (!wf.isAcceleratedTestSla && intakePhotos.length === 0 && reportAgeMs >= 0 && reportAgeMs < 3 * 60 * 1000) {
+          skippedItems.push({ rmaNumber, supplierName, reason: 'WAITING_FOR_MEDIA_SYNC' });
+          continue;
+        }
       }
 
       if (wf.isAcceleratedTestSla && wf.calendarDay === 0 && !force) {
@@ -870,14 +889,19 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
       }
 
       const dirContact = (!isUnassigned && activeDirMap.get(normalizeDirKey(supplierName))) || null;
-      const supplierTo = Array.from(new Set([
-        ...(wf.party?.toEmails || []),
-        ...(dirContact?.emailToList || [])
-      ]));
-      const supplierCc = Array.from(new Set([
-        ...(wf.party?.ccEmails || []),
-        ...(dirContact?.emailCcList || [])
-      ])).filter((e) => !supplierTo.includes(e));
+      // Strict guard: NEVER look up or route to external suppliers when supplier is Pending Assignment
+      const supplierTo = isUnassigned
+        ? []
+        : Array.from(new Set([
+            ...(wf.party?.toEmails || []),
+            ...(dirContact?.emailToList || [])
+          ]));
+      const supplierCc = isUnassigned
+        ? []
+        : Array.from(new Set([
+            ...(wf.party?.ccEmails || []),
+            ...(dirContact?.emailCcList || [])
+          ])).filter((e) => !supplierTo.includes(e));
 
       const baseInternalTo = effectiveTestRecord ? testInternalTo : liveInternalTo;
       const baseInternalCc = effectiveTestRecord ? testInternalCc : liveInternalCc;
@@ -937,6 +961,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
       // Compute email subject first so the attached Excel filename matches the exact email subject (no trailing date/time)
       const draftEmailPayload = buildFollowUpEmailContent({
         report,
+        allReports: activeRows,
         catalogProducts,
         workflow: wf,
         actualRecipients: { toList: finalTo, ccList: finalCc },
@@ -964,6 +989,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
 
       const emailPayload = buildFollowUpEmailContent({
         report,
+        allReports: activeRows,
         catalogProducts,
         workflow: wf,
         actualRecipients: { toList: finalTo, ccList: finalCc },

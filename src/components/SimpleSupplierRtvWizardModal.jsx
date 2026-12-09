@@ -416,12 +416,7 @@ export default function SimpleSupplierRtvWizardModal({
         pickup.supplier_name,
         targetReport.supplier_name,
         targetReport.supplierName,
-        targetReport.supplier,
-        matchedProd?.supplier_name,
-        matchedProd?.supplierName,
-        matchedProd?.supplier,
-        relatedReport?.supplier_name,
-        relatedReport?.supplierName
+        targetReport.supplier
       ]
       : [
         pickup.customer_name,

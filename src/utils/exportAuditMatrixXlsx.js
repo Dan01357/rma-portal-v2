@@ -99,9 +99,7 @@ export function buildRmaAuditMatrixDataset({
         line.supplierName,
         pickup.supplier_name,
         report.supplier_name,
-        report.supplier,
-        matchedCatalog?.supplier_name,
-        matchedCatalog?.supplierName
+        report.supplier
       ].find((c) => isRealSupplierName(c)) || 'Pending Assignment';
 
       if (normalizedSupFilter && normalizeSupKey(supplierName) !== normalizedSupFilter) {

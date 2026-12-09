@@ -433,11 +433,12 @@ export default async function handler(req, res) {
       const incomingFolderUrl = parsedBody?.google_drive_folder_url ? String(parsedBody.google_drive_folder_url).trim() : null;
       const incomingFolderId = parsedBody?.google_drive_folder_id ? String(parsedBody.google_drive_folder_id).trim() : null;
       const incomingAuditTrail = Array.isArray(parsedBody?.audit_trail) ? parsedBody.audit_trail : null;
+      const clearMediaPending = Boolean(parsedBody?.clearMediaPending);
       const shouldMerge = parsedBody?.mergeExisting !== false;
 
       let existingRow = null;
-      if (shouldMerge) {
-        let lookup = supabase.from('rma_reports').select('id, rma_number, photos, paperwork_photos, google_drive_folder_url, google_drive_folder_id, audit_trail');
+      if (shouldMerge || clearMediaPending) {
+        let lookup = supabase.from('rma_reports').select('id, rma_number, photos, paperwork_photos, google_drive_folder_url, google_drive_folder_id, audit_trail, ai_document_metadata');
         lookup = cleanId ? lookup.eq('id', cleanId) : lookup.eq('rma_number', cleanRma);
         const { data: found } = await lookup.maybeSingle();
         if (found) existingRow = found;
@@ -460,6 +461,15 @@ export default async function handler(req, res) {
       }
       if (incomingAuditTrail) {
         updatePayload.audit_trail = incomingAuditTrail;
+      }
+      if (clearMediaPending) {
+        const prevMeta = (existingRow?.ai_document_metadata && typeof existingRow.ai_document_metadata === 'object')
+          ? existingRow.ai_document_metadata
+          : {};
+        updatePayload.ai_document_metadata = {
+          ...prevMeta,
+          media_upload_pending: false
+        };
       }
 
       if (Object.keys(updatePayload).length === 0) {

@@ -353,7 +353,6 @@ export default function CustomerHubTab({
     setReportsStatusFilter('all');
     setReportsDispositionFilter('all');
     setReportsReorderFilter('all');
-    setReportsConditionGradeFilter('all');
     if (onClearCoworkerQueueFilter) onClearCoworkerQueueFilter();
     setReportsDateFrom('');
     setReportsDateTo('');
@@ -597,7 +596,6 @@ export default function CustomerHubTab({
     reportsStatusFilter,
     reportsDispositionFilter,
     reportsReorderFilter,
-    reportsConditionGradeFilter,
     coworkerQueueFilter,
     isItemReadyToRestock,
     reportsDateFrom,
@@ -834,7 +832,6 @@ export default function CustomerHubTab({
     reportsStatusFilter !== 'all' ||
     reportsDispositionFilter !== 'all' ||
     reportsReorderFilter !== 'all' ||
-    reportsConditionGradeFilter !== 'all' ||
     coworkerQueueFilter !== 'all' ||
     reportsDateFrom ||
     reportsDateTo

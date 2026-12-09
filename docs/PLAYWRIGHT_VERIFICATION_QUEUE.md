@@ -4,6 +4,7 @@
 > - **Items #1–#22 (2026-12-03 – 2026-12-04):** **✅ FINISHED / COMPLETED** — Skip these during future Playwright debugging runs.
 > - **Items #23–#31 & Batch 2026-12-05 (2026-12-05):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/13-batch-2026-12-05-verification.spec.js`, 6/6 passed) & unit tests (`tests/unit/rmaFixes20261205.test.mjs`, 2/2 passed), including fix for the public portal white-screen crash (`CheckCircle2` → `CheckCircle` in `src/App.jsx`).
 > - **Items #32–#38 (2026-12-07):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/15-batch-2026-12-07-verification.spec.js`, 4/4 passed) & IMAP unit tests (`tests/unit-imap-reply-sync.mjs`, 19/19 passed), including the `appendReportPhotos` fix removing the non-existent `photo_url` column from `rma_reports` PATCH payloads in `src/services/catalogService.js`.
+> - **Items #39–#48 (2026-12-09):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/16-batch-2026-12-09-verification.spec.js`, 3/3 passed), unit tests (`tests/unit/rmaFixes20261209.test.mjs`, 7/7 passed), and static undefined-reference check (`npm run lint:undef`, 0/122 errors).
 
 ---
 
@@ -340,7 +341,7 @@
 
 ---
 
-## Batch: 2026-12-09 — 11-Item Operational, Customer Hub & UX Upgrade
+## ✅ COMPLETED / FINISHED — Batch: 2026-12-09 — 11-Item Upgrade & Critical Bug Fixes (#39–#48 — SKIP)
 
 ### 39. Admin Photo Preview GPS Badge & Gallery Watermark Fallback
 - **Files Changed:** `src/components/ImageLightboxModal.jsx`, `src/utils/rmaHelpers.js`, `src/App.jsx`, `src/components/CustomerHubTab.jsx`, `src/components/SupplierClaimsTab.jsx`, `src/components/QuickRMAActionModal.jsx`, `src/services/catalogService.js`
@@ -386,3 +387,23 @@
 - **What to Verify with Playwright:**
   1. Assert Main TO & CC email inputs across Settings (Live & Test), Supplier Directory, Quick Action, Follow-Up, and RTV Wizard use explicit `+ Add` buttons with removable email chips instead of comma-separated text boxes.
   2. Open Settings → `[data-testid="company-profiles-settings-card"]`, edit addresses for Pingcon, Keysys, A2Z2GO, and Bonita, click `[data-testid="save-company-addresses-btn"]`, reload, and verify updated addresses persist and render on printable forms.
+
+### 46. Strict `"Pending Assignment"` 3-Case Rule & Zero Catalog Supplier Fallback
+- **Files Changed:** `src/utils/followUpWorkflow.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/dailyMatrixEmailHandler.js`, `src/App.jsx`, `src/services/catalogService.js`, `api/v1/rma/index.js`, `src/components/QuickRMAActionModal.jsx`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/utils/exportCsv.js`, `src/utils/exportMatrixXlsx.js`, `src/utils/exportSummaryXlsx.js`, `src/utils/exportAuditMatrixXlsx.js`
+- **Verified (`rmaFixes20261209.test.mjs` & `16-batch-2026-12-09-verification.spec.js`):**
+  1. Blank supplier on intake strictly saves as `Pending Assignment` (never falls back to `products.supplier_name` or emails external suppliers).
+  2. Explicit Supplier RTV name WITH a saved Supplier Directory record saves that supplier and attaches its directory TO/CC emails.
+  3. Explicit Supplier RTV name NOT yet in the Supplier Directory saves under that supplier name while keeping follow-up routing strictly internal-only until an email is added.
+
+### 47. Proof-of-Damage Photos in `RMASTATUS-...` Follow-Up Emails (Race Guard & CID Fallback)
+- **Files Changed:** `src/App.jsx`, `src/services/catalogService.js`, `api/upload-photo.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/emailCidImages.js`
+- **Verified (`rmaFixes20261209.test.mjs`):**
+  1. `media_upload_pending: true` + Day 0 3-minute grace window prevents `daily-followup` from dispatching 0-photo emails while Step B uploads are still in flight.
+  2. `buildFollowUpEmailContent` receives `allReports` and `inlineCidEmailImages` rejects HTML interstitials, retries Google Drive thumbnail URLs, and degrades cleanly to a clickable `View Proof Photo` link if a remote fetch fails.
+
+### 48. Runtime Crash Fixes (`ReferenceError: isTestMode is not defined` + 3 Static Audit Fixes)
+- **Files Changed:** `src/components/QuickRMAActionModal.jsx`, `src/App.jsx`, `src/components/CustomerHubTab.jsx`, `src/services/catalogService.js`
+- **Verified (`npm run lint:undef` & `16-batch-2026-12-09-verification.spec.js`):**
+  1. Added `isTestMode = false` prop to `QuickRMAActionModal` and passed `isTestMode={isTestMode}` from `App.jsx`.
+  2. Removed 3 leftover `reportsConditionGradeFilter` / `setReportsConditionGradeFilter` references in `CustomerHubTab.jsx`, fixed `DebitClaimsTab` `onOpenReport` in `App.jsx`, and imported `getRealPhotos` + fixed `generateRMANumber(null, recordIsTest)` in `catalogService.js`.
+  3. `npm run lint:undef` exits 0 with **0 parse errors, 0 undefined references** across all 122 files, and `/admin` hard-refresh + full sidebar crawl passes with zero `pageerror`s.

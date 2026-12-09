@@ -3250,7 +3250,11 @@ export default function App() {
 
     // 6. Background execution: Persist core RMA row to Supabase FIRST (instant reliability),
     // then upload photos to Google Drive and attach URLs asynchronously.
-    const matchedPortalSupplierDir = resolvedSupplierFromPortal
+    // 3-Case Supplier Rule:
+    //  1) Blank / Pending Assignment -> strictly Pending Assignment, NO external supplier email.
+    //  2) Explicit Supplier RTV name WITH saved Supplier Directory entry -> saved & directory TO/CC attached.
+    //  3) Explicit Supplier RTV name NOT yet in Supplier Directory -> saved as that name, internal-only until email added.
+    const matchedPortalSupplierDir = !isPlaceholderSupplier(resolvedSupplierFromPortal)
       ? supplierDirectoryService.findBySupplierName(resolvedSupplierFromPortal, { isTestMode: effectiveIsTestMode })
       : null;
     const talliedSupplierEmailTo = matchedPortalSupplierDir?.email_to || '';
@@ -3290,7 +3294,8 @@ export default function App() {
         ...(capturedPaperworkMetadata || {}),
         ...(activeIsNoBarcode ? { is_unlabeled: true, provisional_barcode: activeBarcode } : {}),
         ...(effectiveIsTestMode ? { is_test: true, test_mode: true } : {}),
-        ...(talliedSupplierEmailTo || talliedSupplierEmailCc
+        ...(hasPendingMediaUploads ? { media_upload_pending: true } : {}),
+        ...(!isPlaceholderSupplier(resolvedSupplierFromPortal) && (talliedSupplierEmailTo || talliedSupplierEmailCc)
           ? {
               follow_up: {
                 ...(capturedPaperworkMetadata?.follow_up || {}),
@@ -3467,6 +3472,8 @@ export default function App() {
             paperwork_photos: uploadedPaperworkUrls,
             google_drive_folder_url: gdriveFolderUrl,
             google_drive_folder_id: gdriveFolderId,
+            clearMediaPending: true,
+            existingMetadata: savedReport?.ai_document_metadata || null,
             mergeExisting: true
           }
         );
@@ -5390,7 +5397,13 @@ export default function App() {
                       <DebitClaimsTab
                         reportsList={debitClaimScopeIsTest ? testReportsList : liveReportsList}
                         savedProductsList={savedProductsList}
-                        onOpenReport={(rep) => handleOpenQuickActionModal(rep)}
+                        onOpenReport={(rep) => {
+                          const targetRma = rep?.rma_number || rep;
+                          if (targetRma) {
+                            setQuickRmaNumber(targetRma);
+                            setIsQuickRmaModalOpen(true);
+                          }
+                        }}
                         isTestMode={debitClaimScopeIsTest}
                         currentUser={currentUser}
                       />
@@ -5952,6 +5965,7 @@ export default function App() {
         rmaNumber={quickRmaNumber}
         currentUser={currentUser}
         gateSession={gateSession}
+        isTestMode={isTestMode}
         onAdminVerified={(admin) => setCurrentUser(admin)}
         savedProductsList={savedProductsList}
         creditMemosList={creditMemosList}

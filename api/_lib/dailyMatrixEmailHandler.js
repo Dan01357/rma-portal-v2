@@ -333,7 +333,7 @@ function collectSupplierStatusGroups(scopedReports = [], supplierDirEntries = []
   const dirByKey = new Map();
   (supplierDirEntries || []).forEach((ent) => {
     const k = normalizeSupplierGroupKey(ent?.supplier_name || ent?.supplierName || '');
-    if (k && k !== 'UNASSIGNED') dirByKey.set(k, ent);
+    if (k && k !== 'UNASSIGNED' && k !== '__unassigned__') dirByKey.set(k, ent);
   });
 
   const groups = new Map();
@@ -348,7 +348,7 @@ function collectSupplierStatusGroups(scopedReports = [], supplierDirEntries = []
     };
     if (!cand.supplierName || isPlaceholderSupplier(cand.supplierName)) return;
     const key = normalizeSupplierGroupKey(cand.supplierName);
-    if (!key || key === 'UNASSIGNED') return;
+    if (!key || key === 'UNASSIGNED' || key === '__unassigned__') return;
     const existing = groups.get(key) || {
       supplierKey: key,
       supplierName: cand.supplierName,

@@ -787,3 +787,12 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
    - **Independent Reorder Flag**: Defaults to `No` (`none`), independently toggleable (`No` / `Needs Reorder` / `Reordered`) without altering pickup, receipt, or resolution status.
 5. **Defect Reason #5 (`5- Deflated / Bloated`) & `Condition Grade` Removal**: Added `5- Deflated / Bloated` (renumbering `5-8` → `6-9`, 9 total) and removed `Condition Grade` across UI, exports, and APIs.
 6. **Email Recipient "+ Add" Chips & Editable Company Addresses**: Standardized Main TO & CC inputs with explicit `+ Add` buttons and removable chips in both Live and Test modes, and added **Operating Company Addresses** (Pingcon, Keysys, A2Z2GO, Bonita) in Admin Settings.
+
+
+---
+
+## Appendix: Strict `"Pending Assignment"` 3-Case Rule & Proof-Photo Follow-Up Policy (2026-12-09)
+- **Case 1 (Blank Supplier / Customer Return)**: Always saved as `Pending Assignment`. The portal, follow-up scheduler, modals, and Excel/CSV exports **never** guess a supplier from the `products` catalog table and **never** email external suppliers until an Admin assigns one.
+- **Case 2 (Explicit Supplier RTV Name in Supplier Directory)**: If a Public Supplier RTV reporter enters/selects a supplier that already has a saved email entry in the active mode's Supplier Directory, the RMA is saved under that supplier name and follow-up emails route to its directory TO/CC recipients.
+- **Case 3 (Explicit Supplier RTV Name NOT Yet in Supplier Directory)**: The RMA is saved under that exact supplier name, but because no email exists in the directory, follow-up emails remain strictly internal-only until an email is added.
+- **Proof-of-Damage Photos in `RMASTATUS-...` Follow-Ups**: New submissions flag `media_upload_pending: true` until Google Drive/Storage uploads finish. `daily-followup` skips pending/fresh (<3 min) 0-photo RMAs, retries Google Drive thumbnail URLs if primary CDN links return HTML interstitials, and renders clickable fallback links if any remote fetch fails.

@@ -9,7 +9,9 @@ import {
   isTrashedRecord, 
   isArchivedRecord,
   isTestRecord,
-  getTrashDaysRemaining
+  getTrashDaysRemaining,
+  getRealPhotos,
+  isRealSupplierName
 } from '../utils/rmaHelpers';
 import { isPlaceholderSupplier } from '../utils/followUpWorkflow';
 import { supplierDirectoryService } from './supplierDirectoryService';
@@ -2763,6 +2765,8 @@ export const catalogService = {
       google_drive_folder_url = null,
       google_drive_folder_id = null,
       audit_trail = undefined,
+      clearMediaPending = false,
+      existingMetadata = null,
       mergeExisting = true
     } = {}
   ) {
@@ -2788,6 +2792,12 @@ export const catalogService = {
     if (google_drive_folder_url) basePayload.google_drive_folder_url = String(google_drive_folder_url).trim();
     if (google_drive_folder_id) basePayload.google_drive_folder_id = String(google_drive_folder_id).trim();
     if (Array.isArray(audit_trail)) basePayload.audit_trail = audit_trail;
+    if (clearMediaPending && existingMetadata && typeof existingMetadata === 'object') {
+      basePayload.ai_document_metadata = {
+        ...existingMetadata,
+        media_upload_pending: false
+      };
+    }
 
     if (Object.keys(basePayload).length === 0) {
       return null;
@@ -2851,6 +2861,7 @@ export const catalogService = {
           google_drive_folder_url: google_drive_folder_url || null,
           google_drive_folder_id: google_drive_folder_id || null,
           audit_trail: Array.isArray(audit_trail) ? audit_trail : undefined,
+          clearMediaPending: Boolean(clearMediaPending),
           mergeExisting
         })
       });
@@ -3739,7 +3750,7 @@ export const catalogService = {
       }
 
       const recordIsTest = Boolean(isTestMode || isTestRecord(custRep));
-      const newRtvNumber = await this.generateRMANumber(recordIsTest);
+      const newRtvNumber = this.generateRMANumber(null, recordIsTest);
       const warehousePhotos = prevMeta?.customer_pickup?.warehouse_received_photos;
       const effectivePhotos = Array.isArray(warehousePhotos) && warehousePhotos.length > 0
         ? warehousePhotos
@@ -3756,7 +3767,7 @@ export const catalogService = {
         total_quantity: verifiedQty,
         total_items: 1,
         unit_name: custRep.unit_name || 'pc',
-        supplier_name: custRep.supplier_name || 'Pending Assignment',
+        supplier_name: isRealSupplierName(custRep.supplier_name) ? custRep.supplier_name.trim() : 'Pending Assignment',
         price: Number(custRep.price || 0),
         price_with_vat: Number(custRep.price_with_vat || 0),
         status: 'pending',

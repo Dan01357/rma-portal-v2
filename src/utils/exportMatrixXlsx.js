@@ -326,16 +326,14 @@ export function buildRmaMatrixDataset({
         bc
       );
 
-      // Resolve real synced supplier, strictly blank "" if placeholder or none
+      // Resolve real assigned supplier strictly from RMA record (never fall back to catalog products)
       const supplierName = [
         line.supplier_name,
         line.supplierName,
         pickup.supplier_name,
         report.supplier_name,
         report.supplierName,
-        report.supplier,
-        matchedCatalog?.supplier_name,
-        matchedCatalog?.supplierName
+        report.supplier
       ].find((cand) => !isPlaceholderSupplier(cand)) || 'Pending Assignment';
 
       const desc =

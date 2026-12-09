@@ -384,7 +384,11 @@ export default async function handler(req, res) {
       const singlePriceVat = parseFloat(singleFallbackItem?.price_with_vat ?? price_with_vat ?? singleUnitPrice) || singleUnitPrice;
       const singleQty = parseInt(singleFallbackItem?.quantity ?? quantity, 10) || 1;
       const singleUnit = singleFallbackItem?.unit_name || singleFallbackItem?.unit || unit_name || 'pc';
-      const singleSupplier = singleFallbackItem?.supplier_name || supplier_name || 'Pending Assignment';
+      const rawSupCandidate = String(singleFallbackItem?.supplier_name || supplier_name || '').trim();
+      const supLower = rawSupCandidate.toLowerCase();
+      const singleSupplier = (!rawSupCandidate || ['pending assignment', 'pending', 'unassigned', 'unknown', 'warehouse', 'n/a', 'direct return'].includes(supLower))
+        ? 'Pending Assignment'
+        : rawSupCandidate;
 
       const reportPayload = {
         rma_number: rmaNumber,

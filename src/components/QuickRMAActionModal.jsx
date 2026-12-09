@@ -151,6 +151,7 @@ export default function QuickRMAActionModal({
   onReportUpdated,
   onRefresh,
   gateSession = null,
+  isTestMode = false,
   onOpenSimpleSupplierWizard,
   onOpenSupplierPickupForm
 }) {
@@ -856,8 +857,6 @@ export default function QuickRMAActionModal({
       const resolvedInitSupplier = [
         pickup.supplier_name,
         report.supplier_name,
-        matchedCatalogProd?.supplier_name,
-        matchedCatalogProd?.supplierName,
         meta.vendor_name
       ].find((cand) => !isPlaceholderSup(cand)) || '';
 

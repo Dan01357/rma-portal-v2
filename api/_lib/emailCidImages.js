@@ -1,5 +1,28 @@
 const DEFAULT_MAX_TOTAL_IMAGE_BYTES = 14 * 1024 * 1024; // Stay safely under Gmail 25 MB limit after base64 expansion
-const FETCH_TIMEOUT_MS = 6000;
+const FETCH_TIMEOUT_MS = 8000;
+
+function extractGoogleDriveFileId(url) {
+  const s = String(url || '').trim();
+  if (!s) return null;
+  const patterns = [
+    /lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/i,
+    /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i,
+    /drive\.google\.com\/(?:uc|thumbnail)\?[^#]*\bid=([a-zA-Z0-9_-]+)/i
+  ];
+  for (const re of patterns) {
+    const m = s.match(re);
+    if (m && m[1]) return m[1];
+  }
+  return null;
+}
+
+function escapeHrefAttr(url) {
+  return String(url || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
 
 function inferImageExtensionAndMime(url, contentTypeHeader = '') {
   const ct = String(contentTypeHeader || '').split(';')[0].trim().toLowerCase();
@@ -22,6 +45,29 @@ function decodeUnescapeHtmlAttr(url) {
     .trim();
 }
 
+async function fetchSingleImageUrl(targetUrl, fetchFn) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetchFn(targetUrl, { signal: ctrl.signal, redirect: 'follow' });
+    if (!res?.ok) return null;
+    const ct = String(res.headers?.get ? res.headers.get('content-type') : '').toLowerCase();
+    // Reject HTML/JSON error pages (e.g., Google Drive interstitials) so broken files are never inlined
+    if (ct && (ct.startsWith('text/') || ct.includes('application/json') || ct.includes('application/xml'))) {
+      return null;
+    }
+    const ab = await res.arrayBuffer();
+    const content = Buffer.from(ab);
+    if (!content.length) return null;
+    const { ext, mime } = inferImageExtensionAndMime(targetUrl, ct);
+    return { content, mime, ext };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchImageBuffer(url, fetchFn = fetch) {
   const trimmed = decodeUnescapeHtmlAttr(url);
   const dataMatch = trimmed.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/i);
@@ -34,22 +80,23 @@ async function fetchImageBuffer(url, fetchFn = fetch) {
 
   if (!/^https?:\/\//i.test(trimmed)) return null;
 
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
-  try {
-    const res = await fetchFn(trimmed, { signal: ctrl.signal });
-    if (!res?.ok) return null;
-    const ct = res.headers?.get ? res.headers.get('content-type') : '';
-    const ab = await res.arrayBuffer();
-    const content = Buffer.from(ab);
-    if (!content.length) return null;
-    const { ext, mime } = inferImageExtensionAndMime(trimmed, ct);
-    return { content, mime, ext };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
+  const primary = await fetchSingleImageUrl(trimmed, fetchFn);
+  if (primary) return primary;
+
+  // Fallback for Google Drive links if primary CDN/export URL times out or returns interstitial HTML
+  const driveId = extractGoogleDriveFileId(trimmed);
+  if (driveId) {
+    const fallbacks = [
+      `https://drive.google.com/thumbnail?id=${driveId}&sz=w1200`,
+      `https://lh3.googleusercontent.com/d/${driveId}=w1200`
+    ].filter((u) => u !== trimmed);
+    for (const fbUrl of fallbacks) {
+      const fbRes = await fetchSingleImageUrl(fbUrl, fetchFn);
+      if (fbRes) return fbRes;
+    }
   }
+
+  return null;
 }
 
 /**
@@ -137,7 +184,8 @@ export async function inlineCidEmailImages({
       return `<img${before}src="cid:${cid}"${after}>`;
     }
     if (/^https?:\/\//i.test(decodedUrl)) {
-      return '<span style="font-size:11px;color:#64748b;font-style:italic;">[Proof image omitted due to size or fetch limit]</span>';
+      const safeHref = escapeHrefAttr(decodedUrl);
+      return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#1d4ed8;font-size:12px;font-weight:700;text-decoration:none;">📷 View Proof Photo</a>`;
     }
     return fullMatch;
   });

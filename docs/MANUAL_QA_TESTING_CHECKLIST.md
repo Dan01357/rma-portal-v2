@@ -2132,3 +2132,11 @@ Each test scenario defines:
 - [ ] **Instant-QR Reliable DB Sync:** Submit a new RMA → verify QR appears instantly with `"Saving to database..."` → `"Confirmed saved to records"`, and verify error banner + **Retry Save** when offline/failing.
 - [ ] **New RMA Email Photos + Subject-Matched `.xlsx` Attachment:** Submit a new RMA with damaged-item photo(s) → confirm the QR card renders without white screen, and the delivered email includes both inline `PROOF PHOTOS` / photo attachments AND `<RMA-YYYY-NNNNN-XXXXX>.xlsx` (matching the exact email subject with no date/time suffix).
 - [ ] **Process Consolidated Batch Button:** Select 2+ RMAs in Supplier Claims Hub and click **⚡ Process Consolidated Batch** → confirm `SimpleSupplierRtvWizardModal` opens cleanly with zero white screen.
+
+
+---
+
+## Section 2026-12-09: Critical Bug Fixes & Static Reference Regression Checks
+- [x] **TC-SUP-01 (Strict Pending Assignment — 3-Case Rule)**: Verify blank supplier stays `Pending Assignment` (zero catalog `products.supplier_name` fallback, zero external supplier email); explicit Supplier RTV name in Supplier Directory emails directory TO/CC; explicit Supplier RTV name not in directory saves name and stays internal-only.
+- [x] **TC-PHO-01 (RMASTATUS Follow-Up Proof Photos & Race Guard)**: Verify `daily-followup` skips `media_upload_pending: true` / fresh (<3 min) empty-photo RMAs, inlines proof photos via CID (with Google Drive thumbnail retry & clickable link fallback).
+- [x] **TC-RUN-01 (Zero Undefined References & Hard-Refresh Stability)**: Verify `npm run lint:undef` exits 0 (0/122 undefined references) and `/admin` hard refresh + all 7 sidebar tabs pass Playwright with zero `pageerror` / `ReferenceError`.

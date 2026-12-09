@@ -286,20 +286,15 @@ export function resolveReportPartyAndEmails(report, catalogProducts = [], option
     ? meta.follow_up
     : {};
 
-  const bc = String(report?.barcode || '').trim();
-  const matchedCatalog = (Array.isArray(catalogProducts) && bc)
-    ? catalogProducts.find((p) => p?.barcode && String(p.barcode).trim() === bc)
-    : null;
-
   const explicitSupplier = options.supplierName;
   const rawSup = String(report?.supplier_name || report?.supplierName || '').trim();
+  // Strictly NEVER fall back to catalog `products.supplier_name` — an unassigned RMA MUST remain "Pending Assignment"
+  // and stay internal-only until explicitly assigned by an Admin or entered by the Supplier RTV reporter.
   const supplierCandidate = [
     explicitSupplier,
     pickup.supplier_name,
     rawSup,
-    report?.supplier,
-    matchedCatalog?.supplier_name,
-    matchedCatalog?.supplierName
+    report?.supplier
   ].find((cand) => !isPlaceholderSupplier(cand));
 
   const supplierName = supplierCandidate ? String(supplierCandidate).trim() : '';
@@ -316,32 +311,38 @@ export function resolveReportPartyAndEmails(report, catalogProducts = [], option
     (followUp.supplier_email_cleared && (!hasValidSupplier || normalizeSupplierGroupKey(followUp.supplier_name) === supplierKey))
   );
 
-  const dirContact = options.directory
+  const dirContact = (hasValidSupplier && options.directory)
     ? lookupSupplierDirectoryContact(options.directory, supplierName)
     : null;
 
-  const supplierEmailTo = isExplicitlyCleared && !options.supplierEmailTo && !report?.supplier_email_to
+  const supplierEmailTo = !hasValidSupplier
     ? ''
-    : firstNonEmptyEmailString([
-        options.supplierEmailTo,
-        report?.supplier_email_to,
-        followUp.supplier_email_to,
-        pickup.supplier_email_to,
-        dirContact ? dirContact.emailToList.join(', ') : ''
-      ]);
+    : (isExplicitlyCleared && !options.supplierEmailTo && !report?.supplier_email_to
+        ? ''
+        : firstNonEmptyEmailString([
+            options.supplierEmailTo,
+            report?.supplier_email_to,
+            followUp.supplier_email_to,
+            pickup.supplier_email_to,
+            dirContact ? dirContact.emailToList.join(', ') : ''
+          ]));
 
-  const supplierEmailCc = isExplicitlyCleared && !options.supplierEmailCc && !report?.supplier_email_cc
+  const supplierEmailCc = !hasValidSupplier
     ? ''
-    : firstNonEmptyEmailString([
-        options.supplierEmailCc,
-        report?.supplier_email_cc,
-        followUp.supplier_email_cc,
-        pickup.supplier_email_cc,
-        dirContact ? dirContact.emailCcList.join(', ') : ''
-      ]);
+    : (isExplicitlyCleared && !options.supplierEmailCc && !report?.supplier_email_cc
+        ? ''
+        : firstNonEmptyEmailString([
+            options.supplierEmailCc,
+            report?.supplier_email_cc,
+            followUp.supplier_email_cc,
+            pickup.supplier_email_cc,
+            dirContact ? dirContact.emailCcList.join(', ') : ''
+          ]));
 
-  const toEmails = splitEmailStringOrList(supplierEmailTo);
-  const ccEmails = splitEmailStringOrList(supplierEmailCc).filter((e) => !toEmails.includes(e));
+  const toEmails = hasValidSupplier ? splitEmailStringOrList(supplierEmailTo) : [];
+  const ccEmails = hasValidSupplier
+    ? splitEmailStringOrList(supplierEmailCc).filter((e) => !toEmails.includes(e))
+    : [];
 
   return {
     supplierName: supplierName || 'Pending Assignment',

@@ -111,19 +111,14 @@ function extractPhotoLink(r) {
 }
 
 /**
- * Resolve master supplier name with robust fallback to catalog products
+ * Resolve report supplier name strictly from the RMA record (never fall back to catalog products).
  */
-export function resolveExportSupplier(r, savedProducts = []) {
+export function resolveExportSupplier(r) {
   if (!r) return 'Pending Assignment';
-  const cleanBarcode = String(r.barcode || '').trim();
-  const matched = (Array.isArray(savedProducts) && cleanBarcode)
-    ? savedProducts.find(p => p.barcode && String(p.barcode).trim() === cleanBarcode)
-    : null;
-
+  const pickupSup = String(r?.ai_document_metadata?.supplier_pickup?.supplier_name || '').trim();
+  if (isRealSupplierName(pickupSup)) return pickupSup;
   const rawSup = String(r.supplier_name || r.supplier || '').trim();
   if (isRealSupplierName(rawSup)) return rawSup;
-  if (matched?.supplier_name && isRealSupplierName(matched.supplier_name)) return matched.supplier_name.trim();
-  if (matched?.supplierName && isRealSupplierName(matched.supplierName)) return matched.supplierName.trim();
   return 'Pending Assignment';
 }
 
