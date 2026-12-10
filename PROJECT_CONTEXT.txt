@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-10T00:52:57.337Z
+Generated At: 2026-12-10T01:30:30.883Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -215,7 +215,8 @@ rma-portal-v2/
 │   │   │   │   ├── dailyFollowUpHandler.test.mjs
 │   │   │   │   ├── rmaFixes20261205.test.mjs
 │   │   │   │   ├── rmaFixes20261209.test.mjs
-│   │   │   │   └── supplierDirectoryIsolation.test.mjs
+│   │   │   │   ├── supplierDirectoryIsolation.test.mjs
+│   │   │   │   └── unifiedCustomerCreditMemo.test.mjs
 │   │   ├── 01-public-intake.spec.js
 │   │   ├── 02-admin-catalog-invites.spec.js
 │   │   ├── 03-hubs-and-sandbox.spec.js
@@ -1501,7 +1502,7 @@ All endpoints below reside under `https://rma-portal-v2.vercel.app`:
 | `GET` | `/api/v1/products/:id`| **Yes** | Get product details by barcode or ID |
 | `GET` | `/api/v1/credit-memos`| **Yes** | List credit memos |
 | `POST` | `/api/v1/credit-memos`| **Yes** | Issue a credit memo voucher (editable Finance Head) |
-| `GET` | `/api/v1/credit-memos/:id`| **Yes** | Get single credit memo voucher |
+| `GET` | `/api/v1/credit-memos/:id`| **Yes** | Get single credit memo voucher (historical records render in unified Dual-Copy Letter format in UI) |
 | `GET` | `/api/v1/rma-email-edit`| **Google JWT + Invite** | Load scoped RMA record for multi-recipient (`To` + `CC`) never-expiring email editor link (enforces Live/Test isolation) |
 | `PATCH`| `/api/v1/rma-email-edit`| **Google JWT + Invite** | Save scoped single-item RMA product/SKU/price/expiry/lot/warehouse/AE/SI/DR/PO updates (routed via `/api/v1/rma?action=email-edit`) |
 | `GET`/`POST` | `/api/send-email?action=daily-matrix` | **Cron Secret / Admin JWT** | Daily 1:00 PM PHT (`05:00 UTC` / editable `HH:mm Asia/Manila`) automated & manual Overall RMA Matrix, Daily Summary & 3-Tab Audit Matrix (`.xlsx`) email dispatcher (`API_ROUTE_COUNT === 12`) |
@@ -1901,6 +1902,7 @@ Open `http://localhost:5173` in your browser.
 - **Supplier Emails Directory Single Source of Truth:** Enforced `admin`/`super_admin`-only visibility with Live/Test mode isolation; embedded hidden `SupplierDirectory` sheet + non-blocking Excel Data Validation dropdown + `VLOOKUP` To/CC formulas in New RMA `.xlsx` attachments; added auto-upsert on email/Excel edits and Public Supplier RTV dropdown tallying.
 - **Instant-QR Reliable DB Sync:** Persists core `rma_reports` rows immediately before background Drive photo uploads, with live save-confirmation status, `beforeunload` protection, and a **Retry Save** button on failure.
 - **Stage-Driven Customer Hub & Non-Blocking Credit Memo (2026-12-09):** Enforces strict 4-stage Customer Hub row/bulk/QR actions (`Dispatch Pickup` → `Confirm Arrival` → `Process Resolution` / `Reject Claim` → `Edit Resolution`), removes the Supplier-only 10-day SLA countdown from Customer Hub, unifies the independent 3-state Reorder pill (`No` / `Needs Reorder` / `Reordered`), allows direct item/price entry on unassigned-SKU Credit Memos, checks all 3 independent daily Excel report schedules in the Admin browser fallback scheduler, and uses `EmailChipInput` across all Invite streams.
+- **Unified Customer Hub Letter Dual-Copy Forms & Single Credit Memo Flow (2026-12-10):** Unifies Customer Hub Credit Memo & Replacement printable forms into the exact 8.5" × 11" Letter Dual-Copy Pure B&W Ink-Saver format with Non-VAT breakdown and 3-column signatures (`FINANCE HEAD`, `ACCOUNT EXECUTIVE`, `RECEIVED & ACKNOWLEDGED`), removes the duplicate `CreditMemoModal` / `CreditMemoVoucherModal` flow from Customer Hub while preserving & printing historical `credit_memos` in the unified template, and cleans up all leftover Supplier RTV labels, Supplier Directory bindings, and 10-day countdown widgets inside Customer Hub.
 
 --- END FILE: README.md ---
 
@@ -5044,6 +5046,39 @@ Each test scenario defines:
 > - **Items #53–#55 (2026-12-09 Batch 3):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Reset-to-Pending metadata cleanup & QR live DB/batch sibling lookup, Customer Hub single active stage badge + sticky bulk bar + filter bar & column sizing, and Customer Hub / Credit Memo / Invites modal UX polish.
 > - **Items #56–#59 (2026-12-09 Batch 4):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Strict Customer Hub vs. Supplier RTV data/UI/email separation (zero `supplier_name` on Customer Hub RMAs, no Supplier RTV templates or 10-day countdown), server-side Test Mode Live-Directory & synthetic-domain SMTP guards (`api/send-email.js`), Customer Dispatch/Arrival/Reject Test Mode To/CC routing, and Playwright `@pingcon-test.local` leak cleanup.
 > - **Items #60–#63 (2026-12-10 Batch 1):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Customer Directory (Live/Test isolated + Sidebar under Directory & Locations), Customer Hub Dispatch Pickup Destination selector + auto-fill + quick-save, Base64 photo upload fix (`catalogService.uploadPhoto`) across Customer Hub modals + Timestamp Camera (`CameraCaptureModal`) + lightbox thumbnails, clean structured items table, and upgraded enterprise `[Pickup Team Dispatched]` email template.
+> - **Items #64–#66 (2026-12-10 Batch 2):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Unified Customer Hub Letter Dual-Copy B&W Credit Memo & Replacement printable forms (3-column Finance Head / Account Executive / Customer Signature block + Non-VAT breakdown), removal of duplicate `CreditMemoModal` / `CreditMemoVoucherModal` flow from Customer Hub (preserving historical `credit_memos` records cleanly in the unified template), and complete removal of leftover Supplier RTV naming, Supplier Directory bindings, and 10-day timeline widgets inside Customer Hub.
+
+---
+
+## ⏳ READY FOR PLAYWRIGHT VERIFICATION — 2026-12-10 Batch 2 (Items #64–#66)
+
+### 64. Unified Customer Hub Letter Dual-Copy B&W Credit Memo & Replacement Forms
+- **Files Changed:** `src/components/SupplierPickupFormModal.jsx`, `src/utils/pickupFormPdf.js`
+- **What to Verify with Playwright:**
+  1. In Test Mode Customer Hub, open a resolved Credit Memo or Replacement RMA and click **Credit Memo Form** / **Replacement Form**.
+  2. Assert the toolbar matches Supplier RTV Letter forms: `Our Company` selector + full company address, `Separated Full Pages (Dedicated Paper per Copy)` vs `Combined 1-Page (Cut at 50%)`, `Our Company Copies` & `Customer Copies` steppers, `1 + 1 (2 Papers)` & `2 Ours + 1 Theirs (3 Papers)` presets, `Total Output` counter, and `Auto-Combine Identical Items` toggle (on consolidated batches).
+  3. Assert pure Customer Hub text (zero `Supplier RTV`, `Debit Claim`, or `AP Deduction`):
+     - Copy badges: `COPY 1 OF 2 — OUR COMPANY COPY (PINGCON RETAIN)` and `COPY 2 OF 2 — CUSTOMER COPY` (+ `[TEST MODE RECORD]` in Test Mode).
+     - Titles: `CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM` / `CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM`.
+     - Party & Logistics Box: `Customer / Store / Organization Name`, `Customer Address / Branch`, `Representative / Driver Name`, `Vehicle Plate # & Valid ID (When Applicable)`, `Handover Date & Time (YYYY-MM-DD HH:mm)`, `Contact #`.
+     - Itemized table footer includes `Non-VAT Base`, `12% VAT`, and `Grand Total (w/ 12% VAT)`.
+     - 3-column signature block (`[data-testid="customer-form-signatures"]`): `FINANCE HEAD` (defaulting to `Analiza B. Benoza` + `Prepared Date & Time (YYYY-MM-DD HH:mm)`), `ACCOUNT EXECUTIVE` (`Customer Coordination`), and `RECEIVED & ACKNOWLEDGED` (`(Customer Signature)` / `Customer Authorized Rep`).
+
+### 65. Removal of Duplicate Credit Memo Flow & Historical Record Compatibility
+- **Files Changed:** `src/App.jsx`, `src/components/CustomerHubTab.jsx`, `src/components/CreditMemosTab.jsx`, `src/components/QuickRMAActionModal.jsx`, `src/components/TestModeSandboxTab.jsx`, `src/components/SimpleSupplierRtvWizardModal.jsx`
+- **What to Verify with Playwright:**
+  1. In Customer Hub bulk bar, row `...` menu, `QuickRMAActionModal`, and `CreditMemosTab`, assert zero `Consolidated CM`, `+ Credit Memo`, `Issue Credit Memo`, or `Edit CM` duplicate buttons exist.
+  2. Complete a Customer Hub `Process Resolution` → `Customer Credit Memo / Return Handover` (without requiring Truck Plate / Driver Name) → assert a `CM-` ref is generated and the record appears in **Credit Memos Ledger** alongside historical `credit_memos` rows.
+  3. Click any historical Credit Memo row or Print icon in **Credit Memos Ledger** → assert it opens cleanly inside the unified Dual-Copy Letter modal (`SupplierPickupFormModal`).
+
+### 66. Zero Leftover Supplier RTV Naming, Supplier Directory & 10-Day Timeline in Customer Hub
+- **Files Changed:** `src/components/QuickRMAActionModal.jsx`, `src/components/SupplierFollowUpModal.jsx`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/components/CreditMemosTab.jsx`, `src/services/catalogService.js`
+- **What to Verify with Playwright:**
+  1. Open `QuickRMAActionModal` on any Customer Hub (`customer_inbound`) RMA → assert:
+     - `Credit Memo Form` / `Replacement Form` (never `Debit Claim Form`), `Process Resolution / Handover` (never `Open 4-Choice / Pickup Window`), `Edit Customer & Email` / `+ Set Customer & Email` (never `Edit Supplier & Email`), and `Customer / Branch:` (never `Supplier:`).
+     - `[data-testid="customer-hub-lifecycle-strip"]` (`Customer Return Lifecycle Progress`) renders instead of `4-Step & 10-Day Pickup Timeline` (zero 10-day supplier countdown).
+     - Clicking `Edit Customer & Email` opens the Customer Directory-backed editor (`[data-testid="followup-customer-name-input"]`, `Customer Email (To)`, `Save Customer & Email`) with zero Supplier Directory or 10-day SLA toggle.
+     - Collapsed `Advanced / Danger Zone` reads `Reset Customer Return Workflow to Pending` (zero `10-Day Countdown` or `supplier name`).
 
 ---
 
@@ -6399,6 +6434,19 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 - **Non-Blocking Credit Memo Direct Entry:** Admins can open `CreditMemoModal` even for unassigned-SKU or ₱0.00 RMAs. An inline warning prompts entering the Product Name, optional SKU, and Unit Price directly (both Single and Consolidated modes) without forcing catalog SKU assignment first.
 - **Unified 3-State Reorder Pill:** Removed legacy `Reorder: Pending` pill; every Customer Hub RMA and Warehouse Arrival row shares a single independent 3-state Reorder status (`Reorder: No` / `Needs Reorder` / `✓ Reordered`).
 - **3-Schedule Browser Fallback & Invite Email Chips:** Admin browser fallback scheduler checks all 3 independent PHT schedules (`Overall RMA Matrix`, `Daily RMA Summary`, `3-Tab Audit Matrix`), and `CustomerRMAInvitesModal` uses `EmailChipInput` (`+ Add` + chips) across all 3 stream tabs in both Live and Test modes.
+
+---
+
+## 2026-12-10 (Batch 2): Unified Customer Hub Letter Dual-Copy Forms, Single Credit Memo Flow & Supplier RTV Cleanup
+- **Unified Letter Dual-Copy B&W Print & PDF Forms (`SupplierPickupFormModal.jsx` + `pickupFormPdf.js`):**
+  - Customer Hub Credit Memo (`CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM`) and Replacement (`CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM`) now share the exact 8.5" × 11" Letter Pure B&W Ink-Saver toolbar used by Supplier RTV (`Our Company` selector, `Separated Full Pages` vs. `Combined 1-Page (Cut at 50%)`, `Our Company Copies` / `Customer Copies` steppers & presets, `Auto-Combine Identical Items`, and `Open RMA Drive Folder`).
+  - Copy badges use `COPY 1 OF 2 — OUR COMPANY COPY (PINGCON RETAIN)` and `COPY 2 OF 2 — CUSTOMER COPY` (plus `[TEST MODE RECORD]` in Test Mode).
+  - Includes Customer Party & Logistics Info Box, Non-VAT Base / 12% VAT / Grand Total breakdown, and the 3-column signature block (`FINANCE HEAD` defaulting to `Analiza B. Benoza` + Prepared Date/Time, `ACCOUNT EXECUTIVE` / `Customer Coordination`, and `RECEIVED & ACKNOWLEDGED` / `(Customer Signature)`).
+- **Single Credit Memo Flow (Zero Duplicate Entry Points):**
+  - Removed the duplicate `CreditMemoModal.jsx` / `CreditMemoVoucherModal.jsx` entry points from Customer Hub, `QuickRMAActionModal`, and `CreditMemosTab`. New Customer Credit Memos are issued through **Customer Returns → Process Resolution (`Customer Credit Memo / Return Handover`)**, auto-generating a `CM-` reference (with Driver/Plate optional when applicable).
+  - **Credit Memos Ledger (`CreditMemosTab.jsx`)** merges historical `credit_memos` records with unified `customer_credit` RMAs and prints all records via the unified Dual-Copy Letter modal.
+- **Complete Supplier RTV Cleanup Inside Customer Hub:**
+  - `QuickRMAActionModal.jsx`, `SupplierFollowUpModal.jsx`, and `SimpleSupplierRtvWizardModal.jsx` hide the 10-day Supplier RTV timeline in Customer Hub (showing `Customer Return Lifecycle Progress` instead), replace `Debit Claim Form` → `Credit Memo Form`, replace `Edit Supplier & Email` → `Edit Customer & Email` (backed strictly by `customerDirectoryService`), and remove all `SUPPLIER:` / `10-Day Countdown` / `AP Deduction` jargon.
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -19136,8 +19184,6 @@ import TestModeSandboxTab from './components/TestModeSandboxTab';
 import CustomerHubTab from './components/CustomerHubTab';
 import ArchiveAndTrashTab from './components/ArchiveAndTrashTab';
 import { exportRMAReportsToXlsx, exportCustomerInboundRMAsToXlsx, exportSupplierOutboundClaimsToXlsx } from './utils/exportCsv';
-import CreditMemoModal from './components/CreditMemoModal';
-import CreditMemoVoucherModal from './components/CreditMemoVoucherModal';
 import ProductEditModal from './components/ProductEditModal';
 import ImageLightboxModal from './components/ImageLightboxModal';
 import NotificationBell from './components/NotificationBell';
@@ -19474,16 +19520,10 @@ export default function App() {
 
   const [staffList, setStaffList] = useState([]);
 
-  // Credit Memos State
+  // Credit Memos State (historical ledger records; unified printing via SupplierPickupFormModal)
   const [creditMemosList, setCreditMemosList] = useState([]);
-  const [isCreditMemoModalOpen, setIsCreditMemoModalOpen] = useState(false);
-  const [selectedCreditMemoReport, setSelectedCreditMemoReport] = useState(null);
-  const [selectedCreditMemoReports, setSelectedCreditMemoReports] = useState([]);
-  const [editingCreditMemo, setEditingCreditMemo] = useState(null);
-  const [creditMemoWarningTarget, setCreditMemoWarningTarget] = useState(null);
-  const [voucherModalMemo, setVoucherModalMemo] = useState(null);
-  const [voucherModalMemos, setVoucherModalMemos] = useState([]);
-  const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
+  const [pickupFormCreditMemo, setPickupFormCreditMemo] = useState(null);
+  const [pickupFormCreditMemos, setPickupFormCreditMemos] = useState([]);
   const [qrModalReport, setQrModalReport] = useState(null);
   const [qrModalReports, setQrModalReports] = useState([]);
   const [sessionSubmittedLiveReports, setSessionSubmittedLiveReports] = useState(() => readSessionSubmittedQrs(false));
@@ -20174,6 +20214,8 @@ export default function App() {
   };
 
   const openPickupFormModal = (reportOrList) => {
+    setPickupFormCreditMemo(null);
+    setPickupFormCreditMemos([]);
     if (Array.isArray(reportOrList)) {
       const list = reportOrList.filter(Boolean);
       if (list.length === 0) return;
@@ -20808,52 +20850,11 @@ export default function App() {
     });
   };
 
-  // Credit Memo Handlers
-  const handleOpenCreditMemoForReport = (reportOrList) => {
-    if (!canManageCreditMemos) {
-      showToast('Only Admin or Super Admin can issue Finance Credit Memos.', 'error');
-      return;
-    }
-    const list = Array.isArray(reportOrList)
-      ? reportOrList.filter(Boolean)
-      : (reportOrList ? [reportOrList] : []);
-    if (list.length === 0) return;
-
-    // Non-blocking: open CreditMemoModal directly even if SKU is unassigned or price is ₱0.00
-    // (inline warning & direct price/item editing are handled inside CreditMemoModal)
-    setSelectedCreditMemoReport(list[0]);
-    setSelectedCreditMemoReports(list);
-    setEditingCreditMemo(null);
-    setIsCreditMemoModalOpen(true);
-  };
-
   // Physical Triage & Inspection Handler
   const handleInspectTriageForReport = (report) => {
     if (!report) return;
     setQuickRmaNumber(report.rma_number);
     setIsQuickRmaModalOpen(true);
-  };
-
-  const handleOpenCreateCreditMemo = () => {
-    if (!canManageCreditMemos) {
-      showToast('Only Admin or Super Admin can issue Finance Credit Memos.', 'error');
-      return;
-    }
-    setSelectedCreditMemoReport(null);
-    setSelectedCreditMemoReports([]);
-    setEditingCreditMemo(null);
-    setIsCreditMemoModalOpen(true);
-  };
-
-  const handleEditCreditMemo = (memo) => {
-    if (!canManageCreditMemos) {
-      showToast('Only Admin or Super Admin can edit Finance Credit Memos.', 'error');
-      return;
-    }
-    setSelectedCreditMemoReport(null);
-    setSelectedCreditMemoReports([]);
-    setEditingCreditMemo(memo);
-    setIsCreditMemoModalOpen(true);
   };
 
   // Edit item from Return Reports to save into Products catalog
@@ -20908,14 +20909,17 @@ export default function App() {
   };
 
   const handleViewCreditMemoVoucher = (memoOrMemos) => {
+    setPickupFormReport(null);
+    setPickupFormReports([]);
     if (Array.isArray(memoOrMemos)) {
-      setVoucherModalMemos(memoOrMemos);
-      setVoucherModalMemo(memoOrMemos[0] || null);
-    } else {
-      setVoucherModalMemo(memoOrMemos);
-      setVoucherModalMemos(memoOrMemos ? [memoOrMemos] : []);
+      const list = memoOrMemos.filter(Boolean);
+      if (list.length === 0) return;
+      setPickupFormCreditMemos(list);
+      setPickupFormCreditMemo(list[0]);
+    } else if (memoOrMemos) {
+      setPickupFormCreditMemo(memoOrMemos);
+      setPickupFormCreditMemos([memoOrMemos]);
     }
-    setIsVoucherModalOpen(true);
   };
 
   const requestDeleteCreditMemo = (memo) => {
@@ -24392,9 +24396,6 @@ export default function App() {
                       onViewPhoto={(photoObj) => setLightboxPhoto(photoObj)}
                       onViewExplanation={(info) => setViewingExplanationModal(info)}
                       onEditProductFromReport={handleEditProductFromReport}
-                      onOpenCreditMemo={handleOpenCreditMemoForReport}
-                      onOpenCreateCreditMemo={handleOpenCreateCreditMemo}
-                      onEditCreditMemo={handleEditCreditMemo}
                       onViewCreditMemoVoucher={handleViewCreditMemoVoucher}
                       onPrintBulkCreditMemos={handleViewCreditMemoVoucher}
                       onRequestDeleteCreditMemo={requestDeleteCreditMemo}
@@ -24479,13 +24480,13 @@ export default function App() {
                       )}
                       <CreditMemosTab
                         creditMemosList={creditMemoScopeIsTest ? testCreditMemosList : liveCreditMemosList}
-                        onOpenCreateModal={handleOpenCreateCreditMemo}
-                        onEditCreditMemo={handleEditCreditMemo}
                         onViewVoucher={handleViewCreditMemoVoucher}
+                        onOpenPickupForm={(reportOrList) => openPickupFormModal(reportOrList)}
                         onPrintBulk={handleViewCreditMemoVoucher}
                         onRequestDeleteCreditMemo={requestDeleteCreditMemo}
                         onRequestBulkDeleteCreditMemo={requestBulkDeleteCreditMemos}
                         recentReportsList={creditMemoScopeIsTest ? testReportsList : liveReportsList}
+                        savedProductsList={savedProductsList}
                         currentUser={currentUser}
                         isTestMode={creditMemoScopeIsTest}
                       />
@@ -24673,9 +24674,6 @@ export default function App() {
                         setCreditMemoScopeIsTest(true);
                         setAdminActiveTab('credit_memos');
                       }}
-                      onOpenCreateCreditMemo={handleOpenCreateCreditMemo}
-                      onOpenCreditMemoForReport={handleOpenCreditMemoForReport}
-                      onEditCreditMemo={handleEditCreditMemo}
                       onViewCreditMemoVoucher={handleViewCreditMemoVoucher}
                       onRequestDeleteCreditMemo={requestDeleteCreditMemo}
                       onRequestBulkDeleteCreditMemos={requestBulkDeleteCreditMemos}
@@ -24899,139 +24897,6 @@ export default function App() {
         }}
       />
 
-      {/* Finance Credit Memo Issue / Edit Modal */}
-      <CreditMemoModal
-        isOpen={isCreditMemoModalOpen}
-        onClose={() => {
-          setIsCreditMemoModalOpen(false);
-          setSelectedCreditMemoReport(null);
-          setSelectedCreditMemoReports([]);
-          setEditingCreditMemo(null);
-          restoreQuickRmaIfPending();
-        }}
-        report={selectedCreditMemoReport}
-        reports={selectedCreditMemoReports}
-        creditMemo={editingCreditMemo}
-        currentUser={currentUser}
-        isTestMode={Boolean(
-          adminActiveTab === 'sandbox' ||
-          (adminActiveTab === 'credit_memos' && creditMemoScopeIsTest) ||
-          isTestRecord(editingCreditMemo) ||
-          isTestRecord(selectedCreditMemoReport) ||
-          selectedCreditMemoReports.some(r => isTestRecord(r))
-        )}
-        reportsList={
-          Boolean(
-            adminActiveTab === 'sandbox' ||
-            (adminActiveTab === 'credit_memos' && creditMemoScopeIsTest) ||
-            isTestRecord(editingCreditMemo) ||
-            isTestRecord(selectedCreditMemoReport) ||
-            selectedCreditMemoReports.some(r => isTestRecord(r))
-          )
-            ? testReportsList.filter(r => r.rma_type === 'customer_inbound' || !r.rma_type)
-            : customerInboundReports
-        }
-        savedProductsList={savedProductsList}
-        creditMemosCount={
-          Boolean(
-            adminActiveTab === 'sandbox' ||
-            (adminActiveTab === 'credit_memos' && creditMemoScopeIsTest) ||
-            isTestRecord(editingCreditMemo) ||
-            isTestRecord(selectedCreditMemoReport) ||
-            selectedCreditMemoReports.some(r => isTestRecord(r))
-          )
-            ? testCreditMemosList.length
-            : liveCreditMemosList.length
-        }
-        onAssignSku={(targetRep) => {
-          setIsCreditMemoModalOpen(false);
-          handleEditProductFromReport(targetRep);
-        }}
-        onSaved={(memo) => {
-          if (memo) {
-            const linkedRmas = new Set(getCreditMemoRmaNumbers(memo).map(String));
-            const linkedIds = new Set([
-              ...(Array.isArray(memo.consolidated_report_ids) ? memo.consolidated_report_ids : []),
-              memo.report_id
-            ].filter(Boolean).map(String));
-            setRecentReportsList(prev => prev.map(r => {
-              if (
-                (r.rma_number && linkedRmas.has(String(r.rma_number))) ||
-                (r.id && linkedIds.has(String(r.id)))
-              ) {
-                return { ...r, status: 'credit_memo_issued' };
-              }
-              return r;
-            }));
-          }
-          refreshAllData();
-          showToast(`Credit Memo ${memo.credit_memo_number} saved!`, 'success');
-          restoreQuickRmaIfPending();
-        }}
-        onViewVoucher={(memo) => {
-          setVoucherModalMemo(memo);
-          setIsVoucherModalOpen(true);
-        }}
-      />
-
-      {/* FINANCIAL VALIDATION & SAFETY GUARD MODAL FOR CREDIT MEMO */}
-      {creditMemoWarningTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-amber-500/30 max-w-md w-full p-6 shadow-2xl space-y-4 animate-in zoom-in-95">
-            <div className="flex items-start gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-950/80 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 shadow-inner">
-                <AlertTriangle className="w-6 h-6" />
-              </div>
-              <div className="space-y-1.5 min-w-0">
-                <h4 className="text-sm font-black text-slate-900 dark:text-white">
-                  {creditMemoWarningTarget.title || "Financial Validation & Safety Guard"}
-                </h4>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {creditMemoWarningTarget.message || "Cannot issue Finance Credit Memo for ₱0.00 or unassigned SKU. Please click 'Assign SKU' first to register the official item code and verified price into the catalog."}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setCreditMemoWarningTarget(null)}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
-              >
-                Dismiss
-              </button>
-              {creditMemoWarningTarget.item && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = creditMemoWarningTarget.item;
-                    setCreditMemoWarningTarget(null);
-                    handleEditProductFromReport(target);
-                  }}
-                  className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-blue-500/20 cursor-pointer"
-                >
-                  <Package className="w-3.5 h-3.5" />
-                  <span>Assign SKU Now</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Official Printable Credit Memorandum Voucher Modal */}
-      <CreditMemoVoucherModal
-        isOpen={isVoucherModalOpen}
-        onClose={() => {
-          setIsVoucherModalOpen(false);
-          setVoucherModalMemo(null);
-          setVoucherModalMemos([]);
-          restoreQuickRmaIfPending();
-        }}
-        creditMemo={voucherModalMemo}
-        creditMemos={voucherModalMemos}
-      />
-
       {/* QR-Triggered Customer Hub Pickup Dispatch Modal (Stage 1: Pending) */}
       <CustomerPickupDispatchModal
         isOpen={Boolean(qrPickupDispatchReports)}
@@ -25164,27 +25029,12 @@ export default function App() {
           setIsQuickRmaModalOpen(false);
           handleEditProductFromReport(reportToEdit);
         }}
-        onOpenCreditMemo={(rep, existing) => {
-          const currentRma = rep?.rma_number || quickRmaNumber;
-          setQuickRmaNumber(currentRma);
-          setPendingQuickRmaNumber(currentRma);
-          setIsQuickRmaModalOpen(false);
-          if (existing) {
-            setEditingCreditMemo(existing);
-            setSelectedCreditMemoReport(rep);
-            setSelectedCreditMemoReports([]);
-            setIsCreditMemoModalOpen(true);
-          } else {
-            handleOpenCreditMemoForReport(rep);
-          }
-        }}
         onViewCreditMemoVoucher={(memo) => {
           const currentRma = memo?.rma_number || quickRmaNumber;
           setQuickRmaNumber(currentRma);
           setPendingQuickRmaNumber(currentRma);
           setIsQuickRmaModalOpen(false);
-          setVoucherModalMemo(memo);
-          setIsVoucherModalOpen(true);
+          handleViewCreditMemoVoucher(memo);
         }}
         onViewReportQR={(rep) => {
           const currentRma = rep?.rma_number || quickRmaNumber;
@@ -25278,16 +25128,25 @@ export default function App() {
         }}
       />
 
-      {/* Standalone Dual-Copy US Letter Pickup Form Preview / Re-print Modal */}
+      {/* Standalone Unified Dual-Copy US Letter Form Preview / Re-print Modal (Supplier RTV + Customer Hub + Historical Credit Memos) */}
       <SupplierPickupFormModal
-        isOpen={Boolean(pickupFormReport) || pickupFormReports.length > 0}
+        isOpen={
+          Boolean(pickupFormReport) ||
+          pickupFormReports.length > 0 ||
+          Boolean(pickupFormCreditMemo) ||
+          pickupFormCreditMemos.length > 0
+        }
         onClose={() => {
           setPickupFormReport(null);
           setPickupFormReports([]);
+          setPickupFormCreditMemo(null);
+          setPickupFormCreditMemos([]);
           restoreQuickRmaIfPending();
         }}
         report={pickupFormReport}
         reports={pickupFormReports}
+        creditMemo={pickupFormCreditMemo}
+        creditMemos={pickupFormCreditMemos}
         allReports={recentReportsList}
         catalogProducts={savedProductsList}
       />
@@ -29090,19 +28949,21 @@ import {
   formatSaveFileTimestamp,
   getCreditMemoConsolidatedItems,
   getCreditMemoRmaNumbers,
-  compareRmaNumbers
+  compareRmaNumbers,
+  computeItemPiecesAndValue,
+  isTestRecord
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 
 export default function CreditMemosTab({
   creditMemosList = [],
-  onOpenCreateModal,
-  onEditCreditMemo,
   onViewVoucher,
+  onOpenPickupForm = null,
   onPrintBulk,
   onRequestDeleteCreditMemo,
   onRequestBulkDeleteCreditMemo,
   recentReportsList = [],
+  savedProductsList = [],
   currentUser,
   isTestMode = false
 }) {
@@ -29118,25 +28979,97 @@ export default function CreditMemosTab({
   const [pageSize, setPageSize] = useState(10);
   const [selectedMemoNumbers, setSelectedMemoNumbers] = useState(new Set());
 
-  // Extract unique suppliers from credit memos
+  // Merge historical `credit_memos` records + unified Customer Hub `customer_credit` RMAs
+  const mergedCreditMemos = useMemo(() => {
+    const list = (creditMemosList || []).map((m) => ({ ...m, _source: 'credit_memos' }));
+    const knownCmNumbers = new Set(
+      list.map((m) => String(m.credit_memo_number || '').trim().toUpperCase()).filter(Boolean)
+    );
+    const knownRmas = new Set();
+    list.forEach((m) => {
+      getCreditMemoRmaNumbers(m).forEach((num) => knownRmas.add(String(num).trim().toUpperCase()));
+    });
+
+    const groupedUnified = new Map();
+    (recentReportsList || []).forEach((r) => {
+      if (!r || r.rma_type === 'supplier_outbound') return;
+      if (Boolean(isTestRecord(r)) !== Boolean(isTestMode)) return;
+      const meta = r.ai_document_metadata || {};
+      const pu = meta.supplier_pickup || {};
+      const cpu = meta.customer_pickup || {};
+      const disp = String(pu.disposition || meta.simple_rtv_disposition || r.disposition || '').toLowerCase();
+      if (disp !== 'customer_credit') return;
+      const rmaNum = String(r.rma_number || r.rmaNumber || '').trim();
+      if (!rmaNum || knownRmas.has(rmaNum.toUpperCase())) return;
+      const claimNo = String(pu.claim_number || '').trim() || `CM-${rmaNum}`;
+      const key = claimNo.toUpperCase();
+      if (knownCmNumbers.has(key)) return;
+
+      const calc = computeItemPiecesAndValue(r, savedProductsList);
+      if (!groupedUnified.has(key)) {
+        groupedUnified.set(key, {
+          credit_memo_number: claimNo,
+          rma_number: rmaNum,
+          supplier_name: cpu.destination_name || pu.customer_name || r.store_branch || r.customer_name || 'Wholesale Customer',
+          product_name: r.name || r.product_name || 'Item',
+          barcode: r.barcode || 'N/A',
+          sku: r.code || r.sku || '',
+          quantity: 0,
+          unit_name: r.unit_name || 'pc',
+          unit_price: calc.recordedUnitPrice || 0,
+          amount: 0,
+          credit_amount: 0,
+          pull_out_ref: pu.pull_out_ref || 'Customer Hub Resolution',
+          pull_out_date: formatDateYmd(pu.picked_up_at || meta.simple_rtv_updated_at || r.created_at) || '',
+          credit_issued_at: pu.picked_up_at || meta.simple_rtv_updated_at || r.created_at,
+          credit_issued_by: pu.finance_head || pu.processed_by || 'Analiza B. Benoza',
+          customer_ae_name: r.ae_name || '',
+          consolidated_rma_numbers: [],
+          consolidated_items: [],
+          _source: 'unified_rma',
+          _reports: []
+        });
+      }
+      const entry = groupedUnified.get(key);
+      entry.quantity += Number(r.quantity || 1);
+      entry.amount += calc.lineTotal || 0;
+      entry.credit_amount += calc.lineTotal || 0;
+      entry.consolidated_rma_numbers.push(rmaNum);
+      entry.consolidated_items.push({
+        rma_number: rmaNum,
+        product_name: r.name || r.product_name || 'Item',
+        barcode: r.barcode || 'N/A',
+        sku: r.code || r.sku || '',
+        quantity: Number(r.quantity || 1),
+        unit_name: r.unit_name || 'pc',
+        unit_price: calc.recordedUnitPrice || 0,
+        amount: calc.lineTotal || 0
+      });
+      entry._reports.push(r);
+    });
+
+    return [...list, ...Array.from(groupedUnified.values())];
+  }, [creditMemosList, recentReportsList, savedProductsList, isTestMode]);
+
+  // Extract unique customers / branches from credit memos
   const suppliers = useMemo(() => {
     const set = new Set();
-    creditMemosList.forEach(m => {
-      const sup = (m.supplier_name || 'Savemore').trim();
-      if (sup) set.add(sup);
+    mergedCreditMemos.forEach(m => {
+      const cust = (m.supplier_name || 'Wholesale Customer').trim();
+      if (cust) set.add(cust);
     });
     return ['All', ...Array.from(set).sort()];
-  }, [creditMemosList]);
+  }, [mergedCreditMemos]);
 
-  // Automatically prune orphan credit memo selection numbers whenever creditMemosList updates
+  // Automatically prune orphan credit memo selection numbers whenever mergedCreditMemos updates
   useEffect(() => {
     setSelectedMemoNumbers(prev => {
       if (prev.size === 0) return prev;
-      const valid = new Set(creditMemosList.map(m => m.credit_memo_number).filter(Boolean));
+      const valid = new Set(mergedCreditMemos.map(m => m.credit_memo_number).filter(Boolean));
       const next = new Set([...prev].filter(num => valid.has(num)));
       return next.size === prev.size ? prev : next;
     });
-  }, [creditMemosList]);
+  }, [mergedCreditMemos]);
 
   // Financial summary metrics
   const metrics = useMemo(() => {
@@ -29144,27 +29077,27 @@ export default function CreditMemosTab({
     let totalGross = 0;
     let totalUnits = 0;
 
-    creditMemosList.forEach(m => {
+    mergedCreditMemos.forEach(m => {
       totalCredited += Number(m.credit_amount || m.amount || 0);
       totalGross += Number(m.amount || 0);
       totalUnits += Number(m.quantity || 1);
     });
 
     return {
-      count: creditMemosList.length,
+      count: mergedCreditMemos.length,
       totalCredited,
       totalGross,
       totalUnits
     };
-  }, [creditMemosList]);
+  }, [mergedCreditMemos]);
 
   // Filter & sort (with date range support)
   const processedMemos = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    let list = creditMemosList.filter(item => {
+    let list = mergedCreditMemos.filter(item => {
       if (supplierFilter !== 'All') {
-        const itemSup = (item.supplier_name || 'Savemore').toLowerCase();
-        if (itemSup !== supplierFilter.toLowerCase()) return false;
+        const itemCust = (item.supplier_name || 'Wholesale Customer').toLowerCase();
+        if (itemCust !== supplierFilter.toLowerCase()) return false;
       }
 
       if (q) {
@@ -29247,7 +29180,7 @@ export default function CreditMemosTab({
     });
 
     return list;
-  }, [creditMemosList, searchQuery, supplierFilter, dateFrom, dateTo, sortField, sortDirection]);
+  }, [mergedCreditMemos, searchQuery, supplierFilter, dateFrom, dateTo, sortField, sortDirection]);
 
   // Paginated slice
   const paginatedMemos = useMemo(() => {
@@ -29300,8 +29233,17 @@ export default function CreditMemosTab({
     setSelectedMemoNumbers(new Set());
   };
 
+  const handleOpenUnifiedPrint = (memo) => {
+    if (!memo) return;
+    if (memo._source === 'unified_rma' && Array.isArray(memo._reports) && memo._reports.length > 0 && onOpenPickupForm) {
+      onOpenPickupForm(memo._reports.length > 1 ? memo._reports : memo._reports[0]);
+      return;
+    }
+    if (onViewVoucher) onViewVoucher(memo);
+  };
+
   const handleBulkPrint = () => {
-    const selected = creditMemosList.filter(m => selectedMemoNumbers.has(m.credit_memo_number));
+    const selected = mergedCreditMemos.filter(m => selectedMemoNumbers.has(m.credit_memo_number));
     if (selected.length === 0) return;
     if (onPrintBulk) {
       onPrintBulk(selected);
@@ -29311,7 +29253,9 @@ export default function CreditMemosTab({
   };
 
   const handleBulkDelete = () => {
-    const selected = creditMemosList.filter(m => selectedMemoNumbers.has(m.credit_memo_number));
+    const selected = mergedCreditMemos.filter(
+      m => selectedMemoNumbers.has(m.credit_memo_number) && m._source !== 'unified_rma'
+    );
     if (selected.length === 0) return;
     if (onRequestBulkDeleteCreditMemo) {
       onRequestBulkDeleteCreditMemo(selected);
@@ -29336,7 +29280,7 @@ export default function CreditMemosTab({
       { header: 'Credit Memo #', width: 20, type: 'text' },
       { header: 'RMA #', width: 20, type: 'text' },
       { header: 'Issue Date (YYYY-MM-DD)', width: 22, type: 'text' },
-      { header: 'Supplier / Vendor', width: 24, type: 'text' },
+      { header: 'Customer / Branch', width: 24, type: 'text' },
       { header: 'Barcode', width: 18, type: 'text' },
       { header: 'Product Description', width: 38, type: 'text' },
       { header: 'Quantity', width: 11, type: 'number' },
@@ -29462,7 +29406,7 @@ export default function CreditMemosTab({
                 Finance Credit Memorandum Section
               </h2>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-mono shrink-0">
-                {creditMemosList.length} Total
+                {mergedCreditMemos.length} Total
               </span>
               {isTestMode && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-500 text-slate-950 shrink-0">
@@ -29471,12 +29415,12 @@ export default function CreditMemosTab({
               )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Manage approved customer deductions, pull-out receipts, credit amounts, and printable accounting vouchers.
+              View, export, and re-print Customer Credit Memos using the unified Dual-Copy Letter format. Issue new Credit Memos from <strong>Customer Returns → Process Resolution</strong>.
             </p>
           </div>
 
           <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap shrink-0">
-            {creditMemosList.length > 0 && (
+            {mergedCreditMemos.length > 0 && (
               <button
                 type="button"
                 onClick={handleExportXlsx}
@@ -29485,17 +29429,6 @@ export default function CreditMemosTab({
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Export Excel (.xlsx)</span>
-              </button>
-            )}
-
-            {canManageCreditMemos && (
-              <button
-                type="button"
-                onClick={onOpenCreateModal}
-                className="px-3.5 sm:px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 transition-all cursor-pointer shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Issue Credit Memo</span>
               </button>
             )}
           </div>
@@ -29533,10 +29466,10 @@ export default function CreditMemosTab({
 
             {/* Filter Controls Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:flex md:items-center gap-2 w-full md:w-auto min-w-0">
-              {/* Supplier Filter Dropdown */}
+              {/* Customer / Branch Filter Dropdown */}
               <div className="flex items-center gap-1.5 w-full md:w-auto min-w-0">
                 <label className="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">
-                  Supplier:
+                  Customer:
                 </label>
                 <select
                   value={supplierFilter}
@@ -29545,11 +29478,11 @@ export default function CreditMemosTab({
                     setCurrentPage(1);
                   }}
                   className="w-full md:w-auto px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600 cursor-pointer shadow-2xs truncate box-border"
-                  title="Filter by Supplier"
+                  title="Filter by Customer / Branch"
                 >
                   {suppliers.map(sup => (
                     <option key={sup} value={sup}>
-                      {sup === 'All' ? 'All Suppliers' : sup}
+                      {sup === 'All' ? 'All Customers' : sup}
                     </option>
                   ))}
                 </select>
@@ -29604,7 +29537,7 @@ export default function CreditMemosTab({
 
           <div className="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400 px-1 font-medium">
             <span>
-              Showing <strong className="text-slate-900 dark:text-white font-bold">{processedMemos.length}</strong> of {creditMemosList.length} credit memos
+              Showing <strong className="text-slate-900 dark:text-white font-bold">{processedMemos.length}</strong> of {mergedCreditMemos.length} credit memos
               {(searchQuery || dateFrom || dateTo) && (
                 <span className="text-emerald-600 dark:text-emerald-400 font-bold ml-1.5">• Date / search filters active</span>
               )}
@@ -29614,7 +29547,7 @@ export default function CreditMemosTab({
                 credit_issued_at: 'Issued Date',
                 credit_memo_number: 'CM #',
                 rma_number: 'RMA #',
-                supplier_name: 'Supplier',
+                supplier_name: 'Customer',
                 product_name: 'Product',
                 quantity: 'Qty',
                 pull_out_ref: 'Pull-Out Ref',
@@ -29670,7 +29603,7 @@ export default function CreditMemosTab({
         )}
 
         {/* Table Records */}
-        {creditMemosList.length === 0 ? (
+        {mergedCreditMemos.length === 0 ? (
           <div className="text-center py-12 space-y-3 bg-slate-50/50 dark:bg-slate-800/40 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 p-6">
             <div className="w-12 h-12 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
               <Receipt className="w-6 h-6" />
@@ -29679,18 +29612,8 @@ export default function CreditMemosTab({
               No Credit Memos Issued Yet
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-              When items are returned and pulled out from stores or warehouse inventory, Finance can issue official Credit Memos with approved credit amounts and printable vouchers.
+              When customer returns are confirmed Complete Received in <strong>Customer Returns</strong>, click <strong>Process Resolution → Customer Credit Memo</strong> to generate unified Dual-Copy Letter Credit Memos.
             </p>
-            {canManageCreditMemos && (
-              <button
-                type="button"
-                onClick={onOpenCreateModal}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Issue First Credit Memo</span>
-              </button>
-            )}
           </div>
         ) : processedMemos.length === 0 ? (
           <div className="text-center py-10 text-xs font-bold text-slate-500 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
@@ -29735,7 +29658,7 @@ export default function CreditMemosTab({
                       className="py-3 px-2.5 font-bold cursor-pointer select-none hover:text-emerald-600 transition-colors"
                     >
                       <div className="flex items-center gap-1">
-                        <span>RMA &amp; Supplier</span>
+                        <span>RMA &amp; Customer</span>
                         {sortField === 'rma_number' || sortField === 'supplier_name' ? (
                           sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-emerald-600" /> : <ArrowDown className="w-3.5 h-3.5 text-emerald-600" />
                         ) : <ArrowUpDown className="w-3 h-3 text-slate-300" />}
@@ -29828,9 +29751,9 @@ export default function CreditMemosTab({
                         <td className="py-2.5 px-2.5 whitespace-nowrap">
                           <button
                             type="button"
-                            onClick={() => onViewVoucher(memo)}
+                            onClick={() => handleOpenUnifiedPrint(memo)}
                             className="font-mono font-black text-xs text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                            title="Click to view official printable voucher"
+                            title="Click to print unified Dual-Copy Letter Credit Memo Form"
                           >
                             <Receipt className="w-3.5 h-3.5 shrink-0" />
                             <span>{memo.credit_memo_number}</span>
@@ -29922,25 +29845,14 @@ export default function CreditMemosTab({
                           <div className="inline-flex items-center justify-center gap-1">
                             <button
                               type="button"
-                              onClick={() => onViewVoucher(memo)}
+                              onClick={() => handleOpenUnifiedPrint(memo)}
                               className="p-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                              title="Print Official Credit Voucher"
+                              title="Print Unified Dual-Copy Credit Memo Form"
                             >
                               <Printer className="w-4 h-4" />
                             </button>
 
-                            {canManageCreditMemos && (
-                              <button
-                                type="button"
-                                onClick={() => onEditCreditMemo(memo)}
-                                className="p-1.5 text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                                title="Edit Credit Memo"
-                              >
-                                <Edit3 className="w-4 h-4" />
-                              </button>
-                            )}
-
-                            {canManageCreditMemos && onRequestDeleteCreditMemo && (
+                            {canManageCreditMemos && onRequestDeleteCreditMemo && memo._source !== 'unified_rma' && (
                               <button
                                 type="button"
                                 onClick={() => onRequestDeleteCreditMemo(memo)}
@@ -29984,7 +29896,7 @@ export default function CreditMemosTab({
                         </span>
                         <button
                           type="button"
-                          onClick={() => onViewVoucher(memo)}
+                          onClick={() => handleOpenUnifiedPrint(memo)}
                           className="font-mono font-black text-xs text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Receipt className="w-3.5 h-3.5 shrink-0" />
@@ -30025,23 +29937,13 @@ export default function CreditMemosTab({
                       <div className="inline-flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          onClick={() => onViewVoucher(memo)}
+                          onClick={() => handleOpenUnifiedPrint(memo)}
                           className="p-1.5 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
-                          title="Print Official Credit Voucher"
+                          title="Print Unified Dual-Copy Credit Memo Form"
                         >
                           <Printer className="w-4 h-4" />
                         </button>
-                        {canManageCreditMemos && (
-                          <button
-                            type="button"
-                            onClick={() => onEditCreditMemo(memo)}
-                            className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
-                            title="Edit Credit Memo"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                        )}
-                        {canManageCreditMemos && onRequestDeleteCreditMemo && (
+                        {canManageCreditMemos && onRequestDeleteCreditMemo && memo._source !== 'unified_rma' && (
                           <button
                             type="button"
                             onClick={() => onRequestDeleteCreditMemo(memo)}
@@ -31499,7 +31401,6 @@ export default function CustomerHubTab({
   onViewPhoto,
   onViewExplanation,
   onEditProductFromReport,
-  onOpenCreditMemo,
   onViewCreditMemoVoucher,
   onConfirmCoworkerAction,
   onResetToPending,
@@ -31507,8 +31408,6 @@ export default function CustomerHubTab({
   onBulkArchiveReports,
   onRequestDeleteReport,
   onRequestBulkDeleteReports,
-  onOpenCreateCreditMemo,
-  onEditCreditMemo,
   onPrintBulkCreditMemos,
   onRequestDeleteCreditMemo,
   onRequestBulkDeleteCreditMemo,
@@ -32159,7 +32058,7 @@ export default function CustomerHubTab({
             </button>
           )}
 
-          {/* Stage 3 (Complete Received) & Stage 4 (Resolved): Process Resolution / Consolidated CM / Reject Claim */}
+          {/* Stage 3 (Complete Received) & Stage 4 (Resolved): Process Resolution / Reject Claim */}
           {canOperateWorkflow && allReadyForResolution && onOpenSimpleWizard && (
             <button
               type="button"
@@ -32170,19 +32069,6 @@ export default function CustomerHubTab({
             >
               <Zap className="w-3.5 h-3.5 shrink-0" />
               <span>Process Resolution ({selectedReportIds.size})</span>
-            </button>
-          )}
-
-          {canManageCreditMemos && allReadyForResolution && onOpenCreditMemo && eligibleForCm.length > 0 && (
-            <button
-              type="button"
-              data-testid="bulk-credit-memo-btn"
-              onClick={() => onOpenCreditMemo(eligibleForCm.length > 1 ? eligibleForCm : eligibleForCm[0])}
-              className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-[11px] font-black flex items-center gap-1 shadow-sm transition-colors cursor-pointer whitespace-nowrap"
-              title="Issue ONE Consolidated Credit Memo for selected Complete Received RMAs"
-            >
-              <Receipt className="w-3.5 h-3.5 shrink-0" />
-              <span>Consolidated CM ({eligibleForCm.length})</span>
             </button>
           )}
 
@@ -32390,38 +32276,33 @@ export default function CustomerHubTab({
       };
     }
 
-    // Credit Memo menu item: strictly gated until Complete Received / Resolved (unless voucher already exists)
-    let creditMemoMenuItem = null;
+    // Unified printable form item (Credit Memo Form or Replacement Form — also supports legacy saved Credit Memos)
     const existingMemo = creditMemosList.find(m => doesCreditMemoLinkReport(m, item));
-    if (existingMemo) {
-      creditMemoMenuItem = {
-        key: 'cm_voucher',
-        label: 'CM Voucher',
-        title: `View Official Credit Memo Voucher: ${existingMemo.credit_memo_number}`,
-        tone: 'success',
-        icon: <Receipt className="w-3.5 h-3.5" />,
-        onClick: () => onViewCreditMemoVoucher(existingMemo)
-      };
-    } else if (canManageCreditMemos && (stage === 'complete_received' || stage === 'resolved') && !isRejected) {
-      const isReportOnHold = isItemOnHold(item, reportsList);
-      creditMemoMenuItem = {
-        key: 'issue_cm',
-        label: isReportOnHold ? 'On Hold (CM locked)' : '+ Credit Memo',
-        title: isReportOnHold
-          ? 'Item is on Hold / Quarantine. Resolve hold before issuing financial claims.'
-          : 'Issue Finance Credit Memo for this Return',
-        tone: 'success',
-        disabled: isReportOnHold,
-        icon: isReportOnHold ? <Lock className="w-3.5 h-3.5 text-amber-500" /> : <Receipt className="w-3.5 h-3.5" />,
-        onClick: () => {
-          if (isReportOnHold) {
-            setHubActionBanner({ type: 'error', message: 'Item is on Hold / Quarantine. Resolve hold before issuing financial claims.' });
-            return;
+    const hasUnifiedOutcomeForm = Boolean(onOpenPickupForm && outcome.formType && (stage === 'complete_received' || stage === 'resolved'));
+    const unifiedFormMenuItem = hasUnifiedOutcomeForm
+      ? {
+          key: 'pickup_form',
+          label: outcome.formType === 'replacement' ? 'Replacement Form' : 'Credit Memo Form',
+          title: outcome.formType === 'replacement'
+            ? 'View / Print Unified Dual-Copy Replacement Form'
+            : 'View / Print Unified Dual-Copy Credit Memo Form',
+          tone: 'success',
+          icon: <FileText className="w-3.5 h-3.5" />,
+          onClick: () => {
+            const batchGroup = findConsolidatedRtvBatchReports(item, reportsList);
+            onOpenPickupForm(batchGroup.length > 1 ? batchGroup : item);
           }
-          onOpenCreditMemo(item);
         }
-      };
-    }
+      : (existingMemo && onViewCreditMemoVoucher
+        ? {
+            key: 'cm_unified_form',
+            label: 'Credit Memo Form',
+            title: `Print Unified Credit Memo Form: ${existingMemo.credit_memo_number}`,
+            tone: 'success',
+            icon: <Receipt className="w-3.5 h-3.5" />,
+            onClick: () => onViewCreditMemoVoucher(existingMemo)
+          }
+        : null);
 
     const menuItems = [
       canOperateWorkflow && {
@@ -32433,20 +32314,7 @@ export default function CustomerHubTab({
         icon: Number(item.quantity) > 1 ? <Scissors className="w-3.5 h-3.5 text-slate-500" /> : <FileText className="w-3.5 h-3.5 text-slate-500" />,
         onClick: () => onInspectTriage(item)
       },
-      onOpenPickupForm && outcome.formType && (stage === 'complete_received' || stage === 'resolved') && {
-        key: 'pickup_form',
-        label: outcome.formType === 'replacement' ? 'Buffer Replacement Form' : 'Credit Return Form',
-        title: outcome.formType === 'replacement'
-          ? 'View / Re-print Buffer Replacement Form'
-          : 'View / Re-print Credit Return Form',
-        tone: 'success',
-        icon: <FileText className="w-3.5 h-3.5" />,
-        onClick: () => {
-          const batchGroup = findConsolidatedRtvBatchReports(item, reportsList);
-          onOpenPickupForm(batchGroup.length > 1 ? batchGroup : item);
-        }
-      },
-      creditMemoMenuItem,
+      unifiedFormMenuItem,
       canOperateWorkflow && stage === 'complete_received' && {
         key: 'reject_claim',
         label: 'Reject Claim',
@@ -32542,10 +32410,10 @@ export default function CustomerHubTab({
       <CreditMemosTab
         creditMemosList={creditMemosList}
         recentReportsList={reportsList}
+        savedProductsList={savedProductsList}
         currentUser={currentUser}
-        onOpenCreateModal={onOpenCreateCreditMemo}
-        onEditCreditMemo={onEditCreditMemo}
         onViewVoucher={onViewCreditMemoVoucher}
+        onOpenPickupForm={onOpenPickupForm}
         onPrintBulk={onPrintBulkCreditMemos || onViewCreditMemoVoucher}
         onRequestDeleteCreditMemo={onRequestDeleteCreditMemo}
         onRequestBulkDeleteCreditMemo={onRequestBulkDeleteCreditMemo}
@@ -33141,7 +33009,7 @@ export default function CustomerHubTab({
                               type="button"
                               onClick={() => onViewCreditMemoVoucher && onViewCreditMemoVoucher(existingMemo)}
                               className="px-1.5 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 font-mono font-black text-[9.5px] inline-flex items-center gap-1 cursor-pointer"
-                              title={`View Credit Memo Voucher ${existingMemo.credit_memo_number}`}
+                              title={`Print Unified Credit Memo Form ${existingMemo.credit_memo_number}`}
                             >
                               <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
                               <span>{existingMemo.credit_memo_number}</span>
@@ -33742,7 +33610,7 @@ export default function CustomerHubTab({
       }}
     />
 
-    {/* Supplier & Email Details Modal */}
+    {/* Customer & Email Details Modal */}
     <SupplierFollowUpModal
       isOpen={Boolean(followUpModalReport)}
       onClose={() => setFollowUpModalReport(null)}
@@ -46912,7 +46780,8 @@ import {
   getGpsAddressDisplay,
   getGpsMapUrl,
   isRealSupplierName,
-  resolveStrictDrNumber
+  resolveStrictDrNumber,
+  getCustomerRmaStage
 } from '../utils/rmaHelpers';
 import { copyTextSafe } from '../utils/clipboard';
 import RMATimelineAudit from './RMATimelineAudit';
@@ -47150,7 +47019,9 @@ export default function QuickRMAActionModal({
       setReorderFeedback({
         type: 'success',
         text: nextStatus === 'reordered'
-          ? `Marked Reordered${reorderPoInput.trim() ? ` (PO #${reorderPoInput.trim()})` : ''}. 4-Choice Outcome & 10-Day SLA remain unchanged.`
+          ? (report?.rma_type === 'supplier_outbound'
+            ? `Marked Reordered${reorderPoInput.trim() ? ` (PO #${reorderPoInput.trim()})` : ''}. 4-Choice Outcome & 10-Day SLA remain unchanged.`
+            : `Marked Reordered${reorderPoInput.trim() ? ` (PO #${reorderPoInput.trim()})` : ''}. Customer Return Resolution remains unchanged.`)
           : 'Reorder status reset to Pending.'
       });
     } catch (e) {
@@ -49049,12 +48920,44 @@ export default function QuickRMAActionModal({
                   {outcome.label}
                 </span>
               </div>
-              <FollowUpTimelineCard
-                report={report}
-                catalogProducts={savedProductsList}
-                compact={true}
-                onResetTimeline={null}
-              />
+              {isSupplierStream ? (
+                <FollowUpTimelineCard
+                  report={report}
+                  catalogProducts={savedProductsList}
+                  compact={true}
+                  onResetTimeline={null}
+                />
+              ) : (
+                (() => {
+                  const custStage = getCustomerRmaStage(report, outcome);
+                  const stepIdx = custStage === 'resolved' ? 4 : custStage === 'complete_received' ? 3 : custStage === 'in_transit_or_incomplete' ? 2 : 1;
+                  const steps = ['1. Pending Intake', '2. Pickup Dispatched', '3. Warehouse Received', '4. Resolved'];
+                  return (
+                    <div data-testid="customer-hub-lifecycle-strip" className="rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/30 p-3 space-y-2 text-xs">
+                      <div className="font-black uppercase tracking-wider text-[10.5px] text-blue-900 dark:text-blue-200">
+                        Customer Return Lifecycle Progress
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                        {steps.map((label, idx) => {
+                          const done = idx + 1 <= stepIdx;
+                          return (
+                            <div
+                              key={label}
+                              className={`px-2 py-1.5 rounded-xl border text-[10.5px] font-bold text-center ${
+                                done
+                                  ? 'bg-blue-600 text-white border-blue-600'
+                                  : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                              }`}
+                            >
+                              {label}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()
+              )}
               <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
                 <RMATimelineAudit report={report} creditMemosList={creditMemosList} />
               </div>
@@ -49193,13 +49096,17 @@ export default function QuickRMAActionModal({
                 )}
               </div>
 
-              {/* (b) Prominent current 4-Choice Outcome + Date/Time banner with Open 4-Choice / Pickup Window button */}
+              {/* (b) Prominent Resolution & Handover Outcome Banner */}
               <div className="p-4 bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-amber-950/40 dark:to-slate-900 border-2 border-amber-300 dark:border-amber-700 rounded-2xl space-y-3 shadow-xs">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="space-y-1 min-w-0 flex-1">
                     <div className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
                       <Zap className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Current 4-Choice Outcome &amp; Pickup Status</span>
+                      <span>
+                        {isSupplierStream
+                          ? 'Current 4-Choice Outcome & Pickup Status'
+                          : 'Customer Return Resolution & Handover Status'}
+                      </span>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className={`px-3 py-1 rounded-xl text-xs font-black border inline-flex items-center gap-1.5 shadow-2xs ${outcome.badgeColor}`}>
@@ -49216,29 +49123,50 @@ export default function QuickRMAActionModal({
                       )}
                       {outcome.claimNumber && (
                         <span className="px-2 py-0.5 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 font-mono text-[10px] font-black">
-                          Claim: {outcome.claimNumber}
+                          {isSupplierStream ? `Claim: ${outcome.claimNumber}` : `Ref: ${outcome.claimNumber}`}
                         </span>
                       )}
                     </div>
                   </div>
                 </div>
 
-                {pickupInfo && (pickupInfo.driver_name || pickupInfo.truck_plate || pickupInfo.supplier_email_to) && (
-                  <div className="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-amber-200/80 dark:border-amber-800/60 text-[11px] text-slate-700 dark:text-slate-300 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    {pickupInfo.supplier_name && (
-                      <div><span className="text-slate-400">Supplier:</span> <strong>{pickupInfo.supplier_name}</strong></div>
-                    )}
-                    {pickupInfo.driver_name && (
-                      <div><span className="text-slate-400">Driver:</span> <strong>{pickupInfo.driver_name}</strong> {pickupInfo.truck_plate ? `(${pickupInfo.truck_plate})` : ''}</div>
-                    )}
-                    {pickupInfo.supplier_email_to && (
-                      <div className="sm:col-span-2 truncate"><span className="text-slate-400">To:</span> <span className="font-mono">{pickupInfo.supplier_email_to}</span></div>
-                    )}
-                    {pickupInfo.supplier_email_cc && (
-                      <div className="sm:col-span-2 truncate"><span className="text-slate-400">CC:</span> <span className="font-mono">{pickupInfo.supplier_email_cc}</span></div>
-                    )}
-                  </div>
-                )}
+                {(() => {
+                  const custPickupInfo = aiMetadata?.customer_pickup || {};
+                  const partyLabelValue = isSupplierStream
+                    ? pickupInfo?.supplier_name
+                    : (custPickupInfo.destination_name || pickupInfo?.customer_name || report?.store_branch || '');
+                  const driverVal = pickupInfo?.driver_name || custPickupInfo.driver_name || '';
+                  const plateVal = pickupInfo?.truck_plate || custPickupInfo.truck_plate || '';
+                  const toEmailVal = isSupplierStream
+                    ? (pickupInfo?.supplier_email_to || '')
+                    : (pickupInfo?.customer_email_to || custPickupInfo.customer_email_to || '');
+                  const ccEmailVal = isSupplierStream
+                    ? (pickupInfo?.supplier_email_cc || '')
+                    : (pickupInfo?.customer_email_cc || custPickupInfo.customer_email_cc || '');
+                  if (!partyLabelValue && !driverVal && !plateVal && !toEmailVal && !ccEmailVal) return null;
+                  return (
+                    <div className="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-amber-200/80 dark:border-amber-800/60 text-[11px] text-slate-700 dark:text-slate-300 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {partyLabelValue && (
+                        <div>
+                          <span className="text-slate-400">{isSupplierStream ? 'Supplier:' : 'Customer / Branch:'}</span>{' '}
+                          <strong>{partyLabelValue}</strong>
+                        </div>
+                      )}
+                      {driverVal && (
+                        <div>
+                          <span className="text-slate-400">{isSupplierStream ? 'Driver:' : 'Driver / Rep:'}</span>{' '}
+                          <strong>{driverVal}</strong> {plateVal ? `(${plateVal})` : ''}
+                        </div>
+                      )}
+                      {toEmailVal && (
+                        <div className="sm:col-span-2 truncate"><span className="text-slate-400">To:</span> <span className="font-mono">{toEmailVal}</span></div>
+                      )}
+                      {ccEmailVal && (
+                        <div className="sm:col-span-2 truncate"><span className="text-slate-400">CC:</span> <span className="font-mono">{ccEmailVal}</span></div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="flex flex-wrap items-center gap-2">
                   {onOpenSimpleSupplierWizard && (
@@ -49248,7 +49176,11 @@ export default function QuickRMAActionModal({
                       className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
                     >
                       <Zap className="w-3.5 h-3.5" />
-                      <span>Open 4-Choice / Pickup Window</span>
+                      <span>
+                        {isSupplierStream
+                          ? 'Open 4-Choice / Pickup Window'
+                          : (outcome.hasDecision ? 'Edit Resolution / Handover' : 'Process Resolution / Handover')}
+                      </span>
                     </button>
                   )}
 
@@ -49259,7 +49191,11 @@ export default function QuickRMAActionModal({
                       className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
                     >
                       <FileCheck2 className="w-3.5 h-3.5" />
-                      <span>📄 {outcome.formType === 'replacement' ? 'Replacement Form' : 'Debit Claim Form'}</span>
+                      <span>
+                        📄 {outcome.formType === 'replacement'
+                          ? 'Replacement Form'
+                          : (isSupplierStream ? 'Debit Claim Form' : 'Credit Memo Form')}
+                      </span>
                     </button>
                   )}
 
@@ -49270,6 +49206,14 @@ export default function QuickRMAActionModal({
                       testStepIntervalSeconds: defaultCfg.testStepIntervalSeconds
                     });
                     const wf = wfInfo.workflow;
+                    const custPickupInfo = aiMetadata?.customer_pickup || {};
+                    const hasCustomerInfo = Boolean(
+                      custPickupInfo.destination_name ||
+                      pickupInfo?.customer_name ||
+                      pickupInfo?.customer_email_to ||
+                      custPickupInfo.customer_email_to ||
+                      (report?.store_branch && report.store_branch !== 'Direct Return')
+                    );
                     return (
                       <>
                         <button
@@ -49278,7 +49222,11 @@ export default function QuickRMAActionModal({
                           className="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/70 dark:hover:bg-amber-900 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-xs font-black flex items-center gap-1.5 cursor-pointer"
                         >
                           <Clock className="w-3.5 h-3.5" />
-                          <span>{!wf.party.hasValidSupplier ? '+ Set Supplier & Email' : 'Edit Supplier & Email'}</span>
+                          <span>
+                            {isSupplierStream
+                              ? (!wf.party.hasValidSupplier ? '+ Set Supplier & Email' : 'Edit Supplier & Email')
+                              : (!hasCustomerInfo ? '+ Set Customer & Email' : 'Edit Customer & Email')}
+                          </span>
                         </button>
                         {!wf.isClosed && (
                           <button
@@ -49290,13 +49238,18 @@ export default function QuickRMAActionModal({
                               try {
                                 const updated = await catalogService.closeFollowUpCase(report, {
                                   markPickedUp: true,
-                                  reason: 'Picked Up — Case Closed',
+                                  reason: isSupplierStream ? 'Picked Up — Case Closed' : 'Customer Return — Case Closed',
                                   actorName: verifiedAdmin?.name || currentUser?.name || 'Admin'
                                 });
                                 setReport(updated);
                                 onReportUpdated?.(updated);
                                 onRefresh?.();
-                                setFollowUpFeedback({ type: 'success', text: 'Case closed & 10-day countdown stopped.' });
+                                setFollowUpFeedback({
+                                  type: 'success',
+                                  text: isSupplierStream
+                                    ? 'Case closed & 10-day countdown stopped.'
+                                    : 'Customer return case marked closed.'
+                                });
                               } catch (e) {
                                 setFollowUpFeedback({ type: 'error', text: e?.message || 'Failed closing case.' });
                               } finally {
@@ -49323,13 +49276,45 @@ export default function QuickRMAActionModal({
                   </div>
                 )}
 
-                <FollowUpTimelineCard
-                  report={report}
-                  catalogProducts={savedProductsList}
-                  compact={true}
-                  onResetTimeline={null}
-                  isResettingTimeline={isFollowUpBusy}
-                />
+                {isSupplierStream ? (
+                  <FollowUpTimelineCard
+                    report={report}
+                    catalogProducts={savedProductsList}
+                    compact={true}
+                    onResetTimeline={null}
+                    isResettingTimeline={isFollowUpBusy}
+                  />
+                ) : (
+                  (() => {
+                    const custStage = getCustomerRmaStage(report, outcome);
+                    const stepIdx = custStage === 'resolved' ? 4 : custStage === 'complete_received' ? 3 : custStage === 'in_transit_or_incomplete' ? 2 : 1;
+                    const steps = ['1. Pending Intake', '2. Pickup Dispatched', '3. Warehouse Received', '4. Resolved'];
+                    return (
+                      <div data-testid="customer-hub-lifecycle-strip" className="rounded-xl border border-blue-200 dark:border-blue-800 bg-white/90 dark:bg-slate-900/80 p-3 space-y-2 text-xs">
+                        <div className="font-black uppercase tracking-wider text-[10.5px] text-blue-900 dark:text-blue-200">
+                          Customer Return Lifecycle Progress
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                          {steps.map((label, idx) => {
+                            const done = idx + 1 <= stepIdx;
+                            return (
+                              <div
+                                key={label}
+                                className={`px-2 py-1.5 rounded-lg border text-[10.5px] font-bold text-center ${
+                                  done
+                                    ? 'bg-blue-600 text-white border-blue-600'
+                                    : 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                                }`}
+                              >
+                                {label}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()
+                )}
               </div>
 
               {/* (b2) Independent Reorder Status (Replacement PO) Controls */}
@@ -49347,7 +49332,9 @@ export default function QuickRMAActionModal({
                           <span>Reorder Status (Replacement PO)</span>
                         </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                          Tracked independently from 4-Choice Claim Outcome &amp; 10-Day Pickup SLA.
+                          {isSupplierStream
+                            ? 'Tracked independently from 4-Choice Claim Outcome & 10-Day Pickup SLA.'
+                            : 'Tracked independently from Customer Return Resolution.'}
                         </p>
                       </div>
                       <span
@@ -49618,7 +49605,7 @@ export default function QuickRMAActionModal({
                                 <option value="restock_good">Put Back on Good Shelf (Restock)</option>
                                 <option value="scrap">Throw Away / Dispose (Scrap)</option>
                                 <option value={isSupplierStream ? 'supplier_credit' : 'customer_credit'}>
-                                  {isSupplierStream ? 'Return to supplier for Debit Claim' : 'Accepted for Debit / Credit'}
+                                  {isSupplierStream ? 'Return to supplier for Debit Claim' : 'Accepted for Credit Memo'}
                                 </option>
                                 <option value={isSupplierStream ? 'supplier_exchange' : 'customer_exchange'}>
                                   {isSupplierStream ? 'Return to supplier for Replacement' : 'Replaced with Good Stock'}
@@ -49675,7 +49662,7 @@ export default function QuickRMAActionModal({
                                 <option value="scrap">Throw Away / Dispose (Scrap)</option>
                                 <option value="restock_good">Put Back on Good Shelf (Restock)</option>
                                 <option value={isSupplierStream ? 'supplier_credit' : 'customer_credit'}>
-                                  {isSupplierStream ? 'Return to supplier for Debit Claim' : 'Accepted for Debit / Credit'}
+                                  {isSupplierStream ? 'Return to supplier for Debit Claim' : 'Accepted for Credit Memo'}
                                 </option>
                                 <option value={isSupplierStream ? 'supplier_exchange' : 'customer_exchange'}>
                                   {isSupplierStream ? 'Return to supplier for Replacement' : 'Replaced with Good Stock'}
@@ -49720,111 +49707,35 @@ export default function QuickRMAActionModal({
                 );
               })()}
 
-              {/* (f) Customer Credit Memo section (Customer Hub only) */}
-              {!isSupplierStream && (
+              {/* (f) Historical Linked Customer Credit Memo Print Card (Read-Only, Unified Form) */}
+              {!isSupplierStream && existingMemo && (
                 <div className="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-xs space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <div className={`p-2 rounded-xl ${existingMemo ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400'}`}>
+                      <div className="p-2 rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
                         <Receipt className="w-4 h-4" />
                       </div>
                       <div>
                         <h5 className="text-xs font-black text-slate-900 dark:text-white">
-                          {existingMemo ? `Customer Credit Memo: ${existingMemo.credit_memo_number}` : 'Customer Credit Memo'}
+                          Linked Credit Memo: {existingMemo.credit_memo_number}
                         </h5>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {existingMemo
-                            ? `₱${Number(existingMemo.credit_amount || existingMemo.amount || 0).toFixed(2)} credited by ${existingMemo.credit_issued_by || 'Finance'}`
-                            : `Total Claim: ₱${totalClaimValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${itemQty} ${report?.unit_name || 'pc'})`}
+                          ₱{Number(existingMemo.credit_amount || existingMemo.amount || 0).toFixed(2)} credited by {existingMemo.credit_issued_by || 'Finance'}
                         </p>
                       </div>
                     </div>
-
-                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shrink-0 ${
-                      existingMemo
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
-                        : isHighValueClaim
-                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
-                          : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                    }`}>
-                      {existingMemo ? 'Issued' : isHighValueClaim ? 'High-Value Claim' : 'Standard Claim'}
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shrink-0 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
+                      Issued
                     </span>
                   </div>
-
-                  {isHighValueClaim && !existingMemo && (
-                    <div className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 ${
-                      isSuperAdmin
-                        ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
-                        : 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200'
-                    }`}>
-                      {isSuperAdmin ? (
-                        <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      ) : (
-                        <Lock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                      )}
-                      <div className="space-y-0.5">
-                        <div className="font-black">
-                          {isSuperAdmin
-                            ? '👑 Super Admin Approved (> ₱10,000 Claim)'
-                            : '🔒 Financial Safety Lock (Claim > ₱10,000)'}
-                        </div>
-                        <p className="text-[11px] opacity-90">
-                          {isSuperAdmin
-                            ? `Authorized by ${verifiedAdmin?.name || currentUser?.name} (Super Admin). Credit Memo issuance enabled.`
-                            : `Total claim is ₱${totalClaimValue.toLocaleString(undefined, { minimumFractionDigits: 2 })}, exceeding the ₱10,000 threshold. Only a Super Admin can issue this credit memo.`}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {!existingMemo ? (
-                    <button
-                      type="button"
-                      disabled={!canIssueCreditMemo}
-                      title={!canIssueCreditMemo ? 'Locked: Super Admin Approval Required' : undefined}
-                      onClick={() => {
-                        if (canIssueCreditMemo && onOpenCreditMemo && report) {
-                          onOpenCreditMemo(report);
-                        }
-                      }}
-                      className={`w-full py-2.5 px-4 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm transition-all ${
-                        canIssueCreditMemo
-                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
-                          : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-70'
-                      }`}
-                    >
-                      {canIssueCreditMemo ? (
-                        <>
-                          <Receipt className="w-4 h-4" />
-                          <span>+ Issue Credit Memo</span>
-                        </>
-                      ) : (
-                        <>
-                          <Lock className="w-4 h-4 text-amber-500" />
-                          <span>Locked: Super Admin Approval Required</span>
-                        </>
-                      )}
-                    </button>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => onViewCreditMemoVoucher && onViewCreditMemoVoucher(existingMemo)}
-                        className="py-2 px-3 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <Printer className="w-3.5 h-3.5" />
-                        <span>CM Voucher</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onOpenCreditMemo && onOpenCreditMemo(report, existingMemo)}
-                        className="py-2 px-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Edit CM</span>
-                      </button>
-                    </div>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => onViewCreditMemoVoucher && onViewCreditMemoVoucher(existingMemo)}
+                    className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print Unified Credit Memo Form</span>
+                  </button>
                 </div>
               )}
 
@@ -49854,9 +49765,15 @@ export default function QuickRMAActionModal({
                   {isOverviewDangerOpen && (
                     <div className="p-3 bg-white dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
                       <div className="space-y-0.5 text-xs min-w-0 flex-1">
-                        <div className="font-bold text-slate-900 dark:text-white">Reset 4-Step Workflow &amp; 10-Day Countdown</div>
+                        <div className="font-bold text-slate-900 dark:text-white">
+                          {isSupplierStream
+                            ? 'Reset 4-Step Workflow & 10-Day Countdown'
+                            : 'Reset Customer Return Workflow to Pending'}
+                        </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          Clears disposition &amp; pickup logs back to Pending while preserving supplier name and emails.
+                          {isSupplierStream
+                            ? 'Clears disposition & pickup logs back to Pending while preserving supplier name and emails.'
+                            : 'Clears dispatch, arrival, and resolution logs back to Pending while preserving customer & branch details.'}
                         </p>
                       </div>
                       <button
@@ -49864,9 +49781,12 @@ export default function QuickRMAActionModal({
                         disabled={isFollowUpBusy}
                         onClick={async () => {
                           if (!report) return;
+                          const confirmMsg = isSupplierStream
+                            ? `Reset the full 4-step workflow timeline, 10-calendar-day countdown, and disposition outcome for ${report.rma_number} back to Pending?`
+                            : `Reset the Customer Return workflow and resolution status for ${report.rma_number} back to Pending?`;
                           if (
                             typeof window !== 'undefined' &&
-                            !window.confirm(`Reset the full 4-step workflow timeline, 10-calendar-day countdown, and disposition outcome for ${report.rma_number} back to Pending?`)
+                            !window.confirm(confirmMsg)
                           ) {
                             return;
                           }
@@ -49883,7 +49803,9 @@ export default function QuickRMAActionModal({
                             onRefresh?.(updated);
                             setFollowUpFeedback({
                               type: 'success',
-                              text: `Timeline, 10-day countdown & disposition outcome reset to Pending for ${report.rma_number}.`
+                              text: isSupplierStream
+                                ? `Timeline, 10-day countdown & disposition outcome reset to Pending for ${report.rma_number}.`
+                                : `Customer return workflow reset to Pending for ${report.rma_number}.`
                             });
                           } catch (e) {
                             setFollowUpFeedback({
@@ -49895,10 +49817,12 @@ export default function QuickRMAActionModal({
                           }
                         }}
                         className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
-                        title="Reset full 4-step workflow timeline, 10-day countdown & disposition outcome back to Pending"
+                        title={isSupplierStream
+                          ? 'Reset full 4-step workflow timeline, 10-day countdown & disposition outcome back to Pending'
+                          : 'Reset Customer Return workflow and resolution back to Pending'}
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${isFollowUpBusy ? 'animate-spin' : ''}`} />
-                        <span>{isFollowUpBusy ? 'Resetting...' : 'Reset Timeline'}</span>
+                        <span>{isFollowUpBusy ? 'Resetting...' : (isSupplierStream ? 'Reset Timeline' : 'Reset to Pending')}</span>
                       </button>
                     </div>
                   )}
@@ -57877,8 +57801,10 @@ import {
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { supplierClaimService } from '../services/supplierClaimService';
+import { creditMemoService } from '../services/creditMemoService';
 import { notificationService } from '../services/notificationService';
 import { supplierDirectoryService, SUPPLIER_DIRECTORY_EVENT } from '../services/supplierDirectoryService';
+import { customerDirectoryService, CUSTOMER_DIRECTORY_EVENT } from '../services/customerDirectoryService';
 import {
   extractGoogleDriveFolderId,
   formatQuantityWithPackSize,
@@ -58216,10 +58142,19 @@ export default function SimpleSupplierRtvWizardModal({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [catalogProducts, allReports, directoryContacts]);
 
+  const [customerDirContacts, setCustomerDirContacts] = useState(() =>
+    customerDirectoryService.getCachedDirectory({ isTestMode: rawBatchReports.some((r) => isTestRecord(r)) })
+  );
+
   const customerBranchSuggestions = useMemo(() => {
     const set = new Set();
+    (customerDirContacts || []).forEach((c) => {
+      const s = String(c?.customer_name || '').trim();
+      if (s && !isPendingSupplierName(s)) set.add(s);
+    });
     allReports.forEach((r) => {
       [
+        r?.ai_document_metadata?.customer_pickup?.destination_name,
         r?.ai_document_metadata?.supplier_pickup?.customer_name,
         r?.store_branch,
         r?.customer_name,
@@ -58230,7 +58165,7 @@ export default function SimpleSupplierRtvWizardModal({
       });
     });
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [allReports]);
+  }, [allReports, customerDirContacts]);
 
   // Revoke temporary preview URLs on unmount/reset
   const clearObjectUrls = () => {
@@ -58496,6 +58431,19 @@ export default function SimpleSupplierRtvWizardModal({
     return () => window.removeEventListener(SUPPLIER_DIRECTORY_EVENT, syncDir);
   }, [partyListIsTest]);
 
+  useEffect(() => {
+    if (!isOpen || partyStreamIsSupplier) return;
+    setCustomerDirContacts(customerDirectoryService.getCachedDirectory({ isTestMode: partyListIsTest }));
+    customerDirectoryService.loadDirectory({ isTestMode: partyListIsTest }).then((list) => {
+      if (Array.isArray(list)) setCustomerDirContacts(list);
+    }).catch(() => { });
+    const syncCustDir = () => {
+      setCustomerDirContacts(customerDirectoryService.getCachedDirectory({ isTestMode: partyListIsTest }));
+    };
+    window.addEventListener(CUSTOMER_DIRECTORY_EVENT, syncCustDir);
+    return () => window.removeEventListener(CUSTOMER_DIRECTORY_EVENT, syncCustDir);
+  }, [isOpen, partyListIsTest, partyStreamIsSupplier]);
+
   const activeBatchIdsSet = useMemo(() => {
     return new Set(
       workingBatchReports
@@ -58568,7 +58516,14 @@ export default function SimpleSupplierRtvWizardModal({
     const nextClean = String(nextVal || '').trim().toLowerCase();
     setSupplierName(nextVal);
     if (errorMsg) setErrorMsg('');
-    if (!partyStreamIsSupplier) return;
+    if (!partyStreamIsSupplier) {
+      const custMatch = customerDirectoryService.findByCustomerName(nextVal, { isTestMode: wizardCurrentIsTest });
+      if (custMatch && (prevClean !== nextClean || !supplierEmailTo.trim())) {
+        setSupplierEmailTo(custMatch.email_to || '');
+        setSupplierEmailCc(custMatch.email_cc || '');
+      }
+      return;
+    }
     const dirMatch = supplierDirectoryService.findBySupplierName(nextVal, { isTestMode: wizardCurrentIsTest });
     if (dirMatch) {
       // Always populate saved directory email when selecting/changing to a known supplier
@@ -58818,7 +58773,9 @@ export default function SimpleSupplierRtvWizardModal({
 
     if (opt.needsPickupForm && hasMultipleSuppliersConflict && !confirmUnifySupplier) {
       setErrorMsg(
-        `Single-Supplier Guard: Bundled RMAs come from different suppliers (${distinctSuppliersInBatch.join(', ')}). Check "Unify supplier across all bundled RMAs" below or go back and filter to one supplier.`
+        isSupplierStream
+          ? `Single-Supplier Guard: Bundled RMAs come from different suppliers (${distinctSuppliersInBatch.join(', ')}). Check "Unify supplier across all bundled RMAs" below or go back and filter to one supplier.`
+          : `Single-Customer Guard: Bundled RMAs come from different customers/branches (${distinctSuppliersInBatch.join(', ')}). Check "Unify customer across all bundled RMAs" below or go back and filter to one customer.`
       );
       return;
     }
@@ -58967,7 +58924,11 @@ export default function SimpleSupplierRtvWizardModal({
   const handleCompletePickupAndGenerateForm = async () => {
     setErrorMsg('');
     if (workingBatchReports.length === 0 || batchSummary.items.length === 0) {
-      setErrorMsg('Please select at least 1 RMA to include on the Debit Claim / Replacement Form before continuing.');
+      setErrorMsg(
+        isSupplierStream
+          ? 'Please select at least 1 RMA to include on the Debit Claim / Replacement Form before continuing.'
+          : 'Please select at least 1 RMA to include on the Credit Memo / Replacement Form before continuing.'
+      );
       return;
     }
     const cleanProcessedBy = processedBy.trim();
@@ -58988,7 +58949,9 @@ export default function SimpleSupplierRtvWizardModal({
 
     if (hasMultipleSuppliersConflict && !confirmUnifySupplier) {
       setErrorMsg(
-        `Single-Supplier Guard: Bundled RMAs come from different suppliers (${distinctSuppliersInBatch.join(', ')}). Check "Unify supplier across all bundled RMAs" or go back and filter to one supplier.`
+        isSupplierStream
+          ? `Single-Supplier Guard: Bundled RMAs come from different suppliers (${distinctSuppliersInBatch.join(', ')}). Check "Unify supplier across all bundled RMAs" or go back and filter to one supplier.`
+          : `Single-Customer Guard: Bundled RMAs come from different customers/branches (${distinctSuppliersInBatch.join(', ')}). Check "Unify customer across all bundled RMAs" or go back and filter to one customer.`
       );
       return;
     }
@@ -59011,11 +58974,12 @@ export default function SimpleSupplierRtvWizardModal({
       return;
     }
 
-    if (!driverName.trim()) {
+    const isCustomerCreditResolution = !isSupplierStream && selectedOption === 'customer_credit';
+    if (!isCustomerCreditResolution && !driverName.trim()) {
       setErrorMsg("Please enter the Driver's / Representative's Full Name (from their valid gov't/legal ID).");
       return;
     }
-    if (!truckPlate.trim()) {
+    if (!isCustomerCreditResolution && !truckPlate.trim()) {
       setErrorMsg('Please enter the Truck Plate Number.');
       return;
     }
@@ -59147,6 +59111,8 @@ export default function SimpleSupplierRtvWizardModal({
         }
       } else if (!isSupplierStream && activeOpt.id === 'customer_exchange' && !resolvedClaimNumber) {
         resolvedClaimNumber = supplierClaimService.generateBufferId([...allReports, ...workingBatchReports], isTest);
+      } else if (!isSupplierStream && activeOpt.id === 'customer_credit' && !resolvedClaimNumber) {
+        resolvedClaimNumber = creditMemoService.generateCreditMemoNumber(0, isTest);
       }
 
       if (resolvedClaimNumber) {
@@ -59349,7 +59315,7 @@ export default function SimpleSupplierRtvWizardModal({
   const processedByMissing = !processedBy.trim();
   const chosenOptionObj = optionsList.find((o) => o.id === selectedOption);
   const existingFormLabel = !isSupplierStream
-    ? (currentOutcome.formType === 'replacement' ? 'Buffer Replacement Form' : 'Credit Return Form')
+    ? (currentOutcome.formType === 'replacement' ? 'Replacement Form' : 'Credit Memo Form')
     : (currentOutcome.formType === 'replacement' ? 'Replacement Form' : 'Debit Claim Form');
   const activePartySuggestions = isSupplierStream ? supplierSuggestions : customerBranchSuggestions;
 
@@ -59385,7 +59351,9 @@ export default function SimpleSupplierRtvWizardModal({
               </div>
               <p className="text-[11px] sm:text-xs text-slate-300 truncate mt-0.5">
                 {step === 'choose'
-                  ? 'Step 1 of 2: Choose 4-Choice Outcome (Edit or Update Anytime)'
+                  ? (isSupplierStream
+                    ? 'Step 1 of 2: Choose 4-Choice Outcome (Edit or Update Anytime)'
+                    : 'Step 1 of 2: Choose Customer Return Resolution (Edit or Update Anytime)')
                   : step === 'pickup'
                     ? (isSupplierStream
                       ? 'Step 2 of 2: Driver Pickup Verification, Supplier Emails & Drive Photos (Max 10/Slot)'
@@ -59545,18 +59513,21 @@ export default function SimpleSupplierRtvWizardModal({
               </div>
             )}
 
-            {/* Single-Supplier Guard Banner when bundled RMAs contain different suppliers */}
+            {/* Single-Party Guard Banner when bundled RMAs contain different suppliers or customers */}
             {hasMultipleSuppliersConflict && (
               <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-400 dark:border-amber-600 space-y-2">
                 <div className="flex items-start gap-2 text-xs text-amber-900 dark:text-amber-200 font-bold">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <div>
                     <div>
-                      Single-Supplier Guard: Bundled RMAs currently belong to multiple suppliers:{' '}
+                      {isSupplierStream ? 'Single-Supplier Guard' : 'Single-Customer Guard'}: Bundled RMAs currently belong to multiple {isSupplierStream ? 'suppliers' : 'customers / branches'}:{' '}
                       <span className="font-black underline">{distinctSuppliersInBatch.join(', ')}</span>.
                     </div>
                     <p className="font-normal text-[11px] mt-0.5">
-                      Debit Claim &amp; Replacement forms must belong to a single supplier. Either filter the table to one supplier first, or confirm unifying all bundled RMAs under <strong>{supplierName || distinctSuppliersInBatch[0]}</strong> below:
+                      {isSupplierStream
+                        ? 'Debit Claim & Replacement forms must belong to a single supplier. Either filter the table to one supplier first, or confirm unifying all bundled RMAs under '
+                        : 'Credit Memo & Replacement forms must belong to a single customer/branch. Either filter the table to one customer first, or confirm unifying all bundled RMAs under '}
+                      <strong>{supplierName || distinctSuppliersInBatch[0]}</strong> below:
                     </p>
                   </div>
                 </div>
@@ -59948,7 +59919,11 @@ export default function SimpleSupplierRtvWizardModal({
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
                         <Truck className="w-5 h-5 text-amber-600" />
-                        <span>Driver Pickup Verification ({completedPhotoCount}/5 Optional Slots)</span>
+                        <span>
+                          {isSupplierStream
+                            ? `Driver Pickup Verification (${completedPhotoCount}/5 Optional Slots)`
+                            : `Customer Handover & Verification (${completedPhotoCount}/5 Optional Slots)`}
+                        </span>
                       </h3>
                       <span className="px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-slate-700 text-white text-[11px] font-mono font-black">
                         Total: {totalPhotoCount}/{MAX_TOTAL_PICKUP_PHOTOS} photos (Optional)
@@ -64024,6 +63999,7 @@ import FollowUpTimelineCard from './FollowUpTimelineCard';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
 import { supplierDirectoryService } from '../services/supplierDirectoryService';
+import { customerDirectoryService } from '../services/customerDirectoryService';
 import {
   formatQuantityWithPackSize,
   isTestRecord
@@ -64046,15 +64022,20 @@ export default function SupplierFollowUpModal({
   onShowToast = null
 }) {
   const [supplierName, setSupplierName] = useState('');
+  const [customerAddress, setCustomerAddress] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
   const [supplierEmailTo, setSupplierEmailTo] = useState('');
   const [supplierEmailCc, setSupplierEmailCc] = useState('');
   const [directoryList, setDirectoryList] = useState([]);
+  const [customerDirList, setCustomerDirList] = useState([]);
+  const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
   const [followUpEnabled, setFollowUpEnabled] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const userEditedEmailRef = useRef(false);
 
+  const isSupplierStream = report?.rma_type === 'supplier_outbound';
   const recordIsTest = useMemo(
     () => Boolean(isTestMode || (report && isTestRecord(report))),
     [isTestMode, report]
@@ -64064,7 +64045,51 @@ export default function SupplierFollowUpModal({
     if (!isOpen || !report) return;
     let active = true;
     userEditedEmailRef.current = false;
+    setShowCustomerDropdown(false);
     const modeIsTest = Boolean(isTestMode || isTestRecord(report));
+    const reportIsSup = report.rma_type === 'supplier_outbound';
+
+    if (!reportIsSup) {
+      // Customer Hub: strictly backed by Customer Directory (never Supplier Directory)
+      const cachedCustDir = customerDirectoryService.getCachedDirectory({ isTestMode: modeIsTest });
+      setCustomerDirList(Array.isArray(cachedCustDir) ? cachedCustDir : []);
+      const meta = report.ai_document_metadata || {};
+      const custPu = meta.customer_pickup || {};
+      const pu = meta.supplier_pickup || {};
+      const initName = String(
+        custPu.destination_name ||
+        pu.customer_name ||
+        (report.store_branch && report.store_branch !== 'Direct Return' ? report.store_branch : '') ||
+        report.customer_name ||
+        ''
+      ).trim();
+      const dirMatch = initName ? customerDirectoryService.findByCustomerName(initName, { isTestMode: modeIsTest }) : null;
+      setSupplierName(initName);
+      setCustomerAddress(custPu.destination_address || pu.customer_address || dirMatch?.pickup_address || '');
+      setCustomerPhone(custPu.destination_contact_phone || pu.contact_phone || dirMatch?.contact_phone || '');
+      setSupplierEmailTo(pu.customer_email_to || custPu.customer_email_to || dirMatch?.email_to || '');
+      setSupplierEmailCc(pu.customer_email_cc || custPu.customer_email_cc || dirMatch?.email_cc || '');
+      setFeedback(null);
+
+      customerDirectoryService.loadDirectory({ isTestMode: modeIsTest }).then((loaded) => {
+        if (!active) return;
+        if (Array.isArray(loaded)) setCustomerDirList(loaded);
+        if (initName && !userEditedEmailRef.current) {
+          const freshMatch = customerDirectoryService.findByCustomerName(initName, { isTestMode: modeIsTest });
+          if (freshMatch) {
+            setSupplierEmailTo((prev) => prev.trim() ? prev : (freshMatch.email_to || ''));
+            setSupplierEmailCc((prev) => prev.trim() ? prev : (freshMatch.email_cc || ''));
+            setCustomerAddress((prev) => prev.trim() ? prev : (freshMatch.pickup_address || ''));
+            setCustomerPhone((prev) => prev.trim() ? prev : (freshMatch.contact_phone || ''));
+          }
+        }
+      }).catch(() => { });
+
+      return () => {
+        active = false;
+      };
+    }
+
     const cachedDir = supplierDirectoryService.getCachedDirectory({ isTestMode: modeIsTest });
     setDirectoryList(Array.isArray(cachedDir) ? cachedDir : []);
 
@@ -64157,17 +64182,75 @@ export default function SupplierFollowUpModal({
     }
   };
 
+  const filteredCustomerOptions = useMemo(() => {
+    if (isSupplierStream) return [];
+    const q = supplierName.trim().toLowerCase();
+    const list = Array.isArray(customerDirList) ? customerDirList : [];
+    if (!q) return list.slice(0, 8);
+    return list.filter((c) =>
+      String(c.customer_name || '').toLowerCase().includes(q) ||
+      String(c.pickup_address || '').toLowerCase().includes(q) ||
+      String(c.email_to || '').toLowerCase().includes(q)
+    ).slice(0, 8);
+  }, [isSupplierStream, customerDirList, supplierName]);
+
+  const handleSelectCustomerDirectoryEntry = (entry) => {
+    if (!entry) return;
+    setSupplierName(entry.customer_name || '');
+    if (entry.pickup_address) setCustomerAddress(entry.pickup_address);
+    if (entry.contact_phone) setCustomerPhone(entry.contact_phone);
+    setSupplierEmailTo(entry.email_to || '');
+    setSupplierEmailCc(entry.email_cc || '');
+    userEditedEmailRef.current = false;
+    setShowCustomerDropdown(false);
+  };
+
   const handleSave = async () => {
-    const cleanSup = supplierName.trim();
-    if (!cleanSup) {
-      setFeedback({ type: 'error', message: 'Please enter a valid Supplier / Vendor Name.' });
+    const cleanParty = supplierName.trim();
+    if (!cleanParty) {
+      setFeedback({
+        type: 'error',
+        message: isSupplierStream
+          ? 'Please enter a valid Supplier / Vendor Name.'
+          : 'Please enter a valid Customer / Store Branch Name.'
+      });
       return null;
     }
     setIsSaving(true);
     setFeedback(null);
     try {
+      if (!isSupplierStream) {
+        const saved = await catalogService.saveCustomerContactDetails(report, {
+          customer_name: cleanParty,
+          customer_address: customerAddress.trim(),
+          contact_phone: customerPhone.trim(),
+          customer_email_to: supplierEmailTo.trim(),
+          customer_email_cc: supplierEmailCc.trim(),
+          actorName
+        });
+        await customerDirectoryService.upsertFromSubmission(
+          {
+            customer_name: cleanParty,
+            pickup_address: customerAddress.trim(),
+            contact_phone: customerPhone.trim(),
+            email_to: supplierEmailTo.trim(),
+            email_cc: supplierEmailCc.trim()
+          },
+          { isTestMode: recordIsTest }
+        ).catch(() => { });
+        setFeedback({
+          type: 'success',
+          message: supplierEmailTo.trim()
+            ? `Saved customer "${cleanParty}" (${supplierEmailTo.trim()}) and synced to Customer Directory.`
+            : `Saved customer "${cleanParty}" to this return and Customer Directory.`
+        });
+        onShowToast?.(`Updated customer & email details for ${report.rma_number}`, 'success');
+        onUpdated?.(saved);
+        return saved;
+      }
+
       const saved = await catalogService.saveSupplierAndFollowUpSettings(report, {
-        supplier_name: cleanSup,
+        supplier_name: cleanParty,
         supplier_email_to: supplierEmailTo.trim(),
         supplier_email_cc: supplierEmailCc.trim(),
         followUpEnabled,
@@ -64176,7 +64259,7 @@ export default function SupplierFollowUpModal({
       if (supplierEmailTo.trim() || supplierEmailCc.trim()) {
         await supplierDirectoryService.upsertFromSubmission(
           {
-            supplier_name: cleanSup,
+            supplier_name: cleanParty,
             supplier_email_to: supplierEmailTo.trim(),
             supplier_email_cc: supplierEmailCc.trim()
           },
@@ -64186,14 +64269,17 @@ export default function SupplierFollowUpModal({
       setFeedback({
         type: 'success',
         message: supplierEmailTo.trim()
-          ? `Saved supplier "${cleanSup}" (${supplierEmailTo.trim()})${followUpEnabled ? ' — follow-up emails will route to supplier + internal team.' : ''}`
-          : `Saved supplier "${cleanSup}" (no supplier email yet — internal reminder follow-ups active).`
+          ? `Saved supplier "${cleanParty}" (${supplierEmailTo.trim()})${followUpEnabled ? ' — follow-up emails will route to supplier + internal team.' : ''}`
+          : `Saved supplier "${cleanParty}" (no supplier email yet — internal reminder follow-ups active).`
       });
       onShowToast?.(`Updated supplier & email details for ${report.rma_number}`, 'success');
       onUpdated?.(saved);
       return saved;
     } catch (err) {
-      setFeedback({ type: 'error', message: err?.message || 'Failed to save supplier & email details.' });
+      setFeedback({
+        type: 'error',
+        message: err?.message || (isSupplierStream ? 'Failed to save supplier & email details.' : 'Failed to save customer & email details.')
+      });
       return null;
     } finally {
       setIsSaving(false);
@@ -64239,7 +64325,7 @@ export default function SupplierFollowUpModal({
             </div>
             <h3 className="text-base font-black text-slate-900 dark:text-white mt-1 flex items-center gap-2">
               <Building2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-              <span>Set Supplier &amp; Email Details</span>
+              <span>{isSupplierStream ? 'Set Supplier & Email Details' : 'Edit Customer & Email Details'}</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
               {report.name || report.barcode} • {formatQuantityWithPackSize(report.quantity || 1, report.unit_name || 'pc', report.pieces_per_case)}
@@ -64256,50 +64342,121 @@ export default function SupplierFollowUpModal({
         </div>
 
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-xs">
-          {/* Single-Item Supplier & Email Form */}
-          <div>
-            <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
-              Supplier / Vendor Name *
-            </label>
-            <SupplierInput
-              id="followup-modal-supplier-input"
-              name="followUpSupplierName"
-              value={supplierName}
-              onChange={handleSupplierNameChange}
-              isTestMode={recordIsTest}
-              placeholder="Search or type vendor / manufacturer (e.g. Mondelez, URC)..."
-              className="w-full"
-            />
-          </div>
+          {/* Single-Item Party & Email Form (Supplier Directory vs. Customer Directory) */}
+          {isSupplierStream ? (
+            <div>
+              <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
+                Supplier / Vendor Name *
+              </label>
+              <SupplierInput
+                id="followup-modal-supplier-input"
+                name="followUpSupplierName"
+                value={supplierName}
+                onChange={handleSupplierNameChange}
+                isTestMode={recordIsTest}
+                placeholder="Search or type vendor / manufacturer (e.g. Mondelez, URC)..."
+                className="w-full"
+              />
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="relative">
+                <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
+                  Customer / Store Branch Name *
+                </label>
+                <input
+                  id="followup-modal-customer-input"
+                  data-testid="followup-customer-name-input"
+                  type="text"
+                  value={supplierName}
+                  onFocus={() => setShowCustomerDropdown(true)}
+                  onBlur={() => setTimeout(() => setShowCustomerDropdown(false), 180)}
+                  onChange={(e) => {
+                    setSupplierName(e.target.value);
+                    setShowCustomerDropdown(true);
+                  }}
+                  placeholder="Search Customer Directory or type customer / store branch..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                />
+                {showCustomerDropdown && filteredCustomerOptions.length > 0 && (
+                  <div className="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredCustomerOptions.map((c) => (
+                      <button
+                        key={c.id || c.customer_name}
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          handleSelectCustomerDirectoryEntry(c);
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors cursor-pointer"
+                      >
+                        <div className="font-bold text-slate-900 dark:text-white">{c.customer_name}</div>
+                        <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                          {[c.pickup_address, c.email_to].filter(Boolean).join(' • ') || 'Customer Directory'}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
+                    Customer Address / Branch (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={customerAddress}
+                    onChange={(e) => setCustomerAddress(e.target.value)}
+                    placeholder="Store / warehouse pickup address"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
+                    Contact # (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="Customer / site contact number"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <EmailChipInput
-              label="Supplier Email (To)"
+              label={isSupplierStream ? 'Supplier Email (To)' : 'Customer Email (To)'}
               value={supplierEmailTo}
               onChange={(nextVal) => {
                 userEditedEmailRef.current = true;
                 setSupplierEmailTo(nextVal);
               }}
-              placeholder="claims@supplier.com"
+              placeholder={isSupplierStream ? 'claims@supplier.com' : 'contact@customer.com'}
               emptyText="No main recipient added yet."
               accent="indigo"
-              testId="followup-supplier-email-to"
+              testId={isSupplierStream ? 'followup-supplier-email-to' : 'followup-customer-email-to'}
             />
             <EmailChipInput
-              label="Supplier Email (CC) (Optional)"
+              label={isSupplierStream ? 'Supplier Email (CC) (Optional)' : 'Customer Email (CC) (Optional)'}
               value={supplierEmailCc}
               onChange={(nextVal) => {
                 userEditedEmailRef.current = true;
                 setSupplierEmailCc(nextVal);
               }}
-              placeholder="coordinator@supplier.com"
+              placeholder={isSupplierStream ? 'coordinator@supplier.com' : 'branch@customer.com'}
               emptyText="No CC recipients."
               accent="slate"
-              testId="followup-supplier-email-cc"
+              testId={isSupplierStream ? 'followup-supplier-email-cc' : 'followup-customer-email-cc'}
             />
           </div>
 
-          {!supplierEmailTo.trim() && (
+          {isSupplierStream && !supplierEmailTo.trim() && (
             <div className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-[11px] text-sky-900 dark:text-sky-200 flex items-start gap-2">
               <Mail className="w-4 h-4 shrink-0 text-sky-600 mt-0.5" />
               <span>
@@ -64309,45 +64466,51 @@ export default function SupplierFollowUpModal({
           )}
 
           <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-            Saved values automatically populate future follow-ups alongside your saved internal recipients, and sync to the Supplier Emails Directory.
+            {isSupplierStream
+              ? 'Saved values automatically populate future follow-ups alongside your saved internal recipients, and sync to the Supplier Emails Directory.'
+              : 'Saved values automatically populate Customer Hub emails and printable Credit Memo / Replacement forms, and sync to the Customer Directory.'}
           </p>
 
-          {/* 10-Calendar-Day SLA Toggle */}
-          <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 cursor-pointer">
-            <input
-              type="checkbox"
-              aria-label="Auto Daily Follow-Up (10-Day SLA)"
-              checked={followUpEnabled}
-              onChange={(e) => setFollowUpEnabled(e.target.checked)}
-              className="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
-            />
-            <div className="space-y-0.5">
-              <div className="font-black text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-amber-600" />
-                <span>Auto Daily Follow-Up (10-Day SLA): {followUpEnabled ? 'ON' : 'OFF'}</span>
-              </div>
-              <p className="text-[11px] text-amber-900/80 dark:text-amber-300/80 leading-relaxed">
-                Starts a <strong>10-calendar-day pickup countdown</strong> (Asia/Manila). Sends daily pickup reminder emails, stops immediately when Picked Up / Closed, and marks overdue items <strong>Scrapped / Disposed</strong> after Day 10 (notifying internal employees only).
-              </p>
-            </div>
-          </label>
+          {/* 10-Calendar-Day SLA Toggle & 4-Step Timeline (Supplier RTV ONLY — never Customer Hub) */}
+          {isSupplierStream && (
+            <>
+              <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 cursor-pointer">
+                <input
+                  type="checkbox"
+                  aria-label="Auto Daily Follow-Up (10-Day SLA)"
+                  checked={followUpEnabled}
+                  onChange={(e) => setFollowUpEnabled(e.target.checked)}
+                  className="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                />
+                <div className="space-y-0.5">
+                  <div className="font-black text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Auto Daily Follow-Up (10-Day SLA): {followUpEnabled ? 'ON' : 'OFF'}</span>
+                  </div>
+                  <p className="text-[11px] text-amber-900/80 dark:text-amber-300/80 leading-relaxed">
+                    Starts a <strong>10-calendar-day pickup countdown</strong> (Asia/Manila). Sends daily pickup reminder emails, stops immediately when Picked Up / Closed, and marks overdue items <strong>Scrapped / Disposed</strong> after Day 10 (notifying internal employees only).
+                  </p>
+                </div>
+              </label>
 
-          {/* Full 4-Step & 10-Day Timeline */}
-          <FollowUpTimelineCard
-            report={report}
-            catalogProducts={catalogProducts}
-            directory={directoryList}
-            workflow={wfPreview}
-            compact={true}
-          />
+              {/* Full 4-Step & 10-Day Timeline */}
+              <FollowUpTimelineCard
+                report={report}
+                catalogProducts={catalogProducts}
+                directory={directoryList}
+                workflow={wfPreview}
+                compact={true}
+              />
 
-          {wfPreview.isExpiredAfter10Days && !wfPreview.isClosed && (
-            <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-200 flex items-start gap-2 font-bold">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-              <span>
-                Overdue ({wfPreview.calendarDay} calendar days elapsed). Running Follow-Up Check will auto-dispose this RMA and notify internal employees only.
-              </span>
-            </div>
+              {wfPreview.isExpiredAfter10Days && !wfPreview.isClosed && (
+                <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-200 flex items-start gap-2 font-bold">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                  <span>
+                    Overdue ({wfPreview.calendarDay} calendar days elapsed). Running Follow-Up Check will auto-dispose this RMA and notify internal employees only.
+                  </span>
+                </div>
+              )}
+            </>
           )}
 
           {feedback && (
@@ -64390,7 +64553,7 @@ export default function SupplierFollowUpModal({
               className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              <span>Save Supplier &amp; Email</span>
+              <span>{isSupplierStream ? 'Save Supplier & Email' : 'Save Customer & Email'}</span>
             </button>
           </div>
         </div>
@@ -64639,7 +64802,10 @@ import {
   formatDateTimeYmdHm,
   formatSaveFileTimestamp,
   isTestRecord,
-  getPickupPhotosSummary
+  getPickupPhotosSummary,
+  getCreditMemoConsolidatedItems,
+  getCreditMemoRmaNumbers,
+  stripCreditMemoMetaTag
 } from '../utils/rmaHelpers';
 
 const isPlaceholderSupplier = (val) => {
@@ -64654,32 +64820,133 @@ const clampCopies = (val) => {
 };
 
 /**
- * Unified Letter-Size (8.5" x 11") Handover, Debit Claim, Buffer Replacement & Driver Pickup Form.
+ * Converts a legacy/historical `credit_memos` record into normalized Customer Hub report object(s)
+ * so every historical Credit Memo renders identically in the unified Letter Dual-Copy B&W template.
+ */
+function normalizeCreditMemosToReports(creditMemos = [], allReports = []) {
+  const list = Array.isArray(creditMemos) ? creditMemos.filter(Boolean) : [];
+  if (list.length === 0) return [];
+  const reportByRma = new Map();
+  (allReports || []).forEach((r) => {
+    if (r?.rma_number) reportByRma.set(String(r.rma_number).trim(), r);
+  });
+
+  const syntheticReports = [];
+  list.forEach((memo, memoIdx) => {
+    const cmItems = getCreditMemoConsolidatedItems(memo);
+    const cmRmas = getCreditMemoRmaNumbers(memo);
+    const rows = cmItems.length > 0
+      ? cmItems
+      : [
+          {
+            rma_number: memo.rma_number || cmRmas[0] || `CM-${memoIdx + 1}`,
+            product_name: memo.product_name || 'Item',
+            barcode: memo.barcode || 'N/A',
+            sku: memo.sku || '',
+            quantity: memo.quantity || 1,
+            unit_name: memo.unit_name || 'pc',
+            unit_price: Number(memo.unit_price || 0),
+            amount: Number(memo.amount || memo.credit_amount || 0)
+          }
+        ];
+    const cleanNotes = stripCreditMemoMetaTag(memo.clean_notes ?? memo.notes ?? '');
+    const customerLabel = !isPlaceholderSupplier(memo.supplier_name) ? memo.supplier_name : 'Wholesale Customer';
+    const issuedAt = memo.credit_issued_at || memo.created_at || new Date().toISOString();
+
+    rows.forEach((row, rowIdx) => {
+      const rmaKey = String(row.rma_number || memo.rma_number || '').trim();
+      const linked = rmaKey ? reportByRma.get(rmaKey) : null;
+      const linkedMeta = (linked?.ai_document_metadata && typeof linked.ai_document_metadata === 'object')
+        ? linked.ai_document_metadata
+        : {};
+      const linkedPickup = (linkedMeta.supplier_pickup && typeof linkedMeta.supplier_pickup === 'object')
+        ? linkedMeta.supplier_pickup
+        : {};
+      const linkedCustomerPickup = (linkedMeta.customer_pickup && typeof linkedMeta.customer_pickup === 'object')
+        ? linkedMeta.customer_pickup
+        : {};
+
+      syntheticReports.push({
+        ...(linked || {}),
+        id: linked?.id || `legacy-cm-${memo.credit_memo_number || memoIdx}-${rowIdx}`,
+        rma_number: rmaKey || memo.credit_memo_number || `CM-${memoIdx + 1}`,
+        rma_type: 'customer_inbound',
+        name: row.product_name || linked?.name || 'Item',
+        product_name: row.product_name || linked?.product_name || linked?.name || 'Item',
+        barcode: row.barcode || linked?.barcode || 'N/A',
+        sku: row.sku || linked?.sku || linked?.code || '',
+        code: row.sku || linked?.code || linked?.sku || '',
+        quantity: Number(row.quantity || linked?.quantity || 1),
+        unit_name: row.unit_name || linked?.unit_name || 'pc',
+        price: Number(row.unit_price ?? linked?.price ?? 0),
+        price_with_vat: Number(row.unit_price ?? linked?.price_with_vat ?? linked?.price ?? 0),
+        store_branch: linked?.store_branch || customerLabel,
+        customer_name: linked?.customer_name || customerLabel,
+        ae_name: memo.customer_ae_name || linked?.ae_name || '',
+        ae_email: memo.customer_ae_email || linked?.ae_email || '',
+        notes: cleanNotes || linked?.notes || '',
+        is_test_mode: Boolean(isTestRecord(memo) || isTestRecord(linked)),
+        ai_document_metadata: {
+          ...linkedMeta,
+          our_company_name: memo.company || memo.our_company_name || linkedMeta.our_company_name || '',
+          simple_rtv_disposition: 'customer_credit',
+          simple_rtv_updated_at: issuedAt,
+          customer_pickup: {
+            ...linkedCustomerPickup,
+            destination_name: linkedCustomerPickup.destination_name || customerLabel
+          },
+          supplier_pickup: {
+            ...linkedPickup,
+            disposition: 'customer_credit',
+            claim_number: memo.credit_memo_number || linkedPickup.claim_number || '',
+            customer_name: linkedPickup.customer_name || customerLabel,
+            finance_head: memo.credit_issued_by || linkedPickup.finance_head || 'Analiza B. Benoza',
+            pull_out_ref: memo.pull_out_ref || linkedPickup.pull_out_ref || '',
+            updated_at: issuedAt,
+            picked_up_at: issuedAt,
+            processed_by: memo.credit_issued_by || linkedPickup.processed_by || 'Finance'
+          }
+        }
+      });
+    });
+  });
+
+  return syntheticReports;
+}
+
+/**
+ * Unified Letter-Size (8.5" x 11") Handover, Credit Memo, Replacement & Debit Claim Form.
  * - Pure black & white outline layout (#ffffff background, #000000 ink & borders only).
  * - Automatically distinguishes Customer Hub (`customer_inbound`) vs Supplier RTV (`supplier_outbound`).
- * - Page Separation & Customizable Copy Count:
- *   - Separated Full Pages (auto-selected when items >= 4 or copy count !== 1+1): dedicated page breaks, no clipping, repeating thead.
- *   - Combined 1-Page (Cut at 50%): 1 Our Company Copy + 1 Counterparty Copy on one US Letter sheet with overflow warning when items >= 4.
+ * - Supports single & consolidated multi-RMA reports as well as historical `credit_memos` records.
  */
 export default function SupplierPickupFormModal({
   isOpen,
   onClose,
   report = null,
   reports = [],
+  creditMemo = null,
+  creditMemos = [],
   allReports = [],
   catalogProducts = []
 }) {
   const effectiveReports = useMemo(() => {
-    const raw = Array.isArray(reports) && reports.length > 0 ? reports : (report ? [report] : []);
-    const seen = new Set();
-    return raw.filter((r) => {
-      if (!r) return false;
-      const k = String(r.rma_number || r.rmaNumber || r.id || '');
-      if (!k || seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
-  }, [report, reports]);
+    const rawFromReports = Array.isArray(reports) && reports.length > 0 ? reports : (report ? [report] : []);
+    if (rawFromReports.length > 0) {
+      const seen = new Set();
+      return rawFromReports.filter((r) => {
+        if (!r) return false;
+        const k = String(r.rma_number || r.rmaNumber || r.id || '');
+        if (!k || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+    }
+    const rawMemos = Array.isArray(creditMemos) && creditMemos.length > 0
+      ? creditMemos
+      : (creditMemo ? [creditMemo] : []);
+    return normalizeCreditMemosToReports(rawMemos, allReports);
+  }, [report, reports, creditMemo, creditMemos, allReports]);
 
   const primaryReport = effectiveReports[0] || null;
 
@@ -64689,6 +64956,7 @@ export default function SupplierPickupFormModal({
   const [ourCopyCount, setOurCopyCount] = useState(1);
   const [otherCopyCount, setOtherCopyCount] = useState(1);
   const [preparedBy, setPreparedBy] = useState('');
+  const [financeHeadName, setFinanceHeadName] = useState('Analiza B. Benoza');
   const [ourCompanyName, setOurCompanyName] = useState(COMPANY_PROFILES[0].name);
 
   const {
@@ -64726,6 +64994,7 @@ export default function SupplierPickupFormModal({
       .replace(/\s*\([^)]*\)/g, '')
       .trim();
     setPreparedBy(initialPrepared);
+    setFinanceHeadName(String(pickupMeta.finance_head || 'Analiza B. Benoza').trim() || 'Analiza B. Benoza');
     setOurCompanyName(resolveCompanyProfile(pickupMeta.our_company_name || primaryReport?.ai_document_metadata?.our_company_name).name);
   }, [isOpen, primaryReport?.id, primaryReport?.rma_number, effectiveReports.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -64735,6 +65004,7 @@ export default function SupplierPickupFormModal({
 
   const meta = primaryReport.ai_document_metadata || {};
   const pickup = meta.supplier_pickup || {};
+  const customerPickup = meta.customer_pickup || {};
   const outcome = formatFourChoiceOutcome(primaryReport);
   const preparedDateTime = formatDateTimeYmdHm(
     pickup.updated_at ||
@@ -64764,8 +65034,8 @@ export default function SupplierPickupFormModal({
 
   const partyCandidates = isCustomerStream
     ? [
+        customerPickup.destination_name,
         pickup.customer_name,
-        !isPlaceholderSupplier(pickup.supplier_name) ? pickup.supplier_name : '',
         primaryReport.store_branch,
         primaryReport.customer_name,
         primaryReport.reporter_name
@@ -64779,16 +65049,37 @@ export default function SupplierPickupFormModal({
   const partyDisplayName = partyCandidates.find((cand) => !isPlaceholderSupplier(cand))
     || (isCustomerStream ? 'Wholesale Customer' : 'Pending Assignment');
 
-  const supplierEmailTo = pickup.supplier_email_to || '';
-  const supplierEmailCc = pickup.supplier_email_cc || '';
+  const partyEmailTo = isCustomerStream
+    ? (pickup.customer_email_to || customerPickup.customer_email_to || '')
+    : (pickup.supplier_email_to || '');
+  const partyEmailCc = isCustomerStream
+    ? (pickup.customer_email_cc || customerPickup.customer_email_cc || '')
+    : (pickup.supplier_email_cc || '');
+  const customerAddressDisplay =
+    customerPickup.destination_address ||
+    pickup.customer_address ||
+    (primaryReport.store_branch && primaryReport.store_branch !== partyDisplayName ? primaryReport.store_branch : '');
+  const customerContactDisplay =
+    customerPickup.destination_contact_phone ||
+    pickup.contact_phone ||
+    primaryReport.customer_phone ||
+    '';
+  const handoverDateTimeDisplay = pickup.picked_up_at ? formatDateTimeYmdHm(pickup.picked_up_at) : '';
+  const accountExecutiveDisplay =
+    effectiveReports.map((r) => r?.ae_name || r?.customer_ae_name).find((v) => String(v || '').trim()) || 'N/A';
+
   const claimNumber = outcome.claimNumber || pickup.claim_number || '';
-  const driverName = pickup.driver_name || primaryReport.driver_name || '';
+  const driverName = pickup.driver_name || customerPickup.driver_name || primaryReport.driver_name || '';
   const driverIdType = pickup.driver_id_type || '';
   const driverLicense = pickup.driver_license_no || '';
   const formattedDriverIdDisplay = driverLicense
     ? (driverIdType ? `${driverIdType}: ${driverLicense}` : driverLicense)
     : (driverIdType ? `${driverIdType}: ___________________` : '__________________________');
-  const truckPlate = pickup.truck_plate || '';
+  const truckPlate = pickup.truck_plate || customerPickup.truck_plate || '';
+  const customerPlateAndIdDisplay = [
+    truckPlate ? `Plate: ${truckPlate}` : '',
+    driverLicense ? (driverIdType ? `${driverIdType}: ${driverLicense}` : driverLicense) : ''
+  ].filter(Boolean).join(' • ');
   const driveUrl = primaryReport.google_drive_folder_url || pickup.drive_folder_url || '';
   const pickupPhotosStats = getPickupPhotosSummary(pickup.photos);
   const photoSlotCount = pickupPhotosStats.slotCount;
@@ -64802,30 +65093,32 @@ export default function SupplierPickupFormModal({
 
   const formHeaderTitle = isCustomerStream
     ? (isReplacementForm
-      ? 'CUSTOMER BUFFER REPLACEMENT & HANDOVER FORM'
-      : 'CUSTOMER CREDIT MEMO / RETURN HANDOVER FORM')
+      ? 'CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM'
+      : 'CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM')
     : (isReplacementForm
       ? 'SUPPLIER REPLACEMENT / EXCHANGE & PICKUP FORM'
       : 'SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM');
 
   const claimPurposeLabel = isCustomerStream
     ? (isReplacementForm
-      ? '1-to-1 Buffer Replacement / Good Stock Exchange with Customer'
+      ? '1-to-1 Replacement / Good Stock Exchange with Customer'
       : 'Customer Return Accepted for Credit Memo / Account Deduction')
     : (isReplacementForm
       ? 'Return to Supplier for Replacement / Exchange'
       : 'Return to Supplier for Debit Claim / AP Deduction');
 
   const refLineLabel = isCustomerStream
-    ? (isReplacementForm ? `Buffer Ref #: ${claimNumber || rmaNumber}` : `Ref / CM #: ${claimNumber || rmaNumber}`)
-    : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`);
+    ? (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`)
+    : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Debit Claim #: ${claimNumber || rmaNumber}`);
 
   const modalTitleLabel = isCustomerStream
-    ? (isReplacementForm ? 'Customer Buffer Replacement Form' : 'Customer Credit Return Handover Form')
+    ? (isReplacementForm ? 'Customer Replacement Form' : 'Customer Credit Memo Form')
     : (isReplacementForm ? 'Replacement & Pickup Form' : 'Debit Claim & Pickup Form');
 
   const grandTotalPieces = normalizedItems.reduce((sum, it) => sum + it.totalPieces, 0);
   const grandTotalValue = normalizedItems.reduce((sum, it) => sum + it.lineTotal, 0);
+  const grandTotalNonVat = grandTotalValue / 1.12;
+  const grandTotalVat12 = grandTotalValue - grandTotalNonVat;
 
   const copiesList = buildPickupFormCopiesList({
     ourCopyCount,
@@ -64857,7 +65150,7 @@ export default function SupplierPickupFormModal({
     if (totalCopiesCount === 0) return;
 
     const docSlug = isCustomerStream
-      ? (isReplacementForm ? 'Customer-Buffer-Replacement-Form' : 'Customer-Credit-Handover-Form')
+      ? (isReplacementForm ? 'Customer-Replacement-Validation-Form' : 'Customer-Credit-Memo-Validation-Form')
       : (isReplacementForm ? 'RMA-Replacement-Pickup' : 'RMA-Debit-Claim-Pickup');
 
     const compactStyles = `
@@ -65031,55 +65324,113 @@ export default function SupplierPickupFormModal({
         </div>
       </div>
 
-      {/* Party (Customer / Store Branch OR Supplier), Driver, & Handwritten Fields — Pure B&W Box */}
-      <div className={`grid grid-cols-12 gap-x-3 gap-y-1 border border-black bg-white text-black ${isCompactMode ? 'p-1.5' : 'p-2.5'}`}>
-        <div className="col-span-6">
-          <span className="text-[8px] font-bold uppercase text-black block">
-            {isCustomerStream ? 'Customer / Store Branch Name' : 'Supplier Company Name'}
-          </span>
-          <span className={`font-black text-black break-words ${isCompactMode ? 'text-[10.5px]' : 'text-xs'}`}>
-            {partyDisplayName}
-          </span>
-          {(supplierEmailTo || supplierEmailCc) && (
-            <div className="text-[8px] text-black font-mono break-all mt-0.5">
-              {supplierEmailTo ? `To: ${supplierEmailTo}` : ''}
-              {supplierEmailTo && supplierEmailCc ? ' • ' : ''}
-              {supplierEmailCc ? `CC: ${supplierEmailCc}` : ''}
-            </div>
-          )}
+      {/* Party & Logistics Info Box — Pure B&W */}
+      {isCustomerStream ? (
+        <div className={`grid grid-cols-12 gap-x-3 gap-y-1 border border-black bg-white text-black ${isCompactMode ? 'p-1.5' : 'p-2.5'}`}>
+          <div className="col-span-6">
+            <span className="text-[8px] font-bold uppercase text-black block">
+              Customer / Store / Organization Name
+            </span>
+            <span className={`font-black text-black break-words ${isCompactMode ? 'text-[10.5px]' : 'text-xs'}`}>
+              {partyDisplayName}
+            </span>
+            {(partyEmailTo || partyEmailCc) && (
+              <div className="text-[8px] text-black font-mono break-all mt-0.5">
+                {partyEmailTo ? `To: ${partyEmailTo}` : ''}
+                {partyEmailTo && partyEmailCc ? ' • ' : ''}
+                {partyEmailCc ? `CC: ${partyEmailCc}` : ''}
+              </div>
+            )}
+          </div>
+          <div className="col-span-6">
+            <span className="text-[8px] font-bold uppercase text-black block">Customer Address / Branch</span>
+            <span className="font-bold text-black break-words">
+              {customerAddressDisplay || '_______________________________'}
+            </span>
+          </div>
+          <div className="col-span-6">
+            <span className="text-[8px] font-bold uppercase text-black block">Representative / Driver Name</span>
+            <span className="font-bold text-black">
+              {driverName || '_______________________________'}
+            </span>
+          </div>
+          <div className="col-span-6">
+            <span className="text-[8px] font-bold uppercase text-black block">Vehicle Plate # &amp; Valid ID (When Applicable)</span>
+            <span className="font-mono font-bold text-black break-words">
+              {customerPlateAndIdDisplay || '__________________________'}
+            </span>
+          </div>
+          <div className="col-span-6 pt-1 border-t border-black">
+            <span className="text-[8px] font-bold uppercase text-black block">
+              Handover Date &amp; Time (YYYY-MM-DD HH:mm)
+            </span>
+            {handoverDateTimeDisplay ? (
+              <span className="font-mono font-bold text-black">{handoverDateTimeDisplay}</span>
+            ) : (
+              <div className={`${isCompactMode ? 'h-3' : 'h-4'} border-b border-black mt-0.5`} />
+            )}
+          </div>
+          <div className="col-span-6 pt-1 border-t border-black">
+            <span className="text-[8px] font-bold uppercase text-black block">
+              Contact #
+            </span>
+            {customerContactDisplay ? (
+              <span className="font-mono font-bold text-black">{customerContactDisplay}</span>
+            ) : (
+              <div className={`${isCompactMode ? 'h-3' : 'h-4'} border-b border-black mt-0.5`} />
+            )}
+          </div>
         </div>
-        <div className="col-span-6">
-          <span className="text-[8px] font-bold uppercase text-black block">Truck Plate #</span>
-          <span className="font-mono font-bold text-black">
-            {truckPlate || '__________________________'}
-          </span>
+      ) : (
+        <div className={`grid grid-cols-12 gap-x-3 gap-y-1 border border-black bg-white text-black ${isCompactMode ? 'p-1.5' : 'p-2.5'}`}>
+          <div className="col-span-6">
+            <span className="text-[8px] font-bold uppercase text-black block">
+              Supplier Company Name
+            </span>
+            <span className={`font-black text-black break-words ${isCompactMode ? 'text-[10.5px]' : 'text-xs'}`}>
+              {partyDisplayName}
+            </span>
+            {(partyEmailTo || partyEmailCc) && (
+              <div className="text-[8px] text-black font-mono break-all mt-0.5">
+                {partyEmailTo ? `To: ${partyEmailTo}` : ''}
+                {partyEmailTo && partyEmailCc ? ' • ' : ''}
+                {partyEmailCc ? `CC: ${partyEmailCc}` : ''}
+              </div>
+            )}
+          </div>
+          <div className="col-span-6">
+            <span className="text-[8px] font-bold uppercase text-black block">Truck Plate #</span>
+            <span className="font-mono font-bold text-black">
+              {truckPlate || '__________________________'}
+            </span>
+          </div>
+          <div className="col-span-6">
+            <span className="text-[8px] font-bold uppercase text-black block">Driver / Representative Name</span>
+            <span className="font-bold text-black">
+              {driverName || '_______________________________'}
+            </span>
+          </div>
+          <div className="col-span-6">
+            <span className="text-[8px] font-bold uppercase text-black block">Valid PH Gov&apos;t / Legal ID #</span>
+            <span className="font-mono font-bold text-black">
+              {formattedDriverIdDisplay}
+            </span>
+          </div>
+          {/* Handwritten blank lines for physical handover */}
+          <div className="col-span-6 pt-1 border-t border-black">
+            <span className="text-[8px] font-bold uppercase text-black block">
+              Pickup Date &amp; Time (YYYY-MM-DD HH:mm) (Driver Writes)
+            </span>
+            <div className={`${isCompactMode ? 'h-3' : 'h-4'} border-b border-black mt-0.5`} />
+          </div>
+          <div className="col-span-6 pt-1 border-t border-black">
+            <span className="text-[8px] font-bold uppercase text-black block">
+              Driver Contact # (Driver Writes)
+            </span>
+            <div className={`${isCompactMode ? 'h-3' : 'h-4'} border-b border-black mt-0.5`} />
+          </div>
         </div>
-        <div className="col-span-6">
-          <span className="text-[8px] font-bold uppercase text-black block">Driver / Representative Name</span>
-          <span className="font-bold text-black">
-            {driverName || '_______________________________'}
-          </span>
-        </div>
-        <div className="col-span-6">
-          <span className="text-[8px] font-bold uppercase text-black block">Valid PH Gov&apos;t / Legal ID #</span>
-          <span className="font-mono font-bold text-black">
-            {formattedDriverIdDisplay}
-          </span>
-        </div>
-        {/* Handwritten blank lines for physical handover */}
-        <div className="col-span-6 pt-1 border-t border-black">
-          <span className="text-[8px] font-bold uppercase text-black block">
-            Pickup Date &amp; Time (YYYY-MM-DD HH:mm) (Driver Writes)
-          </span>
-          <div className={`${isCompactMode ? 'h-3' : 'h-4'} border-b border-black mt-0.5`} />
-        </div>
-        <div className="col-span-6 pt-1 border-t border-black">
-          <span className="text-[8px] font-bold uppercase text-black block">
-            Driver Contact # (Driver Writes)
-          </span>
-          <div className={`${isCompactMode ? 'h-3' : 'h-4'} border-b border-black mt-0.5`} />
-        </div>
-      </div>
+      )}
 
       {/* Itemized Table — Pure B&W Outline & Repeating Header Support */}
       <div className="border border-black bg-white text-black">
@@ -65133,54 +65484,109 @@ export default function SupplierPickupFormModal({
                 {grandTotalPieces.toLocaleString()} pcs
               </td>
               <td className="py-1 px-1.5 text-right text-[8.5px] font-bold border-r border-black">
-                Total Value:
+                {isCustomerStream ? 'Grand Total (w/ 12% VAT):' : 'Total Value:'}
               </td>
               <td className="py-1 px-1.5 text-right font-mono text-[10.5px] whitespace-nowrap">
                 {formatPeso(grandTotalValue)}
               </td>
             </tr>
+            {isCustomerStream && (
+              <tr className="bg-white border-t border-black text-black text-[8.5px] font-mono">
+                <td colSpan={6} className="py-1 px-1.5 text-right">
+                  <span>Non-VAT Base: <strong>{formatPeso(grandTotalNonVat)}</strong></span>
+                  <span className="mx-2">|</span>
+                  <span>12% VAT: <strong>{formatPeso(grandTotalVat12)}</strong></span>
+                  <span className="mx-2">|</span>
+                  <span>Grand Total (w/ 12% VAT): <strong>{formatPeso(grandTotalValue)}</strong></span>
+                </td>
+              </tr>
+            )}
           </tfoot>
         </table>
       </div>
 
-      {/* Signatures & Editable Prepared By Block — Pure B&W */}
-      <div className="pickup-signatures-block grid grid-cols-3 gap-2.5 pt-0.5 text-center bg-white text-black">
-        <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
-          <div className="text-[8px] font-bold uppercase text-black">
-            Prepared By (Logistics / Warehouse)
+      {/* Signatures Block — Pure B&W (Customer Hub 3-Column Finance/AE/Customer vs. Supplier RTV Logistics/Driver/Releasing) */}
+      {isCustomerStream ? (
+        <div className="pickup-signatures-block grid grid-cols-3 gap-2.5 pt-0.5 text-center bg-white text-black" data-testid="customer-form-signatures">
+          <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
+            <div className="text-[8px] font-bold uppercase text-black">
+              FINANCE HEAD
+            </div>
+            <input
+              type="text"
+              aria-label="Finance Head Name"
+              value={financeHeadName}
+              onChange={(e) => setFinanceHeadName(e.target.value)}
+              placeholder="Analiza B. Benoza"
+              className={`w-full text-center font-bold text-black bg-transparent border-0 border-b border-black focus:outline-none print:placeholder-transparent text-[10px] ${
+                isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'
+              }`}
+              title="Click to edit Finance Head name"
+            />
+            <div className="text-[7.5px] font-mono font-bold text-black mt-1">
+              Prepared Date &amp; Time (YYYY-MM-DD HH:mm): {preparedDateTime}
+            </div>
           </div>
-          <input
-            type="text"
-            value={preparedBy}
-            onChange={(e) => setPreparedBy(e.target.value)}
-            placeholder="Staff Printed Name"
-            className={`w-full text-center font-bold text-black bg-transparent border-0 border-b border-black focus:outline-none print:placeholder-transparent text-[10px] ${
-              isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'
-            }`}
-            title="Click to edit Prepared By name"
-          />
-          <div className="text-[8px] text-black mt-0.5">Printed Name &amp; Date</div>
-          <div className="text-[7.5px] font-mono font-bold text-black mt-0.5">
-            Prepared Date &amp; Time (YYYY-MM-DD HH:mm): {preparedDateTime}
-          </div>
-        </div>
 
-        <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
-          <div className="text-[8px] font-bold uppercase text-black">
-            {isCustomerStream ? "Customer / Receiving Driver's Signature" : "Supplier Driver's Signature"}
+          <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
+            <div className="text-[8px] font-bold uppercase text-black">
+              ACCOUNT EXECUTIVE
+            </div>
+            <div className={`font-bold text-black border-b border-black text-[10px] truncate ${isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'}`}>
+              {accountExecutiveDisplay}
+            </div>
+            <div className="text-[8px] text-black mt-1">Customer Coordination</div>
           </div>
-          <div className={`${isCompactMode ? 'mt-5' : 'mt-7'} border-b border-black`} />
-          <div className="text-[8px] text-black mt-0.5">Signature Over Printed Name &amp; Date</div>
-        </div>
 
-        <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
-          <div className="text-[8px] font-bold uppercase text-black">
-            Releasing Staff&apos;s Signature
+          <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
+            <div className="text-[8px] font-bold uppercase text-black">
+              RECEIVED &amp; ACKNOWLEDGED
+            </div>
+            <div className={`font-bold italic text-black border-b border-black text-[10px] ${isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'}`}>
+              (Customer Signature)
+            </div>
+            <div className="text-[8px] text-black mt-1">Customer Authorized Rep</div>
           </div>
-          <div className={`${isCompactMode ? 'mt-5' : 'mt-7'} border-b border-black`} />
-          <div className="text-[8px] text-black mt-0.5">Verified &amp; Released (Sign &amp; Date)</div>
         </div>
-      </div>
+      ) : (
+        <div className="pickup-signatures-block grid grid-cols-3 gap-2.5 pt-0.5 text-center bg-white text-black">
+          <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
+            <div className="text-[8px] font-bold uppercase text-black">
+              Prepared By (Logistics / Warehouse)
+            </div>
+            <input
+              type="text"
+              value={preparedBy}
+              onChange={(e) => setPreparedBy(e.target.value)}
+              placeholder="Staff Printed Name"
+              className={`w-full text-center font-bold text-black bg-transparent border-0 border-b border-black focus:outline-none print:placeholder-transparent text-[10px] ${
+                isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'
+              }`}
+              title="Click to edit Prepared By name"
+            />
+            <div className="text-[8px] text-black mt-0.5">Printed Name &amp; Date</div>
+            <div className="text-[7.5px] font-mono font-bold text-black mt-0.5">
+              Prepared Date &amp; Time (YYYY-MM-DD HH:mm): {preparedDateTime}
+            </div>
+          </div>
+
+          <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
+            <div className="text-[8px] font-bold uppercase text-black">
+              Supplier Driver&apos;s Signature
+            </div>
+            <div className={`${isCompactMode ? 'mt-5' : 'mt-7'} border-b border-black`} />
+            <div className="text-[8px] text-black mt-0.5">Signature Over Printed Name &amp; Date</div>
+          </div>
+
+          <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
+            <div className="text-[8px] font-bold uppercase text-black">
+              Releasing Staff&apos;s Signature
+            </div>
+            <div className={`${isCompactMode ? 'mt-5' : 'mt-7'} border-b border-black`} />
+            <div className="text-[8px] text-black mt-0.5">Verified &amp; Released (Sign &amp; Date)</div>
+          </div>
+        </div>
+      )}
     </div>
   );
 
@@ -65823,10 +66229,7 @@ export default function TestModeSandboxTab({
   onRequestBulkDeleteReports,
   onClearAllSandbox,
   onAssignSku,
-  onOpenCreateCreditMemo,
-  onOpenCreditMemoForReport,
   onOpenCreditMemosLedger,
-  onEditCreditMemo,
   onViewCreditMemoVoucher,
   onRequestDeleteCreditMemo,
   onRequestBulkDeleteCreditMemos,
@@ -66285,10 +66688,7 @@ export default function TestModeSandboxTab({
           onViewPhoto={onViewPhoto}
           onViewExplanation={onViewExplanation}
           onEditProductFromReport={onEditProductFromReport}
-          onOpenCreditMemo={onOpenCreditMemoForReport}
-          onOpenCreateCreditMemo={onOpenCreateCreditMemo}
           onOpenCreditMemosLedger={onOpenCreditMemosLedger}
-          onEditCreditMemo={onEditCreditMemo}
           onViewCreditMemoVoucher={onViewCreditMemoVoucher}
           onPrintBulkCreditMemos={onViewCreditMemoVoucher}
           onRequestDeleteCreditMemo={onRequestDeleteCreditMemo}
@@ -72693,6 +73093,92 @@ export const catalogService = {
         ).catch(() => {});
       }
     } catch {}
+    this.notifyChange('triage-updated', { id: resolvedId, rmaNumber, status: savedRow?.status || existing?.status });
+    return savedRow || { ...existing, ...updates, id: resolvedId };
+  },
+
+  /**
+   * Save Customer / Store Branch & Customer Email details on a Customer Hub RMA
+   * without ever writing to `supplier_name` or activating the Supplier RTV 10-day SLA.
+   */
+  async saveCustomerContactDetails(report, payload = {}) {
+    const { existing, resolvedId, rmaNumber } = await this._resolveLatestRmaParentRow(report);
+    const existingMeta = (existing?.ai_document_metadata && typeof existing.ai_document_metadata === 'object')
+      ? { ...existing.ai_document_metadata }
+      : {};
+    const prevCustomerPickup = (existingMeta.customer_pickup && typeof existingMeta.customer_pickup === 'object')
+      ? { ...existingMeta.customer_pickup }
+      : {};
+    const prevPickup = (existingMeta.supplier_pickup && typeof existingMeta.supplier_pickup === 'object')
+      ? { ...existingMeta.supplier_pickup }
+      : {};
+    const recordIsTest = Boolean(isTestRecord(existing) || isTestRecord(report));
+    const nowIso = new Date().toISOString();
+
+    const cleanCustomer = String(payload.customer_name || '').trim();
+    const cleanAddress = String(payload.customer_address || '').trim();
+    const cleanPhone = String(payload.contact_phone || '').trim();
+    const toEmailStr = String(payload.customer_email_to || '').trim();
+    const ccEmailStr = String(payload.customer_email_cc || '').trim();
+
+    const updatedMeta = {
+      ...existingMeta,
+      ...(recordIsTest ? { is_test: true, test_mode: true } : {}),
+      customer_pickup: {
+        ...prevCustomerPickup,
+        ...(cleanCustomer ? { destination_name: cleanCustomer } : {}),
+        ...(cleanAddress ? { destination_address: cleanAddress } : {}),
+        ...(cleanPhone ? { destination_contact_phone: cleanPhone } : {}),
+        customer_email_to: toEmailStr,
+        customer_email_cc: ccEmailStr,
+        updated_at: nowIso
+      },
+      supplier_pickup: {
+        ...prevPickup,
+        supplier_name: '',
+        supplier_email_to: '',
+        supplier_email_cc: '',
+        ...(cleanCustomer ? { customer_name: cleanCustomer } : {}),
+        ...(cleanAddress ? { customer_address: cleanAddress } : {}),
+        ...(cleanPhone ? { contact_phone: cleanPhone } : {}),
+        customer_email_to: toEmailStr,
+        customer_email_cc: ccEmailStr
+      }
+    };
+
+    const existingAudit = Array.isArray(existing?.audit_trail) ? existing.audit_trail : [];
+    const auditSummaryNote = `Customer: ${cleanCustomer || existing?.store_branch || 'Customer'} | Email TO: ${toEmailStr || 'None'}${ccEmailStr ? ` | CC: ${ccEmailStr}` : ''}`;
+    const updates = {
+      ...(cleanCustomer ? { store_branch: cleanCustomer } : {}),
+      supplier_name: null,
+      ai_document_metadata: updatedMeta,
+      audit_trail: [
+        ...existingAudit,
+        {
+          timestamp: nowIso,
+          action: 'CUSTOMER_CONTACT_UPDATED',
+          stage: String(existing?.status || 'CUSTOMER_HUB').toUpperCase(),
+          actor: payload.actorName || 'Admin',
+          note: auditSummaryNote
+        }
+      ]
+    };
+
+    let { data: savedRows, error: updateErr } = await supabase
+      .from('rma_reports')
+      .update(updates)
+      .eq('id', resolvedId)
+      .select();
+
+    if (updateErr) {
+      const fallback = { ...updates };
+      if (String(updateErr.message || '').includes('updated_at')) delete fallback.updated_at;
+      const retry = await supabase.from('rma_reports').update(fallback).eq('id', resolvedId).select();
+      if (retry.error) throw retry.error;
+      savedRows = retry.data;
+    }
+
+    const savedRow = Array.isArray(savedRows) && savedRows.length > 0 ? savedRows[0] : null;
     this.notifyChange('triage-updated', { id: resolvedId, rmaNumber, status: savedRow?.status || existing?.status });
     return savedRow || { ...existing, ...updates, id: resolvedId };
   },
@@ -86920,7 +87406,7 @@ export function buildPickupFormCopiesList({
   for (let j = 0; j < safeOther; j++) {
     seq += 1;
     const baseRole = isCustomerStream
-      ? 'CUSTOMER COPY (HAND TO CUSTOMER / DRIVER)'
+      ? 'CUSTOMER COPY'
       : 'SUPPLIER COPY (HAND TO DRIVER)';
     const roleLabel = j === 0
       ? baseRole
@@ -87216,12 +87702,20 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   ctx.lineWidth = 1.6;
   ctx.strokeRect(boxX, y, boxW, metaBoxH);
 
-  // Row 1: Party Name (Supplier OR Customer / Store Branch) | Truck Plate #
+  // Row 1: Party Name | Customer Address / Branch (Customer Hub) OR Truck Plate # (Supplier RTV)
   ctx.fillStyle = '#000000';
   ctx.textBaseline = 'top';
   ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(info.partyFieldLabel || 'SUPPLIER COMPANY NAME', boxX + 12, y + 8);
-  ctx.fillText('TRUCK PLATE #', boxX + colHalf + 12, y + 8);
+  ctx.fillText(
+    info.partyFieldLabel || (info.isCustomerStream ? 'CUSTOMER / STORE / ORGANIZATION NAME' : 'SUPPLIER COMPANY NAME'),
+    boxX + 12,
+    y + 8
+  );
+  ctx.fillText(
+    info.isCustomerStream ? 'CUSTOMER ADDRESS / BRANCH' : 'TRUCK PLATE #',
+    boxX + colHalf + 12,
+    y + 8
+  );
 
   ctx.font = `900 ${compact ? 19 : 22}px Arial, Helvetica, sans-serif`;
   ctx.fillText(info.supplierName, boxX + 12, y + 26, colHalf - 24);
@@ -87232,23 +87726,40 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
     });
   }
 
-  ctx.font = `700 ${compact ? 18 : 20}px "Courier New", Courier, monospace`;
-  ctx.fillText(info.truckPlate || '________________________', boxX + colHalf + 12, y + 27, colHalf - 24);
+  if (info.isCustomerStream) {
+    ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
+    ctx.fillText(info.customerAddress || '________________________', boxX + colHalf + 12, y + 27, colHalf - 24);
+  } else {
+    ctx.font = `700 ${compact ? 18 : 20}px "Courier New", Courier, monospace`;
+    ctx.fillText(info.truckPlate || '________________________', boxX + colHalf + 12, y + 27, colHalf - 24);
+  }
 
-  // Row 2: Driver Name | Valid Gov't / Legal ID #
+  // Row 2: Representative / Driver Name | Vehicle Plate # & Valid ID (Customer Hub) OR Valid Gov't ID (Supplier RTV)
   const r2Y = y + row1H;
   ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
-  ctx.fillText('DRIVER / REPRESENTATIVE NAME', boxX + 12, r2Y + 4);
-  ctx.fillText("VALID PH GOV'T / LEGAL ID #", boxX + colHalf + 12, r2Y + 4);
+  ctx.fillText(
+    info.isCustomerStream ? 'REPRESENTATIVE / DRIVER NAME' : 'DRIVER / REPRESENTATIVE NAME',
+    boxX + 12,
+    r2Y + 4
+  );
+  ctx.fillText(
+    info.isCustomerStream ? 'VEHICLE PLATE # & VALID ID (WHEN APPLICABLE)' : "VALID PH GOV'T / LEGAL ID #",
+    boxX + colHalf + 12,
+    r2Y + 4
+  );
   ctx.font = `700 ${compact ? 17 : 19}px Arial, Helvetica, sans-serif`;
   ctx.fillText(info.driverName || '___________________________', boxX + 12, r2Y + 21, colHalf - 24);
   const idDisplay = info.driverLicense
     ? (info.driverIdType ? `[${info.driverIdType}] ${info.driverLicense}` : info.driverLicense)
     : (info.driverIdType ? `[${info.driverIdType}] ________________` : '___________________________');
-  ctx.font = `700 ${compact ? 16 : 18}px "Courier New", Courier, monospace`;
-  ctx.fillText(idDisplay, boxX + colHalf + 12, r2Y + 21, colHalf - 24);
+  const customerPlateAndId = [
+    info.truckPlate ? `Plate: ${info.truckPlate}` : '',
+    info.driverLicense ? (info.driverIdType ? `${info.driverIdType}: ${info.driverLicense}` : info.driverLicense) : ''
+  ].filter(Boolean).join(' • ') || '___________________________';
+  ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
+  ctx.fillText(info.isCustomerStream ? customerPlateAndId : idDisplay, boxX + colHalf + 12, r2Y + 21, colHalf - 24);
 
-  // Row 3: Handwritten fields
+  // Row 3: Handover / Pickup Date & Time | Contact #
   const r3Y = r2Y + row2H;
   ctx.lineWidth = 1.4;
   ctx.beginPath();
@@ -87257,15 +87768,38 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   ctx.stroke();
 
   ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
-  ctx.fillText('PICKUP DATE & TIME (YYYY-MM-DD HH:mm) (DRIVER WRITES)', boxX + 12, r3Y + 7);
-  ctx.fillText('DRIVER CONTACT # (DRIVER WRITES)', boxX + colHalf + 12, r3Y + 7);
+  ctx.fillText(
+    info.isCustomerStream
+      ? 'HANDOVER DATE & TIME (YYYY-MM-DD HH:mm)'
+      : 'PICKUP DATE & TIME (YYYY-MM-DD HH:mm) (DRIVER WRITES)',
+    boxX + 12,
+    r3Y + 7
+  );
+  ctx.fillText(
+    info.isCustomerStream ? 'CONTACT #' : 'DRIVER CONTACT # (DRIVER WRITES)',
+    boxX + colHalf + 12,
+    r3Y + 7
+  );
 
+  if (info.isCustomerStream && (info.handoverDateTime || info.customerContact)) {
+    ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
+    if (info.handoverDateTime) {
+      ctx.fillText(info.handoverDateTime, boxX + 12, r3Y + (compact ? 25 : 30), colHalf - 24);
+    }
+    if (info.customerContact) {
+      ctx.fillText(info.customerContact, boxX + colHalf + 12, r3Y + (compact ? 25 : 30), colHalf - 24);
+    }
+  }
   ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(boxX + 12, r3Y + metaBoxH - row1H - row2H - 10);
-  ctx.lineTo(boxX + colHalf - 16, r3Y + metaBoxH - row1H - row2H - 10);
-  ctx.moveTo(boxX + colHalf + 12, r3Y + metaBoxH - row1H - row2H - 10);
-  ctx.lineTo(boxX + boxW - 12, r3Y + metaBoxH - row1H - row2H - 10);
+  if (!info.isCustomerStream || !info.handoverDateTime) {
+    ctx.moveTo(boxX + 12, r3Y + metaBoxH - row1H - row2H - 10);
+    ctx.lineTo(boxX + colHalf - 16, r3Y + metaBoxH - row1H - row2H - 10);
+  }
+  if (!info.isCustomerStream || !info.customerContact) {
+    ctx.moveTo(boxX + colHalf + 12, r3Y + metaBoxH - row1H - row2H - 10);
+    ctx.lineTo(boxX + boxW - 12, r3Y + metaBoxH - row1H - row2H - 10);
+  }
   ctx.stroke();
 
   return y + metaBoxH + (compact ? 10 : 14);
@@ -87421,39 +87955,78 @@ function drawTotalRow(ctx, tableX, y, tableW, cols, info, compact = false) {
   ctx.fillText(`${info.grandTotalPieces.toLocaleString()} pcs`, col4X - 8, y + h / 2 + 1, cols[3].w - 14);
 
   ctx.font = `700 ${compact ? 14 : 15}px Arial, Helvetica, sans-serif`;
-  ctx.fillText('Total Value:', col5X - 8, y + h / 2 + 1, cols[4].w - 14);
+  ctx.fillText(info.isCustomerStream ? 'Grand Total (w/ VAT):' : 'Total Value:', col5X - 8, y + h / 2 + 1, cols[4].w - 14);
 
   ctx.font = `900 ${compact ? 17 : 19}px "Courier New", Courier, monospace`;
   ctx.fillText(formatPeso(info.grandTotalValue), tableX + tableW - 8, y + h / 2 + 1, cols[5].w - 14);
 
-  return y + h;
+  let nextY = y + h;
+  if (info.isCustomerStream) {
+    const vatSubH = compact ? 26 : 30;
+    const netNonVat = Number(info.grandTotalValue || 0) / 1.12;
+    const vat12 = Number(info.grandTotalValue || 0) - netNonVat;
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(tableX, nextY, tableW, vatSubH);
+    ctx.textAlign = 'right';
+    ctx.font = `700 ${compact ? 12.5 : 14}px "Courier New", Courier, monospace`;
+    ctx.fillText(
+      `Non-VAT Base: ${formatPeso(netNonVat)}   |   12% VAT: ${formatPeso(vat12)}   |   Grand Total (w/ 12% VAT): ${formatPeso(info.grandTotalValue)}`,
+      tableX + tableW - 10,
+      nextY + vatSubH / 2 + 1,
+      tableW - 20
+    );
+    nextY += vatSubH;
+  }
+
+  return nextY;
 }
 
-function drawSignatures(ctx, innerX, y, innerW, preparedBy, compact = false, isCustomerStream = false, preparedDateTime = '') {
+function drawSignatures(ctx, innerX, y, innerW, preparedBy, compact = false, isCustomerStream = false, preparedDateTime = '', customerSigners = {}) {
   const gap = 20;
   const boxW = (innerW - gap * 2) / 3;
   const boxH = compact ? 112 : 134;
 
-  const boxes = [
-    {
-      title: 'PREPARED BY (LOGISTICS / WAREHOUSE)',
-      name: preparedBy,
-      footer: 'Printed Name & Date',
-      preparedDateTime: preparedDateTime || ''
-    },
-    {
-      title: isCustomerStream ? "CUSTOMER / RECEIVING DRIVER'S SIGNATURE" : "SUPPLIER DRIVER'S SIGNATURE",
-      name: '',
-      footer: 'Signature Over Printed Name & Date',
-      preparedDateTime: ''
-    },
-    {
-      title: "RELEASING STAFF'S SIGNATURE",
-      name: '',
-      footer: 'Verified & Released (Sign & Date)',
-      preparedDateTime: ''
-    }
-  ];
+  const boxes = isCustomerStream
+    ? [
+        {
+          title: 'FINANCE HEAD',
+          name: customerSigners.financeHead || 'Analiza B. Benoza',
+          footer: 'Finance Head Approval',
+          preparedDateTime: preparedDateTime || ''
+        },
+        {
+          title: 'ACCOUNT EXECUTIVE',
+          name: customerSigners.accountExecutive || 'N/A',
+          footer: 'Customer Coordination',
+          preparedDateTime: ''
+        },
+        {
+          title: 'RECEIVED & ACKNOWLEDGED',
+          name: '(Customer Signature)',
+          footer: 'Customer Authorized Rep',
+          preparedDateTime: ''
+        }
+      ]
+    : [
+        {
+          title: 'PREPARED BY (LOGISTICS / WAREHOUSE)',
+          name: preparedBy,
+          footer: 'Printed Name & Date',
+          preparedDateTime: preparedDateTime || ''
+        },
+        {
+          title: "SUPPLIER DRIVER'S SIGNATURE",
+          name: '',
+          footer: 'Signature Over Printed Name & Date',
+          preparedDateTime: ''
+        },
+        {
+          title: "RELEASING STAFF'S SIGNATURE",
+          name: '',
+          footer: 'Verified & Released (Sign & Date)',
+          preparedDateTime: ''
+        }
+      ];
 
   boxes.forEach((b, idx) => {
     const bx = innerX + idx * (boxW + gap);
@@ -87499,7 +88072,7 @@ function renderCompactDualCopyPage(info, copiesList = []) {
   const copy1Title = copiesList[0]?.title || 'COPY 1 OF 2 — OUR COMPANY COPY (PINGCON RETAIN)';
   const copy2Title = copiesList[1]?.title || (
     info.isCustomerStream
-      ? 'COPY 2 OF 2 — CUSTOMER COPY (HAND TO CUSTOMER / DRIVER)'
+      ? 'COPY 2 OF 2 — CUSTOMER COPY'
       : 'COPY 2 OF 2 — SUPPLIER COPY (HAND TO DRIVER)'
   );
 
@@ -87525,7 +88098,10 @@ function renderCompactDualCopyPage(info, copiesList = []) {
     }
     drawTotalRow(ctx, innerX, curY, innerW, cols, info, true);
 
-    drawSignatures(ctx, innerX, y + boxH - pad - 112, innerW, info.preparedBy, true, info.isCustomerStream, info.preparedDateTime);
+    drawSignatures(ctx, innerX, y + boxH - pad - 112, innerW, info.preparedBy, true, info.isCustomerStream, info.preparedDateTime, {
+      financeHead: info.financeHead,
+      accountExecutive: info.accountExecutive
+    });
   });
 
   // Dead-center cut line
@@ -87609,7 +88185,10 @@ function renderFullPageCopy(info, copyTitle) {
   }
 
   curY = drawTotalRow(ctx, innerX, curY, innerW, cols, info, false);
-  drawSignatures(ctx, innerX, curY + 18, innerW, info.preparedBy, false, info.isCustomerStream, info.preparedDateTime);
+  drawSignatures(ctx, innerX, curY + 18, innerW, info.preparedBy, false, info.isCustomerStream, info.preparedDateTime, {
+    financeHead: info.financeHead,
+    accountExecutive: info.accountExecutive
+  });
 
   return canvases;
 }
@@ -87639,6 +88218,7 @@ export function generatePickupFormPdfAttachment({
   try {
     const meta = primaryReport.ai_document_metadata || {};
     const pickup = meta.supplier_pickup || {};
+    const customerPickup = meta.customer_pickup || {};
     const outcome = formatFourChoiceOutcome(primaryReport);
 
     const rmaNumber = primaryReport.rma_number || primaryReport.rmaNumber || primaryReport.id || 'N/A';
@@ -87656,8 +88236,8 @@ export function generatePickupFormPdfAttachment({
 
     const partyCandidates = isCustomerStream
       ? [
+          customerPickup.destination_name,
           pickup.customer_name,
-          !isPlaceholderSupplier(pickup.supplier_name) ? pickup.supplier_name : '',
           primaryReport.store_branch,
           primaryReport.customer_name,
           primaryReport.reporter_name
@@ -87680,23 +88260,23 @@ export function generatePickupFormPdfAttachment({
     const claimNumber = outcome.claimNumber || pickup.claim_number || '';
     const formHeaderTitle = isCustomerStream
       ? (isReplacementForm
-        ? 'CUSTOMER BUFFER REPLACEMENT & HANDOVER FORM'
-        : 'CUSTOMER CREDIT MEMO / RETURN HANDOVER FORM')
+        ? 'CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM'
+        : 'CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM')
       : (isReplacementForm
         ? 'SUPPLIER REPLACEMENT / EXCHANGE & PICKUP FORM'
         : 'SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM');
 
     const claimPurposeLabel = isCustomerStream
       ? (isReplacementForm
-        ? '1-to-1 Buffer Replacement / Good Stock Exchange with Customer'
+        ? '1-to-1 Replacement / Good Stock Exchange with Customer'
         : 'Customer Return Accepted for Credit Memo / Account Deduction')
       : (isReplacementForm
         ? 'Return to Supplier for Replacement / Exchange'
         : 'Return to Supplier for Debit Claim / AP Deduction');
 
     const refLineLabel = isCustomerStream
-      ? (isReplacementForm ? `Buffer Ref #: ${claimNumber || rmaNumber}` : `Ref / CM #: ${claimNumber || rmaNumber}`)
-      : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`);
+      ? (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`)
+      : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Debit Claim #: ${claimNumber || rmaNumber}`);
 
     const companyProfile = resolveCompanyProfile(ourCompanyName || pickup.our_company_name || meta.our_company_name);
 
@@ -87733,7 +88313,7 @@ export function generatePickupFormPdfAttachment({
       ourCompanyName: companyProfile.name,
       ourCompanyAddress: companyProfile.address,
       ourCompanyShortLabel: companyProfile.shortLabel,
-      partyFieldLabel: isCustomerStream ? 'CUSTOMER / STORE BRANCH NAME' : 'SUPPLIER COMPANY NAME',
+      partyFieldLabel: isCustomerStream ? 'CUSTOMER / STORE / ORGANIZATION NAME' : 'SUPPLIER COMPANY NAME',
       formHeaderTitle,
       claimPurposeLabel,
       refLineLabel,
@@ -87742,10 +88322,19 @@ export function generatePickupFormPdfAttachment({
       photoSlotCount: pickupPhotosStats.slotCount,
       photoTotalCount: pickupPhotosStats.totalPhotos,
       supplierName,
-      supplierEmailTo: pickup.supplier_email_to || '',
-      supplierEmailCc: pickup.supplier_email_cc || '',
-      truckPlate: pickup.truck_plate || '',
-      driverName: pickup.driver_name || primaryReport.driver_name || '',
+      supplierEmailTo: isCustomerStream
+        ? (pickup.customer_email_to || customerPickup.customer_email_to || '')
+        : (pickup.supplier_email_to || ''),
+      supplierEmailCc: isCustomerStream
+        ? (pickup.customer_email_cc || customerPickup.customer_email_cc || '')
+        : (pickup.supplier_email_cc || ''),
+      customerAddress: customerPickup.destination_address || pickup.customer_address || (primaryReport.store_branch && primaryReport.store_branch !== supplierName ? primaryReport.store_branch : ''),
+      customerContact: customerPickup.destination_contact_phone || pickup.contact_phone || primaryReport.customer_phone || '',
+      handoverDateTime: pickup.picked_up_at ? formatDateTimeYmdHm(pickup.picked_up_at) : '',
+      financeHead: pickup.finance_head || 'Analiza B. Benoza',
+      accountExecutive: primaryReport.ae_name || primaryReport.customer_ae_name || 'N/A',
+      truckPlate: pickup.truck_plate || customerPickup.truck_plate || '',
+      driverName: pickup.driver_name || customerPickup.driver_name || primaryReport.driver_name || '',
       driverIdType: pickup.driver_id_type || '',
       driverLicense: pickup.driver_license_no || '',
       preparedBy,

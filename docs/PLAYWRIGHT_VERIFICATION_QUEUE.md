@@ -9,6 +9,39 @@
 > - **Items #53–#55 (2026-12-09 Batch 3):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Reset-to-Pending metadata cleanup & QR live DB/batch sibling lookup, Customer Hub single active stage badge + sticky bulk bar + filter bar & column sizing, and Customer Hub / Credit Memo / Invites modal UX polish.
 > - **Items #56–#59 (2026-12-09 Batch 4):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Strict Customer Hub vs. Supplier RTV data/UI/email separation (zero `supplier_name` on Customer Hub RMAs, no Supplier RTV templates or 10-day countdown), server-side Test Mode Live-Directory & synthetic-domain SMTP guards (`api/send-email.js`), Customer Dispatch/Arrival/Reject Test Mode To/CC routing, and Playwright `@pingcon-test.local` leak cleanup.
 > - **Items #60–#63 (2026-12-10 Batch 1):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Customer Directory (Live/Test isolated + Sidebar under Directory & Locations), Customer Hub Dispatch Pickup Destination selector + auto-fill + quick-save, Base64 photo upload fix (`catalogService.uploadPhoto`) across Customer Hub modals + Timestamp Camera (`CameraCaptureModal`) + lightbox thumbnails, clean structured items table, and upgraded enterprise `[Pickup Team Dispatched]` email template.
+> - **Items #64–#66 (2026-12-10 Batch 2):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Unified Customer Hub Letter Dual-Copy B&W Credit Memo & Replacement printable forms (3-column Finance Head / Account Executive / Customer Signature block + Non-VAT breakdown), removal of duplicate `CreditMemoModal` / `CreditMemoVoucherModal` flow from Customer Hub (preserving historical `credit_memos` records cleanly in the unified template), and complete removal of leftover Supplier RTV naming, Supplier Directory bindings, and 10-day timeline widgets inside Customer Hub.
+
+---
+
+## ⏳ READY FOR PLAYWRIGHT VERIFICATION — 2026-12-10 Batch 2 (Items #64–#66)
+
+### 64. Unified Customer Hub Letter Dual-Copy B&W Credit Memo & Replacement Forms
+- **Files Changed:** `src/components/SupplierPickupFormModal.jsx`, `src/utils/pickupFormPdf.js`
+- **What to Verify with Playwright:**
+  1. In Test Mode Customer Hub, open a resolved Credit Memo or Replacement RMA and click **Credit Memo Form** / **Replacement Form**.
+  2. Assert the toolbar matches Supplier RTV Letter forms: `Our Company` selector + full company address, `Separated Full Pages (Dedicated Paper per Copy)` vs `Combined 1-Page (Cut at 50%)`, `Our Company Copies` & `Customer Copies` steppers, `1 + 1 (2 Papers)` & `2 Ours + 1 Theirs (3 Papers)` presets, `Total Output` counter, and `Auto-Combine Identical Items` toggle (on consolidated batches).
+  3. Assert pure Customer Hub text (zero `Supplier RTV`, `Debit Claim`, or `AP Deduction`):
+     - Copy badges: `COPY 1 OF 2 — OUR COMPANY COPY (PINGCON RETAIN)` and `COPY 2 OF 2 — CUSTOMER COPY` (+ `[TEST MODE RECORD]` in Test Mode).
+     - Titles: `CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM` / `CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM`.
+     - Party & Logistics Box: `Customer / Store / Organization Name`, `Customer Address / Branch`, `Representative / Driver Name`, `Vehicle Plate # & Valid ID (When Applicable)`, `Handover Date & Time (YYYY-MM-DD HH:mm)`, `Contact #`.
+     - Itemized table footer includes `Non-VAT Base`, `12% VAT`, and `Grand Total (w/ 12% VAT)`.
+     - 3-column signature block (`[data-testid="customer-form-signatures"]`): `FINANCE HEAD` (defaulting to `Analiza B. Benoza` + `Prepared Date & Time (YYYY-MM-DD HH:mm)`), `ACCOUNT EXECUTIVE` (`Customer Coordination`), and `RECEIVED & ACKNOWLEDGED` (`(Customer Signature)` / `Customer Authorized Rep`).
+
+### 65. Removal of Duplicate Credit Memo Flow & Historical Record Compatibility
+- **Files Changed:** `src/App.jsx`, `src/components/CustomerHubTab.jsx`, `src/components/CreditMemosTab.jsx`, `src/components/QuickRMAActionModal.jsx`, `src/components/TestModeSandboxTab.jsx`, `src/components/SimpleSupplierRtvWizardModal.jsx`
+- **What to Verify with Playwright:**
+  1. In Customer Hub bulk bar, row `...` menu, `QuickRMAActionModal`, and `CreditMemosTab`, assert zero `Consolidated CM`, `+ Credit Memo`, `Issue Credit Memo`, or `Edit CM` duplicate buttons exist.
+  2. Complete a Customer Hub `Process Resolution` → `Customer Credit Memo / Return Handover` (without requiring Truck Plate / Driver Name) → assert a `CM-` ref is generated and the record appears in **Credit Memos Ledger** alongside historical `credit_memos` rows.
+  3. Click any historical Credit Memo row or Print icon in **Credit Memos Ledger** → assert it opens cleanly inside the unified Dual-Copy Letter modal (`SupplierPickupFormModal`).
+
+### 66. Zero Leftover Supplier RTV Naming, Supplier Directory & 10-Day Timeline in Customer Hub
+- **Files Changed:** `src/components/QuickRMAActionModal.jsx`, `src/components/SupplierFollowUpModal.jsx`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/components/CreditMemosTab.jsx`, `src/services/catalogService.js`
+- **What to Verify with Playwright:**
+  1. Open `QuickRMAActionModal` on any Customer Hub (`customer_inbound`) RMA → assert:
+     - `Credit Memo Form` / `Replacement Form` (never `Debit Claim Form`), `Process Resolution / Handover` (never `Open 4-Choice / Pickup Window`), `Edit Customer & Email` / `+ Set Customer & Email` (never `Edit Supplier & Email`), and `Customer / Branch:` (never `Supplier:`).
+     - `[data-testid="customer-hub-lifecycle-strip"]` (`Customer Return Lifecycle Progress`) renders instead of `4-Step & 10-Day Pickup Timeline` (zero 10-day supplier countdown).
+     - Clicking `Edit Customer & Email` opens the Customer Directory-backed editor (`[data-testid="followup-customer-name-input"]`, `Customer Email (To)`, `Save Customer & Email`) with zero Supplier Directory or 10-day SLA toggle.
+     - Collapsed `Advanced / Danger Zone` reads `Reset Customer Return Workflow to Pending` (zero `10-Day Countdown` or `supplier name`).
 
 ---
 

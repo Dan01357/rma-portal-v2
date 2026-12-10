@@ -10,7 +10,10 @@ import {
   formatDateTimeYmdHm,
   formatSaveFileTimestamp,
   isTestRecord,
-  getPickupPhotosSummary
+  getPickupPhotosSummary,
+  getCreditMemoConsolidatedItems,
+  getCreditMemoRmaNumbers,
+  stripCreditMemoMetaTag
 } from '../utils/rmaHelpers';
 
 const isPlaceholderSupplier = (val) => {
@@ -25,32 +28,133 @@ const clampCopies = (val) => {
 };
 
 /**
- * Unified Letter-Size (8.5" x 11") Handover, Debit Claim, Buffer Replacement & Driver Pickup Form.
+ * Converts a legacy/historical `credit_memos` record into normalized Customer Hub report object(s)
+ * so every historical Credit Memo renders identically in the unified Letter Dual-Copy B&W template.
+ */
+function normalizeCreditMemosToReports(creditMemos = [], allReports = []) {
+  const list = Array.isArray(creditMemos) ? creditMemos.filter(Boolean) : [];
+  if (list.length === 0) return [];
+  const reportByRma = new Map();
+  (allReports || []).forEach((r) => {
+    if (r?.rma_number) reportByRma.set(String(r.rma_number).trim(), r);
+  });
+
+  const syntheticReports = [];
+  list.forEach((memo, memoIdx) => {
+    const cmItems = getCreditMemoConsolidatedItems(memo);
+    const cmRmas = getCreditMemoRmaNumbers(memo);
+    const rows = cmItems.length > 0
+      ? cmItems
+      : [
+          {
+            rma_number: memo.rma_number || cmRmas[0] || `CM-${memoIdx + 1}`,
+            product_name: memo.product_name || 'Item',
+            barcode: memo.barcode || 'N/A',
+            sku: memo.sku || '',
+            quantity: memo.quantity || 1,
+            unit_name: memo.unit_name || 'pc',
+            unit_price: Number(memo.unit_price || 0),
+            amount: Number(memo.amount || memo.credit_amount || 0)
+          }
+        ];
+    const cleanNotes = stripCreditMemoMetaTag(memo.clean_notes ?? memo.notes ?? '');
+    const customerLabel = !isPlaceholderSupplier(memo.supplier_name) ? memo.supplier_name : 'Wholesale Customer';
+    const issuedAt = memo.credit_issued_at || memo.created_at || new Date().toISOString();
+
+    rows.forEach((row, rowIdx) => {
+      const rmaKey = String(row.rma_number || memo.rma_number || '').trim();
+      const linked = rmaKey ? reportByRma.get(rmaKey) : null;
+      const linkedMeta = (linked?.ai_document_metadata && typeof linked.ai_document_metadata === 'object')
+        ? linked.ai_document_metadata
+        : {};
+      const linkedPickup = (linkedMeta.supplier_pickup && typeof linkedMeta.supplier_pickup === 'object')
+        ? linkedMeta.supplier_pickup
+        : {};
+      const linkedCustomerPickup = (linkedMeta.customer_pickup && typeof linkedMeta.customer_pickup === 'object')
+        ? linkedMeta.customer_pickup
+        : {};
+
+      syntheticReports.push({
+        ...(linked || {}),
+        id: linked?.id || `legacy-cm-${memo.credit_memo_number || memoIdx}-${rowIdx}`,
+        rma_number: rmaKey || memo.credit_memo_number || `CM-${memoIdx + 1}`,
+        rma_type: 'customer_inbound',
+        name: row.product_name || linked?.name || 'Item',
+        product_name: row.product_name || linked?.product_name || linked?.name || 'Item',
+        barcode: row.barcode || linked?.barcode || 'N/A',
+        sku: row.sku || linked?.sku || linked?.code || '',
+        code: row.sku || linked?.code || linked?.sku || '',
+        quantity: Number(row.quantity || linked?.quantity || 1),
+        unit_name: row.unit_name || linked?.unit_name || 'pc',
+        price: Number(row.unit_price ?? linked?.price ?? 0),
+        price_with_vat: Number(row.unit_price ?? linked?.price_with_vat ?? linked?.price ?? 0),
+        store_branch: linked?.store_branch || customerLabel,
+        customer_name: linked?.customer_name || customerLabel,
+        ae_name: memo.customer_ae_name || linked?.ae_name || '',
+        ae_email: memo.customer_ae_email || linked?.ae_email || '',
+        notes: cleanNotes || linked?.notes || '',
+        is_test_mode: Boolean(isTestRecord(memo) || isTestRecord(linked)),
+        ai_document_metadata: {
+          ...linkedMeta,
+          our_company_name: memo.company || memo.our_company_name || linkedMeta.our_company_name || '',
+          simple_rtv_disposition: 'customer_credit',
+          simple_rtv_updated_at: issuedAt,
+          customer_pickup: {
+            ...linkedCustomerPickup,
+            destination_name: linkedCustomerPickup.destination_name || customerLabel
+          },
+          supplier_pickup: {
+            ...linkedPickup,
+            disposition: 'customer_credit',
+            claim_number: memo.credit_memo_number || linkedPickup.claim_number || '',
+            customer_name: linkedPickup.customer_name || customerLabel,
+            finance_head: memo.credit_issued_by || linkedPickup.finance_head || 'Analiza B. Benoza',
+            pull_out_ref: memo.pull_out_ref || linkedPickup.pull_out_ref || '',
+            updated_at: issuedAt,
+            picked_up_at: issuedAt,
+            processed_by: memo.credit_issued_by || linkedPickup.processed_by || 'Finance'
+          }
+        }
+      });
+    });
+  });
+
+  return syntheticReports;
+}
+
+/**
+ * Unified Letter-Size (8.5" x 11") Handover, Credit Memo, Replacement & Debit Claim Form.
  * - Pure black & white outline layout (#ffffff background, #000000 ink & borders only).
  * - Automatically distinguishes Customer Hub (`customer_inbound`) vs Supplier RTV (`supplier_outbound`).
- * - Page Separation & Customizable Copy Count:
- *   - Separated Full Pages (auto-selected when items >= 4 or copy count !== 1+1): dedicated page breaks, no clipping, repeating thead.
- *   - Combined 1-Page (Cut at 50%): 1 Our Company Copy + 1 Counterparty Copy on one US Letter sheet with overflow warning when items >= 4.
+ * - Supports single & consolidated multi-RMA reports as well as historical `credit_memos` records.
  */
 export default function SupplierPickupFormModal({
   isOpen,
   onClose,
   report = null,
   reports = [],
+  creditMemo = null,
+  creditMemos = [],
   allReports = [],
   catalogProducts = []
 }) {
   const effectiveReports = useMemo(() => {
-    const raw = Array.isArray(reports) && reports.length > 0 ? reports : (report ? [report] : []);
-    const seen = new Set();
-    return raw.filter((r) => {
-      if (!r) return false;
-      const k = String(r.rma_number || r.rmaNumber || r.id || '');
-      if (!k || seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
-  }, [report, reports]);
+    const rawFromReports = Array.isArray(reports) && reports.length > 0 ? reports : (report ? [report] : []);
+    if (rawFromReports.length > 0) {
+      const seen = new Set();
+      return rawFromReports.filter((r) => {
+        if (!r) return false;
+        const k = String(r.rma_number || r.rmaNumber || r.id || '');
+        if (!k || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+    }
+    const rawMemos = Array.isArray(creditMemos) && creditMemos.length > 0
+      ? creditMemos
+      : (creditMemo ? [creditMemo] : []);
+    return normalizeCreditMemosToReports(rawMemos, allReports);
+  }, [report, reports, creditMemo, creditMemos, allReports]);
 
   const primaryReport = effectiveReports[0] || null;
 
@@ -60,6 +164,7 @@ export default function SupplierPickupFormModal({
   const [ourCopyCount, setOurCopyCount] = useState(1);
   const [otherCopyCount, setOtherCopyCount] = useState(1);
   const [preparedBy, setPreparedBy] = useState('');
+  const [financeHeadName, setFinanceHeadName] = useState('Analiza B. Benoza');
   const [ourCompanyName, setOurCompanyName] = useState(COMPANY_PROFILES[0].name);
 
   const {
@@ -97,6 +202,7 @@ export default function SupplierPickupFormModal({
       .replace(/\s*\([^)]*\)/g, '')
       .trim();
     setPreparedBy(initialPrepared);
+    setFinanceHeadName(String(pickupMeta.finance_head || 'Analiza B. Benoza').trim() || 'Analiza B. Benoza');
     setOurCompanyName(resolveCompanyProfile(pickupMeta.our_company_name || primaryReport?.ai_document_metadata?.our_company_name).name);
   }, [isOpen, primaryReport?.id, primaryReport?.rma_number, effectiveReports.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -106,6 +212,7 @@ export default function SupplierPickupFormModal({
 
   const meta = primaryReport.ai_document_metadata || {};
   const pickup = meta.supplier_pickup || {};
+  const customerPickup = meta.customer_pickup || {};
   const outcome = formatFourChoiceOutcome(primaryReport);
   const preparedDateTime = formatDateTimeYmdHm(
     pickup.updated_at ||
@@ -135,8 +242,8 @@ export default function SupplierPickupFormModal({
 
   const partyCandidates = isCustomerStream
     ? [
+        customerPickup.destination_name,
         pickup.customer_name,
-        !isPlaceholderSupplier(pickup.supplier_name) ? pickup.supplier_name : '',
         primaryReport.store_branch,
         primaryReport.customer_name,
         primaryReport.reporter_name
@@ -150,16 +257,37 @@ export default function SupplierPickupFormModal({
   const partyDisplayName = partyCandidates.find((cand) => !isPlaceholderSupplier(cand))
     || (isCustomerStream ? 'Wholesale Customer' : 'Pending Assignment');
 
-  const supplierEmailTo = pickup.supplier_email_to || '';
-  const supplierEmailCc = pickup.supplier_email_cc || '';
+  const partyEmailTo = isCustomerStream
+    ? (pickup.customer_email_to || customerPickup.customer_email_to || '')
+    : (pickup.supplier_email_to || '');
+  const partyEmailCc = isCustomerStream
+    ? (pickup.customer_email_cc || customerPickup.customer_email_cc || '')
+    : (pickup.supplier_email_cc || '');
+  const customerAddressDisplay =
+    customerPickup.destination_address ||
+    pickup.customer_address ||
+    (primaryReport.store_branch && primaryReport.store_branch !== partyDisplayName ? primaryReport.store_branch : '');
+  const customerContactDisplay =
+    customerPickup.destination_contact_phone ||
+    pickup.contact_phone ||
+    primaryReport.customer_phone ||
+    '';
+  const handoverDateTimeDisplay = pickup.picked_up_at ? formatDateTimeYmdHm(pickup.picked_up_at) : '';
+  const accountExecutiveDisplay =
+    effectiveReports.map((r) => r?.ae_name || r?.customer_ae_name).find((v) => String(v || '').trim()) || 'N/A';
+
   const claimNumber = outcome.claimNumber || pickup.claim_number || '';
-  const driverName = pickup.driver_name || primaryReport.driver_name || '';
+  const driverName = pickup.driver_name || customerPickup.driver_name || primaryReport.driver_name || '';
   const driverIdType = pickup.driver_id_type || '';
   const driverLicense = pickup.driver_license_no || '';
   const formattedDriverIdDisplay = driverLicense
     ? (driverIdType ? `${driverIdType}: ${driverLicense}` : driverLicense)
     : (driverIdType ? `${driverIdType}: ___________________` : '__________________________');
-  const truckPlate = pickup.truck_plate || '';
+  const truckPlate = pickup.truck_plate || customerPickup.truck_plate || '';
+  const customerPlateAndIdDisplay = [
+    truckPlate ? `Plate: ${truckPlate}` : '',
+    driverLicense ? (driverIdType ? `${driverIdType}: ${driverLicense}` : driverLicense) : ''
+  ].filter(Boolean).join(' • ');
   const driveUrl = primaryReport.google_drive_folder_url || pickup.drive_folder_url || '';
   const pickupPhotosStats = getPickupPhotosSummary(pickup.photos);
   const photoSlotCount = pickupPhotosStats.slotCount;
@@ -173,30 +301,32 @@ export default function SupplierPickupFormModal({
 
   const formHeaderTitle = isCustomerStream
     ? (isReplacementForm
-      ? 'CUSTOMER BUFFER REPLACEMENT & HANDOVER FORM'
-      : 'CUSTOMER CREDIT MEMO / RETURN HANDOVER FORM')
+      ? 'CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM'
+      : 'CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM')
     : (isReplacementForm
       ? 'SUPPLIER REPLACEMENT / EXCHANGE & PICKUP FORM'
       : 'SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM');
 
   const claimPurposeLabel = isCustomerStream
     ? (isReplacementForm
-      ? '1-to-1 Buffer Replacement / Good Stock Exchange with Customer'
+      ? '1-to-1 Replacement / Good Stock Exchange with Customer'
       : 'Customer Return Accepted for Credit Memo / Account Deduction')
     : (isReplacementForm
       ? 'Return to Supplier for Replacement / Exchange'
       : 'Return to Supplier for Debit Claim / AP Deduction');
 
   const refLineLabel = isCustomerStream
-    ? (isReplacementForm ? `Buffer Ref #: ${claimNumber || rmaNumber}` : `Ref / CM #: ${claimNumber || rmaNumber}`)
-    : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`);
+    ? (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`)
+    : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Debit Claim #: ${claimNumber || rmaNumber}`);
 
   const modalTitleLabel = isCustomerStream
-    ? (isReplacementForm ? 'Customer Buffer Replacement Form' : 'Customer Credit Return Handover Form')
+    ? (isReplacementForm ? 'Customer Replacement Form' : 'Customer Credit Memo Form')
     : (isReplacementForm ? 'Replacement & Pickup Form' : 'Debit Claim & Pickup Form');
 
   const grandTotalPieces = normalizedItems.reduce((sum, it) => sum + it.totalPieces, 0);
   const grandTotalValue = normalizedItems.reduce((sum, it) => sum + it.lineTotal, 0);
+  const grandTotalNonVat = grandTotalValue / 1.12;
+  const grandTotalVat12 = grandTotalValue - grandTotalNonVat;
 
   const copiesList = buildPickupFormCopiesList({
     ourCopyCount,
@@ -228,7 +358,7 @@ export default function SupplierPickupFormModal({
     if (totalCopiesCount === 0) return;
 
     const docSlug = isCustomerStream
-      ? (isReplacementForm ? 'Customer-Buffer-Replacement-Form' : 'Customer-Credit-Handover-Form')
+      ? (isReplacementForm ? 'Customer-Replacement-Validation-Form' : 'Customer-Credit-Memo-Validation-Form')
       : (isReplacementForm ? 'RMA-Replacement-Pickup' : 'RMA-Debit-Claim-Pickup');
 
     const compactStyles = `
@@ -402,55 +532,113 @@ export default function SupplierPickupFormModal({
         </div>
       </div>
 
-      {/* Party (Customer / Store Branch OR Supplier), Driver, & Handwritten Fields — Pure B&W Box */}
-      <div className={`grid grid-cols-12 gap-x-3 gap-y-1 border border-black bg-white text-black ${isCompactMode ? 'p-1.5' : 'p-2.5'}`}>
-        <div className="col-span-6">
-          <span className="text-[8px] font-bold uppercase text-black block">
-            {isCustomerStream ? 'Customer / Store Branch Name' : 'Supplier Company Name'}
-          </span>
-          <span className={`font-black text-black break-words ${isCompactMode ? 'text-[10.5px]' : 'text-xs'}`}>
-            {partyDisplayName}
-          </span>
-          {(supplierEmailTo || supplierEmailCc) && (
-            <div className="text-[8px] text-black font-mono break-all mt-0.5">
-              {supplierEmailTo ? `To: ${supplierEmailTo}` : ''}
-              {supplierEmailTo && supplierEmailCc ? ' • ' : ''}
-              {supplierEmailCc ? `CC: ${supplierEmailCc}` : ''}
-            </div>
-          )}
+      {/* Party & Logistics Info Box — Pure B&W */}
+      {isCustomerStream ? (
+        <div className={`grid grid-cols-12 gap-x-3 gap-y-1 border border-black bg-white text-black ${isCompactMode ? 'p-1.5' : 'p-2.5'}`}>
+          <div className="col-span-6">
+            <span className="text-[8px] font-bold uppercase text-black block">
+              Customer / Store / Organization Name
+            </span>
+            <span className={`font-black text-black break-words ${isCompactMode ? 'text-[10.5px]' : 'text-xs'}`}>
+              {partyDisplayName}
+            </span>
+            {(partyEmailTo || partyEmailCc) && (
+              <div className="text-[8px] text-black font-mono break-all mt-0.5">
+                {partyEmailTo ? `To: ${partyEmailTo}` : ''}
+                {partyEmailTo && partyEmailCc ? ' • ' : ''}
+                {partyEmailCc ? `CC: ${partyEmailCc}` : ''}
+              </div>
+            )}
+          </div>
+          <div className="col-span-6">
+            <span className="text-[8px] font-bold uppercase text-black block">Customer Address / Branch</span>
+            <span className="font-bold text-black break-words">
+              {customerAddressDisplay || '_______________________________'}
+            </span>
+          </div>
+          <div className="col-span-6">
+            <span className="text-[8px] font-bold uppercase text-black block">Representative / Driver Name</span>
+            <span className="font-bold text-black">
+              {driverName || '_______________________________'}
+            </span>
+          </div>
+          <div className="col-span-6">
+            <span className="text-[8px] font-bold uppercase text-black block">Vehicle Plate # &amp; Valid ID (When Applicable)</span>
+            <span className="font-mono font-bold text-black break-words">
+              {customerPlateAndIdDisplay || '__________________________'}
+            </span>
+          </div>
+          <div className="col-span-6 pt-1 border-t border-black">
+            <span className="text-[8px] font-bold uppercase text-black block">
+              Handover Date &amp; Time (YYYY-MM-DD HH:mm)
+            </span>
+            {handoverDateTimeDisplay ? (
+              <span className="font-mono font-bold text-black">{handoverDateTimeDisplay}</span>
+            ) : (
+              <div className={`${isCompactMode ? 'h-3' : 'h-4'} border-b border-black mt-0.5`} />
+            )}
+          </div>
+          <div className="col-span-6 pt-1 border-t border-black">
+            <span className="text-[8px] font-bold uppercase text-black block">
+              Contact #
+            </span>
+            {customerContactDisplay ? (
+              <span className="font-mono font-bold text-black">{customerContactDisplay}</span>
+            ) : (
+              <div className={`${isCompactMode ? 'h-3' : 'h-4'} border-b border-black mt-0.5`} />
+            )}
+          </div>
         </div>
-        <div className="col-span-6">
-          <span className="text-[8px] font-bold uppercase text-black block">Truck Plate #</span>
-          <span className="font-mono font-bold text-black">
-            {truckPlate || '__________________________'}
-          </span>
+      ) : (
+        <div className={`grid grid-cols-12 gap-x-3 gap-y-1 border border-black bg-white text-black ${isCompactMode ? 'p-1.5' : 'p-2.5'}`}>
+          <div className="col-span-6">
+            <span className="text-[8px] font-bold uppercase text-black block">
+              Supplier Company Name
+            </span>
+            <span className={`font-black text-black break-words ${isCompactMode ? 'text-[10.5px]' : 'text-xs'}`}>
+              {partyDisplayName}
+            </span>
+            {(partyEmailTo || partyEmailCc) && (
+              <div className="text-[8px] text-black font-mono break-all mt-0.5">
+                {partyEmailTo ? `To: ${partyEmailTo}` : ''}
+                {partyEmailTo && partyEmailCc ? ' • ' : ''}
+                {partyEmailCc ? `CC: ${partyEmailCc}` : ''}
+              </div>
+            )}
+          </div>
+          <div className="col-span-6">
+            <span className="text-[8px] font-bold uppercase text-black block">Truck Plate #</span>
+            <span className="font-mono font-bold text-black">
+              {truckPlate || '__________________________'}
+            </span>
+          </div>
+          <div className="col-span-6">
+            <span className="text-[8px] font-bold uppercase text-black block">Driver / Representative Name</span>
+            <span className="font-bold text-black">
+              {driverName || '_______________________________'}
+            </span>
+          </div>
+          <div className="col-span-6">
+            <span className="text-[8px] font-bold uppercase text-black block">Valid PH Gov&apos;t / Legal ID #</span>
+            <span className="font-mono font-bold text-black">
+              {formattedDriverIdDisplay}
+            </span>
+          </div>
+          {/* Handwritten blank lines for physical handover */}
+          <div className="col-span-6 pt-1 border-t border-black">
+            <span className="text-[8px] font-bold uppercase text-black block">
+              Pickup Date &amp; Time (YYYY-MM-DD HH:mm) (Driver Writes)
+            </span>
+            <div className={`${isCompactMode ? 'h-3' : 'h-4'} border-b border-black mt-0.5`} />
+          </div>
+          <div className="col-span-6 pt-1 border-t border-black">
+            <span className="text-[8px] font-bold uppercase text-black block">
+              Driver Contact # (Driver Writes)
+            </span>
+            <div className={`${isCompactMode ? 'h-3' : 'h-4'} border-b border-black mt-0.5`} />
+          </div>
         </div>
-        <div className="col-span-6">
-          <span className="text-[8px] font-bold uppercase text-black block">Driver / Representative Name</span>
-          <span className="font-bold text-black">
-            {driverName || '_______________________________'}
-          </span>
-        </div>
-        <div className="col-span-6">
-          <span className="text-[8px] font-bold uppercase text-black block">Valid PH Gov&apos;t / Legal ID #</span>
-          <span className="font-mono font-bold text-black">
-            {formattedDriverIdDisplay}
-          </span>
-        </div>
-        {/* Handwritten blank lines for physical handover */}
-        <div className="col-span-6 pt-1 border-t border-black">
-          <span className="text-[8px] font-bold uppercase text-black block">
-            Pickup Date &amp; Time (YYYY-MM-DD HH:mm) (Driver Writes)
-          </span>
-          <div className={`${isCompactMode ? 'h-3' : 'h-4'} border-b border-black mt-0.5`} />
-        </div>
-        <div className="col-span-6 pt-1 border-t border-black">
-          <span className="text-[8px] font-bold uppercase text-black block">
-            Driver Contact # (Driver Writes)
-          </span>
-          <div className={`${isCompactMode ? 'h-3' : 'h-4'} border-b border-black mt-0.5`} />
-        </div>
-      </div>
+      )}
 
       {/* Itemized Table — Pure B&W Outline & Repeating Header Support */}
       <div className="border border-black bg-white text-black">
@@ -504,54 +692,109 @@ export default function SupplierPickupFormModal({
                 {grandTotalPieces.toLocaleString()} pcs
               </td>
               <td className="py-1 px-1.5 text-right text-[8.5px] font-bold border-r border-black">
-                Total Value:
+                {isCustomerStream ? 'Grand Total (w/ 12% VAT):' : 'Total Value:'}
               </td>
               <td className="py-1 px-1.5 text-right font-mono text-[10.5px] whitespace-nowrap">
                 {formatPeso(grandTotalValue)}
               </td>
             </tr>
+            {isCustomerStream && (
+              <tr className="bg-white border-t border-black text-black text-[8.5px] font-mono">
+                <td colSpan={6} className="py-1 px-1.5 text-right">
+                  <span>Non-VAT Base: <strong>{formatPeso(grandTotalNonVat)}</strong></span>
+                  <span className="mx-2">|</span>
+                  <span>12% VAT: <strong>{formatPeso(grandTotalVat12)}</strong></span>
+                  <span className="mx-2">|</span>
+                  <span>Grand Total (w/ 12% VAT): <strong>{formatPeso(grandTotalValue)}</strong></span>
+                </td>
+              </tr>
+            )}
           </tfoot>
         </table>
       </div>
 
-      {/* Signatures & Editable Prepared By Block — Pure B&W */}
-      <div className="pickup-signatures-block grid grid-cols-3 gap-2.5 pt-0.5 text-center bg-white text-black">
-        <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
-          <div className="text-[8px] font-bold uppercase text-black">
-            Prepared By (Logistics / Warehouse)
+      {/* Signatures Block — Pure B&W (Customer Hub 3-Column Finance/AE/Customer vs. Supplier RTV Logistics/Driver/Releasing) */}
+      {isCustomerStream ? (
+        <div className="pickup-signatures-block grid grid-cols-3 gap-2.5 pt-0.5 text-center bg-white text-black" data-testid="customer-form-signatures">
+          <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
+            <div className="text-[8px] font-bold uppercase text-black">
+              FINANCE HEAD
+            </div>
+            <input
+              type="text"
+              aria-label="Finance Head Name"
+              value={financeHeadName}
+              onChange={(e) => setFinanceHeadName(e.target.value)}
+              placeholder="Analiza B. Benoza"
+              className={`w-full text-center font-bold text-black bg-transparent border-0 border-b border-black focus:outline-none print:placeholder-transparent text-[10px] ${
+                isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'
+              }`}
+              title="Click to edit Finance Head name"
+            />
+            <div className="text-[7.5px] font-mono font-bold text-black mt-1">
+              Prepared Date &amp; Time (YYYY-MM-DD HH:mm): {preparedDateTime}
+            </div>
           </div>
-          <input
-            type="text"
-            value={preparedBy}
-            onChange={(e) => setPreparedBy(e.target.value)}
-            placeholder="Staff Printed Name"
-            className={`w-full text-center font-bold text-black bg-transparent border-0 border-b border-black focus:outline-none print:placeholder-transparent text-[10px] ${
-              isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'
-            }`}
-            title="Click to edit Prepared By name"
-          />
-          <div className="text-[8px] text-black mt-0.5">Printed Name &amp; Date</div>
-          <div className="text-[7.5px] font-mono font-bold text-black mt-0.5">
-            Prepared Date &amp; Time (YYYY-MM-DD HH:mm): {preparedDateTime}
-          </div>
-        </div>
 
-        <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
-          <div className="text-[8px] font-bold uppercase text-black">
-            {isCustomerStream ? "Customer / Receiving Driver's Signature" : "Supplier Driver's Signature"}
+          <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
+            <div className="text-[8px] font-bold uppercase text-black">
+              ACCOUNT EXECUTIVE
+            </div>
+            <div className={`font-bold text-black border-b border-black text-[10px] truncate ${isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'}`}>
+              {accountExecutiveDisplay}
+            </div>
+            <div className="text-[8px] text-black mt-1">Customer Coordination</div>
           </div>
-          <div className={`${isCompactMode ? 'mt-5' : 'mt-7'} border-b border-black`} />
-          <div className="text-[8px] text-black mt-0.5">Signature Over Printed Name &amp; Date</div>
-        </div>
 
-        <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
-          <div className="text-[8px] font-bold uppercase text-black">
-            Releasing Staff&apos;s Signature
+          <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
+            <div className="text-[8px] font-bold uppercase text-black">
+              RECEIVED &amp; ACKNOWLEDGED
+            </div>
+            <div className={`font-bold italic text-black border-b border-black text-[10px] ${isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'}`}>
+              (Customer Signature)
+            </div>
+            <div className="text-[8px] text-black mt-1">Customer Authorized Rep</div>
           </div>
-          <div className={`${isCompactMode ? 'mt-5' : 'mt-7'} border-b border-black`} />
-          <div className="text-[8px] text-black mt-0.5">Verified &amp; Released (Sign &amp; Date)</div>
         </div>
-      </div>
+      ) : (
+        <div className="pickup-signatures-block grid grid-cols-3 gap-2.5 pt-0.5 text-center bg-white text-black">
+          <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
+            <div className="text-[8px] font-bold uppercase text-black">
+              Prepared By (Logistics / Warehouse)
+            </div>
+            <input
+              type="text"
+              value={preparedBy}
+              onChange={(e) => setPreparedBy(e.target.value)}
+              placeholder="Staff Printed Name"
+              className={`w-full text-center font-bold text-black bg-transparent border-0 border-b border-black focus:outline-none print:placeholder-transparent text-[10px] ${
+                isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'
+              }`}
+              title="Click to edit Prepared By name"
+            />
+            <div className="text-[8px] text-black mt-0.5">Printed Name &amp; Date</div>
+            <div className="text-[7.5px] font-mono font-bold text-black mt-0.5">
+              Prepared Date &amp; Time (YYYY-MM-DD HH:mm): {preparedDateTime}
+            </div>
+          </div>
+
+          <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
+            <div className="text-[8px] font-bold uppercase text-black">
+              Supplier Driver&apos;s Signature
+            </div>
+            <div className={`${isCompactMode ? 'mt-5' : 'mt-7'} border-b border-black`} />
+            <div className="text-[8px] text-black mt-0.5">Signature Over Printed Name &amp; Date</div>
+          </div>
+
+          <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
+            <div className="text-[8px] font-bold uppercase text-black">
+              Releasing Staff&apos;s Signature
+            </div>
+            <div className={`${isCompactMode ? 'mt-5' : 'mt-7'} border-b border-black`} />
+            <div className="text-[8px] text-black mt-0.5">Verified &amp; Released (Sign &amp; Date)</div>
+          </div>
+        </div>
+      )}
     </div>
   );
 

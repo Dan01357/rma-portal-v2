@@ -232,7 +232,7 @@ All endpoints below reside under `https://rma-portal-v2.vercel.app`:
 | `GET` | `/api/v1/products/:id`| **Yes** | Get product details by barcode or ID |
 | `GET` | `/api/v1/credit-memos`| **Yes** | List credit memos |
 | `POST` | `/api/v1/credit-memos`| **Yes** | Issue a credit memo voucher (editable Finance Head) |
-| `GET` | `/api/v1/credit-memos/:id`| **Yes** | Get single credit memo voucher |
+| `GET` | `/api/v1/credit-memos/:id`| **Yes** | Get single credit memo voucher (historical records render in unified Dual-Copy Letter format in UI) |
 | `GET` | `/api/v1/rma-email-edit`| **Google JWT + Invite** | Load scoped RMA record for multi-recipient (`To` + `CC`) never-expiring email editor link (enforces Live/Test isolation) |
 | `PATCH`| `/api/v1/rma-email-edit`| **Google JWT + Invite** | Save scoped single-item RMA product/SKU/price/expiry/lot/warehouse/AE/SI/DR/PO updates (routed via `/api/v1/rma?action=email-edit`) |
 | `GET`/`POST` | `/api/send-email?action=daily-matrix` | **Cron Secret / Admin JWT** | Daily 1:00 PM PHT (`05:00 UTC` / editable `HH:mm Asia/Manila`) automated & manual Overall RMA Matrix, Daily Summary & 3-Tab Audit Matrix (`.xlsx`) email dispatcher (`API_ROUTE_COUNT === 12`) |

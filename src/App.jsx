@@ -94,8 +94,6 @@ import TestModeSandboxTab from './components/TestModeSandboxTab';
 import CustomerHubTab from './components/CustomerHubTab';
 import ArchiveAndTrashTab from './components/ArchiveAndTrashTab';
 import { exportRMAReportsToXlsx, exportCustomerInboundRMAsToXlsx, exportSupplierOutboundClaimsToXlsx } from './utils/exportCsv';
-import CreditMemoModal from './components/CreditMemoModal';
-import CreditMemoVoucherModal from './components/CreditMemoVoucherModal';
 import ProductEditModal from './components/ProductEditModal';
 import ImageLightboxModal from './components/ImageLightboxModal';
 import NotificationBell from './components/NotificationBell';
@@ -432,16 +430,10 @@ export default function App() {
 
   const [staffList, setStaffList] = useState([]);
 
-  // Credit Memos State
+  // Credit Memos State (historical ledger records; unified printing via SupplierPickupFormModal)
   const [creditMemosList, setCreditMemosList] = useState([]);
-  const [isCreditMemoModalOpen, setIsCreditMemoModalOpen] = useState(false);
-  const [selectedCreditMemoReport, setSelectedCreditMemoReport] = useState(null);
-  const [selectedCreditMemoReports, setSelectedCreditMemoReports] = useState([]);
-  const [editingCreditMemo, setEditingCreditMemo] = useState(null);
-  const [creditMemoWarningTarget, setCreditMemoWarningTarget] = useState(null);
-  const [voucherModalMemo, setVoucherModalMemo] = useState(null);
-  const [voucherModalMemos, setVoucherModalMemos] = useState([]);
-  const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
+  const [pickupFormCreditMemo, setPickupFormCreditMemo] = useState(null);
+  const [pickupFormCreditMemos, setPickupFormCreditMemos] = useState([]);
   const [qrModalReport, setQrModalReport] = useState(null);
   const [qrModalReports, setQrModalReports] = useState([]);
   const [sessionSubmittedLiveReports, setSessionSubmittedLiveReports] = useState(() => readSessionSubmittedQrs(false));
@@ -1132,6 +1124,8 @@ export default function App() {
   };
 
   const openPickupFormModal = (reportOrList) => {
+    setPickupFormCreditMemo(null);
+    setPickupFormCreditMemos([]);
     if (Array.isArray(reportOrList)) {
       const list = reportOrList.filter(Boolean);
       if (list.length === 0) return;
@@ -1766,52 +1760,11 @@ export default function App() {
     });
   };
 
-  // Credit Memo Handlers
-  const handleOpenCreditMemoForReport = (reportOrList) => {
-    if (!canManageCreditMemos) {
-      showToast('Only Admin or Super Admin can issue Finance Credit Memos.', 'error');
-      return;
-    }
-    const list = Array.isArray(reportOrList)
-      ? reportOrList.filter(Boolean)
-      : (reportOrList ? [reportOrList] : []);
-    if (list.length === 0) return;
-
-    // Non-blocking: open CreditMemoModal directly even if SKU is unassigned or price is ₱0.00
-    // (inline warning & direct price/item editing are handled inside CreditMemoModal)
-    setSelectedCreditMemoReport(list[0]);
-    setSelectedCreditMemoReports(list);
-    setEditingCreditMemo(null);
-    setIsCreditMemoModalOpen(true);
-  };
-
   // Physical Triage & Inspection Handler
   const handleInspectTriageForReport = (report) => {
     if (!report) return;
     setQuickRmaNumber(report.rma_number);
     setIsQuickRmaModalOpen(true);
-  };
-
-  const handleOpenCreateCreditMemo = () => {
-    if (!canManageCreditMemos) {
-      showToast('Only Admin or Super Admin can issue Finance Credit Memos.', 'error');
-      return;
-    }
-    setSelectedCreditMemoReport(null);
-    setSelectedCreditMemoReports([]);
-    setEditingCreditMemo(null);
-    setIsCreditMemoModalOpen(true);
-  };
-
-  const handleEditCreditMemo = (memo) => {
-    if (!canManageCreditMemos) {
-      showToast('Only Admin or Super Admin can edit Finance Credit Memos.', 'error');
-      return;
-    }
-    setSelectedCreditMemoReport(null);
-    setSelectedCreditMemoReports([]);
-    setEditingCreditMemo(memo);
-    setIsCreditMemoModalOpen(true);
   };
 
   // Edit item from Return Reports to save into Products catalog
@@ -1866,14 +1819,17 @@ export default function App() {
   };
 
   const handleViewCreditMemoVoucher = (memoOrMemos) => {
+    setPickupFormReport(null);
+    setPickupFormReports([]);
     if (Array.isArray(memoOrMemos)) {
-      setVoucherModalMemos(memoOrMemos);
-      setVoucherModalMemo(memoOrMemos[0] || null);
-    } else {
-      setVoucherModalMemo(memoOrMemos);
-      setVoucherModalMemos(memoOrMemos ? [memoOrMemos] : []);
+      const list = memoOrMemos.filter(Boolean);
+      if (list.length === 0) return;
+      setPickupFormCreditMemos(list);
+      setPickupFormCreditMemo(list[0]);
+    } else if (memoOrMemos) {
+      setPickupFormCreditMemo(memoOrMemos);
+      setPickupFormCreditMemos([memoOrMemos]);
     }
-    setIsVoucherModalOpen(true);
   };
 
   const requestDeleteCreditMemo = (memo) => {
@@ -5350,9 +5306,6 @@ export default function App() {
                       onViewPhoto={(photoObj) => setLightboxPhoto(photoObj)}
                       onViewExplanation={(info) => setViewingExplanationModal(info)}
                       onEditProductFromReport={handleEditProductFromReport}
-                      onOpenCreditMemo={handleOpenCreditMemoForReport}
-                      onOpenCreateCreditMemo={handleOpenCreateCreditMemo}
-                      onEditCreditMemo={handleEditCreditMemo}
                       onViewCreditMemoVoucher={handleViewCreditMemoVoucher}
                       onPrintBulkCreditMemos={handleViewCreditMemoVoucher}
                       onRequestDeleteCreditMemo={requestDeleteCreditMemo}
@@ -5437,13 +5390,13 @@ export default function App() {
                       )}
                       <CreditMemosTab
                         creditMemosList={creditMemoScopeIsTest ? testCreditMemosList : liveCreditMemosList}
-                        onOpenCreateModal={handleOpenCreateCreditMemo}
-                        onEditCreditMemo={handleEditCreditMemo}
                         onViewVoucher={handleViewCreditMemoVoucher}
+                        onOpenPickupForm={(reportOrList) => openPickupFormModal(reportOrList)}
                         onPrintBulk={handleViewCreditMemoVoucher}
                         onRequestDeleteCreditMemo={requestDeleteCreditMemo}
                         onRequestBulkDeleteCreditMemo={requestBulkDeleteCreditMemos}
                         recentReportsList={creditMemoScopeIsTest ? testReportsList : liveReportsList}
+                        savedProductsList={savedProductsList}
                         currentUser={currentUser}
                         isTestMode={creditMemoScopeIsTest}
                       />
@@ -5631,9 +5584,6 @@ export default function App() {
                         setCreditMemoScopeIsTest(true);
                         setAdminActiveTab('credit_memos');
                       }}
-                      onOpenCreateCreditMemo={handleOpenCreateCreditMemo}
-                      onOpenCreditMemoForReport={handleOpenCreditMemoForReport}
-                      onEditCreditMemo={handleEditCreditMemo}
                       onViewCreditMemoVoucher={handleViewCreditMemoVoucher}
                       onRequestDeleteCreditMemo={requestDeleteCreditMemo}
                       onRequestBulkDeleteCreditMemos={requestBulkDeleteCreditMemos}
@@ -5857,139 +5807,6 @@ export default function App() {
         }}
       />
 
-      {/* Finance Credit Memo Issue / Edit Modal */}
-      <CreditMemoModal
-        isOpen={isCreditMemoModalOpen}
-        onClose={() => {
-          setIsCreditMemoModalOpen(false);
-          setSelectedCreditMemoReport(null);
-          setSelectedCreditMemoReports([]);
-          setEditingCreditMemo(null);
-          restoreQuickRmaIfPending();
-        }}
-        report={selectedCreditMemoReport}
-        reports={selectedCreditMemoReports}
-        creditMemo={editingCreditMemo}
-        currentUser={currentUser}
-        isTestMode={Boolean(
-          adminActiveTab === 'sandbox' ||
-          (adminActiveTab === 'credit_memos' && creditMemoScopeIsTest) ||
-          isTestRecord(editingCreditMemo) ||
-          isTestRecord(selectedCreditMemoReport) ||
-          selectedCreditMemoReports.some(r => isTestRecord(r))
-        )}
-        reportsList={
-          Boolean(
-            adminActiveTab === 'sandbox' ||
-            (adminActiveTab === 'credit_memos' && creditMemoScopeIsTest) ||
-            isTestRecord(editingCreditMemo) ||
-            isTestRecord(selectedCreditMemoReport) ||
-            selectedCreditMemoReports.some(r => isTestRecord(r))
-          )
-            ? testReportsList.filter(r => r.rma_type === 'customer_inbound' || !r.rma_type)
-            : customerInboundReports
-        }
-        savedProductsList={savedProductsList}
-        creditMemosCount={
-          Boolean(
-            adminActiveTab === 'sandbox' ||
-            (adminActiveTab === 'credit_memos' && creditMemoScopeIsTest) ||
-            isTestRecord(editingCreditMemo) ||
-            isTestRecord(selectedCreditMemoReport) ||
-            selectedCreditMemoReports.some(r => isTestRecord(r))
-          )
-            ? testCreditMemosList.length
-            : liveCreditMemosList.length
-        }
-        onAssignSku={(targetRep) => {
-          setIsCreditMemoModalOpen(false);
-          handleEditProductFromReport(targetRep);
-        }}
-        onSaved={(memo) => {
-          if (memo) {
-            const linkedRmas = new Set(getCreditMemoRmaNumbers(memo).map(String));
-            const linkedIds = new Set([
-              ...(Array.isArray(memo.consolidated_report_ids) ? memo.consolidated_report_ids : []),
-              memo.report_id
-            ].filter(Boolean).map(String));
-            setRecentReportsList(prev => prev.map(r => {
-              if (
-                (r.rma_number && linkedRmas.has(String(r.rma_number))) ||
-                (r.id && linkedIds.has(String(r.id)))
-              ) {
-                return { ...r, status: 'credit_memo_issued' };
-              }
-              return r;
-            }));
-          }
-          refreshAllData();
-          showToast(`Credit Memo ${memo.credit_memo_number} saved!`, 'success');
-          restoreQuickRmaIfPending();
-        }}
-        onViewVoucher={(memo) => {
-          setVoucherModalMemo(memo);
-          setIsVoucherModalOpen(true);
-        }}
-      />
-
-      {/* FINANCIAL VALIDATION & SAFETY GUARD MODAL FOR CREDIT MEMO */}
-      {creditMemoWarningTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-amber-500/30 max-w-md w-full p-6 shadow-2xl space-y-4 animate-in zoom-in-95">
-            <div className="flex items-start gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-950/80 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 shadow-inner">
-                <AlertTriangle className="w-6 h-6" />
-              </div>
-              <div className="space-y-1.5 min-w-0">
-                <h4 className="text-sm font-black text-slate-900 dark:text-white">
-                  {creditMemoWarningTarget.title || "Financial Validation & Safety Guard"}
-                </h4>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {creditMemoWarningTarget.message || "Cannot issue Finance Credit Memo for ₱0.00 or unassigned SKU. Please click 'Assign SKU' first to register the official item code and verified price into the catalog."}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setCreditMemoWarningTarget(null)}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
-              >
-                Dismiss
-              </button>
-              {creditMemoWarningTarget.item && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = creditMemoWarningTarget.item;
-                    setCreditMemoWarningTarget(null);
-                    handleEditProductFromReport(target);
-                  }}
-                  className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-blue-500/20 cursor-pointer"
-                >
-                  <Package className="w-3.5 h-3.5" />
-                  <span>Assign SKU Now</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Official Printable Credit Memorandum Voucher Modal */}
-      <CreditMemoVoucherModal
-        isOpen={isVoucherModalOpen}
-        onClose={() => {
-          setIsVoucherModalOpen(false);
-          setVoucherModalMemo(null);
-          setVoucherModalMemos([]);
-          restoreQuickRmaIfPending();
-        }}
-        creditMemo={voucherModalMemo}
-        creditMemos={voucherModalMemos}
-      />
-
       {/* QR-Triggered Customer Hub Pickup Dispatch Modal (Stage 1: Pending) */}
       <CustomerPickupDispatchModal
         isOpen={Boolean(qrPickupDispatchReports)}
@@ -6122,27 +5939,12 @@ export default function App() {
           setIsQuickRmaModalOpen(false);
           handleEditProductFromReport(reportToEdit);
         }}
-        onOpenCreditMemo={(rep, existing) => {
-          const currentRma = rep?.rma_number || quickRmaNumber;
-          setQuickRmaNumber(currentRma);
-          setPendingQuickRmaNumber(currentRma);
-          setIsQuickRmaModalOpen(false);
-          if (existing) {
-            setEditingCreditMemo(existing);
-            setSelectedCreditMemoReport(rep);
-            setSelectedCreditMemoReports([]);
-            setIsCreditMemoModalOpen(true);
-          } else {
-            handleOpenCreditMemoForReport(rep);
-          }
-        }}
         onViewCreditMemoVoucher={(memo) => {
           const currentRma = memo?.rma_number || quickRmaNumber;
           setQuickRmaNumber(currentRma);
           setPendingQuickRmaNumber(currentRma);
           setIsQuickRmaModalOpen(false);
-          setVoucherModalMemo(memo);
-          setIsVoucherModalOpen(true);
+          handleViewCreditMemoVoucher(memo);
         }}
         onViewReportQR={(rep) => {
           const currentRma = rep?.rma_number || quickRmaNumber;
@@ -6236,16 +6038,25 @@ export default function App() {
         }}
       />
 
-      {/* Standalone Dual-Copy US Letter Pickup Form Preview / Re-print Modal */}
+      {/* Standalone Unified Dual-Copy US Letter Form Preview / Re-print Modal (Supplier RTV + Customer Hub + Historical Credit Memos) */}
       <SupplierPickupFormModal
-        isOpen={Boolean(pickupFormReport) || pickupFormReports.length > 0}
+        isOpen={
+          Boolean(pickupFormReport) ||
+          pickupFormReports.length > 0 ||
+          Boolean(pickupFormCreditMemo) ||
+          pickupFormCreditMemos.length > 0
+        }
         onClose={() => {
           setPickupFormReport(null);
           setPickupFormReports([]);
+          setPickupFormCreditMemo(null);
+          setPickupFormCreditMemos([]);
           restoreQuickRmaIfPending();
         }}
         report={pickupFormReport}
         reports={pickupFormReports}
+        creditMemo={pickupFormCreditMemo}
+        creditMemos={pickupFormCreditMemos}
         allReports={recentReportsList}
         catalogProducts={savedProductsList}
       />

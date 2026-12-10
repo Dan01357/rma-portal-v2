@@ -812,3 +812,16 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 - **Non-Blocking Credit Memo Direct Entry:** Admins can open `CreditMemoModal` even for unassigned-SKU or ₱0.00 RMAs. An inline warning prompts entering the Product Name, optional SKU, and Unit Price directly (both Single and Consolidated modes) without forcing catalog SKU assignment first.
 - **Unified 3-State Reorder Pill:** Removed legacy `Reorder: Pending` pill; every Customer Hub RMA and Warehouse Arrival row shares a single independent 3-state Reorder status (`Reorder: No` / `Needs Reorder` / `✓ Reordered`).
 - **3-Schedule Browser Fallback & Invite Email Chips:** Admin browser fallback scheduler checks all 3 independent PHT schedules (`Overall RMA Matrix`, `Daily RMA Summary`, `3-Tab Audit Matrix`), and `CustomerRMAInvitesModal` uses `EmailChipInput` (`+ Add` + chips) across all 3 stream tabs in both Live and Test modes.
+
+---
+
+## 2026-12-10 (Batch 2): Unified Customer Hub Letter Dual-Copy Forms, Single Credit Memo Flow & Supplier RTV Cleanup
+- **Unified Letter Dual-Copy B&W Print & PDF Forms (`SupplierPickupFormModal.jsx` + `pickupFormPdf.js`):**
+  - Customer Hub Credit Memo (`CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM`) and Replacement (`CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM`) now share the exact 8.5" × 11" Letter Pure B&W Ink-Saver toolbar used by Supplier RTV (`Our Company` selector, `Separated Full Pages` vs. `Combined 1-Page (Cut at 50%)`, `Our Company Copies` / `Customer Copies` steppers & presets, `Auto-Combine Identical Items`, and `Open RMA Drive Folder`).
+  - Copy badges use `COPY 1 OF 2 — OUR COMPANY COPY (PINGCON RETAIN)` and `COPY 2 OF 2 — CUSTOMER COPY` (plus `[TEST MODE RECORD]` in Test Mode).
+  - Includes Customer Party & Logistics Info Box, Non-VAT Base / 12% VAT / Grand Total breakdown, and the 3-column signature block (`FINANCE HEAD` defaulting to `Analiza B. Benoza` + Prepared Date/Time, `ACCOUNT EXECUTIVE` / `Customer Coordination`, and `RECEIVED & ACKNOWLEDGED` / `(Customer Signature)`).
+- **Single Credit Memo Flow (Zero Duplicate Entry Points):**
+  - Removed the duplicate `CreditMemoModal.jsx` / `CreditMemoVoucherModal.jsx` entry points from Customer Hub, `QuickRMAActionModal`, and `CreditMemosTab`. New Customer Credit Memos are issued through **Customer Returns → Process Resolution (`Customer Credit Memo / Return Handover`)**, auto-generating a `CM-` reference (with Driver/Plate optional when applicable).
+  - **Credit Memos Ledger (`CreditMemosTab.jsx`)** merges historical `credit_memos` records with unified `customer_credit` RMAs and prints all records via the unified Dual-Copy Letter modal.
+- **Complete Supplier RTV Cleanup Inside Customer Hub:**
+  - `QuickRMAActionModal.jsx`, `SupplierFollowUpModal.jsx`, and `SimpleSupplierRtvWizardModal.jsx` hide the 10-day Supplier RTV timeline in Customer Hub (showing `Customer Return Lifecycle Progress` instead), replace `Debit Claim Form` → `Credit Memo Form`, replace `Edit Supplier & Email` → `Edit Customer & Email` (backed strictly by `customerDirectoryService`), and remove all `SUPPLIER:` / `10-Day Countdown` / `AP Deduction` jargon.

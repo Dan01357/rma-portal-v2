@@ -7,8 +7,10 @@ import {
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { supplierClaimService } from '../services/supplierClaimService';
+import { creditMemoService } from '../services/creditMemoService';
 import { notificationService } from '../services/notificationService';
 import { supplierDirectoryService, SUPPLIER_DIRECTORY_EVENT } from '../services/supplierDirectoryService';
+import { customerDirectoryService, CUSTOMER_DIRECTORY_EVENT } from '../services/customerDirectoryService';
 import {
   extractGoogleDriveFolderId,
   formatQuantityWithPackSize,
@@ -346,10 +348,19 @@ export default function SimpleSupplierRtvWizardModal({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [catalogProducts, allReports, directoryContacts]);
 
+  const [customerDirContacts, setCustomerDirContacts] = useState(() =>
+    customerDirectoryService.getCachedDirectory({ isTestMode: rawBatchReports.some((r) => isTestRecord(r)) })
+  );
+
   const customerBranchSuggestions = useMemo(() => {
     const set = new Set();
+    (customerDirContacts || []).forEach((c) => {
+      const s = String(c?.customer_name || '').trim();
+      if (s && !isPendingSupplierName(s)) set.add(s);
+    });
     allReports.forEach((r) => {
       [
+        r?.ai_document_metadata?.customer_pickup?.destination_name,
         r?.ai_document_metadata?.supplier_pickup?.customer_name,
         r?.store_branch,
         r?.customer_name,
@@ -360,7 +371,7 @@ export default function SimpleSupplierRtvWizardModal({
       });
     });
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [allReports]);
+  }, [allReports, customerDirContacts]);
 
   // Revoke temporary preview URLs on unmount/reset
   const clearObjectUrls = () => {
@@ -626,6 +637,19 @@ export default function SimpleSupplierRtvWizardModal({
     return () => window.removeEventListener(SUPPLIER_DIRECTORY_EVENT, syncDir);
   }, [partyListIsTest]);
 
+  useEffect(() => {
+    if (!isOpen || partyStreamIsSupplier) return;
+    setCustomerDirContacts(customerDirectoryService.getCachedDirectory({ isTestMode: partyListIsTest }));
+    customerDirectoryService.loadDirectory({ isTestMode: partyListIsTest }).then((list) => {
+      if (Array.isArray(list)) setCustomerDirContacts(list);
+    }).catch(() => { });
+    const syncCustDir = () => {
+      setCustomerDirContacts(customerDirectoryService.getCachedDirectory({ isTestMode: partyListIsTest }));
+    };
+    window.addEventListener(CUSTOMER_DIRECTORY_EVENT, syncCustDir);
+    return () => window.removeEventListener(CUSTOMER_DIRECTORY_EVENT, syncCustDir);
+  }, [isOpen, partyListIsTest, partyStreamIsSupplier]);
+
   const activeBatchIdsSet = useMemo(() => {
     return new Set(
       workingBatchReports
@@ -698,7 +722,14 @@ export default function SimpleSupplierRtvWizardModal({
     const nextClean = String(nextVal || '').trim().toLowerCase();
     setSupplierName(nextVal);
     if (errorMsg) setErrorMsg('');
-    if (!partyStreamIsSupplier) return;
+    if (!partyStreamIsSupplier) {
+      const custMatch = customerDirectoryService.findByCustomerName(nextVal, { isTestMode: wizardCurrentIsTest });
+      if (custMatch && (prevClean !== nextClean || !supplierEmailTo.trim())) {
+        setSupplierEmailTo(custMatch.email_to || '');
+        setSupplierEmailCc(custMatch.email_cc || '');
+      }
+      return;
+    }
     const dirMatch = supplierDirectoryService.findBySupplierName(nextVal, { isTestMode: wizardCurrentIsTest });
     if (dirMatch) {
       // Always populate saved directory email when selecting/changing to a known supplier
@@ -948,7 +979,9 @@ export default function SimpleSupplierRtvWizardModal({
 
     if (opt.needsPickupForm && hasMultipleSuppliersConflict && !confirmUnifySupplier) {
       setErrorMsg(
-        `Single-Supplier Guard: Bundled RMAs come from different suppliers (${distinctSuppliersInBatch.join(', ')}). Check "Unify supplier across all bundled RMAs" below or go back and filter to one supplier.`
+        isSupplierStream
+          ? `Single-Supplier Guard: Bundled RMAs come from different suppliers (${distinctSuppliersInBatch.join(', ')}). Check "Unify supplier across all bundled RMAs" below or go back and filter to one supplier.`
+          : `Single-Customer Guard: Bundled RMAs come from different customers/branches (${distinctSuppliersInBatch.join(', ')}). Check "Unify customer across all bundled RMAs" below or go back and filter to one customer.`
       );
       return;
     }
@@ -1097,7 +1130,11 @@ export default function SimpleSupplierRtvWizardModal({
   const handleCompletePickupAndGenerateForm = async () => {
     setErrorMsg('');
     if (workingBatchReports.length === 0 || batchSummary.items.length === 0) {
-      setErrorMsg('Please select at least 1 RMA to include on the Debit Claim / Replacement Form before continuing.');
+      setErrorMsg(
+        isSupplierStream
+          ? 'Please select at least 1 RMA to include on the Debit Claim / Replacement Form before continuing.'
+          : 'Please select at least 1 RMA to include on the Credit Memo / Replacement Form before continuing.'
+      );
       return;
     }
     const cleanProcessedBy = processedBy.trim();
@@ -1118,7 +1155,9 @@ export default function SimpleSupplierRtvWizardModal({
 
     if (hasMultipleSuppliersConflict && !confirmUnifySupplier) {
       setErrorMsg(
-        `Single-Supplier Guard: Bundled RMAs come from different suppliers (${distinctSuppliersInBatch.join(', ')}). Check "Unify supplier across all bundled RMAs" or go back and filter to one supplier.`
+        isSupplierStream
+          ? `Single-Supplier Guard: Bundled RMAs come from different suppliers (${distinctSuppliersInBatch.join(', ')}). Check "Unify supplier across all bundled RMAs" or go back and filter to one supplier.`
+          : `Single-Customer Guard: Bundled RMAs come from different customers/branches (${distinctSuppliersInBatch.join(', ')}). Check "Unify customer across all bundled RMAs" or go back and filter to one customer.`
       );
       return;
     }
@@ -1141,11 +1180,12 @@ export default function SimpleSupplierRtvWizardModal({
       return;
     }
 
-    if (!driverName.trim()) {
+    const isCustomerCreditResolution = !isSupplierStream && selectedOption === 'customer_credit';
+    if (!isCustomerCreditResolution && !driverName.trim()) {
       setErrorMsg("Please enter the Driver's / Representative's Full Name (from their valid gov't/legal ID).");
       return;
     }
-    if (!truckPlate.trim()) {
+    if (!isCustomerCreditResolution && !truckPlate.trim()) {
       setErrorMsg('Please enter the Truck Plate Number.');
       return;
     }
@@ -1277,6 +1317,8 @@ export default function SimpleSupplierRtvWizardModal({
         }
       } else if (!isSupplierStream && activeOpt.id === 'customer_exchange' && !resolvedClaimNumber) {
         resolvedClaimNumber = supplierClaimService.generateBufferId([...allReports, ...workingBatchReports], isTest);
+      } else if (!isSupplierStream && activeOpt.id === 'customer_credit' && !resolvedClaimNumber) {
+        resolvedClaimNumber = creditMemoService.generateCreditMemoNumber(0, isTest);
       }
 
       if (resolvedClaimNumber) {
@@ -1479,7 +1521,7 @@ export default function SimpleSupplierRtvWizardModal({
   const processedByMissing = !processedBy.trim();
   const chosenOptionObj = optionsList.find((o) => o.id === selectedOption);
   const existingFormLabel = !isSupplierStream
-    ? (currentOutcome.formType === 'replacement' ? 'Buffer Replacement Form' : 'Credit Return Form')
+    ? (currentOutcome.formType === 'replacement' ? 'Replacement Form' : 'Credit Memo Form')
     : (currentOutcome.formType === 'replacement' ? 'Replacement Form' : 'Debit Claim Form');
   const activePartySuggestions = isSupplierStream ? supplierSuggestions : customerBranchSuggestions;
 
@@ -1515,7 +1557,9 @@ export default function SimpleSupplierRtvWizardModal({
               </div>
               <p className="text-[11px] sm:text-xs text-slate-300 truncate mt-0.5">
                 {step === 'choose'
-                  ? 'Step 1 of 2: Choose 4-Choice Outcome (Edit or Update Anytime)'
+                  ? (isSupplierStream
+                    ? 'Step 1 of 2: Choose 4-Choice Outcome (Edit or Update Anytime)'
+                    : 'Step 1 of 2: Choose Customer Return Resolution (Edit or Update Anytime)')
                   : step === 'pickup'
                     ? (isSupplierStream
                       ? 'Step 2 of 2: Driver Pickup Verification, Supplier Emails & Drive Photos (Max 10/Slot)'
@@ -1675,18 +1719,21 @@ export default function SimpleSupplierRtvWizardModal({
               </div>
             )}
 
-            {/* Single-Supplier Guard Banner when bundled RMAs contain different suppliers */}
+            {/* Single-Party Guard Banner when bundled RMAs contain different suppliers or customers */}
             {hasMultipleSuppliersConflict && (
               <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-400 dark:border-amber-600 space-y-2">
                 <div className="flex items-start gap-2 text-xs text-amber-900 dark:text-amber-200 font-bold">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <div>
                     <div>
-                      Single-Supplier Guard: Bundled RMAs currently belong to multiple suppliers:{' '}
+                      {isSupplierStream ? 'Single-Supplier Guard' : 'Single-Customer Guard'}: Bundled RMAs currently belong to multiple {isSupplierStream ? 'suppliers' : 'customers / branches'}:{' '}
                       <span className="font-black underline">{distinctSuppliersInBatch.join(', ')}</span>.
                     </div>
                     <p className="font-normal text-[11px] mt-0.5">
-                      Debit Claim &amp; Replacement forms must belong to a single supplier. Either filter the table to one supplier first, or confirm unifying all bundled RMAs under <strong>{supplierName || distinctSuppliersInBatch[0]}</strong> below:
+                      {isSupplierStream
+                        ? 'Debit Claim & Replacement forms must belong to a single supplier. Either filter the table to one supplier first, or confirm unifying all bundled RMAs under '
+                        : 'Credit Memo & Replacement forms must belong to a single customer/branch. Either filter the table to one customer first, or confirm unifying all bundled RMAs under '}
+                      <strong>{supplierName || distinctSuppliersInBatch[0]}</strong> below:
                     </p>
                   </div>
                 </div>
@@ -2078,7 +2125,11 @@ export default function SimpleSupplierRtvWizardModal({
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
                         <Truck className="w-5 h-5 text-amber-600" />
-                        <span>Driver Pickup Verification ({completedPhotoCount}/5 Optional Slots)</span>
+                        <span>
+                          {isSupplierStream
+                            ? `Driver Pickup Verification (${completedPhotoCount}/5 Optional Slots)`
+                            : `Customer Handover & Verification (${completedPhotoCount}/5 Optional Slots)`}
+                        </span>
                       </h3>
                       <span className="px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-slate-700 text-white text-[11px] font-mono font-black">
                         Total: {totalPhotoCount}/{MAX_TOTAL_PICKUP_PHOTOS} photos (Optional)

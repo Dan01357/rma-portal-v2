@@ -55,10 +55,7 @@ export default function TestModeSandboxTab({
   onRequestBulkDeleteReports,
   onClearAllSandbox,
   onAssignSku,
-  onOpenCreateCreditMemo,
-  onOpenCreditMemoForReport,
   onOpenCreditMemosLedger,
-  onEditCreditMemo,
   onViewCreditMemoVoucher,
   onRequestDeleteCreditMemo,
   onRequestBulkDeleteCreditMemos,
@@ -517,10 +514,7 @@ export default function TestModeSandboxTab({
           onViewPhoto={onViewPhoto}
           onViewExplanation={onViewExplanation}
           onEditProductFromReport={onEditProductFromReport}
-          onOpenCreditMemo={onOpenCreditMemoForReport}
-          onOpenCreateCreditMemo={onOpenCreateCreditMemo}
           onOpenCreditMemosLedger={onOpenCreditMemosLedger}
-          onEditCreditMemo={onEditCreditMemo}
           onViewCreditMemoVoucher={onViewCreditMemoVoucher}
           onPrintBulkCreditMemos={onViewCreditMemoVoucher}
           onRequestDeleteCreditMemo={onRequestDeleteCreditMemo}

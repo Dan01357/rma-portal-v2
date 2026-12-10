@@ -17,6 +17,7 @@ import FollowUpTimelineCard from './FollowUpTimelineCard';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
 import { supplierDirectoryService } from '../services/supplierDirectoryService';
+import { customerDirectoryService } from '../services/customerDirectoryService';
 import {
   formatQuantityWithPackSize,
   isTestRecord
@@ -39,15 +40,20 @@ export default function SupplierFollowUpModal({
   onShowToast = null
 }) {
   const [supplierName, setSupplierName] = useState('');
+  const [customerAddress, setCustomerAddress] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
   const [supplierEmailTo, setSupplierEmailTo] = useState('');
   const [supplierEmailCc, setSupplierEmailCc] = useState('');
   const [directoryList, setDirectoryList] = useState([]);
+  const [customerDirList, setCustomerDirList] = useState([]);
+  const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
   const [followUpEnabled, setFollowUpEnabled] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const userEditedEmailRef = useRef(false);
 
+  const isSupplierStream = report?.rma_type === 'supplier_outbound';
   const recordIsTest = useMemo(
     () => Boolean(isTestMode || (report && isTestRecord(report))),
     [isTestMode, report]
@@ -57,7 +63,51 @@ export default function SupplierFollowUpModal({
     if (!isOpen || !report) return;
     let active = true;
     userEditedEmailRef.current = false;
+    setShowCustomerDropdown(false);
     const modeIsTest = Boolean(isTestMode || isTestRecord(report));
+    const reportIsSup = report.rma_type === 'supplier_outbound';
+
+    if (!reportIsSup) {
+      // Customer Hub: strictly backed by Customer Directory (never Supplier Directory)
+      const cachedCustDir = customerDirectoryService.getCachedDirectory({ isTestMode: modeIsTest });
+      setCustomerDirList(Array.isArray(cachedCustDir) ? cachedCustDir : []);
+      const meta = report.ai_document_metadata || {};
+      const custPu = meta.customer_pickup || {};
+      const pu = meta.supplier_pickup || {};
+      const initName = String(
+        custPu.destination_name ||
+        pu.customer_name ||
+        (report.store_branch && report.store_branch !== 'Direct Return' ? report.store_branch : '') ||
+        report.customer_name ||
+        ''
+      ).trim();
+      const dirMatch = initName ? customerDirectoryService.findByCustomerName(initName, { isTestMode: modeIsTest }) : null;
+      setSupplierName(initName);
+      setCustomerAddress(custPu.destination_address || pu.customer_address || dirMatch?.pickup_address || '');
+      setCustomerPhone(custPu.destination_contact_phone || pu.contact_phone || dirMatch?.contact_phone || '');
+      setSupplierEmailTo(pu.customer_email_to || custPu.customer_email_to || dirMatch?.email_to || '');
+      setSupplierEmailCc(pu.customer_email_cc || custPu.customer_email_cc || dirMatch?.email_cc || '');
+      setFeedback(null);
+
+      customerDirectoryService.loadDirectory({ isTestMode: modeIsTest }).then((loaded) => {
+        if (!active) return;
+        if (Array.isArray(loaded)) setCustomerDirList(loaded);
+        if (initName && !userEditedEmailRef.current) {
+          const freshMatch = customerDirectoryService.findByCustomerName(initName, { isTestMode: modeIsTest });
+          if (freshMatch) {
+            setSupplierEmailTo((prev) => prev.trim() ? prev : (freshMatch.email_to || ''));
+            setSupplierEmailCc((prev) => prev.trim() ? prev : (freshMatch.email_cc || ''));
+            setCustomerAddress((prev) => prev.trim() ? prev : (freshMatch.pickup_address || ''));
+            setCustomerPhone((prev) => prev.trim() ? prev : (freshMatch.contact_phone || ''));
+          }
+        }
+      }).catch(() => { });
+
+      return () => {
+        active = false;
+      };
+    }
+
     const cachedDir = supplierDirectoryService.getCachedDirectory({ isTestMode: modeIsTest });
     setDirectoryList(Array.isArray(cachedDir) ? cachedDir : []);
 
@@ -150,17 +200,75 @@ export default function SupplierFollowUpModal({
     }
   };
 
+  const filteredCustomerOptions = useMemo(() => {
+    if (isSupplierStream) return [];
+    const q = supplierName.trim().toLowerCase();
+    const list = Array.isArray(customerDirList) ? customerDirList : [];
+    if (!q) return list.slice(0, 8);
+    return list.filter((c) =>
+      String(c.customer_name || '').toLowerCase().includes(q) ||
+      String(c.pickup_address || '').toLowerCase().includes(q) ||
+      String(c.email_to || '').toLowerCase().includes(q)
+    ).slice(0, 8);
+  }, [isSupplierStream, customerDirList, supplierName]);
+
+  const handleSelectCustomerDirectoryEntry = (entry) => {
+    if (!entry) return;
+    setSupplierName(entry.customer_name || '');
+    if (entry.pickup_address) setCustomerAddress(entry.pickup_address);
+    if (entry.contact_phone) setCustomerPhone(entry.contact_phone);
+    setSupplierEmailTo(entry.email_to || '');
+    setSupplierEmailCc(entry.email_cc || '');
+    userEditedEmailRef.current = false;
+    setShowCustomerDropdown(false);
+  };
+
   const handleSave = async () => {
-    const cleanSup = supplierName.trim();
-    if (!cleanSup) {
-      setFeedback({ type: 'error', message: 'Please enter a valid Supplier / Vendor Name.' });
+    const cleanParty = supplierName.trim();
+    if (!cleanParty) {
+      setFeedback({
+        type: 'error',
+        message: isSupplierStream
+          ? 'Please enter a valid Supplier / Vendor Name.'
+          : 'Please enter a valid Customer / Store Branch Name.'
+      });
       return null;
     }
     setIsSaving(true);
     setFeedback(null);
     try {
+      if (!isSupplierStream) {
+        const saved = await catalogService.saveCustomerContactDetails(report, {
+          customer_name: cleanParty,
+          customer_address: customerAddress.trim(),
+          contact_phone: customerPhone.trim(),
+          customer_email_to: supplierEmailTo.trim(),
+          customer_email_cc: supplierEmailCc.trim(),
+          actorName
+        });
+        await customerDirectoryService.upsertFromSubmission(
+          {
+            customer_name: cleanParty,
+            pickup_address: customerAddress.trim(),
+            contact_phone: customerPhone.trim(),
+            email_to: supplierEmailTo.trim(),
+            email_cc: supplierEmailCc.trim()
+          },
+          { isTestMode: recordIsTest }
+        ).catch(() => { });
+        setFeedback({
+          type: 'success',
+          message: supplierEmailTo.trim()
+            ? `Saved customer "${cleanParty}" (${supplierEmailTo.trim()}) and synced to Customer Directory.`
+            : `Saved customer "${cleanParty}" to this return and Customer Directory.`
+        });
+        onShowToast?.(`Updated customer & email details for ${report.rma_number}`, 'success');
+        onUpdated?.(saved);
+        return saved;
+      }
+
       const saved = await catalogService.saveSupplierAndFollowUpSettings(report, {
-        supplier_name: cleanSup,
+        supplier_name: cleanParty,
         supplier_email_to: supplierEmailTo.trim(),
         supplier_email_cc: supplierEmailCc.trim(),
         followUpEnabled,
@@ -169,7 +277,7 @@ export default function SupplierFollowUpModal({
       if (supplierEmailTo.trim() || supplierEmailCc.trim()) {
         await supplierDirectoryService.upsertFromSubmission(
           {
-            supplier_name: cleanSup,
+            supplier_name: cleanParty,
             supplier_email_to: supplierEmailTo.trim(),
             supplier_email_cc: supplierEmailCc.trim()
           },
@@ -179,14 +287,17 @@ export default function SupplierFollowUpModal({
       setFeedback({
         type: 'success',
         message: supplierEmailTo.trim()
-          ? `Saved supplier "${cleanSup}" (${supplierEmailTo.trim()})${followUpEnabled ? ' — follow-up emails will route to supplier + internal team.' : ''}`
-          : `Saved supplier "${cleanSup}" (no supplier email yet — internal reminder follow-ups active).`
+          ? `Saved supplier "${cleanParty}" (${supplierEmailTo.trim()})${followUpEnabled ? ' — follow-up emails will route to supplier + internal team.' : ''}`
+          : `Saved supplier "${cleanParty}" (no supplier email yet — internal reminder follow-ups active).`
       });
       onShowToast?.(`Updated supplier & email details for ${report.rma_number}`, 'success');
       onUpdated?.(saved);
       return saved;
     } catch (err) {
-      setFeedback({ type: 'error', message: err?.message || 'Failed to save supplier & email details.' });
+      setFeedback({
+        type: 'error',
+        message: err?.message || (isSupplierStream ? 'Failed to save supplier & email details.' : 'Failed to save customer & email details.')
+      });
       return null;
     } finally {
       setIsSaving(false);
@@ -232,7 +343,7 @@ export default function SupplierFollowUpModal({
             </div>
             <h3 className="text-base font-black text-slate-900 dark:text-white mt-1 flex items-center gap-2">
               <Building2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-              <span>Set Supplier &amp; Email Details</span>
+              <span>{isSupplierStream ? 'Set Supplier & Email Details' : 'Edit Customer & Email Details'}</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
               {report.name || report.barcode} • {formatQuantityWithPackSize(report.quantity || 1, report.unit_name || 'pc', report.pieces_per_case)}
@@ -249,50 +360,121 @@ export default function SupplierFollowUpModal({
         </div>
 
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-xs">
-          {/* Single-Item Supplier & Email Form */}
-          <div>
-            <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
-              Supplier / Vendor Name *
-            </label>
-            <SupplierInput
-              id="followup-modal-supplier-input"
-              name="followUpSupplierName"
-              value={supplierName}
-              onChange={handleSupplierNameChange}
-              isTestMode={recordIsTest}
-              placeholder="Search or type vendor / manufacturer (e.g. Mondelez, URC)..."
-              className="w-full"
-            />
-          </div>
+          {/* Single-Item Party & Email Form (Supplier Directory vs. Customer Directory) */}
+          {isSupplierStream ? (
+            <div>
+              <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
+                Supplier / Vendor Name *
+              </label>
+              <SupplierInput
+                id="followup-modal-supplier-input"
+                name="followUpSupplierName"
+                value={supplierName}
+                onChange={handleSupplierNameChange}
+                isTestMode={recordIsTest}
+                placeholder="Search or type vendor / manufacturer (e.g. Mondelez, URC)..."
+                className="w-full"
+              />
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="relative">
+                <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
+                  Customer / Store Branch Name *
+                </label>
+                <input
+                  id="followup-modal-customer-input"
+                  data-testid="followup-customer-name-input"
+                  type="text"
+                  value={supplierName}
+                  onFocus={() => setShowCustomerDropdown(true)}
+                  onBlur={() => setTimeout(() => setShowCustomerDropdown(false), 180)}
+                  onChange={(e) => {
+                    setSupplierName(e.target.value);
+                    setShowCustomerDropdown(true);
+                  }}
+                  placeholder="Search Customer Directory or type customer / store branch..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                />
+                {showCustomerDropdown && filteredCustomerOptions.length > 0 && (
+                  <div className="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredCustomerOptions.map((c) => (
+                      <button
+                        key={c.id || c.customer_name}
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          handleSelectCustomerDirectoryEntry(c);
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors cursor-pointer"
+                      >
+                        <div className="font-bold text-slate-900 dark:text-white">{c.customer_name}</div>
+                        <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                          {[c.pickup_address, c.email_to].filter(Boolean).join(' • ') || 'Customer Directory'}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
+                    Customer Address / Branch (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={customerAddress}
+                    onChange={(e) => setCustomerAddress(e.target.value)}
+                    placeholder="Store / warehouse pickup address"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
+                    Contact # (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="Customer / site contact number"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <EmailChipInput
-              label="Supplier Email (To)"
+              label={isSupplierStream ? 'Supplier Email (To)' : 'Customer Email (To)'}
               value={supplierEmailTo}
               onChange={(nextVal) => {
                 userEditedEmailRef.current = true;
                 setSupplierEmailTo(nextVal);
               }}
-              placeholder="claims@supplier.com"
+              placeholder={isSupplierStream ? 'claims@supplier.com' : 'contact@customer.com'}
               emptyText="No main recipient added yet."
               accent="indigo"
-              testId="followup-supplier-email-to"
+              testId={isSupplierStream ? 'followup-supplier-email-to' : 'followup-customer-email-to'}
             />
             <EmailChipInput
-              label="Supplier Email (CC) (Optional)"
+              label={isSupplierStream ? 'Supplier Email (CC) (Optional)' : 'Customer Email (CC) (Optional)'}
               value={supplierEmailCc}
               onChange={(nextVal) => {
                 userEditedEmailRef.current = true;
                 setSupplierEmailCc(nextVal);
               }}
-              placeholder="coordinator@supplier.com"
+              placeholder={isSupplierStream ? 'coordinator@supplier.com' : 'branch@customer.com'}
               emptyText="No CC recipients."
               accent="slate"
-              testId="followup-supplier-email-cc"
+              testId={isSupplierStream ? 'followup-supplier-email-cc' : 'followup-customer-email-cc'}
             />
           </div>
 
-          {!supplierEmailTo.trim() && (
+          {isSupplierStream && !supplierEmailTo.trim() && (
             <div className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-[11px] text-sky-900 dark:text-sky-200 flex items-start gap-2">
               <Mail className="w-4 h-4 shrink-0 text-sky-600 mt-0.5" />
               <span>
@@ -302,45 +484,51 @@ export default function SupplierFollowUpModal({
           )}
 
           <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-            Saved values automatically populate future follow-ups alongside your saved internal recipients, and sync to the Supplier Emails Directory.
+            {isSupplierStream
+              ? 'Saved values automatically populate future follow-ups alongside your saved internal recipients, and sync to the Supplier Emails Directory.'
+              : 'Saved values automatically populate Customer Hub emails and printable Credit Memo / Replacement forms, and sync to the Customer Directory.'}
           </p>
 
-          {/* 10-Calendar-Day SLA Toggle */}
-          <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 cursor-pointer">
-            <input
-              type="checkbox"
-              aria-label="Auto Daily Follow-Up (10-Day SLA)"
-              checked={followUpEnabled}
-              onChange={(e) => setFollowUpEnabled(e.target.checked)}
-              className="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
-            />
-            <div className="space-y-0.5">
-              <div className="font-black text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-amber-600" />
-                <span>Auto Daily Follow-Up (10-Day SLA): {followUpEnabled ? 'ON' : 'OFF'}</span>
-              </div>
-              <p className="text-[11px] text-amber-900/80 dark:text-amber-300/80 leading-relaxed">
-                Starts a <strong>10-calendar-day pickup countdown</strong> (Asia/Manila). Sends daily pickup reminder emails, stops immediately when Picked Up / Closed, and marks overdue items <strong>Scrapped / Disposed</strong> after Day 10 (notifying internal employees only).
-              </p>
-            </div>
-          </label>
+          {/* 10-Calendar-Day SLA Toggle & 4-Step Timeline (Supplier RTV ONLY — never Customer Hub) */}
+          {isSupplierStream && (
+            <>
+              <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 cursor-pointer">
+                <input
+                  type="checkbox"
+                  aria-label="Auto Daily Follow-Up (10-Day SLA)"
+                  checked={followUpEnabled}
+                  onChange={(e) => setFollowUpEnabled(e.target.checked)}
+                  className="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                />
+                <div className="space-y-0.5">
+                  <div className="font-black text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Auto Daily Follow-Up (10-Day SLA): {followUpEnabled ? 'ON' : 'OFF'}</span>
+                  </div>
+                  <p className="text-[11px] text-amber-900/80 dark:text-amber-300/80 leading-relaxed">
+                    Starts a <strong>10-calendar-day pickup countdown</strong> (Asia/Manila). Sends daily pickup reminder emails, stops immediately when Picked Up / Closed, and marks overdue items <strong>Scrapped / Disposed</strong> after Day 10 (notifying internal employees only).
+                  </p>
+                </div>
+              </label>
 
-          {/* Full 4-Step & 10-Day Timeline */}
-          <FollowUpTimelineCard
-            report={report}
-            catalogProducts={catalogProducts}
-            directory={directoryList}
-            workflow={wfPreview}
-            compact={true}
-          />
+              {/* Full 4-Step & 10-Day Timeline */}
+              <FollowUpTimelineCard
+                report={report}
+                catalogProducts={catalogProducts}
+                directory={directoryList}
+                workflow={wfPreview}
+                compact={true}
+              />
 
-          {wfPreview.isExpiredAfter10Days && !wfPreview.isClosed && (
-            <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-200 flex items-start gap-2 font-bold">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-              <span>
-                Overdue ({wfPreview.calendarDay} calendar days elapsed). Running Follow-Up Check will auto-dispose this RMA and notify internal employees only.
-              </span>
-            </div>
+              {wfPreview.isExpiredAfter10Days && !wfPreview.isClosed && (
+                <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-200 flex items-start gap-2 font-bold">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                  <span>
+                    Overdue ({wfPreview.calendarDay} calendar days elapsed). Running Follow-Up Check will auto-dispose this RMA and notify internal employees only.
+                  </span>
+                </div>
+              )}
+            </>
           )}
 
           {feedback && (
@@ -383,7 +571,7 @@ export default function SupplierFollowUpModal({
               className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              <span>Save Supplier &amp; Email</span>
+              <span>{isSupplierStream ? 'Save Supplier & Email' : 'Save Customer & Email'}</span>
             </button>
           </div>
         </div>

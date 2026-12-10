@@ -88,7 +88,6 @@ export default function CustomerHubTab({
   onViewPhoto,
   onViewExplanation,
   onEditProductFromReport,
-  onOpenCreditMemo,
   onViewCreditMemoVoucher,
   onConfirmCoworkerAction,
   onResetToPending,
@@ -96,8 +95,6 @@ export default function CustomerHubTab({
   onBulkArchiveReports,
   onRequestDeleteReport,
   onRequestBulkDeleteReports,
-  onOpenCreateCreditMemo,
-  onEditCreditMemo,
   onPrintBulkCreditMemos,
   onRequestDeleteCreditMemo,
   onRequestBulkDeleteCreditMemo,
@@ -748,7 +745,7 @@ export default function CustomerHubTab({
             </button>
           )}
 
-          {/* Stage 3 (Complete Received) & Stage 4 (Resolved): Process Resolution / Consolidated CM / Reject Claim */}
+          {/* Stage 3 (Complete Received) & Stage 4 (Resolved): Process Resolution / Reject Claim */}
           {canOperateWorkflow && allReadyForResolution && onOpenSimpleWizard && (
             <button
               type="button"
@@ -759,19 +756,6 @@ export default function CustomerHubTab({
             >
               <Zap className="w-3.5 h-3.5 shrink-0" />
               <span>Process Resolution ({selectedReportIds.size})</span>
-            </button>
-          )}
-
-          {canManageCreditMemos && allReadyForResolution && onOpenCreditMemo && eligibleForCm.length > 0 && (
-            <button
-              type="button"
-              data-testid="bulk-credit-memo-btn"
-              onClick={() => onOpenCreditMemo(eligibleForCm.length > 1 ? eligibleForCm : eligibleForCm[0])}
-              className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-[11px] font-black flex items-center gap-1 shadow-sm transition-colors cursor-pointer whitespace-nowrap"
-              title="Issue ONE Consolidated Credit Memo for selected Complete Received RMAs"
-            >
-              <Receipt className="w-3.5 h-3.5 shrink-0" />
-              <span>Consolidated CM ({eligibleForCm.length})</span>
             </button>
           )}
 
@@ -979,38 +963,33 @@ export default function CustomerHubTab({
       };
     }
 
-    // Credit Memo menu item: strictly gated until Complete Received / Resolved (unless voucher already exists)
-    let creditMemoMenuItem = null;
+    // Unified printable form item (Credit Memo Form or Replacement Form — also supports legacy saved Credit Memos)
     const existingMemo = creditMemosList.find(m => doesCreditMemoLinkReport(m, item));
-    if (existingMemo) {
-      creditMemoMenuItem = {
-        key: 'cm_voucher',
-        label: 'CM Voucher',
-        title: `View Official Credit Memo Voucher: ${existingMemo.credit_memo_number}`,
-        tone: 'success',
-        icon: <Receipt className="w-3.5 h-3.5" />,
-        onClick: () => onViewCreditMemoVoucher(existingMemo)
-      };
-    } else if (canManageCreditMemos && (stage === 'complete_received' || stage === 'resolved') && !isRejected) {
-      const isReportOnHold = isItemOnHold(item, reportsList);
-      creditMemoMenuItem = {
-        key: 'issue_cm',
-        label: isReportOnHold ? 'On Hold (CM locked)' : '+ Credit Memo',
-        title: isReportOnHold
-          ? 'Item is on Hold / Quarantine. Resolve hold before issuing financial claims.'
-          : 'Issue Finance Credit Memo for this Return',
-        tone: 'success',
-        disabled: isReportOnHold,
-        icon: isReportOnHold ? <Lock className="w-3.5 h-3.5 text-amber-500" /> : <Receipt className="w-3.5 h-3.5" />,
-        onClick: () => {
-          if (isReportOnHold) {
-            setHubActionBanner({ type: 'error', message: 'Item is on Hold / Quarantine. Resolve hold before issuing financial claims.' });
-            return;
+    const hasUnifiedOutcomeForm = Boolean(onOpenPickupForm && outcome.formType && (stage === 'complete_received' || stage === 'resolved'));
+    const unifiedFormMenuItem = hasUnifiedOutcomeForm
+      ? {
+          key: 'pickup_form',
+          label: outcome.formType === 'replacement' ? 'Replacement Form' : 'Credit Memo Form',
+          title: outcome.formType === 'replacement'
+            ? 'View / Print Unified Dual-Copy Replacement Form'
+            : 'View / Print Unified Dual-Copy Credit Memo Form',
+          tone: 'success',
+          icon: <FileText className="w-3.5 h-3.5" />,
+          onClick: () => {
+            const batchGroup = findConsolidatedRtvBatchReports(item, reportsList);
+            onOpenPickupForm(batchGroup.length > 1 ? batchGroup : item);
           }
-          onOpenCreditMemo(item);
         }
-      };
-    }
+      : (existingMemo && onViewCreditMemoVoucher
+        ? {
+            key: 'cm_unified_form',
+            label: 'Credit Memo Form',
+            title: `Print Unified Credit Memo Form: ${existingMemo.credit_memo_number}`,
+            tone: 'success',
+            icon: <Receipt className="w-3.5 h-3.5" />,
+            onClick: () => onViewCreditMemoVoucher(existingMemo)
+          }
+        : null);
 
     const menuItems = [
       canOperateWorkflow && {
@@ -1022,20 +1001,7 @@ export default function CustomerHubTab({
         icon: Number(item.quantity) > 1 ? <Scissors className="w-3.5 h-3.5 text-slate-500" /> : <FileText className="w-3.5 h-3.5 text-slate-500" />,
         onClick: () => onInspectTriage(item)
       },
-      onOpenPickupForm && outcome.formType && (stage === 'complete_received' || stage === 'resolved') && {
-        key: 'pickup_form',
-        label: outcome.formType === 'replacement' ? 'Buffer Replacement Form' : 'Credit Return Form',
-        title: outcome.formType === 'replacement'
-          ? 'View / Re-print Buffer Replacement Form'
-          : 'View / Re-print Credit Return Form',
-        tone: 'success',
-        icon: <FileText className="w-3.5 h-3.5" />,
-        onClick: () => {
-          const batchGroup = findConsolidatedRtvBatchReports(item, reportsList);
-          onOpenPickupForm(batchGroup.length > 1 ? batchGroup : item);
-        }
-      },
-      creditMemoMenuItem,
+      unifiedFormMenuItem,
       canOperateWorkflow && stage === 'complete_received' && {
         key: 'reject_claim',
         label: 'Reject Claim',
@@ -1131,10 +1097,10 @@ export default function CustomerHubTab({
       <CreditMemosTab
         creditMemosList={creditMemosList}
         recentReportsList={reportsList}
+        savedProductsList={savedProductsList}
         currentUser={currentUser}
-        onOpenCreateModal={onOpenCreateCreditMemo}
-        onEditCreditMemo={onEditCreditMemo}
         onViewVoucher={onViewCreditMemoVoucher}
+        onOpenPickupForm={onOpenPickupForm}
         onPrintBulk={onPrintBulkCreditMemos || onViewCreditMemoVoucher}
         onRequestDeleteCreditMemo={onRequestDeleteCreditMemo}
         onRequestBulkDeleteCreditMemo={onRequestBulkDeleteCreditMemo}
@@ -1730,7 +1696,7 @@ export default function CustomerHubTab({
                               type="button"
                               onClick={() => onViewCreditMemoVoucher && onViewCreditMemoVoucher(existingMemo)}
                               className="px-1.5 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 font-mono font-black text-[9.5px] inline-flex items-center gap-1 cursor-pointer"
-                              title={`View Credit Memo Voucher ${existingMemo.credit_memo_number}`}
+                              title={`Print Unified Credit Memo Form ${existingMemo.credit_memo_number}`}
                             >
                               <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
                               <span>{existingMemo.credit_memo_number}</span>
@@ -2331,7 +2297,7 @@ export default function CustomerHubTab({
       }}
     />
 
-    {/* Supplier & Email Details Modal */}
+    {/* Customer & Email Details Modal */}
     <SupplierFollowUpModal
       isOpen={Boolean(followUpModalReport)}
       onClose={() => setFollowUpModalReport(null)}

@@ -67,7 +67,8 @@ import {
   getGpsAddressDisplay,
   getGpsMapUrl,
   isRealSupplierName,
-  resolveStrictDrNumber
+  resolveStrictDrNumber,
+  getCustomerRmaStage
 } from '../utils/rmaHelpers';
 import { copyTextSafe } from '../utils/clipboard';
 import RMATimelineAudit from './RMATimelineAudit';
@@ -305,7 +306,9 @@ export default function QuickRMAActionModal({
       setReorderFeedback({
         type: 'success',
         text: nextStatus === 'reordered'
-          ? `Marked Reordered${reorderPoInput.trim() ? ` (PO #${reorderPoInput.trim()})` : ''}. 4-Choice Outcome & 10-Day SLA remain unchanged.`
+          ? (report?.rma_type === 'supplier_outbound'
+            ? `Marked Reordered${reorderPoInput.trim() ? ` (PO #${reorderPoInput.trim()})` : ''}. 4-Choice Outcome & 10-Day SLA remain unchanged.`
+            : `Marked Reordered${reorderPoInput.trim() ? ` (PO #${reorderPoInput.trim()})` : ''}. Customer Return Resolution remains unchanged.`)
           : 'Reorder status reset to Pending.'
       });
     } catch (e) {
@@ -2204,12 +2207,44 @@ export default function QuickRMAActionModal({
                   {outcome.label}
                 </span>
               </div>
-              <FollowUpTimelineCard
-                report={report}
-                catalogProducts={savedProductsList}
-                compact={true}
-                onResetTimeline={null}
-              />
+              {isSupplierStream ? (
+                <FollowUpTimelineCard
+                  report={report}
+                  catalogProducts={savedProductsList}
+                  compact={true}
+                  onResetTimeline={null}
+                />
+              ) : (
+                (() => {
+                  const custStage = getCustomerRmaStage(report, outcome);
+                  const stepIdx = custStage === 'resolved' ? 4 : custStage === 'complete_received' ? 3 : custStage === 'in_transit_or_incomplete' ? 2 : 1;
+                  const steps = ['1. Pending Intake', '2. Pickup Dispatched', '3. Warehouse Received', '4. Resolved'];
+                  return (
+                    <div data-testid="customer-hub-lifecycle-strip" className="rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/30 p-3 space-y-2 text-xs">
+                      <div className="font-black uppercase tracking-wider text-[10.5px] text-blue-900 dark:text-blue-200">
+                        Customer Return Lifecycle Progress
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                        {steps.map((label, idx) => {
+                          const done = idx + 1 <= stepIdx;
+                          return (
+                            <div
+                              key={label}
+                              className={`px-2 py-1.5 rounded-xl border text-[10.5px] font-bold text-center ${
+                                done
+                                  ? 'bg-blue-600 text-white border-blue-600'
+                                  : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                              }`}
+                            >
+                              {label}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()
+              )}
               <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
                 <RMATimelineAudit report={report} creditMemosList={creditMemosList} />
               </div>
@@ -2348,13 +2383,17 @@ export default function QuickRMAActionModal({
                 )}
               </div>
 
-              {/* (b) Prominent current 4-Choice Outcome + Date/Time banner with Open 4-Choice / Pickup Window button */}
+              {/* (b) Prominent Resolution & Handover Outcome Banner */}
               <div className="p-4 bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-amber-950/40 dark:to-slate-900 border-2 border-amber-300 dark:border-amber-700 rounded-2xl space-y-3 shadow-xs">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="space-y-1 min-w-0 flex-1">
                     <div className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
                       <Zap className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Current 4-Choice Outcome &amp; Pickup Status</span>
+                      <span>
+                        {isSupplierStream
+                          ? 'Current 4-Choice Outcome & Pickup Status'
+                          : 'Customer Return Resolution & Handover Status'}
+                      </span>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className={`px-3 py-1 rounded-xl text-xs font-black border inline-flex items-center gap-1.5 shadow-2xs ${outcome.badgeColor}`}>
@@ -2371,29 +2410,50 @@ export default function QuickRMAActionModal({
                       )}
                       {outcome.claimNumber && (
                         <span className="px-2 py-0.5 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 font-mono text-[10px] font-black">
-                          Claim: {outcome.claimNumber}
+                          {isSupplierStream ? `Claim: ${outcome.claimNumber}` : `Ref: ${outcome.claimNumber}`}
                         </span>
                       )}
                     </div>
                   </div>
                 </div>
 
-                {pickupInfo && (pickupInfo.driver_name || pickupInfo.truck_plate || pickupInfo.supplier_email_to) && (
-                  <div className="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-amber-200/80 dark:border-amber-800/60 text-[11px] text-slate-700 dark:text-slate-300 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    {pickupInfo.supplier_name && (
-                      <div><span className="text-slate-400">Supplier:</span> <strong>{pickupInfo.supplier_name}</strong></div>
-                    )}
-                    {pickupInfo.driver_name && (
-                      <div><span className="text-slate-400">Driver:</span> <strong>{pickupInfo.driver_name}</strong> {pickupInfo.truck_plate ? `(${pickupInfo.truck_plate})` : ''}</div>
-                    )}
-                    {pickupInfo.supplier_email_to && (
-                      <div className="sm:col-span-2 truncate"><span className="text-slate-400">To:</span> <span className="font-mono">{pickupInfo.supplier_email_to}</span></div>
-                    )}
-                    {pickupInfo.supplier_email_cc && (
-                      <div className="sm:col-span-2 truncate"><span className="text-slate-400">CC:</span> <span className="font-mono">{pickupInfo.supplier_email_cc}</span></div>
-                    )}
-                  </div>
-                )}
+                {(() => {
+                  const custPickupInfo = aiMetadata?.customer_pickup || {};
+                  const partyLabelValue = isSupplierStream
+                    ? pickupInfo?.supplier_name
+                    : (custPickupInfo.destination_name || pickupInfo?.customer_name || report?.store_branch || '');
+                  const driverVal = pickupInfo?.driver_name || custPickupInfo.driver_name || '';
+                  const plateVal = pickupInfo?.truck_plate || custPickupInfo.truck_plate || '';
+                  const toEmailVal = isSupplierStream
+                    ? (pickupInfo?.supplier_email_to || '')
+                    : (pickupInfo?.customer_email_to || custPickupInfo.customer_email_to || '');
+                  const ccEmailVal = isSupplierStream
+                    ? (pickupInfo?.supplier_email_cc || '')
+                    : (pickupInfo?.customer_email_cc || custPickupInfo.customer_email_cc || '');
+                  if (!partyLabelValue && !driverVal && !plateVal && !toEmailVal && !ccEmailVal) return null;
+                  return (
+                    <div className="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-amber-200/80 dark:border-amber-800/60 text-[11px] text-slate-700 dark:text-slate-300 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {partyLabelValue && (
+                        <div>
+                          <span className="text-slate-400">{isSupplierStream ? 'Supplier:' : 'Customer / Branch:'}</span>{' '}
+                          <strong>{partyLabelValue}</strong>
+                        </div>
+                      )}
+                      {driverVal && (
+                        <div>
+                          <span className="text-slate-400">{isSupplierStream ? 'Driver:' : 'Driver / Rep:'}</span>{' '}
+                          <strong>{driverVal}</strong> {plateVal ? `(${plateVal})` : ''}
+                        </div>
+                      )}
+                      {toEmailVal && (
+                        <div className="sm:col-span-2 truncate"><span className="text-slate-400">To:</span> <span className="font-mono">{toEmailVal}</span></div>
+                      )}
+                      {ccEmailVal && (
+                        <div className="sm:col-span-2 truncate"><span className="text-slate-400">CC:</span> <span className="font-mono">{ccEmailVal}</span></div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="flex flex-wrap items-center gap-2">
                   {onOpenSimpleSupplierWizard && (
@@ -2403,7 +2463,11 @@ export default function QuickRMAActionModal({
                       className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
                     >
                       <Zap className="w-3.5 h-3.5" />
-                      <span>Open 4-Choice / Pickup Window</span>
+                      <span>
+                        {isSupplierStream
+                          ? 'Open 4-Choice / Pickup Window'
+                          : (outcome.hasDecision ? 'Edit Resolution / Handover' : 'Process Resolution / Handover')}
+                      </span>
                     </button>
                   )}
 
@@ -2414,7 +2478,11 @@ export default function QuickRMAActionModal({
                       className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
                     >
                       <FileCheck2 className="w-3.5 h-3.5" />
-                      <span>📄 {outcome.formType === 'replacement' ? 'Replacement Form' : 'Debit Claim Form'}</span>
+                      <span>
+                        📄 {outcome.formType === 'replacement'
+                          ? 'Replacement Form'
+                          : (isSupplierStream ? 'Debit Claim Form' : 'Credit Memo Form')}
+                      </span>
                     </button>
                   )}
 
@@ -2425,6 +2493,14 @@ export default function QuickRMAActionModal({
                       testStepIntervalSeconds: defaultCfg.testStepIntervalSeconds
                     });
                     const wf = wfInfo.workflow;
+                    const custPickupInfo = aiMetadata?.customer_pickup || {};
+                    const hasCustomerInfo = Boolean(
+                      custPickupInfo.destination_name ||
+                      pickupInfo?.customer_name ||
+                      pickupInfo?.customer_email_to ||
+                      custPickupInfo.customer_email_to ||
+                      (report?.store_branch && report.store_branch !== 'Direct Return')
+                    );
                     return (
                       <>
                         <button
@@ -2433,7 +2509,11 @@ export default function QuickRMAActionModal({
                           className="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/70 dark:hover:bg-amber-900 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-xs font-black flex items-center gap-1.5 cursor-pointer"
                         >
                           <Clock className="w-3.5 h-3.5" />
-                          <span>{!wf.party.hasValidSupplier ? '+ Set Supplier & Email' : 'Edit Supplier & Email'}</span>
+                          <span>
+                            {isSupplierStream
+                              ? (!wf.party.hasValidSupplier ? '+ Set Supplier & Email' : 'Edit Supplier & Email')
+                              : (!hasCustomerInfo ? '+ Set Customer & Email' : 'Edit Customer & Email')}
+                          </span>
                         </button>
                         {!wf.isClosed && (
                           <button
@@ -2445,13 +2525,18 @@ export default function QuickRMAActionModal({
                               try {
                                 const updated = await catalogService.closeFollowUpCase(report, {
                                   markPickedUp: true,
-                                  reason: 'Picked Up — Case Closed',
+                                  reason: isSupplierStream ? 'Picked Up — Case Closed' : 'Customer Return — Case Closed',
                                   actorName: verifiedAdmin?.name || currentUser?.name || 'Admin'
                                 });
                                 setReport(updated);
                                 onReportUpdated?.(updated);
                                 onRefresh?.();
-                                setFollowUpFeedback({ type: 'success', text: 'Case closed & 10-day countdown stopped.' });
+                                setFollowUpFeedback({
+                                  type: 'success',
+                                  text: isSupplierStream
+                                    ? 'Case closed & 10-day countdown stopped.'
+                                    : 'Customer return case marked closed.'
+                                });
                               } catch (e) {
                                 setFollowUpFeedback({ type: 'error', text: e?.message || 'Failed closing case.' });
                               } finally {
@@ -2478,13 +2563,45 @@ export default function QuickRMAActionModal({
                   </div>
                 )}
 
-                <FollowUpTimelineCard
-                  report={report}
-                  catalogProducts={savedProductsList}
-                  compact={true}
-                  onResetTimeline={null}
-                  isResettingTimeline={isFollowUpBusy}
-                />
+                {isSupplierStream ? (
+                  <FollowUpTimelineCard
+                    report={report}
+                    catalogProducts={savedProductsList}
+                    compact={true}
+                    onResetTimeline={null}
+                    isResettingTimeline={isFollowUpBusy}
+                  />
+                ) : (
+                  (() => {
+                    const custStage = getCustomerRmaStage(report, outcome);
+                    const stepIdx = custStage === 'resolved' ? 4 : custStage === 'complete_received' ? 3 : custStage === 'in_transit_or_incomplete' ? 2 : 1;
+                    const steps = ['1. Pending Intake', '2. Pickup Dispatched', '3. Warehouse Received', '4. Resolved'];
+                    return (
+                      <div data-testid="customer-hub-lifecycle-strip" className="rounded-xl border border-blue-200 dark:border-blue-800 bg-white/90 dark:bg-slate-900/80 p-3 space-y-2 text-xs">
+                        <div className="font-black uppercase tracking-wider text-[10.5px] text-blue-900 dark:text-blue-200">
+                          Customer Return Lifecycle Progress
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                          {steps.map((label, idx) => {
+                            const done = idx + 1 <= stepIdx;
+                            return (
+                              <div
+                                key={label}
+                                className={`px-2 py-1.5 rounded-lg border text-[10.5px] font-bold text-center ${
+                                  done
+                                    ? 'bg-blue-600 text-white border-blue-600'
+                                    : 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                                }`}
+                              >
+                                {label}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()
+                )}
               </div>
 
               {/* (b2) Independent Reorder Status (Replacement PO) Controls */}
@@ -2502,7 +2619,9 @@ export default function QuickRMAActionModal({
                           <span>Reorder Status (Replacement PO)</span>
                         </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                          Tracked independently from 4-Choice Claim Outcome &amp; 10-Day Pickup SLA.
+                          {isSupplierStream
+                            ? 'Tracked independently from 4-Choice Claim Outcome & 10-Day Pickup SLA.'
+                            : 'Tracked independently from Customer Return Resolution.'}
                         </p>
                       </div>
                       <span
@@ -2773,7 +2892,7 @@ export default function QuickRMAActionModal({
                                 <option value="restock_good">Put Back on Good Shelf (Restock)</option>
                                 <option value="scrap">Throw Away / Dispose (Scrap)</option>
                                 <option value={isSupplierStream ? 'supplier_credit' : 'customer_credit'}>
-                                  {isSupplierStream ? 'Return to supplier for Debit Claim' : 'Accepted for Debit / Credit'}
+                                  {isSupplierStream ? 'Return to supplier for Debit Claim' : 'Accepted for Credit Memo'}
                                 </option>
                                 <option value={isSupplierStream ? 'supplier_exchange' : 'customer_exchange'}>
                                   {isSupplierStream ? 'Return to supplier for Replacement' : 'Replaced with Good Stock'}
@@ -2830,7 +2949,7 @@ export default function QuickRMAActionModal({
                                 <option value="scrap">Throw Away / Dispose (Scrap)</option>
                                 <option value="restock_good">Put Back on Good Shelf (Restock)</option>
                                 <option value={isSupplierStream ? 'supplier_credit' : 'customer_credit'}>
-                                  {isSupplierStream ? 'Return to supplier for Debit Claim' : 'Accepted for Debit / Credit'}
+                                  {isSupplierStream ? 'Return to supplier for Debit Claim' : 'Accepted for Credit Memo'}
                                 </option>
                                 <option value={isSupplierStream ? 'supplier_exchange' : 'customer_exchange'}>
                                   {isSupplierStream ? 'Return to supplier for Replacement' : 'Replaced with Good Stock'}
@@ -2875,111 +2994,35 @@ export default function QuickRMAActionModal({
                 );
               })()}
 
-              {/* (f) Customer Credit Memo section (Customer Hub only) */}
-              {!isSupplierStream && (
+              {/* (f) Historical Linked Customer Credit Memo Print Card (Read-Only, Unified Form) */}
+              {!isSupplierStream && existingMemo && (
                 <div className="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-xs space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <div className={`p-2 rounded-xl ${existingMemo ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400'}`}>
+                      <div className="p-2 rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
                         <Receipt className="w-4 h-4" />
                       </div>
                       <div>
                         <h5 className="text-xs font-black text-slate-900 dark:text-white">
-                          {existingMemo ? `Customer Credit Memo: ${existingMemo.credit_memo_number}` : 'Customer Credit Memo'}
+                          Linked Credit Memo: {existingMemo.credit_memo_number}
                         </h5>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {existingMemo
-                            ? `₱${Number(existingMemo.credit_amount || existingMemo.amount || 0).toFixed(2)} credited by ${existingMemo.credit_issued_by || 'Finance'}`
-                            : `Total Claim: ₱${totalClaimValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${itemQty} ${report?.unit_name || 'pc'})`}
+                          ₱{Number(existingMemo.credit_amount || existingMemo.amount || 0).toFixed(2)} credited by {existingMemo.credit_issued_by || 'Finance'}
                         </p>
                       </div>
                     </div>
-
-                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shrink-0 ${
-                      existingMemo
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
-                        : isHighValueClaim
-                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
-                          : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                    }`}>
-                      {existingMemo ? 'Issued' : isHighValueClaim ? 'High-Value Claim' : 'Standard Claim'}
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shrink-0 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
+                      Issued
                     </span>
                   </div>
-
-                  {isHighValueClaim && !existingMemo && (
-                    <div className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 ${
-                      isSuperAdmin
-                        ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
-                        : 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200'
-                    }`}>
-                      {isSuperAdmin ? (
-                        <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      ) : (
-                        <Lock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                      )}
-                      <div className="space-y-0.5">
-                        <div className="font-black">
-                          {isSuperAdmin
-                            ? '👑 Super Admin Approved (> ₱10,000 Claim)'
-                            : '🔒 Financial Safety Lock (Claim > ₱10,000)'}
-                        </div>
-                        <p className="text-[11px] opacity-90">
-                          {isSuperAdmin
-                            ? `Authorized by ${verifiedAdmin?.name || currentUser?.name} (Super Admin). Credit Memo issuance enabled.`
-                            : `Total claim is ₱${totalClaimValue.toLocaleString(undefined, { minimumFractionDigits: 2 })}, exceeding the ₱10,000 threshold. Only a Super Admin can issue this credit memo.`}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {!existingMemo ? (
-                    <button
-                      type="button"
-                      disabled={!canIssueCreditMemo}
-                      title={!canIssueCreditMemo ? 'Locked: Super Admin Approval Required' : undefined}
-                      onClick={() => {
-                        if (canIssueCreditMemo && onOpenCreditMemo && report) {
-                          onOpenCreditMemo(report);
-                        }
-                      }}
-                      className={`w-full py-2.5 px-4 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm transition-all ${
-                        canIssueCreditMemo
-                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
-                          : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-70'
-                      }`}
-                    >
-                      {canIssueCreditMemo ? (
-                        <>
-                          <Receipt className="w-4 h-4" />
-                          <span>+ Issue Credit Memo</span>
-                        </>
-                      ) : (
-                        <>
-                          <Lock className="w-4 h-4 text-amber-500" />
-                          <span>Locked: Super Admin Approval Required</span>
-                        </>
-                      )}
-                    </button>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => onViewCreditMemoVoucher && onViewCreditMemoVoucher(existingMemo)}
-                        className="py-2 px-3 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <Printer className="w-3.5 h-3.5" />
-                        <span>CM Voucher</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onOpenCreditMemo && onOpenCreditMemo(report, existingMemo)}
-                        className="py-2 px-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Edit CM</span>
-                      </button>
-                    </div>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => onViewCreditMemoVoucher && onViewCreditMemoVoucher(existingMemo)}
+                    className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print Unified Credit Memo Form</span>
+                  </button>
                 </div>
               )}
 
@@ -3009,9 +3052,15 @@ export default function QuickRMAActionModal({
                   {isOverviewDangerOpen && (
                     <div className="p-3 bg-white dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
                       <div className="space-y-0.5 text-xs min-w-0 flex-1">
-                        <div className="font-bold text-slate-900 dark:text-white">Reset 4-Step Workflow &amp; 10-Day Countdown</div>
+                        <div className="font-bold text-slate-900 dark:text-white">
+                          {isSupplierStream
+                            ? 'Reset 4-Step Workflow & 10-Day Countdown'
+                            : 'Reset Customer Return Workflow to Pending'}
+                        </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          Clears disposition &amp; pickup logs back to Pending while preserving supplier name and emails.
+                          {isSupplierStream
+                            ? 'Clears disposition & pickup logs back to Pending while preserving supplier name and emails.'
+                            : 'Clears dispatch, arrival, and resolution logs back to Pending while preserving customer & branch details.'}
                         </p>
                       </div>
                       <button
@@ -3019,9 +3068,12 @@ export default function QuickRMAActionModal({
                         disabled={isFollowUpBusy}
                         onClick={async () => {
                           if (!report) return;
+                          const confirmMsg = isSupplierStream
+                            ? `Reset the full 4-step workflow timeline, 10-calendar-day countdown, and disposition outcome for ${report.rma_number} back to Pending?`
+                            : `Reset the Customer Return workflow and resolution status for ${report.rma_number} back to Pending?`;
                           if (
                             typeof window !== 'undefined' &&
-                            !window.confirm(`Reset the full 4-step workflow timeline, 10-calendar-day countdown, and disposition outcome for ${report.rma_number} back to Pending?`)
+                            !window.confirm(confirmMsg)
                           ) {
                             return;
                           }
@@ -3038,7 +3090,9 @@ export default function QuickRMAActionModal({
                             onRefresh?.(updated);
                             setFollowUpFeedback({
                               type: 'success',
-                              text: `Timeline, 10-day countdown & disposition outcome reset to Pending for ${report.rma_number}.`
+                              text: isSupplierStream
+                                ? `Timeline, 10-day countdown & disposition outcome reset to Pending for ${report.rma_number}.`
+                                : `Customer return workflow reset to Pending for ${report.rma_number}.`
                             });
                           } catch (e) {
                             setFollowUpFeedback({
@@ -3050,10 +3104,12 @@ export default function QuickRMAActionModal({
                           }
                         }}
                         className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
-                        title="Reset full 4-step workflow timeline, 10-day countdown & disposition outcome back to Pending"
+                        title={isSupplierStream
+                          ? 'Reset full 4-step workflow timeline, 10-day countdown & disposition outcome back to Pending'
+                          : 'Reset Customer Return workflow and resolution back to Pending'}
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${isFollowUpBusy ? 'animate-spin' : ''}`} />
-                        <span>{isFollowUpBusy ? 'Resetting...' : 'Reset Timeline'}</span>
+                        <span>{isFollowUpBusy ? 'Resetting...' : (isSupplierStream ? 'Reset Timeline' : 'Reset to Pending')}</span>
                       </button>
                     </div>
                   )}

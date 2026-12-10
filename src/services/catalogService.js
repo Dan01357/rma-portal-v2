@@ -3431,6 +3431,92 @@ export const catalogService = {
   },
 
   /**
+   * Save Customer / Store Branch & Customer Email details on a Customer Hub RMA
+   * without ever writing to `supplier_name` or activating the Supplier RTV 10-day SLA.
+   */
+  async saveCustomerContactDetails(report, payload = {}) {
+    const { existing, resolvedId, rmaNumber } = await this._resolveLatestRmaParentRow(report);
+    const existingMeta = (existing?.ai_document_metadata && typeof existing.ai_document_metadata === 'object')
+      ? { ...existing.ai_document_metadata }
+      : {};
+    const prevCustomerPickup = (existingMeta.customer_pickup && typeof existingMeta.customer_pickup === 'object')
+      ? { ...existingMeta.customer_pickup }
+      : {};
+    const prevPickup = (existingMeta.supplier_pickup && typeof existingMeta.supplier_pickup === 'object')
+      ? { ...existingMeta.supplier_pickup }
+      : {};
+    const recordIsTest = Boolean(isTestRecord(existing) || isTestRecord(report));
+    const nowIso = new Date().toISOString();
+
+    const cleanCustomer = String(payload.customer_name || '').trim();
+    const cleanAddress = String(payload.customer_address || '').trim();
+    const cleanPhone = String(payload.contact_phone || '').trim();
+    const toEmailStr = String(payload.customer_email_to || '').trim();
+    const ccEmailStr = String(payload.customer_email_cc || '').trim();
+
+    const updatedMeta = {
+      ...existingMeta,
+      ...(recordIsTest ? { is_test: true, test_mode: true } : {}),
+      customer_pickup: {
+        ...prevCustomerPickup,
+        ...(cleanCustomer ? { destination_name: cleanCustomer } : {}),
+        ...(cleanAddress ? { destination_address: cleanAddress } : {}),
+        ...(cleanPhone ? { destination_contact_phone: cleanPhone } : {}),
+        customer_email_to: toEmailStr,
+        customer_email_cc: ccEmailStr,
+        updated_at: nowIso
+      },
+      supplier_pickup: {
+        ...prevPickup,
+        supplier_name: '',
+        supplier_email_to: '',
+        supplier_email_cc: '',
+        ...(cleanCustomer ? { customer_name: cleanCustomer } : {}),
+        ...(cleanAddress ? { customer_address: cleanAddress } : {}),
+        ...(cleanPhone ? { contact_phone: cleanPhone } : {}),
+        customer_email_to: toEmailStr,
+        customer_email_cc: ccEmailStr
+      }
+    };
+
+    const existingAudit = Array.isArray(existing?.audit_trail) ? existing.audit_trail : [];
+    const auditSummaryNote = `Customer: ${cleanCustomer || existing?.store_branch || 'Customer'} | Email TO: ${toEmailStr || 'None'}${ccEmailStr ? ` | CC: ${ccEmailStr}` : ''}`;
+    const updates = {
+      ...(cleanCustomer ? { store_branch: cleanCustomer } : {}),
+      supplier_name: null,
+      ai_document_metadata: updatedMeta,
+      audit_trail: [
+        ...existingAudit,
+        {
+          timestamp: nowIso,
+          action: 'CUSTOMER_CONTACT_UPDATED',
+          stage: String(existing?.status || 'CUSTOMER_HUB').toUpperCase(),
+          actor: payload.actorName || 'Admin',
+          note: auditSummaryNote
+        }
+      ]
+    };
+
+    let { data: savedRows, error: updateErr } = await supabase
+      .from('rma_reports')
+      .update(updates)
+      .eq('id', resolvedId)
+      .select();
+
+    if (updateErr) {
+      const fallback = { ...updates };
+      if (String(updateErr.message || '').includes('updated_at')) delete fallback.updated_at;
+      const retry = await supabase.from('rma_reports').update(fallback).eq('id', resolvedId).select();
+      if (retry.error) throw retry.error;
+      savedRows = retry.data;
+    }
+
+    const savedRow = Array.isArray(savedRows) && savedRows.length > 0 ? savedRows[0] : null;
+    this.notifyChange('triage-updated', { id: resolvedId, rmaNumber, status: savedRow?.status || existing?.status });
+    return savedRow || { ...existing, ...updates, id: resolvedId };
+  },
+
+  /**
    * Explicitly close the 4-Step Follow-Up workflow for a single-item RMA.
    */
   async closeFollowUpCase(report, { reason = 'Picked Up — Case Closed', markPickedUp = true, actorName = 'Admin', sendThankYouEmail = true } = {}) {

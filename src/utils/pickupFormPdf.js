@@ -63,7 +63,7 @@ export function buildPickupFormCopiesList({
   for (let j = 0; j < safeOther; j++) {
     seq += 1;
     const baseRole = isCustomerStream
-      ? 'CUSTOMER COPY (HAND TO CUSTOMER / DRIVER)'
+      ? 'CUSTOMER COPY'
       : 'SUPPLIER COPY (HAND TO DRIVER)';
     const roleLabel = j === 0
       ? baseRole
@@ -359,12 +359,20 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   ctx.lineWidth = 1.6;
   ctx.strokeRect(boxX, y, boxW, metaBoxH);
 
-  // Row 1: Party Name (Supplier OR Customer / Store Branch) | Truck Plate #
+  // Row 1: Party Name | Customer Address / Branch (Customer Hub) OR Truck Plate # (Supplier RTV)
   ctx.fillStyle = '#000000';
   ctx.textBaseline = 'top';
   ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(info.partyFieldLabel || 'SUPPLIER COMPANY NAME', boxX + 12, y + 8);
-  ctx.fillText('TRUCK PLATE #', boxX + colHalf + 12, y + 8);
+  ctx.fillText(
+    info.partyFieldLabel || (info.isCustomerStream ? 'CUSTOMER / STORE / ORGANIZATION NAME' : 'SUPPLIER COMPANY NAME'),
+    boxX + 12,
+    y + 8
+  );
+  ctx.fillText(
+    info.isCustomerStream ? 'CUSTOMER ADDRESS / BRANCH' : 'TRUCK PLATE #',
+    boxX + colHalf + 12,
+    y + 8
+  );
 
   ctx.font = `900 ${compact ? 19 : 22}px Arial, Helvetica, sans-serif`;
   ctx.fillText(info.supplierName, boxX + 12, y + 26, colHalf - 24);
@@ -375,23 +383,40 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
     });
   }
 
-  ctx.font = `700 ${compact ? 18 : 20}px "Courier New", Courier, monospace`;
-  ctx.fillText(info.truckPlate || '________________________', boxX + colHalf + 12, y + 27, colHalf - 24);
+  if (info.isCustomerStream) {
+    ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
+    ctx.fillText(info.customerAddress || '________________________', boxX + colHalf + 12, y + 27, colHalf - 24);
+  } else {
+    ctx.font = `700 ${compact ? 18 : 20}px "Courier New", Courier, monospace`;
+    ctx.fillText(info.truckPlate || '________________________', boxX + colHalf + 12, y + 27, colHalf - 24);
+  }
 
-  // Row 2: Driver Name | Valid Gov't / Legal ID #
+  // Row 2: Representative / Driver Name | Vehicle Plate # & Valid ID (Customer Hub) OR Valid Gov't ID (Supplier RTV)
   const r2Y = y + row1H;
   ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
-  ctx.fillText('DRIVER / REPRESENTATIVE NAME', boxX + 12, r2Y + 4);
-  ctx.fillText("VALID PH GOV'T / LEGAL ID #", boxX + colHalf + 12, r2Y + 4);
+  ctx.fillText(
+    info.isCustomerStream ? 'REPRESENTATIVE / DRIVER NAME' : 'DRIVER / REPRESENTATIVE NAME',
+    boxX + 12,
+    r2Y + 4
+  );
+  ctx.fillText(
+    info.isCustomerStream ? 'VEHICLE PLATE # & VALID ID (WHEN APPLICABLE)' : "VALID PH GOV'T / LEGAL ID #",
+    boxX + colHalf + 12,
+    r2Y + 4
+  );
   ctx.font = `700 ${compact ? 17 : 19}px Arial, Helvetica, sans-serif`;
   ctx.fillText(info.driverName || '___________________________', boxX + 12, r2Y + 21, colHalf - 24);
   const idDisplay = info.driverLicense
     ? (info.driverIdType ? `[${info.driverIdType}] ${info.driverLicense}` : info.driverLicense)
     : (info.driverIdType ? `[${info.driverIdType}] ________________` : '___________________________');
-  ctx.font = `700 ${compact ? 16 : 18}px "Courier New", Courier, monospace`;
-  ctx.fillText(idDisplay, boxX + colHalf + 12, r2Y + 21, colHalf - 24);
+  const customerPlateAndId = [
+    info.truckPlate ? `Plate: ${info.truckPlate}` : '',
+    info.driverLicense ? (info.driverIdType ? `${info.driverIdType}: ${info.driverLicense}` : info.driverLicense) : ''
+  ].filter(Boolean).join(' • ') || '___________________________';
+  ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
+  ctx.fillText(info.isCustomerStream ? customerPlateAndId : idDisplay, boxX + colHalf + 12, r2Y + 21, colHalf - 24);
 
-  // Row 3: Handwritten fields
+  // Row 3: Handover / Pickup Date & Time | Contact #
   const r3Y = r2Y + row2H;
   ctx.lineWidth = 1.4;
   ctx.beginPath();
@@ -400,15 +425,38 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   ctx.stroke();
 
   ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
-  ctx.fillText('PICKUP DATE & TIME (YYYY-MM-DD HH:mm) (DRIVER WRITES)', boxX + 12, r3Y + 7);
-  ctx.fillText('DRIVER CONTACT # (DRIVER WRITES)', boxX + colHalf + 12, r3Y + 7);
+  ctx.fillText(
+    info.isCustomerStream
+      ? 'HANDOVER DATE & TIME (YYYY-MM-DD HH:mm)'
+      : 'PICKUP DATE & TIME (YYYY-MM-DD HH:mm) (DRIVER WRITES)',
+    boxX + 12,
+    r3Y + 7
+  );
+  ctx.fillText(
+    info.isCustomerStream ? 'CONTACT #' : 'DRIVER CONTACT # (DRIVER WRITES)',
+    boxX + colHalf + 12,
+    r3Y + 7
+  );
 
+  if (info.isCustomerStream && (info.handoverDateTime || info.customerContact)) {
+    ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
+    if (info.handoverDateTime) {
+      ctx.fillText(info.handoverDateTime, boxX + 12, r3Y + (compact ? 25 : 30), colHalf - 24);
+    }
+    if (info.customerContact) {
+      ctx.fillText(info.customerContact, boxX + colHalf + 12, r3Y + (compact ? 25 : 30), colHalf - 24);
+    }
+  }
   ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(boxX + 12, r3Y + metaBoxH - row1H - row2H - 10);
-  ctx.lineTo(boxX + colHalf - 16, r3Y + metaBoxH - row1H - row2H - 10);
-  ctx.moveTo(boxX + colHalf + 12, r3Y + metaBoxH - row1H - row2H - 10);
-  ctx.lineTo(boxX + boxW - 12, r3Y + metaBoxH - row1H - row2H - 10);
+  if (!info.isCustomerStream || !info.handoverDateTime) {
+    ctx.moveTo(boxX + 12, r3Y + metaBoxH - row1H - row2H - 10);
+    ctx.lineTo(boxX + colHalf - 16, r3Y + metaBoxH - row1H - row2H - 10);
+  }
+  if (!info.isCustomerStream || !info.customerContact) {
+    ctx.moveTo(boxX + colHalf + 12, r3Y + metaBoxH - row1H - row2H - 10);
+    ctx.lineTo(boxX + boxW - 12, r3Y + metaBoxH - row1H - row2H - 10);
+  }
   ctx.stroke();
 
   return y + metaBoxH + (compact ? 10 : 14);
@@ -564,39 +612,78 @@ function drawTotalRow(ctx, tableX, y, tableW, cols, info, compact = false) {
   ctx.fillText(`${info.grandTotalPieces.toLocaleString()} pcs`, col4X - 8, y + h / 2 + 1, cols[3].w - 14);
 
   ctx.font = `700 ${compact ? 14 : 15}px Arial, Helvetica, sans-serif`;
-  ctx.fillText('Total Value:', col5X - 8, y + h / 2 + 1, cols[4].w - 14);
+  ctx.fillText(info.isCustomerStream ? 'Grand Total (w/ VAT):' : 'Total Value:', col5X - 8, y + h / 2 + 1, cols[4].w - 14);
 
   ctx.font = `900 ${compact ? 17 : 19}px "Courier New", Courier, monospace`;
   ctx.fillText(formatPeso(info.grandTotalValue), tableX + tableW - 8, y + h / 2 + 1, cols[5].w - 14);
 
-  return y + h;
+  let nextY = y + h;
+  if (info.isCustomerStream) {
+    const vatSubH = compact ? 26 : 30;
+    const netNonVat = Number(info.grandTotalValue || 0) / 1.12;
+    const vat12 = Number(info.grandTotalValue || 0) - netNonVat;
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(tableX, nextY, tableW, vatSubH);
+    ctx.textAlign = 'right';
+    ctx.font = `700 ${compact ? 12.5 : 14}px "Courier New", Courier, monospace`;
+    ctx.fillText(
+      `Non-VAT Base: ${formatPeso(netNonVat)}   |   12% VAT: ${formatPeso(vat12)}   |   Grand Total (w/ 12% VAT): ${formatPeso(info.grandTotalValue)}`,
+      tableX + tableW - 10,
+      nextY + vatSubH / 2 + 1,
+      tableW - 20
+    );
+    nextY += vatSubH;
+  }
+
+  return nextY;
 }
 
-function drawSignatures(ctx, innerX, y, innerW, preparedBy, compact = false, isCustomerStream = false, preparedDateTime = '') {
+function drawSignatures(ctx, innerX, y, innerW, preparedBy, compact = false, isCustomerStream = false, preparedDateTime = '', customerSigners = {}) {
   const gap = 20;
   const boxW = (innerW - gap * 2) / 3;
   const boxH = compact ? 112 : 134;
 
-  const boxes = [
-    {
-      title: 'PREPARED BY (LOGISTICS / WAREHOUSE)',
-      name: preparedBy,
-      footer: 'Printed Name & Date',
-      preparedDateTime: preparedDateTime || ''
-    },
-    {
-      title: isCustomerStream ? "CUSTOMER / RECEIVING DRIVER'S SIGNATURE" : "SUPPLIER DRIVER'S SIGNATURE",
-      name: '',
-      footer: 'Signature Over Printed Name & Date',
-      preparedDateTime: ''
-    },
-    {
-      title: "RELEASING STAFF'S SIGNATURE",
-      name: '',
-      footer: 'Verified & Released (Sign & Date)',
-      preparedDateTime: ''
-    }
-  ];
+  const boxes = isCustomerStream
+    ? [
+        {
+          title: 'FINANCE HEAD',
+          name: customerSigners.financeHead || 'Analiza B. Benoza',
+          footer: 'Finance Head Approval',
+          preparedDateTime: preparedDateTime || ''
+        },
+        {
+          title: 'ACCOUNT EXECUTIVE',
+          name: customerSigners.accountExecutive || 'N/A',
+          footer: 'Customer Coordination',
+          preparedDateTime: ''
+        },
+        {
+          title: 'RECEIVED & ACKNOWLEDGED',
+          name: '(Customer Signature)',
+          footer: 'Customer Authorized Rep',
+          preparedDateTime: ''
+        }
+      ]
+    : [
+        {
+          title: 'PREPARED BY (LOGISTICS / WAREHOUSE)',
+          name: preparedBy,
+          footer: 'Printed Name & Date',
+          preparedDateTime: preparedDateTime || ''
+        },
+        {
+          title: "SUPPLIER DRIVER'S SIGNATURE",
+          name: '',
+          footer: 'Signature Over Printed Name & Date',
+          preparedDateTime: ''
+        },
+        {
+          title: "RELEASING STAFF'S SIGNATURE",
+          name: '',
+          footer: 'Verified & Released (Sign & Date)',
+          preparedDateTime: ''
+        }
+      ];
 
   boxes.forEach((b, idx) => {
     const bx = innerX + idx * (boxW + gap);
@@ -642,7 +729,7 @@ function renderCompactDualCopyPage(info, copiesList = []) {
   const copy1Title = copiesList[0]?.title || 'COPY 1 OF 2 — OUR COMPANY COPY (PINGCON RETAIN)';
   const copy2Title = copiesList[1]?.title || (
     info.isCustomerStream
-      ? 'COPY 2 OF 2 — CUSTOMER COPY (HAND TO CUSTOMER / DRIVER)'
+      ? 'COPY 2 OF 2 — CUSTOMER COPY'
       : 'COPY 2 OF 2 — SUPPLIER COPY (HAND TO DRIVER)'
   );
 
@@ -668,7 +755,10 @@ function renderCompactDualCopyPage(info, copiesList = []) {
     }
     drawTotalRow(ctx, innerX, curY, innerW, cols, info, true);
 
-    drawSignatures(ctx, innerX, y + boxH - pad - 112, innerW, info.preparedBy, true, info.isCustomerStream, info.preparedDateTime);
+    drawSignatures(ctx, innerX, y + boxH - pad - 112, innerW, info.preparedBy, true, info.isCustomerStream, info.preparedDateTime, {
+      financeHead: info.financeHead,
+      accountExecutive: info.accountExecutive
+    });
   });
 
   // Dead-center cut line
@@ -752,7 +842,10 @@ function renderFullPageCopy(info, copyTitle) {
   }
 
   curY = drawTotalRow(ctx, innerX, curY, innerW, cols, info, false);
-  drawSignatures(ctx, innerX, curY + 18, innerW, info.preparedBy, false, info.isCustomerStream, info.preparedDateTime);
+  drawSignatures(ctx, innerX, curY + 18, innerW, info.preparedBy, false, info.isCustomerStream, info.preparedDateTime, {
+    financeHead: info.financeHead,
+    accountExecutive: info.accountExecutive
+  });
 
   return canvases;
 }
@@ -782,6 +875,7 @@ export function generatePickupFormPdfAttachment({
   try {
     const meta = primaryReport.ai_document_metadata || {};
     const pickup = meta.supplier_pickup || {};
+    const customerPickup = meta.customer_pickup || {};
     const outcome = formatFourChoiceOutcome(primaryReport);
 
     const rmaNumber = primaryReport.rma_number || primaryReport.rmaNumber || primaryReport.id || 'N/A';
@@ -799,8 +893,8 @@ export function generatePickupFormPdfAttachment({
 
     const partyCandidates = isCustomerStream
       ? [
+          customerPickup.destination_name,
           pickup.customer_name,
-          !isPlaceholderSupplier(pickup.supplier_name) ? pickup.supplier_name : '',
           primaryReport.store_branch,
           primaryReport.customer_name,
           primaryReport.reporter_name
@@ -823,23 +917,23 @@ export function generatePickupFormPdfAttachment({
     const claimNumber = outcome.claimNumber || pickup.claim_number || '';
     const formHeaderTitle = isCustomerStream
       ? (isReplacementForm
-        ? 'CUSTOMER BUFFER REPLACEMENT & HANDOVER FORM'
-        : 'CUSTOMER CREDIT MEMO / RETURN HANDOVER FORM')
+        ? 'CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM'
+        : 'CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM')
       : (isReplacementForm
         ? 'SUPPLIER REPLACEMENT / EXCHANGE & PICKUP FORM'
         : 'SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM');
 
     const claimPurposeLabel = isCustomerStream
       ? (isReplacementForm
-        ? '1-to-1 Buffer Replacement / Good Stock Exchange with Customer'
+        ? '1-to-1 Replacement / Good Stock Exchange with Customer'
         : 'Customer Return Accepted for Credit Memo / Account Deduction')
       : (isReplacementForm
         ? 'Return to Supplier for Replacement / Exchange'
         : 'Return to Supplier for Debit Claim / AP Deduction');
 
     const refLineLabel = isCustomerStream
-      ? (isReplacementForm ? `Buffer Ref #: ${claimNumber || rmaNumber}` : `Ref / CM #: ${claimNumber || rmaNumber}`)
-      : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`);
+      ? (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`)
+      : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Debit Claim #: ${claimNumber || rmaNumber}`);
 
     const companyProfile = resolveCompanyProfile(ourCompanyName || pickup.our_company_name || meta.our_company_name);
 
@@ -876,7 +970,7 @@ export function generatePickupFormPdfAttachment({
       ourCompanyName: companyProfile.name,
       ourCompanyAddress: companyProfile.address,
       ourCompanyShortLabel: companyProfile.shortLabel,
-      partyFieldLabel: isCustomerStream ? 'CUSTOMER / STORE BRANCH NAME' : 'SUPPLIER COMPANY NAME',
+      partyFieldLabel: isCustomerStream ? 'CUSTOMER / STORE / ORGANIZATION NAME' : 'SUPPLIER COMPANY NAME',
       formHeaderTitle,
       claimPurposeLabel,
       refLineLabel,
@@ -885,10 +979,19 @@ export function generatePickupFormPdfAttachment({
       photoSlotCount: pickupPhotosStats.slotCount,
       photoTotalCount: pickupPhotosStats.totalPhotos,
       supplierName,
-      supplierEmailTo: pickup.supplier_email_to || '',
-      supplierEmailCc: pickup.supplier_email_cc || '',
-      truckPlate: pickup.truck_plate || '',
-      driverName: pickup.driver_name || primaryReport.driver_name || '',
+      supplierEmailTo: isCustomerStream
+        ? (pickup.customer_email_to || customerPickup.customer_email_to || '')
+        : (pickup.supplier_email_to || ''),
+      supplierEmailCc: isCustomerStream
+        ? (pickup.customer_email_cc || customerPickup.customer_email_cc || '')
+        : (pickup.supplier_email_cc || ''),
+      customerAddress: customerPickup.destination_address || pickup.customer_address || (primaryReport.store_branch && primaryReport.store_branch !== supplierName ? primaryReport.store_branch : ''),
+      customerContact: customerPickup.destination_contact_phone || pickup.contact_phone || primaryReport.customer_phone || '',
+      handoverDateTime: pickup.picked_up_at ? formatDateTimeYmdHm(pickup.picked_up_at) : '',
+      financeHead: pickup.finance_head || 'Analiza B. Benoza',
+      accountExecutive: primaryReport.ae_name || primaryReport.customer_ae_name || 'N/A',
+      truckPlate: pickup.truck_plate || customerPickup.truck_plate || '',
+      driverName: pickup.driver_name || customerPickup.driver_name || primaryReport.driver_name || '',
       driverIdType: pickup.driver_id_type || '',
       driverLicense: pickup.driver_license_no || '',
       preparedBy,

@@ -29,19 +29,21 @@ import {
   formatSaveFileTimestamp,
   getCreditMemoConsolidatedItems,
   getCreditMemoRmaNumbers,
-  compareRmaNumbers
+  compareRmaNumbers,
+  computeItemPiecesAndValue,
+  isTestRecord
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 
 export default function CreditMemosTab({
   creditMemosList = [],
-  onOpenCreateModal,
-  onEditCreditMemo,
   onViewVoucher,
+  onOpenPickupForm = null,
   onPrintBulk,
   onRequestDeleteCreditMemo,
   onRequestBulkDeleteCreditMemo,
   recentReportsList = [],
+  savedProductsList = [],
   currentUser,
   isTestMode = false
 }) {
@@ -57,25 +59,97 @@ export default function CreditMemosTab({
   const [pageSize, setPageSize] = useState(10);
   const [selectedMemoNumbers, setSelectedMemoNumbers] = useState(new Set());
 
-  // Extract unique suppliers from credit memos
+  // Merge historical `credit_memos` records + unified Customer Hub `customer_credit` RMAs
+  const mergedCreditMemos = useMemo(() => {
+    const list = (creditMemosList || []).map((m) => ({ ...m, _source: 'credit_memos' }));
+    const knownCmNumbers = new Set(
+      list.map((m) => String(m.credit_memo_number || '').trim().toUpperCase()).filter(Boolean)
+    );
+    const knownRmas = new Set();
+    list.forEach((m) => {
+      getCreditMemoRmaNumbers(m).forEach((num) => knownRmas.add(String(num).trim().toUpperCase()));
+    });
+
+    const groupedUnified = new Map();
+    (recentReportsList || []).forEach((r) => {
+      if (!r || r.rma_type === 'supplier_outbound') return;
+      if (Boolean(isTestRecord(r)) !== Boolean(isTestMode)) return;
+      const meta = r.ai_document_metadata || {};
+      const pu = meta.supplier_pickup || {};
+      const cpu = meta.customer_pickup || {};
+      const disp = String(pu.disposition || meta.simple_rtv_disposition || r.disposition || '').toLowerCase();
+      if (disp !== 'customer_credit') return;
+      const rmaNum = String(r.rma_number || r.rmaNumber || '').trim();
+      if (!rmaNum || knownRmas.has(rmaNum.toUpperCase())) return;
+      const claimNo = String(pu.claim_number || '').trim() || `CM-${rmaNum}`;
+      const key = claimNo.toUpperCase();
+      if (knownCmNumbers.has(key)) return;
+
+      const calc = computeItemPiecesAndValue(r, savedProductsList);
+      if (!groupedUnified.has(key)) {
+        groupedUnified.set(key, {
+          credit_memo_number: claimNo,
+          rma_number: rmaNum,
+          supplier_name: cpu.destination_name || pu.customer_name || r.store_branch || r.customer_name || 'Wholesale Customer',
+          product_name: r.name || r.product_name || 'Item',
+          barcode: r.barcode || 'N/A',
+          sku: r.code || r.sku || '',
+          quantity: 0,
+          unit_name: r.unit_name || 'pc',
+          unit_price: calc.recordedUnitPrice || 0,
+          amount: 0,
+          credit_amount: 0,
+          pull_out_ref: pu.pull_out_ref || 'Customer Hub Resolution',
+          pull_out_date: formatDateYmd(pu.picked_up_at || meta.simple_rtv_updated_at || r.created_at) || '',
+          credit_issued_at: pu.picked_up_at || meta.simple_rtv_updated_at || r.created_at,
+          credit_issued_by: pu.finance_head || pu.processed_by || 'Analiza B. Benoza',
+          customer_ae_name: r.ae_name || '',
+          consolidated_rma_numbers: [],
+          consolidated_items: [],
+          _source: 'unified_rma',
+          _reports: []
+        });
+      }
+      const entry = groupedUnified.get(key);
+      entry.quantity += Number(r.quantity || 1);
+      entry.amount += calc.lineTotal || 0;
+      entry.credit_amount += calc.lineTotal || 0;
+      entry.consolidated_rma_numbers.push(rmaNum);
+      entry.consolidated_items.push({
+        rma_number: rmaNum,
+        product_name: r.name || r.product_name || 'Item',
+        barcode: r.barcode || 'N/A',
+        sku: r.code || r.sku || '',
+        quantity: Number(r.quantity || 1),
+        unit_name: r.unit_name || 'pc',
+        unit_price: calc.recordedUnitPrice || 0,
+        amount: calc.lineTotal || 0
+      });
+      entry._reports.push(r);
+    });
+
+    return [...list, ...Array.from(groupedUnified.values())];
+  }, [creditMemosList, recentReportsList, savedProductsList, isTestMode]);
+
+  // Extract unique customers / branches from credit memos
   const suppliers = useMemo(() => {
     const set = new Set();
-    creditMemosList.forEach(m => {
-      const sup = (m.supplier_name || 'Savemore').trim();
-      if (sup) set.add(sup);
+    mergedCreditMemos.forEach(m => {
+      const cust = (m.supplier_name || 'Wholesale Customer').trim();
+      if (cust) set.add(cust);
     });
     return ['All', ...Array.from(set).sort()];
-  }, [creditMemosList]);
+  }, [mergedCreditMemos]);
 
-  // Automatically prune orphan credit memo selection numbers whenever creditMemosList updates
+  // Automatically prune orphan credit memo selection numbers whenever mergedCreditMemos updates
   useEffect(() => {
     setSelectedMemoNumbers(prev => {
       if (prev.size === 0) return prev;
-      const valid = new Set(creditMemosList.map(m => m.credit_memo_number).filter(Boolean));
+      const valid = new Set(mergedCreditMemos.map(m => m.credit_memo_number).filter(Boolean));
       const next = new Set([...prev].filter(num => valid.has(num)));
       return next.size === prev.size ? prev : next;
     });
-  }, [creditMemosList]);
+  }, [mergedCreditMemos]);
 
   // Financial summary metrics
   const metrics = useMemo(() => {
@@ -83,27 +157,27 @@ export default function CreditMemosTab({
     let totalGross = 0;
     let totalUnits = 0;
 
-    creditMemosList.forEach(m => {
+    mergedCreditMemos.forEach(m => {
       totalCredited += Number(m.credit_amount || m.amount || 0);
       totalGross += Number(m.amount || 0);
       totalUnits += Number(m.quantity || 1);
     });
 
     return {
-      count: creditMemosList.length,
+      count: mergedCreditMemos.length,
       totalCredited,
       totalGross,
       totalUnits
     };
-  }, [creditMemosList]);
+  }, [mergedCreditMemos]);
 
   // Filter & sort (with date range support)
   const processedMemos = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    let list = creditMemosList.filter(item => {
+    let list = mergedCreditMemos.filter(item => {
       if (supplierFilter !== 'All') {
-        const itemSup = (item.supplier_name || 'Savemore').toLowerCase();
-        if (itemSup !== supplierFilter.toLowerCase()) return false;
+        const itemCust = (item.supplier_name || 'Wholesale Customer').toLowerCase();
+        if (itemCust !== supplierFilter.toLowerCase()) return false;
       }
 
       if (q) {
@@ -186,7 +260,7 @@ export default function CreditMemosTab({
     });
 
     return list;
-  }, [creditMemosList, searchQuery, supplierFilter, dateFrom, dateTo, sortField, sortDirection]);
+  }, [mergedCreditMemos, searchQuery, supplierFilter, dateFrom, dateTo, sortField, sortDirection]);
 
   // Paginated slice
   const paginatedMemos = useMemo(() => {
@@ -239,8 +313,17 @@ export default function CreditMemosTab({
     setSelectedMemoNumbers(new Set());
   };
 
+  const handleOpenUnifiedPrint = (memo) => {
+    if (!memo) return;
+    if (memo._source === 'unified_rma' && Array.isArray(memo._reports) && memo._reports.length > 0 && onOpenPickupForm) {
+      onOpenPickupForm(memo._reports.length > 1 ? memo._reports : memo._reports[0]);
+      return;
+    }
+    if (onViewVoucher) onViewVoucher(memo);
+  };
+
   const handleBulkPrint = () => {
-    const selected = creditMemosList.filter(m => selectedMemoNumbers.has(m.credit_memo_number));
+    const selected = mergedCreditMemos.filter(m => selectedMemoNumbers.has(m.credit_memo_number));
     if (selected.length === 0) return;
     if (onPrintBulk) {
       onPrintBulk(selected);
@@ -250,7 +333,9 @@ export default function CreditMemosTab({
   };
 
   const handleBulkDelete = () => {
-    const selected = creditMemosList.filter(m => selectedMemoNumbers.has(m.credit_memo_number));
+    const selected = mergedCreditMemos.filter(
+      m => selectedMemoNumbers.has(m.credit_memo_number) && m._source !== 'unified_rma'
+    );
     if (selected.length === 0) return;
     if (onRequestBulkDeleteCreditMemo) {
       onRequestBulkDeleteCreditMemo(selected);
@@ -275,7 +360,7 @@ export default function CreditMemosTab({
       { header: 'Credit Memo #', width: 20, type: 'text' },
       { header: 'RMA #', width: 20, type: 'text' },
       { header: 'Issue Date (YYYY-MM-DD)', width: 22, type: 'text' },
-      { header: 'Supplier / Vendor', width: 24, type: 'text' },
+      { header: 'Customer / Branch', width: 24, type: 'text' },
       { header: 'Barcode', width: 18, type: 'text' },
       { header: 'Product Description', width: 38, type: 'text' },
       { header: 'Quantity', width: 11, type: 'number' },
@@ -401,7 +486,7 @@ export default function CreditMemosTab({
                 Finance Credit Memorandum Section
               </h2>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-mono shrink-0">
-                {creditMemosList.length} Total
+                {mergedCreditMemos.length} Total
               </span>
               {isTestMode && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-500 text-slate-950 shrink-0">
@@ -410,12 +495,12 @@ export default function CreditMemosTab({
               )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Manage approved customer deductions, pull-out receipts, credit amounts, and printable accounting vouchers.
+              View, export, and re-print Customer Credit Memos using the unified Dual-Copy Letter format. Issue new Credit Memos from <strong>Customer Returns → Process Resolution</strong>.
             </p>
           </div>
 
           <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap shrink-0">
-            {creditMemosList.length > 0 && (
+            {mergedCreditMemos.length > 0 && (
               <button
                 type="button"
                 onClick={handleExportXlsx}
@@ -424,17 +509,6 @@ export default function CreditMemosTab({
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Export Excel (.xlsx)</span>
-              </button>
-            )}
-
-            {canManageCreditMemos && (
-              <button
-                type="button"
-                onClick={onOpenCreateModal}
-                className="px-3.5 sm:px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 transition-all cursor-pointer shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Issue Credit Memo</span>
               </button>
             )}
           </div>
@@ -472,10 +546,10 @@ export default function CreditMemosTab({
 
             {/* Filter Controls Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:flex md:items-center gap-2 w-full md:w-auto min-w-0">
-              {/* Supplier Filter Dropdown */}
+              {/* Customer / Branch Filter Dropdown */}
               <div className="flex items-center gap-1.5 w-full md:w-auto min-w-0">
                 <label className="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">
-                  Supplier:
+                  Customer:
                 </label>
                 <select
                   value={supplierFilter}
@@ -484,11 +558,11 @@ export default function CreditMemosTab({
                     setCurrentPage(1);
                   }}
                   className="w-full md:w-auto px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600 cursor-pointer shadow-2xs truncate box-border"
-                  title="Filter by Supplier"
+                  title="Filter by Customer / Branch"
                 >
                   {suppliers.map(sup => (
                     <option key={sup} value={sup}>
-                      {sup === 'All' ? 'All Suppliers' : sup}
+                      {sup === 'All' ? 'All Customers' : sup}
                     </option>
                   ))}
                 </select>
@@ -543,7 +617,7 @@ export default function CreditMemosTab({
 
           <div className="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400 px-1 font-medium">
             <span>
-              Showing <strong className="text-slate-900 dark:text-white font-bold">{processedMemos.length}</strong> of {creditMemosList.length} credit memos
+              Showing <strong className="text-slate-900 dark:text-white font-bold">{processedMemos.length}</strong> of {mergedCreditMemos.length} credit memos
               {(searchQuery || dateFrom || dateTo) && (
                 <span className="text-emerald-600 dark:text-emerald-400 font-bold ml-1.5">• Date / search filters active</span>
               )}
@@ -553,7 +627,7 @@ export default function CreditMemosTab({
                 credit_issued_at: 'Issued Date',
                 credit_memo_number: 'CM #',
                 rma_number: 'RMA #',
-                supplier_name: 'Supplier',
+                supplier_name: 'Customer',
                 product_name: 'Product',
                 quantity: 'Qty',
                 pull_out_ref: 'Pull-Out Ref',
@@ -609,7 +683,7 @@ export default function CreditMemosTab({
         )}
 
         {/* Table Records */}
-        {creditMemosList.length === 0 ? (
+        {mergedCreditMemos.length === 0 ? (
           <div className="text-center py-12 space-y-3 bg-slate-50/50 dark:bg-slate-800/40 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 p-6">
             <div className="w-12 h-12 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
               <Receipt className="w-6 h-6" />
@@ -618,18 +692,8 @@ export default function CreditMemosTab({
               No Credit Memos Issued Yet
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-              When items are returned and pulled out from stores or warehouse inventory, Finance can issue official Credit Memos with approved credit amounts and printable vouchers.
+              When customer returns are confirmed Complete Received in <strong>Customer Returns</strong>, click <strong>Process Resolution → Customer Credit Memo</strong> to generate unified Dual-Copy Letter Credit Memos.
             </p>
-            {canManageCreditMemos && (
-              <button
-                type="button"
-                onClick={onOpenCreateModal}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Issue First Credit Memo</span>
-              </button>
-            )}
           </div>
         ) : processedMemos.length === 0 ? (
           <div className="text-center py-10 text-xs font-bold text-slate-500 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
@@ -674,7 +738,7 @@ export default function CreditMemosTab({
                       className="py-3 px-2.5 font-bold cursor-pointer select-none hover:text-emerald-600 transition-colors"
                     >
                       <div className="flex items-center gap-1">
-                        <span>RMA &amp; Supplier</span>
+                        <span>RMA &amp; Customer</span>
                         {sortField === 'rma_number' || sortField === 'supplier_name' ? (
                           sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-emerald-600" /> : <ArrowDown className="w-3.5 h-3.5 text-emerald-600" />
                         ) : <ArrowUpDown className="w-3 h-3 text-slate-300" />}
@@ -767,9 +831,9 @@ export default function CreditMemosTab({
                         <td className="py-2.5 px-2.5 whitespace-nowrap">
                           <button
                             type="button"
-                            onClick={() => onViewVoucher(memo)}
+                            onClick={() => handleOpenUnifiedPrint(memo)}
                             className="font-mono font-black text-xs text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                            title="Click to view official printable voucher"
+                            title="Click to print unified Dual-Copy Letter Credit Memo Form"
                           >
                             <Receipt className="w-3.5 h-3.5 shrink-0" />
                             <span>{memo.credit_memo_number}</span>
@@ -861,25 +925,14 @@ export default function CreditMemosTab({
                           <div className="inline-flex items-center justify-center gap-1">
                             <button
                               type="button"
-                              onClick={() => onViewVoucher(memo)}
+                              onClick={() => handleOpenUnifiedPrint(memo)}
                               className="p-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                              title="Print Official Credit Voucher"
+                              title="Print Unified Dual-Copy Credit Memo Form"
                             >
                               <Printer className="w-4 h-4" />
                             </button>
 
-                            {canManageCreditMemos && (
-                              <button
-                                type="button"
-                                onClick={() => onEditCreditMemo(memo)}
-                                className="p-1.5 text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                                title="Edit Credit Memo"
-                              >
-                                <Edit3 className="w-4 h-4" />
-                              </button>
-                            )}
-
-                            {canManageCreditMemos && onRequestDeleteCreditMemo && (
+                            {canManageCreditMemos && onRequestDeleteCreditMemo && memo._source !== 'unified_rma' && (
                               <button
                                 type="button"
                                 onClick={() => onRequestDeleteCreditMemo(memo)}
@@ -923,7 +976,7 @@ export default function CreditMemosTab({
                         </span>
                         <button
                           type="button"
-                          onClick={() => onViewVoucher(memo)}
+                          onClick={() => handleOpenUnifiedPrint(memo)}
                           className="font-mono font-black text-xs text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Receipt className="w-3.5 h-3.5 shrink-0" />
@@ -964,23 +1017,13 @@ export default function CreditMemosTab({
                       <div className="inline-flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          onClick={() => onViewVoucher(memo)}
+                          onClick={() => handleOpenUnifiedPrint(memo)}
                           className="p-1.5 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
-                          title="Print Official Credit Voucher"
+                          title="Print Unified Dual-Copy Credit Memo Form"
                         >
                           <Printer className="w-4 h-4" />
                         </button>
-                        {canManageCreditMemos && (
-                          <button
-                            type="button"
-                            onClick={() => onEditCreditMemo(memo)}
-                            className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
-                            title="Edit Credit Memo"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                        )}
-                        {canManageCreditMemos && onRequestDeleteCreditMemo && (
+                        {canManageCreditMemos && onRequestDeleteCreditMemo && memo._source !== 'unified_rma' && (
                           <button
                             type="button"
                             onClick={() => onRequestDeleteCreditMemo(memo)}
