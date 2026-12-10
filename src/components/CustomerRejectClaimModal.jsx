@@ -25,16 +25,16 @@ const PRESET_REJECTION_REASONS = [
 const MAX_PROOF_PHOTOS = 10;
 
 async function uploadRejectProof(file, rmaNumber) {
-  const formData = new FormData();
-  formData.append('photo', file);
-  formData.append('rmaNumber', rmaNumber || 'REJECT');
-  formData.append('category', 'customer_claim_rejected');
-  const res = await fetch('/api/upload-photo', { method: 'POST', body: formData });
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data?.url) {
-    throw new Error(data?.message || data?.error || 'Photo upload failed.');
+  const url = await catalogService.uploadPhoto(
+    file,
+    rmaNumber || 'REJECT',
+    'customer_claim_rejected',
+    { rmaType: 'customer_inbound' }
+  );
+  if (!url || typeof url !== 'string') {
+    throw new Error('Photo upload failed.');
   }
-  return data.url;
+  return url;
 }
 
 export default function CustomerRejectClaimModal({

@@ -125,6 +125,15 @@ export default function AdminSidebar({
         ...(canManageInvites
           ? [
               {
+                id: 'customer_directory',
+                label: 'Customer Directory',
+                shortLabel: 'Customers',
+                icon: Building2,
+                count: counts.customerContacts,
+                accent: 'text-sky-600 dark:text-sky-400',
+                badgeClass: 'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300'
+              },
+              {
                 id: 'supplier_directory',
                 label: 'Supplier Directory',
                 shortLabel: 'Suppliers',

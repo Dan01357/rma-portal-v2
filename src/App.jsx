@@ -72,12 +72,14 @@ import CustomerWarehouseReceiptModal from './components/CustomerWarehouseReceipt
 import CustomerPickupDispatchModal from './components/CustomerPickupDispatchModal';
 import { loadCompanyProfiles } from './utils/companyProfiles';
 import SupplierDirectoryModal from './components/SupplierDirectoryModal';
+import CustomerDirectoryModal from './components/CustomerDirectoryModal';
 import { downloadQrCodePng, downloadBoxStickerPng } from './utils/qrDownload';
 import { downloadCustomSizedStickerPng } from './utils/customStickerCanvas';
 import { catalogService } from './services/catalogService';
 import { creditMemoService } from './services/creditMemoService';
 import { supplierClaimService } from './services/supplierClaimService';
 import { supplierDirectoryService } from './services/supplierDirectoryService';
+import { customerDirectoryService, CUSTOMER_DIRECTORY_EVENT } from './services/customerDirectoryService';
 import TablePagination from './components/TablePagination';
 import { authService } from './services/authService';
 import { supabase } from './supabaseClient';
@@ -395,10 +397,12 @@ export default function App() {
   const [testSandboxEmail, setTestSandboxEmail] = useState(() => notificationService.getTestSandboxEmail());
 
   const [supplierDirSyncTick, setSupplierDirSyncTick] = useState(0);
+  const [customerDirSyncTick, setCustomerDirSyncTick] = useState(0);
 
-  // Load saved per-email recipient profiles, supplier directory (Live + Sandbox when active) & matrix config from Supabase on mount
+  // Load saved per-email recipient profiles, supplier & customer directories (Live + Sandbox when active) & matrix config from Supabase on mount
   useEffect(() => {
     supplierDirectoryService.loadDirectory({ isTestMode: false }).catch(() => {});
+    customerDirectoryService.loadDirectory({ isTestMode: false }).catch(() => {});
     notificationService.loadAllEmailProfilesFromDb()
       .then(({ testSandboxEmail: dbSandbox }) => {
         if (dbSandbox) {
@@ -413,11 +417,16 @@ export default function App() {
     const syncDir = () => {
       setSupplierDirSyncTick((n) => n + 1);
     };
+    const syncCustDir = () => {
+      setCustomerDirSyncTick((n) => n + 1);
+    };
     window.addEventListener('rma-settings-changed', syncSandbox);
     window.addEventListener('rma-supplier-directory-changed', syncDir);
+    window.addEventListener(CUSTOMER_DIRECTORY_EVENT, syncCustDir);
     return () => {
       window.removeEventListener('rma-settings-changed', syncSandbox);
       window.removeEventListener('rma-supplier-directory-changed', syncDir);
+      window.removeEventListener(CUSTOMER_DIRECTORY_EVENT, syncCustDir);
     };
   }, []);
 
@@ -934,6 +943,7 @@ export default function App() {
   useEffect(() => {
     if (isTestMode || currentUser?.role === 'super_admin') {
       supplierDirectoryService.loadDirectory({ isTestMode: true }).catch(() => {});
+      customerDirectoryService.loadDirectory({ isTestMode: true }).catch(() => {});
     }
   }, [isTestMode, currentUser?.role]);
 
@@ -5097,6 +5107,7 @@ export default function App() {
             debit_claims: 'Debit Claims Ledger',
             pending_barcodes: 'Awaiting SKU Queue',
             archive_trash: 'Archive & 30-Day Trash Bin',
+            customer_directory: 'Customer Directory',
             supplier_directory: 'Supplier Emails Directory',
             warehouse_locations: 'Warehouse Locations & GPS',
             rma_invites: 'Customer & RMA Invites',
@@ -5129,6 +5140,7 @@ export default function App() {
                   products: savedProductsList.length,
                   allLiveReports: liveReportsList.length,
                   archiveTrash: archivedReportsList.length + trashedReportsList.length,
+                  customerContacts: (customerDirSyncTick >= 0 ? customerDirectoryService.getCachedDirectory({ isTestMode }).length : 0),
                   supplierContacts: (supplierDirSyncTick >= 0 ? supplierDirectoryService.getCachedDirectory({ isTestMode }).length : 0),
                   locations: getWarehouseLocations().length,
                   staff: staffList.length || 25,
@@ -5517,6 +5529,18 @@ export default function App() {
                       onEmptyTrash={handleEmptyTrash}
                       onViewPhoto={(photoObj) => setLightboxPhoto(photoObj)}
                       savedProductsList={savedProductsList}
+                    />
+                  )}
+
+                  {/* DIRECTORY & LOCATIONS: CUSTOMER DIRECTORY (EMBEDDED NATIVE PAGE) */}
+                  {normalizedTab === 'customer_directory' && (
+                    <CustomerDirectoryModal
+                      isOpen={true}
+                      isEmbeddedPage={true}
+                      isTestMode={isTestMode}
+                      currentUser={currentUser}
+                      onClose={() => setAdminActiveTab('customer_reports')}
+                      onShowToast={showToast}
                     />
                   )}
 

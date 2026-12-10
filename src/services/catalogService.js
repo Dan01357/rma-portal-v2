@@ -3558,6 +3558,11 @@ export const catalogService = {
           stage: 'pickup_dispatched',
           dispatched_at: dispatchPayload.dispatched_at || nowIso,
           dispatched_by: actorName,
+          destination_name: String(dispatchPayload.destination_name || rep.store_branch || '').trim(),
+          destination_address: String(dispatchPayload.destination_address || '').trim(),
+          destination_contact_person: String(dispatchPayload.destination_contact_person || '').trim(),
+          destination_contact_phone: String(dispatchPayload.destination_contact_phone || '').trim(),
+          customer_directory_id: String(dispatchPayload.customer_directory_id || '').trim(),
           driver_name: String(dispatchPayload.driver_name || '').trim(),
           driver_id_type: String(dispatchPayload.driver_id_type || '').trim(),
           driver_license_no: String(dispatchPayload.driver_license_no || '').trim(),
@@ -3570,12 +3575,16 @@ export const catalogService = {
         }
       };
 
+      const destAuditLabel = [
+        String(dispatchPayload.destination_name || '').trim(),
+        String(dispatchPayload.destination_address || '').trim()
+      ].filter(Boolean).join(' — ');
       const auditEntry = {
         action: 'customer_pickup_dispatched',
         stage: 'Being Picked Up',
         by: actorName,
         at: nowIso,
-        notes: `Pickup Team dispatched (${pickupBatchId}) — Driver: ${dispatchPayload.driver_name || 'Assigned'}, Plate: ${dispatchPayload.truck_plate || 'N/A'}`
+        notes: `Pickup Team dispatched (${pickupBatchId}) — Driver: ${dispatchPayload.driver_name || 'Assigned'}, Plate: ${dispatchPayload.truck_plate || 'N/A'}${destAuditLabel ? `, Destination: ${destAuditLabel}` : ''}`
       };
       const nextAudit = [...(Array.isArray(rep.audit_trail) ? rep.audit_trail : []), auditEntry];
 

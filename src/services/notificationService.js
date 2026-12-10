@@ -3059,9 +3059,289 @@ export const notificationService = {
 
   /**
    * Customer Hub Stage B Email: [Pickup Team Dispatched]
-   * Counterpart to Supplier RTV [Driver Picked Up - Debit Claim].
-   * Includes pickup team details/photos + customer's original intake damage photos.
+   * Polished enterprise notification matching Supplier RTV Driver Pickup aesthetics,
+   * tailored strictly for Customer Hub (NO 10-day countdown, NO RTV/AP Debit Claim wording, NO PDF attachment).
    */
+  generateCustomerPickupDispatchEmailHtml({
+    reports = [],
+    dispatchInfo = {},
+    isTestMode = false,
+    senderEmail = ''
+  } = {}) {
+    const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
+    const first = list[0] || {};
+    const isBatch = list.length > 1;
+    const batchId = String(dispatchInfo.pickup_batch_id || first?.ai_document_metadata?.customer_pickup?.pickup_batch_id || 'PICKUP-BATCH').trim();
+    const rmaNumbersList = Array.from(
+      new Set(list.map((r) => r.rma_number || r.rmaNumber || String(r.id || '')).filter(Boolean))
+    );
+
+    const destName = String(
+      dispatchInfo.destination_name ||
+      first?.ai_document_metadata?.customer_pickup?.destination_name ||
+      first.store_branch ||
+      first.reporter_name ||
+      'Customer'
+    ).trim();
+    const destAddress = String(
+      dispatchInfo.destination_address ||
+      first?.ai_document_metadata?.customer_pickup?.destination_address ||
+      ''
+    ).trim();
+    const destContactPerson = String(
+      dispatchInfo.destination_contact_person ||
+      first?.ai_document_metadata?.customer_pickup?.destination_contact_person ||
+      ''
+    ).trim();
+    const destContactPhone = String(
+      dispatchInfo.destination_contact_phone ||
+      first?.ai_document_metadata?.customer_pickup?.destination_contact_phone ||
+      ''
+    ).trim();
+    const destContactDisplay = [destContactPerson, destContactPhone].filter(Boolean).join(' • ');
+
+    const dispatchedAtRaw = dispatchInfo.dispatched_at || first?.ai_document_metadata?.customer_pickup?.dispatched_at || new Date();
+    const eventTimeStr = formatDateTimeYmdHm(dispatchedAtRaw);
+    const eventTimeMdyHm = formatMonthDayYearHm(dispatchedAtRaw) || eventTimeStr;
+    const eventDateIso = formatDateYmd(dispatchedAtRaw) || '';
+
+    const aeSummary = Array.from(
+      new Set(
+        list
+          .map((r) => (r.ae_name ? `${r.ae_name}${r.ae_email ? ` (${r.ae_email})` : ''}` : r.ae_email || ''))
+          .filter(Boolean)
+      )
+    ).join(', ');
+
+    const totalExpectedQty = list.reduce((sum, r) => sum + Number(r.quantity || r.total_quantity || 1), 0);
+
+    const rowsHtml = list
+      .map((r, idx) => {
+        const skuText = String(r.code || r.sku || r.barcode || 'N/A').trim();
+        const qty = Number(r.quantity || r.total_quantity || 1);
+        const unit = String(r.unit_name || 'pc').trim();
+        const branch = String(r.store_branch || r.reporter_name || '—').trim();
+        return `
+        <tr>
+          <td style="font-family: monospace;">${idx + 1}</td>
+          <td style="font-family: monospace; font-weight: 700; color: #1e3a8a; white-space: nowrap;">${escapeEmailHtml(r.rma_number || '')}</td>
+          <td>
+            <strong>${escapeEmailHtml(r.name || 'Unnamed Item')}</strong><br/>
+            <span style="font-size: 11px; color: #64748b; font-family: monospace;">SKU: ${escapeEmailHtml(skuText)}</span>
+          </td>
+          <td style="font-size: 12px;">${escapeEmailHtml(branch)}</td>
+          <td style="font-size: 12px;">${escapeEmailHtml(r.reason || 'Damaged / Defective')}</td>
+          <td style="text-align: right; font-family: monospace; font-weight: 700; white-space: nowrap;">${qty.toLocaleString()} ${escapeEmailHtml(unit)}</td>
+        </tr>`;
+      })
+      .join('');
+
+    const rawPhotoMap = dispatchInfo.photos || first?.ai_document_metadata?.customer_pickup?.dispatch_photos || {};
+    const DISPATCH_SLOT_DEFS = [
+      { key: 'driver_license_front', label: 'Driver / Worker Valid ID — Front' },
+      { key: 'driver_license_back', label: 'Driver / Worker Valid ID — Back' },
+      { key: 'driver_handover', label: 'Dispatched Pickup Team / Driver Photo' },
+      { key: 'truck_plate', label: 'Transport Vehicle Plate Number' }
+    ];
+    const dispatchPhotoGroups = DISPATCH_SLOT_DEFS.map((slot) => {
+      const rawUrls = rawPhotoMap?.[slot.key];
+      const urls = (Array.isArray(rawUrls) ? rawUrls : (rawUrls ? [rawUrls] : []))
+        .map((u) => String(u || '').trim())
+        .filter(Boolean);
+      return { key: slot.key, label: slot.label, urls };
+    }).filter((g) => g.urls.length > 0);
+    const totalDispatchPhotos = dispatchPhotoGroups.reduce((s, g) => s + g.urls.length, 0);
+
+    const intakePhotoUrls = Array.from(
+      new Set(list.flatMap((r) => getRealPhotos(r.photos)).map((u) => String(u || '').trim()).filter(Boolean))
+    );
+
+    const badgeText = isBatch
+      ? `BATCH PICKUP TEAM DISPATCHED (${list.length} RMAs)`
+      : 'PICKUP TEAM DISPATCHED';
+    const headline = `Pickup Team Dispatched: ${batchId}`;
+    const validIdDisplay = [
+      dispatchInfo.driver_id_type || '',
+      dispatchInfo.driver_license_no ? `(${dispatchInfo.driver_license_no})` : ''
+    ].filter(Boolean).join(' ') || 'Not specified';
+
+    return `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <style>
+          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b; }
+          .container { max-width: 680px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+          .header { background: #1e3a8a; padding: 24px 28px; color: #ffffff; }
+          .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; background: rgba(255,255,255,0.2); color: #ffffff; margin-bottom: 8px; }
+          .title { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.3; }
+          .content { padding: 26px; }
+          .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 18px; }
+          .grid { display: table; width: 100%; border-collapse: collapse; }
+          .row { display: table-row; }
+          .col-label { display: table-cell; width: 38%; padding: 6px 8px 6px 0; font-size: 12px; color: #64748b; font-weight: 600; vertical-align: top; }
+          .col-val { display: table-cell; padding: 6px 0; font-size: 13px; color: #0f172a; font-weight: 700; }
+          .section-title { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin: 20px 0 10px; border-bottom: 2px solid #f1f5f9; padding-bottom: 6px; }
+          table.items { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+          table.items th { background: #0f172a; color: #ffffff; text-align: left; padding: 8px; font-size: 11px; text-transform: uppercase; }
+          table.items td { border-bottom: 1px solid #e2e8f0; padding: 8px; vertical-align: top; }
+          .footer { background: #f1f5f9; padding: 16px 28px; font-size: 11px; color: #64748b; text-align: center; border-top: 1px solid #e2e8f0; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <span class="badge">${isTestMode ? `[TEST] ${badgeText}` : badgeText}</span>
+            <h1 class="title">${isTestMode ? '[TEST] ' : ''}${escapeEmailHtml(headline)}</h1>
+            <div style="font-size: 12px; opacity: 0.9; margin-top: 4px;">Customer Return Pickup Dispatch Notification • Status: Being Picked Up</div>
+          </div>
+
+          <div class="content">
+            <div style="background: #eff6ff; border: 1px solid #93c5fd; border-left: 4px solid #2563eb; color: #1e3a8a; padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-size: 13px; line-height: 1.5;">
+              <strong>Status:</strong> Being Picked Up — Dispatched on <strong>${escapeEmailHtml(eventTimeMdyHm)} PHT</strong> (Format: MMM DD, YYYY HHMM)<br/>
+              Our company has dispatched a pickup team to collect the reported return item(s) listed below at <strong>${escapeEmailHtml(destName)}</strong>.
+            </div>
+
+            <div class="section-title">RMA &amp; Dispatch Summary</div>
+            <div class="card">
+              <div class="grid">
+                <div class="row">
+                  <div class="col-label">Pickup Batch ID:</div>
+                  <div class="col-val" style="font-family: monospace; color: #1e3a8a;">${escapeEmailHtml(batchId)}</div>
+                </div>
+                <div class="row">
+                  <div class="col-label">${isBatch ? `Included RMA Numbers (${rmaNumbersList.length}):` : 'RMA Number:'}</div>
+                  <div class="col-val" style="font-family: monospace; color: #1e3a8a;">${escapeEmailHtml(rmaNumbersList.join(', '))}</div>
+                </div>
+                <div class="row">
+                  <div class="col-label">Stream / Hub:</div>
+                  <div class="col-val">Customer Hub</div>
+                </div>
+                <div class="row">
+                  <div class="col-label">Pickup Destination (Company / Store):</div>
+                  <div class="col-val">${escapeEmailHtml(destName)}</div>
+                </div>
+                <div class="row">
+                  <div class="col-label">Pickup Address / Location:</div>
+                  <div class="col-val">${escapeEmailHtml(destAddress || 'Not specified')}</div>
+                </div>
+                ${destContactDisplay ? `
+                <div class="row">
+                  <div class="col-label">Site Contact Person / Phone:</div>
+                  <div class="col-val">${escapeEmailHtml(destContactDisplay)}</div>
+                </div>` : ''}
+                <div class="row">
+                  <div class="col-label">Dispatch Date &amp; Time:</div>
+                  <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(eventTimeMdyHm)} PHT${eventDateIso ? ` <span style="color:#64748b;font-weight:600;">(ISO: ${escapeEmailHtml(eventDateIso)})</span>` : ''}</div>
+                </div>
+                <div class="row">
+                  <div class="col-label">Dispatched By:</div>
+                  <div class="col-val">${escapeEmailHtml(dispatchInfo.dispatched_by || 'Admin')}</div>
+                </div>
+                ${aeSummary ? `
+                <div class="row">
+                  <div class="col-label">Customer AE:</div>
+                  <div class="col-val">${escapeEmailHtml(aeSummary)}</div>
+                </div>` : ''}
+              </div>
+            </div>
+
+            <div class="section-title">Dispatched Driver &amp; Vehicle Details</div>
+            <div class="card">
+              <div class="grid">
+                <div class="row">
+                  <div class="col-label">Driver / Dispatched Staff:</div>
+                  <div class="col-val">${escapeEmailHtml(dispatchInfo.driver_name || 'Assigned Team')}</div>
+                </div>
+                <div class="row">
+                  <div class="col-label">Valid Gov’t / Legal ID:</div>
+                  <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(validIdDisplay)}</div>
+                </div>
+                <div class="row">
+                  <div class="col-label">Transport Vehicle Plate #:</div>
+                  <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(dispatchInfo.truck_plate || 'Not specified')}</div>
+                </div>
+                ${dispatchInfo.customer_email_to ? `
+                <div class="row">
+                  <div class="col-label">Customer Email TO:</div>
+                  <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(dispatchInfo.customer_email_to)}</div>
+                </div>` : ''}
+                ${dispatchInfo.customer_email_cc ? `
+                <div class="row">
+                  <div class="col-label">Customer Email CC:</div>
+                  <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(dispatchInfo.customer_email_cc)}</div>
+                </div>` : ''}
+                ${dispatchInfo.notes ? `
+                <div class="row">
+                  <div class="col-label">Dispatch Notes:</div>
+                  <div class="col-val" style="font-weight: 600;">${escapeEmailHtml(dispatchInfo.notes)}</div>
+                </div>` : ''}
+              </div>
+            </div>
+
+            <div class="section-title">Itemized Return Breakdown (${list.length} item${list.length === 1 ? '' : 's'})</div>
+            <table class="items">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>RMA #</th>
+                  <th>Item Description / SKU</th>
+                  <th>Store / Branch</th>
+                  <th>Return Reason</th>
+                  <th style="text-align: right;">Expected Qty</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml}
+                <tr style="background: #f8fafc; font-weight: 800;">
+                  <td colspan="5" style="text-align: right;">TOTAL SUMMARY (${list.length} RMA${list.length === 1 ? '' : 's'}):</td>
+                  <td style="text-align: right; font-family: monospace; color: #0f172a;">${totalExpectedQty.toLocaleString()}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            ${dispatchPhotoGroups.length > 0 ? `
+            <div class="section-title">Timestamped Dispatch Verification Photos (${dispatchPhotoGroups.length}/4 categories • ${totalDispatchPhotos} photo${totalDispatchPhotos === 1 ? '' : 's'})</div>
+            <div style="margin-top: 12px;">
+              ${dispatchPhotoGroups.map((grp, grpIdx) => `
+              <div style="margin-bottom: 16px; padding: 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;">
+                <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 8px;">
+                  ${grpIdx + 1}. ${escapeEmailHtml(grp.label)} (${grp.urls.length} photo${grp.urls.length === 1 ? '' : 's'})
+                </div>
+                ${grp.urls.map((imgUrl, photoIdx) => `
+                <div style="margin-bottom: 10px; text-align: center;">
+                  ${grp.urls.length > 1 ? `<div style="font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 4px;">Photo ${photoIdx + 1} of ${grp.urls.length}</div>` : ''}
+                  <a href="${escapeEmailHtml(imgUrl)}" target="_blank" style="display: inline-block; text-decoration: none;">
+                    <img src="${escapeEmailHtml(imgUrl)}" alt="${escapeEmailHtml(grp.label)} #${photoIdx + 1}" style="max-width: 100%; max-height: 360px; width: auto; height: auto; border-radius: 10px; border: 1px solid #cbd5e1;" />
+                  </a>
+                </div>`).join('')}
+              </div>`).join('')}
+            </div>` : ''}
+
+            ${intakePhotoUrls.length > 0 ? `
+            <div class="section-title">Initial Reported Customer Damage Photos (${intakePhotoUrls.length})</div>
+            <div style="margin-top: 12px;">
+              ${intakePhotoUrls.map((url, idx) => `
+              <div style="margin-bottom: 16px; text-align: center;">
+                <a href="${escapeEmailHtml(url)}" target="_blank" style="display: inline-block; text-decoration: none;">
+                  <img src="${escapeEmailHtml(url)}" alt="Customer Damage Photo ${idx + 1}" style="max-width: 100%; max-height: 360px; width: auto; height: auto; border-radius: 10px; border: 1px solid #cbd5e1;" />
+                </a>
+                <div style="font-size: 11px; color: #64748b; margin-top: 4px; font-weight: 700;">Customer Damage Photo ${idx + 1} of ${intakePhotoUrls.length}</div>
+              </div>`).join('')}
+            </div>` : ''}
+          </div>
+
+          <div class="footer">
+            Automated Customer Pickup Dispatch Notification — Pingcon Marketing Corp. RMA Portal<br/>
+            ${senderEmail ? `Sender: ${escapeEmailHtml(senderEmail)} • ` : ''}Event Time (YYYY-MM-DD HH:mm): ${escapeEmailHtml(eventTimeStr)}
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+  },
+
   async sendCustomerPickupDispatchEmail({
     reports = [],
     dispatchInfo = {},
@@ -3077,6 +3357,7 @@ export const notificationService = {
       this.resolveTestModeActive(list[0], isTestMode) ||
       list.some((r) => isTestRecord(r))
     );
+    const config = this.resolveCompanyConfig(list[0], 'pickup_debit_claim', testActive);
     const sandboxEmail = this.getTestSandboxEmail();
     const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
     const extraTo = splitEmailListPreserveSynthetic(customerEmailTo);
@@ -3094,77 +3375,41 @@ export const notificationService = {
 
     const first = list[0];
     const batchId = dispatchInfo.pickup_batch_id || 'PICKUP-BATCH';
-    const customerLabel = first.store_branch || first.reporter_name || 'Customer';
+    const customerLabel =
+      dispatchInfo.destination_name ||
+      first.store_branch ||
+      first.reporter_name ||
+      'Customer';
     const subjectPrefix = testActive ? '[TEST] ' : '';
     const subject = `${subjectPrefix}[Pickup Team Dispatched] ${batchId}: ${customerLabel} (${list.length} RMA${list.length > 1 ? 's' : ''})`;
 
-    const rowsHtml = list.map((r, idx) => `
-      <tr style="border-bottom:1px solid #e2e8f0;">
-        <td style="padding:8px;font-family:monospace;font-weight:700;">${idx + 1}. ${r.rma_number || ''}</td>
-        <td style="padding:8px;">${r.name || 'Item'}<br/><span style="color:#64748b;font-size:11px;">SKU: ${r.code || r.sku || r.barcode || 'N/A'}</span></td>
-        <td style="padding:8px;text-align:right;font-weight:700;">${r.quantity || r.total_quantity || 1} ${r.unit_name || 'pc'}</td>
-        <td style="padding:8px;font-size:12px;">${r.reason || 'Damaged'}</td>
-      </tr>
-    `).join('');
+    const html = this.generateCustomerPickupDispatchEmailHtml({
+      reports: list,
+      dispatchInfo: {
+        ...dispatchInfo,
+        customer_email_to: customerEmailTo || dispatchInfo.customer_email_to || '',
+        customer_email_cc: customerEmailCc || dispatchInfo.customer_email_cc || ''
+      },
+      isTestMode: testActive,
+      senderEmail: config?.senderEmail || ''
+    });
 
-    const dispatchPhotoGroups = dispatchInfo.photos || {};
-    const teamPhotoUrls = [
-      ...(dispatchPhotoGroups.driver_license_front || []),
-      ...(dispatchPhotoGroups.driver_license_back || []),
-      ...(dispatchPhotoGroups.driver_handover || []),
-      ...(dispatchPhotoGroups.truck_plate || [])
-    ].filter(Boolean);
-
-    const intakePhotoUrls = list.flatMap((r) => getRealPhotos(r.photos)).filter(Boolean);
-
-    const renderPhotoGrid = (title, urls) => {
-      if (!urls.length) return '';
-      return `
-        <div style="margin-top:16px;">
-          <h4 style="margin:0 0 8px 0;font-size:13px;color:#0f172a;">${title} (${urls.length})</h4>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            ${urls.slice(0, 12).map((u, i) => `
-              <a href="${u}" target="_blank" style="display:inline-block;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;text-decoration:none;">
-                <img src="${u}" alt="${title} ${i + 1}" style="width:120px;height:90px;object-fit:cover;display:block;" />
-              </a>
-            `).join('')}
-          </div>
-        </div>
-      `;
-    };
-
-    const html = `
-      <div style="font-family:Arial,Helvetica,sans-serif;max-width:720px;margin:0 auto;color:#0f172a;">
-        <div style="background:#1e3a8a;color:#ffffff;padding:16px 20px;border-radius:12px 12px 0 0;">
-          <h2 style="margin:0;font-size:18px;">🚚 Pickup Team Dispatched — Customer Return</h2>
-          <p style="margin:4px 0 0 0;font-size:12px;opacity:0.9;">Batch ID: <strong>${batchId}</strong> • Customer / Store: <strong>${customerLabel}</strong></p>
-        </div>
-        <div style="padding:18px 20px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 12px 12px;background:#ffffff;">
-          <p style="font-size:13px;margin-top:0;">Our company has dispatched a pickup team to collect the reported return item(s) below. Status is now <strong>Being Picked Up</strong>.</p>
-          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:14px;font-size:12px;">
-            <strong>Pickup Team Details:</strong><br/>
-            Driver / Staff: <strong>${dispatchInfo.driver_name || 'Assigned Team'}</strong><br/>
-            Valid ID: ${dispatchInfo.driver_id_type || 'N/A'} ${dispatchInfo.driver_license_no ? `(${dispatchInfo.driver_license_no})` : ''}<br/>
-            Vehicle Plate #: <strong>${dispatchInfo.truck_plate || 'N/A'}</strong><br/>
-            Dispatched By: ${dispatchInfo.dispatched_by || 'Admin'}
-            ${dispatchInfo.notes ? `<br/>Notes: ${dispatchInfo.notes}` : ''}
-          </div>
-          <table style="width:100%;border-collapse:collapse;font-size:12px;">
-            <thead>
-              <tr style="background:#f1f5f9;text-align:left;">
-                <th style="padding:8px;">RMA #</th>
-                <th style="padding:8px;">Product</th>
-                <th style="padding:8px;text-align:right;">Expected Qty</th>
-                <th style="padding:8px;">Reason</th>
-              </tr>
-            </thead>
-            <tbody>${rowsHtml}</tbody>
-          </table>
-          ${renderPhotoGrid('Pickup Team, Valid ID & Vehicle Plate Photos', teamPhotoUrls)}
-          ${renderPhotoGrid('Initial Reported Damaged Item Photos (Submitted by Customer)', intakePhotoUrls)}
-        </div>
-      </div>
-    `;
+    const plainTextLines = [
+      subject,
+      `Status: Being Picked Up`,
+      `Pickup Batch ID: ${batchId}`,
+      `Pickup Destination: ${customerLabel}`,
+      ...(dispatchInfo.destination_address ? [`Pickup Address: ${dispatchInfo.destination_address}`] : []),
+      `Driver / Staff: ${dispatchInfo.driver_name || 'Assigned Team'}`,
+      `Vehicle Plate #: ${dispatchInfo.truck_plate || 'Not specified'}`,
+      `Dispatched By: ${dispatchInfo.dispatched_by || 'Admin'}`,
+      ...(dispatchInfo.notes ? [`Notes: ${dispatchInfo.notes}`] : []),
+      `Items (${list.length}):`,
+      ...list.map(
+        (r, i) =>
+          `  ${i + 1}. ${r.rma_number || ''} — ${r.name || 'Item'} (SKU: ${r.code || r.sku || 'N/A'}) | Qty: ${r.quantity || r.total_quantity || 1} ${r.unit_name || 'pc'} | Reason: ${r.reason || 'Damaged'}`
+      )
+    ];
 
     const res = await fetch('/api/send-email', {
       method: 'POST',
@@ -3174,6 +3419,7 @@ export const notificationService = {
         cc: ccList.join(', '),
         subject,
         html,
+        text: plainTextLines.join('\n'),
         emailType: 'customer_pickup_dispatch',
         sandboxEmail,
         isTestMode: testActive,

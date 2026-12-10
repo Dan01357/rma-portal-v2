@@ -8,6 +8,41 @@
 > - **Items #49–#52 (2026-12-09 Batch 2):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Customer Hub stage-driven overhaul, QR scanner stage gating, non-blocking Credit Memo direct-entry, unified Reorder pill, 3-schedule browser fallback, and EmailChipInput in Customer Invites.
 > - **Items #53–#55 (2026-12-09 Batch 3):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Reset-to-Pending metadata cleanup & QR live DB/batch sibling lookup, Customer Hub single active stage badge + sticky bulk bar + filter bar & column sizing, and Customer Hub / Credit Memo / Invites modal UX polish.
 > - **Items #56–#59 (2026-12-09 Batch 4):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Strict Customer Hub vs. Supplier RTV data/UI/email separation (zero `supplier_name` on Customer Hub RMAs, no Supplier RTV templates or 10-day countdown), server-side Test Mode Live-Directory & synthetic-domain SMTP guards (`api/send-email.js`), Customer Dispatch/Arrival/Reject Test Mode To/CC routing, and Playwright `@pingcon-test.local` leak cleanup.
+> - **Items #60–#63 (2026-12-10 Batch 1):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Customer Directory (Live/Test isolated + Sidebar under Directory & Locations), Customer Hub Dispatch Pickup Destination selector + auto-fill + quick-save, Base64 photo upload fix (`catalogService.uploadPhoto`) across Customer Hub modals + Timestamp Camera (`CameraCaptureModal`) + lightbox thumbnails, clean structured items table, and upgraded enterprise `[Pickup Team Dispatched]` email template.
+
+---
+
+## ⏳ READY FOR PLAYWRIGHT VERIFICATION — 2026-12-10 Batch 1 (Items #60–#63)
+
+### 60. Customer Directory (Live vs. Test Mode Isolation + Sidebar Page)
+- **Files Changed:** `src/utils/customerDirectoryHelpers.js`, `src/services/customerDirectoryService.js`, `src/components/CustomerDirectoryModal.jsx`, `src/components/AdminSidebar.jsx`, `src/App.jsx`
+- **What to Verify with Playwright:**
+  1. Open Admin Sidebar → under **Directory & Locations**, verify **Customer Directory** (`[data-sidebar-item="customer_directory"]`) appears alongside **Supplier Directory** with live count badge.
+  2. Switch scope to **Test Mode** (`[data-testid="customer-dir-scope-test"]`), click **Add Customer Location**, save a customer with Company/Store Name, Pickup Address, Contact Person/Phone, and Main (To) / CC Emails.
+  3. Switch scope back to **Live Mode** (`[data-testid="customer-dir-scope-live"]`) → assert the test customer is **not** visible (strict `customer_directory_store` vs. `test_customer_directory_store` isolation).
+  4. Attempt to save an `@example.com` or `PW Test` customer in Live Mode → assert it is blocked.
+
+### 61. Dispatch Pickup Team: Pickup Destination Selector, Auto-Fill & Clean Structured Items Table
+- **Files Changed:** `src/components/CustomerPickupDispatchModal.jsx`, `src/services/catalogService.js`
+- **What to Verify with Playwright:**
+  1. In Test Mode Customer Hub, select 1+ Customer RMAs and click **Dispatch Pickup Team**.
+  2. Verify `[data-testid="dispatch-items-table"]` (Desktop) / `[data-testid="dispatch-items-mobile-cards"]` (Mobile) renders RMA #, Product Name & SKU, Qty & Unit, Return Reason, and Store/Branch with zero premature text truncation and zero nested vertical scrollbars.
+  3. Click into `[data-testid="dispatch-destination-name-input"]` → select a saved customer from `[data-testid="dispatch-destination-dropdown"]` → assert Pickup Address (`[data-testid="dispatch-destination-address-input"]`), Site Contact, and Customer To/CC Email fields auto-fill.
+  4. Verify manual destination entry + checked `"Save / update this customer destination & emails in Customer Directory"` persists both on the dispatch record (`ai_document_metadata.customer_pickup.destination_name` / `destination_address`) and in the Customer Directory.
+
+### 62. Customer Hub Photo Upload Bug Fix (`base64 fileData`) & Timestamp Camera
+- **Files Changed:** `src/components/CustomerPickupDispatchModal.jsx`, `src/components/CustomerWarehouseReceiptModal.jsx`, `src/components/CustomerRejectClaimModal.jsx`
+- **What to Verify with Playwright:**
+  1. In `CustomerPickupDispatchModal`, upload an image to any dispatch photo slot (`[data-testid="dispatch-upload-input-driver_license_front"]`) → intercept `POST /api/upload-photo` and assert JSON body contains `fileData` (`data:image/...`) and zero `Base64 fileData is required` error.
+  2. Assert thumbnail renders immediately with lightbox preview and remove (`Trash2`) control.
+  3. Click **Timestamp Camera** (`[data-testid="dispatch-camera-btn-driver_handover"]`) → assert `[data-testid="camera-capture-modal"]` and `[data-testid="camera-watermark-hud"]` open cleanly.
+
+### 63. Upgraded Enterprise `[Pickup Team Dispatched]` Email Template
+- **Files Changed:** `src/services/notificationService.js`, `tests/unit/customerDirectoryAndDispatch.test.mjs`
+- **What to Verify with Playwright:**
+  1. Submit **Dispatch Pickup Team & Send Email** → intercept `POST /api/send-email` (`emailType: 'customer_pickup_dispatch'`).
+  2. Assert HTML contains navy header (`#1e3a8a`), `Status: Being Picked Up`, `Pickup Destination (Company / Store):`, `Pickup Address / Location:`, `Dispatched Driver & Vehicle Details`, `Itemized Return Breakdown`, `Timestamped Dispatch Verification Photos`, and `Initial Reported Customer Damage Photos`.
+  3. Assert HTML contains **zero** `10-Calendar-Day` countdown/tracker, **zero** `Debit Claim` / Supplier RTV wording, and **zero** PDF attachment.
 
 ---
 

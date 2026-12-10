@@ -27,6 +27,21 @@ Each test scenario defines:
 
 ## Section 1: Customer RMA Invites & Cryptographic Google Identity Lock Gatekeeper
 
+### 1.0A Customer Directory & Customer Hub Pickup Dispatch
+- [ ] **TC-CUSTDIR-01 (Customer Directory CRUD & Live vs. Test Mode Isolation)**
+  * **Location**: Admin Sidebar → **Directory & Locations → Customer Directory**
+  * **Action**: Toggle between **Live Mode** and **Test Mode**, click **Add Customer Location**, enter Customer/Store Name, Pickup Address, Contact Person/Phone, and Main (To) / CC Emails, then save, search, edit, and delete.
+  * **Expected Behavior**: Records persist in `rma_settings` under `customer_directory_store` (Live) or `test_customer_directory_store` (Test) with zero cross-mode leakage. Live Mode rejects placeholder/test emails (`@example.com`, `*.local`).
+
+- [ ] **TC-DISPATCH-01 (Pickup Destination Auto-Fill, Structured Items Table & Timestamp Camera)**
+  * **Location**: Customer Returns Hub → Select RMA(s) → **Dispatch Pickup Team** (`CustomerPickupDispatchModal`)
+  * **Action**: Inspect items table on Desktop/Mobile; select a customer from the Pickup Destination combobox (or type manually with Quick-Save checked); capture a photo via **Timestamp Camera** and upload a file via **Upload Photo(s)**; click **Dispatch Pickup Team & Send Email**.
+  * **Expected Behavior**:
+    1. Items render in a clean structured table (Desktop) / stacked cards (Mobile) with no nested vertical scrollbars and no text clipping.
+    2. Selecting a Customer Directory entry auto-fills Pickup Address, Site Contact, and Customer To/CC Emails.
+    3. Both Timestamp Camera and Upload Photo(s) upload via base64 JSON (`catalogService.uploadPhoto`) with immediate thumbnails, lightbox preview, and remove buttons (zero `Base64 fileData is required` error).
+    4. `[Pickup Team Dispatched]` email uses the enterprise template with Destination Company/Store & Address, Driver/Vehicle Details, Itemized Breakdown, Dispatch & Customer Damage Photos — and omits 10-day countdown, RTV Debit Claim wording, and PDF attachments.
+
 ### 1.0 Google Identity Lock & Station Authentication
 - [ ] **TC-GATE-01 (Direct Public URL Access Blocking)**
   * **Location**: Public Root (`/`)

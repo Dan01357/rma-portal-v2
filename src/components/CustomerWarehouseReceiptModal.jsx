@@ -19,16 +19,16 @@ import EmailChipInput from './EmailChipInput';
 const MAX_WAREHOUSE_PHOTOS = 10;
 
 async function uploadWarehousePhoto(file, rmaNumber) {
-  const formData = new FormData();
-  formData.append('photo', file);
-  formData.append('rmaNumber', rmaNumber || 'RECEIPT');
-  formData.append('category', 'customer_warehouse_received');
-  const res = await fetch('/api/upload-photo', { method: 'POST', body: formData });
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data?.url) {
-    throw new Error(data?.message || data?.error || 'Photo upload failed.');
+  const url = await catalogService.uploadPhoto(
+    file,
+    rmaNumber || 'RECEIPT',
+    'customer_warehouse_received',
+    { rmaType: 'customer_inbound' }
+  );
+  if (!url || typeof url !== 'string') {
+    throw new Error('Photo upload failed.');
   }
-  return data.url;
+  return url;
 }
 
 export default function CustomerWarehouseReceiptModal({
