@@ -867,8 +867,10 @@ export default function SupplierPickupFormModal({
           </button>
         </div>
 
+        {/* Single Scrollable Modal Body (Settings Bar + Letter Sheet Preview — prevents nested scrollbars & mobile clipping) */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col bg-slate-200 dark:bg-slate-950">
         {/* Non-Printed Page Separation & Customizable Copy Count Control Bar */}
-        <div className="shrink-0 px-3 sm:px-6 py-2 sm:py-2.5 bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 space-y-2 text-xs max-h-[34vh] overflow-y-auto sm:max-h-none sm:overflow-visible print:hidden">
+        <div className="shrink-0 px-3 sm:px-6 py-2 sm:py-2.5 bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 space-y-2 text-xs print:hidden">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200">
@@ -1057,8 +1059,8 @@ export default function SupplierPickupFormModal({
           )}
         </div>
 
-        {/* Scrollable Letter Sheet Preview (horizontal scroll on narrow mobile so Letter columns never squish) */}
-        <div className="flex-1 overflow-auto overscroll-contain p-3 sm:p-6 bg-slate-200 dark:bg-slate-950 flex justify-start sm:justify-center">
+        {/* Letter Sheet Preview (horizontal scroll on narrow mobile so Letter columns never squish) */}
+        <div className="flex-1 overflow-x-auto p-3 sm:p-6 bg-slate-200 dark:bg-slate-950 flex justify-start sm:justify-center">
           {totalCopiesCount === 0 ? (
             <div className="my-auto mx-auto p-8 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-2xl text-center space-y-2 max-w-md">
               <AlertTriangle className="w-8 h-8 text-rose-500 mx-auto" />
@@ -1104,6 +1106,7 @@ export default function SupplierPickupFormModal({
               ))}
             </div>
           )}
+        </div>
         </div>
 
         {/* Footer Buttons */}

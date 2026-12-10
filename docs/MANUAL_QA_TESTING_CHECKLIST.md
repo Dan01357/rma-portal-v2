@@ -2188,3 +2188,13 @@ Each test scenario defines:
   * Verify all 4 ledger tabs have working **Download Excel (.xlsx)** and **Email Report Now** buttons.
   * Verify **System Settings → Email Recipients** lists all 4 ledger report profiles defaulting to `new_rma` recipients (strict Live vs. Test separation).
   * Verify **System Settings → Schedules** displays all 4 ledger auto-send schedules **disabled by default** (`enabled: false`), with frequency, optional date, Manila time picker, and **Send Now / Send Test** buttons.
+
+
+---
+
+## Debit Claims Ledger Overhaul QA Checklist (2026-12-10)
+- [ ] **Sidebar Count Badge:** Confirm `Debit Claims Ledger` shows the live count pill on both Desktop sidebar and Mobile slide-out drawer, matching the `Total Debit Claims` KPI.
+- [ ] **Multi-Select Bulk Bar:** Select 2+ debit claims and verify `Update Status (N)`, `Print Forms (N)`, `Export Selected (.xlsx)`, `Delete Selected (N)` (Admin/Super Admin), and `Clear` all work cleanly.
+- [ ] **Compact Multi-RMA Rows:** Verify rows with 3+ RMAs display max 2 single-line RMA pills + clickable `+N more` expandable tray without bloating row height.
+- [ ] **Date/Time & Total Pieces:** Confirm exact `YYYY-MM-DD HH:mm PHT` timestamps, `Total Pieces` column (`N pcs` + `M RMAs`), `Total Pieces Claimed` KPI, `SN` badges, sorting, and pagination.
+- [ ] **Mobile Responsiveness (`390×844`):** Verify Debit Claims render as clean vertical cards (no horizontal table clipping or blank gaps) and the Print Form modal toolbar shows all preset buttons unclipped.

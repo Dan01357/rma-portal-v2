@@ -845,3 +845,17 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 4. **4 Dedicated `.xlsx` Ledger Reports & Default-Disabled Auto-Send Schedules:**
    - Every ledger tab has **Download Excel (.xlsx)** and **Email Report Now** buttons.
    - Recipients default to the `new_rma` email profile (customizable per ledger under **System Settings → Email Recipients**) and auto-send schedules under **System Settings → Schedules** are **disabled by default** (`enabled: false`).
+
+
+---
+
+## Debit Claims Ledger Overhaul (2026-12-10)
+1. **Multi-Select Bulk Actions (`src/components/DebitClaimsTab.jsx`, `src/services/supplierClaimService.js`):**
+   - Operators can select multiple Debit Claims via checkboxes (or page-level Select All) to **Bulk Update Status** (`Generated` / `Settled` / `Cancelled` + optional Deduction SI #(s)), **Bulk Print Forms**, **Export Selected (`.xlsx`)**, or **Bulk Delete / Void** (Admin / Super Admin only, backed by atomic `updateMultipleClaimsStatus` and `deleteMultipleClaims`).
+2. **Supplier RTV Table Parity & Compact Expandable RMAs:**
+   - Added `SN` (`#1`, `#2`, ...) column, Supplier filter dropdown, clickable column sorting, `TablePagination`, and a responsive **Mobile Card View** (`useIsDesktopMd()`).
+   - Consolidated multi-RMA claims show at most 2 `whitespace-nowrap` RMA pills inline with an expandable `+N more` tray so row height stays uniform.
+   - Displays exact **Date & Time (`YYYY-MM-DD HH:mm PHT`)** and clearer **`Total Pieces`** (`pcs` + RMA count) column & **`Total Pieces Claimed`** KPI labels.
+3. **Live Sidebar Count Badge & Modal Polish:**
+   - `App.jsx` passes live `debitClaims` count into `AdminSidebar` and stays synchronized via `rma-data-changed` events.
+   - `LedgerStatusModal` supports `Escape`-key close and non-truncating SI placeholder; `SupplierPickupFormModal` uses a single scrollable modal body so mobile copy-preset buttons are never clipped.

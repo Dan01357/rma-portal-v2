@@ -431,8 +431,10 @@ export default function App() {
 
   const [staffList, setStaffList] = useState([]);
 
-  // Credit Memos State (historical ledger records; unified printing via SupplierPickupFormModal)
+  // Credit Memos & Supplier Debit Claims State (historical ledger records; unified printing via SupplierPickupFormModal)
   const [creditMemosList, setCreditMemosList] = useState([]);
+  const [supplierDebitClaimsList, setSupplierDebitClaimsList] = useState([]);
+  const [voidedDebitClaimNumbers, setVoidedDebitClaimNumbers] = useState([]);
   const [pickupFormCreditMemo, setPickupFormCreditMemo] = useState(null);
   const [pickupFormCreditMemos, setPickupFormCreditMemos] = useState([]);
   const [qrModalReport, setQrModalReport] = useState(null);
@@ -2368,6 +2370,31 @@ export default function App() {
     return creditMemosList.filter(m => !isTestRecord(m));
   }, [creditMemosList]);
 
+  // Live Supplier Debit Claims count (matches DebitClaimsTab merge logic: supplier_claims + rma_reports fallback minus voided)
+  const liveDebitClaimsCount = React.useMemo(() => {
+    const voidedSet = new Set((voidedDebitClaimNumbers || []).map((v) => String(v || '').trim().toUpperCase()));
+    const keys = new Set();
+    (supplierDebitClaimsList || []).forEach((claim) => {
+      const claimNo = String(claim?.claim_number || claim?.claimNumber || '').trim();
+      if (!claimNo) return;
+      const key = claimNo.toUpperCase();
+      if (voidedSet.has(key) || isTestRecord(claim)) return;
+      keys.add(key);
+    });
+    (liveReportsList || []).forEach((r) => {
+      if (!r || r.rma_type !== 'supplier_outbound' || isTestRecord(r)) return;
+      const pu = r?.ai_document_metadata?.supplier_pickup || {};
+      const disp = String(pu.disposition || r?.ai_document_metadata?.simple_rtv_disposition || '').toLowerCase();
+      if (disp === 'supplier_exchange' || disp === 'replacement') return;
+      const claimNo = String(pu.claim_number || '').trim();
+      if (!claimNo || (!claimNo.toUpperCase().startsWith('RTV-') && disp !== 'supplier_credit')) return;
+      const key = claimNo.toUpperCase();
+      if (voidedSet.has(key)) return;
+      keys.add(key);
+    });
+    return keys.size;
+  }, [supplierDebitClaimsList, voidedDebitClaimNumbers, liveReportsList]);
+
   // Operational Segregation: Inbound Customer Returns vs Outbound Supplier Claims (Filtered on liveReportsList)
   const customerInboundReports = React.useMemo(() => {
     return liveReportsList.filter(r => r.rma_type === 'customer_inbound' || !r.rma_type);
@@ -2848,7 +2875,15 @@ export default function App() {
       creditMemoService.getCreditMemos().then(memos => {
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
         setCreditMemosList(memos || []);
-      })
+      }),
+      supplierClaimService.getClaims().then(claims => {
+        if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
+        setSupplierDebitClaimsList(Array.isArray(claims) ? claims : []);
+      }).catch(() => {}),
+      supplierClaimService.getVoidedClaimNumbers().then(voided => {
+        if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
+        setVoidedDebitClaimNumbers(Array.isArray(voided) ? voided : []);
+      }).catch(() => {})
     ]);
     if (sawStaleMutation) {
       refreshQueuedRef.current = true;
@@ -5132,6 +5167,7 @@ export default function App() {
                 counts={{
                   customerInbound: customerInboundReports.length,
                   supplierClaims: supplierOutboundReports.length,
+                  debitClaims: liveDebitClaimsCount,
                   creditMemos: liveCreditMemosList.length,
                   customerReplacements: buildReplacementLedgerRows({
                     reportsList: liveReportsList,

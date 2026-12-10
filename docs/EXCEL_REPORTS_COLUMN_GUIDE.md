@@ -268,10 +268,10 @@ All 4 separated ledgers provide **Download Excel (.xlsx)**, **Email Report Now**
 | Col | Column Header | Type | Description |
 |---|---|---|---|
 | **A** | `Claim #` | Text | Supplier Debit Claim reference (`RTV-...` or `RTV-TEST-...`). |
-| **B** | `Date` | Text | Claim creation date (`YYYY-MM-DD`). |
+| **B** | `Date & Time (PHT)` | Text | Claim creation date & time in Philippine Time (`YYYY-MM-DD HH:mm`). |
 | **C** | `Supplier` | Text | Supplier / Vendor name. |
 | **D** | `Linked RMAs` | Text | Comma-separated linked RMA numbers. |
-| **E** | `Qty` | Number | Total units claimed (converted to pcs). |
+| **E** | `Total Pieces` | Number | Total pieces claimed across all linked RMAs (converted to pcs). |
 | **F** | `Claim Amount` | Currency | Total claim amount (PHP, w/ 12% VAT). |
 | **G** | `Status` | Text | 3-status lifecycle: `Generated`, `Settled`, or `Cancelled`. |
 | **H** | `Deduction SI #(s)` | Text | Optional 0, 1, or multiple comma-separated Sales Invoice #(s) deducted against. |

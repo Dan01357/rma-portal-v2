@@ -24,7 +24,7 @@ export default function LedgerStatusModal({
   initialDeductionSiNumbers = [],
   initialSettlementNotes = '',
   siFieldLabel = 'Optional Deduction Sales Invoice (SI) #(s)',
-  siPlaceholder = 'Type SI # (e.g. SI-2026-0412) and press Enter or comma...',
+  siPlaceholder = 'e.g. SI-2026-0412 (Enter or comma)',
   siHelperText = 'Leave blank if not yet deducted, or add 1 or multiple Sales Invoice numbers that this record will be deducted against on the next order.',
   isSaving = false
 }) {
@@ -42,6 +42,17 @@ export default function LedgerStatusModal({
     setSettlementNotes(initialSettlementNotes || '');
     setErrorMsg('');
   }, [isOpen, recordNumber, initialStatus, initialDeductionSiNumbers, initialSettlementNotes]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !isSaving) {
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSaving, onClose]);
 
   if (!isOpen) return null;
 

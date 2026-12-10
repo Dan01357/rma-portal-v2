@@ -5,15 +5,15 @@
 > - **Items #23–#31 & Batch 2026-12-05 (2026-12-05):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/13-batch-2026-12-05-verification.spec.js`, 6/6 passed) & unit tests (`tests/unit/rmaFixes20261205.test.mjs`, 2/2 passed), including fix for the public portal white-screen crash (`CheckCircle2` → `CheckCircle` in `src/App.jsx`).
 > - **Items #32–#38 (2026-12-07):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/15-batch-2026-12-07-verification.spec.js`, 4/4 passed) & IMAP unit tests (`tests/unit-imap-reply-sync.mjs`, 19/19 passed), including the `appendReportPhotos` fix removing the non-existent `photo_url` column from `rma_reports` PATCH payloads in `src/services/catalogService.js`.
 > - **Items #39–#48 (2026-12-09):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/16-batch-2026-12-09-verification.spec.js`, 3/3 passed), unit tests (`tests/unit/rmaFixes20261209.test.mjs`, 7/7 passed), and static undefined-reference check (`npm run lint:undef`, 0/122 errors).
-> - **Items #49–#52 (2026-12-09 Batch 2):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Customer Hub stage-driven overhaul, QR scanner stage gating, non-blocking Credit Memo direct-entry, unified Reorder pill, 3-schedule browser fallback, and EmailChipInput in Customer Invites.
-> - **Items #53–#55 (2026-12-09 Batch 3):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Reset-to-Pending metadata cleanup & QR live DB/batch sibling lookup, Customer Hub single active stage badge + sticky bulk bar + filter bar & column sizing, and Customer Hub / Credit Memo / Invites modal UX polish.
-> - **Items #56–#59 (2026-12-09 Batch 4):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Strict Customer Hub vs. Supplier RTV data/UI/email separation (zero `supplier_name` on Customer Hub RMAs, no Supplier RTV templates or 10-day countdown), server-side Test Mode Live-Directory & synthetic-domain SMTP guards (`api/send-email.js`), Customer Dispatch/Arrival/Reject Test Mode To/CC routing, and Playwright `@pingcon-test.local` leak cleanup.
-> - **Items #60–#63 (2026-12-10 Batch 1):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Customer Directory (Live/Test isolated + Sidebar under Directory & Locations), Customer Hub Dispatch Pickup Destination selector + auto-fill + quick-save, Base64 photo upload fix (`catalogService.uploadPhoto`) across Customer Hub modals + Timestamp Camera (`CameraCaptureModal`) + lightbox thumbnails, clean structured items table, and upgraded enterprise `[Pickup Team Dispatched]` email template.
-> - **Items #64–#66 (2026-12-10 Batch 2):** **⏳ READY FOR PLAYWRIGHT VERIFICATION** — Unified Customer Hub Letter Dual-Copy B&W Credit Memo & Replacement printable forms (3-column Finance Head / Account Executive / Customer Signature block + Non-VAT breakdown), removal of duplicate `CreditMemoModal` / `CreditMemoVoucherModal` flow from Customer Hub (preserving historical `credit_memos` records cleanly in the unified template), and complete removal of leftover Supplier RTV naming, Supplier Directory bindings, and 10-day timeline widgets inside Customer Hub.
+> - **Items #49–#52 (2026-12-09 Batch 2):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed) & unit tests (`customerHubStageOverhaul.test.mjs`, 4/4 passed). *(Note: Item #51 standalone `CreditMemoModal` was subsequently superseded/removed by Item #65 unified Customer Hub Credit Memo flow.)*
+> - **Items #53–#55 (2026-12-09 Batch 3):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed) & unit tests (`customerHubStageOverhaul.test.mjs`).
+> - **Items #56–#59 (2026-12-09 Batch 4):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed; zero `@pingcon-test.local` leaks in `rma_settings`) & unit tests (`customerSupplierSeparation.test.mjs`, 5/5 passed).
+> - **Items #60–#63 (2026-12-10 Batch 1):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed) & unit tests (`customerDirectoryAndDispatch.test.mjs`, 6/6 passed), including fix for the async Live/Test scope-switch race in `src/components/CustomerDirectoryModal.jsx`.
+> - **Items #64–#66 (2026-12-10 Batch 2), Customer Hub Visual UX Audit Batch & Ledger Upgrades Batch (2026-12-10):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed), unit tests (`unifiedCustomerCreditMemo.test.mjs` & `tests/unit-ledger-upgrades.mjs`, 20/20 total unit assertions passed), and `npm run lint:undef` (0/132 errors), including fix for the React Error #310 hooks-order crash in `src/components/SupplierFollowUpModal.jsx` when opening **Edit Customer & Email** on Customer Hub RMAs.
 
 ---
 
-## ⏳ READY FOR PLAYWRIGHT VERIFICATION — 2026-12-10 Batch 2 (Items #64–#66)
+## ✅ COMPLETED / FINISHED — 2026-12-10 Batch 2 (Items #64–#66 — SKIP)
 
 ### 64. Unified Customer Hub Letter Dual-Copy B&W Credit Memo & Replacement Forms
 - **Files Changed:** `src/components/SupplierPickupFormModal.jsx`, `src/utils/pickupFormPdf.js`
@@ -45,7 +45,7 @@
 
 ---
 
-## ⏳ READY FOR PLAYWRIGHT VERIFICATION — 2026-12-10 Batch 1 (Items #60–#63)
+## ✅ COMPLETED / FINISHED — 2026-12-10 Batch 1 (Items #60–#63 — SKIP)
 
 ### 60. Customer Directory (Live vs. Test Mode Isolation + Sidebar Page)
 - **Files Changed:** `src/utils/customerDirectoryHelpers.js`, `src/services/customerDirectoryService.js`, `src/components/CustomerDirectoryModal.jsx`, `src/components/AdminSidebar.jsx`, `src/App.jsx`
@@ -79,7 +79,7 @@
 
 ---
 
-## ⏳ READY FOR PLAYWRIGHT VERIFICATION — 2026-12-09 Batch 4 (Items #56–#59)
+## ✅ COMPLETED / FINISHED — 2026-12-09 Batch 4 (Items #56–#59 — SKIP)
 
 ### 56. Customer Hub Zero Supplier Linkage (Intake, Catalog Sync, Edit Modals & Forward to Supplier RTV)
 - **Files Changed:** `src/App.jsx`, `src/services/catalogService.js`, `src/components/QuickRMAActionModal.jsx`, `src/components/RmaEmailEditorView.jsx`, `src/components/CreditMemoModal.jsx`, `api/v1/rma/index.js`
@@ -511,7 +511,7 @@
 
 ---
 
-## ⏳ READY FOR PLAYWRIGHT VERIFICATION — 2026-12-09 Batch 2 (Items #49–#52)
+## ✅ COMPLETED / FINISHED — 2026-12-09 Batch 2 (Items #49–#52 — SKIP)
 
 ### 49. Customer Hub Stage-Driven Workflow & UI Overhaul (Live & Test Mode)
 - **Files Changed:** `src/utils/rmaHelpers.js`, `src/components/TableRowActionsMenu.jsx`, `src/components/CustomerHubTab.jsx`, `src/components/CustomerRejectClaimModal.jsx`, `src/components/CustomerWarehouseReceiptModal.jsx`, `src/services/catalogService.js`
@@ -549,7 +549,7 @@
 
 ---
 
-## ⏳ READY FOR PLAYWRIGHT VERIFICATION — 2026-12-09 Batch 3 (Items #53–#55)
+## ✅ COMPLETED / FINISHED — 2026-12-09 Batch 3 (Items #53–#55 — SKIP)
 
 ### 53. QR Scan Stage Gating & `Reset to Pending` Full Metadata Cleanup
 - **Files Changed:** `src/services/catalogService.js`, `src/utils/rmaHelpers.js`, `src/App.jsx`, `tests/unit/customerHubStageOverhaul.test.mjs`
@@ -582,7 +582,7 @@
 
 ---
 
-## ⏳ READY FOR PLAYWRIGHT VERIFICATION — 2026-12-10 Customer Hub Visual UX Audit Batch (Items #56–#60)
+## ✅ COMPLETED / FINISHED — 2026-12-10 Customer Hub Visual UX Audit Batch (Items #56–#60 — SKIP)
 
 ### 56. Customer Resolution Modal (`SimpleSupplierRtvWizardModal`) — Zero Supplier RTV Pickup Jargon, Auto-Fill Staff, & Mobile Product Name
 - **Files Changed:** `src/components/SimpleSupplierRtvWizardModal.jsx`
@@ -633,7 +633,7 @@
 
 ---
 
-## Batch 2026-12-10: Ledger Upgrades, Template Fixes, 3-Status Lifecycle, Separated Logs & 4 Excel Ledger Reports
+## ✅ COMPLETED / FINISHED — Batch 2026-12-10: Ledger Upgrades, Template Fixes, 3-Status Lifecycle, Separated Logs & 4 Excel Ledger Reports (SKIP)
 
 ### 1. Supplier Debit Claim Template Guard (`forceStream`) & Exact Reference Label
 - **Files Changed:** `src/components/DebitClaimsTab.jsx`, `src/components/SupplierPickupFormModal.jsx`, `src/utils/pickupFormPdf.js`
@@ -671,3 +671,17 @@
   1. Verify all 4 ledger tabs expose both **Download Excel (.xlsx)** and **Email Report Now** buttons.
   2. Open **System Settings → Email Recipients** and verify all 4 ledger profiles appear and default to the exact same recipients as `new_rma` (strictly isolated Live vs. Test Mode).
   3. Open **System Settings → Schedules** (`[data-testid="ledger-reports-schedule-card"]`) and verify all 4 ledger auto-send schedules are **disabled by default** (`enabled: false`), with frequency, optional date, Manila time picker, and **Send Now / Send Test** buttons.
+
+
+---
+
+## Batch 2026-12-10 (Debit Claims Ledger Overhaul — UX Audit & Supplier RTV Parity)
+- **Status:** ⏳ Pending Playwright Verification
+- **Files Changed:** `src/components/DebitClaimsTab.jsx`, `src/services/supplierClaimService.js`, `src/App.jsx`, `src/components/LedgerStatusModal.jsx`, `src/components/SupplierPickupFormModal.jsx`, `src/utils/exportLedgerXlsx.js`
+- **What to Verify with Playwright:**
+  1. **Live Sidebar Count Badge:** Open `/admin` and verify **Debit Claims Ledger** in the left sidebar (Desktop & Mobile drawer) displays its live count badge matching the `Total Debit Claims` KPI card.
+  2. **Multi-Select & Bulk Action Bar:** Select 2+ Debit Claims via row checkboxes (or header Select All); assert `[data-testid="debit-claims-bulk-bar"]` appears with `Update Status (N)`, `Print Forms (N)`, `Export Selected (.xlsx)`, `Delete Selected (N)` (Admin/Super Admin), and `Clear`.
+  3. **Bulk Status Update & Escape Close:** Open `Update Status (N)`, verify placeholder text is not truncated and `Escape` closes the modal cleanly; bulk-update status in Sandbox or verify single/bulk persistence.
+  4. **Compact Expandable Multi-RMA Rows:** On a consolidated claim with 3+ RMAs, assert inline display shows at most 2 `whitespace-nowrap` RMA pills + `+N more` button (no mid-ID line breaks or tall row bloat); click `+N more` and verify the inline tray expands showing all included RMAs.
+  5. **Exact PHT Date & Time + `Total Pieces` Column:** Assert each row shows `YYYY-MM-DD HH:mm PHT`, column header reads `Total Pieces` (with `pcs` + `N RMAs` subtitle), KPI reads `Total Pieces Claimed`, `SN` (`#1`, `#2`, ...) column renders, column sorting works, and `TablePagination` paginates rows.
+  6. **Mobile Card View & Unclipped Print Form Toolbar (`390×844`):** Verify Debit Claims Ledger renders vertical cards on Mobile with zero horizontal table clipping, and the Print Form modal scrolls cleanly in a single region without clipping `2 Ours + 1 Theirs (3 Papers)`.

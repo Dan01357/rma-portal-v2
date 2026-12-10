@@ -8,7 +8,7 @@
  * Zero-dependency OOXML builders compatible with both Browser downloads and Vercel/Node email attachments.
  */
 import { buildTableXlsxBytes, downloadTableXlsx } from './exportXlsx.js';
-import { formatDateYmd, formatSaveFileTimestamp, getCreditMemoRmaNumbers } from './rmaHelpers.js';
+import { formatDateYmd, formatDateTimeYmdHm, formatSaveFileTimestamp, getCreditMemoRmaNumbers } from './rmaHelpers.js';
 import {
   formatLedgerStatusLabel,
   formatDeductionSiDisplay
@@ -57,10 +57,10 @@ export const LEDGER_REPORT_DEFINITIONS = {
     filePrefix: 'Supplier_Debit_Claims_Report',
     columns: [
       { header: 'Claim #', width: 24, type: 'text' },
-      { header: 'Date', width: 14, type: 'text' },
+      { header: 'Date & Time (PHT)', width: 18, type: 'text' },
       { header: 'Supplier', width: 28, type: 'text' },
       { header: 'Linked RMAs', width: 30, type: 'text' },
-      { header: 'Qty', width: 10, type: 'number' },
+      { header: 'Total Pieces', width: 14, type: 'number' },
       { header: 'Claim Amount', width: 18, type: 'currency' },
       { header: 'Status', width: 14, type: 'text' },
       { header: 'Deduction SI #(s)', width: 26, type: 'text' },
@@ -134,7 +134,7 @@ function mapRowsForLedger(ledgerType, records = []) {
   if (ledgerType === 'supplier_debit_claims') {
     return list.map((c) => [
       String(c.claim_number || c.claimNumber || '').trim(),
-      formatDateYmd(c.created_at || c.createdAt) || '',
+      formatDateTimeYmdHm(c.created_at || c.createdAt) || '',
       String(c.supplier_name || c.supplierName || 'Unknown Supplier').trim(),
       joinLinkedRmas(c),
       Number(c.total_quantity ?? c.totalQuantity ?? c.quantity ?? 0),
