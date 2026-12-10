@@ -272,8 +272,8 @@ Inspectors do not need to switch tabs or scan codes again:
 
 ### 3.2 Streamlined QuickRMAActionModal Controls
 Deprecated triage panels (Condition Grade dropdown, Automated Lifecycle Stage box, Hold / Quarantine controls, Buffer Slips, Driver QR Widget, 4x6" Thermal labels, and 5/6 Triage Card grids) have been removed in favor of:
-1. **Stream Switcher**: Instant reclassification between **Customer Hub (Inbound)** and **Supplier RTV (Outbound)**.
-2. **Current 4-Choice Outcome & Pickup Banner + Launch Button**: Displays the live outcome & pickup timestamp (`YYYY-MM-DD HH:mm`) with **"Open 4-Choice / Pickup Window"**.
+1. **Workflow Stream Indicator & Advanced / Danger Zone**: Displays the active stream badge (`Customer Hub` vs `Supplier RTV`) at the top while isolating risky **Stream Switcher** reclassification and **Workflow Reset** inside the collapsed **Advanced / Danger Zone** accordion.
+2. **Stage-Gated Resolution & Handover Controls**: Displays the live outcome & timestamp (`YYYY-MM-DD HH:mm`); for Customer Hub RMAs, `Process Resolution` and `✓ Case Close` unlock only after `Complete Received` at Warehouse.
 3. **Split Quantity**: Split partial units into independent `-B` / `-C` child tickets (e.g., partial Restock & partial Debit Claim).
 4. **Edit Details & Documents**: Case-insensitive `ProductAutoSuggest` (`erply_products` + Supabase catalog) for Item Name/SKU, Commercial Doc #s (`SI #`, `DR #`, `PO #`), `Expiry Date (YYYY-MM-DD)` with explicit `ISO (YYYY-MM-DD)` confirmation readout, and Super Admin Restitution (>₱10,000 governance).
 5. **Customer Credit Memo Launch** & **RMA Audit Trail Timeline**.
@@ -282,10 +282,11 @@ Deprecated triage panels (Condition Grade dropdown, Automated Lifecycle Stage bo
 When opening the **4-Choice Outcome & Pickup Window** (`SimpleSupplierRtvWizardModal.jsx`), staff pick one clear operational decision tailored to the stream:
 
 #### A. Customer RMA Hub (`customer_inbound`):
-1. **💳 Customer Credit Memo / Return Handover (`customer_credit`)**: Advances to 5-Slot Multi-Photo Driver Verification & generates a plain B&W US Letter **Customer Credit Return Form** (separated pages, customizable copy counts).
-2. **🔄 Customer Buffer Replacement / Good Stock Exchange (`customer_exchange`)**: Advances to 5-Slot Multi-Photo Driver Verification & generates a plain B&W US Letter **Customer Buffer Replacement Form**.
+1. **💳 Customer Credit Memo / Return Handover (`customer_credit`)**: Auto-fills `Processed By` from the signed-in admin, supports **`Save Resolution Draft`** or **`Finalize & Print Customer Form →`**, and generates a plain B&W US Letter **Customer Credit Memo & Return Validation Form** strictly bound to Customer / Store Branch (never Supplier) with 3-column Finance Head / Account Executive / Customer Authorized Rep signatures.
+2. **🔄 Customer Buffer Replacement / Good Stock Exchange (`customer_exchange`)**: Generates a plain B&W US Letter **Customer Replacement & Handover Validation Form** (supporting both Combined 1-Page cut at 50% and Separated Full Pages).
 3. **🗑️ Throw Away / Dispose (Scrap)**: Moves to `Disposal / Scrap Area` with **Re-Order Stock? (`YES` / `NO`)** selector & sends `[RMA Scrapped]` notification.
 4. **🟢 Put Back on Good Shelf (Restock)**: Moves to `Good Stock Area` (`needs_reorder: false`) & sends `[RMA Restocked]` notification.
+*(Note: Warehouse Arrival Receipt and Claim Rejection modals both provide **Timestamp Camera** alongside file upload, and Warehouse Arrival includes a 1-click **`✓ Mark All Expected`** shortcut for multi-RMA batches.)*
 
 #### B. Supplier RTV Hub (`supplier_outbound`):
 1. **💵 Return to supplier for Debit Claim (`debit`)**: Assigns or reuses `RTV-` / `RTV-TEST-` claim #, captures up to **10 photos per slot (50 total across 5 slots: License Front/Back, Truck Plate, Driver Handover, Pickup Items)**, auto-scans PH Government IDs & blank **Truck Plate #** via `POST /api/upload-photo?action=inspect-plate`, requires manual `Processed By`, opens US Letter B&W **SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM** (with `1+1`, `2+1`, or custom `Our Company Copies` + `Supplier/Customer Copies` e.g. `2 + 2 = 4`), and emails supplier (`explanation` shown, `Store / Branch` & `Warehouse Location` omitted) + attached PDF.

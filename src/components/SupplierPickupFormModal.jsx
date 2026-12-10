@@ -58,7 +58,25 @@ function normalizeCreditMemosToReports(creditMemos = [], allReports = []) {
           }
         ];
     const cleanNotes = stripCreditMemoMetaTag(memo.clean_notes ?? memo.notes ?? '');
-    const customerLabel = !isPlaceholderSupplier(memo.supplier_name) ? memo.supplier_name : 'Wholesale Customer';
+    let parsedMemoNotes = {};
+    if (memo.notes && typeof memo.notes === 'string') {
+      try {
+        const parsed = JSON.parse(memo.notes);
+        if (parsed && typeof parsed === 'object') parsedMemoNotes = parsed;
+      } catch { }
+    }
+    const isReplacementMemo =
+      String(memo.resolution_type || parsedMemoNotes.resolution_type || '').toLowerCase() === 'replacement' ||
+      String(memo.credit_memo_number || '').toUpperCase().startsWith('REP-');
+    const resolvedDisposition = isReplacementMemo ? 'customer_exchange' : 'customer_credit';
+    const memoCustomerBranch =
+      memo.store_branch ||
+      parsedMemoNotes.customer_branch ||
+      parsedMemoNotes.store_branch ||
+      memo.customer_name ||
+      parsedMemoNotes.customer_name ||
+      '';
+    const customerLabel = !isPlaceholderSupplier(memoCustomerBranch) ? memoCustomerBranch : 'Wholesale Customer';
     const issuedAt = memo.credit_issued_at || memo.created_at || new Date().toISOString();
 
     rows.forEach((row, rowIdx) => {
@@ -88,24 +106,25 @@ function normalizeCreditMemosToReports(creditMemos = [], allReports = []) {
         unit_name: row.unit_name || linked?.unit_name || 'pc',
         price: Number(row.unit_price ?? linked?.price ?? 0),
         price_with_vat: Number(row.unit_price ?? linked?.price_with_vat ?? linked?.price ?? 0),
-        store_branch: linked?.store_branch || customerLabel,
-        customer_name: linked?.customer_name || customerLabel,
-        ae_name: memo.customer_ae_name || linked?.ae_name || '',
-        ae_email: memo.customer_ae_email || linked?.ae_email || '',
+        store_branch: linked?.store_branch || linkedMeta?.store_branch || memoCustomerBranch || customerLabel,
+        customer_name: linked?.customer_name || linkedMeta?.customer_name || memo.customer_name || customerLabel,
+        ae_name: memo.customer_ae_name || linked?.ae_name || linkedMeta?.ae_name || '',
+        ae_email: memo.customer_ae_email || linked?.ae_email || linkedMeta?.ae_email || '',
         notes: cleanNotes || linked?.notes || '',
         is_test_mode: Boolean(isTestRecord(memo) || isTestRecord(linked)),
         ai_document_metadata: {
           ...linkedMeta,
           our_company_name: memo.company || memo.our_company_name || linkedMeta.our_company_name || '',
-          simple_rtv_disposition: 'customer_credit',
+          simple_rtv_disposition: resolvedDisposition,
           simple_rtv_updated_at: issuedAt,
           customer_pickup: {
             ...linkedCustomerPickup,
-            destination_name: linkedCustomerPickup.destination_name || customerLabel
+            destination_name: linkedCustomerPickup.destination_name || linkedCustomerPickup.destination || customerLabel,
+            destination_address: linkedCustomerPickup.destination_address || memoCustomerBranch || linkedMeta?.store_branch || ''
           },
           supplier_pickup: {
             ...linkedPickup,
-            disposition: 'customer_credit',
+            disposition: resolvedDisposition,
             claim_number: memo.credit_memo_number || linkedPickup.claim_number || '',
             customer_name: linkedPickup.customer_name || customerLabel,
             finance_head: memo.credit_issued_by || linkedPickup.finance_head || 'Analiza B. Benoza',
@@ -243,9 +262,12 @@ export default function SupplierPickupFormModal({
   const partyCandidates = isCustomerStream
     ? [
         customerPickup.destination_name,
+        customerPickup.destination,
         pickup.customer_name,
-        primaryReport.store_branch,
         primaryReport.customer_name,
+        meta.customer_name,
+        primaryReport.store_branch,
+        meta.store_branch,
         primaryReport.reporter_name
       ]
     : [
@@ -266,7 +288,9 @@ export default function SupplierPickupFormModal({
   const customerAddressDisplay =
     customerPickup.destination_address ||
     pickup.customer_address ||
-    (primaryReport.store_branch && primaryReport.store_branch !== partyDisplayName ? primaryReport.store_branch : '');
+    ((primaryReport.store_branch || meta.store_branch) && (primaryReport.store_branch || meta.store_branch) !== partyDisplayName
+      ? (primaryReport.store_branch || meta.store_branch)
+      : (primaryReport.store_branch || meta.store_branch || ''));
   const customerContactDisplay =
     customerPickup.destination_contact_phone ||
     pickup.contact_phone ||
@@ -297,6 +321,8 @@ export default function SupplierPickupFormModal({
   const isReplacementForm =
     dispositionCode === 'supplier_exchange' ||
     dispositionCode === 'customer_exchange' ||
+    dispositionCode === 'replacement' ||
+    String(claimNumber || '').toUpperCase().startsWith('REP-') ||
     outcome.choiceKey === 'replacement';
 
   const formHeaderTitle = isCustomerStream
@@ -731,8 +757,8 @@ export default function SupplierPickupFormModal({
               }`}
               title="Click to edit Finance Head name"
             />
-            <div className="text-[7.5px] font-mono font-bold text-black mt-1">
-              Prepared Date &amp; Time (YYYY-MM-DD HH:mm): {preparedDateTime}
+            <div className="text-[7.5px] font-mono font-bold text-black mt-1 whitespace-nowrap">
+              Prepared: {preparedDateTime}
             </div>
           </div>
 
@@ -773,8 +799,8 @@ export default function SupplierPickupFormModal({
               title="Click to edit Prepared By name"
             />
             <div className="text-[8px] text-black mt-0.5">Printed Name &amp; Date</div>
-            <div className="text-[7.5px] font-mono font-bold text-black mt-0.5">
-              Prepared Date &amp; Time (YYYY-MM-DD HH:mm): {preparedDateTime}
+            <div className="text-[7.5px] font-mono font-bold text-black mt-0.5 whitespace-nowrap">
+              Prepared: {preparedDateTime}
             </div>
           </div>
 
@@ -813,7 +839,7 @@ export default function SupplierPickupFormModal({
                 Letter {modalTitleLabel} — {rmaDisplayHeadline}
               </h2>
               <p className="text-[11px] sm:text-xs text-slate-300 truncate">
-                8.5&quot; × 11&quot; Letter • Pure B&amp;W Ink-Saver ({totalCopiesCount} Copy Paper{totalCopiesCount === 1 ? '' : 's'}) • {outcome.label}
+                8.5&quot; × 11&quot; Letter • Pure B&amp;W Ink-Saver ({isCompactMode ? '1 Sheet • 2 Copies Cut 50%' : `${totalCopiesCount} Copy Paper${totalCopiesCount === 1 ? '' : 's'}`}) • {outcome.label}
               </p>
             </div>
           </div>
@@ -828,7 +854,7 @@ export default function SupplierPickupFormModal({
         </div>
 
         {/* Non-Printed Page Separation & Customizable Copy Count Control Bar */}
-        <div className="shrink-0 px-4 sm:px-6 py-2.5 bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 space-y-2 text-xs print:hidden">
+        <div className="shrink-0 px-3 sm:px-6 py-2 sm:py-2.5 bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 space-y-2 text-xs max-h-[34vh] overflow-y-auto sm:max-h-none sm:overflow-visible print:hidden">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200">
@@ -975,7 +1001,7 @@ export default function SupplierPickupFormModal({
                 onClick={() => handleApplyCopyPreset(1, 1)}
                 className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-[11px] font-black text-slate-700 dark:text-slate-200 cursor-pointer"
               >
-                1 + 1 (2 Papers)
+                {isCompactMode ? '1 + 1 (1 Sheet Cut 50%)' : '1 + 1 (2 Papers)'}
               </button>
               <button
                 type="button"
@@ -987,7 +1013,9 @@ export default function SupplierPickupFormModal({
             </div>
 
             <span className="text-[11px] font-mono font-black text-slate-700 dark:text-slate-200">
-              Total Output: {totalCopiesCount} Cop{totalCopiesCount === 1 ? 'y' : 'ies'}
+              {isCompactMode
+                ? 'Total Output: 1 Sheet (2 Copies)'
+                : `Total Output: ${totalCopiesCount} Paper${totalCopiesCount === 1 ? '' : 's'} (${totalCopiesCount} Cop${totalCopiesCount === 1 ? 'y' : 'ies'})`}
             </span>
           </div>
 
@@ -1015,10 +1043,10 @@ export default function SupplierPickupFormModal({
           )}
         </div>
 
-        {/* Scrollable Letter Sheet Preview */}
-        <div className="flex-1 overflow-y-auto overscroll-contain p-3 sm:p-6 bg-slate-200 dark:bg-slate-950 flex justify-center">
+        {/* Scrollable Letter Sheet Preview (horizontal scroll on narrow mobile so Letter columns never squish) */}
+        <div className="flex-1 overflow-auto overscroll-contain p-3 sm:p-6 bg-slate-200 dark:bg-slate-950 flex justify-start sm:justify-center">
           {totalCopiesCount === 0 ? (
-            <div className="my-auto p-8 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-2xl text-center space-y-2 max-w-md">
+            <div className="my-auto mx-auto p-8 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-2xl text-center space-y-2 max-w-md">
               <AlertTriangle className="w-8 h-8 text-rose-500 mx-auto" />
               <p className="text-sm font-black text-slate-900 dark:text-white">No Copies Selected (0 Total Copies)</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1028,7 +1056,7 @@ export default function SupplierPickupFormModal({
           ) : isCompactMode ? (
             <div
               id="letter-supplier-pickup-form"
-              className="w-full max-w-[816px] bg-white p-4 sm:p-6 shadow-lg border border-black my-auto flex flex-col justify-between"
+              className="w-[740px] sm:w-full min-w-[680px] sm:min-w-0 max-w-[816px] shrink-0 bg-white p-4 sm:p-6 shadow-lg border border-black my-auto flex flex-col justify-between"
             >
               {renderFormCopy(copiesList[0].title, 'pickup-copy-compact', copiesList[0].key)}
 
@@ -1048,7 +1076,7 @@ export default function SupplierPickupFormModal({
           ) : (
             <div
               id="letter-supplier-pickup-form"
-              className="w-full max-w-[816px] bg-white p-4 sm:p-6 shadow-lg border border-black my-auto space-y-6"
+              className="w-[740px] sm:w-full min-w-[680px] sm:min-w-0 max-w-[816px] shrink-0 bg-white p-4 sm:p-6 shadow-lg border border-black my-auto space-y-6"
             >
               {copiesList.map((cp, idx) => (
                 <React.Fragment key={cp.key}>

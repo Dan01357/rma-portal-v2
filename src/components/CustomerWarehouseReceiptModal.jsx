@@ -9,12 +9,14 @@ import {
   Trash2,
   Send,
   ChevronDown,
-  ShieldAlert
+  ShieldAlert,
+  Camera
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
 import { resolveUnifiedReorderState } from '../utils/rmaHelpers';
 import EmailChipInput from './EmailChipInput';
+import CameraCaptureModal from './CameraCaptureModal';
 
 const MAX_WAREHOUSE_PHOTOS = 10;
 
@@ -47,6 +49,7 @@ export default function CustomerWarehouseReceiptModal({
   const [reorderById, setReorderById] = useState({});
   const [warehousePhotos, setWarehousePhotos] = useState([]);
   const [isUploading, setIsUploading] = useState(false);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [finalizeShortage, setFinalizeShortage] = useState(false);
   const [showAdminOverride, setShowAdminOverride] = useState(false);
   const [isSmUp, setIsSmUp] = useState(() =>
@@ -198,7 +201,7 @@ export default function CustomerWarehouseReceiptModal({
                 Confirm Warehouse Arrival ({list.length} RMA{list.length > 1 ? 's' : ''})
               </h3>
               <p className="text-[11px] text-emerald-100 leading-snug">
-                Batch: {firstPickup.pickup_batch_id || 'Single RMA'} • Verify actual received quantities before proceeding to Credit Memo / Replacement / Resolution.
+                Batch: {firstPickup.pickup_batch_id || (list.length > 1 ? `Consolidated Batch (${list.length} RMAs)` : 'Single RMA')} • Verify actual received quantities before proceeding to Credit Memo / Replacement / Resolution.
               </p>
             </div>
           </div>
@@ -222,12 +225,12 @@ export default function CustomerWarehouseReceiptModal({
           )}
 
           {/* Completeness Status Banner */}
-          <div className={`p-3 rounded-2xl border flex items-center justify-between gap-2 ${
+          <div className={`p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2 ${
             analysis.allComplete
               ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
               : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
           }`}>
-            <div className="flex items-center gap-2 font-bold">
+            <div className="flex items-center gap-2 font-bold min-w-0 flex-1">
               {analysis.allComplete ? (
                 <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
               ) : (
@@ -239,6 +242,22 @@ export default function CustomerWarehouseReceiptModal({
                   : `${analysis.incompleteCount} RMA(s) incomplete / short. Incomplete RMAs are blocked from Credit Memo / Replacement until completed.`}
               </span>
             </div>
+            {!analysis.allComplete && (
+              <button
+                type="button"
+                data-testid="receipt-mark-all-expected-btn"
+                onClick={() => {
+                  const next = {};
+                  analysis.rows.forEach(({ report: r, expected }) => {
+                    next[r.id] = expected;
+                  });
+                  setQtyById((prev) => ({ ...prev, ...next }));
+                }}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-2xs shrink-0 cursor-pointer transition-colors"
+              >
+                ✓ Mark All Expected
+              </button>
+            )}
           </div>
 
           {/* Quantity Verification: Table on >= sm Desktop, Stacked Cards on < sm Mobile */}
@@ -466,21 +485,32 @@ export default function CustomerWarehouseReceiptModal({
               </div>
             )}
 
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer">
-              {isUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-              <span>{isUploading ? 'Uploading...' : 'Upload Warehouse Item Photo(s)'}</span>
-              <input
-                type="file"
-                accept="image/*"
-                multiple
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
                 disabled={isUploading || warehousePhotos.length >= MAX_WAREHOUSE_PHOTOS}
-                onChange={(e) => {
-                  handlePhotoSelect(e.target.files);
-                  e.target.value = '';
-                }}
-                className="hidden"
-              />
-            </label>
+                onClick={() => setIsCameraOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-2xs cursor-pointer disabled:opacity-50 transition-colors"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>Timestamp Camera</span>
+              </button>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer">
+                {isUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                <span>{isUploading ? 'Uploading...' : 'Upload Warehouse Item Photo(s)'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={isUploading || warehousePhotos.length >= MAX_WAREHOUSE_PHOTOS}
+                  onChange={(e) => {
+                    handlePhotoSelect(e.target.files);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </label>
+            </div>
           </div>
 
           {/* Email Recipients */}
@@ -549,6 +579,17 @@ export default function CustomerWarehouseReceiptModal({
           </button>
         </div>
       </form>
+      <CameraCaptureModal
+        isOpen={isCameraOpen}
+        onClose={() => setIsCameraOpen(false)}
+        title="Timestamp Camera — Warehouse Arrival Proof"
+        subtitle="Stamps live PHT date/time & warehouse receiving tag"
+        tagText={currentUser?.name || 'Warehouse Receiving'}
+        onCapture={(file) => {
+          setIsCameraOpen(false);
+          if (file) handlePhotoSelect([file]);
+        }}
+      />
     </div>
   );
 }

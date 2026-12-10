@@ -1424,48 +1424,18 @@ export default function QuickRMAActionModal({
           {/* 3. Report Loaded */}
           {report && (
             <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 rounded-2xl p-4 space-y-3">
-              {/* (a) Stream Switcher: Customer Hub <-> Supplier RTV */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Stream Switcher:
-                  </span>
-                  <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
-                    isSupplierStream
-                      ? 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-200 dark:border-purple-800'
-                      : 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
-                  }`}>
-                    {isSupplierStream ? 'Supplier RTV (Outbound)' : 'Customer Hub (Inbound)'}
-                  </span>
-                </div>
-                <div className="bg-slate-200/80 dark:bg-slate-900 p-1 rounded-xl border border-slate-300/80 dark:border-slate-700 flex items-center justify-between gap-1 shadow-2xs">
-                  <button
-                    type="button"
-                    disabled={isUpdatingType}
-                    onClick={() => handleToggleRmaType('customer_inbound')}
-                    className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                      !isSupplierStream
-                        ? 'bg-blue-600 text-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <Package className="w-3.5 h-3.5 shrink-0" />
-                    <span>Customer Hub</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isUpdatingType}
-                    onClick={() => handleToggleRmaType('supplier_outbound')}
-                    className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                      isSupplierStream
-                        ? 'bg-purple-600 text-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <Building2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>Supplier RTV</span>
-                  </button>
-                </div>
+              {/* Stream indicator badge (Stream Switcher isolated in Advanced / Danger Zone) */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Workflow Stream:
+                </span>
+                <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                  isSupplierStream
+                    ? 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-200 dark:border-purple-800'
+                    : 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
+                }`}>
+                  {isSupplierStream ? 'Supplier RTV (Outbound)' : 'Customer Hub (Inbound)'}
+                </span>
               </div>
 
               {typeFeedback && (
@@ -2455,103 +2425,116 @@ export default function QuickRMAActionModal({
                   );
                 })()}
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {onOpenSimpleSupplierWizard && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenSimpleSupplierWizard(report)}
-                      className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-                    >
-                      <Zap className="w-3.5 h-3.5" />
-                      <span>
-                        {isSupplierStream
-                          ? 'Open 4-Choice / Pickup Window'
-                          : (outcome.hasDecision ? 'Edit Resolution / Handover' : 'Process Resolution / Handover')}
-                      </span>
-                    </button>
-                  )}
-
-                  {outcome.formType && onOpenSupplierPickupForm && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenSupplierPickupForm(report)}
-                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-                    >
-                      <FileCheck2 className="w-3.5 h-3.5" />
-                      <span>
-                        📄 {outcome.formType === 'replacement'
-                          ? 'Replacement Form'
-                          : (isSupplierStream ? 'Debit Claim Form' : 'Credit Memo Form')}
-                      </span>
-                    </button>
-                  )}
-
-                  {(() => {
-                    const defaultCfg = notificationService.getDailyFollowUpConfig();
-                    const wfInfo = getCleanHumanWorkflowStatus(report, savedProductsList, {
-                      customerFollowUpDefaultEnabled: defaultCfg.customerFollowUpDefaultEnabled,
-                      testStepIntervalSeconds: defaultCfg.testStepIntervalSeconds
-                    });
-                    const wf = wfInfo.workflow;
-                    const custPickupInfo = aiMetadata?.customer_pickup || {};
-                    const hasCustomerInfo = Boolean(
-                      custPickupInfo.destination_name ||
-                      pickupInfo?.customer_name ||
-                      pickupInfo?.customer_email_to ||
-                      custPickupInfo.customer_email_to ||
-                      (report?.store_branch && report.store_branch !== 'Direct Return')
-                    );
-                    return (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setIsFollowUpModalOpen(true)}
-                          className="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/70 dark:hover:bg-amber-900 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-xs font-black flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Clock className="w-3.5 h-3.5" />
-                          <span>
-                            {isSupplierStream
-                              ? (!wf.party.hasValidSupplier ? '+ Set Supplier & Email' : 'Edit Supplier & Email')
-                              : (!hasCustomerInfo ? '+ Set Customer & Email' : 'Edit Customer & Email')}
-                          </span>
-                        </button>
-                        {!wf.isClosed && (
+                {(() => {
+                  const custStage = !isSupplierStream ? getCustomerRmaStage(report, outcome) : null;
+                  const canResolveCustomer = isSupplierStream || custStage === 'complete_received' || custStage === 'resolved';
+                  return (
+                    <div className="space-y-2">
+                      {!canResolveCustomer && (
+                        <div className="px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-[11px] font-semibold text-blue-900 dark:text-blue-200">
+                          Complete <strong>Dispatch Pickup</strong> and <strong>Warehouse Arrival</strong> from the Customer Hub queue before issuing Credit Memo / Replacement or closing this ticket.
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {onOpenSimpleSupplierWizard && canResolveCustomer && (
                           <button
                             type="button"
-                            disabled={isFollowUpBusy}
-                            onClick={async () => {
-                              setIsFollowUpBusy(true);
-                              setFollowUpFeedback(null);
-                              try {
-                                const updated = await catalogService.closeFollowUpCase(report, {
-                                  markPickedUp: true,
-                                  reason: isSupplierStream ? 'Picked Up — Case Closed' : 'Customer Return — Case Closed',
-                                  actorName: verifiedAdmin?.name || currentUser?.name || 'Admin'
-                                });
-                                setReport(updated);
-                                onReportUpdated?.(updated);
-                                onRefresh?.();
-                                setFollowUpFeedback({
-                                  type: 'success',
-                                  text: isSupplierStream
-                                    ? 'Case closed & 10-day countdown stopped.'
-                                    : 'Customer return case marked closed.'
-                                });
-                              } catch (e) {
-                                setFollowUpFeedback({ type: 'error', text: e?.message || 'Failed closing case.' });
-                              } finally {
-                                setIsFollowUpBusy(false);
-                              }
-                            }}
-                            className="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                            onClick={() => onOpenSimpleSupplierWizard(report)}
+                            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
                           >
-                            <span>✓ Case Close</span>
+                            <Zap className="w-3.5 h-3.5" />
+                            <span>
+                              {isSupplierStream
+                                ? 'Open 4-Choice / Pickup Window'
+                                : (outcome.hasDecision ? 'Edit Resolution' : 'Process Resolution')}
+                            </span>
                           </button>
                         )}
-                      </>
-                    );
-                  })()}
-                </div>
+
+                        {outcome.formType && onOpenSupplierPickupForm && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenSupplierPickupForm(report)}
+                            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                          >
+                            <FileCheck2 className="w-3.5 h-3.5" />
+                            <span>
+                              {outcome.formType === 'replacement'
+                                ? 'Replacement Form'
+                                : (isSupplierStream ? 'Debit Claim Form' : 'Credit Memo Form')}
+                            </span>
+                          </button>
+                        )}
+
+                        {(() => {
+                          const defaultCfg = notificationService.getDailyFollowUpConfig();
+                          const wfInfo = getCleanHumanWorkflowStatus(report, savedProductsList, {
+                            customerFollowUpDefaultEnabled: defaultCfg.customerFollowUpDefaultEnabled,
+                            testStepIntervalSeconds: defaultCfg.testStepIntervalSeconds
+                          });
+                          const wf = wfInfo.workflow;
+                          const custPickupInfo = aiMetadata?.customer_pickup || {};
+                          const hasCustomerInfo = Boolean(
+                            custPickupInfo.destination_name ||
+                            pickupInfo?.customer_name ||
+                            pickupInfo?.customer_email_to ||
+                            custPickupInfo.customer_email_to ||
+                            (report?.store_branch && report.store_branch !== 'Direct Return')
+                          );
+                          return (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setIsFollowUpModalOpen(true)}
+                                className="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/70 dark:hover:bg-amber-900 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <Building2 className="w-3.5 h-3.5" />
+                                <span>
+                                  {isSupplierStream
+                                    ? (!wf.party.hasValidSupplier ? '+ Set Supplier & Email' : 'Edit Supplier & Email')
+                                    : (!hasCustomerInfo ? '+ Set Customer & Email' : 'Edit Customer & Email')}
+                                </span>
+                              </button>
+                              {!wf.isClosed && canResolveCustomer && (
+                                <button
+                                  type="button"
+                                  disabled={isFollowUpBusy}
+                                  onClick={async () => {
+                                    setIsFollowUpBusy(true);
+                                    setFollowUpFeedback(null);
+                                    try {
+                                      const updated = await catalogService.closeFollowUpCase(report, {
+                                        markPickedUp: true,
+                                        reason: isSupplierStream ? 'Picked Up — Case Closed' : 'Customer Return — Case Closed',
+                                        actorName: verifiedAdmin?.name || currentUser?.name || 'Admin'
+                                      });
+                                      setReport(updated);
+                                      onReportUpdated?.(updated);
+                                      onRefresh?.();
+                                      setFollowUpFeedback({
+                                        type: 'success',
+                                        text: isSupplierStream
+                                          ? 'Case closed & 10-day countdown stopped.'
+                                          : 'Customer return case marked closed.'
+                                      });
+                                    } catch (e) {
+                                      setFollowUpFeedback({ type: 'error', text: e?.message || 'Failed closing case.' });
+                                    } finally {
+                                      setIsFollowUpBusy(false);
+                                    }
+                                  }}
+                                  className="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                                >
+                                  <span>✓ Case Close</span>
+                                </button>
+                              )}
+                            </>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {followUpFeedback && (
                   <div className={`p-2 rounded-xl border text-[11px] font-bold ${
@@ -2665,7 +2648,7 @@ export default function QuickRMAActionModal({
                           type="text"
                           value={reorderNotesInput}
                           onChange={(e) => setReorderNotesInput(e.target.value)}
-                          placeholder="Supplier replacement PO notes..."
+                          placeholder={isSupplierStream ? 'Supplier replacement PO notes...' : 'Stock replenishment / PO notes...'}
                           className="w-full px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                         />
                       </div>
@@ -3045,12 +3028,51 @@ export default function QuickRMAActionModal({
                       <span>Advanced / Danger Zone</span>
                     </span>
                     <span className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500">
-                      <span>Workflow Reset</span>
+                      <span>Stream Switcher &amp; Workflow Reset</span>
                       {isOverviewDangerOpen ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
                     </span>
                   </button>
                   {isOverviewDangerOpen && (
-                    <div className="p-3 bg-white dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                    <div className="p-3 bg-white dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-700 space-y-3">
+                      <div className="space-y-1.5 pb-3 border-b border-slate-200 dark:border-slate-700">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">
+                            Reclassify Stream (Customer Hub ↔ Supplier RTV)
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-500">
+                            {isSupplierStream ? 'Supplier RTV' : 'Customer Hub'}
+                          </span>
+                        </div>
+                        <div className="bg-slate-200/80 dark:bg-slate-900 p-1 rounded-xl border border-slate-300/80 dark:border-slate-700 flex items-center justify-between gap-1 shadow-2xs">
+                          <button
+                            type="button"
+                            disabled={isUpdatingType}
+                            onClick={() => handleToggleRmaType('customer_inbound')}
+                            className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                              !isSupplierStream
+                                ? 'bg-blue-600 text-white shadow-xs'
+                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            <Package className="w-3.5 h-3.5 shrink-0" />
+                            <span>Customer Hub</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isUpdatingType}
+                            onClick={() => handleToggleRmaType('supplier_outbound')}
+                            className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                              isSupplierStream
+                                ? 'bg-purple-600 text-white shadow-xs'
+                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            <Building2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>Supplier RTV</span>
+                          </button>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="space-y-0.5 text-xs min-w-0 flex-1">
                         <div className="font-bold text-slate-900 dark:text-white">
                           {isSupplierStream
@@ -3111,6 +3133,7 @@ export default function QuickRMAActionModal({
                         <RefreshCw className={`w-3.5 h-3.5 ${isFollowUpBusy ? 'animate-spin' : ''}`} />
                         <span>{isFollowUpBusy ? 'Resetting...' : (isSupplierStream ? 'Reset Timeline' : 'Reset to Pending')}</span>
                       </button>
+                      </div>
                     </div>
                   )}
                 </div>

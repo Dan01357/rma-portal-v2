@@ -515,6 +515,7 @@ export default function SimpleSupplierRtvWizardModal({
       activeBatchSnapshot
         .map((r) => r?.ai_document_metadata?.supplier_pickup?.processed_by || r?.ai_document_metadata?.simple_rtv_updated_by)
         .find((v) => String(v || '').trim()) ||
+      activeUser?.name ||
       ''
     ).trim();
     setProcessedBy(savedProcessor);
@@ -1588,7 +1589,7 @@ export default function SimpleSupplierRtvWizardModal({
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="text-xs font-black text-indigo-950 dark:text-indigo-100 flex items-center flex-wrap gap-1.5">
                     <Plus className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                    <span>Add / Bundle Another RMA to This Pickup</span>
+                    <span>{isSupplierStream ? 'Add / Bundle Another RMA to This Pickup' : 'Add / Bundle Another RMA to This Resolution'}</span>
                     <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-mono">
                       {activeBatchReports.length} RMA{activeBatchReports.length === 1 ? '' : 's'}
                     </span>
@@ -1800,12 +1801,12 @@ export default function SimpleSupplierRtvWizardModal({
             )}
 
             {/* Item Summary Card */}
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="min-w-0 flex-1">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 flex-wrap">
                   <span>Reported Product / Contents</span>
                 </div>
-                <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                <div className="text-sm font-bold text-slate-900 dark:text-white break-words leading-snug">
                   {isConsolidatedBatch
                     ? `${activeBatchReports.length} Consolidated RMAs (${batchSummary.items.length} Line Item${batchSummary.items.length > 1 ? 's' : ''})`
                     : (activeReport.name || activeReport.product_name || activeReport.barcode)}
@@ -2019,30 +2020,45 @@ export default function SimpleSupplierRtvWizardModal({
                     </div>
 
                     {chosenOptionObj.needsPickupForm ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <button
-                          type="button"
-                          disabled={isSaving}
-                          onClick={() => handleSaveSimpleDecision(chosenOptionObj.id, true)}
-                          className="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
-                        >
-                          <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-                          <span>Save Choice Only (Waiting for Driver)</span>
-                        </button>
+                      <div className="space-y-2.5">
+                        {(supplierMissing || processedByMissing) && (
+                          <div className="px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs font-semibold">
+                            Please complete {supplierMissing ? (isSupplierStream ? 'Supplier Name' : 'Customer / Store Branch Name') : ''}{supplierMissing && processedByMissing ? ' and ' : ''}{processedByMissing ? 'Processed By (Staff Full Name)' : ''} above to continue.
+                          </div>
+                        )}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            disabled={isSaving}
+                            onClick={() => handleSaveSimpleDecision(chosenOptionObj.id, true)}
+                            className="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+                          >
+                            <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                            <span>
+                              {isSupplierStream
+                                ? 'Save Choice Only (Waiting for Driver)'
+                                : 'Save Resolution Draft'}
+                            </span>
+                          </button>
 
-                        <button
-                          type="button"
-                          disabled={isSaving}
-                          onClick={() => handleSaveSimpleDecision(chosenOptionObj.id, false)}
-                          className="px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
-                        >
-                          <Truck className="w-4 h-4 shrink-0" />
-                          <span>
-                            {isAlreadyPickedUp
-                              ? 'Edit Pickup Details, Emails & Photos →'
-                              : 'Driver Is Here — Upload Photos & Print Letter →'}
-                          </span>
-                        </button>
+                          <button
+                            type="button"
+                            disabled={isSaving}
+                            onClick={() => handleSaveSimpleDecision(chosenOptionObj.id, false)}
+                            className="px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
+                          >
+                            {isSupplierStream ? <Truck className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
+                            <span>
+                              {isSupplierStream
+                                ? (isAlreadyPickedUp
+                                  ? 'Edit Pickup Details, Emails & Photos →'
+                                  : 'Driver Is Here — Upload Photos & Print Letter →')
+                                : (isAlreadyPickedUp
+                                  ? 'Edit Resolution Details, Emails & Form →'
+                                  : 'Finalize & Print Customer Form →')}
+                            </span>
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <div className="space-y-3">
@@ -2057,7 +2073,9 @@ export default function SimpleSupplierRtvWizardModal({
                                 ? 'bg-amber-400 text-slate-950'
                                 : 'bg-slate-700 text-slate-300'
                                 }`}>
-                                {scrapNeedsReorder ? 'YES — Queue for Supplier Re-Order' : 'NO — Write-Off Only'}
+                                {scrapNeedsReorder
+                                  ? (isSupplierStream ? 'YES — Queue for Supplier Re-Order' : 'YES — Flag for Stock Replenishment')
+                                  : 'NO — Write-Off Only'}
                               </span>
                             </div>
                             <div className="grid grid-cols-2 gap-2">

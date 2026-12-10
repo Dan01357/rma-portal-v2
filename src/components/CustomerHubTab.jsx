@@ -1066,15 +1066,17 @@ export default function CustomerHubTab({
         key: 'reset_pending',
         label: 'Reset to Pending',
         title: 'Re-open item and reset to pending',
+        dividerBefore: true,
+        tone: 'danger',
         disabled: updatingQueueId === (item.id || item.rma_number),
-        icon: <RotateCcw className="w-3.5 h-3.5 text-slate-500" />,
+        icon: <RotateCcw className="w-3.5 h-3.5" />,
         onClick: () => onResetToPending && onResetToPending(item)
       },
       canOperateWorkflow && {
         key: 'archive',
         label: 'Archive to Vault',
         title: `Archive RMA #${item.rma_number} to Enterprise Vault`,
-        dividerBefore: true,
+        dividerBefore: !(canOperateWorkflow && canResetPending),
         icon: <Archive className="w-3.5 h-3.5 text-slate-500" />,
         onClick: () => onArchiveReport(item.id, item.rma_number, item)
       },
@@ -1278,7 +1280,7 @@ export default function CustomerHubTab({
         </div>
 
         {/* Search Input */}
-        <div className="relative w-full md:w-auto md:min-w-[290px] lg:min-w-[320px] min-w-0">
+        <div className="relative w-full md:w-auto md:min-w-[200px] lg:min-w-[235px] min-w-0">
           <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-slate-400" />
           <input
             type="text"
@@ -1739,7 +1741,7 @@ export default function CustomerHubTab({
                       </td>
 
                       {/* 5. Branch & Bin (1:1 parity with Supplier RTV Vendor & Bin) */}
-                      <td className="py-2.5 px-1 min-w-[155px] max-w-[215px] align-top">
+                      <td className="py-2.5 px-1 min-w-[120px] max-w-[165px] align-top">
                         <div className="font-bold text-slate-900 dark:text-white text-[11.5px] leading-snug line-clamp-2 break-words" title={displayBranch}>
                           {displayBranch}
                         </div>
@@ -1757,14 +1759,14 @@ export default function CustomerHubTab({
                       </td>
 
                       {/* 6. Product & SKU (No Supplier-only link leakage) */}
-                      <td className="py-2.5 px-1 min-w-[130px] max-w-[200px] align-top" title={resolvedName}>
-                        <div className="font-bold text-slate-900 dark:text-white line-clamp-2 leading-snug break-words">{resolvedName}</div>
+                      <td className="py-2.5 px-1.5 min-w-[175px] max-w-[245px] align-top" title={resolvedName}>
+                        <div className="font-bold text-slate-900 dark:text-white line-clamp-3 leading-snug break-words">{resolvedName}</div>
                         <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 space-y-0.5">
-                          <div>
+                          <div className="whitespace-nowrap">
                             SKU: <span className={resolvedSku ? 'font-semibold text-slate-700 dark:text-slate-300' : 'font-bold text-amber-600 dark:text-amber-400'}>{resolvedSku || 'Unassigned'}</span>
                           </div>
                           {item.barcode && (
-                            <div className="break-all line-clamp-1 text-slate-400 dark:text-slate-500">
+                            <div className="whitespace-nowrap text-slate-400 dark:text-slate-500">
                               BC: {item.barcode}
                             </div>
                           )}
@@ -1790,8 +1792,8 @@ export default function CustomerHubTab({
                         )}
                       </td>
 
-                      {/* 7. Stage & Disposition (Single canonical active stage pill + single unified Reorder pill) */}
-                      <td className="py-2.5 px-1 w-[142px] max-w-[165px] align-top">
+                      {/* 7. Stage & Disposition (Single canonical active stage pill + active Reorder badge when flagged) */}
+                      <td className="py-2.5 px-1 w-[124px] max-w-[138px] align-top">
                         <div className="flex flex-col items-start gap-1">
                           {stageDisplay.interactive ? (
                             <button
@@ -1814,35 +1816,37 @@ export default function CustomerHubTab({
                               {stageDisplay.label}
                             </span>
                           )}
-                          {canOperateWorkflow ? (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleToggleReorderFlag(item);
-                              }}
-                              data-testid={`reorder-pill-${item.rma_number}`}
-                              className={`px-2 py-0.5 rounded-md text-[9.5px] border inline-flex flex-wrap items-center gap-0.5 leading-tight cursor-pointer transition-colors ${reorderState.pillClass}`}
-                              title={reorderState.isReordered
-                                ? `Reordered${reorderState.formattedTime ? ` on ${reorderState.formattedTime}` : ''}${reorderState.poNumber ? ` • PO #${reorderState.poNumber}` : ''} — Click to cycle`
-                                : 'Click to cycle Reorder status: No → Needs Reorder → Reordered'}
-                            >
-                              <span>{reorderState.label}</span>
-                              {reorderState.poNumber && <span className="font-mono">({reorderState.poNumber})</span>}
-                            </button>
-                          ) : (
-                            <span
-                              className={`px-2 py-0.5 rounded-md text-[9.5px] border inline-flex flex-wrap items-center gap-0.5 leading-tight ${reorderState.pillClass}`}
-                            >
-                              <span>{reorderState.label}</span>
-                              {reorderState.poNumber && <span className="font-mono">({reorderState.poNumber})</span>}
-                            </span>
+                          {reorderState.status !== 'none' && (
+                            canOperateWorkflow ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleToggleReorderFlag(item);
+                                }}
+                                data-testid={`reorder-pill-${item.rma_number}`}
+                                className={`px-2 py-0.5 rounded-md text-[9.5px] border inline-flex flex-wrap items-center gap-0.5 leading-tight cursor-pointer transition-colors ${reorderState.pillClass}`}
+                                title={reorderState.isReordered
+                                  ? `Reordered${reorderState.formattedTime ? ` on ${reorderState.formattedTime}` : ''}${reorderState.poNumber ? ` • PO #${reorderState.poNumber}` : ''} — Click to cycle`
+                                  : 'Click to cycle Reorder status: Needs Reorder → Reordered → No'}
+                              >
+                                <span>{reorderState.label}</span>
+                                {reorderState.poNumber && <span className="font-mono">({reorderState.poNumber})</span>}
+                              </button>
+                            ) : (
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[9.5px] border inline-flex flex-wrap items-center gap-0.5 leading-tight ${reorderState.pillClass}`}
+                              >
+                                <span>{reorderState.label}</span>
+                                {reorderState.poNumber && <span className="font-mono">({reorderState.poNumber})</span>}
+                              </span>
+                            )
                           )}
                         </div>
                       </td>
 
                       {/* 8. Defect & Notes (1:1 parity with Supplier RTV) */}
-                      <td className="py-2.5 px-1 min-w-[115px] max-w-[165px] align-top">
+                      <td className="py-2.5 px-1 min-w-[85px] max-w-[120px] align-top">
                         <div className="space-y-1">
                           <span className="px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-bold text-[10px] inline-block whitespace-normal leading-snug" title={item.reason || 'Damaged'}>
                             {item.reason || 'Damaged'}

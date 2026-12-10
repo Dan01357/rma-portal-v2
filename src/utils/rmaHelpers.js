@@ -1101,7 +1101,8 @@ export function getCustomerRmaStage(item, precomputedOutcome = null) {
     'buffer_dispatched'
   ].includes(st);
 
-  if (isRejected || isTerminalStatus || outcome?.hasDecision) {
+  const hasLinkedCreditMemo = Boolean(item?.credit_memo_number || meta?.credit_memo_number);
+  if (isRejected || isTerminalStatus || outcome?.hasDecision || hasLinkedCreditMemo) {
     return 'resolved';
   }
 
@@ -1165,12 +1166,21 @@ export function getCustomerHubStageDisplay(item, precomputedOutcome = null) {
   }
 
   if (stage === 'resolved') {
+    const resolvedLabel = outcome?.hasDecision
+      ? outcome.label
+      : (item?.credit_memo_number || meta?.credit_memo_number ? '✅ Credit Memo Issued' : '✅ Resolved');
+    const resolvedShort = outcome?.hasDecision
+      ? outcome.shortStatus
+      : (item?.credit_memo_number || meta?.credit_memo_number ? 'Credit Memo Issued' : 'Resolved');
+    const resolvedBadgeClass = outcome?.hasDecision && outcome?.badgeColor
+      ? outcome.badgeColor
+      : 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700';
     return {
       key: 'resolved',
       stage: 'resolved',
-      label: outcome?.label || 'Resolved',
-      shortLabel: outcome?.shortStatus || 'Resolved',
-      badgeClass: outcome?.badgeColor || 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700',
+      label: resolvedLabel,
+      shortLabel: resolvedShort,
+      badgeClass: resolvedBadgeClass,
       interactive: false,
       receivedQty,
       expectedQty

@@ -579,3 +579,53 @@
   3. **`CustomerRMAInvitesModal`:**
      - On Mobile (`390×844`), assert the 3 invite mode tabs stack cleanly (`grid-cols-1 sm:grid-cols-3`) without collision/overflow; on Desktop (`1440×900`), assert the 3-column form inputs align horizontally.
   4. **Minor Polish:** Assert blank product names do not render a dangling `—` in RMA chips (`CustomerPickupDispatchModal`, `CustomerRejectClaimModal`) and mobile modal headers wrap instead of truncating.
+
+---
+
+## ⏳ READY FOR PLAYWRIGHT VERIFICATION — 2026-12-10 Customer Hub Visual UX Audit Batch (Items #56–#60)
+
+### 56. Customer Resolution Modal (`SimpleSupplierRtvWizardModal`) — Zero Supplier RTV Pickup Jargon, Auto-Fill Staff, & Mobile Product Name
+- **Files Changed:** `src/components/SimpleSupplierRtvWizardModal.jsx`
+- **What to Verify with Playwright:**
+  1. Open **Process Resolution** on a `Complete Received` Customer Hub RMA (Desktop `1440×900` & Mobile `390×844`):
+     - Assert top bundling card reads **`Add / Bundle Another RMA to This Resolution`** (NOT `"to This Pickup"`).
+     - Assert `Processed By (Staff Full Name)` is auto-filled from the signed-in admin's name.
+     - Select **Customer Credit Memo / Return Handover** → assert bottom buttons read **`Save Resolution Draft`** and **`Finalize & Print Customer Form →`** (zero `"Waiting for Driver"` or `"Driver Is Here"` copy).
+     - Clear `Customer / Store Branch Name` → assert inline amber validation hint appears inside the action strip.
+     - On Mobile (`390×844`), assert the product name wraps cleanly without truncating next to `Split Qty / Details`.
+
+### 57. Credit Memos Ledger & Unified Printable Customer Hub Forms (`CreditMemosTab`, `SupplierPickupFormModal`, `pickupFormPdf`)
+- **Files Changed:** `src/components/CreditMemosTab.jsx`, `src/components/SupplierPickupFormModal.jsx`, `src/utils/pickupFormPdf.js`
+- **What to Verify with Playwright:**
+  1. Open **Credit Memos Ledger** (Desktop & Mobile):
+     - Assert `RMA & CUSTOMER` displays `store_branch` / `customer_name` (NEVER `supplier_name` or `'Savemore'` fallback).
+     - Assert Product Name & SKU columns wrap cleanly without clipping mid-SKU.
+  2. Open printable **Unified Letter Dual-Copy Form** for both a **Credit Memo (`CM-...`)** and a **Replacement (`REP-...`)**:
+     - Assert `CUSTOMER / STORE / ORGANIZATION NAME` prints the Customer / Store Branch (never the Supplier) and `CUSTOMER ADDRESS / BRANCH` is populated.
+     - Assert `REP-...` / `resolution_type: 'replacement'` prints **`CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM`** and **`1-to-1 Replacement / Good Stock Exchange with Customer`**.
+     - Assert Finance Head signature block renders `Prepared: YYYY-MM-DD HH:mm` on a single clean line.
+     - Toggle **Combined 1-Page (Cut at 50%)** vs **Separated Full Pages** → assert header & preset labels dynamically reflect `1 Sheet (2 Copies Cut 50%)` vs `2 Papers`.
+     - On Mobile (`390×844`), assert the print toolbar stays compact (`max-h-[34vh] overflow-y-auto`) and the Letter preview scrolls horizontally at readable width without 1-word-per-line squishing.
+
+### 58. Public Intake Auth Gate, Stream-Aware Banner, & Mobile Header (`App.jsx`)
+- **Files Changed:** `src/App.jsx`
+- **What to Verify with Playwright:**
+  1. Visit `/` unauthenticated (Desktop & Mobile) → assert the interactive intake form is NOT rendered below the fold beneath `GatekeeperPinModal`.
+  2. Visit `/` as Super Admin → switch between `Customer RMA Hub` and `Supplier RTV Hub` and assert the Live Delivery banner copy updates to Customer Returns Hub vs. Supplier Claims (RTV).
+  3. Assert `Missing Barcode / Unlabeled Item?` button shows a single `<Tag>` icon (no duplicate `🏷️` emoji), and on Mobile (`390×844`) the top header QR button remains inline.
+
+### 59. `QuickRMAActionModal` & `RMATimelineAudit` — Customer Hub Isolation & Danger Zone
+- **Files Changed:** `src/components/QuickRMAActionModal.jsx`, `src/components/RMATimelineAudit.jsx`
+- **What to Verify with Playwright:**
+  1. Open `QuickRMAActionModal` on a **Pending Pickup** Customer Hub RMA:
+     - Assert `Stream Switcher` is NOT exposed inline at the top; it is tucked inside the collapsed **`Advanced / Danger Zone`** accordion (`Stream Switcher & Workflow Reset`).
+     - Assert `Process Resolution` and `✓ Case Close` are gated off until `Complete Received`, replaced by a clear warehouse-arrival guidance banner.
+     - Assert `+ Set Customer & Email` uses a `Building2` icon (not a clock icon), `Reorder Notes` placeholder has no `"Supplier replacement PO"` text, and `STAGE 2: CATALOG` hides `Supplier:` for Customer Hub RMAs.
+
+### 60. Customer Hub Table Fit, Resolved Badge, Warehouse Arrival & Dispatch Modals Polish
+- **Files Changed:** `src/components/CustomerHubTab.jsx`, `src/utils/rmaHelpers.js`, `src/components/CustomerWarehouseReceiptModal.jsx`, `src/components/CustomerRejectClaimModal.jsx`, `src/components/CustomerPickupDispatchModal.jsx`, `src/App.jsx`
+- **What to Verify with Playwright:**
+  1. Customer Hub Table (Desktop `1440×900`): assert rightmost `Actions` column and `...` menu fit cleanly without clipping, SKUs stay `whitespace-nowrap`, `Reorder: No` pill is hidden when not flagged, `Reset to Pending` is separated with danger tone in the `...` menu, and rows with an issued `credit_memo_number` render `✅ Credit Memo Issued` instead of `Pending`.
+  2. Mobile Admin (`390×844`): assert the 5 top KPI cards scroll horizontally in 1 compact row so Customer Hub is immediately visible.
+  3. `CustomerWarehouseReceiptModal`: open on 2+ RMAs → assert header subtitle says `Consolidated Batch (2 RMAs)` (not `Single RMA`), **`✓ Mark All Expected`** button (`[data-testid="receipt-mark-all-expected-btn"]`) fills all expected quantities in 1 click, and **`Timestamp Camera`** button is present alongside file upload (and in `CustomerRejectClaimModal`).
+  4. `CustomerPickupDispatchModal`: assert `Valid ID Type` is a native `<select>` dropdown and `Transport Vehicle Plate Number` placeholder renders lowercase `e.g. NBC-1234`.

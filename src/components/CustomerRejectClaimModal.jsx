@@ -6,12 +6,14 @@ import {
   AlertTriangle,
   Loader2,
   Trash2,
-  Send
+  Send,
+  Camera
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
 import { getCustomerBranchKey } from '../utils/rmaHelpers';
 import EmailChipInput from './EmailChipInput';
+import CameraCaptureModal from './CameraCaptureModal';
 
 const PRESET_REJECTION_REASONS = [
   'Item not purchased from our company / Invalid SI or DR',
@@ -53,6 +55,7 @@ export default function CustomerRejectClaimModal({
   const [notes, setNotes] = useState('');
   const [proofPhotos, setProofPhotos] = useState([]);
   const [isUploading, setIsUploading] = useState(false);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [customerEmailTo, setCustomerEmailTo] = useState('');
   const [customerEmailCc, setCustomerEmailCc] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -283,21 +286,32 @@ export default function CustomerRejectClaimModal({
                 ))}
               </div>
             )}
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] font-bold cursor-pointer">
-              {isUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-              <span>{isUploading ? 'Uploading...' : 'Upload Photo(s)'}</span>
-              <input
-                type="file"
-                accept="image/*"
-                multiple
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
                 disabled={isUploading || proofPhotos.length >= MAX_PROOF_PHOTOS}
-                onChange={(e) => {
-                  handlePhotoUpload(e.target.files);
-                  e.target.value = '';
-                }}
-                className="hidden"
-              />
-            </label>
+                onClick={() => setIsCameraOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-2xs cursor-pointer disabled:opacity-50 transition-colors"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>Timestamp Camera</span>
+              </button>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] font-bold cursor-pointer">
+                {isUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                <span>{isUploading ? 'Uploading...' : 'Upload Photo(s)'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={isUploading || proofPhotos.length >= MAX_PROOF_PHOTOS}
+                  onChange={(e) => {
+                    handlePhotoUpload(e.target.files);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </label>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -342,6 +356,17 @@ export default function CustomerRejectClaimModal({
           </button>
         </div>
       </form>
+      <CameraCaptureModal
+        isOpen={isCameraOpen}
+        onClose={() => setIsCameraOpen(false)}
+        title="Timestamp Camera — Rejection Inspection Proof"
+        subtitle="Stamps live PHT date/time & inspector tag"
+        tagText={currentUser?.name || 'Warehouse Inspection'}
+        onCapture={(file) => {
+          setIsCameraOpen(false);
+          if (file) handlePhotoUpload([file]);
+        }}
+      />
     </div>
   );
 }

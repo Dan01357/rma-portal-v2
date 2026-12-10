@@ -3574,6 +3574,40 @@ export default function App() {
     }
   };
 
+  // Compute whether the public portal Gatekeeper lock screen is active so the
+  // interactive intake form is never exposed below the fold to unauthorized visitors.
+  const isPublicGatekeeperOpen = (() => {
+    if (typeof window === 'undefined') return false;
+    if (isAdminView) return false;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let urlToken = urlParams.get('token');
+    if (!urlToken && window.location.hash.includes('token=')) {
+      const m = window.location.hash.match(/token=([^&]+)/);
+      if (m && m[1]) urlToken = decodeURIComponent(m[1]);
+    }
+    if (!urlToken) {
+      try {
+        const isOAuthInProgress =
+          localStorage.getItem('rma_oauth_in_progress') === 'true' ||
+          sessionStorage.getItem('rma_oauth_in_progress') === 'true';
+        if (isOAuthInProgress) {
+          urlToken =
+            localStorage.getItem('rma_pending_oauth_token') ||
+            sessionStorage.getItem('rma_pending_oauth_token') ||
+            sessionStorage.getItem('rma_active_invite_token') ||
+            localStorage.getItem('rma_active_invite_token');
+        }
+      } catch { }
+    }
+
+    if (urlToken) {
+      return !gateSession || gateSession.token !== urlToken;
+    }
+    if (currentUser?.role === 'super_admin') return false;
+    return true;
+  })();
+
   return (
     <div className={isAdminView && currentUser
       ? 'h-dvh overflow-hidden w-full max-w-full bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans transition-colors duration-200 box-border print:h-auto print:overflow-visible print:bg-white'
@@ -3589,7 +3623,9 @@ export default function App() {
         {/* 1. PUBLIC REPORTER PORTAL / SCOPED EMAIL RMA EDITOR               */}
         {/* ================================================================= */}
         {!isAdminView && (
-          gateSession?.stream_type === 'rma_editor' ? (
+          isPublicGatekeeperOpen ? (
+            <div className="min-h-dvh" aria-hidden="true" />
+          ) : gateSession?.stream_type === 'rma_editor' ? (
             <RmaEmailEditorView
               gateSession={gateSession}
               sessionCountdown={sessionCountdown}
@@ -3605,8 +3641,8 @@ export default function App() {
             <div className="space-y-4 animate-in fade-in duration-200 print:space-y-0">
 
             {/* Top Navigation Bar: Station Branding, Device Lock & Theme Control */}
-            <div className="print:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 p-3.5 sm:p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs">
-              <div className="flex items-center gap-2.5 min-w-0 w-full sm:w-auto">
+            <div className="print:hidden flex flex-wrap items-center justify-between gap-2 sm:gap-3 p-3 sm:p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <div className="p-2 rounded-2xl bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-900 text-blue-600 dark:text-blue-400 shrink-0">
                   {gateSession?.type === 'internal_warehouse' ? <Building2 className="w-4 h-4" /> : <Package className="w-4 h-4" />}
                 </div>
@@ -3641,7 +3677,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end w-full sm:w-auto pt-2 sm:pt-0 border-t border-slate-100 dark:border-slate-800 sm:border-t-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end shrink-0">
                 {activeSessionSubmittedReports.length >= 1 && (
                   <button
                     type="button"
@@ -3746,7 +3782,9 @@ export default function App() {
                         <p className="text-[11px] opacity-85 leading-relaxed">
                           {isTestMode
                             ? `Test emails routed safely to ${testSandboxEmail} • Reports saved to database.`
-                            : 'Official return reports saved to database & sent directly to supplier & Assigned AEs.'}
+                            : testModeStreamType === 'supplier_outbound'
+                              ? 'Official supplier RTV reports saved to Supplier Claims (RTV) & routed to suppliers & Assigned AEs.'
+                              : 'Official customer return reports saved to Customer Returns Hub & routed to Warehouse / Finance.'}
                         </p>
                       </div>
                     </div>
@@ -4144,8 +4182,8 @@ export default function App() {
                         onClick={handleEnableUnlabeledItem}
                         className="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/80 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                       >
-                        <Tag className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                        <span>🏷️ Missing Barcode / Unlabeled Item? Click here to report</span>
+                        <Tag className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span>Missing Barcode / Unlabeled Item? Click here to report</span>
                       </button>
                     ) : (
                       <div className="p-3 bg-amber-50 dark:bg-amber-950/60 border-2 border-amber-400 dark:border-amber-700 rounded-2xl text-xs flex items-center justify-between gap-3 shadow-xs animate-in fade-in">
@@ -5193,8 +5231,8 @@ export default function App() {
                   className="flex-1 min-h-0 min-w-0 w-full overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-6 space-y-4 print:overflow-visible print:h-auto"
                 >
 
-                  {/* Compact 5-Card Enterprise KPI Strip (clickable shortcuts into key operational routes) */}
-                  <div className="print:hidden grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5">
+                  {/* Compact 5-Card Enterprise KPI Strip (horizontal single-row scroll on mobile, grid on desktop) */}
+                  <div className="print:hidden flex overflow-x-auto pb-1 snap-x snap-mandatory sm:grid sm:grid-cols-3 xl:grid-cols-5 sm:overflow-visible sm:pb-0 gap-2.5 [&>*]:min-w-[155px] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:min-w-0">
                     {/* KPI 1: Saved Products */}
                     <div
                       onClick={() => setAdminActiveTab('products')}
@@ -6106,42 +6144,7 @@ export default function App() {
 
       {/* 1-Click Google Identity Lock Gatekeeper Screen */}
       <GatekeeperPinModal
-        isOpen={(() => {
-          if (typeof window === 'undefined') return false;
-          if (isAdminView) return false;
-
-          const urlParams = new URLSearchParams(window.location.search);
-          let urlToken = urlParams.get('token');
-          if (!urlToken && window.location.hash.includes('token=')) {
-            const m = window.location.hash.match(/token=([^&]+)/);
-            if (m && m[1]) urlToken = decodeURIComponent(m[1]);
-          }
-          if (!urlToken) {
-            try {
-              const isOAuthInProgress =
-                localStorage.getItem('rma_oauth_in_progress') === 'true' ||
-                sessionStorage.getItem('rma_oauth_in_progress') === 'true';
-              if (isOAuthInProgress) {
-                urlToken =
-                  localStorage.getItem('rma_pending_oauth_token') ||
-                  sessionStorage.getItem('rma_pending_oauth_token') ||
-                  sessionStorage.getItem('rma_active_invite_token') ||
-                  localStorage.getItem('rma_active_invite_token');
-              }
-            } catch { }
-          }
-
-          // If visiting an invite link with a token, the Gatekeeper MUST be locked until this specific token is authenticated!
-          if (urlToken) {
-            return !gateSession || gateSession.token !== urlToken;
-          }
-
-          // Strictly allow direct public portal access without a "?token=" ONLY if authenticated as Super Admin
-          if (currentUser?.role === 'super_admin') return false;
-
-          // Lock public portal for everyone else (non-super-admins, regular staff, or unauthenticated visitors without a token)
-          return true;
-        })()}
+        isOpen={isPublicGatekeeperOpen}
         currentSlug={intakeSlug}
         onUnlock={(session) => {
           setGateSession(session);

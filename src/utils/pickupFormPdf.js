@@ -909,12 +909,13 @@ export function generatePickupFormPdfAttachment({
       || (isCustomerStream ? 'Wholesale Customer' : 'Pending Assignment');
 
     const dispositionCode = String(pickup.disposition || meta.simple_rtv_disposition || primaryReport.disposition || '').toLowerCase();
+    const claimNumber = outcome.claimNumber || pickup.claim_number || '';
     const isReplacementForm =
       dispositionCode === 'supplier_exchange' ||
       dispositionCode === 'customer_exchange' ||
+      dispositionCode === 'replacement' ||
+      String(claimNumber || '').toUpperCase().startsWith('REP-') ||
       outcome.choiceKey === 'replacement';
-
-    const claimNumber = outcome.claimNumber || pickup.claim_number || '';
     const formHeaderTitle = isCustomerStream
       ? (isReplacementForm
         ? 'CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM'

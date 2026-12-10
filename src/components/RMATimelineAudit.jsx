@@ -50,7 +50,9 @@ export default function RMATimelineAudit({
       actor: report.inspected_by || 'Admin / Quick Process',
       icon: Tag,
       color: 'bg-indigo-500 text-white',
-      details: `Matched to catalog • Supplier: ${report.supplier_name || 'Pending Assignment'} • Unit Price: ₱${Number(report.price || 0).toFixed(2)}`,
+      details: report.rma_type === 'supplier_outbound'
+        ? `Matched to catalog • Supplier: ${report.supplier_name || 'Pending Assignment'} • Unit Price: ₱${Number(report.price || 0).toFixed(2)}`
+        : `Matched to catalog • Unit Price: ₱${Number(report.price || 0).toFixed(2)}`,
       badge: 'STAGE 2: CATALOG'
     });
   }

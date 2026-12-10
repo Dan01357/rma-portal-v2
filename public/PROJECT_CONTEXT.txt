@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-10T01:30:30.883Z
+Generated At: 2026-12-10T02:41:06.237Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -5617,6 +5617,56 @@ Each test scenario defines:
      - On Mobile (`390×844`), assert the 3 invite mode tabs stack cleanly (`grid-cols-1 sm:grid-cols-3`) without collision/overflow; on Desktop (`1440×900`), assert the 3-column form inputs align horizontally.
   4. **Minor Polish:** Assert blank product names do not render a dangling `—` in RMA chips (`CustomerPickupDispatchModal`, `CustomerRejectClaimModal`) and mobile modal headers wrap instead of truncating.
 
+---
+
+## ⏳ READY FOR PLAYWRIGHT VERIFICATION — 2026-12-10 Customer Hub Visual UX Audit Batch (Items #56–#60)
+
+### 56. Customer Resolution Modal (`SimpleSupplierRtvWizardModal`) — Zero Supplier RTV Pickup Jargon, Auto-Fill Staff, & Mobile Product Name
+- **Files Changed:** `src/components/SimpleSupplierRtvWizardModal.jsx`
+- **What to Verify with Playwright:**
+  1. Open **Process Resolution** on a `Complete Received` Customer Hub RMA (Desktop `1440×900` & Mobile `390×844`):
+     - Assert top bundling card reads **`Add / Bundle Another RMA to This Resolution`** (NOT `"to This Pickup"`).
+     - Assert `Processed By (Staff Full Name)` is auto-filled from the signed-in admin's name.
+     - Select **Customer Credit Memo / Return Handover** → assert bottom buttons read **`Save Resolution Draft`** and **`Finalize & Print Customer Form →`** (zero `"Waiting for Driver"` or `"Driver Is Here"` copy).
+     - Clear `Customer / Store Branch Name` → assert inline amber validation hint appears inside the action strip.
+     - On Mobile (`390×844`), assert the product name wraps cleanly without truncating next to `Split Qty / Details`.
+
+### 57. Credit Memos Ledger & Unified Printable Customer Hub Forms (`CreditMemosTab`, `SupplierPickupFormModal`, `pickupFormPdf`)
+- **Files Changed:** `src/components/CreditMemosTab.jsx`, `src/components/SupplierPickupFormModal.jsx`, `src/utils/pickupFormPdf.js`
+- **What to Verify with Playwright:**
+  1. Open **Credit Memos Ledger** (Desktop & Mobile):
+     - Assert `RMA & CUSTOMER` displays `store_branch` / `customer_name` (NEVER `supplier_name` or `'Savemore'` fallback).
+     - Assert Product Name & SKU columns wrap cleanly without clipping mid-SKU.
+  2. Open printable **Unified Letter Dual-Copy Form** for both a **Credit Memo (`CM-...`)** and a **Replacement (`REP-...`)**:
+     - Assert `CUSTOMER / STORE / ORGANIZATION NAME` prints the Customer / Store Branch (never the Supplier) and `CUSTOMER ADDRESS / BRANCH` is populated.
+     - Assert `REP-...` / `resolution_type: 'replacement'` prints **`CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM`** and **`1-to-1 Replacement / Good Stock Exchange with Customer`**.
+     - Assert Finance Head signature block renders `Prepared: YYYY-MM-DD HH:mm` on a single clean line.
+     - Toggle **Combined 1-Page (Cut at 50%)** vs **Separated Full Pages** → assert header & preset labels dynamically reflect `1 Sheet (2 Copies Cut 50%)` vs `2 Papers`.
+     - On Mobile (`390×844`), assert the print toolbar stays compact (`max-h-[34vh] overflow-y-auto`) and the Letter preview scrolls horizontally at readable width without 1-word-per-line squishing.
+
+### 58. Public Intake Auth Gate, Stream-Aware Banner, & Mobile Header (`App.jsx`)
+- **Files Changed:** `src/App.jsx`
+- **What to Verify with Playwright:**
+  1. Visit `/` unauthenticated (Desktop & Mobile) → assert the interactive intake form is NOT rendered below the fold beneath `GatekeeperPinModal`.
+  2. Visit `/` as Super Admin → switch between `Customer RMA Hub` and `Supplier RTV Hub` and assert the Live Delivery banner copy updates to Customer Returns Hub vs. Supplier Claims (RTV).
+  3. Assert `Missing Barcode / Unlabeled Item?` button shows a single `<Tag>` icon (no duplicate `🏷️` emoji), and on Mobile (`390×844`) the top header QR button remains inline.
+
+### 59. `QuickRMAActionModal` & `RMATimelineAudit` — Customer Hub Isolation & Danger Zone
+- **Files Changed:** `src/components/QuickRMAActionModal.jsx`, `src/components/RMATimelineAudit.jsx`
+- **What to Verify with Playwright:**
+  1. Open `QuickRMAActionModal` on a **Pending Pickup** Customer Hub RMA:
+     - Assert `Stream Switcher` is NOT exposed inline at the top; it is tucked inside the collapsed **`Advanced / Danger Zone`** accordion (`Stream Switcher & Workflow Reset`).
+     - Assert `Process Resolution` and `✓ Case Close` are gated off until `Complete Received`, replaced by a clear warehouse-arrival guidance banner.
+     - Assert `+ Set Customer & Email` uses a `Building2` icon (not a clock icon), `Reorder Notes` placeholder has no `"Supplier replacement PO"` text, and `STAGE 2: CATALOG` hides `Supplier:` for Customer Hub RMAs.
+
+### 60. Customer Hub Table Fit, Resolved Badge, Warehouse Arrival & Dispatch Modals Polish
+- **Files Changed:** `src/components/CustomerHubTab.jsx`, `src/utils/rmaHelpers.js`, `src/components/CustomerWarehouseReceiptModal.jsx`, `src/components/CustomerRejectClaimModal.jsx`, `src/components/CustomerPickupDispatchModal.jsx`, `src/App.jsx`
+- **What to Verify with Playwright:**
+  1. Customer Hub Table (Desktop `1440×900`): assert rightmost `Actions` column and `...` menu fit cleanly without clipping, SKUs stay `whitespace-nowrap`, `Reorder: No` pill is hidden when not flagged, `Reset to Pending` is separated with danger tone in the `...` menu, and rows with an issued `credit_memo_number` render `✅ Credit Memo Issued` instead of `Pending`.
+  2. Mobile Admin (`390×844`): assert the 5 top KPI cards scroll horizontally in 1 compact row so Customer Hub is immediately visible.
+  3. `CustomerWarehouseReceiptModal`: open on 2+ RMAs → assert header subtitle says `Consolidated Batch (2 RMAs)` (not `Single RMA`), **`✓ Mark All Expected`** button (`[data-testid="receipt-mark-all-expected-btn"]`) fills all expected quantities in 1 click, and **`Timestamp Camera`** button is present alongside file upload (and in `CustomerRejectClaimModal`).
+  4. `CustomerPickupDispatchModal`: assert `Valid ID Type` is a native `<select>` dropdown and `Transport Vehicle Plate Number` placeholder renders lowercase `e.g. NBC-1234`.
+
 --- END FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
 
 --- START FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
@@ -5894,8 +5944,8 @@ Inspectors do not need to switch tabs or scan codes again:
 
 ### 3.2 Streamlined QuickRMAActionModal Controls
 Deprecated triage panels (Condition Grade dropdown, Automated Lifecycle Stage box, Hold / Quarantine controls, Buffer Slips, Driver QR Widget, 4x6" Thermal labels, and 5/6 Triage Card grids) have been removed in favor of:
-1. **Stream Switcher**: Instant reclassification between **Customer Hub (Inbound)** and **Supplier RTV (Outbound)**.
-2. **Current 4-Choice Outcome & Pickup Banner + Launch Button**: Displays the live outcome & pickup timestamp (`YYYY-MM-DD HH:mm`) with **"Open 4-Choice / Pickup Window"**.
+1. **Workflow Stream Indicator & Advanced / Danger Zone**: Displays the active stream badge (`Customer Hub` vs `Supplier RTV`) at the top while isolating risky **Stream Switcher** reclassification and **Workflow Reset** inside the collapsed **Advanced / Danger Zone** accordion.
+2. **Stage-Gated Resolution & Handover Controls**: Displays the live outcome & timestamp (`YYYY-MM-DD HH:mm`); for Customer Hub RMAs, `Process Resolution` and `✓ Case Close` unlock only after `Complete Received` at Warehouse.
 3. **Split Quantity**: Split partial units into independent `-B` / `-C` child tickets (e.g., partial Restock & partial Debit Claim).
 4. **Edit Details & Documents**: Case-insensitive `ProductAutoSuggest` (`erply_products` + Supabase catalog) for Item Name/SKU, Commercial Doc #s (`SI #`, `DR #`, `PO #`), `Expiry Date (YYYY-MM-DD)` with explicit `ISO (YYYY-MM-DD)` confirmation readout, and Super Admin Restitution (>₱10,000 governance).
 5. **Customer Credit Memo Launch** & **RMA Audit Trail Timeline**.
@@ -5904,10 +5954,11 @@ Deprecated triage panels (Condition Grade dropdown, Automated Lifecycle Stage bo
 When opening the **4-Choice Outcome & Pickup Window** (`SimpleSupplierRtvWizardModal.jsx`), staff pick one clear operational decision tailored to the stream:
 
 #### A. Customer RMA Hub (`customer_inbound`):
-1. **💳 Customer Credit Memo / Return Handover (`customer_credit`)**: Advances to 5-Slot Multi-Photo Driver Verification & generates a plain B&W US Letter **Customer Credit Return Form** (separated pages, customizable copy counts).
-2. **🔄 Customer Buffer Replacement / Good Stock Exchange (`customer_exchange`)**: Advances to 5-Slot Multi-Photo Driver Verification & generates a plain B&W US Letter **Customer Buffer Replacement Form**.
+1. **💳 Customer Credit Memo / Return Handover (`customer_credit`)**: Auto-fills `Processed By` from the signed-in admin, supports **`Save Resolution Draft`** or **`Finalize & Print Customer Form →`**, and generates a plain B&W US Letter **Customer Credit Memo & Return Validation Form** strictly bound to Customer / Store Branch (never Supplier) with 3-column Finance Head / Account Executive / Customer Authorized Rep signatures.
+2. **🔄 Customer Buffer Replacement / Good Stock Exchange (`customer_exchange`)**: Generates a plain B&W US Letter **Customer Replacement & Handover Validation Form** (supporting both Combined 1-Page cut at 50% and Separated Full Pages).
 3. **🗑️ Throw Away / Dispose (Scrap)**: Moves to `Disposal / Scrap Area` with **Re-Order Stock? (`YES` / `NO`)** selector & sends `[RMA Scrapped]` notification.
 4. **🟢 Put Back on Good Shelf (Restock)**: Moves to `Good Stock Area` (`needs_reorder: false`) & sends `[RMA Restocked]` notification.
+*(Note: Warehouse Arrival Receipt and Claim Rejection modals both provide **Timestamp Camera** alongside file upload, and Warehouse Arrival includes a 1-click **`✓ Mark All Expected`** shortcut for multi-RMA batches.)*
 
 #### B. Supplier RTV Hub (`supplier_outbound`):
 1. **💵 Return to supplier for Debit Claim (`debit`)**: Assigns or reuses `RTV-` / `RTV-TEST-` claim #, captures up to **10 photos per slot (50 total across 5 slots: License Front/Back, Truck Plate, Driver Handover, Pickup Items)**, auto-scans PH Government IDs & blank **Truck Plate #** via `POST /api/upload-photo?action=inspect-plate`, requires manual `Processed By`, opens US Letter B&W **SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM** (with `1+1`, `2+1`, or custom `Our Company Copies` + `Supplier/Customer Copies` e.g. `2 + 2 = 4`), and emails supplier (`explanation` shown, `Store / Branch` & `Warehouse Location` omitted) + attached PDF.
@@ -22664,6 +22715,40 @@ export default function App() {
     }
   };
 
+  // Compute whether the public portal Gatekeeper lock screen is active so the
+  // interactive intake form is never exposed below the fold to unauthorized visitors.
+  const isPublicGatekeeperOpen = (() => {
+    if (typeof window === 'undefined') return false;
+    if (isAdminView) return false;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let urlToken = urlParams.get('token');
+    if (!urlToken && window.location.hash.includes('token=')) {
+      const m = window.location.hash.match(/token=([^&]+)/);
+      if (m && m[1]) urlToken = decodeURIComponent(m[1]);
+    }
+    if (!urlToken) {
+      try {
+        const isOAuthInProgress =
+          localStorage.getItem('rma_oauth_in_progress') === 'true' ||
+          sessionStorage.getItem('rma_oauth_in_progress') === 'true';
+        if (isOAuthInProgress) {
+          urlToken =
+            localStorage.getItem('rma_pending_oauth_token') ||
+            sessionStorage.getItem('rma_pending_oauth_token') ||
+            sessionStorage.getItem('rma_active_invite_token') ||
+            localStorage.getItem('rma_active_invite_token');
+        }
+      } catch { }
+    }
+
+    if (urlToken) {
+      return !gateSession || gateSession.token !== urlToken;
+    }
+    if (currentUser?.role === 'super_admin') return false;
+    return true;
+  })();
+
   return (
     <div className={isAdminView && currentUser
       ? 'h-dvh overflow-hidden w-full max-w-full bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans transition-colors duration-200 box-border print:h-auto print:overflow-visible print:bg-white'
@@ -22679,7 +22764,9 @@ export default function App() {
         {/* 1. PUBLIC REPORTER PORTAL / SCOPED EMAIL RMA EDITOR               */}
         {/* ================================================================= */}
         {!isAdminView && (
-          gateSession?.stream_type === 'rma_editor' ? (
+          isPublicGatekeeperOpen ? (
+            <div className="min-h-dvh" aria-hidden="true" />
+          ) : gateSession?.stream_type === 'rma_editor' ? (
             <RmaEmailEditorView
               gateSession={gateSession}
               sessionCountdown={sessionCountdown}
@@ -22695,8 +22782,8 @@ export default function App() {
             <div className="space-y-4 animate-in fade-in duration-200 print:space-y-0">
 
             {/* Top Navigation Bar: Station Branding, Device Lock & Theme Control */}
-            <div className="print:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 p-3.5 sm:p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs">
-              <div className="flex items-center gap-2.5 min-w-0 w-full sm:w-auto">
+            <div className="print:hidden flex flex-wrap items-center justify-between gap-2 sm:gap-3 p-3 sm:p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <div className="p-2 rounded-2xl bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-900 text-blue-600 dark:text-blue-400 shrink-0">
                   {gateSession?.type === 'internal_warehouse' ? <Building2 className="w-4 h-4" /> : <Package className="w-4 h-4" />}
                 </div>
@@ -22731,7 +22818,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end w-full sm:w-auto pt-2 sm:pt-0 border-t border-slate-100 dark:border-slate-800 sm:border-t-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end shrink-0">
                 {activeSessionSubmittedReports.length >= 1 && (
                   <button
                     type="button"
@@ -22836,7 +22923,9 @@ export default function App() {
                         <p className="text-[11px] opacity-85 leading-relaxed">
                           {isTestMode
                             ? `Test emails routed safely to ${testSandboxEmail} • Reports saved to database.`
-                            : 'Official return reports saved to database & sent directly to supplier & Assigned AEs.'}
+                            : testModeStreamType === 'supplier_outbound'
+                              ? 'Official supplier RTV reports saved to Supplier Claims (RTV) & routed to suppliers & Assigned AEs.'
+                              : 'Official customer return reports saved to Customer Returns Hub & routed to Warehouse / Finance.'}
                         </p>
                       </div>
                     </div>
@@ -23234,8 +23323,8 @@ export default function App() {
                         onClick={handleEnableUnlabeledItem}
                         className="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/80 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                       >
-                        <Tag className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                        <span>🏷️ Missing Barcode / Unlabeled Item? Click here to report</span>
+                        <Tag className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span>Missing Barcode / Unlabeled Item? Click here to report</span>
                       </button>
                     ) : (
                       <div className="p-3 bg-amber-50 dark:bg-amber-950/60 border-2 border-amber-400 dark:border-amber-700 rounded-2xl text-xs flex items-center justify-between gap-3 shadow-xs animate-in fade-in">
@@ -24283,8 +24372,8 @@ export default function App() {
                   className="flex-1 min-h-0 min-w-0 w-full overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-6 space-y-4 print:overflow-visible print:h-auto"
                 >
 
-                  {/* Compact 5-Card Enterprise KPI Strip (clickable shortcuts into key operational routes) */}
-                  <div className="print:hidden grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5">
+                  {/* Compact 5-Card Enterprise KPI Strip (horizontal single-row scroll on mobile, grid on desktop) */}
+                  <div className="print:hidden flex overflow-x-auto pb-1 snap-x snap-mandatory sm:grid sm:grid-cols-3 xl:grid-cols-5 sm:overflow-visible sm:pb-0 gap-2.5 [&>*]:min-w-[155px] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:min-w-0">
                     {/* KPI 1: Saved Products */}
                     <div
                       onClick={() => setAdminActiveTab('products')}
@@ -25196,42 +25285,7 @@ export default function App() {
 
       {/* 1-Click Google Identity Lock Gatekeeper Screen */}
       <GatekeeperPinModal
-        isOpen={(() => {
-          if (typeof window === 'undefined') return false;
-          if (isAdminView) return false;
-
-          const urlParams = new URLSearchParams(window.location.search);
-          let urlToken = urlParams.get('token');
-          if (!urlToken && window.location.hash.includes('token=')) {
-            const m = window.location.hash.match(/token=([^&]+)/);
-            if (m && m[1]) urlToken = decodeURIComponent(m[1]);
-          }
-          if (!urlToken) {
-            try {
-              const isOAuthInProgress =
-                localStorage.getItem('rma_oauth_in_progress') === 'true' ||
-                sessionStorage.getItem('rma_oauth_in_progress') === 'true';
-              if (isOAuthInProgress) {
-                urlToken =
-                  localStorage.getItem('rma_pending_oauth_token') ||
-                  sessionStorage.getItem('rma_pending_oauth_token') ||
-                  sessionStorage.getItem('rma_active_invite_token') ||
-                  localStorage.getItem('rma_active_invite_token');
-              }
-            } catch { }
-          }
-
-          // If visiting an invite link with a token, the Gatekeeper MUST be locked until this specific token is authenticated!
-          if (urlToken) {
-            return !gateSession || gateSession.token !== urlToken;
-          }
-
-          // Strictly allow direct public portal access without a "?token=" ONLY if authenticated as Super Admin
-          if (currentUser?.role === 'super_admin') return false;
-
-          // Lock public portal for everyone else (non-super-admins, regular staff, or unauthenticated visitors without a token)
-          return true;
-        })()}
+        isOpen={isPublicGatekeeperOpen}
         currentSlug={intakeSlug}
         onUnlock={(session) => {
           setGateSession(session);
@@ -29272,6 +29326,26 @@ export default function CreditMemosTab({
     }
   };
 
+  const resolveMemoCustomerName = (memo) => {
+    if (!memo) return 'Direct Customer Return';
+    let parsedNotes = {};
+    if (memo.notes && typeof memo.notes === 'string') {
+      try {
+        const parsed = JSON.parse(memo.notes);
+        if (parsed && typeof parsed === 'object') parsedNotes = parsed;
+      } catch { }
+    }
+    return (
+      memo.store_branch ||
+      memo.customer_name ||
+      parsedNotes.customer_branch ||
+      parsedNotes.store_branch ||
+      parsedNotes.customer_name ||
+      memo.company_branch ||
+      'Direct Customer Return'
+    );
+  };
+
   // Genuine Excel (.xlsx) Export with numeric/currency formatting and plain-text barcodes/IDs
   const handleExportXlsx = async () => {
     if (!processedMemos.length) return;
@@ -29306,7 +29380,7 @@ export default function CreditMemosTab({
         m.credit_memo_number || '',
         m.rma_number || '',
         dateStr,
-        m.supplier_name || 'Savemore',
+        resolveMemoCustomerName(m),
         m.barcode || '',
         m.product_name || '',
         Number(m.quantity || 1),
@@ -29783,8 +29857,8 @@ export default function CreditMemosTab({
                                     🔗 Consolidated ({count} RMAs)
                                   </span>
                                 )}
-                                <div className="text-[10px] text-slate-500 font-sans mt-0.5 truncate">
-                                  {memo.supplier_name || 'Savemore'}
+                                <div className="text-[11px] text-slate-600 dark:text-slate-300 font-sans mt-0.5 break-words leading-snug" title={resolveMemoCustomerName(memo)}>
+                                  {resolveMemoCustomerName(memo)}
                                 </div>
                               </>
                             );
@@ -29792,12 +29866,13 @@ export default function CreditMemosTab({
                         </td>
 
                         {/* Product Name & Barcode */}
-                        <td className="py-2.5 px-2.5 max-w-[175px]">
-                          <div className="font-bold text-slate-900 dark:text-white truncate" title={memo.product_name}>
+                        <td className="py-2.5 px-2.5 min-w-[220px] max-w-[300px]">
+                          <div className="font-bold text-slate-900 dark:text-white leading-snug break-words" title={memo.product_name}>
                             {memo.product_name}
                           </div>
-                          <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                            {memo.barcode} {memo.sku ? `• ${memo.sku}` : ''}
+                          <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap gap-x-1.5">
+                            <span className="whitespace-nowrap">{memo.barcode}</span>
+                            {memo.sku && <span className="whitespace-nowrap">• {memo.sku}</span>}
                           </div>
                         </td>
 
@@ -32379,15 +32454,17 @@ export default function CustomerHubTab({
         key: 'reset_pending',
         label: 'Reset to Pending',
         title: 'Re-open item and reset to pending',
+        dividerBefore: true,
+        tone: 'danger',
         disabled: updatingQueueId === (item.id || item.rma_number),
-        icon: <RotateCcw className="w-3.5 h-3.5 text-slate-500" />,
+        icon: <RotateCcw className="w-3.5 h-3.5" />,
         onClick: () => onResetToPending && onResetToPending(item)
       },
       canOperateWorkflow && {
         key: 'archive',
         label: 'Archive to Vault',
         title: `Archive RMA #${item.rma_number} to Enterprise Vault`,
-        dividerBefore: true,
+        dividerBefore: !(canOperateWorkflow && canResetPending),
         icon: <Archive className="w-3.5 h-3.5 text-slate-500" />,
         onClick: () => onArchiveReport(item.id, item.rma_number, item)
       },
@@ -32591,7 +32668,7 @@ export default function CustomerHubTab({
         </div>
 
         {/* Search Input */}
-        <div className="relative w-full md:w-auto md:min-w-[290px] lg:min-w-[320px] min-w-0">
+        <div className="relative w-full md:w-auto md:min-w-[200px] lg:min-w-[235px] min-w-0">
           <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-slate-400" />
           <input
             type="text"
@@ -33052,7 +33129,7 @@ export default function CustomerHubTab({
                       </td>
 
                       {/* 5. Branch & Bin (1:1 parity with Supplier RTV Vendor & Bin) */}
-                      <td className="py-2.5 px-1 min-w-[155px] max-w-[215px] align-top">
+                      <td className="py-2.5 px-1 min-w-[120px] max-w-[165px] align-top">
                         <div className="font-bold text-slate-900 dark:text-white text-[11.5px] leading-snug line-clamp-2 break-words" title={displayBranch}>
                           {displayBranch}
                         </div>
@@ -33070,14 +33147,14 @@ export default function CustomerHubTab({
                       </td>
 
                       {/* 6. Product & SKU (No Supplier-only link leakage) */}
-                      <td className="py-2.5 px-1 min-w-[130px] max-w-[200px] align-top" title={resolvedName}>
-                        <div className="font-bold text-slate-900 dark:text-white line-clamp-2 leading-snug break-words">{resolvedName}</div>
+                      <td className="py-2.5 px-1.5 min-w-[175px] max-w-[245px] align-top" title={resolvedName}>
+                        <div className="font-bold text-slate-900 dark:text-white line-clamp-3 leading-snug break-words">{resolvedName}</div>
                         <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 space-y-0.5">
-                          <div>
+                          <div className="whitespace-nowrap">
                             SKU: <span className={resolvedSku ? 'font-semibold text-slate-700 dark:text-slate-300' : 'font-bold text-amber-600 dark:text-amber-400'}>{resolvedSku || 'Unassigned'}</span>
                           </div>
                           {item.barcode && (
-                            <div className="break-all line-clamp-1 text-slate-400 dark:text-slate-500">
+                            <div className="whitespace-nowrap text-slate-400 dark:text-slate-500">
                               BC: {item.barcode}
                             </div>
                           )}
@@ -33103,8 +33180,8 @@ export default function CustomerHubTab({
                         )}
                       </td>
 
-                      {/* 7. Stage & Disposition (Single canonical active stage pill + single unified Reorder pill) */}
-                      <td className="py-2.5 px-1 w-[142px] max-w-[165px] align-top">
+                      {/* 7. Stage & Disposition (Single canonical active stage pill + active Reorder badge when flagged) */}
+                      <td className="py-2.5 px-1 w-[124px] max-w-[138px] align-top">
                         <div className="flex flex-col items-start gap-1">
                           {stageDisplay.interactive ? (
                             <button
@@ -33127,35 +33204,37 @@ export default function CustomerHubTab({
                               {stageDisplay.label}
                             </span>
                           )}
-                          {canOperateWorkflow ? (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleToggleReorderFlag(item);
-                              }}
-                              data-testid={`reorder-pill-${item.rma_number}`}
-                              className={`px-2 py-0.5 rounded-md text-[9.5px] border inline-flex flex-wrap items-center gap-0.5 leading-tight cursor-pointer transition-colors ${reorderState.pillClass}`}
-                              title={reorderState.isReordered
-                                ? `Reordered${reorderState.formattedTime ? ` on ${reorderState.formattedTime}` : ''}${reorderState.poNumber ? ` • PO #${reorderState.poNumber}` : ''} — Click to cycle`
-                                : 'Click to cycle Reorder status: No → Needs Reorder → Reordered'}
-                            >
-                              <span>{reorderState.label}</span>
-                              {reorderState.poNumber && <span className="font-mono">({reorderState.poNumber})</span>}
-                            </button>
-                          ) : (
-                            <span
-                              className={`px-2 py-0.5 rounded-md text-[9.5px] border inline-flex flex-wrap items-center gap-0.5 leading-tight ${reorderState.pillClass}`}
-                            >
-                              <span>{reorderState.label}</span>
-                              {reorderState.poNumber && <span className="font-mono">({reorderState.poNumber})</span>}
-                            </span>
+                          {reorderState.status !== 'none' && (
+                            canOperateWorkflow ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleToggleReorderFlag(item);
+                                }}
+                                data-testid={`reorder-pill-${item.rma_number}`}
+                                className={`px-2 py-0.5 rounded-md text-[9.5px] border inline-flex flex-wrap items-center gap-0.5 leading-tight cursor-pointer transition-colors ${reorderState.pillClass}`}
+                                title={reorderState.isReordered
+                                  ? `Reordered${reorderState.formattedTime ? ` on ${reorderState.formattedTime}` : ''}${reorderState.poNumber ? ` • PO #${reorderState.poNumber}` : ''} — Click to cycle`
+                                  : 'Click to cycle Reorder status: Needs Reorder → Reordered → No'}
+                              >
+                                <span>{reorderState.label}</span>
+                                {reorderState.poNumber && <span className="font-mono">({reorderState.poNumber})</span>}
+                              </button>
+                            ) : (
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[9.5px] border inline-flex flex-wrap items-center gap-0.5 leading-tight ${reorderState.pillClass}`}
+                              >
+                                <span>{reorderState.label}</span>
+                                {reorderState.poNumber && <span className="font-mono">({reorderState.poNumber})</span>}
+                              </span>
+                            )
                           )}
                         </div>
                       </td>
 
                       {/* 8. Defect & Notes (1:1 parity with Supplier RTV) */}
-                      <td className="py-2.5 px-1 min-w-[115px] max-w-[165px] align-top">
+                      <td className="py-2.5 px-1 min-w-[85px] max-w-[120px] align-top">
                         <div className="space-y-1">
                           <span className="px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-bold text-[10px] inline-block whitespace-normal leading-snug" title={item.reason || 'Damaged'}>
                             {item.reason || 'Damaged'}
@@ -34315,20 +34394,26 @@ export default function CustomerPickupDispatchModal({
                     value={truckPlate}
                     onChange={(e) => setTruckPlate(e.target.value.toUpperCase())}
                     placeholder="e.g. NBC-1234"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-bold uppercase"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-bold uppercase placeholder:normal-case"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Valid ID Type
                   </label>
-                  <input
-                    type="text"
+                  <select
+                    aria-label="Valid ID Type"
                     value={driverIdType}
                     onChange={(e) => setDriverIdType(e.target.value)}
-                    placeholder="Driver's License / Company ID / PhilSys"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
-                  />
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold cursor-pointer"
+                  >
+                    <option value="Driver's License">Driver&apos;s License</option>
+                    <option value="Company ID">Company ID</option>
+                    <option value="PhilSys / National ID">PhilSys / National ID</option>
+                    <option value="UMID / SSS ID">UMID / SSS ID</option>
+                    <option value="Passport">Passport</option>
+                    <option value="Other Valid ID">Other Valid ID</option>
+                  </select>
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
@@ -34568,12 +34653,14 @@ import {
   AlertTriangle,
   Loader2,
   Trash2,
-  Send
+  Send,
+  Camera
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
 import { getCustomerBranchKey } from '../utils/rmaHelpers';
 import EmailChipInput from './EmailChipInput';
+import CameraCaptureModal from './CameraCaptureModal';
 
 const PRESET_REJECTION_REASONS = [
   'Item not purchased from our company / Invalid SI or DR',
@@ -34615,6 +34702,7 @@ export default function CustomerRejectClaimModal({
   const [notes, setNotes] = useState('');
   const [proofPhotos, setProofPhotos] = useState([]);
   const [isUploading, setIsUploading] = useState(false);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [customerEmailTo, setCustomerEmailTo] = useState('');
   const [customerEmailCc, setCustomerEmailCc] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -34845,21 +34933,32 @@ export default function CustomerRejectClaimModal({
                 ))}
               </div>
             )}
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] font-bold cursor-pointer">
-              {isUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-              <span>{isUploading ? 'Uploading...' : 'Upload Photo(s)'}</span>
-              <input
-                type="file"
-                accept="image/*"
-                multiple
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
                 disabled={isUploading || proofPhotos.length >= MAX_PROOF_PHOTOS}
-                onChange={(e) => {
-                  handlePhotoUpload(e.target.files);
-                  e.target.value = '';
-                }}
-                className="hidden"
-              />
-            </label>
+                onClick={() => setIsCameraOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-2xs cursor-pointer disabled:opacity-50 transition-colors"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>Timestamp Camera</span>
+              </button>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] font-bold cursor-pointer">
+                {isUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                <span>{isUploading ? 'Uploading...' : 'Upload Photo(s)'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={isUploading || proofPhotos.length >= MAX_PROOF_PHOTOS}
+                  onChange={(e) => {
+                    handlePhotoUpload(e.target.files);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </label>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -34904,6 +35003,17 @@ export default function CustomerRejectClaimModal({
           </button>
         </div>
       </form>
+      <CameraCaptureModal
+        isOpen={isCameraOpen}
+        onClose={() => setIsCameraOpen(false)}
+        title="Timestamp Camera — Rejection Inspection Proof"
+        subtitle="Stamps live PHT date/time & inspector tag"
+        tagText={currentUser?.name || 'Warehouse Inspection'}
+        onCapture={(file) => {
+          setIsCameraOpen(false);
+          if (file) handlePhotoUpload([file]);
+        }}
+      />
     </div>
   );
 }
@@ -36118,12 +36228,14 @@ import {
   Trash2,
   Send,
   ChevronDown,
-  ShieldAlert
+  ShieldAlert,
+  Camera
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
 import { resolveUnifiedReorderState } from '../utils/rmaHelpers';
 import EmailChipInput from './EmailChipInput';
+import CameraCaptureModal from './CameraCaptureModal';
 
 const MAX_WAREHOUSE_PHOTOS = 10;
 
@@ -36156,6 +36268,7 @@ export default function CustomerWarehouseReceiptModal({
   const [reorderById, setReorderById] = useState({});
   const [warehousePhotos, setWarehousePhotos] = useState([]);
   const [isUploading, setIsUploading] = useState(false);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [finalizeShortage, setFinalizeShortage] = useState(false);
   const [showAdminOverride, setShowAdminOverride] = useState(false);
   const [isSmUp, setIsSmUp] = useState(() =>
@@ -36307,7 +36420,7 @@ export default function CustomerWarehouseReceiptModal({
                 Confirm Warehouse Arrival ({list.length} RMA{list.length > 1 ? 's' : ''})
               </h3>
               <p className="text-[11px] text-emerald-100 leading-snug">
-                Batch: {firstPickup.pickup_batch_id || 'Single RMA'} • Verify actual received quantities before proceeding to Credit Memo / Replacement / Resolution.
+                Batch: {firstPickup.pickup_batch_id || (list.length > 1 ? `Consolidated Batch (${list.length} RMAs)` : 'Single RMA')} • Verify actual received quantities before proceeding to Credit Memo / Replacement / Resolution.
               </p>
             </div>
           </div>
@@ -36331,12 +36444,12 @@ export default function CustomerWarehouseReceiptModal({
           )}
 
           {/* Completeness Status Banner */}
-          <div className={`p-3 rounded-2xl border flex items-center justify-between gap-2 ${
+          <div className={`p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2 ${
             analysis.allComplete
               ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
               : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
           }`}>
-            <div className="flex items-center gap-2 font-bold">
+            <div className="flex items-center gap-2 font-bold min-w-0 flex-1">
               {analysis.allComplete ? (
                 <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
               ) : (
@@ -36348,6 +36461,22 @@ export default function CustomerWarehouseReceiptModal({
                   : `${analysis.incompleteCount} RMA(s) incomplete / short. Incomplete RMAs are blocked from Credit Memo / Replacement until completed.`}
               </span>
             </div>
+            {!analysis.allComplete && (
+              <button
+                type="button"
+                data-testid="receipt-mark-all-expected-btn"
+                onClick={() => {
+                  const next = {};
+                  analysis.rows.forEach(({ report: r, expected }) => {
+                    next[r.id] = expected;
+                  });
+                  setQtyById((prev) => ({ ...prev, ...next }));
+                }}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-2xs shrink-0 cursor-pointer transition-colors"
+              >
+                ✓ Mark All Expected
+              </button>
+            )}
           </div>
 
           {/* Quantity Verification: Table on >= sm Desktop, Stacked Cards on < sm Mobile */}
@@ -36575,21 +36704,32 @@ export default function CustomerWarehouseReceiptModal({
               </div>
             )}
 
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer">
-              {isUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-              <span>{isUploading ? 'Uploading...' : 'Upload Warehouse Item Photo(s)'}</span>
-              <input
-                type="file"
-                accept="image/*"
-                multiple
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
                 disabled={isUploading || warehousePhotos.length >= MAX_WAREHOUSE_PHOTOS}
-                onChange={(e) => {
-                  handlePhotoSelect(e.target.files);
-                  e.target.value = '';
-                }}
-                className="hidden"
-              />
-            </label>
+                onClick={() => setIsCameraOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-2xs cursor-pointer disabled:opacity-50 transition-colors"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>Timestamp Camera</span>
+              </button>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer">
+                {isUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                <span>{isUploading ? 'Uploading...' : 'Upload Warehouse Item Photo(s)'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={isUploading || warehousePhotos.length >= MAX_WAREHOUSE_PHOTOS}
+                  onChange={(e) => {
+                    handlePhotoSelect(e.target.files);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </label>
+            </div>
           </div>
 
           {/* Email Recipients */}
@@ -36658,6 +36798,17 @@ export default function CustomerWarehouseReceiptModal({
           </button>
         </div>
       </form>
+      <CameraCaptureModal
+        isOpen={isCameraOpen}
+        onClose={() => setIsCameraOpen(false)}
+        title="Timestamp Camera — Warehouse Arrival Proof"
+        subtitle="Stamps live PHT date/time & warehouse receiving tag"
+        tagText={currentUser?.name || 'Warehouse Receiving'}
+        onCapture={(file) => {
+          setIsCameraOpen(false);
+          if (file) handlePhotoSelect([file]);
+        }}
+      />
     </div>
   );
 }
@@ -48137,48 +48288,18 @@ export default function QuickRMAActionModal({
           {/* 3. Report Loaded */}
           {report && (
             <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 rounded-2xl p-4 space-y-3">
-              {/* (a) Stream Switcher: Customer Hub <-> Supplier RTV */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Stream Switcher:
-                  </span>
-                  <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
-                    isSupplierStream
-                      ? 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-200 dark:border-purple-800'
-                      : 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
-                  }`}>
-                    {isSupplierStream ? 'Supplier RTV (Outbound)' : 'Customer Hub (Inbound)'}
-                  </span>
-                </div>
-                <div className="bg-slate-200/80 dark:bg-slate-900 p-1 rounded-xl border border-slate-300/80 dark:border-slate-700 flex items-center justify-between gap-1 shadow-2xs">
-                  <button
-                    type="button"
-                    disabled={isUpdatingType}
-                    onClick={() => handleToggleRmaType('customer_inbound')}
-                    className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                      !isSupplierStream
-                        ? 'bg-blue-600 text-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <Package className="w-3.5 h-3.5 shrink-0" />
-                    <span>Customer Hub</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isUpdatingType}
-                    onClick={() => handleToggleRmaType('supplier_outbound')}
-                    className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                      isSupplierStream
-                        ? 'bg-purple-600 text-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <Building2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>Supplier RTV</span>
-                  </button>
-                </div>
+              {/* Stream indicator badge (Stream Switcher isolated in Advanced / Danger Zone) */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Workflow Stream:
+                </span>
+                <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                  isSupplierStream
+                    ? 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-200 dark:border-purple-800'
+                    : 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
+                }`}>
+                  {isSupplierStream ? 'Supplier RTV (Outbound)' : 'Customer Hub (Inbound)'}
+                </span>
               </div>
 
               {typeFeedback && (
@@ -49168,103 +49289,116 @@ export default function QuickRMAActionModal({
                   );
                 })()}
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {onOpenSimpleSupplierWizard && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenSimpleSupplierWizard(report)}
-                      className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-                    >
-                      <Zap className="w-3.5 h-3.5" />
-                      <span>
-                        {isSupplierStream
-                          ? 'Open 4-Choice / Pickup Window'
-                          : (outcome.hasDecision ? 'Edit Resolution / Handover' : 'Process Resolution / Handover')}
-                      </span>
-                    </button>
-                  )}
-
-                  {outcome.formType && onOpenSupplierPickupForm && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenSupplierPickupForm(report)}
-                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-                    >
-                      <FileCheck2 className="w-3.5 h-3.5" />
-                      <span>
-                        📄 {outcome.formType === 'replacement'
-                          ? 'Replacement Form'
-                          : (isSupplierStream ? 'Debit Claim Form' : 'Credit Memo Form')}
-                      </span>
-                    </button>
-                  )}
-
-                  {(() => {
-                    const defaultCfg = notificationService.getDailyFollowUpConfig();
-                    const wfInfo = getCleanHumanWorkflowStatus(report, savedProductsList, {
-                      customerFollowUpDefaultEnabled: defaultCfg.customerFollowUpDefaultEnabled,
-                      testStepIntervalSeconds: defaultCfg.testStepIntervalSeconds
-                    });
-                    const wf = wfInfo.workflow;
-                    const custPickupInfo = aiMetadata?.customer_pickup || {};
-                    const hasCustomerInfo = Boolean(
-                      custPickupInfo.destination_name ||
-                      pickupInfo?.customer_name ||
-                      pickupInfo?.customer_email_to ||
-                      custPickupInfo.customer_email_to ||
-                      (report?.store_branch && report.store_branch !== 'Direct Return')
-                    );
-                    return (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setIsFollowUpModalOpen(true)}
-                          className="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/70 dark:hover:bg-amber-900 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-xs font-black flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Clock className="w-3.5 h-3.5" />
-                          <span>
-                            {isSupplierStream
-                              ? (!wf.party.hasValidSupplier ? '+ Set Supplier & Email' : 'Edit Supplier & Email')
-                              : (!hasCustomerInfo ? '+ Set Customer & Email' : 'Edit Customer & Email')}
-                          </span>
-                        </button>
-                        {!wf.isClosed && (
+                {(() => {
+                  const custStage = !isSupplierStream ? getCustomerRmaStage(report, outcome) : null;
+                  const canResolveCustomer = isSupplierStream || custStage === 'complete_received' || custStage === 'resolved';
+                  return (
+                    <div className="space-y-2">
+                      {!canResolveCustomer && (
+                        <div className="px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-[11px] font-semibold text-blue-900 dark:text-blue-200">
+                          Complete <strong>Dispatch Pickup</strong> and <strong>Warehouse Arrival</strong> from the Customer Hub queue before issuing Credit Memo / Replacement or closing this ticket.
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {onOpenSimpleSupplierWizard && canResolveCustomer && (
                           <button
                             type="button"
-                            disabled={isFollowUpBusy}
-                            onClick={async () => {
-                              setIsFollowUpBusy(true);
-                              setFollowUpFeedback(null);
-                              try {
-                                const updated = await catalogService.closeFollowUpCase(report, {
-                                  markPickedUp: true,
-                                  reason: isSupplierStream ? 'Picked Up — Case Closed' : 'Customer Return — Case Closed',
-                                  actorName: verifiedAdmin?.name || currentUser?.name || 'Admin'
-                                });
-                                setReport(updated);
-                                onReportUpdated?.(updated);
-                                onRefresh?.();
-                                setFollowUpFeedback({
-                                  type: 'success',
-                                  text: isSupplierStream
-                                    ? 'Case closed & 10-day countdown stopped.'
-                                    : 'Customer return case marked closed.'
-                                });
-                              } catch (e) {
-                                setFollowUpFeedback({ type: 'error', text: e?.message || 'Failed closing case.' });
-                              } finally {
-                                setIsFollowUpBusy(false);
-                              }
-                            }}
-                            className="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                            onClick={() => onOpenSimpleSupplierWizard(report)}
+                            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
                           >
-                            <span>✓ Case Close</span>
+                            <Zap className="w-3.5 h-3.5" />
+                            <span>
+                              {isSupplierStream
+                                ? 'Open 4-Choice / Pickup Window'
+                                : (outcome.hasDecision ? 'Edit Resolution' : 'Process Resolution')}
+                            </span>
                           </button>
                         )}
-                      </>
-                    );
-                  })()}
-                </div>
+
+                        {outcome.formType && onOpenSupplierPickupForm && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenSupplierPickupForm(report)}
+                            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                          >
+                            <FileCheck2 className="w-3.5 h-3.5" />
+                            <span>
+                              {outcome.formType === 'replacement'
+                                ? 'Replacement Form'
+                                : (isSupplierStream ? 'Debit Claim Form' : 'Credit Memo Form')}
+                            </span>
+                          </button>
+                        )}
+
+                        {(() => {
+                          const defaultCfg = notificationService.getDailyFollowUpConfig();
+                          const wfInfo = getCleanHumanWorkflowStatus(report, savedProductsList, {
+                            customerFollowUpDefaultEnabled: defaultCfg.customerFollowUpDefaultEnabled,
+                            testStepIntervalSeconds: defaultCfg.testStepIntervalSeconds
+                          });
+                          const wf = wfInfo.workflow;
+                          const custPickupInfo = aiMetadata?.customer_pickup || {};
+                          const hasCustomerInfo = Boolean(
+                            custPickupInfo.destination_name ||
+                            pickupInfo?.customer_name ||
+                            pickupInfo?.customer_email_to ||
+                            custPickupInfo.customer_email_to ||
+                            (report?.store_branch && report.store_branch !== 'Direct Return')
+                          );
+                          return (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setIsFollowUpModalOpen(true)}
+                                className="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/70 dark:hover:bg-amber-900 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <Building2 className="w-3.5 h-3.5" />
+                                <span>
+                                  {isSupplierStream
+                                    ? (!wf.party.hasValidSupplier ? '+ Set Supplier & Email' : 'Edit Supplier & Email')
+                                    : (!hasCustomerInfo ? '+ Set Customer & Email' : 'Edit Customer & Email')}
+                                </span>
+                              </button>
+                              {!wf.isClosed && canResolveCustomer && (
+                                <button
+                                  type="button"
+                                  disabled={isFollowUpBusy}
+                                  onClick={async () => {
+                                    setIsFollowUpBusy(true);
+                                    setFollowUpFeedback(null);
+                                    try {
+                                      const updated = await catalogService.closeFollowUpCase(report, {
+                                        markPickedUp: true,
+                                        reason: isSupplierStream ? 'Picked Up — Case Closed' : 'Customer Return — Case Closed',
+                                        actorName: verifiedAdmin?.name || currentUser?.name || 'Admin'
+                                      });
+                                      setReport(updated);
+                                      onReportUpdated?.(updated);
+                                      onRefresh?.();
+                                      setFollowUpFeedback({
+                                        type: 'success',
+                                        text: isSupplierStream
+                                          ? 'Case closed & 10-day countdown stopped.'
+                                          : 'Customer return case marked closed.'
+                                      });
+                                    } catch (e) {
+                                      setFollowUpFeedback({ type: 'error', text: e?.message || 'Failed closing case.' });
+                                    } finally {
+                                      setIsFollowUpBusy(false);
+                                    }
+                                  }}
+                                  className="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                                >
+                                  <span>✓ Case Close</span>
+                                </button>
+                              )}
+                            </>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {followUpFeedback && (
                   <div className={`p-2 rounded-xl border text-[11px] font-bold ${
@@ -49378,7 +49512,7 @@ export default function QuickRMAActionModal({
                           type="text"
                           value={reorderNotesInput}
                           onChange={(e) => setReorderNotesInput(e.target.value)}
-                          placeholder="Supplier replacement PO notes..."
+                          placeholder={isSupplierStream ? 'Supplier replacement PO notes...' : 'Stock replenishment / PO notes...'}
                           className="w-full px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                         />
                       </div>
@@ -49758,12 +49892,51 @@ export default function QuickRMAActionModal({
                       <span>Advanced / Danger Zone</span>
                     </span>
                     <span className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500">
-                      <span>Workflow Reset</span>
+                      <span>Stream Switcher &amp; Workflow Reset</span>
                       {isOverviewDangerOpen ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
                     </span>
                   </button>
                   {isOverviewDangerOpen && (
-                    <div className="p-3 bg-white dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                    <div className="p-3 bg-white dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-700 space-y-3">
+                      <div className="space-y-1.5 pb-3 border-b border-slate-200 dark:border-slate-700">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">
+                            Reclassify Stream (Customer Hub ↔ Supplier RTV)
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-500">
+                            {isSupplierStream ? 'Supplier RTV' : 'Customer Hub'}
+                          </span>
+                        </div>
+                        <div className="bg-slate-200/80 dark:bg-slate-900 p-1 rounded-xl border border-slate-300/80 dark:border-slate-700 flex items-center justify-between gap-1 shadow-2xs">
+                          <button
+                            type="button"
+                            disabled={isUpdatingType}
+                            onClick={() => handleToggleRmaType('customer_inbound')}
+                            className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                              !isSupplierStream
+                                ? 'bg-blue-600 text-white shadow-xs'
+                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            <Package className="w-3.5 h-3.5 shrink-0" />
+                            <span>Customer Hub</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isUpdatingType}
+                            onClick={() => handleToggleRmaType('supplier_outbound')}
+                            className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                              isSupplierStream
+                                ? 'bg-purple-600 text-white shadow-xs'
+                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            <Building2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>Supplier RTV</span>
+                          </button>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="space-y-0.5 text-xs min-w-0 flex-1">
                         <div className="font-bold text-slate-900 dark:text-white">
                           {isSupplierStream
@@ -49824,6 +49997,7 @@ export default function QuickRMAActionModal({
                         <RefreshCw className={`w-3.5 h-3.5 ${isFollowUpBusy ? 'animate-spin' : ''}`} />
                         <span>{isFollowUpBusy ? 'Resetting...' : (isSupplierStream ? 'Reset Timeline' : 'Reset to Pending')}</span>
                       </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -52678,7 +52852,9 @@ export default function RMATimelineAudit({
       actor: report.inspected_by || 'Admin / Quick Process',
       icon: Tag,
       color: 'bg-indigo-500 text-white',
-      details: `Matched to catalog • Supplier: ${report.supplier_name || 'Pending Assignment'} • Unit Price: ₱${Number(report.price || 0).toFixed(2)}`,
+      details: report.rma_type === 'supplier_outbound'
+        ? `Matched to catalog • Supplier: ${report.supplier_name || 'Pending Assignment'} • Unit Price: ₱${Number(report.price || 0).toFixed(2)}`
+        : `Matched to catalog • Unit Price: ₱${Number(report.price || 0).toFixed(2)}`,
       badge: 'STAGE 2: CATALOG'
     });
   }
@@ -58309,6 +58485,7 @@ export default function SimpleSupplierRtvWizardModal({
       activeBatchSnapshot
         .map((r) => r?.ai_document_metadata?.supplier_pickup?.processed_by || r?.ai_document_metadata?.simple_rtv_updated_by)
         .find((v) => String(v || '').trim()) ||
+      activeUser?.name ||
       ''
     ).trim();
     setProcessedBy(savedProcessor);
@@ -59382,7 +59559,7 @@ export default function SimpleSupplierRtvWizardModal({
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="text-xs font-black text-indigo-950 dark:text-indigo-100 flex items-center flex-wrap gap-1.5">
                     <Plus className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                    <span>Add / Bundle Another RMA to This Pickup</span>
+                    <span>{isSupplierStream ? 'Add / Bundle Another RMA to This Pickup' : 'Add / Bundle Another RMA to This Resolution'}</span>
                     <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-mono">
                       {activeBatchReports.length} RMA{activeBatchReports.length === 1 ? '' : 's'}
                     </span>
@@ -59594,12 +59771,12 @@ export default function SimpleSupplierRtvWizardModal({
             )}
 
             {/* Item Summary Card */}
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="min-w-0 flex-1">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 flex-wrap">
                   <span>Reported Product / Contents</span>
                 </div>
-                <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                <div className="text-sm font-bold text-slate-900 dark:text-white break-words leading-snug">
                   {isConsolidatedBatch
                     ? `${activeBatchReports.length} Consolidated RMAs (${batchSummary.items.length} Line Item${batchSummary.items.length > 1 ? 's' : ''})`
                     : (activeReport.name || activeReport.product_name || activeReport.barcode)}
@@ -59813,30 +59990,45 @@ export default function SimpleSupplierRtvWizardModal({
                     </div>
 
                     {chosenOptionObj.needsPickupForm ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <button
-                          type="button"
-                          disabled={isSaving}
-                          onClick={() => handleSaveSimpleDecision(chosenOptionObj.id, true)}
-                          className="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
-                        >
-                          <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-                          <span>Save Choice Only (Waiting for Driver)</span>
-                        </button>
+                      <div className="space-y-2.5">
+                        {(supplierMissing || processedByMissing) && (
+                          <div className="px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs font-semibold">
+                            Please complete {supplierMissing ? (isSupplierStream ? 'Supplier Name' : 'Customer / Store Branch Name') : ''}{supplierMissing && processedByMissing ? ' and ' : ''}{processedByMissing ? 'Processed By (Staff Full Name)' : ''} above to continue.
+                          </div>
+                        )}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            disabled={isSaving}
+                            onClick={() => handleSaveSimpleDecision(chosenOptionObj.id, true)}
+                            className="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+                          >
+                            <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                            <span>
+                              {isSupplierStream
+                                ? 'Save Choice Only (Waiting for Driver)'
+                                : 'Save Resolution Draft'}
+                            </span>
+                          </button>
 
-                        <button
-                          type="button"
-                          disabled={isSaving}
-                          onClick={() => handleSaveSimpleDecision(chosenOptionObj.id, false)}
-                          className="px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
-                        >
-                          <Truck className="w-4 h-4 shrink-0" />
-                          <span>
-                            {isAlreadyPickedUp
-                              ? 'Edit Pickup Details, Emails & Photos →'
-                              : 'Driver Is Here — Upload Photos & Print Letter →'}
-                          </span>
-                        </button>
+                          <button
+                            type="button"
+                            disabled={isSaving}
+                            onClick={() => handleSaveSimpleDecision(chosenOptionObj.id, false)}
+                            className="px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
+                          >
+                            {isSupplierStream ? <Truck className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
+                            <span>
+                              {isSupplierStream
+                                ? (isAlreadyPickedUp
+                                  ? 'Edit Pickup Details, Emails & Photos →'
+                                  : 'Driver Is Here — Upload Photos & Print Letter →')
+                                : (isAlreadyPickedUp
+                                  ? 'Edit Resolution Details, Emails & Form →'
+                                  : 'Finalize & Print Customer Form →')}
+                            </span>
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <div className="space-y-3">
@@ -59851,7 +60043,9 @@ export default function SimpleSupplierRtvWizardModal({
                                 ? 'bg-amber-400 text-slate-950'
                                 : 'bg-slate-700 text-slate-300'
                                 }`}>
-                                {scrapNeedsReorder ? 'YES — Queue for Supplier Re-Order' : 'NO — Write-Off Only'}
+                                {scrapNeedsReorder
+                                  ? (isSupplierStream ? 'YES — Queue for Supplier Re-Order' : 'YES — Flag for Stock Replenishment')
+                                  : 'NO — Write-Off Only'}
                               </span>
                             </div>
                             <div className="grid grid-cols-2 gap-2">
@@ -64850,7 +65044,25 @@ function normalizeCreditMemosToReports(creditMemos = [], allReports = []) {
           }
         ];
     const cleanNotes = stripCreditMemoMetaTag(memo.clean_notes ?? memo.notes ?? '');
-    const customerLabel = !isPlaceholderSupplier(memo.supplier_name) ? memo.supplier_name : 'Wholesale Customer';
+    let parsedMemoNotes = {};
+    if (memo.notes && typeof memo.notes === 'string') {
+      try {
+        const parsed = JSON.parse(memo.notes);
+        if (parsed && typeof parsed === 'object') parsedMemoNotes = parsed;
+      } catch { }
+    }
+    const isReplacementMemo =
+      String(memo.resolution_type || parsedMemoNotes.resolution_type || '').toLowerCase() === 'replacement' ||
+      String(memo.credit_memo_number || '').toUpperCase().startsWith('REP-');
+    const resolvedDisposition = isReplacementMemo ? 'customer_exchange' : 'customer_credit';
+    const memoCustomerBranch =
+      memo.store_branch ||
+      parsedMemoNotes.customer_branch ||
+      parsedMemoNotes.store_branch ||
+      memo.customer_name ||
+      parsedMemoNotes.customer_name ||
+      '';
+    const customerLabel = !isPlaceholderSupplier(memoCustomerBranch) ? memoCustomerBranch : 'Wholesale Customer';
     const issuedAt = memo.credit_issued_at || memo.created_at || new Date().toISOString();
 
     rows.forEach((row, rowIdx) => {
@@ -64880,24 +65092,25 @@ function normalizeCreditMemosToReports(creditMemos = [], allReports = []) {
         unit_name: row.unit_name || linked?.unit_name || 'pc',
         price: Number(row.unit_price ?? linked?.price ?? 0),
         price_with_vat: Number(row.unit_price ?? linked?.price_with_vat ?? linked?.price ?? 0),
-        store_branch: linked?.store_branch || customerLabel,
-        customer_name: linked?.customer_name || customerLabel,
-        ae_name: memo.customer_ae_name || linked?.ae_name || '',
-        ae_email: memo.customer_ae_email || linked?.ae_email || '',
+        store_branch: linked?.store_branch || linkedMeta?.store_branch || memoCustomerBranch || customerLabel,
+        customer_name: linked?.customer_name || linkedMeta?.customer_name || memo.customer_name || customerLabel,
+        ae_name: memo.customer_ae_name || linked?.ae_name || linkedMeta?.ae_name || '',
+        ae_email: memo.customer_ae_email || linked?.ae_email || linkedMeta?.ae_email || '',
         notes: cleanNotes || linked?.notes || '',
         is_test_mode: Boolean(isTestRecord(memo) || isTestRecord(linked)),
         ai_document_metadata: {
           ...linkedMeta,
           our_company_name: memo.company || memo.our_company_name || linkedMeta.our_company_name || '',
-          simple_rtv_disposition: 'customer_credit',
+          simple_rtv_disposition: resolvedDisposition,
           simple_rtv_updated_at: issuedAt,
           customer_pickup: {
             ...linkedCustomerPickup,
-            destination_name: linkedCustomerPickup.destination_name || customerLabel
+            destination_name: linkedCustomerPickup.destination_name || linkedCustomerPickup.destination || customerLabel,
+            destination_address: linkedCustomerPickup.destination_address || memoCustomerBranch || linkedMeta?.store_branch || ''
           },
           supplier_pickup: {
             ...linkedPickup,
-            disposition: 'customer_credit',
+            disposition: resolvedDisposition,
             claim_number: memo.credit_memo_number || linkedPickup.claim_number || '',
             customer_name: linkedPickup.customer_name || customerLabel,
             finance_head: memo.credit_issued_by || linkedPickup.finance_head || 'Analiza B. Benoza',
@@ -65035,9 +65248,12 @@ export default function SupplierPickupFormModal({
   const partyCandidates = isCustomerStream
     ? [
         customerPickup.destination_name,
+        customerPickup.destination,
         pickup.customer_name,
-        primaryReport.store_branch,
         primaryReport.customer_name,
+        meta.customer_name,
+        primaryReport.store_branch,
+        meta.store_branch,
         primaryReport.reporter_name
       ]
     : [
@@ -65058,7 +65274,9 @@ export default function SupplierPickupFormModal({
   const customerAddressDisplay =
     customerPickup.destination_address ||
     pickup.customer_address ||
-    (primaryReport.store_branch && primaryReport.store_branch !== partyDisplayName ? primaryReport.store_branch : '');
+    ((primaryReport.store_branch || meta.store_branch) && (primaryReport.store_branch || meta.store_branch) !== partyDisplayName
+      ? (primaryReport.store_branch || meta.store_branch)
+      : (primaryReport.store_branch || meta.store_branch || ''));
   const customerContactDisplay =
     customerPickup.destination_contact_phone ||
     pickup.contact_phone ||
@@ -65089,6 +65307,8 @@ export default function SupplierPickupFormModal({
   const isReplacementForm =
     dispositionCode === 'supplier_exchange' ||
     dispositionCode === 'customer_exchange' ||
+    dispositionCode === 'replacement' ||
+    String(claimNumber || '').toUpperCase().startsWith('REP-') ||
     outcome.choiceKey === 'replacement';
 
   const formHeaderTitle = isCustomerStream
@@ -65523,8 +65743,8 @@ export default function SupplierPickupFormModal({
               }`}
               title="Click to edit Finance Head name"
             />
-            <div className="text-[7.5px] font-mono font-bold text-black mt-1">
-              Prepared Date &amp; Time (YYYY-MM-DD HH:mm): {preparedDateTime}
+            <div className="text-[7.5px] font-mono font-bold text-black mt-1 whitespace-nowrap">
+              Prepared: {preparedDateTime}
             </div>
           </div>
 
@@ -65565,8 +65785,8 @@ export default function SupplierPickupFormModal({
               title="Click to edit Prepared By name"
             />
             <div className="text-[8px] text-black mt-0.5">Printed Name &amp; Date</div>
-            <div className="text-[7.5px] font-mono font-bold text-black mt-0.5">
-              Prepared Date &amp; Time (YYYY-MM-DD HH:mm): {preparedDateTime}
+            <div className="text-[7.5px] font-mono font-bold text-black mt-0.5 whitespace-nowrap">
+              Prepared: {preparedDateTime}
             </div>
           </div>
 
@@ -65605,7 +65825,7 @@ export default function SupplierPickupFormModal({
                 Letter {modalTitleLabel} — {rmaDisplayHeadline}
               </h2>
               <p className="text-[11px] sm:text-xs text-slate-300 truncate">
-                8.5&quot; × 11&quot; Letter • Pure B&amp;W Ink-Saver ({totalCopiesCount} Copy Paper{totalCopiesCount === 1 ? '' : 's'}) • {outcome.label}
+                8.5&quot; × 11&quot; Letter • Pure B&amp;W Ink-Saver ({isCompactMode ? '1 Sheet • 2 Copies Cut 50%' : `${totalCopiesCount} Copy Paper${totalCopiesCount === 1 ? '' : 's'}`}) • {outcome.label}
               </p>
             </div>
           </div>
@@ -65620,7 +65840,7 @@ export default function SupplierPickupFormModal({
         </div>
 
         {/* Non-Printed Page Separation & Customizable Copy Count Control Bar */}
-        <div className="shrink-0 px-4 sm:px-6 py-2.5 bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 space-y-2 text-xs print:hidden">
+        <div className="shrink-0 px-3 sm:px-6 py-2 sm:py-2.5 bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 space-y-2 text-xs max-h-[34vh] overflow-y-auto sm:max-h-none sm:overflow-visible print:hidden">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200">
@@ -65767,7 +65987,7 @@ export default function SupplierPickupFormModal({
                 onClick={() => handleApplyCopyPreset(1, 1)}
                 className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-[11px] font-black text-slate-700 dark:text-slate-200 cursor-pointer"
               >
-                1 + 1 (2 Papers)
+                {isCompactMode ? '1 + 1 (1 Sheet Cut 50%)' : '1 + 1 (2 Papers)'}
               </button>
               <button
                 type="button"
@@ -65779,7 +65999,9 @@ export default function SupplierPickupFormModal({
             </div>
 
             <span className="text-[11px] font-mono font-black text-slate-700 dark:text-slate-200">
-              Total Output: {totalCopiesCount} Cop{totalCopiesCount === 1 ? 'y' : 'ies'}
+              {isCompactMode
+                ? 'Total Output: 1 Sheet (2 Copies)'
+                : `Total Output: ${totalCopiesCount} Paper${totalCopiesCount === 1 ? '' : 's'} (${totalCopiesCount} Cop${totalCopiesCount === 1 ? 'y' : 'ies'})`}
             </span>
           </div>
 
@@ -65807,10 +66029,10 @@ export default function SupplierPickupFormModal({
           )}
         </div>
 
-        {/* Scrollable Letter Sheet Preview */}
-        <div className="flex-1 overflow-y-auto overscroll-contain p-3 sm:p-6 bg-slate-200 dark:bg-slate-950 flex justify-center">
+        {/* Scrollable Letter Sheet Preview (horizontal scroll on narrow mobile so Letter columns never squish) */}
+        <div className="flex-1 overflow-auto overscroll-contain p-3 sm:p-6 bg-slate-200 dark:bg-slate-950 flex justify-start sm:justify-center">
           {totalCopiesCount === 0 ? (
-            <div className="my-auto p-8 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-2xl text-center space-y-2 max-w-md">
+            <div className="my-auto mx-auto p-8 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-2xl text-center space-y-2 max-w-md">
               <AlertTriangle className="w-8 h-8 text-rose-500 mx-auto" />
               <p className="text-sm font-black text-slate-900 dark:text-white">No Copies Selected (0 Total Copies)</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -65820,7 +66042,7 @@ export default function SupplierPickupFormModal({
           ) : isCompactMode ? (
             <div
               id="letter-supplier-pickup-form"
-              className="w-full max-w-[816px] bg-white p-4 sm:p-6 shadow-lg border border-black my-auto flex flex-col justify-between"
+              className="w-[740px] sm:w-full min-w-[680px] sm:min-w-0 max-w-[816px] shrink-0 bg-white p-4 sm:p-6 shadow-lg border border-black my-auto flex flex-col justify-between"
             >
               {renderFormCopy(copiesList[0].title, 'pickup-copy-compact', copiesList[0].key)}
 
@@ -65840,7 +66062,7 @@ export default function SupplierPickupFormModal({
           ) : (
             <div
               id="letter-supplier-pickup-form"
-              className="w-full max-w-[816px] bg-white p-4 sm:p-6 shadow-lg border border-black my-auto space-y-6"
+              className="w-[740px] sm:w-full min-w-[680px] sm:min-w-0 max-w-[816px] shrink-0 bg-white p-4 sm:p-6 shadow-lg border border-black my-auto space-y-6"
             >
               {copiesList.map((cp, idx) => (
                 <React.Fragment key={cp.key}>
@@ -88252,12 +88474,13 @@ export function generatePickupFormPdfAttachment({
       || (isCustomerStream ? 'Wholesale Customer' : 'Pending Assignment');
 
     const dispositionCode = String(pickup.disposition || meta.simple_rtv_disposition || primaryReport.disposition || '').toLowerCase();
+    const claimNumber = outcome.claimNumber || pickup.claim_number || '';
     const isReplacementForm =
       dispositionCode === 'supplier_exchange' ||
       dispositionCode === 'customer_exchange' ||
+      dispositionCode === 'replacement' ||
+      String(claimNumber || '').toUpperCase().startsWith('REP-') ||
       outcome.choiceKey === 'replacement';
-
-    const claimNumber = outcome.claimNumber || pickup.claim_number || '';
     const formHeaderTitle = isCustomerStream
       ? (isReplacementForm
         ? 'CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM'
@@ -91318,7 +91541,8 @@ export function getCustomerRmaStage(item, precomputedOutcome = null) {
     'buffer_dispatched'
   ].includes(st);
 
-  if (isRejected || isTerminalStatus || outcome?.hasDecision) {
+  const hasLinkedCreditMemo = Boolean(item?.credit_memo_number || meta?.credit_memo_number);
+  if (isRejected || isTerminalStatus || outcome?.hasDecision || hasLinkedCreditMemo) {
     return 'resolved';
   }
 
@@ -91382,12 +91606,21 @@ export function getCustomerHubStageDisplay(item, precomputedOutcome = null) {
   }
 
   if (stage === 'resolved') {
+    const resolvedLabel = outcome?.hasDecision
+      ? outcome.label
+      : (item?.credit_memo_number || meta?.credit_memo_number ? '✅ Credit Memo Issued' : '✅ Resolved');
+    const resolvedShort = outcome?.hasDecision
+      ? outcome.shortStatus
+      : (item?.credit_memo_number || meta?.credit_memo_number ? 'Credit Memo Issued' : 'Resolved');
+    const resolvedBadgeClass = outcome?.hasDecision && outcome?.badgeColor
+      ? outcome.badgeColor
+      : 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700';
     return {
       key: 'resolved',
       stage: 'resolved',
-      label: outcome?.label || 'Resolved',
-      shortLabel: outcome?.shortStatus || 'Resolved',
-      badgeClass: outcome?.badgeColor || 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700',
+      label: resolvedLabel,
+      shortLabel: resolvedShort,
+      badgeClass: resolvedBadgeClass,
       interactive: false,
       receivedQty,
       expectedQty

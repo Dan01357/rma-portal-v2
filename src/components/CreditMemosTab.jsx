@@ -352,6 +352,26 @@ export default function CreditMemosTab({
     }
   };
 
+  const resolveMemoCustomerName = (memo) => {
+    if (!memo) return 'Direct Customer Return';
+    let parsedNotes = {};
+    if (memo.notes && typeof memo.notes === 'string') {
+      try {
+        const parsed = JSON.parse(memo.notes);
+        if (parsed && typeof parsed === 'object') parsedNotes = parsed;
+      } catch { }
+    }
+    return (
+      memo.store_branch ||
+      memo.customer_name ||
+      parsedNotes.customer_branch ||
+      parsedNotes.store_branch ||
+      parsedNotes.customer_name ||
+      memo.company_branch ||
+      'Direct Customer Return'
+    );
+  };
+
   // Genuine Excel (.xlsx) Export with numeric/currency formatting and plain-text barcodes/IDs
   const handleExportXlsx = async () => {
     if (!processedMemos.length) return;
@@ -386,7 +406,7 @@ export default function CreditMemosTab({
         m.credit_memo_number || '',
         m.rma_number || '',
         dateStr,
-        m.supplier_name || 'Savemore',
+        resolveMemoCustomerName(m),
         m.barcode || '',
         m.product_name || '',
         Number(m.quantity || 1),
@@ -863,8 +883,8 @@ export default function CreditMemosTab({
                                     🔗 Consolidated ({count} RMAs)
                                   </span>
                                 )}
-                                <div className="text-[10px] text-slate-500 font-sans mt-0.5 truncate">
-                                  {memo.supplier_name || 'Savemore'}
+                                <div className="text-[11px] text-slate-600 dark:text-slate-300 font-sans mt-0.5 break-words leading-snug" title={resolveMemoCustomerName(memo)}>
+                                  {resolveMemoCustomerName(memo)}
                                 </div>
                               </>
                             );
@@ -872,12 +892,13 @@ export default function CreditMemosTab({
                         </td>
 
                         {/* Product Name & Barcode */}
-                        <td className="py-2.5 px-2.5 max-w-[175px]">
-                          <div className="font-bold text-slate-900 dark:text-white truncate" title={memo.product_name}>
+                        <td className="py-2.5 px-2.5 min-w-[220px] max-w-[300px]">
+                          <div className="font-bold text-slate-900 dark:text-white leading-snug break-words" title={memo.product_name}>
                             {memo.product_name}
                           </div>
-                          <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                            {memo.barcode} {memo.sku ? `• ${memo.sku}` : ''}
+                          <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap gap-x-1.5">
+                            <span className="whitespace-nowrap">{memo.barcode}</span>
+                            {memo.sku && <span className="whitespace-nowrap">• {memo.sku}</span>}
                           </div>
                         </td>
 
