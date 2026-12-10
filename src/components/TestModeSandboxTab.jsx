@@ -13,7 +13,9 @@ import {
   Clock,
   Play,
   RefreshCw,
-  Sliders
+  Sliders,
+  Receipt,
+  ArrowRightLeft
 } from 'lucide-react';
 import {
   computeFourStepWorkflow,
@@ -23,6 +25,9 @@ import {
 import { notificationService, SETTINGS_SYNC_EVENT } from '../services/notificationService';
 import CustomerHubTab from './CustomerHubTab';
 import SupplierClaimsTab from './SupplierClaimsTab';
+import CreditMemosTab from './CreditMemosTab';
+import DebitClaimsTab from './DebitClaimsTab';
+import ReplacementsLedgerTab, { buildReplacementLedgerRows } from './ReplacementsLedgerTab';
 import { copyTextSafe } from '../utils/clipboard';
 
 export default function TestModeSandboxTab({
@@ -62,11 +67,24 @@ export default function TestModeSandboxTab({
   onOpenSimpleWizard,
   onOpenPickupForm
 }) {
-  const [internalSubTab, setInternalSubTab] = useState('customer');
-  const rawSubTab = controlledSubTab || internalSubTab;
-  const activeSubTab = rawSubTab === 'supplier' ? 'supplier' : 'customer';
+  const [internalSubTab, setInternalSubTab] = useState('customer_returns');
+  const normalizeSandboxTab = (t) => {
+    const val = String(t || '').trim();
+    if (val === 'customer') return 'customer_returns';
+    if (val === 'supplier') return 'supplier_rtv';
+    const allowed = new Set([
+      'customer_returns',
+      'customer_credit_memos',
+      'customer_replacements',
+      'supplier_rtv',
+      'supplier_debit_claims',
+      'supplier_replacements'
+    ]);
+    return allowed.has(val) ? val : 'customer_returns';
+  };
+  const activeSubTab = normalizeSandboxTab(controlledSubTab || internalSubTab);
   const setActiveSubTab = (nextTab) => {
-    const normalized = nextTab === 'supplier' ? 'supplier' : 'customer';
+    const normalized = normalizeSandboxTab(nextTab);
     if (onSubTabChange) {
       onSubTabChange(normalized);
     } else {
@@ -227,6 +245,24 @@ export default function TestModeSandboxTab({
       return disp.includes('rtv') || disp.includes('vendor') || disp.includes('supplier exchange') || disp.includes('supplier credit') || disp.includes('supplier_credit') || disp.includes('supplier_exchange');
     }).length;
   }, [testReportsList]);
+
+  const sandboxCustomerReplacementsCount = useMemo(() => {
+    return buildReplacementLedgerRows({
+      reportsList: testReportsList,
+      savedProductsList,
+      stream: 'customer',
+      isTestMode: true
+    }).length;
+  }, [testReportsList, savedProductsList]);
+
+  const sandboxSupplierReplacementsCount = useMemo(() => {
+    return buildReplacementLedgerRows({
+      reportsList: testReportsList,
+      savedProductsList,
+      stream: 'supplier',
+      isTestMode: true
+    }).length;
+  }, [testReportsList, savedProductsList]);
 
   const totalSandboxRecords = testReportsList.length + testCreditMemosList.length;
 
@@ -466,37 +502,105 @@ export default function TestModeSandboxTab({
         )}
       </div>
 
-      {/* 2. Standardized Symmetrical 2-Hub Sandbox Sub-Tabs Bar */}
-      <div className="grid grid-cols-1 sm:inline-flex sm:items-center gap-1.5 sm:gap-2 bg-slate-200/80 dark:bg-slate-800/80 p-1.5 sm:p-1 rounded-2xl w-full sm:w-auto">
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('customer')}
-          className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-black flex items-center justify-center sm:justify-start gap-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeSubTab === 'customer'
-              ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-          }`}
-        >
-          <FileText className="w-4 h-4 text-blue-600 shrink-0" />
-          <span>Sandbox Customer RMAs ({sandboxCustomerCount})</span>
-        </button>
+      {/* 2. Mirrored 6-View Sandbox Sub-Tabs Bar (Customer Hub 3 + Supplier RTV 3) */}
+      <div className="bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900/60 rounded-2xl p-2.5 space-y-2 shadow-2xs" data-testid="sandbox-6-tabs-nav">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-400 px-2">
+            Customer Hub:
+          </span>
+          <button
+            type="button"
+            data-sandbox-tab="customer_returns"
+            onClick={() => setActiveSubTab('customer_returns')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+              activeSubTab === 'customer_returns'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5 shrink-0" />
+            <span>Customer Returns ({sandboxCustomerCount})</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('supplier')}
-          className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-black flex items-center justify-center sm:justify-start gap-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeSubTab === 'supplier'
-              ? 'bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-300 shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-          }`}
-        >
-          <Building2 className="w-4 h-4 text-amber-600 shrink-0" />
-          <span>Sandbox Supplier RTVs ({sandboxSupplierCount})</span>
-        </button>
+          <button
+            type="button"
+            data-sandbox-tab="customer_credit_memos"
+            onClick={() => setActiveSubTab('customer_credit_memos')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+              activeSubTab === 'customer_credit_memos'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            }`}
+          >
+            <Receipt className="w-3.5 h-3.5 shrink-0" />
+            <span>Customer Credit Memos ({testCreditMemosList.length})</span>
+          </button>
+
+          <button
+            type="button"
+            data-sandbox-tab="customer_replacements"
+            onClick={() => setActiveSubTab('customer_replacements')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+              activeSubTab === 'customer_replacements'
+                ? 'bg-sky-600 text-white shadow-sm'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            }`}
+          >
+            <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
+            <span>Customer Replacements ({sandboxCustomerReplacementsCount})</span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+          <span className="text-[10px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-400 px-2">
+            Supplier RTV:
+          </span>
+          <button
+            type="button"
+            data-sandbox-tab="supplier_rtv"
+            onClick={() => setActiveSubTab('supplier_rtv')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+              activeSubTab === 'supplier_rtv'
+                ? 'bg-amber-600 text-white shadow-sm'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            }`}
+          >
+            <Building2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Supplier RTV ({sandboxSupplierCount})</span>
+          </button>
+
+          <button
+            type="button"
+            data-sandbox-tab="supplier_debit_claims"
+            onClick={() => setActiveSubTab('supplier_debit_claims')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+              activeSubTab === 'supplier_debit_claims'
+                ? 'bg-purple-600 text-white shadow-sm'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5 shrink-0" />
+            <span>Sandbox Debit Claims</span>
+          </button>
+
+          <button
+            type="button"
+            data-sandbox-tab="supplier_replacements"
+            onClick={() => setActiveSubTab('supplier_replacements')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+              activeSubTab === 'supplier_replacements'
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            }`}
+          >
+            <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
+            <span>Sandbox Supplier Replacements ({sandboxSupplierReplacementsCount})</span>
+          </button>
+        </div>
       </div>
 
-      {/* 3. Full-Parity Standardized Sandbox Views */}
-      {activeSubTab === 'customer' && (
+      {/* 3. Full-Parity Standardized 6-View Sandbox Views (Strictly isTestMode={true}) */}
+      {activeSubTab === 'customer_returns' && (
         <CustomerHubTab
           reportsList={testReportsList}
           creditMemosList={testCreditMemosList}
@@ -514,7 +618,7 @@ export default function TestModeSandboxTab({
           onViewPhoto={onViewPhoto}
           onViewExplanation={onViewExplanation}
           onEditProductFromReport={onEditProductFromReport}
-          onOpenCreditMemosLedger={onOpenCreditMemosLedger}
+          onOpenCreditMemosLedger={() => setActiveSubTab('customer_credit_memos')}
           onViewCreditMemoVoucher={onViewCreditMemoVoucher}
           onPrintBulkCreditMemos={onViewCreditMemoVoucher}
           onRequestDeleteCreditMemo={onRequestDeleteCreditMemo}
@@ -525,13 +629,42 @@ export default function TestModeSandboxTab({
           onBulkArchiveReports={onBulkArchiveReports}
           onRequestDeleteReport={onRequestDeleteReport}
           onRequestBulkDeleteReports={onRequestBulkDeleteReports}
-          defaultSubTab={customerHubSubTab}
+          defaultSubTab="returns"
           externalSubTab={externalCustomerSubTab}
           onSubTabChange={onCustomerHubSubTabChange}
         />
       )}
 
-      {activeSubTab === 'supplier' && (
+      {activeSubTab === 'customer_credit_memos' && (
+        <CreditMemosTab
+          creditMemosList={testCreditMemosList}
+          onViewVoucher={onViewCreditMemoVoucher}
+          onOpenPickupForm={onOpenPickupForm}
+          onPrintBulk={onViewCreditMemoVoucher}
+          onRequestDeleteCreditMemo={onRequestDeleteCreditMemo}
+          onRequestBulkDeleteCreditMemo={onRequestBulkDeleteCreditMemos}
+          recentReportsList={testReportsList}
+          savedProductsList={savedProductsList}
+          currentUser={currentUser}
+          isTestMode={true}
+        />
+      )}
+
+      {activeSubTab === 'customer_replacements' && (
+        <ReplacementsLedgerTab
+          stream="customer"
+          reportsList={testReportsList}
+          savedProductsList={savedProductsList}
+          onOpenReport={(rep) => {
+            const targetRma = rep?.rma_number || rep;
+            if (targetRma && onOpenQuickAction) onOpenQuickAction(targetRma);
+          }}
+          isTestMode={true}
+          currentUser={currentUser}
+        />
+      )}
+
+      {activeSubTab === 'supplier_rtv' && (
         <SupplierClaimsTab
           reportsList={testReportsList}
           currentUser={currentUser}
@@ -555,6 +688,33 @@ export default function TestModeSandboxTab({
           savedProductsList={savedProductsList}
           coworkerQueueFilter={coworkerQueueFilter}
           isTestMode={true}
+        />
+      )}
+
+      {activeSubTab === 'supplier_debit_claims' && (
+        <DebitClaimsTab
+          reportsList={testReportsList}
+          savedProductsList={savedProductsList}
+          onOpenReport={(rep) => {
+            const targetRma = rep?.rma_number || rep;
+            if (targetRma && onOpenQuickAction) onOpenQuickAction(targetRma);
+          }}
+          isTestMode={true}
+          currentUser={currentUser}
+        />
+      )}
+
+      {activeSubTab === 'supplier_replacements' && (
+        <ReplacementsLedgerTab
+          stream="supplier"
+          reportsList={testReportsList}
+          savedProductsList={savedProductsList}
+          onOpenReport={(rep) => {
+            const targetRma = rep?.rma_number || rep;
+            if (targetRma && onOpenQuickAction) onOpenQuickAction(targetRma);
+          }}
+          isTestMode={true}
+          currentUser={currentUser}
         />
       )}
     </div>

@@ -155,7 +155,10 @@ export default function SupplierPickupFormModal({
   creditMemo = null,
   creditMemos = [],
   allReports = [],
-  catalogProducts = []
+  catalogProducts = [],
+  forceStream = null,
+  claimNumber: claimNumberProp = '',
+  supplierName: supplierNameProp = ''
 }) {
   const effectiveReports = useMemo(() => {
     const rawFromReports = Array.isArray(reports) && reports.length > 0 ? reports : (report ? [report] : []);
@@ -249,7 +252,12 @@ export default function SupplierPickupFormModal({
     ? `${effectiveReports.length} Consolidated RMAs (${rmaNumbersList[0]} + ${effectiveReports.length - 1})`
     : rmaNumber;
   const isTest = effectiveReports.some((r) => isTestRecord(r));
-  const isCustomerStream = primaryReport.rma_type !== 'supplier_outbound';
+  const normalizedForceStream = String(forceStream || '').trim().toLowerCase();
+  const isCustomerStream = normalizedForceStream === 'customer'
+    ? true
+    : normalizedForceStream === 'supplier'
+      ? false
+      : primaryReport.rma_type !== 'supplier_outbound';
   const isSupplierStream = !isCustomerStream;
 
   const bc = String(primaryReport.barcode || '').trim();
@@ -271,6 +279,7 @@ export default function SupplierPickupFormModal({
         primaryReport.reporter_name
       ]
     : [
+        supplierNameProp,
         pickup.supplier_name,
         primaryReport.supplier_name,
         primaryReport.supplierName,
@@ -297,10 +306,14 @@ export default function SupplierPickupFormModal({
     primaryReport.customer_phone ||
     '';
   const handoverDateTimeDisplay = pickup.picked_up_at ? formatDateTimeYmdHm(pickup.picked_up_at) : '';
-  const accountExecutiveDisplay =
-    effectiveReports.map((r) => r?.ae_name || r?.customer_ae_name).find((v) => String(v || '').trim()) || 'N/A';
+  const rawAeDisplay =
+    effectiveReports.map((r) => r?.ae_name || r?.customer_ae_name).find((v) => {
+      const s = String(v || '').trim();
+      return s && s.toLowerCase() !== 'n/a';
+    }) || '';
+  const accountExecutiveDisplay = String(rawAeDisplay).trim();
 
-  const claimNumber = outcome.claimNumber || pickup.claim_number || '';
+  const claimNumber = claimNumberProp || outcome.claimNumber || pickup.claim_number || '';
   const driverName = pickup.driver_name || customerPickup.driver_name || primaryReport.driver_name || '';
   const driverIdType = pickup.driver_id_type || '';
   const driverLicense = pickup.driver_license_no || '';
@@ -343,7 +356,7 @@ export default function SupplierPickupFormModal({
 
   const refLineLabel = isCustomerStream
     ? (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`)
-    : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Debit Claim #: ${claimNumber || rmaNumber}`);
+    : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`);
 
   const modalTitleLabel = isCustomerStream
     ? (isReplacementForm ? 'Customer Replacement Form' : 'Customer Credit Memo Form')
@@ -766,8 +779,8 @@ export default function SupplierPickupFormModal({
             <div className="text-[8px] font-bold uppercase text-black">
               ACCOUNT EXECUTIVE
             </div>
-            <div className={`font-bold text-black border-b border-black text-[10px] truncate ${isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'}`}>
-              {accountExecutiveDisplay}
+            <div className={`font-bold text-black border-b border-black text-[10px] truncate min-h-[1.15rem] ${isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'}`}>
+              {accountExecutiveDisplay || '\u00A0'}
             </div>
             <div className="text-[8px] text-black mt-1">Customer Coordination</div>
           </div>
@@ -776,10 +789,11 @@ export default function SupplierPickupFormModal({
             <div className="text-[8px] font-bold uppercase text-black">
               RECEIVED &amp; ACKNOWLEDGED
             </div>
-            <div className={`font-bold italic text-black border-b border-black text-[10px] ${isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'}`}>
-              (Customer Signature)
+            <div className={`border-b border-black text-[10px] min-h-[1.15rem] ${isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'}`}>
+              {'\u00A0'}
             </div>
-            <div className="text-[8px] text-black mt-1">Customer Authorized Rep</div>
+            <div className="text-[7.5px] text-black mt-1 leading-tight">Signature Over Printed Name &amp; Date</div>
+            <div className="text-[7.5px] font-semibold text-black leading-tight">Customer Authorized Rep</div>
           </div>
         </div>
       ) : (

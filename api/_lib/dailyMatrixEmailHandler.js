@@ -38,6 +38,7 @@ import {
   protectXlsxAttachment,
   encryptXlsxBuffer
 } from './xlsxCrypto.js';
+import { dispatchScheduledLedgerReports } from './ledgerReportEmailHandler.js';
 
 const EMAIL_RECIPIENTS_KEY = 'email_recipients';
 const EMAIL_RECIPIENTS_BY_TYPE_KEY = 'email_recipients_by_type';
@@ -602,9 +603,16 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
       } catch (e) {
         auditOut = { status: 500, data: { success: false, error: 'DAILY_AUDIT_MATRIX_ERROR', message: e.message } };
       }
+      let ledgerReportsOut = null;
+      try {
+        ledgerReportsOut = await dispatchScheduledLedgerReports(req);
+      } catch (e) {
+        ledgerReportsOut = { error: e.message };
+      }
       return {
         dailySummary: summaryOut?.data || null,
-        dailyAuditMatrix: auditOut?.data || null
+        dailyAuditMatrix: auditOut?.data || null,
+        ledgerReports: ledgerReportsOut
       };
     };
 

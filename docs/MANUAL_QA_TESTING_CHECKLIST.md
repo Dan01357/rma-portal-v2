@@ -2165,3 +2165,26 @@ Each test scenario defines:
 - [ ] **TC-CHUB-04 (Unified Single Reorder Pill)**: Verify Customer Hub displays a single interactive Reorder pill (`Reorder: No` / `Needs Reorder` / `✓ Reordered`) with zero legacy `Reorder: Pending` badge, matching the 3-state Reorder selector in `CustomerWarehouseReceiptModal`.
 - [ ] **TC-CM-01 (Non-Blocking Credit Memo SKU/Price Entry)**: Verify clicking `+ Credit Memo` on an unassigned-SKU / ₱0.00 RMA opens `CreditMemoModal` directly with an inline warning and allows entering Product Name, optional SKU, and Unit Price (> ₱0.00) directly in Single or Consolidated mode.
 - [ ] **TC-SCHED-01 (3-Schedule Browser Fallback & Invite Email Chips)**: Verify Admin browser fallback scheduler checks `matrixAutoSendTimePht`, `summaryAutoSendTimePht`, and `auditMatrixAutoSendTimePht` independently, and `CustomerRMAInvitesModal` renders `EmailChipInput` (`+ Add` + removable chips) across all 3 stream tabs in Live & Test modes.
+
+
+---
+
+## Section 2026-12-10: Separated Ledgers, Template Fixes, 3-Status Lifecycle & Scheduled Ledger Excel Reports
+
+- [ ] **TC-LEDGER-01 (Supplier Debit Claim Template Guard & `Credit Memo #: RTV-...` Label)**
+  * Open **Supplier RTV → Debit Claims Ledger** → click **Print Form** on any row.
+  * Verify `SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM` renders (never Customer Credit Memo) and the top-right reference label reads `Credit Memo #: RTV-...` while all other `"Debit Claim"` titles/purposes remain intact.
+- [ ] **TC-LEDGER-02 (Customer Credit Memo & Replacement Clean Signature Blanks)**
+  * Open **Customer Credit Memos** or **Customer Replacements** → click **Print Form** on a record without an assigned AE.
+  * Verify `ACCOUNT EXECUTIVE` has no `"N/A"` text, `RECEIVED & ACKNOWLEDGED` has no `"(Customer Signature)"` text (clean blank above the line, `Signature Over Printed Name & Date` / `Customer Authorized Rep` below), and `FINANCE HEAD` remains editable (`Analiza B. Benoza`).
+- [ ] **TC-LEDGER-03 (3-Status Lifecycle + Multi-Chip Deduction SI #(s) + Admin Delete/Void)**
+  * Verify `Acknowledged` is absent from all filters, dropdowns, badges, and modals.
+  * Click **Update Status** on a Debit Claim or Credit Memo → select **Settled** → add 2 Deduction SI #(s) (`SI-2026-0412`, `SI-2026-0415`) → Save → reload and verify persistence, badges, table search, and `.xlsx` export column.
+  * Verify Admin / Super Admin **Delete / Void** confirmation modal removes orphaned Debit Claim rows safely.
+- [ ] **TC-LEDGER-04 (6 Separated Live Logs & 6 Mirrored Sandbox Logs — Strict Isolation)**
+  * Verify Admin Sidebar groups **Customer Hub** (3 views) and **Supplier RTV** (3 views) with zero inline Live/Sandbox toggles on Live pages.
+  * Verify **Test Mode Sandbox** mirrors all 6 separated views strictly showing `isTestRecord === true` records.
+- [ ] **TC-LEDGER-05 (4 Dedicated `.xlsx` Ledger Reports & Disabled-by-Default Auto-Send Schedules)**
+  * Verify all 4 ledger tabs have working **Download Excel (.xlsx)** and **Email Report Now** buttons.
+  * Verify **System Settings → Email Recipients** lists all 4 ledger report profiles defaulting to `new_rma` recipients (strict Live vs. Test separation).
+  * Verify **System Settings → Schedules** displays all 4 ledger auto-send schedules **disabled by default** (`enabled: false`), with frequency, optional date, Manila time picker, and **Send Now / Send Test** buttons.

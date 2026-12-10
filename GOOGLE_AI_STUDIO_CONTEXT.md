@@ -334,3 +334,13 @@ When answering prompts about this project in Google AI Studio:
 3. **3-Schedule Browser Fallback & Invite Email Chips (`src/App.jsx`, `src/components/CustomerRMAInvitesModal.jsx`):**
    - Admin browser fallback scheduler independently checks `matrixAutoSendTimePht`, `summaryAutoSendTimePht`, and `auditMatrixAutoSendTimePht` (`sendDailyMatrixEmailNow`, `sendDailySummaryEmailNow`, `sendDailyAuditMatrixEmailNow`).
    - `CustomerRMAInvitesModal` uses `EmailChipInput` (`+ Add` + removable chips) across all 3 stream tabs (`customer_inbound`, `supplier_outbound`, `rma_editor`) in both Live and Test modes.
+
+
+---
+
+## 2026-12-10 Ledger, Template & Reporting Architecture Updates
+- **Supplier Debit Claim Template Fix (`forceStream`)**: `DebitClaimsTab` passes `forceStream="supplier"` into `SupplierPickupFormModal` (and `pickupFormPdf.js`), preventing fallback to the Customer Credit Memo template and updating only the top-right reference label to `Credit Memo #: RTV-...` while keeping `SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM` and all other Debit Claim labels intact.
+- **Customer Credit Memo & Replacement Signature Blanks**: Removed `"N/A"` from unassigned `ACCOUNT EXECUTIVE` and `"(Customer Signature)"` from `RECEIVED & ACKNOWLEDGED`, leaving clean writing lines while preserving editable `FINANCE HEAD` (`Analiza B. Benoza`).
+- **3-Status Lifecycle & Multi-Chip Deduction SI #(s)**: Removed `Acknowledged` system-wide; standardized Debit Claims, Credit Memos, Customer Replacements, Supplier Replacements, and `/api/v1/credit-memos` (`GET`/`POST`/`PATCH`) on `generated`, `settled`, and `cancelled` with optional 0/1/multiple `deduction_si_numbers` chips (`LedgerStatusModal.jsx`) plus Admin Delete/Void on Debit Claims.
+- **6 Separated Live & Sandbox Logs**: Admin Sidebar separates **Customer Hub** (`Customer Returns`, `Customer Credit Memos`, `Customer Replacements`) and **Supplier RTV** (`Supplier Claims (RTV)`, `Debit Claims Ledger`, `Supplier Replacements`) strictly for Live records (`!isTestRecord`), mirrored 1:1 in **Test Mode Sandbox** (`isTestRecord === true`).
+- **4 Dedicated `.xlsx` Ledger Reports & Default-Disabled Auto-Send Scheduling**: `src/utils/exportLedgerXlsx.js` + `api/_lib/ledgerReportEmailHandler.js` (`POST /api/send-email?action=ledger-report`) power Download & Email Now across all 4 ledgers, with email recipient profiles defaulting to `new_rma` and auto-send schedules disabled by default (`enabled: false`) in `SettingsTab.jsx`.

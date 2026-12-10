@@ -256,3 +256,62 @@ Used to reconcile **our warehouse records (`Self`)** against **the counterparty'
   - Each of the 3 daily reports (`1. Overall RMA Matrix`, `2. Daily RMA Summary`, `3. 3-Tab Audit Matrix`) now has its own independent Enable toggle and PHT schedule time in **System Settings → Schedules** (`matrixAutoSendTimePht`, `summaryAutoSendTimePht`, `auditMatrixAutoSendTimePht`).
 - **`Condition Grade` Column Removed**:
   - Removed from all CSV/Excel table exports (`src/utils/exportCsv.js`) for operational clarity.
+
+
+---
+
+## 2026-12-10 Updates: 4 Dedicated Ledger Excel (.xlsx) Reports (`src/utils/exportLedgerXlsx.js`)
+
+All 4 separated ledgers provide **Download Excel (.xlsx)**, **Email Report Now**, and optional **Disabled-by-Default Auto-Send Schedules** (`POST /api/send-email?action=ledger-report`, strict Live vs. Test Mode isolation):
+
+### 1. Supplier Debit Claims Report (`Supplier_Debit_Claims_Report_*.xlsx`)
+| Col | Column Header | Type | Description |
+|---|---|---|---|
+| **A** | `Claim #` | Text | Supplier Debit Claim reference (`RTV-...` or `RTV-TEST-...`). |
+| **B** | `Date` | Text | Claim creation date (`YYYY-MM-DD`). |
+| **C** | `Supplier` | Text | Supplier / Vendor name. |
+| **D** | `Linked RMAs` | Text | Comma-separated linked RMA numbers. |
+| **E** | `Qty` | Number | Total units claimed (converted to pcs). |
+| **F** | `Claim Amount` | Currency | Total claim amount (PHP, w/ 12% VAT). |
+| **G** | `Status` | Text | 3-status lifecycle: `Generated`, `Settled`, or `Cancelled`. |
+| **H** | `Deduction SI #(s)` | Text | Optional 0, 1, or multiple comma-separated Sales Invoice #(s) deducted against. |
+| **I** | `Prepared By` | Text | Staff who prepared the Debit Claim. |
+
+### 2. Supplier Replacements Report (`Supplier_Replacements_Report_*.xlsx`)
+| Col | Column Header | Type | Description |
+|---|---|---|---|
+| **A** | `Ref #` | Text | Supplier Replacement reference (`RTV-...`). |
+| **B** | `Date` | Text | Handover / creation date (`YYYY-MM-DD`). |
+| **C** | `Supplier` | Text | Supplier / Vendor name. |
+| **D** | `Linked RMAs` | Text | Comma-separated linked RMA numbers. |
+| **E** | `Qty` | Number | Total units replaced (pcs). |
+| **F** | `Value` | Currency | Total replacement value (PHP). |
+| **G** | `Status` | Text | 3-status lifecycle: `Generated`, `Settled`, or `Cancelled`. |
+| **H** | `Replacement DR/SI #(s)` | Text | Optional 0, 1, or multiple Replacement Delivery Receipt / Sales Invoice #(s). |
+| **I** | `Prepared By` | Text | Staff who prepared the replacement pickup. |
+
+### 3. Customer Credit Memos Report (`Customer_Credit_Memos_Report_*.xlsx`)
+| Col | Column Header | Type | Description |
+|---|---|---|---|
+| **A** | `CM #` | Text | Customer Credit Memo number (`CM-...` or `CM-TEST-...`). |
+| **B** | `Date` | Text | Issue date (`YYYY-MM-DD`). |
+| **C** | `Customer/Branch` | Text | Customer / Store / Branch name. |
+| **D** | `Linked RMAs` | Text | Comma-separated linked Customer RMA numbers. |
+| **E** | `Qty` | Number | Total credited quantity. |
+| **F** | `Credit Amount` | Currency | Total credited amount (PHP). |
+| **G** | `Status` | Text | 3-status lifecycle: `Generated`, `Settled`, or `Cancelled`. |
+| **H** | `Deduction SI #(s)` | Text | Optional 0, 1, or multiple Sales Invoice #(s) deducted against. |
+| **I** | `Issued By` | Text | Finance officer / staff who issued the Credit Memo. |
+
+### 4. Customer Replacements Report (`Customer_Replacements_Report_*.xlsx`)
+| Col | Column Header | Type | Description |
+|---|---|---|---|
+| **A** | `Ref #` | Text | Customer Replacement reference (`BUF-...` / `REP-...`). |
+| **B** | `Date` | Text | Handover date (`YYYY-MM-DD`). |
+| **C** | `Customer/Branch` | Text | Customer / Store / Branch name. |
+| **D** | `Linked RMAs` | Text | Comma-separated linked Customer RMA numbers. |
+| **E** | `Qty` | Number | Total replaced units (pcs). |
+| **F** | `Value` | Currency | Total replacement value (PHP). |
+| **G** | `Status` | Text | 3-status lifecycle: `Generated`, `Settled`, or `Cancelled`. |
+| **H** | `Handover Ref` | Text | Optional Handover / DR reference #(s). |
+| **I** | `Processed By` | Text | Staff who processed the customer replacement handover. |

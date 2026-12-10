@@ -18,7 +18,8 @@ import {
   PanelLeftOpen,
   X,
   ShieldCheck,
-  ArrowLeft
+  ArrowLeft,
+  ArrowRightLeft
 } from 'lucide-react';
 
 /**
@@ -42,8 +43,8 @@ export default function AdminSidebar({
   const canManageInvites = isSuperAdmin || userRole === 'admin';
   const navGroups = [
     {
-      id: 'operations',
-      label: 'Operations',
+      id: 'customer_hub',
+      label: 'Customer Hub',
       items: [
         {
           id: 'customer_reports',
@@ -55,6 +56,30 @@ export default function AdminSidebar({
           badgeClass: 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300'
         },
         {
+          id: 'credit_memos',
+          label: 'Customer Credit Memos',
+          shortLabel: 'Credit Memos',
+          icon: Receipt,
+          count: counts.creditMemos,
+          accent: 'text-emerald-600 dark:text-emerald-400',
+          badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+        },
+        {
+          id: 'customer_replacements',
+          label: 'Customer Replacements',
+          shortLabel: 'Cust. Replacements',
+          icon: ArrowRightLeft,
+          count: counts.customerReplacements,
+          accent: 'text-sky-600 dark:text-sky-400',
+          badgeClass: 'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300'
+        }
+      ]
+    },
+    {
+      id: 'supplier_rtv',
+      label: 'Supplier RTV',
+      items: [
+        {
           id: 'supplier_claims',
           label: 'Supplier Claims (RTV)',
           shortLabel: 'Supplier RTV',
@@ -62,15 +87,6 @@ export default function AdminSidebar({
           count: counts.supplierClaims,
           accent: 'text-purple-600 dark:text-purple-400',
           badgeClass: 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300'
-        },
-        {
-          id: 'credit_memos',
-          label: 'Credit Memos Ledger',
-          shortLabel: 'Credit Memos',
-          icon: Receipt,
-          count: counts.creditMemos,
-          accent: 'text-emerald-600 dark:text-emerald-400',
-          badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
         },
         {
           id: 'debit_claims',
@@ -82,6 +98,21 @@ export default function AdminSidebar({
           badgeClass: 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300'
         },
         {
+          id: 'supplier_replacements',
+          label: 'Supplier Replacements',
+          shortLabel: 'Supp. Replacements',
+          icon: ArrowRightLeft,
+          count: counts.supplierReplacements,
+          accent: 'text-indigo-600 dark:text-indigo-400',
+          badgeClass: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300'
+        }
+      ]
+    },
+    {
+      id: 'catalog_records',
+      label: 'Catalog & Records',
+      items: [
+        {
           id: 'pending_barcodes',
           label: 'Awaiting SKU Queue',
           shortLabel: 'Awaiting SKU',
@@ -91,13 +122,7 @@ export default function AdminSidebar({
           badgeClass: (counts.pendingBarcodes || 0) > 0
             ? 'bg-amber-500 text-slate-950 font-black'
             : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-        }
-      ]
-    },
-    {
-      id: 'catalog_records',
-      label: 'Catalog & Records',
-      items: [
+        },
         {
           id: 'products',
           label: 'Saved Products',

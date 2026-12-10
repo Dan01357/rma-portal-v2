@@ -122,6 +122,10 @@ export default function SettingsTab({
   const [matrixConfig, setMatrixConfig] = useState(() => notificationService.getDailyMatrixConfig());
   const [isSavingMatrixConfig, setIsSavingMatrixConfig] = useState(false);
   const [matrixConfigFeedback, setMatrixConfigFeedback] = useState(null);
+  const [ledgerSchedules, setLedgerSchedules] = useState(() => notificationService.getLedgerReportSchedulesConfig());
+  const [isSavingLedgerSchedules, setIsSavingLedgerSchedules] = useState(false);
+  const [ledgerScheduleFeedback, setLedgerScheduleFeedback] = useState(null);
+  const [sendingLedgerType, setSendingLedgerType] = useState(null);
 
   // Editable Operating Company Profiles & Addresses (Pingcon, Keysys, Bonita, A2Z2GO)
   const [companyProfiles, setCompanyProfiles] = useState(() => getCompanyProfiles());
@@ -285,6 +289,7 @@ export default function SettingsTab({
       if (Array.isArray(globalSettings?.baseCcList)) setCcRecipients(globalSettings.baseCcList);
       if (testSettings) setTestGlobalRecipients(testSettings);
       if (dailyMatrixConfig) setMatrixConfig(dailyMatrixConfig);
+      setLedgerSchedules(notificationService.getLedgerReportSchedulesConfig());
       if (dailyFollowUpConfig && !followUpDirtyRef.current) setFollowUpConfig(dailyFollowUpConfig);
       if (dbSandbox) {
         setTestSandboxEmail(dbSandbox);
@@ -347,6 +352,9 @@ export default function SettingsTab({
       }
       if (syncAll || detail.dailyMatrixConfig) {
         setMatrixConfig(notificationService.getDailyMatrixConfig());
+      }
+      if (syncAll || detail.ledgerReportSchedules) {
+        setLedgerSchedules(notificationService.getLedgerReportSchedulesConfig());
       }
       if ((syncAll || detail.dailyFollowUpConfig) && !followUpDirtyRef.current) {
         setFollowUpConfig(notificationService.getDailyFollowUpConfig());
@@ -2212,6 +2220,170 @@ export default function SettingsTab({
             <p className="text-[10.5px] text-slate-600 dark:text-slate-400 pl-6 leading-snug">
               Checked: also emails each supplier their own scoped RMASTATUS reports (in Test Mode, safely routed to your Test Sandbox email instead of real suppliers). Unchecked (default): sends internal reports only.
             </p>
+          </div>
+        </div>
+
+        {/* 4 Dedicated Ledger Excel Reports Auto-Send Schedule (Disabled by Default) */}
+        <div
+          data-testid="ledger-reports-schedule-card"
+          className={`p-5 sm:p-6 rounded-3xl shadow-sm space-y-3.5 text-xs border ${
+            isTestMode
+              ? 'bg-amber-50/40 dark:bg-amber-950/15 border-amber-300 dark:border-amber-800/80'
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                  Dedicated Ledger Excel (.xlsx) Reports — Auto-Send Schedule
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  Disabled by Default
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Configure optional automated emailing for each of the 4 separated ledgers. Recipients default to <strong>New RMA Return Report Alert</strong> (customizable under <em>Email Recipients</em>) with strict Live vs. Test Mode isolation.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={isSavingLedgerSchedules}
+              onClick={async () => {
+                setIsSavingLedgerSchedules(true);
+                setLedgerScheduleFeedback(null);
+                try {
+                  const saved = await notificationService.saveLedgerReportSchedulesConfig(ledgerSchedules);
+                  setLedgerSchedules(saved);
+                  setLedgerScheduleFeedback({ type: 'success', message: 'Ledger auto-send schedules saved and synced.' });
+                } catch (err) {
+                  setLedgerScheduleFeedback({ type: 'error', message: err?.message || 'Failed saving ledger schedules.' });
+                } finally {
+                  setIsSavingLedgerSchedules(false);
+                }
+              }}
+              className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-black inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{isSavingLedgerSchedules ? 'Saving...' : 'Save Ledger Schedules'}</span>
+            </button>
+          </div>
+
+          {ledgerScheduleFeedback && (
+            <div className={`p-2.5 rounded-xl border text-[11px] font-bold ${
+              ledgerScheduleFeedback.type === 'success'
+                ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200'
+                : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-700 text-rose-800 dark:text-rose-200'
+            }`}>
+              {ledgerScheduleFeedback.message}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {[
+              { id: 'supplier_debit_claims', label: '1. Supplier Debit Claims (.xlsx)', subtitle: 'RTV Debit Claims, Deduction SI #(s) & Amounts' },
+              { id: 'supplier_replacements', label: '2. Supplier Replacements (.xlsx)', subtitle: 'RTV Replacement / Exchange Pickups & DR/SI #(s)' },
+              { id: 'customer_credit_memos', label: '3. Customer Credit Memos (.xlsx)', subtitle: 'Customer Credit Memos, Status & Deduction SI #(s)' },
+              { id: 'customer_replacements', label: '4. Customer Replacements (.xlsx)', subtitle: 'Buffer / Good-Stock Replacement Handovers' }
+            ].map((item) => {
+              const cfg = ledgerSchedules?.[item.id] || { enabled: false, frequency: 'daily', sendTimePht: '13:00', scheduleDate: '' };
+              const updateItem = (patch) => {
+                setLedgerSchedules((prev) => ({
+                  ...prev,
+                  [item.id]: { ...cfg, ...patch }
+                }));
+              };
+              const isSending = sendingLedgerType === item.id;
+              return (
+                <div
+                  key={item.id}
+                  className="p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <label className="flex items-start gap-2 cursor-pointer min-w-0">
+                      <input
+                        type="checkbox"
+                        aria-label={`Enable auto-send for ${item.label}`}
+                        checked={cfg.enabled === true}
+                        onChange={(e) => updateItem({ enabled: e.target.checked })}
+                        className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs font-black text-slate-900 dark:text-white leading-tight">{item.label}</div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{item.subtitle}</div>
+                      </div>
+                    </label>
+                    <button
+                      type="button"
+                      disabled={isSending}
+                      onClick={async () => {
+                        setSendingLedgerType(item.id);
+                        setLedgerScheduleFeedback(null);
+                        try {
+                          const res = await notificationService.sendLedgerReportEmailNow({
+                            ledgerType: item.id,
+                            isTestMode: Boolean(isTestMode),
+                            triggeredBy: currentUser?.name || currentUser?.email || 'Settings Scheduler'
+                          });
+                          setLedgerScheduleFeedback({
+                            type: res?.success ? 'success' : 'error',
+                            message: res?.message || res?.error || 'Dispatch complete.'
+                          });
+                        } catch (err) {
+                          setLedgerScheduleFeedback({ type: 'error', message: err?.message || 'Failed sending report.' });
+                        } finally {
+                          setSendingLedgerType(null);
+                        }
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-50 ${
+                        isTestMode
+                          ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                          : 'bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white'
+                      }`}
+                    >
+                      <Send className="w-3 h-3" />
+                      <span>{isSending ? 'Sending...' : (isTestMode ? 'Send Test' : 'Send Now')}</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                    <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 space-y-1">
+                      <span>Frequency</span>
+                      <select
+                        value={cfg.frequency || 'daily'}
+                        disabled={!cfg.enabled}
+                        onChange={(e) => updateItem({ frequency: e.target.value })}
+                        className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold text-slate-900 dark:text-white disabled:opacity-50"
+                      >
+                        <option value="daily">Daily</option>
+                        <option value="weekly">Weekly</option>
+                        <option value="once">Specific Date</option>
+                      </select>
+                    </label>
+                    <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 space-y-1">
+                      <span>Date (Optional)</span>
+                      <input
+                        type="date"
+                        value={cfg.scheduleDate || ''}
+                        disabled={!cfg.enabled}
+                        onChange={(e) => updateItem({ scheduleDate: e.target.value })}
+                        className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px] font-bold text-slate-900 dark:text-white disabled:opacity-50"
+                      />
+                    </label>
+                    <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 space-y-1">
+                      <span>Time (PHT)</span>
+                      <input
+                        type="time"
+                        value={cfg.sendTimePht || '13:00'}
+                        disabled={!cfg.enabled}
+                        onChange={(e) => updateItem({ sendTimePht: e.target.value || '13:00' })}
+                        className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px] font-bold text-slate-900 dark:text-white disabled:opacity-50"
+                      />
+                    </label>
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           <EmailRecipientsEditor

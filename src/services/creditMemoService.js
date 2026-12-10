@@ -7,6 +7,10 @@ import {
   getCreditMemoConsolidatedItems,
   getCreditMemoRmaNumbers
 } from '../utils/rmaHelpers';
+import {
+  normalizeLedgerStatus,
+  normalizeDeductionSiNumbers
+} from '../utils/ledgerHelpers';
 
 const CREDIT_MEMOS_STORAGE_KEY = 'rma_portal_credit_memos_v2';
 const CONSOLIDATED_CM_SETTINGS_KEY = 'consolidated_cm_items_store';
@@ -146,9 +150,12 @@ export const creditMemoService = {
 
   /**
    * Get all Credit Memos from dedicated Supabase 'credit_memos' table,
-   * legacy 'rma_reports' notes, and local storage
+   * legacy 'rma_reports' notes, and local storage.
+   * Supports optional `{ isTestMode }` strict filtering (`true` = Sandbox only, `false` = Live only).
    */
-  async getCreditMemos() {
+  async getCreditMemos(options = {}) {
+    const filterByTestMode = options && typeof options.isTestMode === 'boolean';
+    const wantTestMode = filterByTestMode ? Boolean(options.isTestMode) : null;
     const fetchEpoch = cmMutationEpoch;
     const memosMap = new Map();
     let dbTableQuerySucceeded = false;
@@ -259,8 +266,18 @@ export const creditMemoService = {
       const reportIds = Array.isArray(storeEntry?.report_ids)
         ? storeEntry.report_ids
         : (Array.isArray(meta?.report_ids) ? meta.report_ids : (m.report_id ? [m.report_id] : []));
+      const resolvedStatus = normalizeLedgerStatus(storeEntry?.status ?? m.status);
+      const resolvedDeductionSis = normalizeDeductionSiNumbers(
+        storeEntry?.deduction_si_numbers ?? m.deduction_si_numbers ?? meta?.deduction_si_numbers
+      );
+      const resolvedSettlementNotes = String(
+        storeEntry?.settlement_notes ?? m.settlement_notes ?? meta?.settlement_notes ?? ''
+      ).trim();
       return {
         ...m,
+        status: resolvedStatus,
+        deduction_si_numbers: resolvedDeductionSis,
+        settlement_notes: resolvedSettlementNotes,
         clean_notes: stripCreditMemoMetaTag(m.notes),
         consolidated_items: items,
         consolidated_rma_numbers: rmaNums,
@@ -276,6 +293,9 @@ export const creditMemoService = {
       } catch (e) {}
     }
 
+    if (filterByTestMode) {
+      return list.filter((m) => Boolean(isTestRecord(m)) === wantTestMode);
+    }
     return list;
   },
 
@@ -351,7 +371,7 @@ export const creditMemoService = {
       credit_issued_by_email: memoData.credit_issued_by_email || 'analiza@savemore.com',
       credit_issued_at: new Date().toISOString(),
       notes: packedNotes,
-      status: 'issued'
+      status: 'generated'
     };
 
     const newMemo = {
@@ -557,6 +577,95 @@ export const creditMemoService = {
     } catch (e) {}
 
     return { success: true, memo: updated };
+  },
+
+  /**
+   * Update Credit Memo 3-status lifecycle ('generated' | 'settled' | 'cancelled')
+   * + optional single/multiple Deduction Sales Invoice (SI) #(s) & settlement notes.
+   * Works for both dedicated credit_memos rows AND unified_rma Customer Hub records.
+   */
+  async updateCreditMemoStatus(cmNumber, status, {
+    deductionSiNumbers = [],
+    settlementNotes = '',
+    updatedBy = '',
+    isTestMode = false,
+    fallbackMemo = null
+  } = {}) {
+    const cleanCm = String(cmNumber || fallbackMemo?.credit_memo_number || '').trim();
+    if (!cleanCm) throw new Error('Credit Memo number is required.');
+
+    const normalizedStatus = normalizeLedgerStatus(status);
+    const cleanSiList = normalizeDeductionSiNumbers(deductionSiNumbers);
+    const cleanSettlementNotes = String(settlementNotes || '').trim();
+    const nowIso = new Date().toISOString();
+
+    const store = await this.getConsolidatedItemsStore();
+    const prevEntry = store?.[cleanCm] || {};
+    await this.saveConsolidatedItemsEntry(cleanCm, {
+      ...prevEntry,
+      status: normalizedStatus,
+      deduction_si_numbers: cleanSiList,
+      settlement_notes: cleanSettlementNotes,
+      updated_by: String(updatedBy || 'Finance').trim(),
+      updated_at: nowIso,
+      is_test: Boolean(isTestMode || prevEntry?.is_test || /^CM-TEST-/i.test(cleanCm))
+    });
+
+    // Update dedicated credit_memos table (gracefully handle optional deduction_si_numbers column)
+    try {
+      const { error } = await supabase
+        .from('credit_memos')
+        .update({
+          status: normalizedStatus,
+          deduction_si_numbers: cleanSiList,
+          settlement_notes: cleanSettlementNotes,
+          updated_at: nowIso
+        })
+        .eq('credit_memo_number', cleanCm);
+
+      if (error) {
+        await supabase
+          .from('credit_memos')
+          .update({
+            status: normalizedStatus,
+            updated_at: nowIso
+          })
+          .eq('credit_memo_number', cleanCm);
+      }
+    } catch (e) {
+      console.warn('credit_memos status update notice:', e?.message || e);
+    }
+
+    // Update localStorage cache
+    try {
+      const raw = localStorage.getItem(CREDIT_MEMOS_STORAGE_KEY);
+      if (raw) {
+        const list = JSON.parse(raw);
+        if (Array.isArray(list)) {
+          const next = list.map((m) =>
+            m?.credit_memo_number === cleanCm
+              ? {
+                  ...m,
+                  status: normalizedStatus,
+                  deduction_si_numbers: cleanSiList,
+                  settlement_notes: cleanSettlementNotes,
+                  updated_at: nowIso
+                }
+              : m
+          );
+          localStorage.setItem(CREDIT_MEMOS_STORAGE_KEY, JSON.stringify(next));
+        }
+      }
+    } catch {}
+
+    return {
+      success: true,
+      credit_memo_number: cleanCm,
+      status: normalizedStatus,
+      deduction_si_numbers: cleanSiList,
+      settlement_notes: cleanSettlementNotes,
+      updated_at: nowIso
+    };
   },
 
   /**

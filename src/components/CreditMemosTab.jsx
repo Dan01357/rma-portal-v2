@@ -19,11 +19,22 @@ import {
   AlertCircle,
   Database,
   CheckSquare,
-  Square
+  Square,
+  Mail,
+  Clock,
+  CheckCircle2,
+  XCircle
 } from 'lucide-react';
 import TablePagination from './TablePagination';
-import { formatFilenameDateTime } from '../utils/exportCsv';
-import { downloadTableXlsx } from '../utils/exportXlsx';
+import LedgerStatusModal from './LedgerStatusModal';
+import { creditMemoService } from '../services/creditMemoService';
+import { notificationService } from '../services/notificationService';
+import { downloadLedgerReportXlsx } from '../utils/exportLedgerXlsx';
+import {
+  LEDGER_STATUS_BADGES,
+  normalizeLedgerStatus,
+  normalizeDeductionSiNumbers
+} from '../utils/ledgerHelpers';
 import {
   formatDateYmd,
   formatSaveFileTimestamp,
@@ -51,6 +62,7 @@ export default function CreditMemosTab({
   const isDesktopMd = useIsDesktopMd();
   const [searchQuery, setSearchQuery] = useState('');
   const [supplierFilter, setSupplierFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [sortField, setSortField] = useState('credit_issued_at');
@@ -58,6 +70,11 @@ export default function CreditMemosTab({
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [selectedMemoNumbers, setSelectedMemoNumbers] = useState(new Set());
+  const [statusOverrides, setStatusOverrides] = useState({});
+  const [statusModalMemo, setStatusModalMemo] = useState(null);
+  const [isSavingStatus, setIsSavingStatus] = useState(false);
+  const [isEmailingReport, setIsEmailingReport] = useState(false);
+  const [actionFeedback, setActionFeedback] = useState(null);
 
   // Merge historical `credit_memos` records + unified Customer Hub `customer_credit` RMAs
   const mergedCreditMemos = useMemo(() => {
@@ -128,8 +145,16 @@ export default function CreditMemosTab({
       entry._reports.push(r);
     });
 
-    return [...list, ...Array.from(groupedUnified.values())];
-  }, [creditMemosList, recentReportsList, savedProductsList, isTestMode]);
+    return [...list, ...Array.from(groupedUnified.values())].map((m) => {
+      const ov = statusOverrides[m.credit_memo_number] || {};
+      return {
+        ...m,
+        status: normalizeLedgerStatus(ov.status ?? m.status),
+        deduction_si_numbers: normalizeDeductionSiNumbers(ov.deduction_si_numbers ?? m.deduction_si_numbers),
+        settlement_notes: String(ov.settlement_notes ?? m.settlement_notes ?? '').trim()
+      };
+    });
+  }, [creditMemosList, recentReportsList, savedProductsList, isTestMode, statusOverrides]);
 
   // Extract unique customers / branches from credit memos
   const suppliers = useMemo(() => {
@@ -175,6 +200,7 @@ export default function CreditMemosTab({
   const processedMemos = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     let list = mergedCreditMemos.filter(item => {
+      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
       if (supplierFilter !== 'All') {
         const itemCust = (item.supplier_name || 'Wholesale Customer').toLowerCase();
         if (itemCust !== supplierFilter.toLowerCase()) return false;
@@ -182,10 +208,12 @@ export default function CreditMemosTab({
 
       if (q) {
         const linkedRmasStr = getCreditMemoRmaNumbers(item).join(' ').toLowerCase();
+        const deductionSiStr = (item.deduction_si_numbers || []).join(' ').toLowerCase();
         const matches = (
           (item.credit_memo_number || '').toLowerCase().includes(q) ||
           (item.rma_number || '').toLowerCase().includes(q) ||
           linkedRmasStr.includes(q) ||
+          deductionSiStr.includes(q) ||
           (item.barcode || '').toLowerCase().includes(q) ||
           (item.product_name || '').toLowerCase().includes(q) ||
           (item.pull_out_ref || '').toLowerCase().includes(q) ||
@@ -260,7 +288,7 @@ export default function CreditMemosTab({
     });
 
     return list;
-  }, [mergedCreditMemos, searchQuery, supplierFilter, dateFrom, dateTo, sortField, sortDirection]);
+  }, [mergedCreditMemos, searchQuery, supplierFilter, statusFilter, dateFrom, dateTo, sortField, sortDirection]);
 
   // Paginated slice
   const paginatedMemos = useMemo(() => {
@@ -307,10 +335,67 @@ export default function CreditMemosTab({
   const resetFilters = () => {
     setSearchQuery('');
     setSupplierFilter('All');
+    setStatusFilter('all');
     setDateFrom('');
     setDateTo('');
     setCurrentPage(1);
     setSelectedMemoNumbers(new Set());
+  };
+
+  const handleSaveCreditMemoStatus = async ({ status, deductionSiNumbers, settlementNotes }) => {
+    if (!statusModalMemo) return;
+    setIsSavingStatus(true);
+    try {
+      await creditMemoService.updateCreditMemoStatus(statusModalMemo.credit_memo_number, status, {
+        deductionSiNumbers,
+        settlementNotes,
+        updatedBy: currentUser?.name || currentUser?.email || 'Finance',
+        isTestMode: Boolean(isTestMode),
+        fallbackMemo: statusModalMemo
+      });
+      setStatusOverrides((prev) => ({
+        ...prev,
+        [statusModalMemo.credit_memo_number]: {
+          status,
+          deduction_si_numbers: deductionSiNumbers,
+          settlement_notes: settlementNotes
+        }
+      }));
+      setStatusModalMemo(null);
+      setActionFeedback({
+        type: 'success',
+        text: `Updated ${statusModalMemo.credit_memo_number} to ${LEDGER_STATUS_BADGES[status]?.label || status}.`
+      });
+    } finally {
+      setIsSavingStatus(false);
+    }
+  };
+
+  const handleEmailReportNow = async () => {
+    setIsEmailingReport(true);
+    setActionFeedback(null);
+    try {
+      const res = await notificationService.sendLedgerReportEmailNow({
+        ledgerType: 'customer_credit_memos',
+        isTestMode: Boolean(isTestMode),
+        triggeredBy: currentUser?.name || currentUser?.email || 'Admin'
+      });
+      if (res?.success) {
+        setActionFeedback({
+          type: 'success',
+          text: res.message || 'Customer Credit Memos Report (.xlsx) emailed successfully.'
+        });
+      } else {
+        setActionFeedback({
+          type: 'error',
+          text: res?.message || res?.error || 'Failed to email Customer Credit Memos Report.'
+        });
+      }
+    } catch (err) {
+      setActionFeedback({ type: 'error', text: err?.message || 'Failed to email report.' });
+    } finally {
+      setIsEmailingReport(false);
+    }
   };
 
   const handleOpenUnifiedPrint = (memo) => {
@@ -372,65 +457,21 @@ export default function CreditMemosTab({
     );
   };
 
-  // Genuine Excel (.xlsx) Export with numeric/currency formatting and plain-text barcodes/IDs
+  // Genuine Excel (.xlsx) Export using standardized Customer Credit Memos Ledger generator
   const handleExportXlsx = async () => {
     if (!processedMemos.length) return;
-    const columns = [
-      { header: 'Serial No.', width: 11, type: 'number' },
-      { header: 'Credit Memo #', width: 20, type: 'text' },
-      { header: 'RMA #', width: 20, type: 'text' },
-      { header: 'Issue Date (YYYY-MM-DD)', width: 22, type: 'text' },
-      { header: 'Customer / Branch', width: 24, type: 'text' },
-      { header: 'Barcode', width: 18, type: 'text' },
-      { header: 'Product Description', width: 38, type: 'text' },
-      { header: 'Quantity', width: 11, type: 'number' },
-      { header: 'Unit', width: 12, type: 'text' },
-      { header: 'Net Unit Price (PHP)', width: 18, type: 'currency' },
-      { header: '12% VAT Amount (PHP)', width: 18, type: 'currency' },
-      { header: 'Total Credited Amount (PHP)', width: 22, type: 'currency' },
-      { header: 'Gross Amount (PHP)', width: 18, type: 'currency' },
-      { header: 'Pull Out Ref', width: 18, type: 'text' },
-      { header: 'Pull Out Date (YYYY-MM-DD)', width: 22, type: 'text' },
-      { header: 'Issued By', width: 20, type: 'text' },
-      { header: 'Customer AE', width: 22, type: 'text' }
-    ];
-
-    const rows = processedMemos.map((m, idx) => {
-      const totalAmt = Number(m.credit_amount) || Number(m.amount) || 0;
-      const netPrice = totalAmt / 1.12;
-      const vatAmt = totalAmt - netPrice;
-      const dateStr = m.credit_issued_at ? formatDateYmd(m.credit_issued_at) : '';
-
-      return [
-        idx + 1,
-        m.credit_memo_number || '',
-        m.rma_number || '',
-        dateStr,
-        resolveMemoCustomerName(m),
-        m.barcode || '',
-        m.product_name || '',
-        Number(m.quantity || 1),
-        m.unit_name || 'pc',
-        Number(((Number(m.unit_price) || (totalAmt / (m.quantity || 1))) / 1.12).toFixed(2)),
-        Number(vatAmt.toFixed(2)),
-        Number(totalAmt.toFixed(2)),
-        Number((Number(m.amount) || 0).toFixed(2)),
-        m.pull_out_ref || '',
-        m.pull_out_date || '',
-        m.credit_issued_by || '',
-        m.customer_ae_name || ''
-      ];
-    });
-
-    const saveTs = formatSaveFileTimestamp(new Date());
-    await downloadTableXlsx({
-      sheetName: isTestMode ? 'Test Credit Memos' : 'Finance Credit Memos',
-      title: `${isTestMode ? 'TEST MODE SANDBOX — ' : ''}PINGCON FINANCE CREDIT MEMOS REPORT`,
-      subtitle: `Generated: ${saveTs} | Total Credit Memos: ${rows.length}`,
-      filename: `${isTestMode ? 'Sandbox_' : ''}Finance_Credit_Memos ${saveTs}.xlsx`,
-      columns,
-      rows
-    });
+    try {
+      await downloadLedgerReportXlsx({
+        ledgerType: 'customer_credit_memos',
+        records: processedMemos.map((m) => ({
+          ...m,
+          customer_branch: resolveMemoCustomerName(m)
+        })),
+        isTestMode: Boolean(isTestMode)
+      });
+    } catch (err) {
+      setActionFeedback({ type: 'error', text: err?.message || 'Could not download Excel report.' });
+    }
   };
 
   return (
@@ -520,19 +561,48 @@ export default function CreditMemosTab({
           </div>
 
           <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap shrink-0">
-            {mergedCreditMemos.length > 0 && (
-              <button
-                type="button"
-                onClick={handleExportXlsx}
-                className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs shrink-0"
-                title="Export all credit memos to Excel (.xlsx)"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Export Excel (.xlsx)</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleExportXlsx}
+              disabled={processedMemos.length === 0}
+              className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs shrink-0 disabled:opacity-40"
+              title="Download Customer Credit Memos Report (.xlsx)"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download Excel (.xlsx)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleEmailReportNow}
+              disabled={isEmailingReport}
+              className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs shrink-0 disabled:opacity-50"
+              title="Email Customer Credit Memos Report (.xlsx) now"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              <span>{isEmailingReport ? 'Emailing...' : 'Email Report Now'}</span>
+            </button>
           </div>
         </div>
+
+        {actionFeedback && (
+          <div
+            className={`px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${
+              actionFeedback.type === 'success'
+                ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+            }`}
+          >
+            <span>{actionFeedback.text}</span>
+            <button
+              type="button"
+              onClick={() => setActionFeedback(null)}
+              className="text-[11px] underline cursor-pointer shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* Search & Date Range Toolbar */}
         <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-3 sm:p-3.5 space-y-2.5 w-full min-w-0 box-border">
@@ -547,7 +617,7 @@ export default function CreditMemosTab({
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                placeholder="Search by CM #, RMA #, barcode, item name, pull-out ref, or issuer..."
+                placeholder="Search by CM #, RMA #, Deduction SI #, barcode, item name, pull-out ref, or issuer..."
                 className="w-full min-w-0 pl-10 pr-9 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-emerald-600 transition-all box-border"
               />
               {searchQuery && (
@@ -620,8 +690,24 @@ export default function CreditMemosTab({
                 </div>
               </div>
 
+              {/* Status Filter Dropdown (3-status lifecycle) */}
+              <select
+                aria-label="Filter Credit Memos by Status"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="w-full md:w-auto px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600 cursor-pointer shadow-2xs box-border"
+              >
+                <option value="all">All Statuses</option>
+                <option value="generated">Generated</option>
+                <option value="settled">Settled</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+
               {/* Reset Filters */}
-              {(searchQuery || supplierFilter !== 'All' || dateFrom || dateTo) && (
+              {(searchQuery || supplierFilter !== 'All' || statusFilter !== 'all' || dateFrom || dateTo) && (
                 <button
                   type="button"
                   onClick={resetFilters}
@@ -819,6 +905,9 @@ export default function CreditMemosTab({
                         ) : <ArrowUpDown className="w-3 h-3 text-slate-300" />}
                       </div>
                     </th>
+                    <th className="py-3 px-2.5 font-bold whitespace-nowrap">
+                      Status &amp; Deduction SI #(s)
+                    </th>
                     <th className="py-3 px-2.5 text-center font-bold whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
@@ -941,9 +1030,57 @@ export default function CreditMemosTab({
                           )}
                         </td>
 
+                        {/* Status & Deduction SI #(s) */}
+                        <td className="py-2.5 px-2.5 min-w-[140px]">
+                          {(() => {
+                            const badge = LEDGER_STATUS_BADGES[memo.status] || LEDGER_STATUS_BADGES.generated;
+                            const siList = memo.deduction_si_numbers || [];
+                            return (
+                              <div>
+                                <button
+                                  type="button"
+                                  onClick={() => setStatusModalMemo(memo)}
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border cursor-pointer hover:opacity-90 ${badge.cls}`}
+                                  title="Click to update status or add Deduction SI #(s)"
+                                >
+                                  {memo.status === 'settled' ? (
+                                    <CheckCircle2 className="w-3 h-3" />
+                                  ) : memo.status === 'cancelled' ? (
+                                    <XCircle className="w-3 h-3" />
+                                  ) : (
+                                    <Clock className="w-3 h-3" />
+                                  )}
+                                  <span>{badge.label}</span>
+                                </button>
+                                {siList.length > 0 && (
+                                  <div className="flex flex-wrap gap-1 mt-1">
+                                    {siList.map((si) => (
+                                      <span
+                                        key={si}
+                                        className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-[9.5px] font-mono font-bold text-emerald-800 dark:text-emerald-300"
+                                      >
+                                        SI: {si}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
+                        </td>
+
                         {/* Actions */}
                         <td className="py-2.5 px-2.5 text-center whitespace-nowrap">
                           <div className="inline-flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setStatusModalMemo(memo)}
+                              className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                              title="Update Status & Deduction SI #(s)"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+
                             <button
                               type="button"
                               onClick={() => handleOpenUnifiedPrint(memo)}
@@ -1038,6 +1175,14 @@ export default function CreditMemosTab({
                       <div className="inline-flex items-center gap-1 shrink-0">
                         <button
                           type="button"
+                          onClick={() => setStatusModalMemo(memo)}
+                          className="p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
+                          title="Update Status & Deduction SI #(s)"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleOpenUnifiedPrint(memo)}
                           className="p-1.5 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
                           title="Print Unified Dual-Copy Credit Memo Form"
@@ -1077,6 +1222,21 @@ export default function CreditMemosTab({
         )}
 
       </div>
+
+      {/* Update Status & Optional Deduction SI #(s) Modal */}
+      <LedgerStatusModal
+        isOpen={Boolean(statusModalMemo)}
+        onClose={() => setStatusModalMemo(null)}
+        onSave={handleSaveCreditMemoStatus}
+        recordNumber={statusModalMemo?.credit_memo_number || ''}
+        partyName={resolveMemoCustomerName(statusModalMemo)}
+        recordLabel="Customer Credit Memo"
+        initialStatus={statusModalMemo?.status || 'generated'}
+        initialDeductionSiNumbers={statusModalMemo?.deduction_si_numbers || []}
+        initialSettlementNotes={statusModalMemo?.settlement_notes || ''}
+        siFieldLabel="Optional Deduction Sales Invoice (SI) #(s)"
+        isSaving={isSavingStatus}
+      />
     </div>
   );
 }

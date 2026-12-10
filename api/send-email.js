@@ -4,6 +4,7 @@ import {
   handleDailyAuditMatrixEmail,
   handleSecondPartyCounts
 } from './_lib/dailyMatrixEmailHandler.js';
+import { handleLedgerReportEmail } from './_lib/ledgerReportEmailHandler.js';
 import { handleDailyFollowUp, handleGetDailyFollowUpLogs } from './_lib/dailyFollowUpHandler.js';
 import {
   handleSyncEmailReplies,
@@ -66,6 +67,9 @@ export default async function handler(req, res) {
     }
     if (requestedAction === 'daily-audit-matrix') {
       return await handleDailyAuditMatrixEmail(req, res, payload);
+    }
+    if (requestedAction === 'ledger-report') {
+      return await handleLedgerReportEmail(req, res, payload);
     }
     if (requestedAction === 'second-party-counts') {
       return await handleSecondPartyCounts(req, res, payload);

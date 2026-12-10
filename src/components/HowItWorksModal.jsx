@@ -217,10 +217,10 @@ export default function HowItWorksModal({ isOpen, onClose }) {
                 <div className="p-4 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5">
                   <div className="flex items-center space-x-2 text-emerald-600 dark:text-emerald-400 font-bold text-xs uppercase">
                     <Receipt className="w-4 h-4" />
-                    <span>Finance Credit Memo</span>
+                    <span>Separated Ledgers (Credit Memos, Debit Claims &amp; Replacements)</span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    Dedicated accounting station. Tick the pull-out checkbox once goods physically arrive at warehouse dock. Click <strong>"Issue Credit Memo"</strong>, verify Credit Amount (₱), enter CM#, and record authorized clearance.
+                    Customer Hub (<strong>Customer Returns</strong>, <strong>Customer Credit Memos</strong>, <strong>Customer Replacements</strong>) and Supplier RTV (<strong>Supplier Claims</strong>, <strong>Debit Claims Ledger</strong>, <strong>Supplier Replacements</strong>) are strictly separated for Live Operations and mirrored 1:1 inside <strong>Test Mode Sandbox</strong>. Track the 3-status lifecycle (<strong>Generated</strong>, <strong>Settled</strong>, <strong>Cancelled</strong>), record optional single/multiple <strong>Deduction SI #(s)</strong>, print Dual-Copy forms, and export or email dedicated <code>.xlsx</code> reports.
                   </p>
                 </div>
 

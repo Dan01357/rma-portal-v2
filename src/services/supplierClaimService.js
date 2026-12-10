@@ -1,8 +1,14 @@
 import { supabase } from '../supabaseClient';
 import { isTestRecord } from '../utils/rmaHelpers';
+import {
+  normalizeLedgerStatus,
+  normalizeDeductionSiNumbers
+} from '../utils/ledgerHelpers';
 
 const CLAIMS_STORAGE_KEY = 'rma_portal_supplier_claims_v2';
 const SETTINGS_KEY = 'supplier_claims_store';
+const VOIDED_CLAIMS_STORAGE_KEY = 'rma_portal_voided_supplier_claims_v1';
+const VOIDED_CLAIMS_SETTINGS_KEY = 'voided_supplier_claims_store';
 
 export const supplierClaimService = {
   /**
@@ -67,15 +73,47 @@ export const supplierClaimService = {
     );
   },
 
+  async getVoidedClaimNumbers() {
+    let localSet = [];
+    try {
+      const raw = localStorage.getItem(VOIDED_CLAIMS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) localSet = parsed;
+      }
+    } catch {}
+
+    try {
+      const { data, error } = await supabase
+        .from('rma_settings')
+        .select('value')
+        .eq('key', VOIDED_CLAIMS_SETTINGS_KEY)
+        .maybeSingle();
+      if (!error && Array.isArray(data?.value)) {
+        const merged = Array.from(new Set([...localSet, ...data.value].map((s) => String(s || '').trim().toUpperCase()).filter(Boolean)));
+        try {
+          localStorage.setItem(VOIDED_CLAIMS_STORAGE_KEY, JSON.stringify(merged));
+        } catch {}
+        return merged;
+      }
+    } catch {}
+
+    return Array.from(new Set(localSet.map((s) => String(s || '').trim().toUpperCase()).filter(Boolean)));
+  },
+
   /**
    * GET ALL SAVED SUPPLIER DEBIT CLAIMS
+   * Supports optional `{ isTestMode }` strict filtering (`true` = Sandbox only, `false` = Live only).
    * Fetches from:
    * 1. Supabase public.supplier_claims table (if exists)
    * 2. Supabase rma_settings table (key: 'supplier_claims_store')
    * 3. LocalStorage fallback
    */
-  async getClaims() {
-    let remoteClaims = null;
+  async getClaims(options = {}) {
+    const filterByTestMode = options && typeof options.isTestMode === 'boolean';
+    const wantTestMode = filterByTestMode ? Boolean(options.isTestMode) : null;
+    let tableClaims = null;
+    let settingsClaims = null;
 
     // 1. Try dedicated table first
     try {
@@ -85,27 +123,25 @@ export const supplierClaimService = {
         .order('created_at', { ascending: false });
 
       if (!error && Array.isArray(data)) {
-        remoteClaims = data;
+        tableClaims = data;
       }
     } catch (e) {
       // Table may not exist yet in Postgres
     }
 
-    // 2. If table not found, fetch from rma_settings
-    if (!remoteClaims) {
-      try {
-        const { data, error } = await supabase
-          .from('rma_settings')
-          .select('value')
-          .eq('key', SETTINGS_KEY)
-          .maybeSingle();
+    // 2. Also read rma_settings.supplier_claims_store (carries deduction_si_numbers, settlement_notes, & universal sync)
+    try {
+      const { data, error } = await supabase
+        .from('rma_settings')
+        .select('value')
+        .eq('key', SETTINGS_KEY)
+        .maybeSingle();
 
-        if (!error && data?.value && Array.isArray(data.value)) {
-          remoteClaims = data.value;
-        }
-      } catch (e) {
-        console.warn('Could not read supplier_claims_store from rma_settings:', e.message);
+      if (!error && data?.value && Array.isArray(data.value)) {
+        settingsClaims = data.value;
       }
+    } catch (e) {
+      console.warn('Could not read supplier_claims_store from rma_settings:', e.message);
     }
 
     // 3. Fallback to localStorage if offline or first load
@@ -117,16 +153,34 @@ export const supplierClaimService = {
       }
     } catch (e) {}
 
-    // Merge by claim_number
+    const voidedList = await this.getVoidedClaimNumbers();
+    const voidedSet = new Set(voidedList);
+
+    // Merge by claim_number (preserving deduction_si_numbers & settlement_notes across sources)
     const claimMap = new Map();
-    localClaims.forEach(c => {
-      const id = c.claim_number || c.claimNumber;
-      if (id) claimMap.set(id, c);
-    });
-    (remoteClaims || []).forEach(c => {
-      const id = c.claim_number || c.claimNumber;
-      if (id) claimMap.set(id, c);
-    });
+    const upsertIntoMap = (c, preferIncoming = true) => {
+      const id = String(c?.claim_number || c?.claimNumber || '').trim();
+      if (!id) return;
+      const key = id.toUpperCase();
+      if (voidedSet.has(key)) return;
+      const prev = claimMap.get(key) || {};
+      const mergedObj = preferIncoming ? { ...prev, ...c } : { ...c, ...prev };
+      const siList = normalizeDeductionSiNumbers(
+        mergedObj.deduction_si_numbers ?? prev.deduction_si_numbers ?? c.deduction_si_numbers
+      );
+      claimMap.set(key, {
+        ...mergedObj,
+        claim_number: id,
+        claimNumber: id,
+        status: normalizeLedgerStatus(mergedObj.status),
+        deduction_si_numbers: siList,
+        settlement_notes: String(mergedObj.settlement_notes ?? prev.settlement_notes ?? '').trim()
+      });
+    };
+
+    localClaims.forEach((c) => upsertIntoMap(c, true));
+    (tableClaims || []).forEach((c) => upsertIntoMap(c, true));
+    (settingsClaims || []).forEach((c) => upsertIntoMap(c, true));
 
     const merged = Array.from(claimMap.values()).sort((a, b) => {
       const dateA = new Date(a.created_at || a.createdAt || 0).getTime();
@@ -134,11 +188,14 @@ export const supplierClaimService = {
       return dateB - dateA;
     });
 
-    // Cache to localStorage
+    // Cache full merged list to localStorage
     try {
       localStorage.setItem(CLAIMS_STORAGE_KEY, JSON.stringify(merged));
     } catch (e) {}
 
+    if (filterByTestMode) {
+      return merged.filter((c) => Boolean(isTestRecord(c)) === wantTestMode);
+    }
     return merged;
   },
 
@@ -191,6 +248,9 @@ export const supplierClaimService = {
       createdAt: nowIso,
       notes: finalClaimNotes,
       status: 'generated',
+      deduction_si_numbers: [],
+      settlement_notes: '',
+      is_test: effectiveIsTest,
       items: items.map(item => ({
         rma_number: item.rma_number,
         barcode: item.barcode,
@@ -306,33 +366,179 @@ export const supplierClaimService = {
   },
 
   /**
+   * UPDATE STATUS & OPTIONAL DEDUCTION SI #(s) FOR A SUPPLIER DEBIT CLAIM
+   * Works for both stored supplier_claims rows AND legacy rows sourced from rma_reports
+   * (auto-upserting fallbackClaim into supplier_claims + rma_settings.supplier_claims_store + localStorage).
+   */
+  async updateClaimStatus(claimNumberOrId, status, {
+    deductionSiNumbers = [],
+    settlementNotes = '',
+    updatedBy = '',
+    isTestMode = false,
+    fallbackClaim = null
+  } = {}) {
+    const cleanRef = String(fallbackClaim?.claim_number || claimNumberOrId || '').trim();
+    if (!cleanRef) throw new Error('Claim number is required to update status.');
+
+    const normalizedStatus = normalizeLedgerStatus(status);
+    const cleanSiList = normalizeDeductionSiNumbers(deductionSiNumbers);
+    const cleanSettlementNotes = String(settlementNotes || '').trim();
+    const nowIso = new Date().toISOString();
+
+    const allExisting = await this.getClaims();
+    const matchIdx = allExisting.findIndex(
+      (c) => String(c.claim_number || c.claimNumber || '').trim().toUpperCase() === cleanRef.toUpperCase()
+    );
+    const baseRecord = matchIdx >= 0
+      ? allExisting[matchIdx]
+      : {
+          claim_number: cleanRef,
+          claimNumber: cleanRef,
+          supplier_name: fallbackClaim?.supplier_name || 'Unknown Supplier',
+          supplierName: fallbackClaim?.supplier_name || 'Unknown Supplier',
+          generated_by: fallbackClaim?.generated_by || updatedBy || 'Staff',
+          generatedBy: fallbackClaim?.generated_by || updatedBy || 'Staff',
+          total_quantity: Number(fallbackClaim?.total_quantity || 0),
+          totalQuantity: Number(fallbackClaim?.total_quantity || 0),
+          total_claim_amount: Number(fallbackClaim?.total_claim_amount || 0),
+          totalClaimAmount: Number(fallbackClaim?.total_claim_amount || 0),
+          created_at: fallbackClaim?.created_at || nowIso,
+          createdAt: fallbackClaim?.created_at || nowIso,
+          notes: fallbackClaim?.notes || (isTestMode ? '[TEST_MODE] Sandbox RTV Claim' : ''),
+          items: Array.isArray(fallbackClaim?.items) ? fallbackClaim.items : [],
+          is_test: Boolean(isTestMode || isTestRecord(fallbackClaim) || /^RTV-TEST-/i.test(cleanRef))
+        };
+
+    const effectiveIsTest = Boolean(
+      isTestMode || baseRecord.is_test || isTestRecord(baseRecord) || /^RTV-TEST-/i.test(cleanRef)
+    );
+    const existingNotes = String(baseRecord.notes || '').trim();
+    const finalNotes = effectiveIsTest && !existingNotes.includes('[TEST_MODE]')
+      ? (existingNotes ? `[TEST_MODE] ${existingNotes}` : '[TEST_MODE] Sandbox RTV Claim')
+      : existingNotes;
+
+    const updatedRecord = {
+      ...baseRecord,
+      claim_number: cleanRef,
+      claimNumber: cleanRef,
+      status: normalizedStatus,
+      deduction_si_numbers: cleanSiList,
+      settlement_notes: cleanSettlementNotes,
+      updated_by: String(updatedBy || 'Staff').trim(),
+      updated_at: nowIso,
+      notes: finalNotes,
+      is_test: effectiveIsTest
+    };
+
+    // 1. Upsert into public.supplier_claims table (gracefully fallback if optional columns do not exist yet)
+    try {
+      const fullPayload = {
+        claim_number: cleanRef,
+        supplier_name: updatedRecord.supplier_name || 'Unknown Supplier',
+        generated_by: updatedRecord.generated_by || 'Staff',
+        total_quantity: Number(updatedRecord.total_quantity || 0),
+        total_claim_amount: Number(updatedRecord.total_claim_amount || 0),
+        items: Array.isArray(updatedRecord.items) ? updatedRecord.items : [],
+        notes: updatedRecord.notes || '',
+        status: normalizedStatus,
+        deduction_si_numbers: cleanSiList,
+        settlement_notes: cleanSettlementNotes,
+        created_at: updatedRecord.created_at || nowIso
+      };
+      const { error } = await supabase
+        .from('supplier_claims')
+        .upsert([fullPayload], { onConflict: 'claim_number' });
+
+      if (error) {
+        // Retry without optional columns if schema does not yet include deduction_si_numbers/settlement_notes
+        const { deduction_si_numbers: _si, settlement_notes: _sn, ...minimalPayload } = fullPayload;
+        await supabase
+          .from('supplier_claims')
+          .upsert([minimalPayload], { onConflict: 'claim_number' });
+      }
+    } catch (e) {
+      console.warn('supplier_claims table status upsert notice:', e?.message || e);
+    }
+
+    // 2. Persist to rma_settings.supplier_claims_store + localStorage (guaranteed universal sync)
+    try {
+      const nextList = [
+        updatedRecord,
+        ...allExisting.filter(
+          (c) => String(c.claim_number || c.claimNumber || '').trim().toUpperCase() !== cleanRef.toUpperCase()
+        )
+      ];
+      try {
+        localStorage.setItem(CLAIMS_STORAGE_KEY, JSON.stringify(nextList));
+      } catch {}
+      await supabase
+        .from('rma_settings')
+        .upsert({
+          key: SETTINGS_KEY,
+          value: nextList,
+          updated_at: nowIso
+        }, { onConflict: 'key' });
+    } catch (e) {
+      console.warn('Could not sync updated supplier claim to rma_settings:', e?.message || e);
+    }
+
+    return updatedRecord;
+  },
+
+  /**
    * DELETE / VOID A SUPPLIER CLAIM
+   * Removes from supplier_claims, rma_settings.supplier_claims_store, and localStorage,
+   * and records the claim number in voided_supplier_claims_store so legacy rma_reports-derived
+   * phantom rows stay cleaned up.
    */
   async deleteClaim(claimNumber) {
-    if (!claimNumber) return;
+    const cleanRef = String(claimNumber || '').trim();
+    if (!cleanRef) return;
+    const keyUpper = cleanRef.toUpperCase();
+    const nowIso = new Date().toISOString();
 
-    // Delete from table
+    // 1. Delete from supplier_claims table
     try {
       await supabase
         .from('supplier_claims')
         .delete()
-        .eq('claim_number', claimNumber);
+        .eq('claim_number', cleanRef);
     } catch (e) {}
 
-    // Update rma_settings
+    // 2. Record in voided_supplier_claims_store so rma_reports fallback cannot resurrect phantom rows
+    try {
+      const existingVoided = await this.getVoidedClaimNumbers();
+      const nextVoided = Array.from(new Set([...existingVoided, keyUpper]));
+      try {
+        localStorage.setItem(VOIDED_CLAIMS_STORAGE_KEY, JSON.stringify(nextVoided));
+      } catch {}
+      await supabase
+        .from('rma_settings')
+        .upsert({
+          key: VOIDED_CLAIMS_SETTINGS_KEY,
+          value: nextVoided,
+          updated_at: nowIso
+        }, { onConflict: 'key' });
+    } catch (e) {}
+
+    // 3. Remove from rma_settings.supplier_claims_store & localStorage
     try {
       const existing = await this.getClaims();
-      const updatedList = existing.filter(c => (c.claim_number || c.claimNumber) !== claimNumber);
-      
+      const updatedList = existing.filter(
+        (c) => String(c.claim_number || c.claimNumber || '').trim().toUpperCase() !== keyUpper
+      );
+
+      try {
+        localStorage.setItem(CLAIMS_STORAGE_KEY, JSON.stringify(updatedList));
+      } catch {}
+
       await supabase
         .from('rma_settings')
         .upsert({
           key: SETTINGS_KEY,
           value: updatedList,
-          updated_at: new Date().toISOString()
-        });
-
-      localStorage.setItem(CLAIMS_STORAGE_KEY, JSON.stringify(updatedList));
+          updated_at: nowIso
+        }, { onConflict: 'key' });
     } catch (e) {}
   }
 };

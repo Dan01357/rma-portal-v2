@@ -68,6 +68,7 @@ import {
 import AdminSidebar from './components/AdminSidebar';
 import CreditMemosTab from './components/CreditMemosTab';
 import DebitClaimsTab from './components/DebitClaimsTab';
+import ReplacementsLedgerTab, { buildReplacementLedgerRows } from './components/ReplacementsLedgerTab';
 import CustomerWarehouseReceiptModal from './components/CustomerWarehouseReceiptModal';
 import CustomerPickupDispatchModal from './components/CustomerPickupDispatchModal';
 import { loadCompanyProfiles } from './utils/companyProfiles';
@@ -5094,11 +5095,13 @@ export default function App() {
         {isAdminView && currentUser && (() => {
           const activeRouteTitle = {
             products: 'Saved Products Catalog',
-            customer_reports: 'Customer Returns Hub',
-            reports: 'Customer Returns Hub',
+            customer_reports: 'Customer Returns',
+            reports: 'Customer Returns',
+            credit_memos: 'Customer Credit Memos',
+            customer_replacements: 'Customer Replacements',
             supplier_claims: 'Supplier Claims (RTV)',
-            credit_memos: 'Credit Memos Ledger',
             debit_claims: 'Debit Claims Ledger',
+            supplier_replacements: 'Supplier Replacements',
             pending_barcodes: 'Awaiting SKU Queue',
             archive_trash: 'Archive & 30-Day Trash Bin',
             customer_directory: 'Customer Directory',
@@ -5125,11 +5128,23 @@ export default function App() {
                 onGoToPublicPortal={() => navigateTo('/')}
                 isSuperAdmin={currentUser?.role === 'super_admin'}
                 userRole={currentUser?.role || ''}
-                isTestMode={Boolean(isTestMode || normalizedTab === 'sandbox' || (normalizedTab === 'credit_memos' && creditMemoScopeIsTest))}
+                isTestMode={Boolean(isTestMode || normalizedTab === 'sandbox')}
                 counts={{
                   customerInbound: customerInboundReports.length,
                   supplierClaims: supplierOutboundReports.length,
                   creditMemos: liveCreditMemosList.length,
+                  customerReplacements: buildReplacementLedgerRows({
+                    reportsList: liveReportsList,
+                    savedProductsList,
+                    stream: 'customer',
+                    isTestMode: false
+                  }).length,
+                  supplierReplacements: buildReplacementLedgerRows({
+                    reportsList: liveReportsList,
+                    savedProductsList,
+                    stream: 'supplier',
+                    isTestMode: false
+                  }).length,
                   pendingBarcodes: pendingBarcodesList.length,
                   products: savedProductsList.length,
                   allLiveReports: liveReportsList.length,
@@ -5392,103 +5407,73 @@ export default function App() {
                     />
                   )}
 
-                  {/* OPERATIONS: DEDICATED CREDIT MEMOS LEDGER */}
+                  {/* OPERATIONS: DEDICATED CUSTOMER CREDIT MEMOS (LIVE ONLY) */}
                   {normalizedTab === 'credit_memos' && (
-                    <div className="space-y-3">
-                      {currentUser?.role === 'super_admin' && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-2.5 shadow-2xs">
-                          <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                            Ledger Environment Scope:
-                          </div>
-                          <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700" role="group" aria-label="Credit Memos Environment Scope">
-                            <button
-                              type="button"
-                              onClick={() => setCreditMemoScopeIsTest(false)}
-                              className={`px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-all ${
-                                !creditMemoScopeIsTest
-                                  ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-2xs'
-                                  : 'text-slate-600 dark:text-slate-400'
-                              }`}
-                            >
-                              🟢 Live Credit Memos ({liveCreditMemosList.length})
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setCreditMemoScopeIsTest(true)}
-                              className={`px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-all ${
-                                creditMemoScopeIsTest
-                                  ? 'bg-amber-500 text-slate-950 shadow-2xs'
-                                  : 'text-slate-600 dark:text-slate-400'
-                              }`}
-                            >
-                              🧪 Sandbox Credit Memos ({testCreditMemosList.length})
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                      <CreditMemosTab
-                        creditMemosList={creditMemoScopeIsTest ? testCreditMemosList : liveCreditMemosList}
-                        onViewVoucher={handleViewCreditMemoVoucher}
-                        onOpenPickupForm={(reportOrList) => openPickupFormModal(reportOrList)}
-                        onPrintBulk={handleViewCreditMemoVoucher}
-                        onRequestDeleteCreditMemo={requestDeleteCreditMemo}
-                        onRequestBulkDeleteCreditMemo={requestBulkDeleteCreditMemos}
-                        recentReportsList={creditMemoScopeIsTest ? testReportsList : liveReportsList}
-                        savedProductsList={savedProductsList}
-                        currentUser={currentUser}
-                        isTestMode={creditMemoScopeIsTest}
-                      />
-                    </div>
+                    <CreditMemosTab
+                      creditMemosList={liveCreditMemosList}
+                      onViewVoucher={handleViewCreditMemoVoucher}
+                      onOpenPickupForm={(reportOrList) => openPickupFormModal(reportOrList)}
+                      onPrintBulk={handleViewCreditMemoVoucher}
+                      onRequestDeleteCreditMemo={requestDeleteCreditMemo}
+                      onRequestBulkDeleteCreditMemo={requestBulkDeleteCreditMemos}
+                      recentReportsList={liveReportsList}
+                      savedProductsList={savedProductsList}
+                      currentUser={currentUser}
+                      isTestMode={false}
+                    />
                   )}
 
-                  {/* OPERATIONS: DEDICATED DEBIT CLAIMS LEDGER */}
+                  {/* OPERATIONS: DEDICATED CUSTOMER REPLACEMENTS (LIVE ONLY) */}
+                  {normalizedTab === 'customer_replacements' && (
+                    <ReplacementsLedgerTab
+                      stream="customer"
+                      reportsList={liveReportsList}
+                      savedProductsList={savedProductsList}
+                      onOpenReport={(rep) => {
+                        const targetRma = rep?.rma_number || rep;
+                        if (targetRma) {
+                          setQuickRmaNumber(targetRma);
+                          setIsQuickRmaModalOpen(true);
+                        }
+                      }}
+                      isTestMode={false}
+                      currentUser={currentUser}
+                    />
+                  )}
+
+                  {/* OPERATIONS: DEDICATED DEBIT CLAIMS LEDGER (LIVE ONLY) */}
                   {normalizedTab === 'debit_claims' && (
-                    <div className="space-y-3">
-                      {currentUser?.role === 'super_admin' && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-2.5 shadow-2xs">
-                          <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                            Ledger Environment Scope:
-                          </div>
-                          <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700" role="group" aria-label="Debit Claims Environment Scope">
-                            <button
-                              type="button"
-                              onClick={() => setDebitClaimScopeIsTest(false)}
-                              className={`px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-all ${
-                                !debitClaimScopeIsTest
-                                  ? 'bg-white dark:bg-slate-900 text-purple-700 dark:text-purple-300 shadow-2xs'
-                                  : 'text-slate-600 dark:text-slate-400'
-                              }`}
-                            >
-                              🟢 Live Debit Claims
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDebitClaimScopeIsTest(true)}
-                              className={`px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-all ${
-                                debitClaimScopeIsTest
-                                  ? 'bg-amber-500 text-slate-950 shadow-2xs'
-                                  : 'text-slate-600 dark:text-slate-400'
-                              }`}
-                            >
-                              🧪 Sandbox Debit Claims
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                      <DebitClaimsTab
-                        reportsList={debitClaimScopeIsTest ? testReportsList : liveReportsList}
-                        savedProductsList={savedProductsList}
-                        onOpenReport={(rep) => {
-                          const targetRma = rep?.rma_number || rep;
-                          if (targetRma) {
-                            setQuickRmaNumber(targetRma);
-                            setIsQuickRmaModalOpen(true);
-                          }
-                        }}
-                        isTestMode={debitClaimScopeIsTest}
-                        currentUser={currentUser}
-                      />
-                    </div>
+                    <DebitClaimsTab
+                      reportsList={liveReportsList}
+                      savedProductsList={savedProductsList}
+                      onOpenReport={(rep) => {
+                        const targetRma = rep?.rma_number || rep;
+                        if (targetRma) {
+                          setQuickRmaNumber(targetRma);
+                          setIsQuickRmaModalOpen(true);
+                        }
+                      }}
+                      isTestMode={false}
+                      currentUser={currentUser}
+                    />
+                  )}
+
+                  {/* OPERATIONS: DEDICATED SUPPLIER REPLACEMENTS (LIVE ONLY) */}
+                  {normalizedTab === 'supplier_replacements' && (
+                    <ReplacementsLedgerTab
+                      stream="supplier"
+                      reportsList={liveReportsList}
+                      savedProductsList={savedProductsList}
+                      onOpenReport={(rep) => {
+                        const targetRma = rep?.rma_number || rep;
+                        if (targetRma) {
+                          setQuickRmaNumber(targetRma);
+                          setIsQuickRmaModalOpen(true);
+                        }
+                      }}
+                      isTestMode={false}
+                      currentUser={currentUser}
+                    />
                   )}
 
                   {/* OPERATIONS: AWAITING SKU QUEUE (EMBEDDED NATIVE PAGE) */}
@@ -5619,8 +5604,7 @@ export default function App() {
                       onConfirmCoworkerAction={handleConfirmCoworkerAction}
                       onOpenReportsModal={() => setIsReportsModalOpen(true)}
                       onOpenCreditMemosLedger={() => {
-                        setCreditMemoScopeIsTest(true);
-                        setAdminActiveTab('credit_memos');
+                        setSandboxSubTab('customer_credit_memos');
                       }}
                       onViewCreditMemoVoucher={handleViewCreditMemoVoucher}
                       onRequestDeleteCreditMemo={requestDeleteCreditMemo}

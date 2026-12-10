@@ -629,3 +629,45 @@
   2. Mobile Admin (`390×844`): assert the 5 top KPI cards scroll horizontally in 1 compact row so Customer Hub is immediately visible.
   3. `CustomerWarehouseReceiptModal`: open on 2+ RMAs → assert header subtitle says `Consolidated Batch (2 RMAs)` (not `Single RMA`), **`✓ Mark All Expected`** button (`[data-testid="receipt-mark-all-expected-btn"]`) fills all expected quantities in 1 click, and **`Timestamp Camera`** button is present alongside file upload (and in `CustomerRejectClaimModal`).
   4. `CustomerPickupDispatchModal`: assert `Valid ID Type` is a native `<select>` dropdown and `Transport Vehicle Plate Number` placeholder renders lowercase `e.g. NBC-1234`.
+
+
+---
+
+## Batch 2026-12-10: Ledger Upgrades, Template Fixes, 3-Status Lifecycle, Separated Logs & 4 Excel Ledger Reports
+
+### 1. Supplier Debit Claim Template Guard (`forceStream`) & Exact Reference Label
+- **Files Changed:** `src/components/DebitClaimsTab.jsx`, `src/components/SupplierPickupFormModal.jsx`, `src/utils/pickupFormPdf.js`
+- **What to Verify with Playwright:**
+  1. Open **Supplier RTV → Debit Claims Ledger** and click **Print Form** on any row (including rows whose fallback `claim.items` omit `rma_type`).
+  2. Assert the modal renders the **Supplier Debit Claim** template (`SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM`, `Purpose: Return to Supplier for Debit Claim / AP Deduction`) and NEVER falls back to the Customer Credit Memo template.
+  3. Assert the top-right reference label reads **`Credit Memo #: RTV-...`** (and does NOT rename `SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM` or `Debit Claims Ledger`).
+
+### 2. Customer Credit Memo & Replacement Form Signature Blanks
+- **Files Changed:** `src/components/SupplierPickupFormModal.jsx`, `src/utils/pickupFormPdf.js`
+- **What to Verify with Playwright:**
+  1. Open **Customer Credit Memos** or **Customer Replacements** and click **Print Form** on a record with no assigned Account Executive.
+  2. Assert `ACCOUNT EXECUTIVE` has a clean blank writing space above the underline (zero `"N/A"` text).
+  3. Assert `RECEIVED & ACKNOWLEDGED` has a clean blank writing space above the underline (zero `"(Customer Signature)"` text), with `Signature Over Printed Name & Date` and `Customer Authorized Rep` below the line.
+  4. Assert `FINANCE HEAD` remains editable (default `Analiza B. Benoza`) with `Prepared: YYYY-MM-DD HH:mm` below.
+
+### 3. Simplified 3-Status Lifecycle (`Generated` / `Settled` / `Cancelled`) + Optional Multi-Chip Deduction SI #(s)
+- **Files Changed:** `src/utils/ledgerHelpers.js`, `src/components/LedgerStatusModal.jsx`, `src/services/supplierClaimService.js`, `src/services/creditMemoService.js`, `src/components/DebitClaimsTab.jsx`, `src/components/CreditMemosTab.jsx`
+- **What to Verify with Playwright:**
+  1. Confirm `Acknowledged` does NOT appear in any status filter dropdown, badge, or modal across Debit Claims, Credit Memos, or Replacements.
+  2. Click the status pill or **Update Status** on any Debit Claim or Credit Memo row (including `rma_reports`-sourced rows).
+  3. Select **Settled**, add multiple Deduction SI #(s) (e.g. `SI-2026-0412`, `SI-2026-0415`) via Enter/Add or comma separation, save, and reload.
+  4. Assert status persists as `Settled`, SI chips render in the table, searching by `SI-2026-0412` filters the row, and Admin/Super Admin **Delete / Void** removes phantom rows cleanly after confirmation.
+
+### 4. Dedicated Separated Logs (6 Live + 6 Sandbox) & Strict Live vs. Test Mode Isolation
+- **Files Changed:** `src/components/AdminSidebar.jsx`, `src/App.jsx`, `src/components/ReplacementsLedgerTab.jsx`, `src/components/TestModeSandboxTab.jsx`, `src/services/replacementLedgerService.js`
+- **What to Verify with Playwright:**
+  1. Verify Admin Sidebar groups **Customer Hub** (`Customer Returns`, `Customer Credit Memos`, `Customer Replacements`) and **Supplier RTV** (`Supplier Claims (RTV)`, `Debit Claims Ledger`, `Supplier Replacements`).
+  2. Confirm NO inline `Live / Sandbox` toggle appears on Live Operations ledger pages; Live pages strictly show `!isTestRecord(r)` records only.
+  3. Open **Test Mode Sandbox** and confirm all 6 separated views render (`Customer Returns`, `Customer Credit Memos`, `Customer Replacements`, `Supplier RTV`, `Sandbox Debit Claims`, `Sandbox Supplier Replacements`), strictly filtered to `isTestRecord(r) === true`.
+
+### 5. 4 Dedicated Excel (.xlsx) Ledger Reports, Manual Emailing & Default-Disabled Auto-Send Scheduling
+- **Files Changed:** `src/utils/exportLedgerXlsx.js`, `src/services/notificationService.js`, `api/_lib/ledgerReportEmailHandler.js`, `api/send-email.js`, `api/_lib/dailyMatrixEmailHandler.js`, `src/components/SettingsTab.jsx`
+- **What to Verify with Playwright:**
+  1. Verify all 4 ledger tabs expose both **Download Excel (.xlsx)** and **Email Report Now** buttons.
+  2. Open **System Settings → Email Recipients** and verify all 4 ledger profiles appear and default to the exact same recipients as `new_rma` (strictly isolated Live vs. Test Mode).
+  3. Open **System Settings → Schedules** (`[data-testid="ledger-reports-schedule-card"]`) and verify all 4 ledger auto-send schedules are **disabled by default** (`enabled: false`), with frequency, optional date, Manila time picker, and **Send Now / Send Test** buttons.

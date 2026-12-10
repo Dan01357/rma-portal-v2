@@ -19,7 +19,9 @@ export const CreditMemoSchema = z.object({
   pull_out_date: z.string().optional().openapi({ example: '2026-11-20', description: 'Pull Out Date (YYYY-MM-DD)' }),
   credit_amount: z.number().openapi({ example: 137.20 }),
   credit_issued_by: z.string().openapi({ example: 'Analiza B. Benoza' }),
-  status: z.string().default('issued').openapi({ example: 'issued' }),
+  status: z.enum(['generated', 'settled', 'cancelled']).default('generated').openapi({ example: 'generated', description: '3-status lifecycle: generated, settled, or cancelled' }),
+  deduction_si_numbers: z.array(z.string()).optional().default([]).openapi({ example: ['SI-2026-0412', 'SI-2026-0415'], description: 'Optional 0, 1, or multiple Sales Invoice #(s) deducted against on next order' }),
+  settlement_notes: z.string().nullable().optional().openapi({ example: 'Deducted against SI-2026-0412' }),
   notes: z.string().nullable().optional(),
   created_at: z.string().datetime().optional()
 }).openapi('CreditMemo');
@@ -50,7 +52,8 @@ export function registerCreditMemoRoutes(registry) {
       query: PaginationQuerySchema.extend({
         search: z.string().optional().openapi({ description: 'Search term across CM #, pull out ref, or product' }),
         rma_number: z.string().optional().openapi({ description: 'Filter by RMA number' }),
-        barcode: z.string().optional().openapi({ description: 'Filter by barcode' })
+        barcode: z.string().optional().openapi({ description: 'Filter by barcode' }),
+        status: z.enum(['generated', 'settled', 'cancelled']).optional().openapi({ description: 'Filter by 3-status lifecycle: generated, settled, or cancelled' })
       })
     },
     responses: {
@@ -124,6 +127,47 @@ export function registerCreditMemoRoutes(registry) {
           'application/json': {
             schema: z.object({
               success: z.boolean().openapi({ example: true }),
+              data: CreditMemoSchema
+            })
+          }
+        }
+      },
+      404: { description: 'Not found', content: { 'application/json': { schema: StandardErrorSchema } } }
+    }
+  });
+
+  // PATCH /api/v1/credit-memos/{id}
+  registry.registerPath({
+    method: 'patch',
+    path: '/api/v1/credit-memos/{id}',
+    summary: 'Update Credit Memo Status & Deduction SI #(s)',
+    description: 'Update Credit Memo status (generated | settled | cancelled) and optional single/multiple Deduction Sales Invoice (SI) #(s).',
+    tags: ['Credit Memos'],
+    request: {
+      params: z.object({
+        id: z.string().openapi({ example: 'CM-2026-0001-6TYH' })
+      }),
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: z.object({
+              status: z.enum(['generated', 'settled', 'cancelled']).optional(),
+              deduction_si_numbers: z.array(z.string()).optional().openapi({ example: ['SI-2026-0412', 'SI-2026-0415'] }),
+              settlement_notes: z.string().optional()
+            })
+          }
+        }
+      }
+    },
+    responses: {
+      200: {
+        description: 'Credit memo updated',
+        content: {
+          'application/json': {
+            schema: z.object({
+              success: z.boolean().openapi({ example: true }),
+              message: z.string(),
               data: CreditMemoSchema
             })
           }

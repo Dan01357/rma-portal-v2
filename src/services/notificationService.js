@@ -96,8 +96,28 @@ export const EMAIL_PROFILE_TYPES = [
   { id: 'manual_matrix', label: 'Manual Overall Matrix Email', badge: 'Manual (.xlsx)', description: 'On-demand Overall/Hub Matrix (.xlsx) email dispatch recipients.' },
   { id: 'supplier_followup', label: 'Daily 10-Day Pickup Follow-Up Extra CCs', badge: '10-Day SLA', description: 'Optional internal CCs added on daily supplier/customer pickup follow-up emails (default 1:00 PM PHT).' },
   { id: 'product_update', label: 'Catalog Product Update', badge: 'Catalog', description: 'Dispatched when verified catalog product details or pricing are updated.' },
-  { id: 'invite_email', label: 'Portal / RMA Editor Invite Extra CCs', badge: 'Invites', description: 'Optional extra recipients CC’d automatically on generated portal/editor invites.' }
+  { id: 'invite_email', label: 'Portal / RMA Editor Invite Extra CCs', badge: 'Invites', description: 'Optional extra recipients CC’d automatically on generated portal/editor invites.' },
+  { id: 'ledger_supplier_debit_claims', label: 'Supplier Debit Claims Report (.xlsx)', badge: 'Ledger (.xlsx)', description: 'Recipients for manual & scheduled Supplier Debit Claims Excel reports (defaults to New RMA Alert recipients).' },
+  { id: 'ledger_supplier_replacements', label: 'Supplier Replacements Report (.xlsx)', badge: 'Ledger (.xlsx)', description: 'Recipients for manual & scheduled Supplier Replacements Excel reports (defaults to New RMA Alert recipients).' },
+  { id: 'ledger_customer_credit_memos', label: 'Customer Credit Memos Report (.xlsx)', badge: 'Ledger (.xlsx)', description: 'Recipients for manual & scheduled Customer Credit Memos Excel reports (defaults to New RMA Alert recipients).' },
+  { id: 'ledger_customer_replacements', label: 'Customer Replacements Report (.xlsx)', badge: 'Ledger (.xlsx)', description: 'Recipients for manual & scheduled Customer Replacements Excel reports (defaults to New RMA Alert recipients).' }
 ];
+
+export const LEDGER_EMAIL_PROFILE_IDS = new Set([
+  'ledger_supplier_debit_claims',
+  'ledger_supplier_replacements',
+  'ledger_customer_credit_memos',
+  'ledger_customer_replacements'
+]);
+
+export const DEFAULT_LEDGER_REPORT_SCHEDULES = {
+  supplier_debit_claims: { enabled: false, frequency: 'daily', sendTimePht: '13:00', scheduleDate: '' },
+  supplier_replacements: { enabled: false, frequency: 'daily', sendTimePht: '13:00', scheduleDate: '' },
+  customer_credit_memos: { enabled: false, frequency: 'daily', sendTimePht: '13:00', scheduleDate: '' },
+  customer_replacements: { enabled: false, frequency: 'daily', sendTimePht: '13:00', scheduleDate: '' }
+};
+
+const LEDGER_SCHEDULES_STORAGE_KEY = 'rma_portal_ledger_reports_schedule_config';
 
 const EMAIL_PROFILES_STORAGE_KEY = 'rma_portal_email_recipients_by_type';
 const TEST_EMAIL_PROFILES_STORAGE_KEY = 'rma_portal_test_email_recipients_by_type';
@@ -413,6 +433,18 @@ export const notificationService = {
       };
     }
 
+    // Ledger report profiles default to the exact same recipients as 'new_rma' (within the same Live vs Test Mode)
+    if (LEDGER_EMAIL_PROFILE_IDS.has(key)) {
+      const newRmaProf = this.getEmailProfile('new_rma', Boolean(isTestMode));
+      return {
+        emailType: key,
+        toList: [...(newRmaProf.toList || [])],
+        toEmail: (newRmaProf.toList || []).join(', '),
+        ccList: [...(newRmaProf.ccList || [])],
+        isCustom: false
+      };
+    }
+
     const fallbackTo = isTestMode
       ? [...(global.toList || [this.getTestSandboxEmail()])]
       : [...(global.toList || [DEFAULT_RECIPIENTS.toEmail])];
@@ -533,6 +565,84 @@ export const notificationService = {
     }
 
     return this.getEmailProfile(key, Boolean(isTestMode));
+  },
+
+  getLedgerReportSchedulesConfig() {
+    let saved = {};
+    try {
+      if (typeof window !== 'undefined') {
+        const raw = localStorage.getItem(LEDGER_SCHEDULES_STORAGE_KEY);
+        if (raw) saved = JSON.parse(raw) || {};
+      }
+    } catch {}
+    const out = {};
+    for (const key of Object.keys(DEFAULT_LEDGER_REPORT_SCHEDULES)) {
+      const def = DEFAULT_LEDGER_REPORT_SCHEDULES[key];
+      const cur = saved?.[key] || {};
+      out[key] = {
+        enabled: cur.enabled === true,
+        frequency: ['daily', 'weekly', 'once'].includes(cur.frequency) ? cur.frequency : def.frequency,
+        sendTimePht: normalizeTimeHhmm(cur.sendTimePht, def.sendTimePht),
+        scheduleDate: typeof cur.scheduleDate === 'string' ? cur.scheduleDate.trim() : ''
+      };
+    }
+    return out;
+  },
+
+  async saveLedgerReportSchedulesConfig(nextConfig = {}) {
+    const prev = this.getLedgerReportSchedulesConfig();
+    const merged = {};
+    for (const key of Object.keys(DEFAULT_LEDGER_REPORT_SCHEDULES)) {
+      const def = DEFAULT_LEDGER_REPORT_SCHEDULES[key];
+      const incoming = nextConfig?.[key] ?? prev[key] ?? def;
+      merged[key] = {
+        enabled: incoming.enabled === true,
+        frequency: ['daily', 'weekly', 'once'].includes(incoming.frequency) ? incoming.frequency : def.frequency,
+        sendTimePht: normalizeTimeHhmm(incoming.sendTimePht, def.sendTimePht),
+        scheduleDate: typeof incoming.scheduleDate === 'string' ? incoming.scheduleDate.trim() : ''
+      };
+    }
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(LEDGER_SCHEDULES_STORAGE_KEY, JSON.stringify(merged));
+      }
+      broadcastSettingsSync({ ledgerReportSchedules: merged });
+      await supabase
+        .from('rma_settings')
+        .upsert({
+          key: 'ledger_reports_schedule_config',
+          value: merged,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'key' });
+    } catch (e) {
+      console.warn('Notice saving ledger_reports_schedule_config:', e?.message || e);
+    }
+    return merged;
+  },
+
+  async sendLedgerReportEmailNow({ ledgerType, isTestMode = false, triggeredBy = 'Admin' } = {}) {
+    const headers = { 'Content-Type': 'application/json' };
+    try {
+      const session = authService.getCurrentUser();
+      if (session?.sessionToken) {
+        headers['Authorization'] = `Bearer ${session.sessionToken}`;
+      }
+    } catch {}
+    const res = await fetch('/api/send-email?action=ledger-report', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        action: 'ledger-report',
+        ledgerType,
+        isTestMode: Boolean(isTestMode),
+        triggeredBy
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { success: false, error: data?.error || `HTTP ${res.status}`, message: data?.message || `HTTP ${res.status}` };
+    }
+    return data;
   },
 
   /**
@@ -898,7 +1008,8 @@ export const notificationService = {
           'daily_followup_config',
           'test_sandbox_email',
           'xlsx_protection_config',
-          'second_party_audit_counts'
+          'second_party_audit_counts',
+          'ledger_reports_schedule_config'
         ]);
 
       if (!error && Array.isArray(data)) {
@@ -978,6 +1089,13 @@ export const notificationService = {
         if (Array.isArray(secondPartyRaw)) {
           if (typeof window !== 'undefined') {
             localStorage.setItem(SECOND_PARTY_COUNTS_STORAGE_KEY, JSON.stringify(secondPartyRaw));
+          }
+        }
+
+        const ledgerSchedulesRaw = map.get('ledger_reports_schedule_config');
+        if (ledgerSchedulesRaw && typeof ledgerSchedulesRaw === 'object') {
+          if (typeof window !== 'undefined') {
+            localStorage.setItem(LEDGER_SCHEDULES_STORAGE_KEY, JSON.stringify(ledgerSchedulesRaw));
           }
         }
 

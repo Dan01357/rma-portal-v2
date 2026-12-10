@@ -638,52 +638,135 @@ function drawTotalRow(ctx, tableX, y, tableW, cols, info, compact = false) {
   return nextY;
 }
 
+export function resolvePickupFormDescriptor({
+  primaryReport = {},
+  forceStream = null,
+  claimNumberOverride = ''
+} = {}) {
+  const meta = primaryReport?.ai_document_metadata || {};
+  const pickup = meta.supplier_pickup || {};
+  const outcome = formatFourChoiceOutcome(primaryReport || {});
+  const rmaNumber = primaryReport?.rma_number || primaryReport?.rmaNumber || primaryReport?.id || 'N/A';
+
+  const normalizedForceStream = String(forceStream || '').trim().toLowerCase();
+  const isCustomerStream = normalizedForceStream === 'customer'
+    ? true
+    : normalizedForceStream === 'supplier'
+      ? false
+      : primaryReport?.rma_type !== 'supplier_outbound';
+
+  const dispositionCode = String(pickup.disposition || meta.simple_rtv_disposition || primaryReport?.disposition || '').toLowerCase();
+  const claimNumber = claimNumberOverride || outcome.claimNumber || pickup.claim_number || '';
+  const isReplacementForm =
+    dispositionCode === 'supplier_exchange' ||
+    dispositionCode === 'customer_exchange' ||
+    dispositionCode === 'replacement' ||
+    String(claimNumber || '').toUpperCase().startsWith('REP-') ||
+    outcome.choiceKey === 'replacement';
+
+  const formHeaderTitle = isCustomerStream
+    ? (isReplacementForm
+      ? 'CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM'
+      : 'CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM')
+    : (isReplacementForm
+      ? 'SUPPLIER REPLACEMENT / EXCHANGE & PICKUP FORM'
+      : 'SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM');
+
+  const claimPurposeLabel = isCustomerStream
+    ? (isReplacementForm
+      ? '1-to-1 Replacement / Good Stock Exchange with Customer'
+      : 'Customer Return Accepted for Credit Memo / Account Deduction')
+    : (isReplacementForm
+      ? 'Return to Supplier for Replacement / Exchange'
+      : 'Return to Supplier for Debit Claim / AP Deduction');
+
+  const refLineLabel = isCustomerStream
+    ? (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`)
+    : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`);
+
+  return {
+    isCustomerStream,
+    isReplacementForm,
+    claimNumber,
+    rmaNumber,
+    formHeaderTitle,
+    claimPurposeLabel,
+    refLineLabel,
+    outcome
+  };
+}
+
+export function buildPickupFormSignatureBoxes({
+  isCustomerStream = false,
+  preparedBy = '',
+  preparedDateTime = '',
+  customerSigners = {}
+} = {}) {
+  const rawAe = String(customerSigners?.accountExecutive || '').trim();
+  const cleanAe = rawAe && rawAe.toLowerCase() !== 'n/a' ? rawAe : '';
+
+  if (isCustomerStream) {
+    return [
+      {
+        title: 'FINANCE HEAD',
+        name: String(customerSigners?.financeHead || 'Analiza B. Benoza').trim() || 'Analiza B. Benoza',
+        footer: 'Finance Head Approval',
+        subFooter: '',
+        preparedDateTime: preparedDateTime || ''
+      },
+      {
+        title: 'ACCOUNT EXECUTIVE',
+        name: cleanAe,
+        footer: 'Customer Coordination',
+        subFooter: '',
+        preparedDateTime: ''
+      },
+      {
+        title: 'RECEIVED & ACKNOWLEDGED',
+        name: '',
+        footer: 'Signature Over Printed Name & Date',
+        subFooter: 'Customer Authorized Rep',
+        preparedDateTime: ''
+      }
+    ];
+  }
+
+  return [
+    {
+      title: 'PREPARED BY (LOGISTICS / WAREHOUSE)',
+      name: preparedBy,
+      footer: 'Printed Name & Date',
+      subFooter: '',
+      preparedDateTime: preparedDateTime || ''
+    },
+    {
+      title: "SUPPLIER DRIVER'S SIGNATURE",
+      name: '',
+      footer: 'Signature Over Printed Name & Date',
+      subFooter: '',
+      preparedDateTime: ''
+    },
+    {
+      title: "RELEASING STAFF'S SIGNATURE",
+      name: '',
+      footer: 'Verified & Released (Sign & Date)',
+      subFooter: '',
+      preparedDateTime: ''
+    }
+  ];
+}
+
 function drawSignatures(ctx, innerX, y, innerW, preparedBy, compact = false, isCustomerStream = false, preparedDateTime = '', customerSigners = {}) {
   const gap = 20;
   const boxW = (innerW - gap * 2) / 3;
   const boxH = compact ? 112 : 134;
 
-  const boxes = isCustomerStream
-    ? [
-        {
-          title: 'FINANCE HEAD',
-          name: customerSigners.financeHead || 'Analiza B. Benoza',
-          footer: 'Finance Head Approval',
-          preparedDateTime: preparedDateTime || ''
-        },
-        {
-          title: 'ACCOUNT EXECUTIVE',
-          name: customerSigners.accountExecutive || 'N/A',
-          footer: 'Customer Coordination',
-          preparedDateTime: ''
-        },
-        {
-          title: 'RECEIVED & ACKNOWLEDGED',
-          name: '(Customer Signature)',
-          footer: 'Customer Authorized Rep',
-          preparedDateTime: ''
-        }
-      ]
-    : [
-        {
-          title: 'PREPARED BY (LOGISTICS / WAREHOUSE)',
-          name: preparedBy,
-          footer: 'Printed Name & Date',
-          preparedDateTime: preparedDateTime || ''
-        },
-        {
-          title: "SUPPLIER DRIVER'S SIGNATURE",
-          name: '',
-          footer: 'Signature Over Printed Name & Date',
-          preparedDateTime: ''
-        },
-        {
-          title: "RELEASING STAFF'S SIGNATURE",
-          name: '',
-          footer: 'Verified & Released (Sign & Date)',
-          preparedDateTime: ''
-        }
-      ];
+  const boxes = buildPickupFormSignatureBoxes({
+    isCustomerStream,
+    preparedBy,
+    preparedDateTime,
+    customerSigners
+  });
 
   boxes.forEach((b, idx) => {
     const bx = innerX + idx * (boxW + gap);
@@ -701,19 +784,23 @@ function drawSignatures(ctx, innerX, y, innerW, preparedBy, compact = false, isC
       ctx.fillText(b.name, bx + boxW / 2, y + (compact ? 30 : 38), boxW - 20);
     }
 
-    const lineY = b.preparedDateTime ? (y + boxH - (compact ? 42 : 48)) : (y + boxH - (compact ? 30 : 34));
+    const hasSecondFooterLine = Boolean(b.preparedDateTime || b.subFooter);
+    const lineY = hasSecondFooterLine ? (y + boxH - (compact ? 42 : 48)) : (y + boxH - (compact ? 30 : 34));
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(bx + 18, lineY);
     ctx.lineTo(bx + boxW - 18, lineY);
     ctx.stroke();
 
-    ctx.font = `500 ${compact ? 12 : 13}px Arial, Helvetica, sans-serif`;
+    ctx.font = `500 ${compact ? 11.5 : 12.5}px Arial, Helvetica, sans-serif`;
     ctx.fillText(b.footer, bx + boxW / 2, lineY + 5, boxW - 14);
 
     if (b.preparedDateTime) {
       ctx.font = `700 ${compact ? 11.5 : 12.5}px "Courier New", Courier, monospace`;
       ctx.fillText(`Prepared: ${b.preparedDateTime}`, bx + boxW / 2, lineY + (compact ? 21 : 24), boxW - 14);
+    } else if (b.subFooter) {
+      ctx.font = `600 ${compact ? 11 : 12}px Arial, Helvetica, sans-serif`;
+      ctx.fillText(b.subFooter, bx + boxW / 2, lineY + (compact ? 20 : 23), boxW - 14);
     }
   });
 
@@ -864,7 +951,10 @@ export function generatePickupFormPdfAttachment({
   combineIdentical = true,
   ourCopyCount = 1,
   otherCopyCount = 1,
-  layoutMode = 'auto'
+  layoutMode = 'auto',
+  forceStream = null,
+  claimNumberOverride = '',
+  supplierNameOverride = ''
 }) {
   const effectiveReports = Array.isArray(reports) && reports.length > 0
     ? reports
@@ -876,14 +966,26 @@ export function generatePickupFormPdfAttachment({
     const meta = primaryReport.ai_document_metadata || {};
     const pickup = meta.supplier_pickup || {};
     const customerPickup = meta.customer_pickup || {};
-    const outcome = formatFourChoiceOutcome(primaryReport);
+    const descriptor = resolvePickupFormDescriptor({
+      primaryReport,
+      forceStream,
+      claimNumberOverride
+    });
+    const {
+      isCustomerStream,
+      isReplacementForm,
+      claimNumber,
+      rmaNumber,
+      formHeaderTitle,
+      claimPurposeLabel,
+      refLineLabel,
+      outcome
+    } = descriptor;
 
-    const rmaNumber = primaryReport.rma_number || primaryReport.rmaNumber || primaryReport.id || 'N/A';
     const rmaNumbersList = Array.from(new Set(
       effectiveReports.map((r) => r.rma_number || r.rmaNumber || String(r.id || '')).filter(Boolean)
     ));
     const isTest = effectiveReports.some((r) => isTestRecord(r));
-    const isCustomerStream = primaryReport.rma_type !== 'supplier_outbound';
     const bc = String(primaryReport.barcode || '').trim();
     const skuCode = String(primaryReport.code || primaryReport.sku || '').trim();
     const matchedCatalogProd = (catalogProducts || []).find((p) =>
@@ -900,6 +1002,7 @@ export function generatePickupFormPdfAttachment({
           primaryReport.reporter_name
         ]
       : [
+          supplierNameOverride,
           pickup.supplier_name,
           primaryReport.supplier_name,
           primaryReport.supplierName,
@@ -907,34 +1010,6 @@ export function generatePickupFormPdfAttachment({
         ];
     const supplierName = partyCandidates.find((cand) => !isPlaceholderSupplier(cand))
       || (isCustomerStream ? 'Wholesale Customer' : 'Pending Assignment');
-
-    const dispositionCode = String(pickup.disposition || meta.simple_rtv_disposition || primaryReport.disposition || '').toLowerCase();
-    const claimNumber = outcome.claimNumber || pickup.claim_number || '';
-    const isReplacementForm =
-      dispositionCode === 'supplier_exchange' ||
-      dispositionCode === 'customer_exchange' ||
-      dispositionCode === 'replacement' ||
-      String(claimNumber || '').toUpperCase().startsWith('REP-') ||
-      outcome.choiceKey === 'replacement';
-    const formHeaderTitle = isCustomerStream
-      ? (isReplacementForm
-        ? 'CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM'
-        : 'CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM')
-      : (isReplacementForm
-        ? 'SUPPLIER REPLACEMENT / EXCHANGE & PICKUP FORM'
-        : 'SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM');
-
-    const claimPurposeLabel = isCustomerStream
-      ? (isReplacementForm
-        ? '1-to-1 Replacement / Good Stock Exchange with Customer'
-        : 'Customer Return Accepted for Credit Memo / Account Deduction')
-      : (isReplacementForm
-        ? 'Return to Supplier for Replacement / Exchange'
-        : 'Return to Supplier for Debit Claim / AP Deduction');
-
-    const refLineLabel = isCustomerStream
-      ? (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`)
-      : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Debit Claim #: ${claimNumber || rmaNumber}`);
 
     const companyProfile = resolveCompanyProfile(ourCompanyName || pickup.our_company_name || meta.our_company_name);
 
@@ -990,7 +1065,10 @@ export function generatePickupFormPdfAttachment({
       customerContact: customerPickup.destination_contact_phone || pickup.contact_phone || primaryReport.customer_phone || '',
       handoverDateTime: pickup.picked_up_at ? formatDateTimeYmdHm(pickup.picked_up_at) : '',
       financeHead: pickup.finance_head || 'Analiza B. Benoza',
-      accountExecutive: primaryReport.ae_name || primaryReport.customer_ae_name || 'N/A',
+      accountExecutive: (() => {
+        const rawAe = String(primaryReport.ae_name || primaryReport.customer_ae_name || '').trim();
+        return rawAe && rawAe.toLowerCase() !== 'n/a' ? rawAe : '';
+      })(),
       truckPlate: pickup.truck_plate || customerPickup.truck_plate || '',
       driverName: pickup.driver_name || customerPickup.driver_name || primaryReport.driver_name || '',
       driverIdType: pickup.driver_id_type || '',

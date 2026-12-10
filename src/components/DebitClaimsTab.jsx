@@ -10,35 +10,29 @@ import {
   RefreshCw,
   ExternalLink,
   XCircle,
-  FlaskConical
+  FlaskConical,
+  Trash2,
+  Download,
+  Mail,
+  Edit3,
+  AlertTriangle
 } from 'lucide-react';
 import { supplierClaimService } from '../services/supplierClaimService';
+import { notificationService } from '../services/notificationService';
 import {
   formatDateYmd,
   formatPeso,
   computeItemPiecesAndValue,
   isTestRecord
 } from '../utils/rmaHelpers';
+import {
+  LEDGER_STATUS_BADGES,
+  normalizeLedgerStatus,
+  normalizeDeductionSiNumbers
+} from '../utils/ledgerHelpers';
+import { downloadLedgerReportXlsx } from '../utils/exportLedgerXlsx';
 import SupplierPickupFormModal from './SupplierPickupFormModal';
-
-const STATUS_BADGES = {
-  generated: {
-    label: 'Generated',
-    cls: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
-  },
-  acknowledged: {
-    label: 'Acknowledged',
-    cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
-  },
-  settled: {
-    label: 'Settled',
-    cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-  },
-  cancelled: {
-    label: 'Cancelled',
-    cls: 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
-  }
-};
+import LedgerStatusModal from './LedgerStatusModal';
 
 export default function DebitClaimsTab({
   reportsList = [],
@@ -47,18 +41,29 @@ export default function DebitClaimsTab({
   isTestMode = false,
   currentUser = null
 }) {
+  const canDeleteClaims = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
   const [savedClaims, setSavedClaims] = useState([]);
+  const [voidedClaimNumbers, setVoidedClaimNumbers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [updatingId, setUpdatingId] = useState(null);
   const [printModalBatch, setPrintModalBatch] = useState(null);
+  const [statusModalClaim, setStatusModalClaim] = useState(null);
+  const [isSavingStatus, setIsSavingStatus] = useState(false);
+  const [deleteConfirmClaim, setDeleteConfirmClaim] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isEmailingReport, setIsEmailingReport] = useState(false);
+  const [actionFeedback, setActionFeedback] = useState(null);
 
   const loadClaims = async () => {
     setIsLoading(true);
     try {
-      const list = await supplierClaimService.getClaims({ isTestMode: Boolean(isTestMode) });
+      const [list, voided] = await Promise.all([
+        supplierClaimService.getClaims({ isTestMode: Boolean(isTestMode) }),
+        supplierClaimService.getVoidedClaimNumbers()
+      ]);
       setSavedClaims(Array.isArray(list) ? list : []);
+      setVoidedClaimNumbers(Array.isArray(voided) ? voided : []);
     } catch (err) {
       console.warn('Could not load supplier debit claims:', err?.message || err);
       setSavedClaims([]);
@@ -73,17 +78,22 @@ export default function DebitClaimsTab({
 
   // Merge stored supplier_claims with any supplier_outbound RMAs that have a Debit Claim # in metadata
   const mergedClaims = useMemo(() => {
+    const voidedSet = new Set((voidedClaimNumbers || []).map((v) => String(v || '').trim().toUpperCase()));
     const map = new Map();
 
     (savedClaims || []).forEach((claim) => {
       const claimNo = String(claim?.claim_number || claim?.claimNumber || '').trim();
       if (!claimNo) return;
+      const key = claimNo.toUpperCase();
+      if (voidedSet.has(key)) return;
       if (Boolean(isTestRecord(claim)) !== Boolean(isTestMode)) return;
-      map.set(claimNo.toUpperCase(), {
+      map.set(key, {
         id: claim.id || claimNo,
         claim_number: claimNo,
         supplier_name: claim.supplier_name || 'Unknown Supplier',
-        status: String(claim.status || 'generated').toLowerCase(),
+        status: normalizeLedgerStatus(claim.status),
+        deduction_si_numbers: normalizeDeductionSiNumbers(claim.deduction_si_numbers),
+        settlement_notes: String(claim.settlement_notes || '').trim(),
         generated_by: claim.generated_by || 'Staff',
         created_at: claim.created_at || claim.updated_at || new Date().toISOString(),
         total_quantity: Number(claim.total_quantity || 0),
@@ -94,23 +104,26 @@ export default function DebitClaimsTab({
       });
     });
 
-    // Also include any supplier debit claim batches recorded on rma_reports metadata
+    // Also include any supplier debit claim batches recorded on rma_reports metadata (excluding supplier_exchange replacements)
     const byClaimFromReports = new Map();
     (reportsList || []).forEach((r) => {
       if (!r || r.rma_type !== 'supplier_outbound') return;
       if (Boolean(isTestRecord(r)) !== Boolean(isTestMode)) return;
       const pu = r?.ai_document_metadata?.supplier_pickup || {};
       const disp = String(pu.disposition || r?.ai_document_metadata?.simple_rtv_disposition || '').toLowerCase();
+      if (disp === 'supplier_exchange' || disp === 'replacement') return;
       const claimNo = String(pu.claim_number || '').trim();
       if (!claimNo || (!claimNo.toUpperCase().startsWith('RTV-') && disp !== 'supplier_credit')) return;
       const key = claimNo.toUpperCase();
-      if (map.has(key)) return;
+      if (voidedSet.has(key) || map.has(key)) return;
       if (!byClaimFromReports.has(key)) {
         byClaimFromReports.set(key, {
           id: claimNo,
           claim_number: claimNo,
           supplier_name: pu.supplier_name || r.supplier_name || 'Unknown Supplier',
-          status: r.status === 'closed' || r.status === 'resolved' ? 'settled' : 'generated',
+          status: normalizeLedgerStatus(r.status === 'closed' || r.status === 'resolved' ? 'settled' : 'generated'),
+          deduction_si_numbers: [],
+          settlement_notes: '',
           generated_by: pu.processed_by || r.inspected_by || 'Staff',
           created_at: pu.picked_up_at || pu.prepared_at || r.created_at,
           total_quantity: 0,
@@ -134,7 +147,7 @@ export default function DebitClaimsTab({
     return Array.from(map.values()).sort(
       (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
     );
-  }, [savedClaims, reportsList, savedProductsList, isTestMode]);
+  }, [savedClaims, voidedClaimNumbers, reportsList, savedProductsList, isTestMode]);
 
   const filteredClaims = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -146,10 +159,12 @@ export default function DebitClaimsTab({
         String(it?.name || it?.product_name || '').toLowerCase().includes(q) ||
         String(it?.code || it?.sku || it?.barcode || '').toLowerCase().includes(q)
       );
+      const siMatch = (c.deduction_si_numbers || []).some((si) => String(si).toLowerCase().includes(q));
       return (
         String(c.claim_number || '').toLowerCase().includes(q) ||
         String(c.supplier_name || '').toLowerCase().includes(q) ||
         String(c.generated_by || '').toLowerCase().includes(q) ||
+        siMatch ||
         itemMatch
       );
     });
@@ -168,18 +183,85 @@ export default function DebitClaimsTab({
     );
   }, [filteredClaims]);
 
-  const handleStatusChange = async (claim, nextStatus) => {
-    if (!claim || claim.source !== 'supplier_claims') return;
-    setUpdatingId(claim.claim_number);
+  const handleSaveStatus = async ({ status, deductionSiNumbers, settlementNotes }) => {
+    if (!statusModalClaim) return;
+    setIsSavingStatus(true);
     try {
-      await supplierClaimService.updateClaimStatus(claim.id || claim.claim_number, nextStatus, {
-        isTestMode: Boolean(isTestMode)
+      await supplierClaimService.updateClaimStatus(statusModalClaim.claim_number, status, {
+        deductionSiNumbers,
+        settlementNotes,
+        updatedBy: currentUser?.name || currentUser?.email || 'Staff',
+        isTestMode: Boolean(isTestMode),
+        fallbackClaim: statusModalClaim
       });
       await loadClaims();
-    } catch (err) {
-      console.error('Failed updating debit claim status:', err);
+      setStatusModalClaim(null);
+      setActionFeedback({
+        type: 'success',
+        text: `Updated ${statusModalClaim.claim_number} to ${LEDGER_STATUS_BADGES[status]?.label || status}.`
+      });
     } finally {
-      setUpdatingId(null);
+      setIsSavingStatus(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteConfirmClaim) return;
+    setIsDeleting(true);
+    try {
+      await supplierClaimService.deleteClaim(deleteConfirmClaim.claim_number);
+      await loadClaims();
+      setActionFeedback({
+        type: 'success',
+        text: `Deleted / voided Supplier Debit Claim ${deleteConfirmClaim.claim_number}.`
+      });
+      setDeleteConfirmClaim(null);
+    } catch (err) {
+      setActionFeedback({
+        type: 'error',
+        text: err?.message || 'Failed deleting Supplier Debit Claim.'
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleDownloadXlsx = async () => {
+    try {
+      await downloadLedgerReportXlsx({
+        ledgerType: 'supplier_debit_claims',
+        records: filteredClaims,
+        isTestMode: Boolean(isTestMode)
+      });
+    } catch (err) {
+      setActionFeedback({ type: 'error', text: err?.message || 'Could not download Excel report.' });
+    }
+  };
+
+  const handleEmailReportNow = async () => {
+    setIsEmailingReport(true);
+    setActionFeedback(null);
+    try {
+      const res = await notificationService.sendLedgerReportEmailNow({
+        ledgerType: 'supplier_debit_claims',
+        isTestMode: Boolean(isTestMode),
+        triggeredBy: currentUser?.name || currentUser?.email || 'Admin'
+      });
+      if (res?.success) {
+        setActionFeedback({
+          type: 'success',
+          text: res.message || 'Supplier Debit Claims Report (.xlsx) emailed successfully.'
+        });
+      } else {
+        setActionFeedback({
+          type: 'error',
+          text: res?.message || res?.error || 'Failed to email Supplier Debit Claims Report.'
+        });
+      }
+    } catch (err) {
+      setActionFeedback({ type: 'error', text: err?.message || 'Failed to email report.' });
+    } finally {
+      setIsEmailingReport(false);
     }
   };
 
@@ -217,21 +299,62 @@ export default function DebitClaimsTab({
                 )}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Dedicated ledger of all Supplier RTV Debit Claims (<code>RTV-</code>), amounts, linked RMAs, and printable forms.
+                Dedicated ledger of all Supplier RTV Debit Claims (<code>RTV-</code>), Deduction SI #(s), amounts, linked RMAs, and printable forms.
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={loadClaims}
-            disabled={isLoading}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleDownloadXlsx}
+              disabled={filteredClaims.length === 0}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold cursor-pointer disabled:opacity-40"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download Excel (.xlsx)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleEmailReportNow}
+              disabled={isEmailingReport}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              <span>{isEmailingReport ? 'Emailing...' : 'Email Report Now'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={loadClaims}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
+
+        {actionFeedback && (
+          <div
+            className={`mt-3 px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${
+              actionFeedback.type === 'success'
+                ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+            }`}
+          >
+            <span>{actionFeedback.text}</span>
+            <button
+              type="button"
+              onClick={() => setActionFeedback(null)}
+              className="text-[11px] underline cursor-pointer shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* Summary KPI Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
@@ -264,7 +387,7 @@ export default function DebitClaimsTab({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search Claim # (RTV-...), Supplier, RMA #, SKU, or Product..."
+            placeholder="Search Claim # (RTV-...), Supplier, RMA #, Deduction SI #, SKU, or Product..."
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
           />
         </div>
@@ -276,7 +399,6 @@ export default function DebitClaimsTab({
         >
           <option value="all">All Statuses</option>
           <option value="generated">Generated</option>
-          <option value="acknowledged">Acknowledged</option>
           <option value="settled">Settled</option>
           <option value="cancelled">Cancelled</option>
         </select>
@@ -309,13 +431,14 @@ export default function DebitClaimsTab({
                   <th className="py-3 px-3">Included RMAs</th>
                   <th className="py-3 px-3 text-right">Units</th>
                   <th className="py-3 px-3 text-right">Claim Amount</th>
-                  <th className="py-3 px-3">Status</th>
+                  <th className="py-3 px-3">Status &amp; Deduction SI #(s)</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {filteredClaims.map((claim) => {
-                  const badge = STATUS_BADGES[claim.status] || STATUS_BADGES.generated;
+                  const badge = LEDGER_STATUS_BADGES[claim.status] || LEDGER_STATUS_BADGES.generated;
+                  const siList = claim.deduction_si_numbers || [];
                   return (
                     <tr key={claim.claim_number} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                       <td className="py-3 px-4 font-mono font-black text-purple-700 dark:text-purple-300 whitespace-nowrap">
@@ -373,37 +496,70 @@ export default function DebitClaimsTab({
                       <td className="py-3 px-3 text-right font-mono font-black text-slate-900 dark:text-white whitespace-nowrap">
                         {formatPeso(claim.total_claim_amount || 0)}
                       </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        {claim.source === 'supplier_claims' ? (
-                          <select
-                            aria-label={`Status for ${claim.claim_number}`}
-                            value={claim.status}
-                            disabled={updatingId === claim.claim_number}
-                            onChange={(e) => handleStatusChange(claim, e.target.value)}
-                            className={`px-2 py-1 rounded-full text-[10px] font-black border cursor-pointer ${badge.cls}`}
-                          >
-                            <option value="generated">Generated</option>
-                            <option value="acknowledged">Acknowledged</option>
-                            <option value="settled">Settled</option>
-                            <option value="cancelled">Cancelled</option>
-                          </select>
-                        ) : (
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border ${badge.cls}`}>
-                            {claim.status === 'settled' ? <CheckCircle2 className="w-3 h-3" /> : claim.status === 'cancelled' ? <XCircle className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                            {badge.label}
-                          </span>
+                      <td className="py-3 px-3 min-w-[160px]">
+                        <button
+                          type="button"
+                          onClick={() => setStatusModalClaim(claim)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border cursor-pointer hover:opacity-90 ${badge.cls}`}
+                          title="Click to update status or add Deduction SI #(s)"
+                        >
+                          {claim.status === 'settled' ? (
+                            <CheckCircle2 className="w-3 h-3" />
+                          ) : claim.status === 'cancelled' ? (
+                            <XCircle className="w-3 h-3" />
+                          ) : (
+                            <Clock className="w-3 h-3" />
+                          )}
+                          <span>{badge.label}</span>
+                        </button>
+                        {siList.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {siList.map((si) => (
+                              <span
+                                key={si}
+                                className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-[9.5px] font-mono font-bold text-emerald-800 dark:text-emerald-300"
+                                title={`Deduction Sales Invoice: ${si}`}
+                              >
+                                SI: {si}
+                              </span>
+                            ))}
+                          </div>
                         )}
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenPrintForm(claim)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-purple-600 dark:hover:bg-purple-700 text-white text-[11px] font-bold cursor-pointer"
-                          title="View or reprint Debit Claim form"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          Print Form
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setStatusModalClaim(claim)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold cursor-pointer"
+                            title="Update Status & Deduction SI #(s)"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Update Status</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPrintForm(claim)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-purple-600 dark:hover:bg-purple-700 text-white text-[11px] font-bold cursor-pointer"
+                            title="View or reprint Supplier Debit Claim form"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>Print Form</span>
+                          </button>
+
+                          {canDeleteClaims && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteConfirmClaim(claim)}
+                              className="p-1.5 rounded-xl text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                              title="Delete / Void Supplier Debit Claim"
+                              aria-label={`Delete ${claim.claim_number}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -414,19 +570,77 @@ export default function DebitClaimsTab({
         )}
       </div>
 
-      {/* Printable Debit Claim Form Modal */}
+      {/* Printable Debit Claim Form Modal — explicit forceStream="supplier" */}
       {printModalBatch && (
         <SupplierPickupFormModal
           isOpen={Boolean(printModalBatch)}
           onClose={() => setPrintModalBatch(null)}
           reports={printModalBatch.reports}
           report={printModalBatch.reports[0]}
+          forceStream="supplier"
           claimNumber={printModalBatch.claim?.claim_number}
           supplierName={printModalBatch.claim?.supplier_name}
           catalogProducts={savedProductsList}
-          currentUser={currentUser}
-          isTestMode={Boolean(isTestMode)}
         />
+      )}
+
+      {/* Update Status & Optional Deduction SI #(s) Modal */}
+      <LedgerStatusModal
+        isOpen={Boolean(statusModalClaim)}
+        onClose={() => setStatusModalClaim(null)}
+        onSave={handleSaveStatus}
+        recordNumber={statusModalClaim?.claim_number || ''}
+        partyName={statusModalClaim?.supplier_name || ''}
+        recordLabel="Supplier Debit Claim"
+        initialStatus={statusModalClaim?.status || 'generated'}
+        initialDeductionSiNumbers={statusModalClaim?.deduction_si_numbers || []}
+        initialSettlementNotes={statusModalClaim?.settlement_notes || ''}
+        siFieldLabel="Optional Deduction Sales Invoice (SI) #(s)"
+        isSaving={isSavingStatus}
+      />
+
+      {/* Admin / Super Admin Delete / Void Confirmation Modal */}
+      {deleteConfirmClaim && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm Delete Supplier Debit Claim"
+        >
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                  Delete / Void Supplier Debit Claim?
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                  Are you sure you want to remove <strong className="font-mono text-slate-900 dark:text-white">{deleteConfirmClaim.claim_number}</strong> ({deleteConfirmClaim.supplier_name}) from the Debit Claims Ledger? This cleans up orphaned or voided claim rows.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmClaim(null)}
+                disabled={isDeleting}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={isDeleting}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer disabled:opacity-50"
+              >
+                {isDeleting ? 'Deleting...' : 'Delete / Void Claim'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

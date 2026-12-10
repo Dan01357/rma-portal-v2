@@ -826,3 +826,22 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
   - **Credit Memos Ledger (`CreditMemosTab.jsx`)** merges historical `credit_memos` records with unified `customer_credit` RMAs and prints all records via the unified Dual-Copy Letter modal.
 - **Complete Supplier RTV Cleanup Inside Customer Hub:**
   - `QuickRMAActionModal.jsx`, `SupplierFollowUpModal.jsx`, and `SimpleSupplierRtvWizardModal.jsx` hide the 10-day Supplier RTV timeline in Customer Hub (showing `Customer Return Lifecycle Progress` instead), replace `Debit Claim Form` → `Credit Memo Form`, replace `Edit Supplier & Email` → `Edit Customer & Email` (backed strictly by `customerDirectoryService`), and remove all `SUPPLIER:` / `10-Day Countdown` / `AP Deduction` jargon.
+
+
+---
+
+## Addendum (2026-12-10): Separated Customer & Supplier Ledgers, 3-Status Lifecycle & Scheduled Ledger Excel Reports
+
+1. **Separated Live Operations Sidebar (6 Views):**
+   - **Customer Hub**: `Customer Returns`, `Customer Credit Memos`, and `Customer Replacements` (`BUF-` / `REP-`).
+   - **Supplier RTV**: `Supplier Claims (RTV)`, `Debit Claims Ledger` (`RTV-`), and `Supplier Replacements` (`RTV-` exchange).
+   - Live Operations pages display **Live records only** (`!isTestRecord(r)`). All 6 views are mirrored inside **Test Mode Sandbox** strictly for Test records (`isTestRecord(r) === true`).
+2. **Supplier Debit Claim Template & Customer Signature Blanks:**
+   - Printing from **Debit Claims Ledger** passes `forceStream="supplier"` so it always renders `SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM` with top-right reference `Credit Memo #: RTV-...` (never falling back to Customer Credit Memo).
+   - Customer Credit Memo & Replacement forms leave clean blank writing lines for unassigned `ACCOUNT EXECUTIVE` (no `"N/A"`) and `RECEIVED & ACKNOWLEDGED` (no `"(Customer Signature)"`), while keeping `FINANCE HEAD` editable (`Analiza B. Benoza`).
+3. **Simplified 3-Status Lifecycle & Deduction SI #(s):**
+   - All 4 ledgers use strictly **`Generated`**, **`Settled`**, and **`Cancelled`** (`Acknowledged` removed).
+   - Marking a record **`Settled`** opens an optional multi-chip input for **0, 1, or multiple Deduction Sales Invoice (SI) #(s)** (or **Replacement DR/SI #(s)**), displayed as badges, searchable, and exported to `.xlsx`.
+4. **4 Dedicated `.xlsx` Ledger Reports & Default-Disabled Auto-Send Schedules:**
+   - Every ledger tab has **Download Excel (.xlsx)** and **Email Report Now** buttons.
+   - Recipients default to the `new_rma` email profile (customizable per ledger under **System Settings → Email Recipients**) and auto-send schedules under **System Settings → Schedules** are **disabled by default** (`enabled: false`).
