@@ -24,8 +24,10 @@ import {
   formatDateTimeYmdHm,
   formatDateYmd,
   isRealSupplierName,
+  isTestRecord,
   resolveStrictDrNumber
 } from '../utils/rmaHelpers';
+import { supplierDirectoryService } from '../services/supplierDirectoryService';
 
 async function resolveBearerToken() {
   try {
@@ -93,16 +95,24 @@ export default function RmaEmailEditorView({
 
   const knownSuppliers = useMemo(() => {
     const set = new Set();
-    (catalogProducts || []).forEach((p) => {
-      const s = String(p?.supplier_name || p?.supplierName || '').trim();
-      if (isRealSupplierName(s)) set.add(s);
-    });
+    const modeIsTest = Boolean(loadedReport ? isTestRecord(loadedReport) : gateSession?.is_test);
+    if (!modeIsTest) {
+      (catalogProducts || []).forEach((p) => {
+        const s = String(p?.supplier_name || p?.supplierName || '').trim();
+        if (isRealSupplierName(s)) set.add(s);
+      });
+    }
     (allReports || []).forEach((r) => {
+      if (Boolean(isTestRecord(r)) !== modeIsTest) return;
       const s = String(r?.supplier_name || '').trim();
       if (isRealSupplierName(s)) set.add(s);
     });
+    (supplierDirectoryService.getCachedDirectory({ isTestMode: modeIsTest }) || []).forEach((c) => {
+      const s = String(c?.supplier_name || '').trim();
+      if (isRealSupplierName(s)) set.add(s);
+    });
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [catalogProducts, allReports]);
+  }, [catalogProducts, allReports, loadedReport, gateSession?.is_test]);
 
   const hydrateFromReport = (rep) => {
     if (!rep) return;

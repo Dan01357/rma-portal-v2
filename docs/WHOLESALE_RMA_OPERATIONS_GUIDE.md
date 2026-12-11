@@ -858,4 +858,16 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
    - Displays exact **Date & Time (`YYYY-MM-DD HH:mm PHT`)** and clearer **`Total Pieces`** (`pcs` + RMA count) column & **`Total Pieces Claimed`** KPI labels.
 3. **Live Sidebar Count Badge & Modal Polish:**
    - `App.jsx` passes live `debitClaims` count into `AdminSidebar` and stays synchronized via `rma-data-changed` events.
+
+---
+
+## 2026-12-11 Operational Updates: Strict Test/Live Isolation, Sandbox Tab Parity & Auto Daily Excel Date Controls
+1. **System-Wide Test Mode vs. Live Mode Isolation:**
+   - **Supplier Autocompletes (`catalogService.js`, `SupplierInput.jsx`, `QuickRMAActionModal.jsx`, `RmaEmailEditorView.jsx`):** In Test Mode, supplier suggestions never seed the 11 hardcoded live `defaultSuppliers` and never pull live `public.products.supplier_name` values; they pull strictly from Test Mode `rma_reports` and `rma_settings.test_supplier_directory`. Every `<SupplierInput />` scopes its `<datalist>` ID uniquely per instance and mode.
+   - **PIN Requests, RMA Invites & Archive/Trash (`PinRequestsQueueModal.jsx`, `CustomerRMAInvitesModal.jsx`, `ArchiveAndTrashTab.jsx`):** Strictly filter records and badge counts by active mode (Live vs. Test). **Archive & 30-Day Trash Bin** defaults `envFilter` to Live in Live Admin and Test in Sandbox, and scopes `Empty Live/Test Trash (N)` strictly to the active filter so Live and Test trash never accidentally mix.
+2. **Uniform Sandbox Tab Badges (`TestModeSandboxTab.jsx`):**
+   - All 6 Sandbox sub-tabs now uniformly show `(N)`: `Customer Returns (N)`, `Customer Credit Memos (N)`, `Customer Replacements (N)`, `Supplier RTV (N)`, `Sandbox Debit Claims (N)`, and `Sandbox Supplier Replacements (N)`.
+3. **Editable Date Ranges & Today/Yesterday Target Day for Auto-Send Daily Excel Emails (`SettingsTab.jsx`, `notificationService.js`, `api/_lib/dailyMatrixEmailHandler.js`):**
+   - **Overall RMA Matrix (`RMA-MATRIX.xlsx`) & 3-Tab Audit Matrix (`RMA-AUDITMATRIX.xlsx`)** share a unified 3-mode **Date Window** selector (**All Time**, **Rolling Days** `7 / 14 / 30 / 60 / 90` or custom `1–365`, or **Custom Date Range**) honored by both manual dispatches and scheduled cron runs.
+   - **Daily RMA Summary (`RMA-SUMMARY.xlsx`)** provides an explicit **Summary Target Day** selector (**Yesterday** recommended default for 8:00 AM PHT morning runs to capture the full completed `00:00–23:59` prior day, **Today**, or **Custom Date**).
    - `LedgerStatusModal` supports `Escape`-key close and non-truncating SI placeholder; `SupplierPickupFormModal` uses a single scrollable modal body so mobile copy-preset buttons are never clipped.

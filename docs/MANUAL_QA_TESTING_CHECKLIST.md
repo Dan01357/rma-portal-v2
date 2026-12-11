@@ -2198,3 +2198,11 @@ Each test scenario defines:
 - [ ] **Compact Multi-RMA Rows:** Verify rows with 3+ RMAs display max 2 single-line RMA pills + clickable `+N more` expandable tray without bloating row height.
 - [ ] **Date/Time & Total Pieces:** Confirm exact `YYYY-MM-DD HH:mm PHT` timestamps, `Total Pieces` column (`N pcs` + `M RMAs`), `Total Pieces Claimed` KPI, `SN` badges, sorting, and pagination.
 - [ ] **Mobile Responsiveness (`390×844`):** Verify Debit Claims render as clean vertical cards (no horizontal table clipping or blank gaps) and the Print Form modal toolbar shows all preset buttons unclipped.
+
+---
+
+## Section 2026-12-11: Test/Live Isolation, Sandbox Tab Uniformity & Auto Daily Excel Date Controls
+- [ ] **TC-ISO-01 (Test vs. Live Supplier Autocomplete Isolation):** In Test Mode, verify `SupplierInput`, `QuickRMAActionModal`, and `RmaEmailEditorView` only suggest Test Mode `rma_reports` and Test Supplier Directory entries (zero live `defaultSuppliers` or `products.supplier_name` leaks) and use unique mode-scoped `<datalist>` IDs.
+- [ ] **TC-ISO-02 (Invites, PIN Requests & Archive/Trash Scope Isolation):** Verify `CustomerRMAInvitesModal`, `PinRequestsQueueModal`, and `ArchiveAndTrashTab` default to the active environment (`Live` vs. `Test`), scope all counts accordingly, and ensure `Empty Live/Test Trash (N)` only purges records in the active scope.
+- [ ] **TC-SBX-01 (Sandbox 6-Tab Uniform Count Badges):** Open Admin → Test Mode Sandbox and confirm all 6 tabs display `(N)`, including `Sandbox Debit Claims (N)`.
+- [ ] **TC-XLS-01 (Auto Daily Excel Date Window & Summary Target Day):** In **System Settings → Schedules**, verify **All Time / Rolling Days (`7/14/30/60/90`/custom) / Custom Date Range** applies to both `RMA-MATRIX.xlsx` and `RMA-AUDITMATRIX.xlsx`, and **Daily RMA Summary Target Day** (`Yesterday` default / `Today` / `Custom Date`) persists and is honored by both manual sends and scheduled cron runs.

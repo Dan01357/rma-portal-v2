@@ -112,6 +112,58 @@ function subtractCalendarDaysYmd(ymd, days) {
   return utc.toISOString().slice(0, 10);
 }
 
+/**
+ * Resolve startDate / endDate / useAllRecords for Overall RMA Matrix and 3-Tab Audit Matrix,
+ * honoring explicit request overrides first, then saved rma_settings.daily_matrix_config
+ * (All Time, Rolling Days, or Custom Date Range).
+ */
+function resolveMatrixDateWindow({
+  requestedStartDate = '',
+  requestedEndDate = '',
+  body = {},
+  query = {},
+  matrixConfig = {},
+  scopedReports = [],
+  todayManila
+}) {
+  const hasExplicitDateOverride = Boolean(requestedStartDate && requestedEndDate);
+  const explicitAllFlag = body.includeAllRecords !== undefined
+    ? Boolean(body.includeAllRecords)
+    : (query?.includeAllRecords !== undefined ? query.includeAllRecords === 'true' : undefined);
+  const useAllRecords = !hasExplicitDateOverride && (
+    explicitAllFlag !== undefined
+      ? explicitAllFlag
+      : (Number(matrixConfig.defaultPolicyVersion || 0) >= 2 ? matrixConfig.includeAllRecords !== false : true)
+  );
+
+  let endDate = requestedEndDate;
+  let startDate = requestedStartDate;
+
+  if (useAllRecords) {
+    const dateCandidates = (scopedReports || [])
+      .map((r) => toManilaDateKey(r?.created_at || r?.updated_at))
+      .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+      .sort();
+    const earliestCandidate = dateCandidates[0];
+    startDate = startDate || (earliestCandidate && earliestCandidate < DEFAULT_MATRIX_START_DATE ? earliestCandidate : DEFAULT_MATRIX_START_DATE);
+    const latestYmd = dateCandidates[dateCandidates.length - 1] || todayManila;
+    endDate = endDate || (latestYmd > todayManila ? latestYmd : todayManila);
+  } else if (!startDate || !endDate) {
+    const resolvedRangeMode = String(body.rangeMode || query?.rangeMode || matrixConfig.rangeMode || 'rolling').toLowerCase();
+    if (resolvedRangeMode === 'custom' && sanitizeYmd(matrixConfig.startDate) && sanitizeYmd(matrixConfig.endDate)) {
+      startDate = startDate || sanitizeYmd(matrixConfig.startDate);
+      endDate = endDate || sanitizeYmd(matrixConfig.endDate);
+    } else {
+      endDate = endDate || todayManila;
+      const rawRolling = body.rollingDays ?? query?.rollingDays ?? matrixConfig.rollingDays;
+      const parsedRolling = Math.max(1, Math.min(365, parseInt(rawRolling, 10) || 14));
+      startDate = startDate || subtractCalendarDaysYmd(endDate, parsedRolling - 1);
+    }
+  }
+
+  return { startDate, endDate, useAllRecords };
+}
+
 function parseJsonSetting(raw, fallback) {
   if (!raw) return fallback;
   if (typeof raw === 'string') {
@@ -641,36 +693,15 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
       : (req.query?.includeZeroCatalogSkus !== undefined ? req.query.includeZeroCatalogSkus === 'true' : undefined);
     const resolvedIncludeZero = explicitZeroFlag !== undefined ? Boolean(explicitZeroFlag) : Boolean(matrixConfig.includeZeroCatalogSkus);
 
-    const hasExplicitDateOverride = Boolean(requestedStartDate && requestedEndDate);
-    const explicitAllFlag = body.includeAllRecords !== undefined
-      ? Boolean(body.includeAllRecords)
-      : (req.query?.includeAllRecords !== undefined ? req.query.includeAllRecords === 'true' : undefined);
-    const useAllRecords = !hasExplicitDateOverride && (
-      explicitAllFlag !== undefined
-        ? explicitAllFlag
-        : (Number(matrixConfig.defaultPolicyVersion || 0) >= 2 ? matrixConfig.includeAllRecords !== false : true)
-    );
-
-    let endDate = requestedEndDate;
-    let startDate = requestedStartDate;
-    if (useAllRecords) {
-      const dateCandidates = scopedReports
-        .map((r) => toManilaDateKey(r?.created_at || r?.updated_at))
-        .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
-        .sort();
-      const earliestCandidate = dateCandidates[0];
-      startDate = startDate || (earliestCandidate && earliestCandidate < DEFAULT_MATRIX_START_DATE ? earliestCandidate : DEFAULT_MATRIX_START_DATE);
-      const latestYmd = dateCandidates[dateCandidates.length - 1] || todayManila;
-      endDate = endDate || (latestYmd > todayManila ? latestYmd : todayManila);
-    } else if (!startDate || !endDate) {
-      if (matrixConfig.rangeMode === 'custom' && sanitizeYmd(matrixConfig.startDate) && sanitizeYmd(matrixConfig.endDate)) {
-        startDate = startDate || sanitizeYmd(matrixConfig.startDate);
-        endDate = endDate || sanitizeYmd(matrixConfig.endDate);
-      } else {
-        endDate = endDate || todayManila;
-        startDate = startDate || (body.rollingDays ? subtractCalendarDaysYmd(endDate, Math.max(1, parseInt(body.rollingDays, 10) || 14) - 1) : DEFAULT_MATRIX_START_DATE);
-      }
-    }
+    const { startDate, endDate, useAllRecords } = resolveMatrixDateWindow({
+      requestedStartDate,
+      requestedEndDate,
+      body,
+      query: req.query,
+      matrixConfig,
+      scopedReports,
+      todayManila
+    });
 
     const matrixReportRef = await allocateExcelReportRefNumber('RMA-MATRIX', requestedTestMode);
     const { bytes, dataset } = buildRmaMatrixXlsxBytes({
@@ -825,12 +856,18 @@ async function executeDailySummaryEmail(req, payload = {}) {
     if (ctx.skipResponse) return { status: 200, data: ctx.skipResponse };
 
     const {
-      caller, dryRun, includeAttachmentBase64, requestedTestMode, todayManila,
+      caller, dryRun, includeAttachmentBase64, requestedTestMode, todayManila, matrixConfig,
       sandboxEmail, targetTimePht, scopedReports, resolvedStream, finalTo, finalToList, finalCc,
       supplierDirEntries, sendSupplierStatusReports, liveRecipientsPreview
     } = ctx;
 
-    const summaryDateYmd = sanitizeYmd(body.targetDate || body.dateYmd || req.query?.targetDate || req.query?.dateYmd) || todayManila;
+    const explicitSummaryDate = sanitizeYmd(body.targetDate || body.dateYmd || req.query?.targetDate || req.query?.dateYmd);
+    const resolvedSummaryMode = String(body.summaryDateMode || req.query?.summaryDateMode || matrixConfig?.summaryDateMode || 'yesterday').toLowerCase();
+    const summaryDateYmd = explicitSummaryDate || (
+      resolvedSummaryMode === 'custom' && sanitizeYmd(matrixConfig?.summaryCustomDate)
+        ? sanitizeYmd(matrixConfig.summaryCustomDate)
+        : (resolvedSummaryMode === 'today' ? todayManila : subtractCalendarDaysYmd(todayManila, 1))
+    );
     const summaryReportRef = await allocateExcelReportRefNumber('RMA-SUMMARY', requestedTestMode);
     const { bytes, dataset } = buildRmaDailySummaryXlsxBytes({
       reports: scopedReports,
@@ -981,14 +1018,21 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
     if (ctx.skipResponse) return { status: 200, data: ctx.skipResponse };
 
     const {
-      caller, dryRun, includeAttachmentBase64, requestedTestMode, todayManila,
+      caller, dryRun, includeAttachmentBase64, requestedTestMode, todayManila, matrixConfig,
       sandboxEmail, targetTimePht, secondPartyCounts, allProducts,
       scopedReports, resolvedStream, finalTo, finalCc,
       supplierDirEntries, sendSupplierStatusReports, liveRecipientsPreview
     } = ctx;
 
-    const startDate = sanitizeYmd(body.startDate || req.query?.startDate) || DEFAULT_MATRIX_START_DATE;
-    const endDate = sanitizeYmd(body.endDate || req.query?.endDate) || todayManila;
+    const { startDate, endDate } = resolveMatrixDateWindow({
+      requestedStartDate: sanitizeYmd(body.startDate || req.query?.startDate),
+      requestedEndDate: sanitizeYmd(body.endDate || req.query?.endDate),
+      body,
+      query: req.query,
+      matrixConfig,
+      scopedReports,
+      todayManila
+    });
     const effectiveSecondParty = Array.isArray(body.secondPartyCounts) ? body.secondPartyCounts : secondPartyCounts;
 
     const auditReportRef = await allocateExcelReportRefNumber('RMA-AUDITMATRIX', requestedTestMode);

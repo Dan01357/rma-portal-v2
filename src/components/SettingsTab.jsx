@@ -785,6 +785,7 @@ export default function SettingsTab({
     const res = await notificationService.sendDailyMatrixEmailNow({
       ...payloadDates,
       includeAllRecords: useAll,
+      rangeMode: matrixConfig.rangeMode || 'rolling',
       rollingDays: matrixConfig.rollingDays,
       stream: matrixConfig.stream || 'overall',
       includeZeroCatalogSkus: Boolean(matrixConfig.includeZeroCatalogSkus),
@@ -843,7 +844,13 @@ export default function SettingsTab({
     const prof = notificationService.getEmailProfile('manual_matrix', Boolean(isTestMode));
     const autoProf = notificationService.getEmailProfile('daily_matrix_auto', Boolean(isTestMode));
     const chosenProf = prof.isCustom ? prof : autoProf;
+    const summaryMode = matrixConfig.summaryDateMode || 'yesterday';
+    const customDateYmd = summaryMode === 'custom' && /^\d{4}-\d{2}-\d{2}$/.test(String(matrixConfig.summaryCustomDate || ''))
+      ? matrixConfig.summaryCustomDate
+      : undefined;
     const res = await notificationService.sendDailySummaryEmailNow({
+      dateYmd: customDateYmd,
+      summaryDateMode: summaryMode,
       stream: matrixConfig.stream || 'overall',
       toList: chosenProf.toList,
       ccList: chosenProf.ccList,
@@ -855,7 +862,7 @@ export default function SettingsTab({
       done: true,
       success: Boolean(res?.success),
       message: res?.success
-        ? `RMA-SUMMARY dispatched to ${res.to} (${res.dataset?.lineCount ?? 0} lines, ${res.dataset?.totalReturnedPcs ?? 0} pcs)`
+        ? `RMA-SUMMARY (${res.dateYmd || summaryMode}) dispatched to ${res.to} (${res.dataset?.lineCount ?? 0} lines, ${res.dataset?.totalReturnedPcs ?? 0} pcs)`
         : (res?.message || res?.error || 'Failed to send Daily Summary.')
     });
   };
@@ -865,8 +872,15 @@ export default function SettingsTab({
     const prof = notificationService.getEmailProfile('manual_matrix', Boolean(isTestMode));
     const autoProf = notificationService.getEmailProfile('daily_matrix_auto', Boolean(isTestMode));
     const chosenProf = prof.isCustom ? prof : autoProf;
+    const useAll = matrixConfig.includeAllRecords !== false;
+    const payloadDates = !useAll && matrixConfig.rangeMode === 'custom' && matrixConfig.startDate && matrixConfig.endDate
+      ? { startDate: matrixConfig.startDate, endDate: matrixConfig.endDate }
+      : {};
     const res = await notificationService.sendDailyAuditMatrixEmailNow({
-      startDate: matrixConfig.startDate || DEFAULT_MATRIX_START_DATE,
+      ...payloadDates,
+      includeAllRecords: useAll,
+      rangeMode: matrixConfig.rangeMode || 'rolling',
+      rollingDays: matrixConfig.rollingDays,
       stream: matrixConfig.stream || 'overall',
       toList: chosenProf.toList,
       ccList: chosenProf.ccList,
@@ -1909,42 +1923,29 @@ export default function SettingsTab({
             </div>
           )}
 
-          {/* Include All Records (Start to Finish) — Default ON */}
-          <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 space-y-1">
-            <label className="flex items-center gap-2 text-xs font-black text-emerald-950 dark:text-emerald-200 cursor-pointer">
-              <input
-                type="checkbox"
-                aria-label="Include All Records (Start to Finish)"
-                checked={matrixConfig.includeAllRecords !== false}
-                onChange={(e) => setMatrixConfig((p) => ({ ...p, includeAllRecords: e.target.checked }))}
-                className="rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500"
-              />
-              <span>Include All Records (Start to Finish)</span>
-              {matrixConfig.includeAllRecords !== false && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white uppercase">
-                  All-Time Default ON
-                </span>
-              )}
-            </label>
-            <p className="text-[11px] text-emerald-800/85 dark:text-emerald-300/85 pl-6">
-              {matrixConfig.includeAllRecords !== false
-                ? 'Auto-emailed Daily Overall Matrix includes every record from start to finish through today. Uncheck to filter by Rolling Days or Custom Date Range below.'
-                : 'Filtered mode active: Matrix emails will use the Rolling Days or Custom Date Range configured below.'}
-            </p>
-          </div>
-
-          {/* Range Mode + Scope */}
+          {/* Unified Date Window Mode (Applies to 1. Overall RMA Matrix & 3. 3-Tab Audit Matrix) + Scope */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">
-                Date Window Mode {matrixConfig.includeAllRecords !== false ? '(Used When Unchecked)' : ''}
+                Date Window — Overall Matrix &amp; 3-Tab Audit Matrix
               </span>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5" data-testid="matrix-date-window-mode">
                 <button
                   type="button"
-                  onClick={() => setMatrixConfig((p) => ({ ...p, rangeMode: 'rolling' }))}
-                  className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer ${
-                    matrixConfig.rangeMode === 'rolling'
+                  onClick={() => setMatrixConfig((p) => ({ ...p, includeAllRecords: true }))}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition-colors ${
+                    matrixConfig.includeAllRecords !== false
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                  }`}
+                >
+                  All Time (Start to Finish)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMatrixConfig((p) => ({ ...p, includeAllRecords: false, rangeMode: 'rolling' }))}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition-colors ${
+                    matrixConfig.includeAllRecords === false && matrixConfig.rangeMode !== 'custom'
                       ? 'bg-emerald-600 text-white border-emerald-600'
                       : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
                   }`}
@@ -1953,9 +1954,9 @@ export default function SettingsTab({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setMatrixConfig((p) => ({ ...p, rangeMode: 'custom' }))}
-                  className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer ${
-                    matrixConfig.rangeMode === 'custom'
+                  onClick={() => setMatrixConfig((p) => ({ ...p, includeAllRecords: false, rangeMode: 'custom' }))}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition-colors ${
+                    matrixConfig.includeAllRecords === false && matrixConfig.rangeMode === 'custom'
                       ? 'bg-emerald-600 text-white border-emerald-600'
                       : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
                   }`}
@@ -1963,6 +1964,13 @@ export default function SettingsTab({
                   Custom Date Range
                 </button>
               </div>
+              <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                {matrixConfig.includeAllRecords !== false
+                  ? 'Includes every record from start to finish through today for both RMA-MATRIX.xlsx and RMA-AUDITMATRIX.xlsx.'
+                  : matrixConfig.rangeMode === 'custom'
+                    ? 'Uses the fixed Start Date and End Date below for both RMA-MATRIX.xlsx and RMA-AUDITMATRIX.xlsx.'
+                    : `Uses the last ${matrixConfig.rollingDays || 14} calendar days through today (PHT) for both RMA-MATRIX.xlsx and RMA-AUDITMATRIX.xlsx.`}
+              </p>
             </div>
 
             <div className="space-y-1.5">
@@ -1980,10 +1988,10 @@ export default function SettingsTab({
             </div>
           </div>
 
-          {matrixConfig.rangeMode === 'rolling' ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-bold text-slate-500">Rolling Window:</span>
-              {[7, 14, 30].map((d) => (
+          {matrixConfig.includeAllRecords === false && matrixConfig.rangeMode !== 'custom' && (
+            <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800">
+              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">Rolling Window:</span>
+              {[7, 14, 30, 60, 90].map((d) => (
                 <button
                   key={d}
                   type="button"
@@ -2001,6 +2009,7 @@ export default function SettingsTab({
                 <span>Custom Days:</span>
                 <input
                   type="number"
+                  aria-label="Rolling Days Custom Count"
                   min={1}
                   max={365}
                   value={matrixConfig.rollingDays}
@@ -2009,8 +2018,10 @@ export default function SettingsTab({
                 />
               </label>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          )}
+
+          {matrixConfig.includeAllRecords === false && matrixConfig.rangeMode === 'custom' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800">
               <label className="space-y-1">
                 <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">Start Date</span>
                 <input
@@ -2143,6 +2154,50 @@ export default function SettingsTab({
                         className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-xs text-slate-900 dark:text-white disabled:opacity-50"
                       />
                     </label>
+                    <div className="pt-1.5 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                      <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block">
+                        Summary Target Day (PHT 00:00–23:59):
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1" data-testid="summary-target-day-selector">
+                        {[
+                          { id: 'yesterday', label: 'Yesterday' },
+                          { id: 'today', label: 'Today' },
+                          { id: 'custom', label: 'Custom' }
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            disabled={!sOn}
+                            onClick={() => setMatrixConfig((p) => ({ ...p, summaryDateMode: opt.id }))}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-black border cursor-pointer disabled:opacity-50 transition-colors ${
+                              (matrixConfig.summaryDateMode || 'yesterday') === opt.id
+                                ? 'bg-sky-600 text-white border-sky-600'
+                                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      {(matrixConfig.summaryDateMode || 'yesterday') === 'custom' && (
+                        <input
+                          type="date"
+                          aria-label="Daily RMA Summary Custom Target Date"
+                          data-testid="summary-custom-date-input"
+                          disabled={!sOn}
+                          value={matrixConfig.summaryCustomDate || ''}
+                          onChange={(e) => setMatrixConfig((p) => ({ ...p, summaryCustomDate: e.target.value }))}
+                          className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-[11px] text-slate-900 dark:text-white disabled:opacity-50"
+                        />
+                      )}
+                      <p className="text-[9.5px] text-slate-500 dark:text-slate-400 leading-snug">
+                        {(matrixConfig.summaryDateMode || 'yesterday') === 'yesterday'
+                          ? 'Recommended for 8:00 AM PHT runs — captures the full completed prior day.'
+                          : (matrixConfig.summaryDateMode === 'today'
+                              ? 'Captures same-day returns logged up to the send time.'
+                              : 'Uses the fixed date above until switched back to Yesterday or Today.')}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 hover:border-emerald-300 dark:hover:border-emerald-700 space-y-2">

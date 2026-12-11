@@ -10,6 +10,33 @@
 > - **Items #56–#59 (2026-12-09 Batch 4):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed; zero `@pingcon-test.local` leaks in `rma_settings`) & unit tests (`customerSupplierSeparation.test.mjs`, 5/5 passed).
 > - **Items #60–#63 (2026-12-10 Batch 1):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed) & unit tests (`customerDirectoryAndDispatch.test.mjs`, 6/6 passed), including fix for the async Live/Test scope-switch race in `src/components/CustomerDirectoryModal.jsx`.
 > - **Items #64–#66 (2026-12-10 Batch 2), Customer Hub Visual UX Audit Batch & Ledger Upgrades Batch (2026-12-10):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed), unit tests (`unifiedCustomerCreditMemo.test.mjs` & `tests/unit-ledger-upgrades.mjs`, 20/20 total unit assertions passed), and `npm run lint:undef` (0/132 errors), including fix for the React Error #310 hooks-order crash in `src/components/SupplierFollowUpModal.jsx` when opening **Edit Customer & Email** on Customer Hub RMAs.
+> - **Items #67–#69 (2026-12-11):** **⏳ PENDING VERIFICATION** — System-Wide Test/Live Mode Isolation, Sandbox Debit Claims uniform `(N)` badge, and Auto-Send Daily Excel Email date window & Today/Yesterday controls.
+
+---
+
+## ⏳ PENDING — 2026-12-11 (Items #67–#69)
+
+### 67. System-Wide Test Mode vs. Live Mode Isolation
+- **Files Changed:** `src/services/catalogService.js`, `src/components/SupplierInput.jsx`, `src/components/QuickRMAActionModal.jsx`, `src/components/RmaEmailEditorView.jsx`, `src/services/pinRequestService.js`, `src/components/PinRequestsQueueModal.jsx`, `src/components/CustomerRMAInvitesModal.jsx`, `src/components/ArchiveAndTrashTab.jsx`, `src/App.jsx`
+- **What to Verify with Playwright:**
+  1. In Test Mode (`?mode=test` or Sandbox), open Public Portal Supplier RTV, `QuickRMAActionModal`, and `RmaEmailEditorView` → assert supplier autocompletes NEVER suggest live `defaultSuppliers` (e.g. `Savemore`, `Mondelez`) or live `public.products.supplier_name` values, and each `SupplierInput` renders a unique mode-scoped `<datalist id="...-test-...-datalist">`.
+  2. Open **Customer & RMA Invites** in Live Admin vs. Test Mode → assert `envFilter` defaults to active mode (`Live` vs. `Test`), stream counts reflect only the active mode, and Live/Test invites never mix.
+  3. Open **Archive & 30-Day Trash Bin** in Live Admin vs. Test Mode → assert `envFilter` defaults to `Live Production` in Live Admin and `Test Mode Sandbox` in Test Mode, and `Trash Bin (N)`, `Archive Vault (N)`, and `Empty Live/Test Trash (N)` counts & purge actions stay strictly isolated to the active scope.
+  4. Verify `PinRequestsQueueModal` filters requests & counts strictly by Live vs. Test mode.
+
+### 68. Uniform Count Badge on "Sandbox Debit Claims" Tab
+- **Files Changed:** `src/components/TestModeSandboxTab.jsx`, `src/App.jsx`
+- **What to Verify with Playwright:**
+  1. Open Admin → **Test Mode Sandbox** (`[data-testid="sandbox-6-tabs-nav"]`).
+  2. Assert all 6 tabs uniformly display `(N)`: `Customer Returns (N)`, `Customer Credit Memos (N)`, `Customer Replacements (N)`, `Supplier RTV (N)`, `Sandbox Debit Claims (N)`, and `Sandbox Supplier Replacements (N)`.
+  3. Assert the `Sandbox Debit Claims (N)` count matches the number of non-voided test-mode debit claims rendered inside `DebitClaimsTab`.
+
+### 69. Editable Date Ranges & Today/Yesterday Option for Auto-Send Daily Excel Emails
+- **Files Changed:** `src/components/SettingsTab.jsx`, `src/services/notificationService.js`, `api/_lib/dailyMatrixEmailHandler.js`
+- **What to Verify with Playwright:**
+  1. Open Admin → **System Settings → Schedules** → locate the Auto Daily Excel Reports card (`[data-testid="matrix-date-window-mode"]` and `[data-testid="summary-target-day-selector"]`).
+  2. Switch **Date Window — Overall Matrix & 3-Tab Audit Matrix** across **All Time (Start to Finish)**, **Rolling Days** (`7 / 14 / 30 / 60 / 90` + custom input), and **Custom Date Range** (`Start Date` / `End Date`), save to cloud, reload, and assert persistence.
+  3. In **2. Daily RMA Summary**, verify **Summary Target Day** defaults to **Yesterday** and switches cleanly across **Yesterday**, **Today**, and **Custom** (`[data-testid="summary-custom-date-input"]`), persists across reload, and sends the expected date window in Test Mode dry-run / manual dispatch for `RMA-MATRIX`, `RMA-SUMMARY`, and `RMA-AUDITMATRIX`.
 
 ---
 

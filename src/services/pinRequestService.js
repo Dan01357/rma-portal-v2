@@ -5,6 +5,16 @@ import { formatDateTimeYmdHm } from '../utils/rmaHelpers';
 const STORAGE_KEY = 'rma_pin_requests_v2';
 const SETTINGS_KEY = 'pin_requests_store';
 
+export function isTestPinRequest(req) {
+  if (!req || typeof req !== 'object') return false;
+  return Boolean(
+    req.is_test === true ||
+    req.test_mode === true ||
+    String(req.notes || '').toUpperCase().includes('[TEST_MODE]') ||
+    String(req.access_slug || '').toLowerCase().includes('test')
+  );
+}
+
 function notifyPinRequestsChanged(record = null) {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('rma-pin-requests-changed', { detail: { record } }));
@@ -78,11 +88,15 @@ export const pinRequestService = {
   },
 
   /**
-   * GET PENDING REQUESTS COUNT (for badges in header)
+   * GET PENDING REQUESTS COUNT (for badges in header, optionally scoped to Live vs Test mode)
    */
-  async getPendingCount() {
+  async getPendingCount({ isTestMode } = {}) {
     const requests = await this.getRequests();
-    return requests.filter(r => r.status === 'pending').length;
+    return requests.filter(r => {
+      if (r.status !== 'pending') return false;
+      if (typeof isTestMode === 'boolean' && isTestPinRequest(r) !== isTestMode) return false;
+      return true;
+    }).length;
   },
 
   /**
@@ -101,6 +115,11 @@ export const pinRequestService = {
       throw new Error('Please provide Access Slug, Email, and Name.');
     }
 
+    const cleanNotes = String(notes || '').trim();
+    const taggedNotes = isTestMode
+      ? (cleanNotes.toUpperCase().includes('[TEST_MODE]') ? cleanNotes : `${cleanNotes ? `${cleanNotes} ` : ''}[TEST_MODE]`)
+      : cleanNotes;
+
     const newRecord = {
       id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `req_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
       access_slug: String(accessSlug).trim().toLowerCase(),
@@ -108,7 +127,8 @@ export const pinRequestService = {
       requester_email: String(requesterEmail).trim().toLowerCase(),
       requester_name: String(requesterName).trim(),
       organization_name: String(organizationName || '').trim(),
-      notes: String(notes || '').trim(),
+      notes: taggedNotes,
+      is_test: Boolean(isTestMode),
       status: 'pending',
       approved_by: null,
       reviewed_at: null,
@@ -117,7 +137,7 @@ export const pinRequestService = {
 
     let insertedRemote = false;
 
-    // 1. Try dedicated table
+    // 1. Try dedicated table (retry without is_test column if DB schema hasn't added it yet)
     try {
       const { data, error } = await supabase
         .from('pin_requests')
@@ -127,6 +147,16 @@ export const pinRequestService = {
 
       if (!error && data) {
         insertedRemote = true;
+      } else if (error && /is_test/i.test(String(error.message || ''))) {
+        const { is_test: _omit, ...fallbackRecord } = newRecord;
+        const { data: fbData, error: fbError } = await supabase
+          .from('pin_requests')
+          .insert([fallbackRecord])
+          .select()
+          .single();
+        if (!fbError && fbData) {
+          insertedRemote = true;
+        }
       }
     } catch (e) {
       // Table may not exist yet

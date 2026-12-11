@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useId } from 'react';
 import { Building2, Check, Sparkles } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { supplierDirectoryService, SUPPLIER_DIRECTORY_EVENT } from '../services/supplierDirectoryService';
@@ -26,6 +26,8 @@ export default function SupplierInput({
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const wrapperRef = useRef(null);
+  const reactId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const datalistId = `${id || 'supplier'}-${isTestMode ? 'test' : 'live'}-${reactId}-datalist`;
 
   useEffect(() => {
     let mounted = true;
@@ -141,7 +143,7 @@ export default function SupplierInput({
           name={name}
           type="text"
           autoComplete="off"
-          list="known-suppliers-datalist"
+          list={datalistId}
           value={value}
           required={required}
           onChange={(e) => {
@@ -157,7 +159,7 @@ export default function SupplierInput({
             : `${DEFAULT_SUPPLIER_INPUT_CLASS} ${className || ''}`.trim()}
         />
 
-        <datalist id="known-suppliers-datalist">
+        <datalist id={datalistId}>
           {knownSuppliers.map((s) => (
             <option key={s} value={s} />
           ))}

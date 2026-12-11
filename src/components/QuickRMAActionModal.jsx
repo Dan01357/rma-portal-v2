@@ -803,16 +803,18 @@ export default function QuickRMAActionModal({
     }
   }, [isOpen, rmaNumber, recentReportsList]);
 
-  // Extract unique known suppliers for suggestion autocomplete
+  // Extract unique known suppliers for suggestion autocomplete (strictly isolated by Live vs Test mode)
   const knownSuppliers = useMemo(() => {
     const set = new Set();
-    (savedProductsList || []).forEach(p => {
-      const s = (p.supplier_name || p.supplierName || '').trim();
-      if (isRealSupplierName(s)) {
-        set.add(s);
-      }
-    });
     const modeIsTest = Boolean(report ? isTestRecord(report) : isTestMode);
+    if (!modeIsTest) {
+      (savedProductsList || []).forEach(p => {
+        const s = (p.supplier_name || p.supplierName || '').trim();
+        if (isRealSupplierName(s)) {
+          set.add(s);
+        }
+      });
+    }
     (recentReportsList || []).forEach(r => {
       if (Boolean(isTestRecord(r)) !== modeIsTest) return;
       const s = (r.supplier_name || '').trim();

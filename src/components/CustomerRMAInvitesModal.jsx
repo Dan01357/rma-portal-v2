@@ -23,6 +23,7 @@ import {
   inviteService,
   formatRemainingCountdown,
   isRmaEditorInvite,
+  isTestInviteToken,
   getInviteAllowedEmails,
   isPermanentInvite
 } from '../services/inviteService';
@@ -46,7 +47,7 @@ const PRESET_EXPIRIES = [
   { label: '7 Days (1 Week)', num: 7, unit: 'days' }
 ];
 
-export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, isEmbeddedPage = false }) {
+export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, isEmbeddedPage = false, isTestMode = false }) {
   const isDesktopMd = useIsDesktopMd();
   const isSuperAdmin = currentUser?.role === 'super_admin';
   const isViewer = currentUser?.role === 'viewer';
@@ -58,12 +59,14 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
   // Stream Type Toggle: 'customer_inbound' | 'supplier_outbound' | 'rma_editor'
   const [streamType, setStreamType] = useState('customer_inbound');
   const [inviteIsTestMode, setInviteIsTestMode] = useState(() => {
+    if (isSuperAdmin && Boolean(isTestMode)) return true;
     try {
       return isSuperAdmin && typeof window !== 'undefined' && localStorage.getItem('rma_portal_test_mode') === 'true';
     } catch {
       return false;
     }
   });
+  const [envFilter, setEnvFilter] = useState(() => (isSuperAdmin && Boolean(isTestMode) ? 'test' : 'live'));
   const [authorizedEmail, setAuthorizedEmail] = useState('');
   const [entityName, setEntityName] = useState('');
   const [targetRmaNumber, setTargetRmaNumber] = useState('');
@@ -90,6 +93,12 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
     const prof = notificationService.getEmailProfile('invite_email', inviteIsTestMode);
     return { toList: prof.toList || [], ccList: prof.ccList || [] };
   });
+
+  useEffect(() => {
+    const activeIsTest = Boolean(isSuperAdmin && isTestMode);
+    setEnvFilter(activeIsTest ? 'test' : 'live');
+    setInviteIsTestMode(activeIsTest);
+  }, [isTestMode, isSuperAdmin]);
 
   useEffect(() => {
     if (isOpen || isEmbeddedPage) {
@@ -289,18 +298,24 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
     }
   };
 
+  // Strictly isolate Live vs Test invites (defaulting to active environment)
+  const envScopedInvites = useMemo(() => {
+    const wantTest = envFilter === 'test';
+    return (invites || []).filter((i) => isTestInviteToken(i) === wantTest);
+  }, [invites, envFilter]);
+
   const filteredInvites = useMemo(() => {
-    if (streamFilter === 'all') return invites;
-    if (streamFilter === 'rma_editor') return invites.filter(i => isRmaEditorInvite(i));
+    if (streamFilter === 'all') return envScopedInvites;
+    if (streamFilter === 'rma_editor') return envScopedInvites.filter(i => isRmaEditorInvite(i));
     if (streamFilter === 'customer_inbound') {
-      return invites.filter(i => !isRmaEditorInvite(i) && (i.stream_type || 'customer_inbound') === 'customer_inbound');
+      return envScopedInvites.filter(i => !isRmaEditorInvite(i) && (i.stream_type || 'customer_inbound') === 'customer_inbound');
     }
-    return invites.filter(i => (i.stream_type || 'customer_inbound') === streamFilter);
-  }, [invites, streamFilter]);
+    return envScopedInvites.filter(i => (i.stream_type || 'customer_inbound') === streamFilter);
+  }, [envScopedInvites, streamFilter]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [streamFilter]);
+  }, [streamFilter, envFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredInvites.length / pageSize));
 
@@ -316,16 +331,19 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
   }, [filteredInvites, currentPage, pageSize]);
 
   const editorCount = useMemo(() => {
-    return invites.filter(i => isRmaEditorInvite(i)).length;
-  }, [invites]);
+    return envScopedInvites.filter(i => isRmaEditorInvite(i)).length;
+  }, [envScopedInvites]);
 
   const customerCount = useMemo(() => {
-    return invites.filter(i => !isRmaEditorInvite(i) && (i.stream_type || 'customer_inbound') === 'customer_inbound').length;
-  }, [invites]);
+    return envScopedInvites.filter(i => !isRmaEditorInvite(i) && (i.stream_type || 'customer_inbound') === 'customer_inbound').length;
+  }, [envScopedInvites]);
 
   const supplierCount = useMemo(() => {
-    return invites.filter(i => i.stream_type === 'supplier_outbound').length;
-  }, [invites]);
+    return envScopedInvites.filter(i => i.stream_type === 'supplier_outbound').length;
+  }, [envScopedInvites]);
+
+  const liveInvitesCount = useMemo(() => (invites || []).filter((i) => !isTestInviteToken(i)).length, [invites]);
+  const testInvitesCount = useMemo(() => (invites || []).filter((i) => isTestInviteToken(i)).length, [invites]);
 
   if (!isOpen && !isEmbeddedPage) return null;
 
@@ -842,6 +860,34 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                   Authorized Invites ({filteredInvites.length})
                 </h3>
 
+                {/* Live vs Test Scope Filter (strict isolation) */}
+                {isSuperAdmin && (
+                  <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl text-[10.5px]" data-testid="invites-env-filter">
+                    <button
+                      type="button"
+                      onClick={() => setEnvFilter('live')}
+                      className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                        envFilter === 'live'
+                          ? 'bg-emerald-600 text-white shadow-2xs'
+                          : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      Live ({liveInvitesCount})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEnvFilter('test')}
+                      className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                        envFilter === 'test'
+                          ? 'bg-amber-600 text-white shadow-2xs'
+                          : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      Test ({testInvitesCount})
+                    </button>
+                  </div>
+                )}
+
                 {/* Filter Tabs */}
                 <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl text-[10.5px] flex-wrap">
                   <button
@@ -853,7 +899,7 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
                         : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
-                    All ({invites.length})
+                    All ({envScopedInvites.length})
                   </button>
                   <button
                     type="button"

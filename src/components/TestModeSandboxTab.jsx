@@ -29,10 +29,13 @@ import CreditMemosTab from './CreditMemosTab';
 import DebitClaimsTab from './DebitClaimsTab';
 import ReplacementsLedgerTab, { buildReplacementLedgerRows } from './ReplacementsLedgerTab';
 import { copyTextSafe } from '../utils/clipboard';
+import { isTestRecord } from '../utils/rmaHelpers';
 
 export default function TestModeSandboxTab({
   testReportsList = [],
   testCreditMemosList = [],
+  supplierDebitClaimsList = [],
+  voidedDebitClaimNumbers = [],
   savedProductsList = [],
   currentUser,
   coworkerQueueFilter = 'all',
@@ -263,6 +266,31 @@ export default function TestModeSandboxTab({
       isTestMode: true
     }).length;
   }, [testReportsList, savedProductsList]);
+
+  // Test-mode Supplier Debit Claims count (mirrors DebitClaimsTab & liveDebitClaimsCount logic)
+  const sandboxDebitClaimsCount = useMemo(() => {
+    const voidedSet = new Set((voidedDebitClaimNumbers || []).map((v) => String(v || '').trim().toUpperCase()));
+    const keys = new Set();
+    (supplierDebitClaimsList || []).forEach((claim) => {
+      const claimNo = String(claim?.claim_number || claim?.claimNumber || '').trim();
+      if (!claimNo) return;
+      const key = claimNo.toUpperCase();
+      if (voidedSet.has(key) || !isTestRecord(claim)) return;
+      keys.add(key);
+    });
+    (testReportsList || []).forEach((r) => {
+      if (!r || r.rma_type !== 'supplier_outbound' || !isTestRecord(r)) return;
+      const pu = r?.ai_document_metadata?.supplier_pickup || {};
+      const disp = String(pu.disposition || r?.ai_document_metadata?.simple_rtv_disposition || '').toLowerCase();
+      if (disp === 'supplier_exchange' || disp === 'replacement') return;
+      const claimNo = String(pu.claim_number || '').trim();
+      if (!claimNo || (!claimNo.toUpperCase().startsWith('RTV-') && disp !== 'supplier_credit')) return;
+      const key = claimNo.toUpperCase();
+      if (voidedSet.has(key)) return;
+      keys.add(key);
+    });
+    return keys.size;
+  }, [supplierDebitClaimsList, voidedDebitClaimNumbers, testReportsList]);
 
   const totalSandboxRecords = testReportsList.length + testCreditMemosList.length;
 
@@ -580,7 +608,7 @@ export default function TestModeSandboxTab({
             }`}
           >
             <FileText className="w-3.5 h-3.5 shrink-0" />
-            <span>Sandbox Debit Claims</span>
+            <span>Sandbox Debit Claims ({sandboxDebitClaimsCount})</span>
           </button>
 
           <button

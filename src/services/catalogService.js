@@ -2654,6 +2654,7 @@ export const catalogService = {
    * strictly isolated between Test Mode and Live Mode.
    */
   async getUniqueSuppliers({ isTestMode = false } = {}) {
+    const modeIsTest = Boolean(isTestMode);
     const defaultSuppliers = [
       'Savemore',
       'Walter Mart',
@@ -2668,24 +2669,42 @@ export const catalogService = {
       'Pingcon Marketing'
     ];
 
-    const supplierSet = new Set(defaultSuppliers);
+    // Strict Test vs. Live isolation: never seed live default brands in Test Mode
+    const supplierSet = new Set(modeIsTest ? [] : defaultSuppliers);
 
     try {
-      // 1. Fetch from Supabase products (catalog master list)
-      const { data: prodData } = await supabase
-        .from('products')
-        .select('supplier_name')
-        .limit(200);
+      // 1. Live Mode only: fetch from live Supabase public.products master catalog
+      if (!modeIsTest) {
+        const { data: prodData } = await supabase
+          .from('products')
+          .select('supplier_name')
+          .limit(200);
 
-      if (prodData && Array.isArray(prodData)) {
-        prodData.forEach(p => {
-          if (p.supplier_name && p.supplier_name.trim() && p.supplier_name !== 'Pending Assignment') {
-            supplierSet.add(p.supplier_name.trim());
-          }
-        });
+        if (prodData && Array.isArray(prodData)) {
+          prodData.forEach(p => {
+            if (p.supplier_name && p.supplier_name.trim() && p.supplier_name !== 'Pending Assignment') {
+              supplierSet.add(p.supplier_name.trim());
+            }
+          });
+        }
       }
 
-      // 2. Fetch from Supabase rma_reports — strictly filtered by Test vs Live mode
+      // 2. Fetch from mode-isolated Supplier Directory (rma_settings.test_supplier_directory vs supplier_directory)
+      try {
+        const dirEntries = await supplierDirectoryService.loadDirectory({ isTestMode: modeIsTest });
+        if (Array.isArray(dirEntries)) {
+          dirEntries.forEach(entry => {
+            const name = String(entry?.supplier_name || entry?.supplierName || '').trim();
+            if (name && isRealSupplierName(name)) {
+              supplierSet.add(name);
+            }
+          });
+        }
+      } catch (dirErr) {
+        console.warn('Notice loading supplier directory for unique suppliers:', dirErr);
+      }
+
+      // 3. Fetch from Supabase rma_reports — strictly filtered by Test vs Live mode
       const { data: reportData } = await supabase
         .from('rma_reports')
         .select('supplier_name, rma_number, notes, ai_document_metadata')
@@ -2693,7 +2712,7 @@ export const catalogService = {
 
       if (reportData && Array.isArray(reportData)) {
         reportData.forEach(r => {
-          if (Boolean(isTestRecord(r)) !== Boolean(isTestMode)) return;
+          if (Boolean(isTestRecord(r)) !== modeIsTest) return;
           if (r.supplier_name && r.supplier_name.trim() && r.supplier_name !== 'Pending Assignment') {
             supplierSet.add(r.supplier_name.trim());
           }

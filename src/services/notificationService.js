@@ -678,6 +678,13 @@ export const notificationService = {
     const autoSummaryEnabled = saved?.autoSummaryEnabled !== undefined ? Boolean(saved.autoSummaryEnabled) : legacyAuto;
     const autoAuditMatrixEnabled = saved?.autoAuditMatrixEnabled !== undefined ? Boolean(saved.autoAuditMatrixEnabled) : legacyAuto;
 
+    const summaryDateMode = ['today', 'yesterday', 'custom'].includes(saved?.summaryDateMode)
+      ? saved.summaryDateMode
+      : 'yesterday';
+    const summaryCustomDate = /^\d{4}-\d{2}-\d{2}$/.test(String(saved?.summaryCustomDate || ''))
+      ? saved.summaryCustomDate
+      : '';
+
     return {
       toList,
       ccList,
@@ -689,6 +696,8 @@ export const notificationService = {
       endDate: saved?.rangeMode === 'custom' && /^\d{4}-\d{2}-\d{2}$/.test(String(saved?.endDate || ''))
         ? saved.endDate
         : (defaultsWindow.endDate),
+      summaryDateMode,
+      summaryCustomDate,
       stream: validStream,
       includeAllRecords: Number(saved?.defaultPolicyVersion || 0) >= 2
         ? saved?.includeAllRecords !== false
@@ -738,6 +747,13 @@ export const notificationService = {
       ? Boolean(cfg.autoAuditMatrixEnabled)
       : (cfg.autoEnabled !== undefined ? Boolean(cfg.autoEnabled) : prev.autoAuditMatrixEnabled !== false);
 
+    const summaryDateMode = ['today', 'yesterday', 'custom'].includes(cfg.summaryDateMode)
+      ? cfg.summaryDateMode
+      : (prev.summaryDateMode || 'yesterday');
+    const summaryCustomDate = /^\d{4}-\d{2}-\d{2}$/.test(String(cfg.summaryCustomDate ?? prev.summaryCustomDate ?? ''))
+      ? String(cfg.summaryCustomDate ?? prev.summaryCustomDate)
+      : '';
+
     const nextCfg = {
       defaultPolicyVersion: 2,
       toList: finalTo,
@@ -746,6 +762,8 @@ export const notificationService = {
       rollingDays,
       startDate,
       endDate,
+      summaryDateMode,
+      summaryCustomDate,
       stream,
       includeAllRecords: cfg.includeAllRecords !== undefined
         ? Boolean(cfg.includeAllRecords)
@@ -2656,6 +2674,7 @@ export const notificationService = {
   async sendDailyMatrixEmailNow({
     startDate,
     endDate,
+    rangeMode,
     rollingDays,
     includeAllRecords,
     stream,
@@ -2693,6 +2712,7 @@ export const notificationService = {
       };
       if (startDate) payload.startDate = startDate;
       if (endDate) payload.endDate = endDate;
+      if (rangeMode) payload.rangeMode = rangeMode;
       if (rollingDays !== undefined && rollingDays !== null) {
         payload.rollingDays = Number(rollingDays);
       }
@@ -2749,6 +2769,7 @@ export const notificationService = {
    */
   async sendDailySummaryEmailNow({
     dateYmd,
+    summaryDateMode,
     stream,
     to,
     toList,
@@ -2779,6 +2800,7 @@ export const notificationService = {
         ...(sendSupplierStatusReports !== undefined ? { sendSupplierStatusReports: Boolean(sendSupplierStatusReports) } : {})
       };
       if (dateYmd) payload.dateYmd = dateYmd;
+      if (summaryDateMode) payload.summaryDateMode = summaryDateMode;
       if (stream) payload.stream = stream;
       if (toList !== undefined || to !== undefined) {
         payload.to = to ?? toList;
@@ -2812,6 +2834,8 @@ export const notificationService = {
   async sendDailyAuditMatrixEmailNow({
     startDate,
     endDate,
+    rangeMode,
+    rollingDays,
     includeAllRecords,
     stream,
     to,
@@ -2844,6 +2868,10 @@ export const notificationService = {
       };
       if (startDate) payload.startDate = startDate;
       if (endDate) payload.endDate = endDate;
+      if (rangeMode) payload.rangeMode = rangeMode;
+      if (rollingDays !== undefined && rollingDays !== null) {
+        payload.rollingDays = Number(rollingDays);
+      }
       if (includeAllRecords !== undefined) payload.includeAllRecords = Boolean(includeAllRecords);
       if (stream) payload.stream = stream;
       if (toList !== undefined || to !== undefined) {

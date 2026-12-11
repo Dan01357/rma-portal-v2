@@ -315,3 +315,12 @@ All 4 separated ledgers provide **Download Excel (.xlsx)**, **Email Report Now**
 | **G** | `Status` | Text | 3-status lifecycle: `Generated`, `Settled`, or `Cancelled`. |
 | **H** | `Handover Ref` | Text | Optional Handover / DR reference #(s). |
 | **I** | `Processed By` | Text | Staff who processed the customer replacement handover. |
+
+---
+
+## 2026-12-11 Updates: Configurable Auto-Send Date Windows & Summary Target Day (`daily_matrix_config`)
+
+- **Overall RMA Matrix (`RMA-MATRIX.xlsx`) & 3-Tab Audit Matrix (`RMA-AUDITMATRIX.xlsx`)**:
+  - Both workbooks now honor the saved **Date Window Mode** in **System Settings → Schedules**: **All Time (Start to Finish)** (`includeAllRecords: true`), **Rolling Days** (`7 / 14 / 30 / 60 / 90` or custom `1–365` days, fixed on scheduled cron runs so `matrixConfig.rollingDays` is always respected), or **Custom Date Range** (`startDate` to `endDate`).
+- **Daily RMA Summary (`RMA-SUMMARY.xlsx`)**:
+  - Supports an explicit **Summary Target Day** (`summaryDateMode`: **`yesterday`** [recommended default for 8:00 AM PHT morning runs to capture the full completed `00:00–23:59` prior Manila day], **`today`**, or **`custom`** with `summaryCustomDate`).

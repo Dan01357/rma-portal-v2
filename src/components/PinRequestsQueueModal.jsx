@@ -20,7 +20,7 @@ import {
   ChevronDown,
   X
 } from 'lucide-react';
-import { pinRequestService } from '../services/pinRequestService';
+import { pinRequestService, isTestPinRequest } from '../services/pinRequestService';
 import { accessKeyService } from '../services/accessKeyService';
 import { formatDateTimeYmdHm } from '../utils/rmaHelpers';
 
@@ -54,7 +54,8 @@ export default function PinRequestsQueueModal({
       setRequests(reqs || []);
       setProfiles(profs || []);
       if (onQueueUpdated) {
-        onQueueUpdated(reqs || []);
+        const scoped = (reqs || []).filter((r) => isTestPinRequest(r) === Boolean(isTestMode));
+        onQueueUpdated(scoped);
       }
     } catch (err) {
       console.error('Error loading PIN requests:', err);
@@ -94,9 +95,15 @@ export default function PinRequestsQueueModal({
     return map;
   }, [profiles]);
 
+  // Strictly isolate PIN requests to the active environment (Live vs Test Mode)
+  const modeScopedRequests = useMemo(() => {
+    const wantTest = Boolean(isTestMode);
+    return (requests || []).filter((req) => isTestPinRequest(req) === wantTest);
+  }, [requests, isTestMode]);
+
   // Filtered requests
   const filteredRequests = useMemo(() => {
-    return requests.filter(req => {
+    return modeScopedRequests.filter(req => {
       // Tab filter
       if (activeTab === 'pending' && req.status !== 'pending') return false;
       if (activeTab === 'approved' && req.status !== 'approved') return false;
@@ -117,17 +124,17 @@ export default function PinRequestsQueueModal({
 
       return true;
     });
-  }, [requests, activeTab, searchQuery]);
+  }, [modeScopedRequests, activeTab, searchQuery]);
 
-  // Counts
+  // Counts (strictly scoped to active Live vs Test mode)
   const counts = useMemo(() => {
     return {
-      pending: requests.filter(r => r.status === 'pending').length,
-      approved: requests.filter(r => r.status === 'approved').length,
-      rejected: requests.filter(r => r.status === 'rejected').length,
-      all: requests.length
+      pending: modeScopedRequests.filter(r => r.status === 'pending').length,
+      approved: modeScopedRequests.filter(r => r.status === 'approved').length,
+      rejected: modeScopedRequests.filter(r => r.status === 'rejected').length,
+      all: modeScopedRequests.length
     };
-  }, [requests]);
+  }, [modeScopedRequests]);
 
   if (!isOpen) return null;
 

@@ -278,7 +278,7 @@ function writeSessionSubmittedQrs(isTest = false, list = []) {
       isTest ? SESSION_QRS_TEST_KEY : SESSION_QRS_LIVE_KEY,
       JSON.stringify((Array.isArray(list) ? list : []).slice(0, 40))
     );
-  } catch {}
+  } catch { }
 }
 
 export default function App() {
@@ -313,7 +313,7 @@ export default function App() {
   const [qrPickupDispatchReports, setQrPickupDispatchReports] = useState(null);
 
   useEffect(() => {
-    loadCompanyProfiles().catch(() => {});
+    loadCompanyProfiles().catch(() => { });
   }, []);
   const adminMainScrollRef = useRef(null);
 
@@ -328,7 +328,7 @@ export default function App() {
       const next = !prev;
       try {
         localStorage.setItem('rma_admin_sidebar_collapsed', next ? 'true' : 'false');
-      } catch {}
+      } catch { }
       return next;
     });
   }, []);
@@ -400,15 +400,15 @@ export default function App() {
 
   // Load saved per-email recipient profiles, supplier & customer directories (Live + Sandbox when active) & matrix config from Supabase on mount
   useEffect(() => {
-    supplierDirectoryService.loadDirectory({ isTestMode: false }).catch(() => {});
-    customerDirectoryService.loadDirectory({ isTestMode: false }).catch(() => {});
+    supplierDirectoryService.loadDirectory({ isTestMode: false }).catch(() => { });
+    customerDirectoryService.loadDirectory({ isTestMode: false }).catch(() => { });
     notificationService.loadAllEmailProfilesFromDb()
       .then(({ testSandboxEmail: dbSandbox }) => {
         if (dbSandbox) {
           setTestSandboxEmail(dbSandbox);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     const syncSandbox = () => {
       setTestSandboxEmail(notificationService.getTestSandboxEmail());
@@ -937,8 +937,8 @@ export default function App() {
 
   useEffect(() => {
     if (isTestMode || currentUser?.role === 'super_admin') {
-      supplierDirectoryService.loadDirectory({ isTestMode: true }).catch(() => {});
-      customerDirectoryService.loadDirectory({ isTestMode: true }).catch(() => {});
+      supplierDirectoryService.loadDirectory({ isTestMode: true }).catch(() => { });
+      customerDirectoryService.loadDirectory({ isTestMode: true }).catch(() => { });
     }
   }, [isTestMode, currentUser?.role]);
 
@@ -991,7 +991,7 @@ export default function App() {
               force: false,
               dryRun: false,
               respectSchedule: true
-            }).catch(() => {});
+            }).catch(() => { });
           }
         }
 
@@ -1008,7 +1008,7 @@ export default function App() {
               force: false,
               dryRun: false,
               respectSchedule: true
-            }).catch(() => {});
+            }).catch(() => { });
           }
         }
 
@@ -1025,7 +1025,7 @@ export default function App() {
               force: false,
               dryRun: false,
               respectSchedule: true
-            }).catch(() => {});
+            }).catch(() => { });
           }
         }
 
@@ -1043,10 +1043,10 @@ export default function App() {
               dryRun: false,
               operation: 'run_all',
               respectSchedule: true
-            }).catch(() => {});
+            }).catch(() => { });
           }
         }
-      } catch {}
+      } catch { }
     };
 
     const intervalId = setInterval(runSchedulerTick, 60000);
@@ -1079,7 +1079,7 @@ export default function App() {
         if (!cancelled && res) {
           try {
             window.dispatchEvent(new CustomEvent('rma-reply-sync-updated', { detail: res }));
-          } catch {}
+          } catch { }
           if (res.success && Number(res.updatedCount) > 0) {
             refreshAllData();
           } else if (res.success === false && res.configured !== false && res.error) {
@@ -1407,7 +1407,7 @@ export default function App() {
           setStaffList(staff);
           syncCurrentUserFromStaffList(staff);
         }
-      }).catch(() => {});
+      }).catch(() => { });
     };
     window.addEventListener('storage', handleSyncTestMode);
     window.addEventListener('rma-data-changed', handleRmaDataEvent);
@@ -1700,28 +1700,36 @@ export default function App() {
     }
   };
 
-  const handleEmptyTrash = async () => {
+  const handleEmptyTrash = async (scopedItems = null, scopeFilter = null) => {
     if (!canDeleteReports) {
       showToast('You do not have permission to empty the trash bin.', 'error');
       return;
     }
-    if (trashedReportsList.length === 0) {
-      showToast('Trash Bin is already empty.', 'info');
+    const targetItems = Array.isArray(scopedItems)
+      ? scopedItems
+      : trashedReportsList.filter((r) => Boolean(isTestRecord(r)) === Boolean(isTestMode));
+    if (targetItems.length === 0) {
+      showToast('Trash Bin is already empty for this scope.', 'info');
       return;
     }
-    const confirmed = window.confirm(`PERMANENT TRASH PURGE WARNING:\n\nAre you sure you want to permanently delete all ${trashedReportsList.length} items from the 30-day trash bin? This action cannot be reversed.`);
+    const scopeLabel = scopeFilter === 'test' || (!scopeFilter && isTestMode)
+      ? 'Test Mode Sandbox'
+      : scopeFilter === 'live' || (!scopeFilter && !isTestMode)
+        ? 'Live Production'
+        : 'All';
+    const confirmed = window.confirm(`PERMANENT TRASH PURGE WARNING (${scopeLabel}):\n\nAre you sure you want to permanently delete ${targetItems.length} ${scopeLabel} item(s) from the 30-day trash bin? This action cannot be reversed.`);
     if (!confirmed) return;
     try {
-      const trashedIds = new Set(trashedReportsList.map(r => r.id || r.rma_number));
+      const trashedIds = new Set(targetItems.map(r => r.id || r.rma_number));
       setRecentReportsList(prev => prev.filter(r => !trashedIds.has(r.id) && !trashedIds.has(r.rma_number)));
-      for (const item of trashedReportsList) {
+      for (const item of targetItems) {
         try {
           await catalogService.permanentlyDeleteReport(item.id, item.rma_number, item);
         } catch (e) {
           console.warn('Empty trash item failed:', e);
         }
       }
-      showToast('Trash bin emptied successfully.', 'success');
+      showToast(`${scopeLabel} trash bin emptied successfully.`, 'success');
       refreshAllData();
     } catch (e) {
       showToast(`Failed to empty trash: ${e.message}`, 'error');
@@ -2789,7 +2797,7 @@ export default function App() {
                 }));
               }
             })
-            .catch(() => {});
+            .catch(() => { });
         } else {
           // Desktop Wi-Fi IP geolocation is too inaccurate -> DO NOT RECORD FALSE DATA
           setGpsLocation({ ...emptyGeo, accuracy: acc });
@@ -2840,7 +2848,7 @@ export default function App() {
       };
       try {
         localStorage.setItem('rma_portal_admin_session', JSON.stringify(updatedUser));
-      } catch {}
+      } catch { }
       setCurrentUser(updatedUser);
     }
   }, []);
@@ -2879,11 +2887,11 @@ export default function App() {
       supplierClaimService.getClaims().then(claims => {
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
         setSupplierDebitClaimsList(Array.isArray(claims) ? claims : []);
-      }).catch(() => {}),
+      }).catch(() => { }),
       supplierClaimService.getVoidedClaimNumbers().then(voided => {
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
         setVoidedDebitClaimNumbers(Array.isArray(voided) ? voided : []);
-      }).catch(() => {})
+      }).catch(() => { })
     ]);
     if (sawStaleMutation) {
       refreshQueuedRef.current = true;
@@ -3377,19 +3385,19 @@ export default function App() {
         ...(hasPendingMediaUploads ? { media_upload_pending: true } : {}),
         ...(isSupplierStream && !isPlaceholderSupplier(resolvedSupplierFromPortal) && (talliedSupplierEmailTo || talliedSupplierEmailCc)
           ? {
-              follow_up: {
-                ...(capturedPaperworkMetadata?.follow_up || {}),
-                supplier_name: resolvedSupplierFromPortal,
-                supplier_email_to: talliedSupplierEmailTo,
-                supplier_email_cc: talliedSupplierEmailCc
-              },
-              supplier_pickup: {
-                ...(capturedPaperworkMetadata?.supplier_pickup || {}),
-                supplier_name: resolvedSupplierFromPortal,
-                supplier_email_to: talliedSupplierEmailTo,
-                supplier_email_cc: talliedSupplierEmailCc
-              }
+            follow_up: {
+              ...(capturedPaperworkMetadata?.follow_up || {}),
+              supplier_name: resolvedSupplierFromPortal,
+              supplier_email_to: talliedSupplierEmailTo,
+              supplier_email_cc: talliedSupplierEmailCc
+            },
+            supplier_pickup: {
+              ...(capturedPaperworkMetadata?.supplier_pickup || {}),
+              supplier_name: resolvedSupplierFromPortal,
+              supplier_email_to: talliedSupplierEmailTo,
+              supplier_email_cc: talliedSupplierEmailCc
             }
+          }
           : {})
       },
       google_drive_folder_url: null,
@@ -3401,17 +3409,17 @@ export default function App() {
 
     const pendingMediaBundle = hasPendingMediaUploads
       ? {
-          photoFiles: capturedPhotoFiles,
-          paperworkPhotos: capturedPaperworkPhotos,
-          photoMeta: {
-            rmaType: determinedRmaType,
-            customerName: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
-            storeBranch: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
-            supplierName: resolvedSupplierFromPortal,
-            is_unlabeled: activeIsNoBarcode
-          },
-          effectiveIsTestMode
-        }
+        photoFiles: capturedPhotoFiles,
+        paperworkPhotos: capturedPaperworkPhotos,
+        photoMeta: {
+          rmaType: determinedRmaType,
+          customerName: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
+          storeBranch: determinedRmaType === 'supplier_outbound' ? null : capturedStoreBranch,
+          supplierName: resolvedSupplierFromPortal,
+          is_unlabeled: activeIsNoBarcode
+        },
+        effectiveIsTestMode
+      }
       : null;
 
     setSubmitSyncStatus({
@@ -3676,1097 +3684,975 @@ export default function App() {
           ) : (
             <div className="space-y-4 animate-in fade-in duration-200 print:space-y-0">
 
-            {/* Top Navigation Bar: Station Branding, Device Lock & Theme Control */}
-            <div className="print:hidden flex flex-wrap items-center justify-between gap-2 sm:gap-3 p-3 sm:p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs">
-              <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <div className="p-2 rounded-2xl bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-900 text-blue-600 dark:text-blue-400 shrink-0">
-                  {gateSession?.type === 'internal_warehouse' ? <Building2 className="w-4 h-4" /> : <Package className="w-4 h-4" />}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white leading-tight break-words">
-                      {gateSession ? (gateSession.profileName || 'Station Active') : 'Customer & Warehouse Returns'}
-                    </span>
-                    {gateSession?.slug && (
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold shrink-0">
-                        /{gateSession.slug}
+              {/* Top Navigation Bar: Station Branding, Device Lock & Theme Control */}
+              <div className="print:hidden flex flex-wrap items-center justify-between gap-2 sm:gap-3 p-3 sm:p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="p-2 rounded-2xl bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-900 text-blue-600 dark:text-blue-400 shrink-0">
+                    {gateSession?.type === 'internal_warehouse' ? <Building2 className="w-4 h-4" /> : <Package className="w-4 h-4" />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white leading-tight break-words">
+                        {gateSession ? (gateSession.profileName || 'Station Active') : 'Customer & Warehouse Returns'}
                       </span>
-                    )}
-                  </div>
-                  {sessionCountdown.text && !gateSession ? (
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border transition-all ${sessionCountdown.totalSeconds < 300
-                        ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border-rose-300 dark:border-rose-800 animate-pulse'
-                        : sessionCountdown.totalSeconds < 1800
-                          ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300 border-amber-300 dark:border-amber-800'
-                          : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
-                        }`}>
-                        <Clock className="w-3 h-3 shrink-0" />
-                        <span>Link expires in: <strong>{sessionCountdown.text}</strong></span>
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium leading-tight">
-                      {gateSession ? 'Authorized Return Intake Active' : 'Pingcon RMA Return Intake'}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end shrink-0">
-                {activeSessionSubmittedReports.length >= 1 && (
-                  <button
-                    type="button"
-                    onClick={() => openQrModal(activeSessionSubmittedReports)}
-                    className="touch-target px-2.5 sm:px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
-                    title="View, resize, or print all RMA QR cards submitted during this session"
-                  >
-                    <QrCode className="w-3.5 h-3.5 shrink-0" />
-                    <span>Session QRs ({activeSessionSubmittedReports.length})</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setIsScannerOpen(true)}
-                  className="touch-target px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
-                  title="Scan product barcode or printed RMA sticker QR"
-                >
-                  <QrCode className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline">Scan RMA QR</span>
-                </button>
-
-                {gateSession && (
-                  <button
-                    type="button"
-                    onClick={handleLockStation}
-                    className="touch-target px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-rose-50 dark:bg-slate-800 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
-                    title="Lock device and require 6-digit PIN"
-                  >
-                    <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>Lock Device</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  className="touch-target p-2 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shadow-2xs transition-colors cursor-pointer shrink-0"
-                  title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                  aria-label="Toggle Theme"
-                >
-                  {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
-                </button>
-              </div>
-            </div>
-
-            {/* High-Visibility QR Scan Feedback / Cross-Mode Security Alert Banner */}
-            {portalScanAlert && (
-              <div
-                role="alert"
-                className={`print:hidden p-4 rounded-2xl border-2 shadow-sm flex items-start justify-between gap-3 animate-in fade-in slide-in-from-top-2 ${portalScanAlert.type === 'error'
-                  ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-400 dark:border-rose-700 text-rose-900 dark:text-rose-100'
-                  : 'bg-amber-50 dark:bg-amber-950/60 border-amber-400 dark:border-amber-700 text-amber-900 dark:text-amber-100'
-                  }`}
-              >
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <AlertTriangle className={`w-5 h-5 shrink-0 mt-0.5 ${portalScanAlert.type === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`} />
-                  <div className="space-y-0.5 text-xs">
-                    <div className="font-black uppercase tracking-wider">{portalScanAlert.title}</div>
-                    <p className="font-semibold leading-relaxed">{portalScanAlert.message}</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPortalScanAlert(null)}
-                  aria-label="Dismiss scan alert"
-                  className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 shrink-0 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-
-            {/* Super Admin Status, Test Mode & Destination Hub Control Banner on Public Portal:
-                Only displayed if the active user is an authenticated Super Admin.
-                Must NEVER render for users accessing via an invite token. */}
-            {currentUser?.role === 'super_admin' && !(() => {
-              if (typeof window === 'undefined') return false;
-              const p = new URLSearchParams(window.location.search);
-              return p.has('token') || Boolean(gateSession);
-            })() && (
-                <div className={`print:hidden p-4 sm:p-5 rounded-3xl border transition-all text-xs space-y-3.5 shadow-xs ${isTestMode
-                  ? 'bg-amber-500/10 dark:bg-amber-950/40 border-amber-500/40 text-amber-900 dark:text-amber-200'
-                  : 'bg-emerald-500/10 dark:bg-emerald-950/40 border-emerald-500/40 text-emerald-900 dark:text-emerald-200'
-                  }`}>
-                  {/* Row 1: Identity & Mode Controls */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-                      <div className={`p-2.5 rounded-2xl shrink-0 shadow-xs ${isTestMode ? 'bg-amber-500 text-slate-950 font-black' : 'bg-emerald-600 text-white'
-                        }`}>
-                        {isTestMode ? <FlaskConical className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <strong className="font-black text-xs sm:text-sm">
-                            {isTestMode ? '🧪 Super Admin Sandbox Active' : '🟢 Live Delivery Mode Active'}
-                          </strong>
-                          <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-white/80 dark:bg-slate-900/80 border border-current/20 font-bold whitespace-nowrap">
-                            {currentUser.name || 'Danilo Alvaro (Super Admin)'}
-                          </span>
-                        </div>
-                        <p className="text-[11px] opacity-85 leading-relaxed">
-                          {isTestMode
-                            ? `Test emails routed safely to ${testSandboxEmail} • Reports saved to database.`
-                            : testModeStreamType === 'supplier_outbound'
-                              ? 'Official supplier RTV reports saved to Supplier Claims (RTV) & routed to suppliers & Assigned AEs.'
-                              : 'Official customer return reports saved to Customer Returns Hub & routed to Warehouse / Finance.'}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0 self-stretch sm:self-center justify-end">
-                      <button
-                        type="button"
-                        onClick={toggleTestMode}
-                        className={`touch-target px-3.5 py-2 rounded-xl font-black text-xs transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 whitespace-nowrap ${isTestMode
-                          ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/20'
-                          : 'bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700'
-                          }`}
-                        title="Toggle Test / Sandbox Mode"
-                      >
-                        {isTestMode ? <ToggleRight className="w-4 h-4 text-slate-950" /> : <ToggleLeft className="w-4 h-4 text-slate-400" />}
-                        <span>{isTestMode ? 'Test Mode: ON' : 'Test Mode: OFF'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => navigateTo('/admin')}
-                        className="touch-target px-3.5 py-2 rounded-xl text-xs font-bold bg-white/90 hover:bg-white dark:bg-slate-800/90 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-2xs transition-all cursor-pointer active:scale-95 flex items-center gap-1 whitespace-nowrap"
-                        title="Return to Admin Dashboard"
-                      >
-                        <span>Admin Portal</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Row 2: Report Destination Hub Selector (Always available for Super Admin whether Test Mode is ON or OFF) */}
-                  <div className={`pt-3 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${isTestMode ? 'border-amber-400/40 dark:border-amber-800/60' : 'border-emerald-400/40 dark:border-emerald-800/60'
-                    }`}>
-                    <div className="space-y-0.5">
-                      <span className="text-[11px] font-black uppercase tracking-wider block">
-                        Report Destination Hub:
-                      </span>
-                      <span className="text-[10px] opacity-80 block">
-                        Choose whether this return goes to Customer RMA Hub or Supplier RTV Hub
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-white/80 dark:bg-slate-900/90 border border-current/20 sm:w-auto w-full shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setTestModeStreamType('customer_inbound')}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${testModeStreamType === 'customer_inbound'
-                          ? 'bg-blue-600 text-white shadow-sm'
-                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                          }`}
-                      >
-                        <span>📥 Customer RMA Hub</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTestModeStreamType('supplier_outbound')}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${testModeStreamType === 'supplier_outbound'
-                          ? 'bg-purple-600 text-white shadow-sm'
-                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                          }`}
-                      >
-                        <span>📤 Supplier RTV Hub</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-            {/* Fluid Header Typography */}
-            <div className="print:hidden text-center space-y-1.5 pb-1">
-              <h1 className="text-fluid-title font-black text-slate-900 dark:text-white tracking-tight">
-                Report Item for Return
-              </h1>
-              <p className="text-fluid-subtitle text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                Scan code, attach proof photo, and submit return report.
-              </p>
-            </div>
-
-            {/* Submission Success Screen with Full Dark Mode Support */}
-            {submitSuccessReport ? (
-              <div className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/80 rounded-3xl p-5 sm:p-8 shadow-sm text-center space-y-4 animate-in zoom-in-95 print:border-0 print:shadow-none print:p-0 print:bg-transparent">
-                <div className="print:hidden w-16 h-16 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
-                  <CheckCircle className="w-8 h-8" />
-                </div>
-                <div className="print:hidden">
-                  <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">Return Report Filed!</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Your report has been logged and the inventory team has been notified.
-                  </p>
-                </div>
-
-                <div className="print:hidden p-3.5 sm:p-4 bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 rounded-2xl text-left text-xs space-y-2">
-                  <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
-                    <span className="text-slate-500 dark:text-slate-400">RMA Number:</span>
-                    <strong className="font-mono text-emerald-800 dark:text-emerald-300 text-sm">{submitSuccessReport.rmaNumber}</strong>
-                  </div>
-
-                  <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
-                    <span className="text-slate-500 dark:text-slate-400">Barcode:</span>
-                    <strong className="font-mono text-slate-800 dark:text-slate-200">{submitSuccessReport.barcode}</strong>
-                  </div>
-                  <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
-                    <span className="text-slate-500 dark:text-slate-400">Item:</span>
-                    <strong className="text-slate-800 dark:text-slate-200 text-right truncate ml-2">{submitSuccessReport.productName}</strong>
-                  </div>
-                  {submitSuccessReport.rma_type !== 'supplier_outbound' && submitSuccessReport.store_branch && (
-                    <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
-                      <span className="text-slate-500 dark:text-slate-400">Store / Branch:</span>
-                      <strong className="text-slate-800 dark:text-slate-200">{submitSuccessReport.store_branch}</strong>
-                    </div>
-                  )}
-                  <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
-                    <span className="text-slate-500 dark:text-slate-400">Reason:</span>
-                    <strong className="text-slate-800 dark:text-slate-200">{submitSuccessReport.reason}</strong>
-                  </div>
-
-                  <div className="flex justify-between pt-0.5">
-                    <span className="text-slate-500 dark:text-slate-400">Photos Attached:</span>
-                    <strong className="text-emerald-700 dark:text-emerald-400">{submitSuccessReport.photoCount} Image(s)</strong>
-                  </div>
-                </div>
-
-                {/* Generated RMA QR Code Box Sticker Card */}
-                <div id="public-success-qr-card" className="p-3.5 sm:p-4 bg-white dark:bg-slate-950 border-2 border-dashed border-emerald-300 dark:border-emerald-800 rounded-2xl flex flex-col sm:flex-row items-center gap-3.5 sm:gap-4 text-left shadow-xs print:border-black print:shadow-none print:mx-auto print:max-w-md print:bg-white">
-                  <div className="p-2.5 bg-white rounded-xl border border-slate-300 dark:border-slate-700 shadow-xs shrink-0 text-center">
-                    <QRCodeSVG
-                      id="filed-report-qr-svg"
-                      value={buildPortalQrPayload(
-                        submitSuccessReport.rmaNumber,
-                        Boolean(submitSuccessReport.is_test || isTestRecord(submitSuccessReport) || effectiveIsTestMode)
-                      )}
-                      size={110}
-                      level="H"
-                      includeMargin={false}
-                    />
-                    <span className="text-[8px] font-mono font-black text-slate-700 block mt-1 tracking-wider">
-                      PORTAL SCANNER ONLY
-                    </span>
-                  </div>
-
-                  <div className="space-y-1 min-w-0 flex-1 text-center sm:text-left">
-                    <div className="flex items-center justify-center sm:justify-start gap-1.5 flex-wrap">
-                      <span className="px-2 py-0.5 rounded text-[9px] font-black uppercase bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300">
-                        Printable QR Ready
-                      </span>
-                      <span className="text-[10px] text-slate-500 dark:text-slate-300 font-mono font-bold">
-                        Qty:{' '}
-                        {formatQuantityWithPackSize(
-                          submitSuccessReport.quantity || 1,
-                          submitSuccessReport.unit_name || 'pc',
-                          submitSuccessReport.pieces_per_case || submitSuccessReport.piecesPerCase
-                        )}
-                      </span>
-                      {submitSuccessReport.rma_type !== 'supplier_outbound' && submitSuccessReport.store_branch && (
-                        <span className="text-[10px] text-blue-700 dark:text-blue-300 font-bold truncate">
-                          • {submitSuccessReport.store_branch}
+                      {gateSession?.slug && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold shrink-0">
+                          /{gateSession.slug}
                         </span>
                       )}
                     </div>
-                    <div className="font-mono font-black text-slate-900 dark:text-white text-base truncate">
-                      {submitSuccessReport.rmaNumber}
-                    </div>
-                    <div className="font-bold text-slate-800 dark:text-slate-200 text-xs truncate">
-                      {submitSuccessReport.productName}
-                    </div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400 space-y-0.5 pt-1 border-t border-slate-100 dark:border-slate-800">
-                      {submitSuccessReport.barcode && (
-                        <div>Barcode: <strong className="font-mono text-slate-700 dark:text-slate-300">{submitSuccessReport.barcode}</strong>{(submitSuccessReport.sku || submitSuccessReport.code) ? ` • SKU: ${submitSuccessReport.sku || submitSuccessReport.code}` : ''}</div>
-                      )}
-                      {submitSuccessReport.expiry_date && (
-                        <div>Expiry (YYYY-MM-DD): <strong className="font-mono text-slate-700 dark:text-slate-300">{formatDateYmd(submitSuccessReport.expiry_date) || submitSuccessReport.expiry_date}</strong></div>
-                      )}
-                      <div>Reported by: <strong className="text-slate-700 dark:text-slate-300">{submitSuccessReport.reporter_name || 'Staff'}</strong></div>
-                      {submitSuccessReport.reporter_contact && <div>Contact: <strong className="font-mono text-slate-700 dark:text-slate-300">{submitSuccessReport.reporter_contact}</strong></div>}
-                      {submitSuccessReport.invoice_dr_number && (
-                        <div>DR/Invoice #: <strong className="font-mono text-violet-700 dark:text-violet-300">{submitSuccessReport.invoice_dr_number}</strong> {submitSuccessReport.rma_type !== 'supplier_outbound' && submitSuccessReport.store_branch ? `(${submitSuccessReport.store_branch})` : ''}</div>
-                      )}
-                      <div>Date &amp; Time (YYYY-MM-DD HH:mm): <span className="font-mono">{formatDateTimeYmdHm(submitSuccessReport.created_at || Date.now())}</span></div>
-                    </div>
-
-                    {/* Reporter Signature Area */}
-                    <div className="pt-2 border-t-2 border-dashed border-slate-300 dark:border-slate-700 text-[10px]">
-                      <div className="flex items-center justify-between text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-4">
-                        <span>Reporter Signature:</span>
-                        <span>Date: ____________</span>
+                    {sessionCountdown.text && !gateSession ? (
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border transition-all ${sessionCountdown.totalSeconds < 300
+                          ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border-rose-300 dark:border-rose-800 animate-pulse'
+                          : sessionCountdown.totalSeconds < 1800
+                            ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+                            : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+                          }`}>
+                          <Clock className="w-3 h-3 shrink-0" />
+                          <span>Link expires in: <strong>{sessionCountdown.text}</strong></span>
+                        </span>
                       </div>
-                      <div className="border-b-2 border-slate-800 dark:border-slate-300 w-full mb-1"></div>
-                      <div className="text-[8px] text-slate-600 dark:text-slate-400 font-semibold text-center">
-                        Signed by {submitSuccessReport.reporter_name || 'Staff'} • Physical Return Handover
-                      </div>
-                    </div>
-
-                    <p className="print:hidden text-[11px] text-slate-500 dark:text-slate-400 pt-1">
-                      Download QR (PNG) or resize &amp; print directly onto paper/labels for instant warehouse intake scanning.
-                    </p>
-
-                    {/* Live Database Sync Confirmation / Error & Retry Banner */}
-                    {submitSyncStatus?.rmaNumber === submitSuccessReport.rmaNumber && (
-                      <div className="print:hidden pt-1">
-                        {submitSyncStatus.status === 'saving' && (
-                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[11px] font-bold">
-                            <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
-                            <span>Saving to database...</span>
-                          </div>
-                        )}
-                        {submitSyncStatus.status === 'saved' && (
-                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
-                            <CheckCircle className="w-3.5 h-3.5 shrink-0" />
-                            <span>Confirmed saved to records</span>
-                          </div>
-                        )}
-                        {submitSyncStatus.status === 'failed' && (
-                          <div role="alert" className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/70 border-2 border-rose-400 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-xs space-y-2">
-                            <div className="flex items-start gap-1.5 font-bold">
-                              <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-                              <span>Failed to save to database: {submitSyncStatus.error || 'Network or server error'}</span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={handleRetryFailedSubmit}
-                              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-black text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <RefreshCw className="w-3.5 h-3.5" />
-                              <span>Retry Save</span>
-                            </button>
-                          </div>
-                        )}
+                    ) : (
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium leading-tight">
+                        {gateSession ? 'Authorized Return Intake Active' : 'Pingcon RMA Return Intake'}
                       </div>
                     )}
                   </div>
                 </div>
 
-                {/* Action Buttons: Save QR (PNG), Resize / Print QR, Report Another */}
-                <div className="print:hidden grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        const dateFormatted = formatDateTimeYmdHm(submitSuccessReport.created_at || Date.now());
-                        await downloadCustomSizedStickerPng({
-                          svgElementOrId: 'filed-report-qr-svg',
-                          widthMm: 90,
-                          heightMm: 105,
-                          rmaNumber: submitSuccessReport.rmaNumber,
-                          isTestMode: Boolean(submitSuccessReport.is_test || isTestRecord(submitSuccessReport) || effectiveIsTestMode),
-                          streamType: submitSuccessReport.rma_type || 'customer_inbound',
-                          itemName: submitSuccessReport.productName || submitSuccessReport.name || 'Returned Merchandise',
-                          barcode: submitSuccessReport.barcode,
-                          sku: submitSuccessReport.sku || submitSuccessReport.code || '',
-                          quantity: submitSuccessReport.quantity || 1,
-                          unit: submitSuccessReport.unit_name || submitSuccessReport.unit || 'pc',
-                          piecesPerCase: submitSuccessReport.items?.[0]?.pieces_per_case || submitSuccessReport.items?.[0]?.piecesPerCase || 1,
-                          expiryDate: submitSuccessReport.expiry_date || submitSuccessReport.items?.[0]?.expiry_date || '',
-                          reason: submitSuccessReport.reason || 'Defective / Return',
-                          reporter: submitSuccessReport.reporter_name || submitSuccessReport.reporter || 'Staff',
-                          reporterContact: submitSuccessReport.reporter_contact || '',
-                          dateTimeFormatted: dateFormatted,
-                          storeBranch: submitSuccessReport.rma_type === 'supplier_outbound' ? null : submitSuccessReport.store_branch,
-                          totalItems: submitSuccessReport.total_items,
-                          totalQuantity: submitSuccessReport.total_quantity,
-                          items: submitSuccessReport.items,
-                          filename: `${submitSuccessReport.rmaNumber}-QR.png`
-                        });
-                        showToast(`Printable QR Card for ${submitSuccessReport.rmaNumber} downloaded!`, 'success');
-                      } catch (err) {
-                        console.error('Failed to download QR PNG:', err);
-                        showToast('Failed to download QR image.', 'warning');
-                      }
-                    }}
-                    className="touch-target w-full py-3 px-3 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-extrabold text-xs rounded-2xl shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
-                    title="Download high-resolution Printable RMA QR Card PNG"
-                  >
-                    <Download className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Save QR (PNG)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => openQrModal(submitSuccessReport)}
-                    className="touch-target w-full py-3 px-3 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-2xl shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
-                    title="Open Printable QR Resize & Print Studio"
-                  >
-                    <Printer className="w-4 h-4 shrink-0" />
-                    <span>Resize / Print QR</span>
-                  </button>
-
-                  {activeSessionSubmittedReports.length >= 2 && (
+                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end shrink-0">
+                  {activeSessionSubmittedReports.length >= 1 && (
                     <button
                       type="button"
                       onClick={() => openQrModal(activeSessionSubmittedReports)}
-                      className="touch-target w-full py-3 px-3 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-2xl shadow-md shadow-indigo-600/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 sm:col-span-3"
-                      title="Open Consolidated QR Print Studio with all QRs submitted in this session"
+                      className="touch-target px-2.5 sm:px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
+                      title="View, resize, or print all RMA QR cards submitted during this session"
                     >
-                      <QrCode className="w-4 h-4 shrink-0" />
-                      <span>🖨️ Print All {activeSessionSubmittedReports.length} QRs This Session</span>
+                      <QrCode className="w-3.5 h-3.5 shrink-0" />
+                      <span>Session QRs ({activeSessionSubmittedReports.length})</span>
                     </button>
                   )}
-
-                  {currentUser && (
-                    <button
-                      type="button"
-                      onClick={() => openSimpleWizardModal(submitSuccessReport, 'wizard')}
-                      className="touch-target w-full py-3 px-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-2xl shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 sm:col-span-3"
-                      title="Open the 4 simple Supplier RTV choices or log Driver Pickup & print Letter form"
-                    >
-                      <Truck className="w-4 h-4 shrink-0" />
-                      <span>Choose Disposition / Log Driver Pickup →</span>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => setSubmitSuccessReport(null)}
-                    className="touch-target w-full py-3 px-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-extrabold text-xs rounded-2xl transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
-                  >
-                    <Plus className="w-4 h-4 shrink-0" />
-                    <span>Report Another</span>
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmitReport} className="print:hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-sm space-y-6">
-
-                {/* Authorized Return Identity & Live Session Timer Banner */}
-                {gateSession && (
-                  <div className="p-3.5 sm:p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-inner ${gateSession.stream_type === 'supplier_outbound'
-                        ? 'bg-purple-100 dark:bg-purple-900/60 text-purple-600 dark:text-purple-400'
-                        : 'bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-400'
-                        }`}>
-                        {gateSession.stream_type === 'supplier_outbound' ? <Truck className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
-                          <span>{gateSession.entity_name || gateSession.store_branch || 'Authorized Partner'}</span>
-                          {gateSession.is_test && (
-                            <span className="text-[10px] font-black uppercase bg-amber-400 text-slate-950 px-2 py-0.5 rounded-full">
-                              🧪 Test Mode Sandbox
-                            </span>
-                          )}
-                          {gateSession.authorized_email && (
-                            <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 bg-emerald-100/70 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full font-bold">
-                              ✓ {gateSession.authorized_email}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium leading-snug break-words">
-                          {gateSession.stream_type === 'supplier_outbound'
-                            ? `Authorized Supplier Return to Vendor (RTV)${gateSession.is_test ? ' • Test Sandbox Only' : ''}`
-                            : 'Customer Return Authorization'}
-                        </p>
-                      </div>
-                    </div>
-
-                    {sessionCountdown.text && (
-                      <div className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold flex items-center gap-1.5 shrink-0 self-start sm:self-auto border transition-all ${sessionCountdown.totalSeconds < 300
-                        ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border-rose-300 dark:border-rose-800 animate-pulse'
-                        : sessionCountdown.totalSeconds < 1800
-                          ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300 border-amber-300 dark:border-amber-800'
-                          : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
-                        }`}>
-                        <Clock className="w-3.5 h-3.5 shrink-0" />
-                        <span>Link expires in: <strong>{sessionCountdown.text}</strong></span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 1. RETURN ITEM DETAILS (1 Item = 1 Standalone RMA # & QR) */}
-                <div className="p-4 sm:p-5 rounded-3xl bg-slate-50/70 dark:bg-slate-800/40 border-2 border-slate-200 dark:border-slate-800 space-y-4 shadow-xs">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <label className="block text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                      <Package className="w-4 h-4 text-blue-600" />
-                      <span>1. Return Item Details</span>
-                    </label>
-                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                      1 Item = 1 Separate RMA # &amp; QR
-                    </span>
-                  </div>
 
                   <button
                     type="button"
                     onClick={() => setIsScannerOpen(true)}
-                    className="w-full py-3.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[13px] sm:text-sm rounded-2xl flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-all active:scale-[0.99] cursor-pointer"
+                    className="touch-target px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
+                    title="Scan product barcode or printed RMA sticker QR"
                   >
-                    <Camera className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-                    <span>Scan Product Barcode or RMA Sticker QR</span>
+                    <QrCode className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden sm:inline">Scan RMA QR</span>
                   </button>
 
-                  {/* Missing Barcode / Unlabeled Item Action Strip */}
-                  <div className="pt-0.5">
-                    {!isUnlabeledItem ? (
-                      <button
-                        type="button"
-                        onClick={handleEnableUnlabeledItem}
-                        className="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/80 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
-                      >
-                        <Tag className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                        <span>Missing Barcode / Unlabeled Item? Click here to report</span>
-                      </button>
-                    ) : (
-                      <div className="p-3 bg-amber-50 dark:bg-amber-950/60 border-2 border-amber-400 dark:border-amber-700 rounded-2xl text-xs flex items-center justify-between gap-3 shadow-xs animate-in fade-in">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                          <div className="min-w-0">
-                            <span className="font-black text-amber-950 dark:text-amber-200 block">
-                              Missing Barcode Tracking Tag Assigned
-                            </span>
-                            <p className="text-[11px] text-amber-800 dark:text-amber-300">
-                              Tag: <strong className="font-mono text-amber-950 dark:text-white">{barcodeInput}</strong>. Photo proof required so staff can identify the SKU.
-                            </p>
-                          </div>
+                  {gateSession && (
+                    <button
+                      type="button"
+                      onClick={handleLockStation}
+                      className="touch-target px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-rose-50 dark:bg-slate-800 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
+                      title="Lock device and require 6-digit PIN"
+                    >
+                      <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span>Lock Device</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    className="touch-target p-2 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shadow-2xs transition-colors cursor-pointer shrink-0"
+                    title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                    aria-label="Toggle Theme"
+                  >
+                    {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
+                  </button>
+                </div>
+              </div>
+
+              {/* High-Visibility QR Scan Feedback / Cross-Mode Security Alert Banner */}
+              {portalScanAlert && (
+                <div
+                  role="alert"
+                  className={`print:hidden p-4 rounded-2xl border-2 shadow-sm flex items-start justify-between gap-3 animate-in fade-in slide-in-from-top-2 ${portalScanAlert.type === 'error'
+                    ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-400 dark:border-rose-700 text-rose-900 dark:text-rose-100'
+                    : 'bg-amber-50 dark:bg-amber-950/60 border-amber-400 dark:border-amber-700 text-amber-900 dark:text-amber-100'
+                    }`}
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <AlertTriangle className={`w-5 h-5 shrink-0 mt-0.5 ${portalScanAlert.type === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`} />
+                    <div className="space-y-0.5 text-xs">
+                      <div className="font-black uppercase tracking-wider">{portalScanAlert.title}</div>
+                      <p className="font-semibold leading-relaxed">{portalScanAlert.message}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPortalScanAlert(null)}
+                    aria-label="Dismiss scan alert"
+                    className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 shrink-0 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              {/* Super Admin Status, Test Mode & Destination Hub Control Banner on Public Portal:
+                Only displayed if the active user is an authenticated Super Admin.
+                Must NEVER render for users accessing via an invite token. */}
+              {currentUser?.role === 'super_admin' && !(() => {
+                if (typeof window === 'undefined') return false;
+                const p = new URLSearchParams(window.location.search);
+                return p.has('token') || Boolean(gateSession);
+              })() && (
+                  <div className={`print:hidden p-4 sm:p-5 rounded-3xl border transition-all text-xs space-y-3.5 shadow-xs ${isTestMode
+                    ? 'bg-amber-500/10 dark:bg-amber-950/40 border-amber-500/40 text-amber-900 dark:text-amber-200'
+                    : 'bg-emerald-500/10 dark:bg-emerald-950/40 border-emerald-500/40 text-emerald-900 dark:text-emerald-200'
+                    }`}>
+                    {/* Row 1: Identity & Mode Controls */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+                        <div className={`p-2.5 rounded-2xl shrink-0 shadow-xs ${isTestMode ? 'bg-amber-500 text-slate-950 font-black' : 'bg-emerald-600 text-white'
+                          }`}>
+                          {isTestMode ? <FlaskConical className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
                         </div>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <strong className="font-black text-xs sm:text-sm">
+                              {isTestMode ? '🧪 Super Admin Sandbox Active' : '🟢 Live Delivery Mode Active'}
+                            </strong>
+                            <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-white/80 dark:bg-slate-900/80 border border-current/20 font-bold whitespace-nowrap">
+                              {currentUser.name || 'Danilo Alvaro (Super Admin)'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] opacity-85 leading-relaxed">
+                            {isTestMode
+                              ? `Test emails routed safely to ${testSandboxEmail} • Reports saved to database.`
+                              : testModeStreamType === 'supplier_outbound'
+                                ? 'Official supplier RTV reports saved to Supplier Claims (RTV) & routed to suppliers & Assigned AEs.'
+                                : 'Official customer return reports saved to Customer Returns Hub & routed to Warehouse / Finance.'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0 self-stretch sm:self-center justify-end">
                         <button
                           type="button"
-                          onClick={handleCancelUnlabeledItem}
-                          className="px-2.5 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 rounded-xl text-[10px] font-black border border-slate-300 dark:border-slate-600 cursor-pointer shrink-0 shadow-2xs"
+                          onClick={toggleTestMode}
+                          className={`touch-target px-3.5 py-2 rounded-xl font-black text-xs transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 whitespace-nowrap ${isTestMode
+                            ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/20'
+                            : 'bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700'
+                            }`}
+                          title="Toggle Test / Sandbox Mode"
                         >
-                          Cancel
+                          {isTestMode ? <ToggleRight className="w-4 h-4 text-slate-950" /> : <ToggleLeft className="w-4 h-4 text-slate-400" />}
+                          <span>{isTestMode ? 'Test Mode: ON' : 'Test Mode: OFF'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => navigateTo('/admin')}
+                          className="touch-target px-3.5 py-2 rounded-xl text-xs font-bold bg-white/90 hover:bg-white dark:bg-slate-800/90 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-2xs transition-all cursor-pointer active:scale-95 flex items-center gap-1 whitespace-nowrap"
+                          title="Return to Admin Dashboard"
+                        >
+                          <span>Admin Portal</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                    )}
-                  </div>
-
-                  <div className="space-y-2.5 pt-1">
-                    {/* Full-width Barcode Input Field */}
-                    <div className="relative w-full">
-                      <Barcode className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                      <input
-                        type="text"
-                        required
-                        value={barcodeInput}
-                        readOnly={isUnlabeledItem}
-                        onChange={(e) => setBarcodeInput(e.target.value.replace(/[\r\n]/g, ''))}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                          }
-                        }}
-                        placeholder={isUnlabeledItem ? "🏷️ Missing / Damaged Barcode (Auto-Assigned System Tag)" : "Scan or type product barcode / SKU here..."}
-                        className={`w-full pl-10 pr-4 py-2.5 rounded-2xl text-xs font-bold font-mono transition-colors shadow-2xs ${isUnlabeledItem
-                          ? 'bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-400 text-amber-900 dark:text-amber-200 cursor-not-allowed select-none'
-                          : 'bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-blue-600'
-                          }`}
-                      />
                     </div>
 
-                    {/* Quantity Stepper & Unit Selector on a responsive row */}
-                    <div className="flex flex-wrap items-center justify-between gap-2.5 pt-0.5">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-xs font-bold text-slate-600 dark:text-slate-400 shrink-0">Qty:</span>
-                        <div className="flex items-center border-2 border-slate-300 dark:border-slate-700 rounded-2xl bg-white dark:bg-slate-800 p-1 focus-within:border-blue-600 shadow-2xs">
-                          <button
-                            type="button"
-                            onClick={() => setQuantity(Math.max(1, (parseInt(quantity, 10) || 1) - 1))}
-                            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 font-black text-lg flex items-center justify-center cursor-pointer shadow-xs active:scale-90 transition-all"
-                            title="Decrease quantity (-1)"
-                          >
-                            <Minus className="w-4 h-4 sm:w-5 sm:h-5" />
-                          </button>
-                          <input
-                            type="number"
-                            min="1"
-                            max="99999"
-                            value={quantity}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              if (val === '') {
-                                setQuantity('');
-                              } else {
-                                const parsed = parseInt(val, 10);
-                                if (!isNaN(parsed) && parsed >= 0) {
-                                  setQuantity(parsed);
-                                }
-                              }
-                            }}
-                            onBlur={() => {
-                              const q = Math.max(1, parseInt(quantity, 10) || 1);
-                              setQuantity(q);
-                            }}
-                            className="w-12 sm:w-14 text-center text-sm font-black text-slate-900 dark:text-white bg-transparent border-0 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                            title="Directly enter return quantity"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setQuantity(Math.max(1, (parseInt(quantity, 10) || 0) + 1))}
-                            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 font-black text-lg flex items-center justify-center cursor-pointer shadow-xs active:scale-90 transition-all"
-                            title="Increase quantity (+1)"
-                          >
-                            <Plus className="w-4 h-4 sm:w-5 sm:h-5" />
-                          </button>
+                    {/* Row 2: Report Destination Hub Selector (Always available for Super Admin whether Test Mode is ON or OFF) */}
+                    <div className={`pt-3 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${isTestMode ? 'border-amber-400/40 dark:border-amber-800/60' : 'border-emerald-400/40 dark:border-emerald-800/60'
+                      }`}>
+                      <div className="space-y-0.5">
+                        <span className="text-[11px] font-black uppercase tracking-wider block">
+                          Report Destination Hub:
+                        </span>
+                        <span className="text-[10px] opacity-80 block">
+                          Choose whether this return goes to Customer RMA Hub or Supplier RTV Hub
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-white/80 dark:bg-slate-900/90 border border-current/20 sm:w-auto w-full shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setTestModeStreamType('customer_inbound')}
+                          className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${testModeStreamType === 'customer_inbound'
+                            ? 'bg-blue-600 text-white shadow-sm'
+                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }`}
+                        >
+                          <span>📥 Customer RMA Hub</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setTestModeStreamType('supplier_outbound')}
+                          className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${testModeStreamType === 'supplier_outbound'
+                            ? 'bg-purple-600 text-white shadow-sm'
+                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }`}
+                        >
+                          <span>📤 Supplier RTV Hub</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+              {/* Fluid Header Typography */}
+              <div className="print:hidden text-center space-y-1.5 pb-1">
+                <h1 className="text-fluid-title font-black text-slate-900 dark:text-white tracking-tight">
+                  Report Item for Return
+                </h1>
+                <p className="text-fluid-subtitle text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                  Scan code, attach proof photo, and submit return report.
+                </p>
+              </div>
+
+              {/* Submission Success Screen with Full Dark Mode Support */}
+              {submitSuccessReport ? (
+                <div className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/80 rounded-3xl p-5 sm:p-8 shadow-sm text-center space-y-4 animate-in zoom-in-95 print:border-0 print:shadow-none print:p-0 print:bg-transparent">
+                  <div className="print:hidden w-16 h-16 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
+                    <CheckCircle className="w-8 h-8" />
+                  </div>
+                  <div className="print:hidden">
+                    <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">Return Report Filed!</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      Your report has been logged and the inventory team has been notified.
+                    </p>
+                  </div>
+
+                  <div className="print:hidden p-3.5 sm:p-4 bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 rounded-2xl text-left text-xs space-y-2">
+                    <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
+                      <span className="text-slate-500 dark:text-slate-400">RMA Number:</span>
+                      <strong className="font-mono text-emerald-800 dark:text-emerald-300 text-sm">{submitSuccessReport.rmaNumber}</strong>
+                    </div>
+
+                    <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
+                      <span className="text-slate-500 dark:text-slate-400">Barcode:</span>
+                      <strong className="font-mono text-slate-800 dark:text-slate-200">{submitSuccessReport.barcode}</strong>
+                    </div>
+                    <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
+                      <span className="text-slate-500 dark:text-slate-400">Item:</span>
+                      <strong className="text-slate-800 dark:text-slate-200 text-right truncate ml-2">{submitSuccessReport.productName}</strong>
+                    </div>
+                    {submitSuccessReport.rma_type !== 'supplier_outbound' && submitSuccessReport.store_branch && (
+                      <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
+                        <span className="text-slate-500 dark:text-slate-400">Store / Branch:</span>
+                        <strong className="text-slate-800 dark:text-slate-200">{submitSuccessReport.store_branch}</strong>
+                      </div>
+                    )}
+                    <div className="flex justify-between border-b border-emerald-200/80 dark:border-emerald-900/60 pb-1.5">
+                      <span className="text-slate-500 dark:text-slate-400">Reason:</span>
+                      <strong className="text-slate-800 dark:text-slate-200">{submitSuccessReport.reason}</strong>
+                    </div>
+
+                    <div className="flex justify-between pt-0.5">
+                      <span className="text-slate-500 dark:text-slate-400">Photos Attached:</span>
+                      <strong className="text-emerald-700 dark:text-emerald-400">{submitSuccessReport.photoCount} Image(s)</strong>
+                    </div>
+                  </div>
+
+                  {/* Generated RMA QR Code Box Sticker Card */}
+                  <div id="public-success-qr-card" className="p-3.5 sm:p-4 bg-white dark:bg-slate-950 border-2 border-dashed border-emerald-300 dark:border-emerald-800 rounded-2xl flex flex-col sm:flex-row items-center gap-3.5 sm:gap-4 text-left shadow-xs print:border-black print:shadow-none print:mx-auto print:max-w-md print:bg-white">
+                    <div className="p-2.5 bg-white rounded-xl border border-slate-300 dark:border-slate-700 shadow-xs shrink-0 text-center">
+                      <QRCodeSVG
+                        id="filed-report-qr-svg"
+                        value={buildPortalQrPayload(
+                          submitSuccessReport.rmaNumber,
+                          Boolean(submitSuccessReport.is_test || isTestRecord(submitSuccessReport) || effectiveIsTestMode)
+                        )}
+                        size={110}
+                        level="H"
+                        includeMargin={false}
+                      />
+                      <span className="text-[8px] font-mono font-black text-slate-700 block mt-1 tracking-wider">
+                        PORTAL SCANNER ONLY
+                      </span>
+                    </div>
+
+                    <div className="space-y-1 min-w-0 flex-1 text-center sm:text-left">
+                      <div className="flex items-center justify-center sm:justify-start gap-1.5 flex-wrap">
+                        <span className="px-2 py-0.5 rounded text-[9px] font-black uppercase bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300">
+                          Printable QR Ready
+                        </span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-300 font-mono font-bold">
+                          Qty:{' '}
+                          {formatQuantityWithPackSize(
+                            submitSuccessReport.quantity || 1,
+                            submitSuccessReport.unit_name || 'pc',
+                            submitSuccessReport.pieces_per_case || submitSuccessReport.piecesPerCase
+                          )}
+                        </span>
+                        {submitSuccessReport.rma_type !== 'supplier_outbound' && submitSuccessReport.store_branch && (
+                          <span className="text-[10px] text-blue-700 dark:text-blue-300 font-bold truncate">
+                            • {submitSuccessReport.store_branch}
+                          </span>
+                        )}
+                      </div>
+                      <div className="font-mono font-black text-slate-900 dark:text-white text-base truncate">
+                        {submitSuccessReport.rmaNumber}
+                      </div>
+                      <div className="font-bold text-slate-800 dark:text-slate-200 text-xs truncate">
+                        {submitSuccessReport.productName}
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 space-y-0.5 pt-1 border-t border-slate-100 dark:border-slate-800">
+                        {submitSuccessReport.barcode && (
+                          <div>Barcode: <strong className="font-mono text-slate-700 dark:text-slate-300">{submitSuccessReport.barcode}</strong>{(submitSuccessReport.sku || submitSuccessReport.code) ? ` • SKU: ${submitSuccessReport.sku || submitSuccessReport.code}` : ''}</div>
+                        )}
+                        {submitSuccessReport.expiry_date && (
+                          <div>Expiry (YYYY-MM-DD): <strong className="font-mono text-slate-700 dark:text-slate-300">{formatDateYmd(submitSuccessReport.expiry_date) || submitSuccessReport.expiry_date}</strong></div>
+                        )}
+                        <div>Reported by: <strong className="text-slate-700 dark:text-slate-300">{submitSuccessReport.reporter_name || 'Staff'}</strong></div>
+                        {submitSuccessReport.reporter_contact && <div>Contact: <strong className="font-mono text-slate-700 dark:text-slate-300">{submitSuccessReport.reporter_contact}</strong></div>}
+                        {submitSuccessReport.invoice_dr_number && (
+                          <div>DR/Invoice #: <strong className="font-mono text-violet-700 dark:text-violet-300">{submitSuccessReport.invoice_dr_number}</strong> {submitSuccessReport.rma_type !== 'supplier_outbound' && submitSuccessReport.store_branch ? `(${submitSuccessReport.store_branch})` : ''}</div>
+                        )}
+                        <div>Date &amp; Time (YYYY-MM-DD HH:mm): <span className="font-mono">{formatDateTimeYmdHm(submitSuccessReport.created_at || Date.now())}</span></div>
+                      </div>
+
+                      {/* Reporter Signature Area */}
+                      <div className="pt-2 border-t-2 border-dashed border-slate-300 dark:border-slate-700 text-[10px]">
+                        <div className="flex items-center justify-between text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-4">
+                          <span>Reporter Signature:</span>
+                          <span>Date: ____________</span>
+                        </div>
+                        <div className="border-b-2 border-slate-800 dark:border-slate-300 w-full mb-1"></div>
+                        <div className="text-[8px] text-slate-600 dark:text-slate-400 font-semibold text-center">
+                          Signed by {submitSuccessReport.reporter_name || 'Staff'} • Physical Return Handover
                         </div>
                       </div>
 
-                      {/* Unit Dropdown Selector: pc, case */}
-                      <div className="flex items-center gap-2 min-w-0 max-w-full">
-                        <span className="text-xs font-bold text-slate-600 dark:text-slate-400 shrink-0">Unit:</span>
-                        <select
-                          value={unitName}
-                          onChange={(e) => {
-                            const nextUnit = e.target.value;
-                            setUnitName(nextUnit);
-                            if (nextUnit === 'case' && !piecesPerCaseInput && (detectedProduct?.pieces_per_case || detectedProduct?.piecesPerCase)) {
-                              setPiecesPerCaseInput(String(detectedProduct.pieces_per_case || detectedProduct.piecesPerCase));
-                            }
-                          }}
-                          className="min-w-0 max-w-full px-3 py-2 bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 cursor-pointer shadow-2xs h-[44px]"
-                          title="Select unit: pc (piece) or case"
-                        >
-                          <option value="pc">pc (piece)</option>
-                          <option value="case">case</option>
-                        </select>
-                      </div>
-                    </div>
+                      <p className="print:hidden text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+                        Download QR (PNG) or resize &amp; print directly onto paper/labels for instant warehouse intake scanning.
+                      </p>
 
-                    {/* Conditional Pieces-Per-Case Input & Physical Count Verification Notice (Shown ONLY when Unit = case) */}
-                    {unitName === 'case' && (() => {
-                      const caseQty = Math.max(1, parseInt(quantity, 10) || 1);
-                      const pcsVal = parseInt(piecesPerCaseInput, 10);
-                      const validPcs = Number.isFinite(pcsVal) && pcsVal >= 1 ? pcsVal : 0;
-                      const totalCalculatedPcs = validPcs > 0 ? caseQty * validPcs : 0;
-                      return (
-                        <div
-                          data-testid="public-case-pack-section"
-                          className="mt-2 p-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border-2 border-amber-400 dark:border-amber-700 space-y-2.5 animate-in fade-in"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <label
-                              htmlFor="public-pieces-per-case-input"
-                              className="text-xs font-black uppercase tracking-wider text-amber-950 dark:text-amber-100 flex items-center gap-1.5"
-                            >
-                              <Package className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                              <span>Pieces per Case (pcs/case) <span className="text-rose-600">*</span></span>
-                            </label>
-                            {totalCalculatedPcs > 0 ? (
-                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-600 text-white font-mono">
-                                Total: {caseQty} {caseQty === 1 ? 'case' : 'cases'} × {validPcs} pcs = {totalCalculatedPcs.toLocaleString()} pcs
+                      {/* Live Database Sync Confirmation / Error & Retry Banner */}
+                      {submitSyncStatus?.rmaNumber === submitSuccessReport.rmaNumber && (
+                        <div className="print:hidden pt-1">
+                          {submitSyncStatus.status === 'saving' && (
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[11px] font-bold">
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                              <span>Saving to database...</span>
+                            </div>
+                          )}
+                          {submitSyncStatus.status === 'saved' && (
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
+                              <CheckCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span>Confirmed saved to records</span>
+                            </div>
+                          )}
+                          {submitSyncStatus.status === 'failed' && (
+                            <div role="alert" className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/70 border-2 border-rose-400 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-xs space-y-2">
+                              <div className="flex items-start gap-1.5 font-bold">
+                                <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                                <span>Failed to save to database: {submitSyncStatus.error || 'Network or server error'}</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={handleRetryFailedSubmit}
+                                className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-black text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <RefreshCw className="w-3.5 h-3.5" />
+                                <span>Retry Save</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Action Buttons: Save QR (PNG), Resize / Print QR, Report Another */}
+                  <div className="print:hidden grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const dateFormatted = formatDateTimeYmdHm(submitSuccessReport.created_at || Date.now());
+                          await downloadCustomSizedStickerPng({
+                            svgElementOrId: 'filed-report-qr-svg',
+                            widthMm: 90,
+                            heightMm: 105,
+                            rmaNumber: submitSuccessReport.rmaNumber,
+                            isTestMode: Boolean(submitSuccessReport.is_test || isTestRecord(submitSuccessReport) || effectiveIsTestMode),
+                            streamType: submitSuccessReport.rma_type || 'customer_inbound',
+                            itemName: submitSuccessReport.productName || submitSuccessReport.name || 'Returned Merchandise',
+                            barcode: submitSuccessReport.barcode,
+                            sku: submitSuccessReport.sku || submitSuccessReport.code || '',
+                            quantity: submitSuccessReport.quantity || 1,
+                            unit: submitSuccessReport.unit_name || submitSuccessReport.unit || 'pc',
+                            piecesPerCase: submitSuccessReport.items?.[0]?.pieces_per_case || submitSuccessReport.items?.[0]?.piecesPerCase || 1,
+                            expiryDate: submitSuccessReport.expiry_date || submitSuccessReport.items?.[0]?.expiry_date || '',
+                            reason: submitSuccessReport.reason || 'Defective / Return',
+                            reporter: submitSuccessReport.reporter_name || submitSuccessReport.reporter || 'Staff',
+                            reporterContact: submitSuccessReport.reporter_contact || '',
+                            dateTimeFormatted: dateFormatted,
+                            storeBranch: submitSuccessReport.rma_type === 'supplier_outbound' ? null : submitSuccessReport.store_branch,
+                            totalItems: submitSuccessReport.total_items,
+                            totalQuantity: submitSuccessReport.total_quantity,
+                            items: submitSuccessReport.items,
+                            filename: `${submitSuccessReport.rmaNumber}-QR.png`
+                          });
+                          showToast(`Printable QR Card for ${submitSuccessReport.rmaNumber} downloaded!`, 'success');
+                        } catch (err) {
+                          console.error('Failed to download QR PNG:', err);
+                          showToast('Failed to download QR image.', 'warning');
+                        }
+                      }}
+                      className="touch-target w-full py-3 px-3 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-extrabold text-xs rounded-2xl shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                      title="Download high-resolution Printable RMA QR Card PNG"
+                    >
+                      <Download className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span>Save QR (PNG)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => openQrModal(submitSuccessReport)}
+                      className="touch-target w-full py-3 px-3 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-2xl shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                      title="Open Printable QR Resize & Print Studio"
+                    >
+                      <Printer className="w-4 h-4 shrink-0" />
+                      <span>Resize / Print QR</span>
+                    </button>
+
+                    {activeSessionSubmittedReports.length >= 2 && (
+                      <button
+                        type="button"
+                        onClick={() => openQrModal(activeSessionSubmittedReports)}
+                        className="touch-target w-full py-3 px-3 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-2xl shadow-md shadow-indigo-600/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 sm:col-span-3"
+                        title="Open Consolidated QR Print Studio with all QRs submitted in this session"
+                      >
+                        <QrCode className="w-4 h-4 shrink-0" />
+                        <span>🖨️ Print All {activeSessionSubmittedReports.length} QRs This Session</span>
+                      </button>
+                    )}
+
+                    {currentUser && (
+                      <button
+                        type="button"
+                        onClick={() => openSimpleWizardModal(submitSuccessReport, 'wizard')}
+                        className="touch-target w-full py-3 px-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-2xl shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 sm:col-span-3"
+                        title="Open the 4 simple Supplier RTV choices or log Driver Pickup & print Letter form"
+                      >
+                        <Truck className="w-4 h-4 shrink-0" />
+                        <span>Choose Disposition / Log Driver Pickup →</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setSubmitSuccessReport(null)}
+                      className="touch-target w-full py-3 px-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-extrabold text-xs rounded-2xl transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                    >
+                      <Plus className="w-4 h-4 shrink-0" />
+                      <span>Report Another</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmitReport} className="print:hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-sm space-y-6">
+
+                  {/* Authorized Return Identity & Live Session Timer Banner */}
+                  {gateSession && (
+                    <div className="p-3.5 sm:p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-inner ${gateSession.stream_type === 'supplier_outbound'
+                          ? 'bg-purple-100 dark:bg-purple-900/60 text-purple-600 dark:text-purple-400'
+                          : 'bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-400'
+                          }`}>
+                          {gateSession.stream_type === 'supplier_outbound' ? <Truck className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                            <span>{gateSession.entity_name || gateSession.store_branch || 'Authorized Partner'}</span>
+                            {gateSession.is_test && (
+                              <span className="text-[10px] font-black uppercase bg-amber-400 text-slate-950 px-2 py-0.5 rounded-full">
+                                🧪 Test Mode Sandbox
                               </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800 uppercase">
-                                Required for Case Unit
+                            )}
+                            {gateSession.authorized_email && (
+                              <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 bg-emerald-100/70 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full font-bold">
+                                ✓ {gateSession.authorized_email}
                               </span>
                             )}
                           </div>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium leading-snug break-words">
+                            {gateSession.stream_type === 'supplier_outbound'
+                              ? `Authorized Supplier Return to Vendor (RTV)${gateSession.is_test ? ' • Test Sandbox Only' : ''}`
+                              : 'Customer Return Authorization'}
+                          </p>
+                        </div>
+                      </div>
 
-                          <div className="flex flex-wrap items-center gap-2.5">
+                      {sessionCountdown.text && (
+                        <div className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold flex items-center gap-1.5 shrink-0 self-start sm:self-auto border transition-all ${sessionCountdown.totalSeconds < 300
+                          ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border-rose-300 dark:border-rose-800 animate-pulse'
+                          : sessionCountdown.totalSeconds < 1800
+                            ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+                            : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+                          }`}>
+                          <Clock className="w-3.5 h-3.5 shrink-0" />
+                          <span>Link expires in: <strong>{sessionCountdown.text}</strong></span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 1. RETURN ITEM DETAILS (1 Item = 1 Standalone RMA # & QR) */}
+                  <div className="p-4 sm:p-5 rounded-3xl bg-slate-50/70 dark:bg-slate-800/40 border-2 border-slate-200 dark:border-slate-800 space-y-4 shadow-xs">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <label className="block text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                        <Package className="w-4 h-4 text-blue-600" />
+                        <span>1. Return Item Details</span>
+                      </label>
+                      <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                        1 Item = 1 Separate RMA # &amp; QR
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsScannerOpen(true)}
+                      className="w-full py-3.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[13px] sm:text-sm rounded-2xl flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-all active:scale-[0.99] cursor-pointer"
+                    >
+                      <Camera className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+                      <span>Scan Product Barcode or RMA Sticker QR</span>
+                    </button>
+
+                    {/* Missing Barcode / Unlabeled Item Action Strip */}
+                    <div className="pt-0.5">
+                      {!isUnlabeledItem ? (
+                        <button
+                          type="button"
+                          onClick={handleEnableUnlabeledItem}
+                          className="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/80 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                        >
+                          <Tag className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                          <span>Missing Barcode / Unlabeled Item? Click here to report</span>
+                        </button>
+                      ) : (
+                        <div className="p-3 bg-amber-50 dark:bg-amber-950/60 border-2 border-amber-400 dark:border-amber-700 rounded-2xl text-xs flex items-center justify-between gap-3 shadow-xs animate-in fade-in">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                            <div className="min-w-0">
+                              <span className="font-black text-amber-950 dark:text-amber-200 block">
+                                Missing Barcode Tracking Tag Assigned
+                              </span>
+                              <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                                Tag: <strong className="font-mono text-amber-950 dark:text-white">{barcodeInput}</strong>. Photo proof required so staff can identify the SKU.
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleCancelUnlabeledItem}
+                            className="px-2.5 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 rounded-xl text-[10px] font-black border border-slate-300 dark:border-slate-600 cursor-pointer shrink-0 shadow-2xs"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-2.5 pt-1">
+                      {/* Full-width Barcode Input Field */}
+                      <div className="relative w-full">
+                        <Barcode className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                        <input
+                          type="text"
+                          required
+                          value={barcodeInput}
+                          readOnly={isUnlabeledItem}
+                          onChange={(e) => setBarcodeInput(e.target.value.replace(/[\r\n]/g, ''))}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                            }
+                          }}
+                          placeholder={isUnlabeledItem ? "🏷️ Missing / Damaged Barcode (Auto-Assigned System Tag)" : "Scan or type product barcode / SKU here..."}
+                          className={`w-full pl-10 pr-4 py-2.5 rounded-2xl text-xs font-bold font-mono transition-colors shadow-2xs ${isUnlabeledItem
+                            ? 'bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-400 text-amber-900 dark:text-amber-200 cursor-not-allowed select-none'
+                            : 'bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-blue-600'
+                            }`}
+                        />
+                      </div>
+
+                      {/* Quantity Stepper & Unit Selector on a responsive row */}
+                      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-0.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-xs font-bold text-slate-600 dark:text-slate-400 shrink-0">Qty:</span>
+                          <div className="flex items-center border-2 border-slate-300 dark:border-slate-700 rounded-2xl bg-white dark:bg-slate-800 p-1 focus-within:border-blue-600 shadow-2xs">
+                            <button
+                              type="button"
+                              onClick={() => setQuantity(Math.max(1, (parseInt(quantity, 10) || 1) - 1))}
+                              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 font-black text-lg flex items-center justify-center cursor-pointer shadow-xs active:scale-90 transition-all"
+                              title="Decrease quantity (-1)"
+                            >
+                              <Minus className="w-4 h-4 sm:w-5 sm:h-5" />
+                            </button>
                             <input
-                              id="public-pieces-per-case-input"
-                              data-testid="public-pieces-per-case-input"
                               type="number"
-                              inputMode="numeric"
                               min="1"
-                              max="10000"
-                              required={unitName === 'case' && Boolean(barcodeInput.trim())}
-                              value={piecesPerCaseInput}
+                              max="99999"
+                              value={quantity}
                               onChange={(e) => {
-                                const raw = e.target.value;
-                                if (raw === '') {
-                                  setPiecesPerCaseInput('');
+                                const val = e.target.value;
+                                if (val === '') {
+                                  setQuantity('');
                                 } else {
-                                  const parsed = parseInt(raw, 10);
-                                  if (!Number.isNaN(parsed) && parsed >= 0) {
-                                    setPiecesPerCaseInput(String(parsed));
+                                  const parsed = parseInt(val, 10);
+                                  if (!isNaN(parsed) && parsed >= 0) {
+                                    setQuantity(parsed);
                                   }
                                 }
                               }}
-                              placeholder="e.g. 24"
-                              className="w-full sm:w-44 min-w-[130px] px-3.5 py-2.5 bg-white dark:bg-slate-900 border-2 border-amber-400 dark:border-amber-600 rounded-xl text-sm font-black font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                              onBlur={() => {
+                                const q = Math.max(1, parseInt(quantity, 10) || 1);
+                                setQuantity(q);
+                              }}
+                              className="w-12 sm:w-14 text-center text-sm font-black text-slate-900 dark:text-white bg-transparent border-0 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                              title="Directly enter return quantity"
                             />
-                            <span className="text-xs font-bold text-amber-900 dark:text-amber-200">
-                              pieces inside 1 case
-                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setQuantity(Math.max(1, (parseInt(quantity, 10) || 0) + 1))}
+                              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 font-black text-lg flex items-center justify-center cursor-pointer shadow-xs active:scale-90 transition-all"
+                              title="Increase quantity (+1)"
+                            >
+                              <Plus className="w-4 h-4 sm:w-5 sm:h-5" />
+                            </button>
                           </div>
+                        </div>
 
-                          <div className="flex items-start gap-2 p-2.5 rounded-xl bg-white/85 dark:bg-slate-900/75 border border-amber-300 dark:border-amber-800 text-[11.5px] text-amber-950 dark:text-amber-100 leading-snug">
-                            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                            <span>
-                              <strong>Count Check Required:</strong> Please physically count how many pieces are inside each case and enter the exact amount per case so inventory and claim quantities are accurate.
-                            </span>
+                        {/* Unit Dropdown Selector: pc, case */}
+                        <div className="flex items-center gap-2 min-w-0 max-w-full">
+                          <span className="text-xs font-bold text-slate-600 dark:text-slate-400 shrink-0">Unit:</span>
+                          <select
+                            value={unitName}
+                            onChange={(e) => {
+                              const nextUnit = e.target.value;
+                              setUnitName(nextUnit);
+                              if (nextUnit === 'case' && !piecesPerCaseInput && (detectedProduct?.pieces_per_case || detectedProduct?.piecesPerCase)) {
+                                setPiecesPerCaseInput(String(detectedProduct.pieces_per_case || detectedProduct.piecesPerCase));
+                              }
+                            }}
+                            className="min-w-0 max-w-full px-3 py-2 bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 cursor-pointer shadow-2xs h-[44px]"
+                            title="Select unit: pc (piece) or case"
+                          >
+                            <option value="pc">pc (piece)</option>
+                            <option value="case">case</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      {/* Conditional Pieces-Per-Case Input & Physical Count Verification Notice (Shown ONLY when Unit = case) */}
+                      {unitName === 'case' && (() => {
+                        const caseQty = Math.max(1, parseInt(quantity, 10) || 1);
+                        const pcsVal = parseInt(piecesPerCaseInput, 10);
+                        const validPcs = Number.isFinite(pcsVal) && pcsVal >= 1 ? pcsVal : 0;
+                        const totalCalculatedPcs = validPcs > 0 ? caseQty * validPcs : 0;
+                        return (
+                          <div
+                            data-testid="public-case-pack-section"
+                            className="mt-2 p-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border-2 border-amber-400 dark:border-amber-700 space-y-2.5 animate-in fade-in"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <label
+                                htmlFor="public-pieces-per-case-input"
+                                className="text-xs font-black uppercase tracking-wider text-amber-950 dark:text-amber-100 flex items-center gap-1.5"
+                              >
+                                <Package className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                                <span>Pieces per Case (pcs/case) <span className="text-rose-600">*</span></span>
+                              </label>
+                              {totalCalculatedPcs > 0 ? (
+                                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-600 text-white font-mono">
+                                  Total: {caseQty} {caseQty === 1 ? 'case' : 'cases'} × {validPcs} pcs = {totalCalculatedPcs.toLocaleString()} pcs
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800 uppercase">
+                                  Required for Case Unit
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <input
+                                id="public-pieces-per-case-input"
+                                data-testid="public-pieces-per-case-input"
+                                type="number"
+                                inputMode="numeric"
+                                min="1"
+                                max="10000"
+                                required={unitName === 'case' && Boolean(barcodeInput.trim())}
+                                value={piecesPerCaseInput}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  if (raw === '') {
+                                    setPiecesPerCaseInput('');
+                                  } else {
+                                    const parsed = parseInt(raw, 10);
+                                    if (!Number.isNaN(parsed) && parsed >= 0) {
+                                      setPiecesPerCaseInput(String(parsed));
+                                    }
+                                  }
+                                }}
+                                placeholder="e.g. 24"
+                                className="w-full sm:w-44 min-w-[130px] px-3.5 py-2.5 bg-white dark:bg-slate-900 border-2 border-amber-400 dark:border-amber-600 rounded-xl text-sm font-black font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                              />
+                              <span className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                                pieces inside 1 case
+                              </span>
+                            </div>
+
+                            <div className="flex items-start gap-2 p-2.5 rounded-xl bg-white/85 dark:bg-slate-900/75 border border-amber-300 dark:border-amber-800 text-[11.5px] text-amber-950 dark:text-amber-100 leading-snug">
+                              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                              <span>
+                                <strong>Count Check Required:</strong> Please physically count how many pieces are inside each case and enter the exact amount per case so inventory and claim quantities are accurate.
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    {/* Item Description / Name Input (Auto-populated if recognized, user-customizable if uncatalogued) */}
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                          Item Description / Name
+                        </label>
+                        {detectedProduct ? (
+                          <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <CheckCircle className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                            Auto-populated
+                          </span>
+                        ) : barcodeInput.trim() ? (
+                          <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded-full">
+                            Custom name for label & triage
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="relative w-full">
+                        <Tag className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                        <input
+                          type="text"
+                          value={customItemName}
+                          onChange={(e) => setCustomItemName(e.target.value)}
+                          placeholder={detectedProduct?.name || "e.g. Oishi Prawn Crackers 60g, MSH12 Ballpen"}
+                          className={`w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-800 border rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 transition-colors shadow-2xs ${detectedProduct
+                            ? 'border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/20'
+                            : 'border-slate-300 dark:border-slate-700'
+                            }`}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Per-Item Supplier Name (Supplier RTV mode only) */}
+                    {isSupplierRtvPortal && (() => {
+                      const isInviteSupplierPrefilled = Boolean(
+                        gateSession?.stream_type === 'supplier_outbound' &&
+                        inviteService.normalizeEntityName(gateSession?.entity_name || gateSession?.store_branch)
+                      );
+                      return (
+                        <div className="space-y-1.5 pt-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <label htmlFor="intake-item-supplier-input" className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                              {isInviteSupplierPrefilled ? 'Supplier Name' : 'Supplier Name (Optional)'}
+                            </label>
+                            {isInviteSupplierPrefilled ? (
+                              <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 px-2 py-0.5 rounded-full whitespace-nowrap">
+                                Auto-Populated via RTV Invite
+                              </span>
+                            ) : itemSupplierName && !isPlaceholderSupplier(itemSupplierName) ? (
+                              <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 px-2 py-0.5 rounded-full whitespace-nowrap">
+                                Supplier set
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="relative w-full">
+                            <Building className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none z-10" />
+                            <SupplierInput
+                              id="intake-item-supplier-input"
+                              name="intakeItemSupplierName"
+                              value={itemSupplierName}
+                              onChange={setItemSupplierName}
+                              isTestMode={effectiveIsTestMode}
+                              placeholder="Optional: e.g., Supplier A, Suy Sing Commercial Corp"
+                              className="w-full pl-10 pr-8 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-600 shadow-2xs"
+                            />
+                            {itemSupplierName && (
+                              <button
+                                type="button"
+                                onClick={() => setItemSupplierName('')}
+                                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-full cursor-pointer z-10"
+                                title="Clear supplier name"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
                     })()}
-                  </div>
 
-                  {/* Item Description / Name Input (Auto-populated if recognized, user-customizable if uncatalogued) */}
-                  <div className="space-y-1.5 pt-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                        Item Description / Name
-                      </label>
-                      {detectedProduct ? (
-                        <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full flex items-center gap-1">
-                          <CheckCircle className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                          Auto-populated
-                        </span>
-                      ) : barcodeInput.trim() ? (
-                        <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded-full">
-                          Custom name for label & triage
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <div className="relative w-full">
-                      <Tag className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                      <input
-                        type="text"
-                        value={customItemName}
-                        onChange={(e) => setCustomItemName(e.target.value)}
-                        placeholder={detectedProduct?.name || "e.g. Oishi Prawn Crackers 60g, MSH12 Ballpen"}
-                        className={`w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-800 border rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 transition-colors shadow-2xs ${detectedProduct
-                          ? 'border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/20'
-                          : 'border-slate-300 dark:border-slate-700'
-                          }`}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Per-Item Supplier Name (Supplier RTV mode only) */}
-                  {isSupplierRtvPortal && (() => {
-                    const isInviteSupplierPrefilled = Boolean(
-                      gateSession?.stream_type === 'supplier_outbound' &&
-                      inviteService.normalizeEntityName(gateSession?.entity_name || gateSession?.store_branch)
-                    );
-                    return (
-                    <div className="space-y-1.5 pt-1">
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <label htmlFor="intake-item-supplier-input" className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                          {isInviteSupplierPrefilled ? 'Supplier Name' : 'Supplier Name (Optional)'}
-                        </label>
-                        {isInviteSupplierPrefilled ? (
-                          <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 px-2 py-0.5 rounded-full whitespace-nowrap">
-                            Auto-Populated via RTV Invite
-                          </span>
-                        ) : itemSupplierName && !isPlaceholderSupplier(itemSupplierName) ? (
-                          <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 px-2 py-0.5 rounded-full whitespace-nowrap">
-                            Supplier set
-                          </span>
-                        ) : null}
+                    {/* Recognized Product Banner */}
+                    {isCheckingBarcode ? (
+                      <div className="p-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" />
+                        <span>Checking database for recognized item...</span>
                       </div>
-                      <div className="relative w-full">
-                        <Building className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none z-10" />
-                        <SupplierInput
-                          id="intake-item-supplier-input"
-                          name="intakeItemSupplierName"
-                          value={itemSupplierName}
-                          onChange={setItemSupplierName}
-                          isTestMode={effectiveIsTestMode}
-                          placeholder="Optional: e.g., Supplier A, Suy Sing Commercial Corp"
-                          className="w-full pl-10 pr-8 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-600 shadow-2xs"
-                        />
-                        {itemSupplierName && (
+                    ) : detectedProduct ? (
+                      <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 rounded-2xl flex items-center gap-3 animate-in fade-in">
+                        {detectedProduct.imageUrl ? (
                           <button
                             type="button"
-                            onClick={() => setItemSupplierName('')}
-                            className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-full cursor-pointer z-10"
-                            title="Clear supplier name"
+                            onClick={() => setLightboxPhoto({
+                              images: [detectedProduct.imageUrl],
+                              initialIndex: 0,
+                              url: detectedProduct.imageUrl,
+                              title: detectedProduct.name,
+                              subtitle: `SKU: ${detectedProduct.code} • ₱${Number(detectedProduct.priceWithVat || 0).toFixed(2)}`
+                            })}
+                            className="w-14 h-14 rounded-xl overflow-hidden border border-emerald-400 bg-white shrink-0 cursor-zoom-in hover:opacity-85 transition-opacity"
+                            title="Click to zoom recognized product photo"
                           >
-                            <X className="w-3.5 h-3.5" />
+                            <img src={detectedProduct.imageUrl} alt={detectedProduct.name} className="w-full h-full object-cover" />
                           </button>
+                        ) : (
+                          <div className="w-12 h-12 rounded-xl bg-emerald-200/70 dark:bg-emerald-800 text-emerald-800 dark:text-emerald-200 flex items-center justify-center shrink-0 font-bold">
+                            <CheckCircle className="w-6 h-6" />
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300 bg-emerald-200/60 dark:bg-emerald-900/60 px-2 py-0.5 rounded-full inline-block mb-0.5">
+                            Recognized Product
+                          </span>
+                          <div className="font-bold text-slate-900 dark:text-white text-xs truncate">
+                            {detectedProduct.name}
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                            SKU: {detectedProduct.code} • ₱{Number(detectedProduct.priceWithVat || 0).toFixed(2)}
+                          </div>
+                        </div>
+                      </div>
+                    ) : barcodeInput.trim() ? (
+                      <div className="p-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 rounded-2xl text-xs flex items-center gap-2 text-amber-800 dark:text-amber-200 animate-in fade-in">
+                        <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span>
+                          Barcode not yet registered. You can enter the product name above so it appears as the Returned Item on the box label and return voucher! Admin staff will be notified to record the item details.
+                        </span>
+                      </div>
+                    ) : null}
+
+                    {/* Defect Reason (Dropdown), Expiry Date & Explanation */}
+                    <div className="space-y-2 pt-1">
+                      <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                        Defect / Return Reason *
+                      </label>
+                      <select
+                        value={selectedReason}
+                        onChange={(e) => setSelectedReason(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
+                      >
+                        {DEFECT_REASONS.map(reason => (
+                          <option key={reason} value={reason}>{reason}</option>
+                        ))}
+                      </select>
+
+                      {/* Product Expiration Date: Required for Supplier RTV (unless No Barcode / Unlabeled), Optional for Customer Hub */}
+                      <div className={`p-3 rounded-2xl border-2 space-y-1.5 transition-all ${isActiveExpiryRequired && !expiryDate
+                        ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-400 dark:border-amber-700/90'
+                        : expiryDate
+                          ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800'
+                          : 'bg-slate-50/80 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700'
+                        }`}>
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <label className="text-xs font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                            <Calendar className={`w-4 h-4 shrink-0 ${expiryDate ? 'text-emerald-600 dark:text-emerald-400' : isActiveExpiryRequired ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500'}`} />
+                            <span>
+                              Product Expiration Date{' '}
+                              {isActiveExpiryRequired && <span className="text-rose-500 font-black">*</span>}
+                            </span>
+                          </label>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full whitespace-nowrap ${expiryDate
+                              ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
+                              : isActiveExpiryRequired
+                                ? 'bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800'
+                                : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                              }`}>
+                              {expiryDate ? '✓ Verified' : isActiveExpiryRequired ? 'Required *' : 'Optional'}
+                            </span>
+                          </div>
+                        </div>
+                        <input
+                          type="date"
+                          required={isDateInputRequired}
+                          value={expiryDate}
+                          onChange={(e) => setExpiryDate(e.target.value)}
+                          className={`w-full px-3.5 py-2 bg-white dark:bg-slate-900 border rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${expiryDate
+                            ? 'border-emerald-400 dark:border-emerald-600 focus:ring-emerald-500'
+                            : isActiveExpiryRequired
+                              ? 'border-amber-400 dark:border-amber-600 focus:ring-amber-500'
+                              : 'border-slate-300 dark:border-slate-700 focus:ring-blue-500'
+                            }`}
+                        />
+                        {!expiryDate && (
+                          <p className={`text-[10px] font-bold ${isActiveExpiryRequired ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'}`}>
+                            {isActiveExpiryRequired
+                              ? '* Required for Supplier RTV claims (both Live & Test Mode)'
+                              : isActiveNoBarcode
+                                ? 'Optional for No Barcode / Unlabeled items — fill in if expiry date is visible.'
+                                : 'Optional for Customer Hub returns — fill in if batch/expiry is visible.'}
+                          </p>
                         )}
                       </div>
-                    </div>
-                    );
-                  })()}
 
-                  {/* Recognized Product Banner */}
-                  {isCheckingBarcode ? (
-                    <div className="p-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" />
-                      <span>Checking database for recognized item...</span>
-                    </div>
-                  ) : detectedProduct ? (
-                    <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 rounded-2xl flex items-center gap-3 animate-in fade-in">
-                      {detectedProduct.imageUrl ? (
-                        <button
-                          type="button"
-                          onClick={() => setLightboxPhoto({
-                            images: [detectedProduct.imageUrl],
-                            initialIndex: 0,
-                            url: detectedProduct.imageUrl,
-                            title: detectedProduct.name,
-                            subtitle: `SKU: ${detectedProduct.code} • ₱${Number(detectedProduct.priceWithVat || 0).toFixed(2)}`
-                          })}
-                          className="w-14 h-14 rounded-xl overflow-hidden border border-emerald-400 bg-white shrink-0 cursor-zoom-in hover:opacity-85 transition-opacity"
-                          title="Click to zoom recognized product photo"
-                        >
-                          <img src={detectedProduct.imageUrl} alt={detectedProduct.name} className="w-full h-full object-cover" />
-                        </button>
-                      ) : (
-                        <div className="w-12 h-12 rounded-xl bg-emerald-200/70 dark:bg-emerald-800 text-emerald-800 dark:text-emerald-200 flex items-center justify-center shrink-0 font-bold">
-                          <CheckCircle className="w-6 h-6" />
-                        </div>
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300 bg-emerald-200/60 dark:bg-emerald-900/60 px-2 py-0.5 rounded-full inline-block mb-0.5">
-                          Recognized Product
-                        </span>
-                        <div className="font-bold text-slate-900 dark:text-white text-xs truncate">
-                          {detectedProduct.name}
-                        </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                          SKU: {detectedProduct.code} • ₱{Number(detectedProduct.priceWithVat || 0).toFixed(2)}
-                        </div>
-                      </div>
-                    </div>
-                  ) : barcodeInput.trim() ? (
-                    <div className="p-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 rounded-2xl text-xs flex items-center gap-2 text-amber-800 dark:text-amber-200 animate-in fade-in">
-                      <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <span>
-                        Barcode not yet registered. You can enter the product name above so it appears as the Returned Item on the box label and return voucher! Admin staff will be notified to record the item details.
-                      </span>
-                    </div>
-                  ) : null}
-
-                  {/* Defect Reason (Dropdown), Expiry Date & Explanation */}
-                  <div className="space-y-2 pt-1">
-                    <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                      Defect / Return Reason *
-                    </label>
-                    <select
-                      value={selectedReason}
-                      onChange={(e) => setSelectedReason(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
-                    >
-                      {DEFECT_REASONS.map(reason => (
-                        <option key={reason} value={reason}>{reason}</option>
-                      ))}
-                    </select>
-
-                    {/* Product Expiration Date: Required for Supplier RTV (unless No Barcode / Unlabeled), Optional for Customer Hub */}
-                    <div className={`p-3 rounded-2xl border-2 space-y-1.5 transition-all ${isActiveExpiryRequired && !expiryDate
-                      ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-400 dark:border-amber-700/90'
-                      : expiryDate
-                        ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800'
-                        : 'bg-slate-50/80 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700'
-                      }`}>
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <label className="text-xs font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                          <Calendar className={`w-4 h-4 shrink-0 ${expiryDate ? 'text-emerald-600 dark:text-emerald-400' : isActiveExpiryRequired ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500'}`} />
-                          <span>
-                            Product Expiration Date{' '}
-                            {isActiveExpiryRequired && <span className="text-rose-500 font-black">*</span>}
+                      <div className="space-y-1 pt-1">
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span className="font-bold text-slate-600 dark:text-slate-400">
+                            Optional Explanation / Notes
                           </span>
-                        </label>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full whitespace-nowrap ${expiryDate
-                            ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
-                            : isActiveExpiryRequired
-                              ? 'bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800'
-                              : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                          <span className={`font-mono font-bold ${explanation.length >= 250
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : explanation.length >= 200
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-slate-400 dark:text-slate-500'
                             }`}>
-                            {expiryDate ? '✓ Verified' : isActiveExpiryRequired ? 'Required *' : 'Optional'}
+                            {explanation.length}/250 chars
                           </span>
                         </div>
+                        <input
+                          type="text"
+                          maxLength={250}
+                          value={explanation}
+                          onChange={(e) => setExplanation(e.target.value.slice(0, 250))}
+                          placeholder="Optional defect notes (max 250 chars)..."
+                          className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 shadow-2xs"
+                        />
                       </div>
-                      <input
-                        type="date"
-                        required={isDateInputRequired}
-                        value={expiryDate}
-                        onChange={(e) => setExpiryDate(e.target.value)}
-                        className={`w-full px-3.5 py-2 bg-white dark:bg-slate-900 border rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${expiryDate
-                          ? 'border-emerald-400 dark:border-emerald-600 focus:ring-emerald-500'
-                          : isActiveExpiryRequired
-                            ? 'border-amber-400 dark:border-amber-600 focus:ring-amber-500'
-                            : 'border-slate-300 dark:border-slate-700 focus:ring-blue-500'
-                          }`}
-                      />
-                      {!expiryDate && (
-                        <p className={`text-[10px] font-bold ${isActiveExpiryRequired ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'}`}>
-                          {isActiveExpiryRequired
-                            ? '* Required for Supplier RTV claims (both Live & Test Mode)'
-                            : isActiveNoBarcode
-                              ? 'Optional for No Barcode / Unlabeled items — fill in if expiry date is visible.'
-                              : 'Optional for Customer Hub returns — fill in if batch/expiry is visible.'}
-                        </p>
-                      )}
                     </div>
 
-                    <div className="space-y-1 pt-1">
-                      <div className="flex items-center justify-between text-[10px]">
-                        <span className="font-bold text-slate-600 dark:text-slate-400">
-                          Optional Explanation / Notes
+                    {/* Optional Damaged Product Photo for this line item */}
+                    <div className="space-y-2 pt-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex flex-wrap items-center gap-1.5 min-w-0">
+                          <Camera className="w-4 h-4 text-rose-500 shrink-0" />
+                          <span>Damaged Product Photo</span>
+                          <span className="text-[9px] font-black text-rose-700 bg-rose-100 dark:bg-rose-950/70 dark:text-rose-300 px-2 py-0.5 rounded-full border border-rose-300 dark:border-rose-800 whitespace-nowrap shrink-0">
+                            Required *
+                          </span>
                         </span>
-                        <span className={`font-mono font-bold ${explanation.length >= 250
-                          ? 'text-rose-600 dark:text-rose-400'
-                          : explanation.length >= 200
-                            ? 'text-amber-600 dark:text-amber-400'
-                            : 'text-slate-400 dark:text-slate-500'
-                          }`}>
-                          {explanation.length}/250 chars
-                        </span>
-                      </div>
-                      <input
-                        type="text"
-                        maxLength={250}
-                        value={explanation}
-                        onChange={(e) => setExplanation(e.target.value.slice(0, 250))}
-                        placeholder="Optional defect notes (max 250 chars)..."
-                        className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 shadow-2xs"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Optional Damaged Product Photo for this line item */}
-                  <div className="space-y-2 pt-1">
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <span className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex flex-wrap items-center gap-1.5 min-w-0">
-                        <Camera className="w-4 h-4 text-rose-500 shrink-0" />
-                        <span>Damaged Product Photo</span>
-                        <span className="text-[9px] font-black text-rose-700 bg-rose-100 dark:bg-rose-950/70 dark:text-rose-300 px-2 py-0.5 rounded-full border border-rose-300 dark:border-rose-800 whitespace-nowrap shrink-0">
-                          Required *
-                        </span>
-                      </span>
-                      <span className="text-[10px] text-slate-400 font-bold whitespace-nowrap">
-                        {photoFiles.length}/10 photos
-                      </span>
-                    </div>
-
-                    {photoFiles.length < 10 && (
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setCameraCaptureTarget('item')}
-                          className="py-2.5 px-3 bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-[0.99]"
-                          title="Open live watermarked camera viewfinder"
-                        >
-                          <Camera className="w-4 h-4 text-emerald-400" />
-                          <span>Take Photo</span>
-                        </button>
-                        <label className="py-2.5 px-3 bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-[0.99]">
-                          <Upload className="w-4 h-4 text-rose-500" />
-                          <span>Upload from Gallery</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            onChange={handlePhotoSelect}
-                            className="hidden"
-                          />
-                        </label>
-                      </div>
-                    )}
-
-                    {photoFiles.length === 0 ? (
-                      <div className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-rose-300 dark:border-rose-800 rounded-2xl bg-white dark:bg-slate-850 text-center min-h-[84px]">
-                        <Camera className="w-5 h-5 text-rose-500 mb-1" />
-                        <span className="text-xs font-black text-rose-950 dark:text-rose-200">
-                          Snap Live Photo or Upload Item Proof
-                        </span>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                          Live camera stamps PHT time &amp; street/city address (Required *)
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-3 gap-2">
-                        {photoFiles.map((item, idx) => (
-                          <div key={idx} className="relative aspect-square rounded-xl overflow-hidden border-2 border-rose-200 dark:border-rose-800 group shadow-2xs bg-slate-100 dark:bg-slate-800">
-                            <button
-                              type="button"
-                              onClick={() => setLightboxPhoto({
-                                images: photoFiles.map(p => p.previewUrl),
-                                initialIndex: idx,
-                                url: item.previewUrl,
-                                title: 'Damaged Product Photo',
-                                subtitle: `Photo ${idx + 1} of ${photoFiles.length}`
-                              })}
-                              className="w-full h-full block cursor-zoom-in"
-                              title="Click to view enlarged photo"
-                            >
-                              <img src={item.previewUrl} alt="Damaged Item" className="w-full h-full object-cover" />
-                            </button>
-                            <span className="absolute bottom-1 left-1 px-1 py-0.2 rounded text-[8px] font-black bg-slate-900/80 text-white shadow-xs">
-                              #{idx + 1}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); removePhoto(idx); }}
-                              className="absolute top-1 right-1 p-1 bg-rose-600 text-white rounded-full opacity-90 hover:opacity-100 transition-opacity z-10 cursor-pointer shadow-xs"
-                              title="Remove photo"
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* 2. PROOF OF PAPERWORK & COMMERCIAL DOCUMENTS */}
-                <div className="space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                    <div>
-                      <label className="block text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2 flex-wrap">
-                        <FileText className="w-4 h-4 text-violet-600 dark:text-violet-400" />
-                        <span>2. Paperwork Proof & Commercial Documents</span>
-                        <span className="text-[9px] font-bold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/70 border border-violet-200 dark:border-violet-900/60 px-2 py-0.5 rounded-full">
-                          AI Auto-Detect
-                        </span>
-                      </label>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        Snap official paperwork to auto-fill document numbers and branch, or enter manually below.
-                      </p>
-                    </div>
-                    <span className="text-[10px] text-slate-400 font-bold self-start sm:self-auto">
-                      Up to 3 photos
-                    </span>
-                  </div>
-
-                  {/* Paperwork Photo Box (Zone 2) */}
-                  <div className={`p-4 rounded-2xl border-2 transition-all flex flex-col justify-between space-y-3 ${paperworkShake ? 'animate-shake border-rose-500 bg-rose-50 dark:bg-rose-950/40' :
-                    paperworkPhotos.length > 0
-                      ? 'bg-emerald-50/30 dark:bg-slate-900 border-emerald-400 dark:border-emerald-800/80 shadow-2xs'
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-violet-400 dark:hover:border-violet-700 shadow-2xs'
-                    }`}>
-                    <div>
-                      {/* Header Row */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <div className="p-2 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-xs shrink-0">
-                            <FileText className="w-4 h-4" />
-                          </div>
-                          <div className="min-w-0">
-                            <h4 className="text-xs font-black text-slate-900 dark:text-white leading-snug">
-                              DR / Invoice / PO Paperwork
-                            </h4>
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
-                              Auto-verified by Gemini Flash AI
-                            </p>
-                          </div>
-                        </div>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 whitespace-nowrap ${paperworkPhotos.length > 0
-                          ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
-                          : 'bg-violet-100 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800'
-                          }`}>
-                          {paperworkPhotos.length > 0 ? `✓ ${paperworkPhotos.length}/3 Verified` : 'Optional / Recommended'}
+                        <span className="text-[10px] text-slate-400 font-bold whitespace-nowrap">
+                          {photoFiles.length}/10 photos
                         </span>
                       </div>
 
-                      {/* Two-Button Live Camera / Gallery Bar */}
-                      {!isInspectingPaperwork && paperworkPhotos.length < 3 && (
-                        <div className="grid grid-cols-2 gap-2 mb-2.5">
+                      {photoFiles.length < 10 && (
+                        <div className="grid grid-cols-2 gap-2">
                           <button
                             type="button"
-                            onClick={() => setCameraCaptureTarget('paperwork')}
+                            onClick={() => setCameraCaptureTarget('item')}
                             className="py-2.5 px-3 bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-[0.99]"
                             title="Open live watermarked camera viewfinder"
                           >
@@ -4774,353 +4660,475 @@ export default function App() {
                             <span>Take Photo</span>
                           </button>
                           <label className="py-2.5 px-3 bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-[0.99]">
-                            <Upload className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+                            <Upload className="w-4 h-4 text-rose-500" />
                             <span>Upload from Gallery</span>
                             <input
                               type="file"
                               accept="image/*"
                               multiple
-                              onChange={handlePaperworkSelect}
+                              onChange={handlePhotoSelect}
                               className="hidden"
                             />
                           </label>
                         </div>
                       )}
 
-                      {/* Inspecting Radar State */}
-                      {isInspectingPaperwork && (
-                        <div className="py-5 px-3 border border-violet-300 dark:border-violet-700 bg-violet-50/90 dark:bg-violet-950/60 rounded-2xl flex flex-col items-center justify-center gap-2.5 text-center min-h-[140px] shadow-2xs">
-                          <div className="flex items-center gap-2">
-                            <RefreshCw className="w-5 h-5 animate-spin text-violet-600 dark:text-violet-400 shrink-0" />
-                            <span className="text-xs font-black text-violet-950 dark:text-violet-200">
-                              Inspecting paperwork {paperworkInspectionProgress?.current || 1} of {paperworkInspectionProgress?.total || 1}...
-                            </span>
-                          </div>
-                          <div className="w-44 h-1.5 bg-violet-200 dark:bg-violet-900/60 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-violet-600 dark:bg-violet-400 transition-all duration-300"
-                              style={{
-                                width: `${Math.round(((paperworkInspectionProgress?.current || 1) / (paperworkInspectionProgress?.total || 1)) * 100)}%`
-                              }}
-                            />
-                          </div>
-                          <span className="text-[10px] text-violet-700 dark:text-violet-300">
-                            Verifying authentic DR / SI / PO and auto-detecting numbers
+                      {photoFiles.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-rose-300 dark:border-rose-800 rounded-2xl bg-white dark:bg-slate-850 text-center min-h-[84px]">
+                          <Camera className="w-5 h-5 text-rose-500 mb-1" />
+                          <span className="text-xs font-black text-rose-950 dark:text-rose-200">
+                            Snap Live Photo or Upload Item Proof
                           </span>
-                          <button
-                            type="button"
-                            onClick={cancelPaperworkInspection}
-                            className="mt-1 px-3 py-1 bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-700 hover:bg-rose-50 rounded-lg text-xs font-bold cursor-pointer transition-all shadow-xs flex items-center gap-1 active:scale-95"
-                            title="Cancel paperwork inspection"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                            <span>Cancel Inspection</span>
-                          </button>
-                        </div>
-                      )}
-
-                      {/* Photos Grid & Status Banner (when not inspecting) */}
-                      {!isInspectingPaperwork && (paperworkPhotos.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center p-5 border-2 border-dashed border-violet-300 dark:border-violet-800 rounded-2xl bg-violet-50/40 dark:bg-violet-950/30 text-center min-h-[110px]">
-                          <div className="w-9 h-9 rounded-xl bg-violet-100 dark:bg-violet-900/50 text-violet-600 dark:text-violet-300 flex items-center justify-center mb-1.5 shadow-xs">
-                            <FileText className="w-4.5 h-4.5" />
-                          </div>
-                          <span className="text-xs font-black text-violet-950 dark:text-violet-200">
-                            Snap or Upload DR / Invoice / PO
-                          </span>
-                          <span className="text-[10px] text-violet-700/90 dark:text-violet-400 mt-0.5">
-                            Up to 3 pages • AI OCR extracts SI, DR &amp; PO automatically
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                            Live camera stamps PHT time &amp; street/city address (Required *)
                           </span>
                         </div>
                       ) : (
-                        <div className="space-y-2">
-                          <div className="grid grid-cols-3 gap-2">
-                            {paperworkPhotos.map((item, idx) => (
-                              <div key={idx} className="relative aspect-square rounded-xl overflow-hidden border-2 border-emerald-400 dark:border-emerald-700 group shadow-2xs bg-slate-100 dark:bg-slate-800">
-                                <button
-                                  type="button"
-                                  onClick={() => setLightboxPhoto({
-                                    images: paperworkPhotos.map(p => p.previewUrl),
-                                    initialIndex: idx,
-                                    url: item.previewUrl,
-                                    title: item.metadata?.document_type || 'Official Paperwork',
-                                    subtitle: `Photo ${idx + 1} of ${paperworkPhotos.length} • ${item.metadata?.invoice_dr_number || ''}`
-                                  })}
-                                  className="w-full h-full block cursor-zoom-in"
-                                  title="Click to view enlarged document"
-                                >
-                                  <img src={item.previewUrl} alt="Paperwork" className="w-full h-full object-cover" />
-                                </button>
-                                <span className="absolute bottom-1 left-1 px-1 py-0.2 rounded text-[8px] font-black bg-emerald-600 text-white shadow-xs">
-                                  ✓ P{idx + 1}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={(e) => { e.stopPropagation(); removePaperworkPhoto(idx); }}
-                                  className="absolute top-1 right-1 p-1 bg-rose-600 text-white rounded-full opacity-90 hover:opacity-100 transition-opacity z-10 cursor-pointer shadow-xs"
-                                  title="Remove paperwork photo"
-                                >
-                                  <X className="w-3 h-3" />
-                                </button>
-                              </div>
-                            ))}
-                          </div>
+                        <div className="grid grid-cols-3 gap-2">
+                          {photoFiles.map((item, idx) => (
+                            <div key={idx} className="relative aspect-square rounded-xl overflow-hidden border-2 border-rose-200 dark:border-rose-800 group shadow-2xs bg-slate-100 dark:bg-slate-800">
+                              <button
+                                type="button"
+                                onClick={() => setLightboxPhoto({
+                                  images: photoFiles.map(p => p.previewUrl),
+                                  initialIndex: idx,
+                                  url: item.previewUrl,
+                                  title: 'Damaged Product Photo',
+                                  subtitle: `Photo ${idx + 1} of ${photoFiles.length}`
+                                })}
+                                className="w-full h-full block cursor-zoom-in"
+                                title="Click to view enlarged photo"
+                              >
+                                <img src={item.previewUrl} alt="Damaged Item" className="w-full h-full object-cover" />
+                              </button>
+                              <span className="absolute bottom-1 left-1 px-1 py-0.2 rounded text-[8px] font-black bg-slate-900/80 text-white shadow-xs">
+                                #{idx + 1}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); removePhoto(idx); }}
+                                className="absolute top-1 right-1 p-1 bg-rose-600 text-white rounded-full opacity-90 hover:opacity-100 transition-opacity z-10 cursor-pointer shadow-xs"
+                                title="Remove photo"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
 
-                          {paperworkMetadata && (
-                            <div className="p-2 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 rounded-xl text-xs flex items-center justify-between gap-2">
-                              <span className="text-[10px] sm:text-[11px] font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5 truncate">
-                                <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                <span>Verified {paperworkMetadata.document_type || 'Commercial Document'} ({paperworkPhotos.length}/3 attached)</span>
+                  {/* 2. PROOF OF PAPERWORK & COMMERCIAL DOCUMENTS */}
+                  <div className="space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                      <div>
+                        <label className="block text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2 flex-wrap">
+                          <FileText className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+                          <span>2. Paperwork Proof & Commercial Documents</span>
+                          <span className="text-[9px] font-bold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/70 border border-violet-200 dark:border-violet-900/60 px-2 py-0.5 rounded-full">
+                            AI Auto-Detect
+                          </span>
+                        </label>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          Snap official paperwork to auto-fill document numbers and branch, or enter manually below.
+                        </p>
+                      </div>
+                      <span className="text-[10px] text-slate-400 font-bold self-start sm:self-auto">
+                        Up to 3 photos
+                      </span>
+                    </div>
+
+                    {/* Paperwork Photo Box (Zone 2) */}
+                    <div className={`p-4 rounded-2xl border-2 transition-all flex flex-col justify-between space-y-3 ${paperworkShake ? 'animate-shake border-rose-500 bg-rose-50 dark:bg-rose-950/40' :
+                      paperworkPhotos.length > 0
+                        ? 'bg-emerald-50/30 dark:bg-slate-900 border-emerald-400 dark:border-emerald-800/80 shadow-2xs'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-violet-400 dark:hover:border-violet-700 shadow-2xs'
+                      }`}>
+                      <div>
+                        {/* Header Row */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="p-2 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-xs shrink-0">
+                              <FileText className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <h4 className="text-xs font-black text-slate-900 dark:text-white leading-snug">
+                                DR / Invoice / PO Paperwork
+                              </h4>
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                                Auto-verified by Gemini Flash AI
+                              </p>
+                            </div>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 whitespace-nowrap ${paperworkPhotos.length > 0
+                            ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
+                            : 'bg-violet-100 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800'
+                            }`}>
+                            {paperworkPhotos.length > 0 ? `✓ ${paperworkPhotos.length}/3 Verified` : 'Optional / Recommended'}
+                          </span>
+                        </div>
+
+                        {/* Two-Button Live Camera / Gallery Bar */}
+                        {!isInspectingPaperwork && paperworkPhotos.length < 3 && (
+                          <div className="grid grid-cols-2 gap-2 mb-2.5">
+                            <button
+                              type="button"
+                              onClick={() => setCameraCaptureTarget('paperwork')}
+                              className="py-2.5 px-3 bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-[0.99]"
+                              title="Open live watermarked camera viewfinder"
+                            >
+                              <Camera className="w-4 h-4 text-emerald-400" />
+                              <span>Take Photo</span>
+                            </button>
+                            <label className="py-2.5 px-3 bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-[0.99]">
+                              <Upload className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+                              <span>Upload from Gallery</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                onChange={handlePaperworkSelect}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+                        )}
+
+                        {/* Inspecting Radar State */}
+                        {isInspectingPaperwork && (
+                          <div className="py-5 px-3 border border-violet-300 dark:border-violet-700 bg-violet-50/90 dark:bg-violet-950/60 rounded-2xl flex flex-col items-center justify-center gap-2.5 text-center min-h-[140px] shadow-2xs">
+                            <div className="flex items-center gap-2">
+                              <RefreshCw className="w-5 h-5 animate-spin text-violet-600 dark:text-violet-400 shrink-0" />
+                              <span className="text-xs font-black text-violet-950 dark:text-violet-200">
+                                Inspecting paperwork {paperworkInspectionProgress?.current || 1} of {paperworkInspectionProgress?.total || 1}...
                               </span>
                             </div>
+                            <div className="w-44 h-1.5 bg-violet-200 dark:bg-violet-900/60 rounded-full overflow-hidden">
+                              <div
+                                className="h-full bg-violet-600 dark:bg-violet-400 transition-all duration-300"
+                                style={{
+                                  width: `${Math.round(((paperworkInspectionProgress?.current || 1) / (paperworkInspectionProgress?.total || 1)) * 100)}%`
+                                }}
+                              />
+                            </div>
+                            <span className="text-[10px] text-violet-700 dark:text-violet-300">
+                              Verifying authentic DR / SI / PO and auto-detecting numbers
+                            </span>
+                            <button
+                              type="button"
+                              onClick={cancelPaperworkInspection}
+                              className="mt-1 px-3 py-1 bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-700 hover:bg-rose-50 rounded-lg text-xs font-bold cursor-pointer transition-all shadow-xs flex items-center gap-1 active:scale-95"
+                              title="Cancel paperwork inspection"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              <span>Cancel Inspection</span>
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Photos Grid & Status Banner (when not inspecting) */}
+                        {!isInspectingPaperwork && (paperworkPhotos.length === 0 ? (
+                          <div className="flex flex-col items-center justify-center p-5 border-2 border-dashed border-violet-300 dark:border-violet-800 rounded-2xl bg-violet-50/40 dark:bg-violet-950/30 text-center min-h-[110px]">
+                            <div className="w-9 h-9 rounded-xl bg-violet-100 dark:bg-violet-900/50 text-violet-600 dark:text-violet-300 flex items-center justify-center mb-1.5 shadow-xs">
+                              <FileText className="w-4.5 h-4.5" />
+                            </div>
+                            <span className="text-xs font-black text-violet-950 dark:text-violet-200">
+                              Snap or Upload DR / Invoice / PO
+                            </span>
+                            <span className="text-[10px] text-violet-700/90 dark:text-violet-400 mt-0.5">
+                              Up to 3 pages • AI OCR extracts SI, DR &amp; PO automatically
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="space-y-2">
+                            <div className="grid grid-cols-3 gap-2">
+                              {paperworkPhotos.map((item, idx) => (
+                                <div key={idx} className="relative aspect-square rounded-xl overflow-hidden border-2 border-emerald-400 dark:border-emerald-700 group shadow-2xs bg-slate-100 dark:bg-slate-800">
+                                  <button
+                                    type="button"
+                                    onClick={() => setLightboxPhoto({
+                                      images: paperworkPhotos.map(p => p.previewUrl),
+                                      initialIndex: idx,
+                                      url: item.previewUrl,
+                                      title: item.metadata?.document_type || 'Official Paperwork',
+                                      subtitle: `Photo ${idx + 1} of ${paperworkPhotos.length} • ${item.metadata?.invoice_dr_number || ''}`
+                                    })}
+                                    className="w-full h-full block cursor-zoom-in"
+                                    title="Click to view enlarged document"
+                                  >
+                                    <img src={item.previewUrl} alt="Paperwork" className="w-full h-full object-cover" />
+                                  </button>
+                                  <span className="absolute bottom-1 left-1 px-1 py-0.2 rounded text-[8px] font-black bg-emerald-600 text-white shadow-xs">
+                                    ✓ P{idx + 1}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => { e.stopPropagation(); removePaperworkPhoto(idx); }}
+                                    className="absolute top-1 right-1 p-1 bg-rose-600 text-white rounded-full opacity-90 hover:opacity-100 transition-opacity z-10 cursor-pointer shadow-xs"
+                                    title="Remove paperwork photo"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+
+                            {paperworkMetadata && (
+                              <div className="p-2 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 rounded-xl text-xs flex items-center justify-between gap-2">
+                                <span className="text-[10px] sm:text-[11px] font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5 truncate">
+                                  <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                  <span>Verified {paperworkMetadata.document_type || 'Commercial Document'} ({paperworkPhotos.length}/3 attached)</span>
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+
+                        {paperworkError && (
+                          <div className="mt-2 p-2.5 bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 rounded-xl text-xs text-rose-800 dark:text-rose-200 flex items-start gap-2 animate-in fade-in">
+                            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                            <div className="text-[11px] leading-tight">
+                              <strong className="font-bold">Paperwork rejected:</strong> {paperworkError}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Commercial Document Numbers (SI#, DR#, PO#) */}
+                    <div className="space-y-2 pt-1">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                        <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5 flex-wrap">
+                          <span>Commercial Document Numbers</span>
+                          <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-full lowercase first-letter:uppercase">
+                            (Optional / Recommended)
+                          </span>
+                        </label>
+                        {(siNumber || drNumber || poNumber) && (
+                          <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                            <Sparkles className="w-3 h-3" />
+                            Auto-populated by AI OCR
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Snap official paperwork above to auto-detect, or enter manually below (Optional / Recommended).
+                      </p>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        {/* Sales Invoice (SI) # */}
+                        <div>
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                              Sales Invoice (SI) #
+                            </span>
+                            {siNumber && <span className="text-[9px] text-emerald-600 font-bold">✓ Detected</span>}
+                          </div>
+                          <input
+                            type="text"
+                            value={siNumber}
+                            onChange={(e) => setSiNumber(e.target.value)}
+                            placeholder="e.g., SI-2026-9021"
+                            className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500 shadow-2xs"
+                          />
+                        </div>
+
+                        {/* Delivery Receipt (DR) # */}
+                        <div>
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                              Delivery Receipt (DR) #
+                            </span>
+                            {drNumber && <span className="text-[9px] text-emerald-600 font-bold">✓ Detected</span>}
+                          </div>
+                          <input
+                            type="text"
+                            value={drNumber}
+                            onChange={(e) => setDrNumber(e.target.value)}
+                            placeholder="e.g., DR-2026-8812"
+                            className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500 shadow-2xs"
+                          />
+                        </div>
+
+                        {/* Purchase Order (PO) # */}
+                        <div>
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                              Purchase Order (PO) #
+                            </span>
+                            {poNumber && <span className="text-[9px] text-emerald-600 font-bold">✓ Detected</span>}
+                          </div>
+                          <input
+                            type="text"
+                            value={poNumber}
+                            onChange={(e) => setPoNumber(e.target.value)}
+                            placeholder="e.g., PO-2026-4401"
+                            className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500 shadow-2xs"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 3. COMPANY / STORE NAME (CUSTOMER INTAKE ONLY — SUPPLIER RTV USES PER-ITEM SUPPLIER ABOVE) */}
+                  {!isSupplierRtvPortal && (() => {
+                    const hasCustomerInviteBranch = Boolean(inviteService.normalizeEntityName(gateSession?.entity_name || gateSession?.store_branch));
+                    return (
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                            <Building className="w-4 h-4 text-blue-600" />
+                            <span>{hasCustomerInviteBranch ? '3. Company / Store Name' : '3. Company / Store Name (Optional)'}</span>
+                          </label>
+                          {hasCustomerInviteBranch ? (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800">
+                              <CheckCircle className="w-3 h-3" />
+                              <span>Auto-Populated via Customer Invite</span>
+                            </span>
+                          ) : storeBranch && paperworkMetadata?.store_branch ? (
+                            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                              <Sparkles className="w-3 h-3" />
+                              Auto-filled from Paperwork
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
+                              Optional
+                            </span>
                           )}
                         </div>
-                      ))}
 
-                      {paperworkError && (
-                        <div className="mt-2 p-2.5 bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 rounded-xl text-xs text-rose-800 dark:text-rose-200 flex items-start gap-2 animate-in fade-in">
-                          <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-                          <div className="text-[11px] leading-tight">
-                            <strong className="font-bold">Paperwork rejected:</strong> {paperworkError}
-                          </div>
+                        <div className="relative">
+                          <Building className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none z-10" />
+                          <input
+                            id="intake-company-input"
+                            type="text"
+                            value={storeBranch}
+                            onChange={(e) => setStoreBranch(e.target.value)}
+                            placeholder="e.g., Walter Mart, Savemore Taguig (or N/A)"
+                            className="w-full pl-10 pr-9 py-3 border-2 rounded-2xl text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none shadow-2xs transition-all bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20"
+                          />
+                          {storeBranch && (
+                            <button
+                              type="button"
+                              onClick={() => setStoreBranch('')}
+                              className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-full cursor-pointer z-10"
+                              title="Clear company / store name"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Commercial Document Numbers (SI#, DR#, PO#) */}
-                  <div className="space-y-2 pt-1">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                      <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5 flex-wrap">
-                        <span>Commercial Document Numbers</span>
-                        <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-full lowercase first-letter:uppercase">
-                          (Optional / Recommended)
-                        </span>
-                      </label>
-                      {(siNumber || drNumber || poNumber) && (
-                        <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                          <Sparkles className="w-3 h-3" />
-                          Auto-populated by AI OCR
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Snap official paperwork above to auto-detect, or enter manually below (Optional / Recommended).
-                    </p>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {/* Sales Invoice (SI) # */}
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                            Sales Invoice (SI) #
-                          </span>
-                          {siNumber && <span className="text-[9px] text-emerald-600 font-bold">✓ Detected</span>}
-                        </div>
-                        <input
-                          type="text"
-                          value={siNumber}
-                          onChange={(e) => setSiNumber(e.target.value)}
-                          placeholder="e.g., SI-2026-9021"
-                          className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500 shadow-2xs"
-                        />
+                        {!hasCustomerInviteBranch && (
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                            Optional: Enter your company or store name, or leave blank / type N/A if not applicable.
+                          </p>
+                        )}
                       </div>
+                    );
+                  })()}
 
-                      {/* Delivery Receipt (DR) # */}
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                            Delivery Receipt (DR) #
-                          </span>
-                          {drNumber && <span className="text-[9px] text-emerald-600 font-bold">✓ Detected</span>}
-                        </div>
-                        <input
-                          type="text"
-                          value={drNumber}
-                          onChange={(e) => setDrNumber(e.target.value)}
-                          placeholder="e.g., DR-2026-8812"
-                          className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500 shadow-2xs"
-                        />
-                      </div>
-
-                      {/* Purchase Order (PO) # */}
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                            Purchase Order (PO) #
-                          </span>
-                          {poNumber && <span className="text-[9px] text-emerald-600 font-bold">✓ Detected</span>}
-                        </div>
-                        <input
-                          type="text"
-                          value={poNumber}
-                          onChange={(e) => setPoNumber(e.target.value)}
-                          placeholder="e.g., PO-2026-4401"
-                          className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500 shadow-2xs"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 3. COMPANY / STORE NAME (CUSTOMER INTAKE ONLY — SUPPLIER RTV USES PER-ITEM SUPPLIER ABOVE) */}
-                {!isSupplierRtvPortal && (() => {
-                  const hasCustomerInviteBranch = Boolean(inviteService.normalizeEntityName(gateSession?.entity_name || gateSession?.store_branch));
-                  return (
-                  <div className="space-y-1.5 pt-1">
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  {/* REPORTER CONTACT INFORMATION */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
                       <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                        <Building className="w-4 h-4 text-blue-600" />
-                        <span>{hasCustomerInviteBranch ? '3. Company / Store Name' : '3. Company / Store Name (Optional)'}</span>
+                        <User className="w-4 h-4 text-blue-600" />
+                        <span>{isSupplierRtvPortal ? '3. Reporter Information (Required) *' : '4. Reporter Information (Required) *'}</span>
                       </label>
-                      {hasCustomerInviteBranch ? (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800">
+                      {(reporterName || reporterContact) && (
+                        <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
                           <CheckCircle className="w-3 h-3" />
-                          <span>Auto-Populated via Customer Invite</span>
-                        </span>
-                      ) : storeBranch && paperworkMetadata?.store_branch ? (
-                        <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                          <Sparkles className="w-3 h-3" />
-                          Auto-filled from Paperwork
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                          Optional
+                          Saved on this device
                         </span>
                       )}
                     </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="relative">
+                        <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                        <input
+                          type="text"
+                          required
+                          value={reporterName}
+                          onChange={(e) => setReporterName(e.target.value)}
+                          placeholder="Your Full Name *"
+                          className="w-full pl-10 pr-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 shadow-2xs"
+                        />
+                      </div>
+                      <div className="relative">
+                        <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                        <input
+                          type="text"
+                          required
+                          value={gateSession?.authorized_email || reporterContact}
+                          onChange={(e) => {
+                            if (!gateSession?.authorized_email) {
+                              setReporterContact(e.target.value);
+                            }
+                          }}
+                          readOnly={Boolean(gateSession?.authorized_email)}
+                          placeholder="Phone No. or Email *"
+                          className={`w-full pl-10 pr-3.5 py-2.5 border rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none shadow-2xs ${gateSession?.authorized_email
+                            ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 cursor-not-allowed text-emerald-950 dark:text-emerald-200'
+                            : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:border-blue-600'
+                            }`}
+                        />
+                        {gateSession?.authorized_email && (
+                          <div className="mt-1 flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                            <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span>Verified Google Identity ({gateSession.authorized_email})</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
 
-                    <div className="relative">
-                      <Building className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none z-10" />
-                      <input
-                        id="intake-company-input"
-                        type="text"
-                        value={storeBranch}
-                        onChange={(e) => setStoreBranch(e.target.value)}
-                        placeholder="e.g., Walter Mart, Savemore Taguig (or N/A)"
-                        className="w-full pl-10 pr-9 py-3 border-2 rounded-2xl text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none shadow-2xs transition-all bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20"
-                      />
-                      {storeBranch && (
-                        <button
-                          type="button"
-                          onClick={() => setStoreBranch('')}
-                          className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-full cursor-pointer z-10"
-                          title="Clear company / store name"
+                  {/* GPS Capture Status Pill (Public Portal) */}
+                  {gpsLocation.isAccurate && (
+                    <div className="px-3 py-2 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-semibold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5 min-w-0 truncate">
+                        <span>📍</span>
+                        <span className="truncate">
+                          {getGpsAddressDisplay(gpsLocation) || `Accurate GPS (${gpsLocation.accuracy}m)`}
+                        </span>
+                      </span>
+                      {getGpsMapUrl(gpsLocation) && (
+                        <a
+                          href={getGpsMapUrl(gpsLocation)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-blue-600 dark:text-blue-400 hover:underline font-bold shrink-0"
                         >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
+                          Maps ↗
+                        </a>
                       )}
                     </div>
-                    {!hasCustomerInviteBranch && (
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                        Optional: Enter your company or store name, or leave blank / type N/A if not applicable.
-                      </p>
-                    )}
-                  </div>
-                  );
-                })()}
-
-                {/* REPORTER CONTACT INFORMATION */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                      <User className="w-4 h-4 text-blue-600" />
-                      <span>{isSupplierRtvPortal ? '3. Reporter Information (Required) *' : '4. Reporter Information (Required) *'}</span>
-                    </label>
-                    {(reporterName || reporterContact) && (
-                      <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
-                        <CheckCircle className="w-3 h-3" />
-                        Saved on this device
-                      </span>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div className="relative">
-                      <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                      <input
-                        type="text"
-                        required
-                        value={reporterName}
-                        onChange={(e) => setReporterName(e.target.value)}
-                        placeholder="Your Full Name *"
-                        className="w-full pl-10 pr-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 shadow-2xs"
-                      />
-                    </div>
-                    <div className="relative">
-                      <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                      <input
-                        type="text"
-                        required
-                        value={gateSession?.authorized_email || reporterContact}
-                        onChange={(e) => {
-                          if (!gateSession?.authorized_email) {
-                            setReporterContact(e.target.value);
-                          }
-                        }}
-                        readOnly={Boolean(gateSession?.authorized_email)}
-                        placeholder="Phone No. or Email *"
-                        className={`w-full pl-10 pr-3.5 py-2.5 border rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none shadow-2xs ${gateSession?.authorized_email
-                          ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 cursor-not-allowed text-emerald-950 dark:text-emerald-200'
-                          : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:border-blue-600'
-                          }`}
-                      />
-                      {gateSession?.authorized_email && (
-                        <div className="mt-1 flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                          <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>Verified Google Identity ({gateSession.authorized_email})</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* GPS Capture Status Pill (Public Portal) */}
-                {gpsLocation.isAccurate && (
-                  <div className="px-3 py-2 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-semibold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5 min-w-0 truncate">
-                      <span>📍</span>
-                      <span className="truncate">
-                        {getGpsAddressDisplay(gpsLocation) || `Accurate GPS (${gpsLocation.accuracy}m)`}
-                      </span>
-                    </span>
-                    {getGpsMapUrl(gpsLocation) && (
-                      <a
-                        href={getGpsMapUrl(gpsLocation)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-blue-600 dark:text-blue-400 hover:underline font-bold shrink-0"
-                      >
-                        Maps ↗
-                      </a>
-                    )}
-                  </div>
-                )}
-
-                {/* Submit Action Button */}
-                <button
-                  type="submit"
-                  disabled={isSubmitting || !barcodeInput.trim()}
-                  className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-black text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 transition-all active:scale-[0.99] cursor-pointer"
-                >
-                  {isSubmitting ? (
-                    <RefreshCw className="w-5 h-5 animate-spin" />
-                  ) : (
-                    <Send className="w-5 h-5" />
                   )}
-                  <span>
-                    {isSubmitting ? 'Uploading Proof & Saving...' : 'Submit Return Report'}
-                  </span>
-                </button>
+
+                  {/* Submit Action Button */}
+                  <button
+                    type="submit"
+                    disabled={isSubmitting || !barcodeInput.trim()}
+                    className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-black text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 transition-all active:scale-[0.99] cursor-pointer"
+                  >
+                    {isSubmitting ? (
+                      <RefreshCw className="w-5 h-5 animate-spin" />
+                    ) : (
+                      <Send className="w-5 h-5" />
+                    )}
+                    <span>
+                      {isSubmitting ? 'Uploading Proof & Saving...' : 'Submit Return Report'}
+                    </span>
+                  </button>
 
 
-                {/* Footer Switch to Admin */}
-                <div className="text-center pt-2">
+                  {/* Footer Switch to Admin */}
+                  <div className="text-center pt-2">
 
-                </div>
-              </form>
-            )}
+                  </div>
+                </form>
+              )}
 
-          </div>
+            </div>
           )
         )}
 
@@ -5535,6 +5543,7 @@ export default function App() {
                       archivedReportsList={archivedReportsList}
                       trashedReportsList={trashedReportsList}
                       currentUser={currentUser}
+                      isTestMode={isTestMode}
                       onRefresh={refreshAllData}
                       onRestore={handleRestoreFromTrashOrArchive}
                       onPermanentlyDelete={handlePermanentlyDeleteReport}
@@ -5585,6 +5594,7 @@ export default function App() {
                     <CustomerRMAInvitesModal
                       isOpen={true}
                       isEmbeddedPage={true}
+                      isTestMode={isTestMode}
                       onClose={() => setAdminActiveTab('customer_reports')}
                       currentUser={currentUser}
                     />
@@ -5617,6 +5627,8 @@ export default function App() {
                     <TestModeSandboxTab
                       testReportsList={testReportsList}
                       testCreditMemosList={testCreditMemosList}
+                      supplierDebitClaimsList={supplierDebitClaimsList}
+                      voidedDebitClaimNumbers={voidedDebitClaimNumbers}
                       savedProductsList={savedProductsList}
                       currentUser={currentUser}
                       updatingQueueId={updatingQueueId}
@@ -6195,6 +6207,7 @@ export default function App() {
         isOpen={isCustomerInvitesModalOpen}
         onClose={() => setIsCustomerInvitesModalOpen(false)}
         currentUser={currentUser}
+        isTestMode={isTestMode}
       />
 
       {/* Full Reporter Explanation / Notes Viewer Modal */}

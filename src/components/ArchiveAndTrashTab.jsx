@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Archive, 
   Trash2, 
@@ -30,6 +30,7 @@ export default function ArchiveAndTrashTab({
   trashedReports = [],
   trashedReportsList = [],
   currentUser,
+  isTestMode = false,
   onRefresh,
   onRestore,
   onPermanentlyDelete,
@@ -39,11 +40,16 @@ export default function ArchiveAndTrashTab({
 }) {
   const isDesktopMd = useIsDesktopMd();
   const [activeView, setActiveView] = useState('trash'); // 'archive' | 'trash'
-  const [envFilter, setEnvFilter] = useState('all'); // 'all' | 'live' | 'test'
+  const [envFilter, setEnvFilter] = useState(() => (isTestMode ? 'test' : 'live')); // 'live' | 'test' | 'all'
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
   const [actionInProgressId, setActionInProgressId] = useState(null);
+
+  useEffect(() => {
+    setEnvFilter(isTestMode ? 'test' : 'live');
+    setCurrentPage(1);
+  }, [isTestMode]);
 
   const canManage = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
 
@@ -56,16 +62,31 @@ export default function ArchiveAndTrashTab({
     return trashedReports.length > 0 ? trashedReports : (trashedReportsList || []);
   }, [trashedReports, trashedReportsList]);
 
-  // Base list depending on active view
-  const baseList = activeView === 'archive' ? effectiveArchived : effectiveTrashed;
+  // Scope Archive & Trash lists strictly to active envFilter so Live & Test counts and Empty Trash never mix
+  const scopedArchived = useMemo(() => {
+    return effectiveArchived.filter((item) => {
+      const isTest = isTestRecord(item);
+      if (envFilter === 'live') return !isTest;
+      if (envFilter === 'test') return isTest;
+      return true;
+    });
+  }, [effectiveArchived, envFilter]);
 
-  // Filter list by environment and search query
+  const scopedTrashed = useMemo(() => {
+    return effectiveTrashed.filter((item) => {
+      const isTest = isTestRecord(item);
+      if (envFilter === 'live') return !isTest;
+      if (envFilter === 'test') return isTest;
+      return true;
+    });
+  }, [effectiveTrashed, envFilter]);
+
+  // Base list depending on active view (already scoped by envFilter)
+  const baseList = activeView === 'archive' ? scopedArchived : scopedTrashed;
+
+  // Filter list by search query
   const filteredList = useMemo(() => {
     return baseList.filter(item => {
-      const isTest = isTestRecord(item);
-      if (envFilter === 'live' && isTest) return false;
-      if (envFilter === 'test' && !isTest) return false;
-
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matches = 
@@ -79,7 +100,7 @@ export default function ArchiveAndTrashTab({
       }
       return true;
     });
-  }, [baseList, envFilter, searchQuery]);
+  }, [baseList, searchQuery]);
 
   // Pagination
   const paginatedList = useMemo(() => {
@@ -131,15 +152,17 @@ export default function ArchiveAndTrashTab({
             </p>
           </div>
 
-          {activeView === 'trash' && effectiveTrashed.length > 0 && canManage && (
+          {activeView === 'trash' && scopedTrashed.length > 0 && canManage && (
             <button
               type="button"
-              onClick={onEmptyTrash}
+              onClick={() => onEmptyTrash && onEmptyTrash(scopedTrashed, envFilter)}
               className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs rounded-xl shadow-xs flex items-center gap-2 cursor-pointer transition-all self-start sm:self-auto shrink-0"
-              title="Permanently delete all items currently in Trash Bin"
+              title={`Permanently delete ${scopedTrashed.length} ${envFilter === 'test' ? 'Test Mode' : envFilter === 'live' ? 'Live Production' : ''} item(s) in Trash Bin`}
             >
               <Flame className="w-4 h-4" />
-              <span>Empty Trash ({effectiveTrashed.length})</span>
+              <span>
+                Empty {envFilter === 'test' ? 'Test ' : envFilter === 'live' ? 'Live ' : ''}Trash ({scopedTrashed.length})
+              </span>
             </button>
           )}
         </div>
@@ -157,7 +180,7 @@ export default function ArchiveAndTrashTab({
               }`}
             >
               <Trash2 className="w-3.5 h-3.5 shrink-0" />
-              <span>Trash Bin — 30-Day Auto-Delete ({effectiveTrashed.length})</span>
+              <span>Trash Bin — 30-Day Auto-Delete ({scopedTrashed.length})</span>
             </button>
 
             <button
@@ -170,7 +193,7 @@ export default function ArchiveAndTrashTab({
               }`}
             >
               <Archive className="w-3.5 h-3.5 shrink-0" />
-              <span>Archive Vault ({effectiveArchived.length})</span>
+              <span>Archive Vault ({scopedArchived.length})</span>
             </button>
           </div>
 
