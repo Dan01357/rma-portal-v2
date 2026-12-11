@@ -179,6 +179,18 @@ export default function SupplierFollowUpModal({
     );
   }, [report, supplierName, supplierEmailTo, supplierEmailCc, followUpEnabled, catalogProducts, directoryList, recordIsTest]);
 
+  const filteredCustomerOptions = useMemo(() => {
+    if (isSupplierStream) return [];
+    const q = supplierName.trim().toLowerCase();
+    const list = Array.isArray(customerDirList) ? customerDirList : [];
+    if (!q) return list.slice(0, 8);
+    return list.filter((c) =>
+      String(c.customer_name || '').toLowerCase().includes(q) ||
+      String(c.pickup_address || '').toLowerCase().includes(q) ||
+      String(c.email_to || '').toLowerCase().includes(q)
+    ).slice(0, 8);
+  }, [isSupplierStream, customerDirList, supplierName]);
+
   if (!isOpen || !report || !wfPreview) return null;
 
   const actorName = currentUser?.full_name || currentUser?.email || 'Admin';
@@ -199,18 +211,6 @@ export default function SupplierFollowUpModal({
       setSupplierEmailCc('');
     }
   };
-
-  const filteredCustomerOptions = useMemo(() => {
-    if (isSupplierStream) return [];
-    const q = supplierName.trim().toLowerCase();
-    const list = Array.isArray(customerDirList) ? customerDirList : [];
-    if (!q) return list.slice(0, 8);
-    return list.filter((c) =>
-      String(c.customer_name || '').toLowerCase().includes(q) ||
-      String(c.pickup_address || '').toLowerCase().includes(q) ||
-      String(c.email_to || '').toLowerCase().includes(q)
-    ).slice(0, 8);
-  }, [isSupplierStream, customerDirList, supplierName]);
 
   const handleSelectCustomerDirectoryEntry = (entry) => {
     if (!entry) return;

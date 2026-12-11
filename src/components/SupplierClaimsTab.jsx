@@ -1625,17 +1625,6 @@ export default function SupplierClaimsTab({
                               </div>
                             );
                           })()}
-                          {r.ai_document_metadata?.linked_customer_rma?.rma_number && (
-                            <div className="mt-1">
-                              <span
-                                data-testid="linked-customer-rma-badge"
-                                className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-sky-50 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-800 inline-flex items-center gap-0.5"
-                                title={`Linked from Customer RMA ${r.ai_document_metadata.linked_customer_rma.rma_number}`}
-                              >
-                                Linked from Customer RMA: {r.ai_document_metadata.linked_customer_rma.rma_number}
-                              </span>
-                            </div>
-                          )}
                         </td>
                       </tr>
                     </React.Fragment>

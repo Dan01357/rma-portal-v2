@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-11T02:39:24.397Z
+Generated At: 2026-12-11T05:30:13.218Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -11,10 +11,13 @@ Application Version: 2.0.1
 rma-portal-v2/
 ├── .agents/
 │   │   ├── rules/
+│   │   │   │   ├── graphify.md
 │   │   │   │   └── senior-frontend-standards.md
-│   │   └── skills/
-│   │           └── ux-audit/
-│   │                   └── SKILL.md
+│   │   ├── skills/
+│   │   │   │   └── ux-audit/
+│   │   │   │           └── SKILL.md
+│   │   └── workflows/
+│   │           └── graphify.md
 ├── .github/
 │   │   └── workflows/
 │   │           └── rma-scheduler.yml
@@ -88,6 +91,40 @@ rma-portal-v2/
 │   │   ├── sample debit claim form.pdf
 │   │   ├── sample wrong debit claim form.pdf
 │   │   └── WHOLESALE_RMA_OPERATIONS_GUIDE.md
+├── graphify-out/
+│   │   ├── cache/
+│   │   │   │   ├── ast/
+│   │   │   │   │   │   └── v0.9.129-s66-g8e49138c4a55/
+│   │   │   │   │   │           ├── 00200f225bfe1b34e733a61830e88c7524f2ecde6bb3cf87b2598ab24b4f69dd.json
+│   │   │   │   │   │           ├── 0cffa121ad78c6b1b517fbcf20eca9b7ccfe24fea06746895bc5403f833d71ef.json
+│   │   │   │   │   │           ├── 343edba45815c2cdfab2cb7d325171fbebfb0fdb8834107f5560bfdcc39db4af.json
+│   │   │   │   │   │           ├── 43c6759b7920b2a6b6e118ecdcd3c9c405b7d055afd2f86b8b2d84b72c1c1e3c.json
+│   │   │   │   │   │           ├── 492aa602942de3a046342d87e223512dd765258f4c2fc3a1558e202572099546.json
+│   │   │   │   │   │           ├── 4d4154add1956ecac5ab670f9964ce10b348479777c78f09b2da85b3f1116868.json
+│   │   │   │   │   │           ├── 50b5820f012f6c8a46705e42ec9416c6fdcae23664f18f6838ab6052a4eda2b3.json
+│   │   │   │   │   │           ├── 5358ed8ac9075265326c25d06c16fcdd43584b8565c613d605b666ec189bf32d.json
+│   │   │   │   │   │           ├── 54c4d276977eea649b55699e0d7ccb28bd03af71ddd51539894a54fb09b40c99.json
+│   │   │   │   │   │           ├── 6786978bd837b89453502bff3562cfab0e92d37e542049367b9ba2acd4a16813.json
+│   │   │   │   │   │           ├── 86bc40a7fea971ce6a6eecd0263bfd1774abc0b5fc9697c098bea2ead39c3486.json
+│   │   │   │   │   │           ├── 896efad610fb2f80a7a6f4d4d8f57786213698886dc8c389efbc3064f10500ee.json
+│   │   │   │   │   │           ├── 8cdf9289ac3c79d92811c6607eb000bf03cf94f2b3eaa51fc318ef1217497fcd.json
+│   │   │   │   │   │           ├── 9578d90cac0803b7343d6965349fbf22dc4d07c0f7617db261447e14a129a5f9.json
+│   │   │   │   │   │           ├── b8f18090406962acde763b0a21783b4b94c9b67e83b74ddadcefcef734162960.json
+│   │   │   │   │   │           ├── d960d477cd485fa6f2b98bcb56ad199bf780a3926289f33bfcfeb6f5d329efa7.json
+│   │   │   │   │   │           └── ec058eb30c748e462035f46b8522ae81a606ccfd6cf325fc18528857d3ab4938.json
+│   │   │   │   ├── .gfy-replace-bak-mkrvet80.tmp
+│   │   │   │   ├── last_query_stamp
+│   │   │   │   └── stat-index.json
+│   │   ├── .graphify_build_state.json
+│   │   ├── .graphify_labels.json
+│   │   ├── .graphify_labels.json.sig
+│   │   ├── .graphify_labels.pending.json
+│   │   ├── .graphify_partition_cache.json
+│   │   ├── .graphify_root
+│   │   ├── GRAPH_REPORT.md
+│   │   ├── graph.html
+│   │   ├── graph.json
+│   │   └── manifest.json
 ├── playwright-report/
 │   │   └── index.html
 ├── public/
@@ -243,6 +280,7 @@ rma-portal-v2/
 │   │   ├── 15-batch-2026-12-07-verification.spec.js
 │   │   ├── 16-batch-2026-12-09-verification.spec.js
 │   │   ├── 17-batch-2026-12-10-verification.spec.js
+│   │   ├── 18-batch-2026-12-11-verification.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -260,6 +298,7 @@ rma-portal-v2/
 ├── .env
 ├── .env.example
 ├── .env.local
+├── .gitattributes
 ├── .gitignore
 ├── .vercelignore
 ├── add_ai_paperwork_and_drive_hierarchy.sql
@@ -5338,11 +5377,11 @@ Each test scenario defines:
 > - **Items #56–#59 (2026-12-09 Batch 4):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed; zero `@pingcon-test.local` leaks in `rma_settings`) & unit tests (`customerSupplierSeparation.test.mjs`, 5/5 passed).
 > - **Items #60–#63 (2026-12-10 Batch 1):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed) & unit tests (`customerDirectoryAndDispatch.test.mjs`, 6/6 passed), including fix for the async Live/Test scope-switch race in `src/components/CustomerDirectoryModal.jsx`.
 > - **Items #64–#66 (2026-12-10 Batch 2), Customer Hub Visual UX Audit Batch & Ledger Upgrades Batch (2026-12-10):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed), unit tests (`unifiedCustomerCreditMemo.test.mjs` & `tests/unit-ledger-upgrades.mjs`, 20/20 total unit assertions passed), and `npm run lint:undef` (0/132 errors), including fix for the React Error #310 hooks-order crash in `src/components/SupplierFollowUpModal.jsx` when opening **Edit Customer & Email** on Customer Hub RMAs.
-> - **Items #67–#69 (2026-12-11):** **⏳ PENDING VERIFICATION** — System-Wide Test/Live Mode Isolation, Sandbox Debit Claims uniform `(N)` badge, and Auto-Send Daily Excel Email date window & Today/Yesterday controls.
+> - **Items #67–#69 (2026-12-11), Batch 2026-12-10 (Debit Claims Ledger Overhaul), & Batch 2026-12-11 (Customer RMA Lifecycle 6 Items):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/18-batch-2026-12-11-verification.spec.js`, 3/3 passed), unit tests (`tests/unit/dailyFollowUpHandler.test.mjs`, 9/9 passed), and `npm run lint:undef` (0/132 errors), including fixes for `ReferenceError: payload is not defined` in `api/_lib/dailyFollowUpHandler.js` (L571–L572) and the duplicate `linked-customer-rma-badge` rendered in the Actions column of `src/components/SupplierClaimsTab.jsx`.
 
 ---
 
-## ⏳ PENDING — 2026-12-11 (Items #67–#69)
+## ✅ COMPLETED / FINISHED — 2026-12-11 (Items #67–#69 — SKIP)
 
 ### 67. System-Wide Test Mode vs. Live Mode Isolation
 - **Files Changed:** `src/services/catalogService.js`, `src/components/SupplierInput.jsx`, `src/components/QuickRMAActionModal.jsx`, `src/components/RmaEmailEditorView.jsx`, `src/services/pinRequestService.js`, `src/components/PinRequestsQueueModal.jsx`, `src/components/CustomerRMAInvitesModal.jsx`, `src/components/ArchiveAndTrashTab.jsx`, `src/App.jsx`
@@ -6044,8 +6083,8 @@ Each test scenario defines:
 
 ---
 
-## Batch 2026-12-10 (Debit Claims Ledger Overhaul — UX Audit & Supplier RTV Parity)
-- **Status:** ⏳ Pending Playwright Verification
+## ✅ COMPLETED / FINISHED — Batch 2026-12-10 (Debit Claims Ledger Overhaul — UX Audit & Supplier RTV Parity — SKIP)
+- **Status:** ✅ Verified with Playwright (`tests/18-batch-2026-12-11-verification.spec.js`)
 - **Files Changed:** `src/components/DebitClaimsTab.jsx`, `src/services/supplierClaimService.js`, `src/App.jsx`, `src/components/LedgerStatusModal.jsx`, `src/components/SupplierPickupFormModal.jsx`, `src/utils/exportLedgerXlsx.js`
 - **What to Verify with Playwright:**
   1. **Live Sidebar Count Badge:** Open `/admin` and verify **Debit Claims Ledger** in the left sidebar (Desktop & Mobile drawer) displays its live count badge matching the `Total Debit Claims` KPI card.
@@ -6057,8 +6096,8 @@ Each test scenario defines:
 
 ---
 
-## Batch 2026-12-11 (Customer RMA Lifecycle Fixes & Workflow Upgrades — 6 Items)
-- **Status:** ⏳ Pending Playwright Verification
+## ✅ COMPLETED / FINISHED — Batch 2026-12-11 (Customer RMA Lifecycle Fixes & Workflow Upgrades — 6 Items — SKIP)
+- **Status:** ✅ Verified with Playwright (`tests/18-batch-2026-12-11-verification.spec.js`)
 - **Files Changed:** `src/components/CameraCaptureModal.jsx`, `src/components/CustomerWarehouseReceiptModal.jsx`, `src/components/CustomerRejectClaimModal.jsx`, `src/components/EmailChipInput.jsx`, `src/components/CustomerPickupDispatchModal.jsx`, `src/components/CustomerDirectoryModal.jsx`, `src/services/customerDirectoryService.js`, `src/services/notificationService.js`, `api/send-email.js`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/components/SupplierPickupFormModal.jsx`, `src/utils/pickupFormPdf.js`, `src/services/catalogService.js`, `src/services/creditMemoService.js`, `src/services/supplierClaimService.js`, `src/App.jsx`, `src/components/SupplierClaimsTab.jsx`, `src/components/CustomerHubTab.jsx`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/imapReplySyncHandler.js`, `api/_lib/rmaEmailEditHandler.js`, `api/upload-photo.js`
 - **What to Verify with Playwright:**
   1. **Timestamp Camera Portal Isolation (`CustomerWarehouseReceiptModal` & `CustomerRejectClaimModal`):** Open *Confirm Warehouse Arrival* and *Reject Claim*, click **Timestamp Camera**, click inside `[data-testid="camera-capture-modal"]` and capture/select an image → assert the parent modal stays open, photo uploads cleanly (no double-array error), and `tagName` renders in the HUD.
@@ -11591,8 +11630,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   }
 
   // 4. Fetch reports (targeted single-RMA lookup when rmaNumber/reportId is specified) + catalog products
-  const targetReportId = payload?.reportId || payload?.report_id || req.query?.reportId || null;
-  const targetRmaType = String(payload?.rmaType || payload?.rma_type || req.query?.rmaType || '').trim() || null;
+  const targetReportId = body?.reportId || body?.report_id || req.query?.reportId || null;
+  const targetRmaType = String(body?.rmaType || body?.rma_type || req.query?.rmaType || '').trim() || null;
   const buildReportsQuery = () => {
     let q = db.from('rma_reports').select('*');
     if (targetReportId && /^\d+$/.test(String(targetReportId))) {
@@ -67601,17 +67640,6 @@ export default function SupplierClaimsTab({
                               </div>
                             );
                           })()}
-                          {r.ai_document_metadata?.linked_customer_rma?.rma_number && (
-                            <div className="mt-1">
-                              <span
-                                data-testid="linked-customer-rma-badge"
-                                className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-sky-50 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-800 inline-flex items-center gap-0.5"
-                                title={`Linked from Customer RMA ${r.ai_document_metadata.linked_customer_rma.rma_number}`}
-                              >
-                                Linked from Customer RMA: {r.ai_document_metadata.linked_customer_rma.rma_number}
-                              </span>
-                            </div>
-                          )}
                         </td>
                       </tr>
                     </React.Fragment>

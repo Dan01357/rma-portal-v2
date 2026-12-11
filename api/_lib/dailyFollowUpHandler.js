@@ -568,8 +568,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   }
 
   // 4. Fetch reports (targeted single-RMA lookup when rmaNumber/reportId is specified) + catalog products
-  const targetReportId = payload?.reportId || payload?.report_id || req.query?.reportId || null;
-  const targetRmaType = String(payload?.rmaType || payload?.rma_type || req.query?.rmaType || '').trim() || null;
+  const targetReportId = body?.reportId || body?.report_id || req.query?.reportId || null;
+  const targetRmaType = String(body?.rmaType || body?.rma_type || req.query?.rmaType || '').trim() || null;
   const buildReportsQuery = () => {
     let q = db.from('rma_reports').select('*');
     if (targetReportId && /^\d+$/.test(String(targetReportId))) {

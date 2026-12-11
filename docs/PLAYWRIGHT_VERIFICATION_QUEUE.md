@@ -10,11 +10,11 @@
 > - **Items #56–#59 (2026-12-09 Batch 4):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed; zero `@pingcon-test.local` leaks in `rma_settings`) & unit tests (`customerSupplierSeparation.test.mjs`, 5/5 passed).
 > - **Items #60–#63 (2026-12-10 Batch 1):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed) & unit tests (`customerDirectoryAndDispatch.test.mjs`, 6/6 passed), including fix for the async Live/Test scope-switch race in `src/components/CustomerDirectoryModal.jsx`.
 > - **Items #64–#66 (2026-12-10 Batch 2), Customer Hub Visual UX Audit Batch & Ledger Upgrades Batch (2026-12-10):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed), unit tests (`unifiedCustomerCreditMemo.test.mjs` & `tests/unit-ledger-upgrades.mjs`, 20/20 total unit assertions passed), and `npm run lint:undef` (0/132 errors), including fix for the React Error #310 hooks-order crash in `src/components/SupplierFollowUpModal.jsx` when opening **Edit Customer & Email** on Customer Hub RMAs.
-> - **Items #67–#69 (2026-12-11):** **⏳ PENDING VERIFICATION** — System-Wide Test/Live Mode Isolation, Sandbox Debit Claims uniform `(N)` badge, and Auto-Send Daily Excel Email date window & Today/Yesterday controls.
+> - **Items #67–#69 (2026-12-11), Batch 2026-12-10 (Debit Claims Ledger Overhaul), & Batch 2026-12-11 (Customer RMA Lifecycle 6 Items):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/18-batch-2026-12-11-verification.spec.js`, 3/3 passed), unit tests (`tests/unit/dailyFollowUpHandler.test.mjs`, 9/9 passed), and `npm run lint:undef` (0/132 errors), including fixes for `ReferenceError: payload is not defined` in `api/_lib/dailyFollowUpHandler.js` (L571–L572) and the duplicate `linked-customer-rma-badge` rendered in the Actions column of `src/components/SupplierClaimsTab.jsx`.
 
 ---
 
-## ⏳ PENDING — 2026-12-11 (Items #67–#69)
+## ✅ COMPLETED / FINISHED — 2026-12-11 (Items #67–#69 — SKIP)
 
 ### 67. System-Wide Test Mode vs. Live Mode Isolation
 - **Files Changed:** `src/services/catalogService.js`, `src/components/SupplierInput.jsx`, `src/components/QuickRMAActionModal.jsx`, `src/components/RmaEmailEditorView.jsx`, `src/services/pinRequestService.js`, `src/components/PinRequestsQueueModal.jsx`, `src/components/CustomerRMAInvitesModal.jsx`, `src/components/ArchiveAndTrashTab.jsx`, `src/App.jsx`
@@ -716,8 +716,8 @@
 
 ---
 
-## Batch 2026-12-10 (Debit Claims Ledger Overhaul — UX Audit & Supplier RTV Parity)
-- **Status:** ⏳ Pending Playwright Verification
+## ✅ COMPLETED / FINISHED — Batch 2026-12-10 (Debit Claims Ledger Overhaul — UX Audit & Supplier RTV Parity — SKIP)
+- **Status:** ✅ Verified with Playwright (`tests/18-batch-2026-12-11-verification.spec.js`)
 - **Files Changed:** `src/components/DebitClaimsTab.jsx`, `src/services/supplierClaimService.js`, `src/App.jsx`, `src/components/LedgerStatusModal.jsx`, `src/components/SupplierPickupFormModal.jsx`, `src/utils/exportLedgerXlsx.js`
 - **What to Verify with Playwright:**
   1. **Live Sidebar Count Badge:** Open `/admin` and verify **Debit Claims Ledger** in the left sidebar (Desktop & Mobile drawer) displays its live count badge matching the `Total Debit Claims` KPI card.
@@ -729,8 +729,8 @@
 
 ---
 
-## Batch 2026-12-11 (Customer RMA Lifecycle Fixes & Workflow Upgrades — 6 Items)
-- **Status:** ⏳ Pending Playwright Verification
+## ✅ COMPLETED / FINISHED — Batch 2026-12-11 (Customer RMA Lifecycle Fixes & Workflow Upgrades — 6 Items — SKIP)
+- **Status:** ✅ Verified with Playwright (`tests/18-batch-2026-12-11-verification.spec.js`)
 - **Files Changed:** `src/components/CameraCaptureModal.jsx`, `src/components/CustomerWarehouseReceiptModal.jsx`, `src/components/CustomerRejectClaimModal.jsx`, `src/components/EmailChipInput.jsx`, `src/components/CustomerPickupDispatchModal.jsx`, `src/components/CustomerDirectoryModal.jsx`, `src/services/customerDirectoryService.js`, `src/services/notificationService.js`, `api/send-email.js`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/components/SupplierPickupFormModal.jsx`, `src/utils/pickupFormPdf.js`, `src/services/catalogService.js`, `src/services/creditMemoService.js`, `src/services/supplierClaimService.js`, `src/App.jsx`, `src/components/SupplierClaimsTab.jsx`, `src/components/CustomerHubTab.jsx`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/imapReplySyncHandler.js`, `api/_lib/rmaEmailEditHandler.js`, `api/upload-photo.js`
 - **What to Verify with Playwright:**
   1. **Timestamp Camera Portal Isolation (`CustomerWarehouseReceiptModal` & `CustomerRejectClaimModal`):** Open *Confirm Warehouse Arrival* and *Reject Claim*, click **Timestamp Camera**, click inside `[data-testid="camera-capture-modal"]` and capture/select an image → assert the parent modal stays open, photo uploads cleanly (no double-array error), and `tagName` renders in the HUD.
