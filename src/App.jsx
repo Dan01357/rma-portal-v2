@@ -1812,8 +1812,20 @@ export default function App() {
     const barcodeStr = String(reportOrChild.barcode || '').trim();
     const explicitName = String(reportOrChild.name || reportOrChild.item_name || reportOrChild.productName || '').trim();
 
-    // Look up existing catalog entry strictly by this exact barcode
-    const existing = barcodeStr ? savedProductsList.find(p => p.barcode && String(p.barcode).trim() === barcodeStr) : null;
+    // Look up existing catalog entry: prefer exact (barcode, code) match, then Admin default for barcode, then first match
+    const reportRawCode = String(reportOrChild.code || reportOrChild.sku || '').trim();
+    const barcodeMatches = barcodeStr
+      ? savedProductsList.filter(p => p.barcode && String(p.barcode).trim() === barcodeStr)
+      : [];
+    const existing = barcodeMatches.length > 0
+      ? (
+        (reportRawCode && reportRawCode !== barcodeStr
+          ? barcodeMatches.find(p => String(p.code || '').trim().toLowerCase() === reportRawCode.toLowerCase())
+          : null) ||
+        barcodeMatches.find(p => p.is_default_for_barcode === true) ||
+        barcodeMatches[0]
+      )
+      : null;
 
     // Barcode and SKU are strictly different.
     // Filter out barcode values or unassigned placeholders from SKU
@@ -4548,15 +4560,60 @@ export default function App() {
                           </div>
                         )}
                         <div className="flex-1 min-w-0">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300 bg-emerald-200/60 dark:bg-emerald-900/60 px-2 py-0.5 rounded-full inline-block mb-0.5">
-                            Recognized Product
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300 bg-emerald-200/60 dark:bg-emerald-900/60 px-2 py-0.5 rounded-full inline-block">
+                              {detectedProduct.alternateMatches?.length > 0 ? 'Default Match' : 'Recognized Product'}
+                            </span>
+                            {detectedProduct.alternateMatches?.length > 0 && (
+                              <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-100/80 dark:bg-indigo-950/70 px-2 py-0.5 rounded-full inline-block">
+                                +{detectedProduct.alternateMatches.length} Alternate {detectedProduct.alternateMatches.length === 1 ? 'Mapping' : 'Mappings'}
+                              </span>
+                            )}
+                          </div>
                           <div className="font-bold text-slate-900 dark:text-white text-xs truncate">
                             {detectedProduct.name}
                           </div>
                           <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                            SKU: {detectedProduct.code} • ₱{Number(detectedProduct.priceWithVat || 0).toFixed(2)}
+                            SKU: {detectedProduct.code || '—'} • ₱{Number(detectedProduct.priceWithVat || 0).toFixed(2)}
                           </div>
+                          {detectedProduct.alternateMatches?.length > 0 && (
+                            <div className="mt-1.5">
+                              <select
+                                aria-label="Switch matched SKU or barcode variant"
+                                value={String(detectedProduct.id || '')}
+                                onChange={(e) => {
+                                  const nextId = e.target.value;
+                                  const allOptions = [detectedProduct, ...(detectedProduct.alternateMatches || [])];
+                                  const chosen = allOptions.find(opt => String(opt.id || '') === nextId);
+                                  if (!chosen) return;
+                                  const others = allOptions.filter(opt => String(opt.id || '') !== nextId);
+                                  const nextProd = {
+                                    ...chosen,
+                                    alternateMatches: others,
+                                    alternateMatchesCount: others.length
+                                  };
+                                  setDetectedProduct(nextProd);
+                                  if (nextProd.name) setCustomItemName(nextProd.name);
+                                  if (nextProd.unit_name || nextProd.unitName) {
+                                    const u = (nextProd.unit_name || nextProd.unitName).toLowerCase();
+                                    setUnitName(u.includes('case') ? 'case' : 'pc');
+                                  }
+                                  const pcs = Number(nextProd.pieces_per_case || nextProd.piecesPerCase || 0);
+                                  setPiecesPerCaseInput(pcs > 0 ? String(pcs) : '');
+                                }}
+                                className="w-full max-w-xs px-2 py-1 bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 rounded-lg text-[11px] font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500 cursor-pointer"
+                              >
+                                <option value={String(detectedProduct.id || '')}>
+                                  {detectedProduct.code || 'No SKU'} — {detectedProduct.name} {detectedProduct.is_default_for_barcode ? '(Default)' : ''}
+                                </option>
+                                {detectedProduct.alternateMatches.map((alt) => (
+                                  <option key={String(alt.id || `${alt.barcode}-${alt.code}`)} value={String(alt.id || '')}>
+                                    {alt.code || 'No SKU'} — {alt.name} {alt.is_default_for_barcode ? '(Default)' : ''}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
                         </div>
                       </div>
                     ) : barcodeInput.trim() ? (
@@ -5401,6 +5458,34 @@ export default function App() {
                       }}
                       onDeleteProduct={requestDeleteProduct}
                       onBulkDeleteProduct={requestBulkDeleteProducts}
+                      onSetDefaultMatch={async (prod, scope = 'both') => {
+                        try {
+                          const res = await catalogService.setDefaultProductMatch(prod, scope);
+                          if (res?.product) {
+                            const updated = res.product;
+                            setSavedProductsList(prev => prev.map(p => {
+                              if (p.id === updated.id) {
+                                return {
+                                  ...p,
+                                  is_default_for_barcode: updated.is_default_for_barcode,
+                                  is_default_for_sku: updated.is_default_for_sku
+                                };
+                              }
+                              let next = p;
+                              if (updated.is_default_for_barcode && String(p.barcode || '').trim() === String(updated.barcode || '').trim()) {
+                                next = { ...next, is_default_for_barcode: false };
+                              }
+                              if (updated.is_default_for_sku && updated.code && String(p.code || '').trim().toLowerCase() === String(updated.code || '').trim().toLowerCase()) {
+                                next = { ...next, is_default_for_sku: false };
+                              }
+                              return next;
+                            }));
+                            showToast(`Default Match set to ${updated.code || updated.name} (${updated.barcode})`, 'success');
+                          }
+                        } catch (err) {
+                          showToast(err?.message || 'Failed to update Default Match.', 'error');
+                        }
+                      }}
                       currentUser={currentUser}
                     />
                   )}
@@ -5769,6 +5854,7 @@ export default function App() {
           restoreQuickRmaIfPending();
         }}
         product={editingProduct}
+        savedProducts={savedProductsList}
         currentUser={currentUser}
         onSaved={async (prod) => {
           const barcode = prod?.barcode ? String(prod.barcode).trim() : '';
@@ -5783,16 +5869,19 @@ export default function App() {
           const aeEmail = prod?.ae_email || prod?.aeEmail || null;
 
           if (barcode) {
-            // Optimistically update in-memory reports state so UI shows Logged & SKU immediately.
+            // Optimistically update in-memory reports state ONLY for pending/unidentified reports or reports matching this SKU
             // Strict Customer Hub separation: NEVER backfill catalog supplier_name onto customer_inbound RMAs!
             setRecentReportsList(prev => prev.map(rep => {
-              if (rep.barcode && String(rep.barcode).trim() === barcode) {
+              const sameBarcode = rep.barcode && String(rep.barcode).trim() === barcode;
+              const isPendingUnidentified = rep.status === 'pending_admin_details' || String(rep.name || '').toLowerCase().includes('unidentified');
+              const sameSkuOrBlank = !rep.code || !code || String(rep.code).trim().toLowerCase() === String(code).trim().toLowerCase();
+              if (sameBarcode && (isPendingUnidentified || sameSkuOrBlank)) {
                 const isSupplierRep = rep.rma_type === 'supplier_outbound';
                 return {
                   ...rep,
                   name: name || rep.name,
                   code: code || rep.code,
-                  status: 'under_inspection',
+                  status: isPendingUnidentified ? 'under_inspection' : rep.status,
                   ...(isSupplierRep ? { supplier_name: supplierName } : {}),
                   price: price,
                   price_with_vat: priceWithVat,
@@ -5803,9 +5892,14 @@ export default function App() {
               return rep;
             }));
 
-            // Optimistically update savedProductsList
+            // Optimistically update savedProductsList by numeric ID (or exact barcode+code pair) and sync sibling default flags
             setSavedProductsList(prev => {
-              const idx = prev.findIndex(p => p.barcode && String(p.barcode).trim() === barcode);
+              const savedId = prod?.id;
+              const codeLower = String(code || '').trim().toLowerCase();
+              const idx = prev.findIndex(p =>
+                (savedId !== undefined && savedId !== null && p.id === savedId) ||
+                (String(p.barcode || '').trim() === barcode && String(p.code || '').trim().toLowerCase() === codeLower)
+              );
               const newEntry = {
                 ...(idx >= 0 ? prev[idx] : {}),
                 ...prod,
@@ -5821,16 +5915,25 @@ export default function App() {
                 supplier_name: supplierName,
                 is_verified: true
               };
-              if (idx >= 0) {
-                const next = [...prev];
-                next[idx] = newEntry;
+              const updatedList = idx >= 0
+                ? prev.map((p, i) => (i === idx ? newEntry : p))
+                : [newEntry, ...prev];
+
+              return updatedList.map((p) => {
+                if (newEntry.id && p.id === newEntry.id) return p;
+                let next = p;
+                if (newEntry.is_default_for_barcode && String(p.barcode || '').trim() === barcode) {
+                  next = { ...next, is_default_for_barcode: false };
+                }
+                if (newEntry.is_default_for_sku && codeLower && String(p.code || '').trim().toLowerCase() === codeLower) {
+                  next = { ...next, is_default_for_sku: false };
+                }
                 return next;
-              }
-              return [...prev, newEntry];
+              });
             });
 
-            // Persist to Supabase rma_reports matching barcode.
-            // Strict Customer Hub separation: ONLY write catalog supplier_name to supplier_outbound rows!
+            // Persist to Supabase rma_reports ONLY for pending_admin_details / unidentified rows matching this barcode
+            // (so adding or editing a sibling SKU on a shared barcode never overwrites historical RMAs for another SKU)
             try {
               const { data: matchedPending } = await supabase
                 .from('rma_reports')
@@ -5849,20 +5952,27 @@ export default function App() {
                 status: 'under_inspection'
               };
 
-              await supabase
-                .from('rma_reports')
-                .update({
-                  ...commonSyncFields,
-                  supplier_name: supplierName
-                })
-                .eq('barcode', barcode)
-                .eq('rma_type', 'supplier_outbound');
+              if (matchedPending && matchedPending.length > 0) {
+                const pendingSupplierIds = matchedPending.filter(r => r.rma_type === 'supplier_outbound').map(r => r.id).filter(Boolean);
+                const pendingCustomerIds = matchedPending.filter(r => r.rma_type !== 'supplier_outbound').map(r => r.id).filter(Boolean);
 
-              await supabase
-                .from('rma_reports')
-                .update(commonSyncFields)
-                .eq('barcode', barcode)
-                .neq('rma_type', 'supplier_outbound');
+                if (pendingSupplierIds.length > 0) {
+                  await supabase
+                    .from('rma_reports')
+                    .update({
+                      ...commonSyncFields,
+                      supplier_name: supplierName
+                    })
+                    .in('id', pendingSupplierIds);
+                }
+
+                if (pendingCustomerIds.length > 0) {
+                  await supabase
+                    .from('rma_reports')
+                    .update(commonSyncFields)
+                    .in('id', pendingCustomerIds);
+                }
+              }
 
               // If this return was waiting for SKU assignment, dispatch the official RMA report notification email!
               if (matchedPending && matchedPending.length > 0) {

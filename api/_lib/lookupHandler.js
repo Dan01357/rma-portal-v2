@@ -231,8 +231,112 @@ function normalizeLookupItem(raw, source, fallbackBarcode = null) {
     company: raw.company || null,
     is_verified: isErply || isMock ? true : (raw.is_verified !== false),
     isVerified: isErply || isMock ? true : (raw.is_verified !== false),
+    is_default_for_barcode: Boolean(raw.is_default_for_barcode),
+    is_default_for_sku: Boolean(raw.is_default_for_sku),
     source
   };
+}
+
+function selectBestProductMatch(rows, cleanQuery) {
+  const valid = (Array.isArray(rows) ? rows : []).filter(
+    (item) => item && !item.name?.startsWith('[DELETED]') && !String(item.barcode || '').startsWith('__CONFIG_')
+  );
+  if (valid.length === 0) return { primary: null, alternates: [], matchedBy: null };
+
+  const clean = String(cleanQuery || '').trim();
+  const cleanLower = clean.toLowerCase();
+
+  const barcodeMatches = valid.filter((r) => String(r.barcode || '').trim() === clean);
+  const skuMatches = valid.filter((r) => String(r.code || '').trim().toLowerCase() === cleanLower);
+
+  const matchedBy = barcodeMatches.length > 0 ? 'barcode' : (skuMatches.length > 0 ? 'sku' : 'barcode');
+  const pool = barcodeMatches.length > 0 ? barcodeMatches : (skuMatches.length > 0 ? skuMatches : valid);
+  const defaultField = matchedBy === 'sku' ? 'is_default_for_sku' : 'is_default_for_barcode';
+
+  const sorted = [...pool].sort((a, b) => {
+    const defA = a[defaultField] === true ? 1 : 0;
+    const defB = b[defaultField] === true ? 1 : 0;
+    if (defA !== defB) return defB - defA;
+
+    const verA = a.is_verified !== false ? 1 : 0;
+    const verB = b.is_verified !== false ? 1 : 0;
+    if (verA !== verB) return verB - verA;
+
+    const timeA = a.updated_at ? new Date(a.updated_at).getTime() : 0;
+    const timeB = b.updated_at ? new Date(b.updated_at).getTime() : 0;
+    if (timeA !== timeB) return timeB - timeA;
+
+    return (Number(b.id) || 0) - (Number(a.id) || 0);
+  });
+
+  return {
+    primary: sorted[0] || null,
+    alternates: sorted.slice(1),
+    matchedBy
+  };
+}
+
+async function cacheErplyProductSafely(normalized) {
+  const cleanBarcode = String(normalized?.barcode || '').trim();
+  if (!cleanBarcode) return;
+  const cleanCode = normalized?.code ? String(normalized.code).trim() : null;
+
+  let existingQuery = supabase
+    .from('products')
+    .select('id, is_default_for_barcode, is_default_for_sku')
+    .eq('barcode', cleanBarcode);
+
+  existingQuery = cleanCode ? existingQuery.eq('code', cleanCode) : existingQuery.is('code', null);
+  const { data: existingRows } = await existingQuery.limit(1);
+
+  const payload = {
+    barcode: cleanBarcode,
+    code: cleanCode,
+    name: normalized.name,
+    supplier_name: normalized.supplier_name,
+    price: normalized.price,
+    price_with_vat: normalized.price_with_vat,
+    brand_name: normalized.brand_name,
+    unit_name: normalized.unit_name,
+    is_verified: true,
+    updated_at: new Date().toISOString()
+  };
+
+  if (existingRows && existingRows.length > 0) {
+    await supabase.from('products').update(payload).eq('id', existingRows[0].id);
+    return;
+  }
+
+  // Check if any row already holds default for this barcode or SKU
+  const { data: barcodeDefaults } = await supabase
+    .from('products')
+    .select('id')
+    .eq('barcode', cleanBarcode)
+    .eq('is_default_for_barcode', true)
+    .limit(1);
+
+  let hasSkuDefault = false;
+  if (cleanCode) {
+    const { data: skuDefaults } = await supabase
+      .from('products')
+      .select('id')
+      .ilike('code', cleanCode)
+      .eq('is_default_for_sku', true)
+      .limit(1);
+    hasSkuDefault = Boolean(skuDefaults && skuDefaults.length > 0);
+  }
+
+  const insertPayload = {
+    ...payload,
+    is_default_for_barcode: !(barcodeDefaults && barcodeDefaults.length > 0),
+    is_default_for_sku: cleanCode ? !hasSkuDefault : false
+  };
+
+  const { error: insertErr } = await supabase.from('products').insert(insertPayload);
+  if (insertErr && /is_default_for_/i.test(String(insertErr.message || ''))) {
+    // Graceful fallback if migration hasn't been applied yet
+    await supabase.from('products').insert(payload);
+  }
 }
 
 /**
@@ -493,21 +597,31 @@ export default async function handler(req, res) {
     }
 
     try {
-      // 1. Check Supabase 'products' table first (Priority 1)
+      // 1. Check Supabase 'products' table first (Priority 1) — evaluate all matching rows for Many-to-Many default matching
       const { data: supaProds, error: supaErr } = await supabase
         .from('products')
         .select('*')
         .or(`barcode.eq.${cleanBarcode},code.ilike.${cleanBarcode}`)
-        .limit(1);
+        .limit(50);
 
       if (!supaErr && supaProds && supaProds.length > 0) {
-        const item = supaProds[0];
-        if (!item.name?.startsWith('[DELETED]')) {
+        const { primary, alternates, matchedBy } = selectBestProductMatch(supaProds, cleanBarcode);
+        if (primary) {
+          const normalizedPrimary = normalizeLookupItem(primary, 'database');
+          const normalizedAlternates = alternates.map((alt) => normalizeLookupItem(alt, 'database'));
           return sendJson(res, 200, {
             success: true,
             found: true,
             source: 'database',
-            product: normalizeLookupItem(item, 'database')
+            matchedBy,
+            alternateMatchesCount: normalizedAlternates.length,
+            alternateMatches: normalizedAlternates,
+            product: {
+              ...normalizedPrimary,
+              matchedBy,
+              alternateMatchesCount: normalizedAlternates.length,
+              alternateMatches: normalizedAlternates
+            }
           });
         }
       }
@@ -562,20 +676,9 @@ export default async function handler(req, res) {
       if (matchedItem) {
         const normalized = normalizeLookupItem(matchedItem, 'erply_api', cleanBarcode);
 
-        // Cache into Supabase so subsequent scans find it directly in Supabase
+        // Cache into Supabase safely by (barcode, code) without overwriting sibling SKU mappings
         try {
-          await supabase.from('products').upsert({
-            barcode: normalized.barcode,
-            code: normalized.code,
-            name: normalized.name,
-            supplier_name: normalized.supplier_name,
-            price: normalized.price,
-            price_with_vat: normalized.price_with_vat,
-            brand_name: normalized.brand_name,
-            unit_name: normalized.unit_name,
-            is_verified: true,
-            updated_at: new Date().toISOString()
-          }, { onConflict: 'barcode' });
+          await cacheErplyProductSafely(normalized);
         } catch (err) {}
 
         return sendJson(res, 200, {
@@ -638,7 +741,7 @@ export default async function handler(req, res) {
       if (supaItems && Array.isArray(supaItems)) {
         for (const item of supaItems) {
           if (item.name?.startsWith('[DELETED]') || item.barcode?.startsWith('__CONFIG_')) continue;
-          const key = String(item.barcode || item.code || item.id).trim().toLowerCase();
+          const key = `${String(item.barcode || '').trim().toLowerCase()}::${String(item.code || '').trim().toLowerCase()}`;
           if (!seenKeys.has(key)) {
             seenKeys.add(key);
             results.push(normalizeLookupItem(item, 'database'));
@@ -683,7 +786,7 @@ export default async function handler(req, res) {
         for (const batch of responses) {
           for (const item of batch) {
             const normalized = normalizeLookupItem(item, 'erply_api');
-            const prodKey = String(normalized.barcode || normalized.code || normalized.id).trim().toLowerCase();
+            const prodKey = `${String(normalized.barcode || '').trim().toLowerCase()}::${String(normalized.code || '').trim().toLowerCase()}`;
             if (!seenKeys.has(prodKey)) {
               seenKeys.add(prodKey);
               results.push(normalized);
@@ -696,7 +799,7 @@ export default async function handler(req, res) {
       for (const mock of INITIAL_PRODUCTS) {
         const matchText = `${mock.name} ${mock.brand || ''} ${mock.category || ''} ${mock.sku || ''} ${mock.barcode || ''}`.toLowerCase();
         if (matchText.includes(cleanSearch.toLowerCase())) {
-          const mockKey = String(mock.barcode || mock.sku || mock.id).trim().toLowerCase();
+          const mockKey = `${String(mock.barcode || '').trim().toLowerCase()}::${String(mock.sku || '').trim().toLowerCase()}`;
           if (!seenKeys.has(mockKey)) {
             seenKeys.add(mockKey);
             results.push(normalizeLookupItem(mock, 'verified_catalog'));

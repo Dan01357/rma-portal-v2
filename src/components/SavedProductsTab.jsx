@@ -18,7 +18,9 @@ import {
   ArrowUp,
   ArrowDown,
   Filter,
-  RotateCcw
+  RotateCcw,
+  Star,
+  Layers
 } from 'lucide-react';
 import ImageLightboxModal from './ImageLightboxModal';
 import TablePagination from './TablePagination';
@@ -32,6 +34,7 @@ export default function SavedProductsTab({
   onEditProduct, 
   onDeleteProduct,
   onBulkDeleteProduct,
+  onSetDefaultMatch,
   currentUser 
 }) {
   const [filterQuery, setFilterQuery] = useState('');
@@ -41,6 +44,7 @@ export default function SavedProductsTab({
   const [sortDirection, setSortDirection] = useState('desc');
   const [selectedLightbox, setSelectedLightbox] = useState(null);
   const [copiedBarcode, setCopiedBarcode] = useState(null);
+  const [settingDefaultId, setSettingDefaultId] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [selectedProductIds, setSelectedProductIds] = useState(new Set());
@@ -88,6 +92,37 @@ export default function SavedProductsTab({
     return Array.from(set).sort();
   }, [products]);
 
+  // Detect shared barcodes (1 Barcode -> Many SKUs) and shared SKUs (1 SKU -> Many Barcodes)
+  const { barcodeCounts, skuCounts, sharedMappingsCount } = useMemo(() => {
+    const bMap = new Map();
+    const sMap = new Map();
+    products.forEach(p => {
+      const b = String(p.barcode || '').trim();
+      const s = String(p.code || p.sku || '').trim().toLowerCase();
+      if (b) bMap.set(b, (bMap.get(b) || 0) + 1);
+      if (s) sMap.set(s, (sMap.get(s) || 0) + 1);
+    });
+    let sharedRows = 0;
+    products.forEach(p => {
+      const b = String(p.barcode || '').trim();
+      const s = String(p.code || p.sku || '').trim().toLowerCase();
+      if ((b && (bMap.get(b) || 0) > 1) || (s && (sMap.get(s) || 0) > 1)) {
+        sharedRows++;
+      }
+    });
+    return { barcodeCounts: bMap, skuCounts: sMap, sharedMappingsCount: sharedRows };
+  }, [products]);
+
+  const handleSetDefaultClick = async (product) => {
+    if (!onSetDefaultMatch || !product?.id) return;
+    setSettingDefaultId(product.id);
+    try {
+      await onSetDefaultMatch(product, 'both');
+    } finally {
+      setSettingDefaultId(null);
+    }
+  };
+
   // Handle column header sorting
   const handleSort = (field) => {
     if (sortField === field) {
@@ -122,9 +157,15 @@ export default function SavedProductsTab({
         if (s !== filterSupplier) return false;
       }
 
-      // Status filter
+      // Status / Mapping filter
       if (filterStatus === 'verified' && p.is_verified === false) return false;
       if (filterStatus === 'pending' && p.is_verified !== false) return false;
+      if (filterStatus === 'shared') {
+        const b = String(p.barcode || '').trim();
+        const s = String(p.code || p.sku || '').trim().toLowerCase();
+        const isShared = (b && (barcodeCounts.get(b) || 0) > 1) || (s && (skuCounts.get(s) || 0) > 1);
+        if (!isShared) return false;
+      }
 
       return true;
     });
@@ -172,7 +213,7 @@ export default function SavedProductsTab({
     });
 
     return list;
-  }, [products, filterQuery, filterSupplier, filterStatus, sortField, sortDirection]);
+  }, [products, filterQuery, filterSupplier, filterStatus, sortField, sortDirection, barcodeCounts, skuCounts]);
 
   // Paginated slice
   const paginatedProducts = useMemo(() => {
@@ -367,6 +408,7 @@ export default function SavedProductsTab({
               <option value="all">All Status</option>
               <option value="verified">Verified Only</option>
               <option value="pending">Pending Verification</option>
+              <option value="shared">Shared Barcodes / SKUs ({sharedMappingsCount})</option>
             </select>
 
             {/* Reset Filters Button */}
@@ -536,6 +578,19 @@ export default function SavedProductsTab({
                   const photoSrc = product.image_url || product.imageUrl;
                   const isCopied = copiedBarcode === product.barcode;
                   const isSelected = selectedProductIds.has(product.id || product.barcode);
+                  const cleanBarcode = String(product.barcode || '').trim();
+                  const cleanSkuLower = String(product.code || product.sku || '').trim().toLowerCase();
+                  const sharedBarcodeCount = cleanBarcode ? (barcodeCounts.get(cleanBarcode) || 0) : 0;
+                  const sharedSkuCount = cleanSkuLower ? (skuCounts.get(cleanSkuLower) || 0) : 0;
+                  const isSharedBarcode = sharedBarcodeCount > 1;
+                  const isSharedSku = sharedSkuCount > 1;
+                  const isSharedAny = isSharedBarcode || isSharedSku;
+                  const isDefaultBarcode = Boolean(product.is_default_for_barcode);
+                  const isDefaultSku = Boolean(product.is_default_for_sku);
+                  const needsDefaultAction =
+                    (isSharedBarcode && !isDefaultBarcode) ||
+                    (isSharedSku && !isDefaultSku);
+                  const isPromoting = settingDefaultId === product.id;
 
                   return (
                     <tr 
@@ -595,34 +650,66 @@ export default function SavedProductsTab({
                         )}
                       </td>
 
-                      {/* 3. Barcode with copy button */}
+                      {/* 3. Barcode with copy button & Shared Barcode / Default badge */}
                       <td className="py-2 px-1.5">
-                        <div className="flex items-center gap-1 font-mono font-bold text-slate-800 dark:text-slate-200 text-[11px]">
-                          <span>{product.barcode}</span>
-                          <button
-                            type="button"
-                            onClick={() => copyToClipboard(product.barcode)}
-                            className="p-0.5 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md transition-colors shrink-0"
-                            title="Copy barcode"
-                          >
-                            {isCopied ? (
-                              <Check className="w-3 h-3 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3 h-3" />
-                            )}
-                          </button>
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1 font-mono font-bold text-slate-800 dark:text-slate-200 text-[11px]">
+                            <span>{product.barcode}</span>
+                            <button
+                              type="button"
+                              onClick={() => copyToClipboard(product.barcode)}
+                              className="p-0.5 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md transition-colors shrink-0"
+                              title="Copy barcode"
+                            >
+                              {isCopied ? (
+                                <Check className="w-3 h-3 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                            </button>
+                          </div>
+                          {isSharedBarcode && (
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap">
+                                <Layers className="w-2.5 h-2.5 shrink-0" />
+                                Shared ({sharedBarcodeCount} SKUs)
+                              </span>
+                              {isDefaultBarcode && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 whitespace-nowrap">
+                                  <Star className="w-2.5 h-2.5 fill-current shrink-0" />
+                                  Default Match
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </td>
 
-                      {/* 4. SKU / Code */}
+                      {/* 4. SKU / Code with Shared SKU / Default badge */}
                       <td className="py-2 px-1.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                        {product.code ? (
-                          <span className="font-bold text-slate-700 dark:text-slate-200">
-                            {product.code}
-                          </span>
-                        ) : (
-                          <span className="text-slate-300 dark:text-slate-600 italic">—</span>
-                        )}
+                        <div className="space-y-1">
+                          {product.code ? (
+                            <span className="font-bold text-slate-700 dark:text-slate-200 block whitespace-nowrap">
+                              {product.code}
+                            </span>
+                          ) : (
+                            <span className="text-slate-300 dark:text-slate-600 italic">—</span>
+                          )}
+                          {isSharedSku && (
+                            <div className="flex flex-wrap items-center gap-1 font-sans">
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 whitespace-nowrap">
+                                <Layers className="w-2.5 h-2.5 shrink-0" />
+                                Shared ({sharedSkuCount} Barcodes)
+                              </span>
+                              {isDefaultSku && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 whitespace-nowrap">
+                                  <Star className="w-2.5 h-2.5 fill-current shrink-0" />
+                                  Default SKU
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </td>
 
                       {/* 5. Product Name */}
@@ -665,9 +752,26 @@ export default function SavedProductsTab({
                         </span>
                       </td>
 
-                      {/* 10. Actions: Edit & Delete */}
-                      <td className="py-2 px-1.5 text-right w-16">
+                      {/* 10. Actions: Set Default Match, Edit & Delete */}
+                      <td className="py-2 px-1.5 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1">
+                          {canEdit && onSetDefaultMatch && isSharedAny && needsDefaultAction && (
+                            <button
+                              type="button"
+                              disabled={isPromoting}
+                              onClick={() => handleSetDefaultClick(product)}
+                              data-testid={`set-default-match-btn-${product.id}`}
+                              className="px-2 py-1 text-[10px] font-black text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 border border-amber-300 dark:border-amber-700 rounded-lg inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                              title="Set this SKU/Barcode pair as the automatic Default Match on scan"
+                            >
+                              {isPromoting ? (
+                                <RefreshCw className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <Star className="w-3 h-3" />
+                              )}
+                              <span>Set as Default Match</span>
+                            </button>
+                          )}
                           {canEdit && (
                             <button
                               type="button"
@@ -762,6 +866,19 @@ export default function SavedProductsTab({
             const hasPhoto = Boolean(product.image_url || product.imageUrl);
             const photoSrc = product.image_url || product.imageUrl;
             const isSelected = selectedProductIds.has(product.id || product.barcode);
+            const cleanBarcode = String(product.barcode || '').trim();
+            const cleanSkuLower = String(product.code || product.sku || '').trim().toLowerCase();
+            const sharedBarcodeCount = cleanBarcode ? (barcodeCounts.get(cleanBarcode) || 0) : 0;
+            const sharedSkuCount = cleanSkuLower ? (skuCounts.get(cleanSkuLower) || 0) : 0;
+            const isSharedBarcode = sharedBarcodeCount > 1;
+            const isSharedSku = sharedSkuCount > 1;
+            const isSharedAny = isSharedBarcode || isSharedSku;
+            const isDefaultBarcode = Boolean(product.is_default_for_barcode);
+            const isDefaultSku = Boolean(product.is_default_for_sku);
+            const needsDefaultAction =
+              (isSharedBarcode && !isDefaultBarcode) ||
+              (isSharedSku && !isDefaultSku);
+            const isPromoting = settingDefaultId === product.id;
 
             return (
               <div 
@@ -825,6 +942,29 @@ export default function SavedProductsTab({
                       <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1 truncate">
                         Barcode: <strong className="text-slate-800 dark:text-slate-200">{product.barcode}</strong>
                       </div>
+
+                      {isSharedAny && (
+                        <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                          {isSharedBarcode && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                              <Layers className="w-2.5 h-2.5" />
+                              Shared Barcode ({sharedBarcodeCount} SKUs)
+                            </span>
+                          )}
+                          {isSharedSku && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                              <Layers className="w-2.5 h-2.5" />
+                              Shared SKU ({sharedSkuCount} Barcodes)
+                            </span>
+                          )}
+                          {((isSharedBarcode && isDefaultBarcode) || (isSharedSku && isDefaultSku)) && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                              <Star className="w-2.5 h-2.5 fill-current" />
+                              Default Match
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -854,8 +994,20 @@ export default function SavedProductsTab({
                   </div>
                 </div>
 
-                {/* Actions: Edit & Delete */}
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-end gap-1.5">
+                {/* Actions: Set Default Match, Edit & Delete */}
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex flex-wrap items-center justify-end gap-1.5">
+                  {canEdit && onSetDefaultMatch && isSharedAny && needsDefaultAction && (
+                    <button
+                      type="button"
+                      disabled={isPromoting}
+                      onClick={() => handleSetDefaultClick(product)}
+                      className="px-2.5 py-1.5 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 rounded-xl text-[11px] font-black flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                      title="Set as automatic Default Match on scan"
+                    >
+                      {isPromoting ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Star className="w-3 h-3" />}
+                      <span>Set as Default Match</span>
+                    </button>
+                  )}
                   {canEdit && (
                     <button
                       type="button"

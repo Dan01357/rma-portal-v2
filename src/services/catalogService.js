@@ -595,8 +595,177 @@ export const catalogService = {
       ae_email: raw.ae_email || null,
       company: options.company !== undefined ? options.company : (raw.company || null),
       isVerified: options.forceVerified ? true : (raw.isVerified !== false && raw.is_verified !== false),
+      is_default_for_barcode: Boolean(raw.is_default_for_barcode),
+      is_default_for_sku: Boolean(raw.is_default_for_sku),
+      matchedBy: raw.matchedBy || options.matchedBy || null,
+      alternateMatchesCount: Number(raw.alternateMatchesCount ?? options.alternateMatchesCount ?? 0) || 0,
+      alternateMatches: Array.isArray(raw.alternateMatches)
+        ? raw.alternateMatches
+        : (Array.isArray(options.alternateMatches) ? options.alternateMatches : []),
       source: sourceLabel
     };
+  },
+
+  _selectBestProductMatch(rows, cleanQuery) {
+    const valid = (Array.isArray(rows) ? rows : []).filter(
+      (item) => item && !item.name?.startsWith('[DELETED]') && !String(item.barcode || '').startsWith('__CONFIG_')
+    );
+    if (valid.length === 0) return { primary: null, alternates: [], matchedBy: null };
+
+    const clean = String(cleanQuery || '').trim();
+    const cleanLower = clean.toLowerCase();
+
+    const barcodeMatches = valid.filter((r) => String(r.barcode || '').trim() === clean);
+    const skuMatches = valid.filter((r) => String(r.code || '').trim().toLowerCase() === cleanLower);
+
+    const matchedBy = barcodeMatches.length > 0 ? 'barcode' : (skuMatches.length > 0 ? 'sku' : 'barcode');
+    const pool = barcodeMatches.length > 0 ? barcodeMatches : (skuMatches.length > 0 ? skuMatches : valid);
+    const defaultField = matchedBy === 'sku' ? 'is_default_for_sku' : 'is_default_for_barcode';
+
+    const sorted = [...pool].sort((a, b) => {
+      const defA = a[defaultField] === true ? 1 : 0;
+      const defB = b[defaultField] === true ? 1 : 0;
+      if (defA !== defB) return defB - defA;
+
+      const verA = a.is_verified !== false ? 1 : 0;
+      const verB = b.is_verified !== false ? 1 : 0;
+      if (verA !== verB) return verB - verA;
+
+      const timeA = a.updated_at ? new Date(a.updated_at).getTime() : 0;
+      const timeB = b.updated_at ? new Date(b.updated_at).getTime() : 0;
+      if (timeA !== timeB) return timeB - timeA;
+
+      return (Number(b.id) || 0) - (Number(a.id) || 0);
+    });
+
+    return {
+      primary: sorted[0] || null,
+      alternates: sorted.slice(1),
+      matchedBy
+    };
+  },
+
+  /**
+   * Safely upsert a product row by exact (barcode, code) pair (or numeric id) without
+   * overwriting sibling SKUs sharing a barcode or sibling barcodes sharing an SKU.
+   */
+  async _upsertProductByPair(rawPayload, { existingId = null, isDefaultForBarcode = undefined, isDefaultForSku = undefined } = {}) {
+    const cleanBarcode = String(rawPayload?.barcode || '').trim();
+    if (!cleanBarcode) throw new Error('Product Barcode is required.');
+    const cleanCode = rawPayload?.code ? String(rawPayload.code).trim() : null;
+
+    let matchedRow = null;
+    if (existingId !== null && existingId !== undefined && /^\d+$/.test(String(existingId).trim())) {
+      const { data: byId } = await supabase
+        .from('products')
+        .select('id, barcode, code, is_default_for_barcode, is_default_for_sku')
+        .eq('id', Number(existingId))
+        .limit(1);
+      if (byId && byId.length > 0) matchedRow = byId[0];
+    }
+
+    if (!matchedRow) {
+      let pairQ = supabase
+        .from('products')
+        .select('id, barcode, code, is_default_for_barcode, is_default_for_sku')
+        .eq('barcode', cleanBarcode);
+      pairQ = cleanCode ? pairQ.eq('code', cleanCode) : pairQ.is('code', null);
+      const { data: byPair } = await pairQ.limit(1);
+      if (byPair && byPair.length > 0) matchedRow = byPair[0];
+    }
+
+    let targetDefaultBarcode = typeof isDefaultForBarcode === 'boolean'
+      ? isDefaultForBarcode
+      : matchedRow?.is_default_for_barcode;
+    if (targetDefaultBarcode === undefined) {
+      const { data: defB } = await supabase
+        .from('products')
+        .select('id')
+        .eq('barcode', cleanBarcode)
+        .eq('is_default_for_barcode', true)
+        .limit(1);
+      targetDefaultBarcode = !(defB && defB.length > 0);
+    }
+
+    let targetDefaultSku = typeof isDefaultForSku === 'boolean'
+      ? isDefaultForSku
+      : matchedRow?.is_default_for_sku;
+    if (targetDefaultSku === undefined) {
+      if (cleanCode) {
+        const { data: defS } = await supabase
+          .from('products')
+          .select('id')
+          .ilike('code', cleanCode)
+          .eq('is_default_for_sku', true)
+          .limit(1);
+        targetDefaultSku = !(defS && defS.length > 0);
+      } else {
+        targetDefaultSku = false;
+      }
+    }
+
+    // Clear sibling defaults before promoting (respects partial unique indexes)
+    if (targetDefaultBarcode === true) {
+      let clearB = supabase
+        .from('products')
+        .update({ is_default_for_barcode: false })
+        .eq('barcode', cleanBarcode)
+        .eq('is_default_for_barcode', true);
+      if (matchedRow?.id) clearB = clearB.neq('id', matchedRow.id);
+      await clearB.catch?.(() => {}) || clearB;
+    }
+    if (targetDefaultSku === true && cleanCode) {
+      let clearS = supabase
+        .from('products')
+        .update({ is_default_for_sku: false })
+        .ilike('code', cleanCode)
+        .eq('is_default_for_sku', true);
+      if (matchedRow?.id) clearS = clearS.neq('id', matchedRow.id);
+      await clearS.catch?.(() => {}) || clearS;
+    }
+
+    const rowPayload = {
+      ...rawPayload,
+      barcode: cleanBarcode,
+      code: cleanCode,
+      is_default_for_barcode: Boolean(targetDefaultBarcode),
+      is_default_for_sku: Boolean(cleanCode && targetDefaultSku),
+      updated_at: new Date().toISOString()
+    };
+
+    const executeWrite = async (payloadToWrite) => {
+      if (matchedRow?.id) {
+        return await supabase
+          .from('products')
+          .update(payloadToWrite)
+          .eq('id', matchedRow.id)
+          .select()
+          .single();
+      }
+      return await supabase
+        .from('products')
+        .insert([payloadToWrite])
+        .select()
+        .single();
+    };
+
+    let { data, error } = await executeWrite(rowPayload);
+
+    // Strip unknown columns defensively (e.g., before SQL migration is applied) and retry
+    for (let attempt = 0; attempt < 3 && error; attempt++) {
+      const errMsg = String(error?.message || '');
+      const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column products\.([a-zA-Z0-9_]+) does not exist/i);
+      if (colMatch && colMatch[1] && colMatch[1] in rowPayload) {
+        delete rowPayload[colMatch[1]];
+        const retry = await executeWrite(rowPayload);
+        data = retry.data;
+        error = retry.error;
+      } else {
+        break;
+      }
+    }
+
+    return { data, error };
   },
 
   async findProduct(barcodeOrQuery) {
@@ -621,10 +790,17 @@ export const catalogService = {
           const sourceLabel = json.source === 'database'
             ? 'Supabase Database (Yours)'
             : (json.source === 'erply_api' ? 'ERPLY POS/ERP Catalog (Live API)' : 'Wholesale Master Catalog');
-          const matchedProd = this._normalizeCatalogProduct(p, sourceLabel, clean);
+          const rawAlternates = Array.isArray(json.alternateMatches)
+            ? json.alternateMatches
+            : (Array.isArray(p.alternateMatches) ? p.alternateMatches : []);
+          const normalizedAlternates = rawAlternates.map((alt) => this._normalizeCatalogProduct(alt, sourceLabel, clean));
+          const matchedProd = this._normalizeCatalogProduct(p, sourceLabel, clean, {
+            matchedBy: json.matchedBy || p.matchedBy || null,
+            alternateMatchesCount: json.alternateMatchesCount ?? normalizedAlternates.length,
+            alternateMatches: normalizedAlternates
+          });
           if (this._productLookupCache) {
             this._productLookupCache.set(clean, matchedProd);
-            if (matchedProd.barcode) this._productLookupCache.set(String(matchedProd.barcode).trim(), matchedProd);
           }
           return matchedProd;
         }
@@ -658,9 +834,9 @@ export const catalogService = {
       const liveProduct = await purchaseOrdersApi.findProductByBarcode(clean);
       if (liveProduct) {
         const normalizedLive = this._normalizeCatalogProduct(liveProduct, 'ERPLY POS/ERP Catalog (Live API)', clean, { forceVerified: true });
-        // Cache into Supabase products table asynchronously so subsequent searches are instant
+        // Cache into Supabase products table safely by (barcode, code) without overwriting sibling SKUs
         try {
-          supabase.from('products').upsert([{
+          this._upsertProductByPair({
             barcode: normalizedLive.barcode || clean,
             code: normalizedLive.code,
             name: normalizedLive.name,
@@ -669,9 +845,8 @@ export const catalogService = {
             price_with_vat: normalizedLive.price_with_vat,
             brand_name: normalizedLive.brand_name,
             unit_name: normalizedLive.unit_name,
-            is_verified: true,
-            updated_at: new Date().toISOString()
-          }], { onConflict: 'barcode' }).then(() => {}).catch(() => {});
+            is_verified: true
+          }).catch(() => {});
         } catch (cErr) {}
 
         return normalizedLive;
@@ -681,36 +856,26 @@ export const catalogService = {
     }
 
     // 3. Direct Supabase Fallback (if serverless API endpoint was offline or in local client dev)
+    // Evaluates ALL matching rows and prioritizes Admin Default Matching
     try {
-      let supaItem = null;
-      const { data: byBarcode, error: errBarcode } = await supabase
+      const { data: supaRows, error: errSupa } = await supabase
         .from('products')
         .select('*')
-        .eq('barcode', clean)
-        .limit(1);
+        .or(`barcode.eq.${clean},code.ilike.${clean}`)
+        .limit(50);
 
-      if (!errBarcode && byBarcode && byBarcode.length > 0) {
-        if (!byBarcode[0].name?.startsWith('[DELETED]')) {
-          supaItem = byBarcode[0];
+      if (!errSupa && supaRows && supaRows.length > 0) {
+        const { primary, alternates, matchedBy } = this._selectBestProductMatch(supaRows, clean);
+        if (primary) {
+          const normalizedAlternates = alternates.map((alt) =>
+            this._normalizeCatalogProduct(alt, 'Supabase Database (Yours)', clean)
+          );
+          return this._normalizeCatalogProduct(primary, 'Supabase Database (Yours)', clean, {
+            matchedBy,
+            alternateMatchesCount: normalizedAlternates.length,
+            alternateMatches: normalizedAlternates
+          });
         }
-      }
-
-      if (!supaItem) {
-        const { data: byCode, error: errCode } = await supabase
-          .from('products')
-          .select('*')
-          .ilike('code', clean)
-          .limit(1);
-
-        if (!errCode && byCode && byCode.length > 0) {
-          if (!byCode[0].name?.startsWith('[DELETED]')) {
-            supaItem = byCode[0];
-          }
-        }
-      }
-
-      if (supaItem) {
-        return this._normalizeCatalogProduct(supaItem, 'Supabase Database (Yours)', clean);
       }
     } catch (e) {
       console.warn('Supabase lookup exception:', e.message);
@@ -763,7 +928,7 @@ export const catalogService = {
         if (json.success && Array.isArray(json.products)) {
           proxyCount = json.products.length;
           for (const item of json.products) {
-            const key = String(item.barcode || item.code || item.id).trim().toLowerCase();
+            const key = `${String(item.barcode || '').trim().toLowerCase()}::${String(item.code || item.sku || '').trim().toLowerCase()}`;
             if (!seenKeys.has(key)) {
               seenKeys.add(key);
               results.push(this._normalizeCatalogProduct(item, item.source || 'Server Catalog API'));
@@ -781,7 +946,7 @@ export const catalogService = {
         const erplyItems = await purchaseOrdersApi.searchProducts(clean, limit);
         if (Array.isArray(erplyItems)) {
           for (const item of erplyItems) {
-            const key = String(item.barcode || item.code || item.id).trim().toLowerCase();
+            const key = `${String(item.barcode || '').trim().toLowerCase()}::${String(item.code || item.sku || '').trim().toLowerCase()}`;
             if (!seenKeys.has(key)) {
               seenKeys.add(key);
               results.push(this._normalizeCatalogProduct(item, item.source || 'erply_api', null, { forceVerified: true }));
@@ -805,7 +970,7 @@ export const catalogService = {
       if (!error && supaItems && Array.isArray(supaItems)) {
         for (const item of supaItems) {
           if (item.name?.startsWith('[DELETED]') || item.barcode?.startsWith('__CONFIG_')) continue;
-          const key = String(item.barcode || item.code || item.id).trim().toLowerCase();
+          const key = `${String(item.barcode || '').trim().toLowerCase()}::${String(item.code || '').trim().toLowerCase()}`;
           if (!seenKeys.has(key)) {
             seenKeys.add(key);
             results.push(this._normalizeCatalogProduct(item, 'Supabase Database (Custom)'));
@@ -820,7 +985,7 @@ export const catalogService = {
     for (const mock of INITIAL_PRODUCTS) {
       const matchText = `${mock.name} ${mock.brand || ''} ${mock.category || ''} ${mock.sku || ''} ${mock.barcode || ''}`.toLowerCase();
       if (matchText.includes(cleanLower)) {
-        const key = String(mock.barcode || mock.sku || mock.id).trim().toLowerCase();
+        const key = `${String(mock.barcode || '').trim().toLowerCase()}::${String(mock.sku || '').trim().toLowerCase()}`;
         if (!seenKeys.has(key)) {
           seenKeys.add(key);
           results.push(this._normalizeCatalogProduct(mock, 'Wholesale Verified Catalog', null, {
@@ -888,9 +1053,29 @@ export const catalogService = {
   },
 
   /**
-   * ADMIN ACTION: Add a brand new product to the saved catalog
+   * ADMIN ACTION: Add a brand new product mapping to the saved catalog
+   * Supports Many-to-Many SKU <-> Barcode mappings without overwriting sibling records.
    */
-  async createProduct({ barcode, code, name, supplierName, price, priceWithVat, brandName, unitName, pieces_per_case, piecesPerCase, imageUrl, aeName, aeEmail, company }) {
+  async createProduct({
+    barcode,
+    code,
+    name,
+    supplierName,
+    price,
+    priceWithVat,
+    brandName,
+    unitName,
+    pieces_per_case,
+    piecesPerCase,
+    imageUrl,
+    aeName,
+    aeEmail,
+    company,
+    isDefaultForBarcode,
+    isDefaultForSku,
+    is_default_for_barcode,
+    is_default_for_sku
+  }) {
     const cleanBarcode = String(barcode || '').trim();
     if (!cleanBarcode) throw new Error('Product Barcode is required.');
     if (!name || !name.trim()) throw new Error('Product Name is required.');
@@ -914,35 +1099,20 @@ export const catalogService = {
       ae_name: aeName ? aeName.trim() : null,
       ae_email: aeEmail ? aeEmail.trim() : null,
       company: company ? company.trim() : null,
-      is_verified: true,
-      updated_at: new Date().toISOString()
+      is_verified: true
     };
 
-    let savedData = null;
-    let saveError = null;
+    const resolvedDefBarcode = typeof isDefaultForBarcode === 'boolean'
+      ? isDefaultForBarcode
+      : (typeof is_default_for_barcode === 'boolean' ? is_default_for_barcode : undefined);
+    const resolvedDefSku = typeof isDefaultForSku === 'boolean'
+      ? isDefaultForSku
+      : (typeof is_default_for_sku === 'boolean' ? is_default_for_sku : undefined);
 
-    const { data, error } = await supabase
-      .from('products')
-      .upsert([newProd], { onConflict: 'barcode' })
-      .select()
-      .single();
-
-    if (!error && data) {
-      savedData = data;
-    } else {
-      saveError = error;
-      // If error mentions unknown column, strip and retry
-      const errMsg = String(error?.message || '');
-      const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column products\.([a-zA-Z0-9_]+) does not exist/i);
-      if (colMatch && colMatch[1] && colMatch[1] in newProd) {
-        delete newProd[colMatch[1]];
-        const retry = await supabase.from('products').upsert([newProd], { onConflict: 'barcode' }).select().single();
-        if (!retry.error) {
-          savedData = retry.data;
-          saveError = null;
-        }
-      }
-    }
+    const { data: savedData, error: saveError } = await this._upsertProductByPair(newProd, {
+      isDefaultForBarcode: resolvedDefBarcode,
+      isDefaultForSku: resolvedDefSku
+    });
 
     if (saveError || !savedData) {
       throw new Error(`Failed to save product: ${saveError?.message || 'Database insert failed'}`);
@@ -954,14 +1124,34 @@ export const catalogService = {
       piecesPerCase: resolvedPcs ? Number(resolvedPcs) : null
     };
 
-    this.notifyChange('product-created', { barcode: cleanBarcode, product: enrichedProduct });
+    if (this._productLookupCache) this._productLookupCache.clear();
+    this.notifyChange('product-created', { barcode: cleanBarcode, code: newProd.code, product: enrichedProduct });
     return { success: true, product: enrichedProduct };
   },
 
   /**
-   * ADMIN ACTION: Edit an existing product record
+   * ADMIN ACTION: Edit an existing product record (matched strictly by numeric ID when available)
    */
-  async updateProduct(id, { barcode, code, name, supplierName, price, priceWithVat, brandName, unitName, pieces_per_case, piecesPerCase, imageUrl, aeName, aeEmail, company }) {
+  async updateProduct(id, {
+    barcode,
+    code,
+    name,
+    supplierName,
+    price,
+    priceWithVat,
+    brandName,
+    unitName,
+    pieces_per_case,
+    piecesPerCase,
+    imageUrl,
+    aeName,
+    aeEmail,
+    company,
+    isDefaultForBarcode,
+    isDefaultForSku,
+    is_default_for_barcode,
+    is_default_for_sku
+  }) {
     if (!id && !barcode) throw new Error('Product identifier required for update.');
 
     const resolvedPcs = (pieces_per_case !== undefined && pieces_per_case !== null) ? pieces_per_case : piecesPerCase;
@@ -975,9 +1165,41 @@ export const catalogService = {
       }
     }
 
+    const isNumericId = id !== undefined && id !== null && (typeof id === 'number' || (/^\d+$/.test(String(id).trim()) && !String(id).startsWith('prod_')));
+    const cleanBarcode = String(barcode || '').trim();
+    const cleanCode = code !== undefined ? (code ? code.trim() : null) : undefined;
+
+    const resolvedDefBarcode = typeof isDefaultForBarcode === 'boolean'
+      ? isDefaultForBarcode
+      : (typeof is_default_for_barcode === 'boolean' ? is_default_for_barcode : undefined);
+    const resolvedDefSku = typeof isDefaultForSku === 'boolean'
+      ? isDefaultForSku
+      : (typeof is_default_for_sku === 'boolean' ? is_default_for_sku : undefined);
+
+    // Clear sibling defaults before promoting this row
+    if (resolvedDefBarcode === true && cleanBarcode) {
+      let clearB = supabase
+        .from('products')
+        .update({ is_default_for_barcode: false })
+        .eq('barcode', cleanBarcode)
+        .eq('is_default_for_barcode', true);
+      if (isNumericId) clearB = clearB.neq('id', Number(id));
+      await clearB;
+    }
+    if (resolvedDefSku === true && cleanCode) {
+      let clearS = supabase
+        .from('products')
+        .update({ is_default_for_sku: false })
+        .ilike('code', cleanCode)
+        .eq('is_default_for_sku', true);
+      if (isNumericId) clearS = clearS.neq('id', Number(id));
+      await clearS;
+    }
+
     const updates = {
+      barcode: isNumericId && cleanBarcode ? cleanBarcode : undefined,
       name: name ? name.trim() : undefined,
-      code: code !== undefined ? (code ? code.trim() : null) : undefined,
+      code: cleanCode,
       supplier_name: supplierName ? supplierName.trim() : undefined,
       price: price !== undefined ? Number(price || 0) : undefined,
       price_with_vat: priceWithVat !== undefined ? Number(priceWithVat || price || 0) : undefined,
@@ -987,6 +1209,8 @@ export const catalogService = {
       ae_name: aeName !== undefined ? (aeName ? aeName.trim() : null) : undefined,
       ae_email: aeEmail !== undefined ? (aeEmail ? aeEmail.trim() : null) : undefined,
       company: company !== undefined ? (company ? company.trim() : null) : undefined,
+      is_default_for_barcode: resolvedDefBarcode,
+      is_default_for_sku: cleanCode === null ? false : resolvedDefSku,
       is_verified: true,
       updated_at: new Date().toISOString()
     };
@@ -994,37 +1218,40 @@ export const catalogService = {
     // Remove undefined values
     Object.keys(updates).forEach(key => updates[key] === undefined && delete updates[key]);
 
-    const isNumericId = id !== undefined && id !== null && (typeof id === 'number' || (/^\d+$/.test(String(id).trim()) && !String(id).startsWith('prod_')));
-    const cleanBarcode = String(barcode || '').trim();
-
     let query = supabase.from('products').update(updates);
     if (isNumericId) {
       query = query.eq('id', Number(id));
     } else if (cleanBarcode) {
       query = query.eq('barcode', cleanBarcode);
+      if (cleanCode) query = query.eq('code', cleanCode);
     } else {
       throw new Error('Valid numeric product ID or barcode required for update.');
     }
 
     let { data, error } = await query.select();
 
-    if (error) {
+    for (let attempt = 0; attempt < 3 && error; attempt++) {
       const errMsg = String(error?.message || '');
       const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column products\.([a-zA-Z0-9_]+) does not exist/i);
       if (colMatch && colMatch[1] && colMatch[1] in updates) {
         delete updates[colMatch[1]];
         let retryQuery = supabase.from('products').update(updates);
         if (isNumericId) retryQuery = retryQuery.eq('id', Number(id));
-        else if (cleanBarcode) retryQuery = retryQuery.eq('barcode', cleanBarcode);
+        else if (cleanBarcode) {
+          retryQuery = retryQuery.eq('barcode', cleanBarcode);
+          if (cleanCode) retryQuery = retryQuery.eq('code', cleanCode);
+        }
         const retryRes = await retryQuery.select();
         data = retryRes.data;
         error = retryRes.error;
+      } else {
+        break;
       }
     }
 
     if (error) throw new Error(`Failed to update product: ${error.message}`);
 
-    // If update returned 0 rows because product wasn't in table yet, upsert via createProduct
+    // If update returned 0 rows because product wasn't in table yet, create via createProduct
     if ((!data || data.length === 0) && cleanBarcode) {
       return await this.createProduct({
         barcode: cleanBarcode,
@@ -1039,7 +1266,9 @@ export const catalogService = {
         imageUrl,
         aeName,
         aeEmail,
-        company
+        company,
+        isDefaultForBarcode: resolvedDefBarcode,
+        isDefaultForSku: resolvedDefSku
       });
     }
 
@@ -1049,8 +1278,73 @@ export const catalogService = {
       piecesPerCase: resolvedPcs ? Number(resolvedPcs) : null
     } : null;
 
-    this.notifyChange('product-updated', { id, barcode, updates });
+    if (this._productLookupCache) this._productLookupCache.clear();
+    this.notifyChange('product-updated', { id, barcode: cleanBarcode, code: cleanCode, updates });
     return { success: true, product: updatedProd };
+  },
+
+  /**
+   * ADMIN ACTION: Promote a specific product row as the Default Match for its barcode and/or SKU.
+   * Ensures at most one default per barcode and one default per SKU.
+   */
+  async setDefaultProductMatch(productOrId, scope = 'both') {
+    const productId = typeof productOrId === 'object' && productOrId !== null ? productOrId.id : productOrId;
+    if (!productId || !/^\d+$/.test(String(productId).trim())) {
+      throw new Error('Valid numeric product ID is required to set Default Match.');
+    }
+
+    const numericId = Number(productId);
+    const { data: target, error: fetchErr } = await supabase
+      .from('products')
+      .select('*')
+      .eq('id', numericId)
+      .single();
+
+    if (fetchErr || !target) {
+      throw new Error(`Product #${numericId} not found.`);
+    }
+
+    const updateBarcodeDefault = scope === 'barcode' || scope === 'both';
+    const updateSkuDefault = (scope === 'sku' || scope === 'both') && Boolean(target.code && String(target.code).trim());
+
+    if (updateBarcodeDefault && target.barcode) {
+      const { error: clearBErr } = await supabase
+        .from('products')
+        .update({ is_default_for_barcode: false })
+        .eq('barcode', target.barcode)
+        .eq('is_default_for_barcode', true)
+        .neq('id', numericId);
+      if (clearBErr) throw new Error(`Failed clearing sibling barcode default: ${clearBErr.message}`);
+    }
+
+    if (updateSkuDefault && target.code) {
+      const { error: clearSErr } = await supabase
+        .from('products')
+        .update({ is_default_for_sku: false })
+        .ilike('code', String(target.code).trim())
+        .eq('is_default_for_sku', true)
+        .neq('id', numericId);
+      if (clearSErr) throw new Error(`Failed clearing sibling SKU default: ${clearSErr.message}`);
+    }
+
+    const patch = { updated_at: new Date().toISOString() };
+    if (updateBarcodeDefault) patch.is_default_for_barcode = true;
+    if (updateSkuDefault) patch.is_default_for_sku = true;
+
+    const { data: updated, error: updErr } = await supabase
+      .from('products')
+      .update(patch)
+      .eq('id', numericId)
+      .select('*')
+      .single();
+
+    if (updErr) {
+      throw new Error(`Failed setting Default Match: ${updErr.message}`);
+    }
+
+    if (this._productLookupCache) this._productLookupCache.clear();
+    this.notifyChange('product-default-updated', { id: numericId, barcode: target.barcode, code: target.code, product: updated });
+    return { success: true, product: updated };
   },
 
   /**
@@ -1094,14 +1388,47 @@ export const catalogService = {
     }
 
     let deleteError = null;
+    let deletedRow = null;
 
+    // Delete strictly by ID when available so sibling SKUs sharing the same barcode are never wiped!
     if (id) {
-      const { error } = await supabase.from('products').delete().eq('id', id);
+      const { data, error } = await supabase.from('products').delete().eq('id', id).select('id, barcode, code, is_default_for_barcode, is_default_for_sku');
       if (error) deleteError = error;
+      else if (data && data.length > 0) deletedRow = data[0];
+    } else if (barcode) {
+      const { data, error } = await supabase.from('products').delete().eq('barcode', barcode).select('id, barcode, code, is_default_for_barcode, is_default_for_sku');
+      if (error) deleteError = error;
+      else if (data && data.length > 0) deletedRow = data[0];
     }
-    if (barcode) {
-      const { error } = await supabase.from('products').delete().eq('barcode', barcode);
-      if (error && !deleteError) deleteError = error;
+
+    // If the deleted row held a default flag, promote the most recently updated remaining sibling
+    if (!deleteError && deletedRow) {
+      try {
+        if (deletedRow.is_default_for_barcode && deletedRow.barcode) {
+          const { data: nextB } = await supabase
+            .from('products')
+            .select('id')
+            .eq('barcode', deletedRow.barcode)
+            .order('updated_at', { ascending: false })
+            .limit(1);
+          if (nextB && nextB.length > 0) {
+            await supabase.from('products').update({ is_default_for_barcode: true }).eq('id', nextB[0].id);
+          }
+        }
+        if (deletedRow.is_default_for_sku && deletedRow.code) {
+          const { data: nextS } = await supabase
+            .from('products')
+            .select('id')
+            .ilike('code', String(deletedRow.code).trim())
+            .order('updated_at', { ascending: false })
+            .limit(1);
+          if (nextS && nextS.length > 0) {
+            await supabase.from('products').update({ is_default_for_sku: true }).eq('id', nextS[0].id);
+          }
+        }
+      } catch (promoteErr) {
+        console.warn('Non-blocking sibling default promotion notice:', promoteErr?.message || promoteErr);
+      }
     }
 
     if (deleteError) {
@@ -1132,15 +1459,17 @@ export const catalogService = {
     if (!Array.isArray(productsList) || productsList.length === 0) return { success: true, count: 0 };
     
     const ids = productsList.map(p => p.id).filter(id => id !== undefined && id !== null);
-    const barcodes = productsList.map(p => p.barcode).filter(Boolean);
+    const barcodeOnly = productsList
+      .filter(p => (p.id === undefined || p.id === null) && p.barcode)
+      .map(p => p.barcode);
 
     let deleteError = null;
     if (ids.length > 0) {
       const { error } = await supabase.from('products').delete().in('id', ids);
       if (error) deleteError = error;
     }
-    if (barcodes.length > 0) {
-      const { error } = await supabase.from('products').delete().in('barcode', barcodes);
+    if (barcodeOnly.length > 0) {
+      const { error } = await supabase.from('products').delete().in('barcode', barcodeOnly);
       if (error && !deleteError) deleteError = error;
     }
 
@@ -1584,31 +1913,24 @@ export const catalogService = {
 
     // 3. Catalog database synchronization (asynchronous non-blocking to ensure instant submission):
     if (isKnown) {
-      // Auto-upsert into Supabase products table so the catalog retains the item and allows admin to assign an AE
-      supabase
-        .from('products')
-        .upsert([
-          {
-            barcode: cleanBarcode,
-            code: (resolvedProduct.code && resolvedProduct.code !== cleanBarcode) ? resolvedProduct.code : (resolvedProduct.sku && resolvedProduct.sku !== cleanBarcode ? resolvedProduct.sku : null),
-            name: resolvedProduct.name,
-            supplier_name: resolvedProduct.supplier_name || resolvedProduct.supplierName || 'Pending Assignment',
-            price: Number(resolvedProduct.price || 0),
-            price_with_vat: Number(resolvedProduct.price_with_vat || resolvedProduct.priceWithVat || resolvedProduct.price || 0),
-            brand_name: resolvedProduct.brand_name || resolvedProduct.brandName || null,
-            unit_name: resolvedProduct.unit_name || resolvedProduct.unitName || 'pc',
-            image_url: resolvedProduct.image_url || resolvedProduct.imageUrl || null,
-            ae_name: resolvedProduct.ae_name || resolvedProduct.aeName || null,
-            ae_email: resolvedProduct.ae_email || resolvedProduct.aeEmail || null,
-            company: resolvedProduct.company || null,
-            is_verified: true,
-            updated_at: new Date().toISOString()
-          }
-        ], { onConflict: 'barcode' })
-        .then(() => {})
-        .catch(err => {
-          console.warn('Catalog auto-sync notice:', err?.message || err);
-        });
+      // Auto-sync into Supabase products table safely by (barcode, code) without overwriting sibling SKUs
+      this._upsertProductByPair({
+        barcode: cleanBarcode,
+        code: (resolvedProduct.code && resolvedProduct.code !== cleanBarcode) ? resolvedProduct.code : (resolvedProduct.sku && resolvedProduct.sku !== cleanBarcode ? resolvedProduct.sku : null),
+        name: resolvedProduct.name,
+        supplier_name: resolvedProduct.supplier_name || resolvedProduct.supplierName || 'Pending Assignment',
+        price: Number(resolvedProduct.price || 0),
+        price_with_vat: Number(resolvedProduct.price_with_vat || resolvedProduct.priceWithVat || resolvedProduct.price || 0),
+        brand_name: resolvedProduct.brand_name || resolvedProduct.brandName || null,
+        unit_name: resolvedProduct.unit_name || resolvedProduct.unitName || 'pc',
+        image_url: resolvedProduct.image_url || resolvedProduct.imageUrl || null,
+        ae_name: resolvedProduct.ae_name || resolvedProduct.aeName || null,
+        ae_email: resolvedProduct.ae_email || resolvedProduct.aeEmail || null,
+        company: resolvedProduct.company || null,
+        is_verified: true
+      }).catch(err => {
+        console.warn('Catalog auto-sync notice:', err?.message || err);
+      });
     }
     // Note: If item is uncatalogued, we DO NOT insert into products database.
     // Uncatalogued returns remain strictly within rma_reports until an admin manually assigns an SKU.
@@ -2344,22 +2666,12 @@ export const catalogService = {
       updated_at: new Date().toISOString()
     };
 
-    // 1. Upsert or update product catalog
+    // 1. Safely upsert product catalog by (barcode, code) pair without overwriting sibling SKUs
     try {
-      const { error: prodErr } = await supabase
-        .from('products')
-        .upsert({
-          barcode: cleanBarcode,
-          ...updates
-        }, { onConflict: 'barcode' });
-
-      if (prodErr) {
-        // Fallback to update if upsert had a constraint mismatch
-        await supabase
-          .from('products')
-          .update(updates)
-          .eq('barcode', cleanBarcode);
-      }
+      await this._upsertProductByPair({
+        barcode: cleanBarcode,
+        ...updates
+      });
     } catch (err) {
       console.warn('Product catalog update notice:', err.message);
     }

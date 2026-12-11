@@ -657,6 +657,20 @@
   3. `CustomerWarehouseReceiptModal`: open on 2+ RMAs → assert header subtitle says `Consolidated Batch (2 RMAs)` (not `Single RMA`), **`✓ Mark All Expected`** button (`[data-testid="receipt-mark-all-expected-btn"]`) fills all expected quantities in 1 click, and **`Timestamp Camera`** button is present alongside file upload (and in `CustomerRejectClaimModal`).
   4. `CustomerPickupDispatchModal`: assert `Valid ID Type` is a native `<select>` dropdown and `Transport Vehicle Plate Number` placeholder renders lowercase `e.g. NBC-1234`.
 
+### 61. Flexible Many-to-Many SKU ↔ Barcode Mapping & Admin Default Matching
+- **Files Changed:** `migrate_flexible_sku_barcode_defaults.sql`, `api/_lib/lookupHandler.js`, `api/v1/products/index.js`, `api/v1/products/[id].js`, `src/services/catalogService.js`, `src/services/purchaseOrdersApi.js`, `src/components/SavedProductsTab.jsx`, `src/components/ProductEditModal.jsx`, `src/App.jsx`
+- **What to Verify with Playwright:**
+  1. **1 Barcode → Many SKUs (Non-Destructive Save & Shared Badges):**
+     - In **Admin → Verified Products Catalog**, click **Add Product** and save SKU `SKU-SHARED-A` under Barcode `4809990001111` (checked as Default Match).
+     - Click **Add Product** again and save SKU `SKU-SHARED-B` under the **same** Barcode `4809990001111` (unchecked as Default Match).
+     - Assert **both** rows appear in `SavedProductsTab` (Rows List & Grid Cards), both display `Shared (2 SKUs)` / `Shared Barcode (2 SKUs)`, `SKU-SHARED-A` displays `Default Match`, and `SKU-SHARED-B` displays the one-click **`Set as Default Match`** button.
+  2. **Admin Default Matching on Scan & Alternate SKU Switcher:**
+     - Open the Public Intake Portal and scan/enter `4809990001111` → assert `GET /api/v1/products/lookup?barcode=4809990001111` resolves to `SKU-SHARED-A` with `alternateMatchesCount: 1` and renders the `Default Match` + `+1 Alternate Mapping` badge with the optional SKU switch dropdown.
+     - Return to `SavedProductsTab`, click **`Set as Default Match`** on `SKU-SHARED-B` (or toggle `Set as Default Match when this Barcode is scanned` inside `ProductEditModal`), then re-scan `4809990001111` → assert the scanner now resolves immediately to `SKU-SHARED-B`.
+  3. **1 SKU → Many Barcodes & Sibling-Safe Delete:**
+     - Save a second Barcode `4809990002222` under existing SKU `SKU-SHARED-A` → assert both rows show `Shared (2 Barcodes)` / `Shared SKU (2 Barcodes)` and `Default SKU` controls.
+     - Delete `SKU-SHARED-B` from `SavedProductsTab` → assert `SKU-SHARED-A` remains intact in the catalog (no sibling wipe).
+
 
 ---
 

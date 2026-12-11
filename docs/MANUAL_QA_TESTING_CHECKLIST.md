@@ -42,6 +42,19 @@ Each test scenario defines:
     3. Both Timestamp Camera and Upload Photo(s) upload via base64 JSON (`catalogService.uploadPhoto`) with immediate thumbnails, lightbox preview, and remove buttons (zero `Base64 fileData is required` error).
     4. `[Pickup Team Dispatched]` email uses the enterprise template with Destination Company/Store & Address, Driver/Vehicle Details, Itemized Breakdown, Dispatch & Customer Damage Photos — and omits 10-day countdown, RTV Debit Claim wording, and PDF attachments.
 
+### 1.0B Flexible Many-to-Many SKU ↔ Barcode Mapping & Admin Default Matching
+- [ ] **TC-CATALOG-M2M-01 (1 Barcode → Multiple SKUs & One-Click Default Match)**
+  * **Location**: Admin Sidebar → **Saved Products Catalog** (`SavedProductsTab`) + `ProductEditModal` + Public Intake Scanner
+  * **Action**: Click **Add Product**, save SKU A under a barcode with **Set as Default Match when this Barcode is scanned** checked. Click **Add Product** again and save SKU B under the **same** barcode. Filter by `Shared Barcodes / SKUs`. Scan the barcode on Public Intake, then click **Set as Default Match** on SKU B and re-scan.
+  * **Expected Behavior**:
+    1. Both rows persist cleanly under composite unique index `(barcode, COALESCE(code, ''))` without overwriting each other.
+    2. Both rows display `Shared (2 SKUs)` badges; only the active default shows `★ Default Match`.
+    3. First scan resolves automatically to SKU A (showing `Default Match` + `+1 Alternate Mapping` dropdown); after clicking **Set as Default Match** on SKU B, the next scan resolves automatically to SKU B.
+- [ ] **TC-CATALOG-M2M-02 (1 SKU → Multiple Barcodes & Sibling-Safe Delete)**
+  * **Location**: Admin Sidebar → **Saved Products Catalog** (`SavedProductsTab`)
+  * **Action**: Add a second barcode for an existing SKU (e.g., after a manufacturer barcode change). Verify `Shared (2 Barcodes)` badges and `Default SKU` controls. Delete one mapping row and confirm the sibling row remains untouched.
+  * **Expected Behavior**: Deleting a single row by numeric `id` never deletes sibling rows sharing the same barcode or SKU; if the deleted row held the default flag, the next most recently updated sibling is promoted automatically.
+
 ### 1.0 Google Identity Lock & Station Authentication
 - [ ] **TC-GATE-01 (Direct Public URL Access Blocking)**
   * **Location**: Public Root (`/`)

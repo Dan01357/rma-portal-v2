@@ -16,7 +16,9 @@ import {
   UserCheck, 
   Building2,
   ChevronDown,
-  Lock
+  Lock,
+  Star,
+  Layers
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { authService } from '../services/authService';
@@ -28,13 +30,16 @@ import EmailRecipientsEditor from './EmailRecipientsEditor';
 import CameraCaptureModal from './CameraCaptureModal';
 import { stampWatermarkOnImage } from '../utils/cameraWatermark';
 
-export default function ProductEditModal({ isOpen, onClose, product, onSaved, onDeleted, currentUser }) {
+export default function ProductEditModal({ isOpen, onClose, product, savedProducts = [], onSaved, onDeleted, currentUser }) {
   const isEditing = Boolean(product && product.id && (typeof product.id === 'number' || (/^\d+$/.test(String(product.id).trim()) && !String(product.id).startsWith('prod_'))));
-  const isExistingBarcode = Boolean(product && product.barcode);
+  // Lock barcode ONLY when assigning SKU to a newly scanned uncatalogued RMA (not when editing catalog or adding a new product)
+  const isLockedScannedBarcode = Boolean(!isEditing && product && product.barcode);
 
   const [name, setName] = useState('');
   const [barcode, setBarcode] = useState('');
   const [code, setCode] = useState('');
+  const [isDefaultForBarcode, setIsDefaultForBarcode] = useState(true);
+  const [isDefaultForSku, setIsDefaultForSku] = useState(true);
   const [supplierName, setSupplierName] = useState('');
   const [price, setPrice] = useState('');
   const [priceWithVat, setPriceWithVat] = useState('');
@@ -140,6 +145,12 @@ export default function ProductEditModal({ isOpen, onClose, product, onSaved, on
 
         // Default unified company
         setCompany('Wholesale Distribution');
+        setIsDefaultForBarcode(
+          typeof product.is_default_for_barcode === 'boolean' ? product.is_default_for_barcode : true
+        );
+        setIsDefaultForSku(
+          typeof product.is_default_for_sku === 'boolean' ? product.is_default_for_sku : true
+        );
       } else {
         // Reset for new product
         setName('');
@@ -154,6 +165,8 @@ export default function ProductEditModal({ isOpen, onClose, product, onSaved, on
         setPhotoPreview(null);
         setSelectedAe(null);
         setCompany('Wholesale Distribution');
+        setIsDefaultForBarcode(true);
+        setIsDefaultForSku(true);
       }
       setPhotoFile(null);
       setAeSearch('');
@@ -274,6 +287,20 @@ export default function ProductEditModal({ isOpen, onClose, product, onSaved, on
     }
   };
 
+  // Live sibling awareness for Many-to-Many SKU <-> Barcode mappings
+  const siblingMappings = useMemo(() => {
+    const cleanB = String(barcode || '').trim();
+    const cleanC = String(code || '').trim().toLowerCase();
+    const currentId = isEditing ? Number(product?.id) : null;
+    const sameBarcode = cleanB
+      ? savedProducts.filter(p => String(p.barcode || '').trim() === cleanB && (!currentId || Number(p.id) !== currentId))
+      : [];
+    const sameSku = cleanC
+      ? savedProducts.filter(p => String(p.code || p.sku || '').trim().toLowerCase() === cleanC && (!currentId || Number(p.id) !== currentId))
+      : [];
+    return { sameBarcode, sameSku };
+  }, [savedProducts, barcode, code, isEditing, product]);
+
   // Filter employees for AE Search
   const filteredEmployees = useMemo(() => {
     const q = aeSearch.toLowerCase().trim();
@@ -321,7 +348,9 @@ export default function ProductEditModal({ isOpen, onClose, product, onSaved, on
         aeEmail: selectedAe?.email || null,
         ae_name: selectedAe?.name || null,
         ae_email: selectedAe?.email || null,
-        company: company
+        company: company,
+        isDefaultForBarcode: Boolean(isDefaultForBarcode),
+        isDefaultForSku: Boolean(code.trim() && isDefaultForSku)
       };
 
       let savedProductData;
@@ -500,7 +529,7 @@ export default function ProductEditModal({ isOpen, onClose, product, onSaved, on
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
                     Barcode / QR Code *
                   </label>
-                  {isExistingBarcode && (
+                  {isLockedScannedBarcode && (
                     <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 flex items-center gap-1">
                       <Lock className="w-3 h-3 text-slate-400" />
                       Locked Scanned Barcode
@@ -510,17 +539,17 @@ export default function ProductEditModal({ isOpen, onClose, product, onSaved, on
                 <input
                   type="text"
                   required
-                  readOnly={isExistingBarcode}
-                  disabled={isExistingBarcode}
+                  readOnly={isLockedScannedBarcode}
+                  disabled={isLockedScannedBarcode}
                   value={barcode}
-                  onChange={(e) => !isExistingBarcode && setBarcode(e.target.value)}
+                  onChange={(e) => !isLockedScannedBarcode && setBarcode(e.target.value)}
                   placeholder="e.g. 4800016551857"
                   className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold border ${
-                    isExistingBarcode
+                    isLockedScannedBarcode
                       ? 'bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 cursor-not-allowed select-all'
                       : 'bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-slate-800'
                   }`}
-                  title={isExistingBarcode ? "Scanned barcode is locked during SKU assignment to prevent data corruption." : "Enter product barcode"}
+                  title={isLockedScannedBarcode ? "Scanned barcode is locked during SKU assignment to prevent data corruption." : "Enter product barcode (multiple SKUs can share a barcode)"}
                 />
               </div>
 
@@ -539,6 +568,73 @@ export default function ProductEditModal({ isOpen, onClose, product, onSaved, on
                     skuError ? 'border-rose-500 focus:border-rose-600' : 'border-slate-300 dark:border-slate-700 focus:border-blue-600'
                   } rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:bg-white dark:focus:bg-slate-800`}
                 />
+              </div>
+            </div>
+
+            {/* BARCODE & SKU DEFAULT MATCHING (MANY-TO-MANY MAPPING CONTROL) */}
+            <div className="p-3.5 bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/70 rounded-2xl space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-black text-indigo-950 dark:text-indigo-200">
+                  <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400 shrink-0" />
+                  <span>Scanner Default Match</span>
+                </div>
+                {(siblingMappings.sameBarcode.length > 0 || siblingMappings.sameSku.length > 0) && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 dark:bg-indigo-900/70 text-indigo-800 dark:text-indigo-200">
+                    <Layers className="w-3 h-3" />
+                    Shared Mapping
+                  </span>
+                )}
+              </div>
+
+              {(siblingMappings.sameBarcode.length > 0 || siblingMappings.sameSku.length > 0) && (
+                <div className="text-[11px] text-indigo-900 dark:text-indigo-200 bg-white/80 dark:bg-slate-900/60 border border-indigo-200/80 dark:border-indigo-800 rounded-xl px-2.5 py-2 space-y-0.5">
+                  {siblingMappings.sameBarcode.length > 0 && (
+                    <div>
+                      <strong>{siblingMappings.sameBarcode.length}</strong> other catalog {siblingMappings.sameBarcode.length === 1 ? 'record shares' : 'records share'} this barcode ({siblingMappings.sameBarcode.slice(0, 3).map(s => s.code || s.name).join(', ')}{siblingMappings.sameBarcode.length > 3 ? '…' : ''}). Saving a new SKU preserves existing records.
+                    </div>
+                  )}
+                  {siblingMappings.sameSku.length > 0 && (
+                    <div>
+                      <strong>{siblingMappings.sameSku.length}</strong> other {siblingMappings.sameSku.length === 1 ? 'barcode shares' : 'barcodes share'} this SKU ({siblingMappings.sameSku.slice(0, 3).map(s => s.barcode).join(', ')}{siblingMappings.sameSku.length > 3 ? '…' : ''}).
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="flex items-start gap-2 cursor-pointer text-[11px] font-bold text-slate-800 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={isDefaultForBarcode}
+                    onChange={(e) => setIsDefaultForBarcode(e.target.checked)}
+                    data-testid="product-edit-default-barcode-checkbox"
+                    className="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                  />
+                  <span>
+                    Set as Default Match when this Barcode is scanned
+                    <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                      Automatically selects this SKU on every barcode scan.
+                    </span>
+                  </span>
+                </label>
+
+                {code.trim() && (
+                  <label className="flex items-start gap-2 cursor-pointer text-[11px] font-bold text-slate-800 dark:text-slate-200">
+                    <input
+                      type="checkbox"
+                      checked={isDefaultForSku}
+                      onChange={(e) => setIsDefaultForSku(e.target.checked)}
+                      data-testid="product-edit-default-sku-checkbox"
+                      className="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                    />
+                    <span>
+                      Set as Default Match when this SKU is looked up
+                      <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                        Automatically resolves to this barcode when searching by SKU.
+                      </span>
+                    </span>
+                  </label>
+                )}
               </div>
             </div>
 

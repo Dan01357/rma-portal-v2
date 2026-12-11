@@ -153,15 +153,33 @@ export const purchaseOrdersApi = {
         localStorage.setItem('rma_po_api_key', clean);
         clearUnauthorized();
 
-        // Sync to cloud so mobile devices have instant access
+        // Sync to cloud so mobile devices have instant access (safe select-then-update/insert without onConflict:'barcode')
         try {
-          await supabase.from('products').upsert({
-            barcode: '__CONFIG_PO_API_KEY__',
-            name: 'System Config PO API Key',
-            code: clean,
-            is_verified: false,
-            updated_at: new Date().toISOString()
-          }, { onConflict: 'barcode' });
+          const { data: existingCfg } = await supabase
+            .from('products')
+            .select('id')
+            .eq('barcode', '__CONFIG_PO_API_KEY__')
+            .limit(1);
+
+          if (existingCfg && existingCfg.length > 0) {
+            await supabase
+              .from('products')
+              .update({
+                name: 'System Config PO API Key',
+                code: clean,
+                is_verified: false,
+                updated_at: new Date().toISOString()
+              })
+              .eq('id', existingCfg[0].id);
+          } else {
+            await supabase.from('products').insert({
+              barcode: '__CONFIG_PO_API_KEY__',
+              name: 'System Config PO API Key',
+              code: clean,
+              is_verified: false,
+              updated_at: new Date().toISOString()
+            });
+          }
 
           await supabase.from('rma_settings').upsert({
             key: 'EXTERNAL_API_KEY_DANILO',
