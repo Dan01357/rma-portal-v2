@@ -42,18 +42,25 @@ Each test scenario defines:
     3. Both Timestamp Camera and Upload Photo(s) upload via base64 JSON (`catalogService.uploadPhoto`) with immediate thumbnails, lightbox preview, and remove buttons (zero `Base64 fileData is required` error).
     4. `[Pickup Team Dispatched]` email uses the enterprise template with Destination Company/Store & Address, Driver/Vehicle Details, Itemized Breakdown, Dispatch & Customer Damage Photos — and omits 10-day countdown, RTV Debit Claim wording, and PDF attachments.
 
-### 1.0B Flexible Many-to-Many SKU ↔ Barcode Mapping & Admin Default Matching
-- [ ] **TC-CATALOG-M2M-01 (1 Barcode → Multiple SKUs & One-Click Default Match)**
-  * **Location**: Admin Sidebar → **Saved Products Catalog** (`SavedProductsTab`) + `ProductEditModal` + Public Intake Scanner
-  * **Action**: Click **Add Product**, save SKU A under a barcode with **Set as Default Match when this Barcode is scanned** checked. Click **Add Product** again and save SKU B under the **same** barcode. Filter by `Shared Barcodes / SKUs`. Scan the barcode on Public Intake, then click **Set as Default Match** on SKU B and re-scan.
+### 1.0B Unique Barcode / Multi-Barcode SKU Mapping & Display-Only Multiple Suppliers
+- [ ] **TC-CATALOG-SKU-01 (Unique Barcode = 1 Row; Updating SKU on Same Barcode Updates In-Place)**
+  * **Location**: Admin Sidebar → **Saved Products Catalog** (`SavedProductsTab`) + `ProductEditModal`
+  * **Action**: Click **Add Product** and enter an existing barcode with a new/updated SKU and Product Name, then save. Open DevTools Network/Console tab.
   * **Expected Behavior**:
-    1. Both rows persist cleanly under composite unique index `(barcode, COALESCE(code, ''))` without overwriting each other.
-    2. Both rows display `Shared (2 SKUs)` badges; only the active default shows `★ Default Match`.
-    3. First scan resolves automatically to SKU A (showing `Default Match` + `+1 Alternate Mapping` dropdown); after clicking **Set as Default Match** on SKU B, the next scan resolves automatically to SKU B.
-- [ ] **TC-CATALOG-M2M-02 (1 SKU → Multiple Barcodes & Sibling-Safe Delete)**
-  * **Location**: Admin Sidebar → **Saved Products Catalog** (`SavedProductsTab`)
-  * **Action**: Add a second barcode for an existing SKU (e.g., after a manufacturer barcode change). Verify `Shared (2 Barcodes)` badges and `Default SKU` controls. Delete one mapping row and confirm the sibling row remains untouched.
-  * **Expected Behavior**: Deleting a single row by numeric `id` never deletes sibling rows sharing the same barcode or SKU; if the deleted row held the default flag, the next most recently updated sibling is promoted automatically.
+    1. `ProductEditModal` shows a clear amber notice explaining that the barcode already exists and saving will **update that existing row** instead of creating a duplicate (and does **not** render confusing Scanner Default Match checkboxes).
+    2. Saving completes cleanly with **zero `400 Bad Request` or `409 Conflict` errors**, updating the existing barcode row in place (no duplicate row).
+- [ ] **TC-CATALOG-SKU-02 (1 SKU → Multiple Barcodes Creates Separate Rows & Sibling-Safe Delete)**
+  * **Location**: Admin Sidebar → **Saved Products Catalog** (`SavedProductsTab`) + `ProductEditModal`
+  * **Action**: Add a **new** barcode for an existing SKU (e.g., after a manufacturer barcode/packaging change). Filter by `Shared SKUs`. Delete one barcode row and confirm the sibling barcode row remains untouched.
+  * **Expected Behavior**:
+    1. `ProductEditModal` shows the `Shared SKU` notice explaining that saving with a new barcode creates a separate catalog row for that SKU.
+    2. Both rows appear in `SavedProductsTab` (Rows List & Grid Cards) with `Shared (2 Barcodes)` / `Shared SKU (2 Barcodes)` badges, and deleting one row by `id` preserves the sibling row.
+- [ ] **TC-CATALOG-SUP-01 (Display-Only Multiple Suppliers per Item from Existing Records)**
+  * **Location**: Admin Sidebar → **Saved Products Catalog** (`SavedProductsTab`) + `ProductEditModal`
+  * **Action**: View a product whose barcode or SKU appears across multiple real suppliers in existing catalog/RMA records (excluding placeholders like `Pending Assignment`). Search or filter by one of the secondary suppliers.
+  * **Expected Behavior**:
+    1. All real suppliers associated with the item render as clean badges in the Supplier column (Table View), Grid Cards, and as a read-only `All Suppliers Seen in Existing Records` pill list in `ProductEditModal`.
+    2. Emailing logic, `Pending Assignment` rules, and saved product payloads remain completely unchanged.
 
 ### 1.0 Google Identity Lock & Station Authentication
 - [ ] **TC-GATE-01 (Direct Public URL Access Blocking)**

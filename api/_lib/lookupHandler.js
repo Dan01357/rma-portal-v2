@@ -231,8 +231,6 @@ function normalizeLookupItem(raw, source, fallbackBarcode = null) {
     company: raw.company || null,
     is_verified: isErply || isMock ? true : (raw.is_verified !== false),
     isVerified: isErply || isMock ? true : (raw.is_verified !== false),
-    is_default_for_barcode: Boolean(raw.is_default_for_barcode),
-    is_default_for_sku: Boolean(raw.is_default_for_sku),
     source
   };
 }
@@ -251,13 +249,8 @@ function selectBestProductMatch(rows, cleanQuery) {
 
   const matchedBy = barcodeMatches.length > 0 ? 'barcode' : (skuMatches.length > 0 ? 'sku' : 'barcode');
   const pool = barcodeMatches.length > 0 ? barcodeMatches : (skuMatches.length > 0 ? skuMatches : valid);
-  const defaultField = matchedBy === 'sku' ? 'is_default_for_sku' : 'is_default_for_barcode';
 
   const sorted = [...pool].sort((a, b) => {
-    const defA = a[defaultField] === true ? 1 : 0;
-    const defB = b[defaultField] === true ? 1 : 0;
-    if (defA !== defB) return defB - defA;
-
     const verA = a.is_verified !== false ? 1 : 0;
     const verB = b.is_verified !== false ? 1 : 0;
     if (verA !== verB) return verB - verA;
@@ -281,13 +274,11 @@ async function cacheErplyProductSafely(normalized) {
   if (!cleanBarcode) return;
   const cleanCode = normalized?.code ? String(normalized.code).trim() : null;
 
-  let existingQuery = supabase
+  const { data: existingRows } = await supabase
     .from('products')
-    .select('id, is_default_for_barcode, is_default_for_sku')
-    .eq('barcode', cleanBarcode);
-
-  existingQuery = cleanCode ? existingQuery.eq('code', cleanCode) : existingQuery.is('code', null);
-  const { data: existingRows } = await existingQuery.limit(1);
+    .select('id')
+    .eq('barcode', cleanBarcode)
+    .limit(1);
 
   const payload = {
     barcode: cleanBarcode,
@@ -307,36 +298,7 @@ async function cacheErplyProductSafely(normalized) {
     return;
   }
 
-  // Check if any row already holds default for this barcode or SKU
-  const { data: barcodeDefaults } = await supabase
-    .from('products')
-    .select('id')
-    .eq('barcode', cleanBarcode)
-    .eq('is_default_for_barcode', true)
-    .limit(1);
-
-  let hasSkuDefault = false;
-  if (cleanCode) {
-    const { data: skuDefaults } = await supabase
-      .from('products')
-      .select('id')
-      .ilike('code', cleanCode)
-      .eq('is_default_for_sku', true)
-      .limit(1);
-    hasSkuDefault = Boolean(skuDefaults && skuDefaults.length > 0);
-  }
-
-  const insertPayload = {
-    ...payload,
-    is_default_for_barcode: !(barcodeDefaults && barcodeDefaults.length > 0),
-    is_default_for_sku: cleanCode ? !hasSkuDefault : false
-  };
-
-  const { error: insertErr } = await supabase.from('products').insert(insertPayload);
-  if (insertErr && /is_default_for_/i.test(String(insertErr.message || ''))) {
-    // Graceful fallback if migration hasn't been applied yet
-    await supabase.from('products').insert(payload);
-  }
+  await supabase.from('products').insert(payload);
 }
 
 /**

@@ -657,7 +657,7 @@
   3. `CustomerWarehouseReceiptModal`: open on 2+ RMAs → assert header subtitle says `Consolidated Batch (2 RMAs)` (not `Single RMA`), **`✓ Mark All Expected`** button (`[data-testid="receipt-mark-all-expected-btn"]`) fills all expected quantities in 1 click, and **`Timestamp Camera`** button is present alongside file upload (and in `CustomerRejectClaimModal`).
   4. `CustomerPickupDispatchModal`: assert `Valid ID Type` is a native `<select>` dropdown and `Transport Vehicle Plate Number` placeholder renders lowercase `e.g. NBC-1234`.
 
-### 61. Flexible Many-to-Many SKU ↔ Barcode Mapping & Admin Default Matching
+### 61. Flexible Many-to-Many SKU ↔ Barcode Mapping & Admin Default Matching *(Superseded by Batch 2026-12-11B below — simplified to Unique Barcode = 1 Row, 1 SKU = Many Barcodes)*
 - **Files Changed:** `migrate_flexible_sku_barcode_defaults.sql`, `api/_lib/lookupHandler.js`, `api/v1/products/index.js`, `api/v1/products/[id].js`, `src/services/catalogService.js`, `src/services/purchaseOrdersApi.js`, `src/components/SavedProductsTab.jsx`, `src/components/ProductEditModal.jsx`, `src/App.jsx`
 - **What to Verify with Playwright:**
   1. **1 Barcode → Many SKUs (Non-Destructive Save & Shared Badges):**
@@ -751,3 +751,21 @@
   6. **Reset to Pending Removes Supplier RTV Link:**
      - On a linked Customer RMA, assert `Reset to Pending` is enabled in `CustomerHubTab` (`canResetPending` includes `isLinkedToRtv`).
      - Trigger **Reset to Pending** → assert the linked `supplier_outbound` row is deleted/unlinked, `linked_supplier_rtv` & `customer_pickup` metadata are cleared, and the Customer RMA returns cleanly to `Pending`.
+
+---
+
+## ⏳ PENDING VERIFICATION — Batch 2026-12-11B (Catalog Unique Barcode / Multi-Barcode SKU Fix & Display-Only Multiple Suppliers)
+- **Status:** ⏳ Pending Playwright Verification
+- **Files Changed:** `src/services/catalogService.js`, `src/utils/rmaHelpers.js`, `src/components/ProductEditModal.jsx`, `src/components/SavedProductsTab.jsx`, `src/components/HowItWorksModal.jsx`, `src/App.jsx`, `api/_lib/lookupHandler.js`, `api/v1/products/index.js`, `api/v1/products/[id].js`, `api/_lib/schemas/products.schema.js`, `api/_lib/openapiRegistry.js`
+- **What to Verify with Playwright:**
+  1. **Zero `400` / `409` Errors & Unique Barcode (1 Barcode = 1 Row):**
+     - Open **Admin → Verified Products Catalog**, click **Add Product**, and enter an existing barcode with a different SKU and Product Name.
+     - Assert **Scanner Default Match** checkboxes are removed, and the amber notice states saving will **update that existing row** instead of creating a duplicate.
+     - Click **Save Product** → assert zero `400 Bad Request` or `409 Conflict` network errors, and the existing row updates in place without creating a second row for that barcode.
+  2. **1 SKU → Multiple Barcodes (Separate Rows):**
+     - Click **Add Product**, enter a **new** barcode with an **existing** SKU → assert the indigo `Shared SKU` notice renders.
+     - Save and assert a separate row is created for the new barcode, both rows show `Shared (2 Barcodes)` / `Shared SKU (2 Barcodes)` badges (no `Default Match` / `Set as Default Match` controls), and filtering by `Shared SKUs` shows both rows.
+     - Delete one barcode row and confirm the sibling barcode row remains intact.
+  3. **Display-Only Multiple Suppliers per Item (From Existing Records):**
+     - For an item whose barcode or SKU appears under 2+ distinct real suppliers across existing catalog/RMA records (excluding `Pending Assignment` / placeholders), assert all real suppliers render as badges in `SavedProductsTab` (Table View & Grid Cards), are searchable/filterable in the Supplier dropdown, and appear under `All Suppliers Seen in Existing Records` in `ProductEditModal`.
+     - Confirm emailing and `Pending Assignment` rules remain completely unchanged.

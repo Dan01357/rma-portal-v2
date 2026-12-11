@@ -300,6 +300,87 @@ export function isRealSupplierName(val) {
 }
 
 /**
+ * Builds an O(P + R) lookup index of all real supplier names associated with each
+ * barcode and SKU across existing catalog products and RMA records (display-only).
+ */
+export function buildItemSuppliersIndex(savedProducts = [], reports = []) {
+  const byBarcode = new Map();
+  const bySku = new Map();
+
+  const addSupplier = (map, key, rawSup) => {
+    if (!key || !isRealSupplierName(rawSup)) return;
+    const display = String(rawSup).trim();
+    const lower = display.toLowerCase();
+    let bucket = map.get(key);
+    if (!bucket) {
+      bucket = new Map();
+      map.set(key, bucket);
+    }
+    if (!bucket.has(lower)) {
+      bucket.set(lower, display);
+    }
+  };
+
+  const ingestRecord = (rec) => {
+    if (!rec) return;
+    const sup = rec.supplier_name || rec.supplierName || rec.supplier;
+    if (!isRealSupplierName(sup)) return;
+    const b = String(rec.barcode || '').trim();
+    const sku = String(rec.code || rec.sku || '').trim().toLowerCase();
+    if (b) addSupplier(byBarcode, b, sup);
+    if (sku) addSupplier(bySku, sku, sup);
+  };
+
+  if (Array.isArray(savedProducts)) {
+    for (const p of savedProducts) ingestRecord(p);
+  }
+  if (Array.isArray(reports)) {
+    for (const rep of reports) {
+      if (!rep || isTrashedRecord(rep) || isTestRecord(rep)) continue;
+      ingestRecord(rep);
+    }
+  }
+
+  return { byBarcode, bySku };
+}
+
+/**
+ * Returns deduplicated list of all real supplier names associated with an item
+ * (primary product supplier first if real, followed by any others from existing records).
+ * Strictly for display — does not alter emailing or pending assignment rules.
+ */
+export function getItemKnownSuppliers(item, indexOrProducts = null, reports = []) {
+  const seen = new Map();
+  const push = (val) => {
+    if (!isRealSupplierName(val)) return;
+    const display = String(val).trim();
+    const lower = display.toLowerCase();
+    if (!seen.has(lower)) seen.set(lower, display);
+  };
+
+  if (item) {
+    push(item.supplier_name || item.supplierName || item.supplier);
+  }
+
+  const index =
+    indexOrProducts && indexOrProducts.byBarcode && indexOrProducts.bySku
+      ? indexOrProducts
+      : buildItemSuppliersIndex(Array.isArray(indexOrProducts) ? indexOrProducts : [], reports);
+
+  const b = String(item?.barcode || '').trim();
+  const sku = String(item?.code || item?.sku || '').trim().toLowerCase();
+
+  if (b && index.byBarcode.has(b)) {
+    for (const sup of index.byBarcode.get(b).values()) push(sup);
+  }
+  if (sku && index.bySku.has(sku)) {
+    for (const sup of index.bySku.get(sku).values()) push(sup);
+  }
+
+  return Array.from(seen.values());
+}
+
+/**
  * Safely extracts clean SKU decoupling it strictly from barcode.
  * Returns empty string if sku matches barcode, or is empty/placeholder.
  */

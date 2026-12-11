@@ -15,14 +15,12 @@ export const ProductSchema = z.object({
   ae_name: z.string().nullable().optional().openapi({ description: 'Assigned Customer Account Executive', example: 'Jaezelle Benito' }),
   ae_email: z.string().nullable().optional().openapi({ description: 'Assigned Customer AE Email', example: 'jaezelle.benito@pingconmarketing.com' }),
   is_verified: z.boolean().default(true).openapi({ example: true }),
-  is_default_for_barcode: z.boolean().default(false).openapi({ description: 'True when this row is the Admin-designated Default Match for its barcode', example: true }),
-  is_default_for_sku: z.boolean().default(false).openapi({ description: 'True when this row is the Admin-designated Default Match for its SKU code', example: true }),
   created_at: z.string().datetime().optional(),
   updated_at: z.string().datetime().optional()
 }).openapi('Product');
 
 export const CreateProductSchema = z.object({
-  id: z.number().int().optional().openapi({ description: 'Optional numeric product ID to update an existing mapping directly', example: 341 }),
+  id: z.number().int().optional().openapi({ description: 'Optional numeric product ID to update an existing catalog row directly', example: 341 }),
   barcode: z.string().min(1, 'Barcode is required').openapi({ example: '4800016644833' }),
   ean_code: z.string().optional().openapi({ example: '4800016644833' }),
   name: z.string().min(1, 'Product name is required').openapi({ example: 'Oishi Prawn Crackers 50g' }),
@@ -34,9 +32,7 @@ export const CreateProductSchema = z.object({
   unit_name: z.string().optional().default('pc').openapi({ example: 'pack' }),
   image_url: z.string().optional().openapi({ example: 'https://example.com/item.jpg' }),
   ae_name: z.string().optional().openapi({ example: 'Jaezelle Benito' }),
-  ae_email: z.string().optional().openapi({ example: 'jaezelle.benito@pingconmarketing.com' }),
-  is_default_for_barcode: z.boolean().optional().openapi({ description: 'Promote this mapping as the Default Match when this barcode is scanned', example: true }),
-  is_default_for_sku: z.boolean().optional().openapi({ description: 'Promote this mapping as the Default Match when this SKU is looked up', example: true })
+  ae_email: z.string().optional().openapi({ example: 'jaezelle.benito@pingconmarketing.com' })
 }).openapi('CreateProductRequest');
 
 export function registerProductRoutes(registry) {
@@ -44,8 +40,8 @@ export function registerProductRoutes(registry) {
   registry.registerPath({
     method: 'get',
     path: '/api/v1/products/lookup',
-    summary: 'Public Barcode/Product Lookup (Default Matching) & Pinpoint GPS Reverse-Geocode Proxy',
-    description: 'Secure server-side proxy resolving barcodes/SKUs across Supabase & ERPLY catalog with Many-to-Many SKU <-> Barcode Admin Default Matching (`is_default_for_barcode` when scanned by barcode, `is_default_for_sku` when looked up by SKU, returning `alternateMatchesCount` and `alternateMatches`), OR reverse-geocoding dock GPS coordinates (`?action=reverse-geocode&lat=...&lon=...`) using Priority 1 Known Warehouse / Dock Geofence Anchors (`rma_settings.known_gps_locations`, seeded Pingcon Warehouse 64 Mendez Rd, Baesa, Quezon City 1106), Priority 2 Google Maps Geocoding API, and Priority 3 Nominatim `zoom=18` Street+ZIP resolution (`API_ROUTE_COUNT === 12`).',
+    summary: 'Public Barcode/Product Lookup & Pinpoint GPS Reverse-Geocode Proxy',
+    description: 'Secure server-side proxy resolving barcodes/SKUs across Supabase & ERPLY catalog (Unique Barcode: 1 Barcode = 1 Row; Shared SKU: 1 SKU -> Many Barcodes, returning `matchedBy`, `alternateMatchesCount`, and `alternateMatches` when an SKU maps to multiple barcodes), OR reverse-geocoding dock GPS coordinates (`?action=reverse-geocode&lat=...&lon=...`) using Priority 1 Known Warehouse / Dock Geofence Anchors (`rma_settings.known_gps_locations`, seeded Pingcon Warehouse 64 Mendez Rd, Baesa, Quezon City 1106), Priority 2 Google Maps Geocoding API, and Priority 3 Nominatim `zoom=18` Street+ZIP resolution (`API_ROUTE_COUNT === 12`).',
     tags: ['Products & Catalog'],
     request: {
       query: z.object({
@@ -125,8 +121,8 @@ export function registerProductRoutes(registry) {
   registry.registerPath({
     method: 'post',
     path: '/api/v1/products',
-    summary: 'Create or Upsert Product Mapping (Many-to-Many SKU <-> Barcode)',
-    description: 'Creates or updates a product mapping matched safely by numeric `id` or composite `(barcode, code)` pair—allowing 1 Barcode -> Multiple SKUs and 1 SKU -> Multiple Barcodes without silently overwriting sibling records. Supports `is_default_for_barcode` and `is_default_for_sku` default-match promotion.',
+    summary: 'Create or Upsert Product (Unique Barcode / Multi-Barcode SKU)',
+    description: 'Creates or updates a product matched by numeric `id` or unique `barcode` (1 Barcode = 1 Row; saving a new/updated SKU for an existing barcode updates that row rather than creating a duplicate). Multiple barcodes may share the same SKU (`code`), creating separate rows per barcode.',
     tags: ['Products & Catalog'],
     request: {
       body: {

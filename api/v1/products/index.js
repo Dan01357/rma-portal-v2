@@ -33,12 +33,6 @@ export default async function handler(req, res) {
         query = query.or(`name.ilike.%${search}%,code.ilike.%${search}%,barcode.ilike.%${search}%`);
       }
 
-      if (barcode) {
-        query = query.order('is_default_for_barcode', { ascending: false });
-      } else if (code) {
-        query = query.order('is_default_for_sku', { ascending: false });
-      }
-
       query = query
         .order('name', { ascending: true })
         .range(numOffset, numOffset + numLimit - 1);
@@ -80,9 +74,7 @@ export default async function handler(req, res) {
         supplier_name = 'Savemore',
         brand_name,
         unit_name = 'pc',
-        image_url,
-        is_default_for_barcode,
-        is_default_for_sku
+        image_url
       } = body || {};
 
       if (!barcode || !name) {
@@ -96,75 +88,23 @@ export default async function handler(req, res) {
       const cleanBarcode = String(barcode).trim();
       const cleanCode = code ? String(code).trim() : null;
 
-      // Match existing row safely by numeric id OR exact (barcode, code) pair
+      // Match existing row by numeric id OR unique barcode (1 Barcode = 1 Row; 1 SKU = Many Barcodes)
       let existingRow = null;
       if (id !== undefined && id !== null && /^\d+$/.test(String(id).trim())) {
         const { data: byId } = await supabase
           .from('products')
-          .select('id, barcode, code, is_default_for_barcode, is_default_for_sku')
+          .select('id, barcode, code')
           .eq('id', Number(id))
           .limit(1);
         if (byId && byId.length > 0) existingRow = byId[0];
       }
       if (!existingRow) {
-        let pairQuery = supabase
+        const { data: byBarcode } = await supabase
           .from('products')
-          .select('id, barcode, code, is_default_for_barcode, is_default_for_sku')
-          .eq('barcode', cleanBarcode);
-        pairQuery = cleanCode ? pairQuery.eq('code', cleanCode) : pairQuery.is('code', null);
-        const { data: byPair } = await pairQuery.limit(1);
-        if (byPair && byPair.length > 0) existingRow = byPair[0];
-      }
-
-      // Resolve default flags: honor explicit request, or auto-default if no sibling owns default yet
-      let targetDefaultBarcode = typeof is_default_for_barcode === 'boolean'
-        ? is_default_for_barcode
-        : existingRow?.is_default_for_barcode;
-      if (targetDefaultBarcode === undefined) {
-        const { data: existingDefB } = await supabase
-          .from('products')
-          .select('id')
+          .select('id, barcode, code')
           .eq('barcode', cleanBarcode)
-          .eq('is_default_for_barcode', true)
           .limit(1);
-        targetDefaultBarcode = !(existingDefB && existingDefB.length > 0);
-      }
-
-      let targetDefaultSku = typeof is_default_for_sku === 'boolean'
-        ? is_default_for_sku
-        : existingRow?.is_default_for_sku;
-      if (targetDefaultSku === undefined) {
-        if (cleanCode) {
-          const { data: existingDefS } = await supabase
-            .from('products')
-            .select('id')
-            .ilike('code', cleanCode)
-            .eq('is_default_for_sku', true)
-            .limit(1);
-          targetDefaultSku = !(existingDefS && existingDefS.length > 0);
-        } else {
-          targetDefaultSku = false;
-        }
-      }
-
-      // Clear sibling defaults before promoting this row (respects partial unique indexes)
-      if (targetDefaultBarcode === true) {
-        let clearB = supabase
-          .from('products')
-          .update({ is_default_for_barcode: false })
-          .eq('barcode', cleanBarcode)
-          .eq('is_default_for_barcode', true);
-        if (existingRow?.id) clearB = clearB.neq('id', existingRow.id);
-        await clearB;
-      }
-      if (targetDefaultSku === true && cleanCode) {
-        let clearS = supabase
-          .from('products')
-          .update({ is_default_for_sku: false })
-          .ilike('code', cleanCode)
-          .eq('is_default_for_sku', true);
-        if (existingRow?.id) clearS = clearS.neq('id', existingRow.id);
-        await clearS;
+        if (byBarcode && byBarcode.length > 0) existingRow = byBarcode[0];
       }
 
       const payload = {
@@ -178,8 +118,6 @@ export default async function handler(req, res) {
         unit_name: unit_name || 'pc',
         image_url: image_url || null,
         is_verified: true,
-        is_default_for_barcode: Boolean(targetDefaultBarcode),
-        is_default_for_sku: Boolean(cleanCode && targetDefaultSku),
         updated_at: new Date().toISOString()
       };
 

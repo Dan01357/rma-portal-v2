@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-11T05:30:13.218Z
+Generated At: 2026-12-11T08:38:08.074Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -121,6 +121,7 @@ rma-portal-v2/
 │   │   ├── .graphify_labels.pending.json
 │   │   ├── .graphify_partition_cache.json
 │   │   ├── .graphify_root
+│   │   ├── .rebuild.lock
 │   │   ├── GRAPH_REPORT.md
 │   │   ├── graph.html
 │   │   ├── graph.json
@@ -3180,18 +3181,25 @@ Each test scenario defines:
     3. Both Timestamp Camera and Upload Photo(s) upload via base64 JSON (`catalogService.uploadPhoto`) with immediate thumbnails, lightbox preview, and remove buttons (zero `Base64 fileData is required` error).
     4. `[Pickup Team Dispatched]` email uses the enterprise template with Destination Company/Store & Address, Driver/Vehicle Details, Itemized Breakdown, Dispatch & Customer Damage Photos — and omits 10-day countdown, RTV Debit Claim wording, and PDF attachments.
 
-### 1.0B Flexible Many-to-Many SKU ↔ Barcode Mapping & Admin Default Matching
-- [ ] **TC-CATALOG-M2M-01 (1 Barcode → Multiple SKUs & One-Click Default Match)**
-  * **Location**: Admin Sidebar → **Saved Products Catalog** (`SavedProductsTab`) + `ProductEditModal` + Public Intake Scanner
-  * **Action**: Click **Add Product**, save SKU A under a barcode with **Set as Default Match when this Barcode is scanned** checked. Click **Add Product** again and save SKU B under the **same** barcode. Filter by `Shared Barcodes / SKUs`. Scan the barcode on Public Intake, then click **Set as Default Match** on SKU B and re-scan.
+### 1.0B Unique Barcode / Multi-Barcode SKU Mapping & Display-Only Multiple Suppliers
+- [ ] **TC-CATALOG-SKU-01 (Unique Barcode = 1 Row; Updating SKU on Same Barcode Updates In-Place)**
+  * **Location**: Admin Sidebar → **Saved Products Catalog** (`SavedProductsTab`) + `ProductEditModal`
+  * **Action**: Click **Add Product** and enter an existing barcode with a new/updated SKU and Product Name, then save. Open DevTools Network/Console tab.
   * **Expected Behavior**:
-    1. Both rows persist cleanly under composite unique index `(barcode, COALESCE(code, ''))` without overwriting each other.
-    2. Both rows display `Shared (2 SKUs)` badges; only the active default shows `★ Default Match`.
-    3. First scan resolves automatically to SKU A (showing `Default Match` + `+1 Alternate Mapping` dropdown); after clicking **Set as Default Match** on SKU B, the next scan resolves automatically to SKU B.
-- [ ] **TC-CATALOG-M2M-02 (1 SKU → Multiple Barcodes & Sibling-Safe Delete)**
-  * **Location**: Admin Sidebar → **Saved Products Catalog** (`SavedProductsTab`)
-  * **Action**: Add a second barcode for an existing SKU (e.g., after a manufacturer barcode change). Verify `Shared (2 Barcodes)` badges and `Default SKU` controls. Delete one mapping row and confirm the sibling row remains untouched.
-  * **Expected Behavior**: Deleting a single row by numeric `id` never deletes sibling rows sharing the same barcode or SKU; if the deleted row held the default flag, the next most recently updated sibling is promoted automatically.
+    1. `ProductEditModal` shows a clear amber notice explaining that the barcode already exists and saving will **update that existing row** instead of creating a duplicate (and does **not** render confusing Scanner Default Match checkboxes).
+    2. Saving completes cleanly with **zero `400 Bad Request` or `409 Conflict` errors**, updating the existing barcode row in place (no duplicate row).
+- [ ] **TC-CATALOG-SKU-02 (1 SKU → Multiple Barcodes Creates Separate Rows & Sibling-Safe Delete)**
+  * **Location**: Admin Sidebar → **Saved Products Catalog** (`SavedProductsTab`) + `ProductEditModal`
+  * **Action**: Add a **new** barcode for an existing SKU (e.g., after a manufacturer barcode/packaging change). Filter by `Shared SKUs`. Delete one barcode row and confirm the sibling barcode row remains untouched.
+  * **Expected Behavior**:
+    1. `ProductEditModal` shows the `Shared SKU` notice explaining that saving with a new barcode creates a separate catalog row for that SKU.
+    2. Both rows appear in `SavedProductsTab` (Rows List & Grid Cards) with `Shared (2 Barcodes)` / `Shared SKU (2 Barcodes)` badges, and deleting one row by `id` preserves the sibling row.
+- [ ] **TC-CATALOG-SUP-01 (Display-Only Multiple Suppliers per Item from Existing Records)**
+  * **Location**: Admin Sidebar → **Saved Products Catalog** (`SavedProductsTab`) + `ProductEditModal`
+  * **Action**: View a product whose barcode or SKU appears across multiple real suppliers in existing catalog/RMA records (excluding placeholders like `Pending Assignment`). Search or filter by one of the secondary suppliers.
+  * **Expected Behavior**:
+    1. All real suppliers associated with the item render as clean badges in the Supplier column (Table View), Grid Cards, and as a read-only `All Suppliers Seen in Existing Records` pill list in `ProductEditModal`.
+    2. Emailing logic, `Pending Assignment` rules, and saved product payloads remain completely unchanged.
 
 ### 1.0 Google Identity Lock & Station Authentication
 - [ ] **TC-GATE-01 (Direct Public URL Access Blocking)**
@@ -6024,7 +6032,7 @@ Each test scenario defines:
   3. `CustomerWarehouseReceiptModal`: open on 2+ RMAs → assert header subtitle says `Consolidated Batch (2 RMAs)` (not `Single RMA`), **`✓ Mark All Expected`** button (`[data-testid="receipt-mark-all-expected-btn"]`) fills all expected quantities in 1 click, and **`Timestamp Camera`** button is present alongside file upload (and in `CustomerRejectClaimModal`).
   4. `CustomerPickupDispatchModal`: assert `Valid ID Type` is a native `<select>` dropdown and `Transport Vehicle Plate Number` placeholder renders lowercase `e.g. NBC-1234`.
 
-### 61. Flexible Many-to-Many SKU ↔ Barcode Mapping & Admin Default Matching
+### 61. Flexible Many-to-Many SKU ↔ Barcode Mapping & Admin Default Matching *(Superseded by Batch 2026-12-11B below — simplified to Unique Barcode = 1 Row, 1 SKU = Many Barcodes)*
 - **Files Changed:** `migrate_flexible_sku_barcode_defaults.sql`, `api/_lib/lookupHandler.js`, `api/v1/products/index.js`, `api/v1/products/[id].js`, `src/services/catalogService.js`, `src/services/purchaseOrdersApi.js`, `src/components/SavedProductsTab.jsx`, `src/components/ProductEditModal.jsx`, `src/App.jsx`
 - **What to Verify with Playwright:**
   1. **1 Barcode → Many SKUs (Non-Destructive Save & Shared Badges):**
@@ -6119,6 +6127,24 @@ Each test scenario defines:
      - On a linked Customer RMA, assert `Reset to Pending` is enabled in `CustomerHubTab` (`canResetPending` includes `isLinkedToRtv`).
      - Trigger **Reset to Pending** → assert the linked `supplier_outbound` row is deleted/unlinked, `linked_supplier_rtv` & `customer_pickup` metadata are cleared, and the Customer RMA returns cleanly to `Pending`.
 
+---
+
+## ⏳ PENDING VERIFICATION — Batch 2026-12-11B (Catalog Unique Barcode / Multi-Barcode SKU Fix & Display-Only Multiple Suppliers)
+- **Status:** ⏳ Pending Playwright Verification
+- **Files Changed:** `src/services/catalogService.js`, `src/utils/rmaHelpers.js`, `src/components/ProductEditModal.jsx`, `src/components/SavedProductsTab.jsx`, `src/components/HowItWorksModal.jsx`, `src/App.jsx`, `api/_lib/lookupHandler.js`, `api/v1/products/index.js`, `api/v1/products/[id].js`, `api/_lib/schemas/products.schema.js`, `api/_lib/openapiRegistry.js`
+- **What to Verify with Playwright:**
+  1. **Zero `400` / `409` Errors & Unique Barcode (1 Barcode = 1 Row):**
+     - Open **Admin → Verified Products Catalog**, click **Add Product**, and enter an existing barcode with a different SKU and Product Name.
+     - Assert **Scanner Default Match** checkboxes are removed, and the amber notice states saving will **update that existing row** instead of creating a duplicate.
+     - Click **Save Product** → assert zero `400 Bad Request` or `409 Conflict` network errors, and the existing row updates in place without creating a second row for that barcode.
+  2. **1 SKU → Multiple Barcodes (Separate Rows):**
+     - Click **Add Product**, enter a **new** barcode with an **existing** SKU → assert the indigo `Shared SKU` notice renders.
+     - Save and assert a separate row is created for the new barcode, both rows show `Shared (2 Barcodes)` / `Shared SKU (2 Barcodes)` badges (no `Default Match` / `Set as Default Match` controls), and filtering by `Shared SKUs` shows both rows.
+     - Delete one barcode row and confirm the sibling barcode row remains intact.
+  3. **Display-Only Multiple Suppliers per Item (From Existing Records):**
+     - For an item whose barcode or SKU appears under 2+ distinct real suppliers across existing catalog/RMA records (excluding `Pending Assignment` / placeholders), assert all real suppliers render as badges in `SavedProductsTab` (Table View & Grid Cards), are searchable/filterable in the Supplier dropdown, and appear under `All Suppliers Seen in Existing Records` in `ProductEditModal`.
+     - Confirm emailing and `Pending Assignment` rules remain completely unchanged.
+
 --- END FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
 
 --- START FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
@@ -6157,7 +6183,7 @@ flowchart TD
 ### Consolidated Enterprise Operational Architecture
 
 The Admin Workspace provides 4 crystal-clear, segregated operational hubs:
-1. **Saved Products Catalog** (`adminActiveTab === 'products'`): Verified master SKU catalog with multi-vendor auto-suggest, ERP sync, and **Flexible Many-to-Many SKU ↔ Barcode Mapping with Admin Default Matching**. Admins can save multiple SKUs under one reused barcode (**1 Barcode → Many SKUs**) or multiple barcodes under one SKU after packaging changes (**1 SKU → Many Barcodes**) without overwriting existing records. Shared rows display `Shared (N SKUs)` / `Shared (N Barcodes)` badges and a one-click **`Set as Default Match`** control (in both the table/cards and `ProductEditModal`) that designates which mapping automatically resolves on every barcode scan or SKU lookup, while still exposing alternate mappings to operators if needed.
+1. **Saved Products Catalog** (`adminActiveTab === 'products'`): Verified master SKU catalog with multi-vendor auto-suggest, ERP sync, **Unique Barcode / Multi-Barcode SKU Mapping**, and **Display-Only Multi-Supplier Visibility**. Each barcode maps to **one single catalog row** (saving an updated SKU for an existing barcode updates that row in place rather than creating duplicates), while a single SKU can have **multiple barcodes** (e.g., after manufacturer packaging/barcode changes), creating separate rows badged `Shared (N Barcodes)` with a `Shared SKUs` filter. Each item also displays all real supplier names seen across existing catalog and RMA records (strictly for operator visibility—emailing and `Pending Assignment` rules are unchanged).
 2. **Customer RMA Hub (Inbound Logistics & Credit Memos Ledger)** (`adminActiveTab === 'customer_reports'`): Unified inbound returns (`rma_type: 'customer_inbound'`), billing document matching (`SI#`/`DR#`/`PO#`), Pickup Team Dispatch (backed by **Customer Directory** pickup destinations, exact addresses, Timestamp Camera proof photos, and enterprise `[Pickup Team Dispatched]` email notifications) → Warehouse Receipt → Resolution workflow, and an integrated **`Credit Memos Ledger`** sub-tab (in both Live Mode and Test Mode Sandbox) with 12% VAT math and multi-copy US Letter vouchers. **Strict Stream Isolation:** Customer Hub RMAs carry **zero** `supplier_name` or Supplier Directory linkage and never trigger the Supplier RTV 10-Calendar-Day Pickup Countdown; supplier assignment occurs **only** when explicitly forwarded to Supplier RTV.
 3. **Supplier Hub (RTV Claims)** (`adminActiveTab === 'supplier_claims'`): Unified vendor reverse logistics for warehouse floor defects (`rma_type: 'supplier_outbound'`), 10-Calendar-Day Pickup Follow-Up SLA tracking, and 4-Choice RTV dispositions (`SupplierClaimsTab.jsx`), supporting single and batch vendor debit notes with sequential RTV IDs (`RTV-` / `RTV-TEST-`).
 4. **Directory & Locations** (`customer_directory`, `supplier_directory`, `warehouse_locations`): Persistent **Customer Directory** (`customer_directory_store` / `test_customer_directory_store`) storing customer/store names, exact pickup addresses, site contacts, and To/CC emails alongside **Supplier Directory** (`supplier_directory_store` / `test_supplier_directory_store`) and **Warehouse Locations & GPS** — all with strict Live vs. Test Mode storage isolation.
@@ -9451,12 +9477,6 @@ export default async function handler(req, res) {
         query = query.or(`name.ilike.%${search}%,code.ilike.%${search}%,barcode.ilike.%${search}%`);
       }
 
-      if (barcode) {
-        query = query.order('is_default_for_barcode', { ascending: false });
-      } else if (code) {
-        query = query.order('is_default_for_sku', { ascending: false });
-      }
-
       query = query
         .order('name', { ascending: true })
         .range(numOffset, numOffset + numLimit - 1);
@@ -9498,9 +9518,7 @@ export default async function handler(req, res) {
         supplier_name = 'Savemore',
         brand_name,
         unit_name = 'pc',
-        image_url,
-        is_default_for_barcode,
-        is_default_for_sku
+        image_url
       } = body || {};
 
       if (!barcode || !name) {
@@ -9514,75 +9532,23 @@ export default async function handler(req, res) {
       const cleanBarcode = String(barcode).trim();
       const cleanCode = code ? String(code).trim() : null;
 
-      // Match existing row safely by numeric id OR exact (barcode, code) pair
+      // Match existing row by numeric id OR unique barcode (1 Barcode = 1 Row; 1 SKU = Many Barcodes)
       let existingRow = null;
       if (id !== undefined && id !== null && /^\d+$/.test(String(id).trim())) {
         const { data: byId } = await supabase
           .from('products')
-          .select('id, barcode, code, is_default_for_barcode, is_default_for_sku')
+          .select('id, barcode, code')
           .eq('id', Number(id))
           .limit(1);
         if (byId && byId.length > 0) existingRow = byId[0];
       }
       if (!existingRow) {
-        let pairQuery = supabase
+        const { data: byBarcode } = await supabase
           .from('products')
-          .select('id, barcode, code, is_default_for_barcode, is_default_for_sku')
-          .eq('barcode', cleanBarcode);
-        pairQuery = cleanCode ? pairQuery.eq('code', cleanCode) : pairQuery.is('code', null);
-        const { data: byPair } = await pairQuery.limit(1);
-        if (byPair && byPair.length > 0) existingRow = byPair[0];
-      }
-
-      // Resolve default flags: honor explicit request, or auto-default if no sibling owns default yet
-      let targetDefaultBarcode = typeof is_default_for_barcode === 'boolean'
-        ? is_default_for_barcode
-        : existingRow?.is_default_for_barcode;
-      if (targetDefaultBarcode === undefined) {
-        const { data: existingDefB } = await supabase
-          .from('products')
-          .select('id')
+          .select('id, barcode, code')
           .eq('barcode', cleanBarcode)
-          .eq('is_default_for_barcode', true)
           .limit(1);
-        targetDefaultBarcode = !(existingDefB && existingDefB.length > 0);
-      }
-
-      let targetDefaultSku = typeof is_default_for_sku === 'boolean'
-        ? is_default_for_sku
-        : existingRow?.is_default_for_sku;
-      if (targetDefaultSku === undefined) {
-        if (cleanCode) {
-          const { data: existingDefS } = await supabase
-            .from('products')
-            .select('id')
-            .ilike('code', cleanCode)
-            .eq('is_default_for_sku', true)
-            .limit(1);
-          targetDefaultSku = !(existingDefS && existingDefS.length > 0);
-        } else {
-          targetDefaultSku = false;
-        }
-      }
-
-      // Clear sibling defaults before promoting this row (respects partial unique indexes)
-      if (targetDefaultBarcode === true) {
-        let clearB = supabase
-          .from('products')
-          .update({ is_default_for_barcode: false })
-          .eq('barcode', cleanBarcode)
-          .eq('is_default_for_barcode', true);
-        if (existingRow?.id) clearB = clearB.neq('id', existingRow.id);
-        await clearB;
-      }
-      if (targetDefaultSku === true && cleanCode) {
-        let clearS = supabase
-          .from('products')
-          .update({ is_default_for_sku: false })
-          .ilike('code', cleanCode)
-          .eq('is_default_for_sku', true);
-        if (existingRow?.id) clearS = clearS.neq('id', existingRow.id);
-        await clearS;
+        if (byBarcode && byBarcode.length > 0) existingRow = byBarcode[0];
       }
 
       const payload = {
@@ -9596,8 +9562,6 @@ export default async function handler(req, res) {
         unit_name: unit_name || 'pc',
         image_url: image_url || null,
         is_verified: true,
-        is_default_for_barcode: Boolean(targetDefaultBarcode),
-        is_default_for_sku: Boolean(cleanCode && targetDefaultSku),
         updated_at: new Date().toISOString()
       };
 
@@ -9684,7 +9648,6 @@ export default async function handler(req, res) {
       .from('products')
       .select('*')
       .eq('barcode', cleanId)
-      .order('is_default_for_barcode', { ascending: false })
       .order('updated_at', { ascending: false })
       .limit(50);
     return { rows: byBarcode || [], error: errB, matchedById: false };
@@ -9741,9 +9704,7 @@ export default async function handler(req, res) {
         'brand_name',
         'unit_name',
         'image_url',
-        'is_verified',
-        'is_default_for_barcode',
-        'is_default_for_sku'
+        'is_verified'
       ];
       const updateData = { updated_at: new Date().toISOString() };
 
@@ -9751,28 +9712,6 @@ export default async function handler(req, res) {
         if (body && body[field] !== undefined) {
           updateData[field] = body[field];
         }
-      }
-
-      const effectiveBarcode = String(updateData.barcode !== undefined ? updateData.barcode : target.barcode || '').trim();
-      const effectiveCode = (updateData.code !== undefined ? updateData.code : target.code)
-        ? String(updateData.code !== undefined ? updateData.code : target.code).trim()
-        : null;
-
-      if (updateData.is_default_for_barcode === true && effectiveBarcode) {
-        await supabase
-          .from('products')
-          .update({ is_default_for_barcode: false })
-          .eq('barcode', effectiveBarcode)
-          .eq('is_default_for_barcode', true)
-          .neq('id', target.id);
-      }
-      if (updateData.is_default_for_sku === true && effectiveCode) {
-        await supabase
-          .from('products')
-          .update({ is_default_for_sku: false })
-          .ilike('code', effectiveCode)
-          .eq('is_default_for_sku', true)
-          .neq('id', target.id);
       }
 
       const { data, error } = await supabase
@@ -16689,8 +16628,6 @@ function normalizeLookupItem(raw, source, fallbackBarcode = null) {
     company: raw.company || null,
     is_verified: isErply || isMock ? true : (raw.is_verified !== false),
     isVerified: isErply || isMock ? true : (raw.is_verified !== false),
-    is_default_for_barcode: Boolean(raw.is_default_for_barcode),
-    is_default_for_sku: Boolean(raw.is_default_for_sku),
     source
   };
 }
@@ -16709,13 +16646,8 @@ function selectBestProductMatch(rows, cleanQuery) {
 
   const matchedBy = barcodeMatches.length > 0 ? 'barcode' : (skuMatches.length > 0 ? 'sku' : 'barcode');
   const pool = barcodeMatches.length > 0 ? barcodeMatches : (skuMatches.length > 0 ? skuMatches : valid);
-  const defaultField = matchedBy === 'sku' ? 'is_default_for_sku' : 'is_default_for_barcode';
 
   const sorted = [...pool].sort((a, b) => {
-    const defA = a[defaultField] === true ? 1 : 0;
-    const defB = b[defaultField] === true ? 1 : 0;
-    if (defA !== defB) return defB - defA;
-
     const verA = a.is_verified !== false ? 1 : 0;
     const verB = b.is_verified !== false ? 1 : 0;
     if (verA !== verB) return verB - verA;
@@ -16739,13 +16671,11 @@ async function cacheErplyProductSafely(normalized) {
   if (!cleanBarcode) return;
   const cleanCode = normalized?.code ? String(normalized.code).trim() : null;
 
-  let existingQuery = supabase
+  const { data: existingRows } = await supabase
     .from('products')
-    .select('id, is_default_for_barcode, is_default_for_sku')
-    .eq('barcode', cleanBarcode);
-
-  existingQuery = cleanCode ? existingQuery.eq('code', cleanCode) : existingQuery.is('code', null);
-  const { data: existingRows } = await existingQuery.limit(1);
+    .select('id')
+    .eq('barcode', cleanBarcode)
+    .limit(1);
 
   const payload = {
     barcode: cleanBarcode,
@@ -16765,36 +16695,7 @@ async function cacheErplyProductSafely(normalized) {
     return;
   }
 
-  // Check if any row already holds default for this barcode or SKU
-  const { data: barcodeDefaults } = await supabase
-    .from('products')
-    .select('id')
-    .eq('barcode', cleanBarcode)
-    .eq('is_default_for_barcode', true)
-    .limit(1);
-
-  let hasSkuDefault = false;
-  if (cleanCode) {
-    const { data: skuDefaults } = await supabase
-      .from('products')
-      .select('id')
-      .ilike('code', cleanCode)
-      .eq('is_default_for_sku', true)
-      .limit(1);
-    hasSkuDefault = Boolean(skuDefaults && skuDefaults.length > 0);
-  }
-
-  const insertPayload = {
-    ...payload,
-    is_default_for_barcode: !(barcodeDefaults && barcodeDefaults.length > 0),
-    is_default_for_sku: cleanCode ? !hasSkuDefault : false
-  };
-
-  const { error: insertErr } = await supabase.from('products').insert(insertPayload);
-  if (insertErr && /is_default_for_/i.test(String(insertErr.message || ''))) {
-    // Graceful fallback if migration hasn't been applied yet
-    await supabase.from('products').insert(payload);
-  }
+  await supabase.from('products').insert(payload);
 }
 
 /**
@@ -17628,10 +17529,10 @@ Retained for backwards-compatible REST API clients only; the streamlined portal 
       - **Simplified 3-Status Lifecycle + Multi-Chip Deduction SI #(s)**: Standardized all ledgers & \`/api/v1/credit-memos\` (\`GET\`, \`POST\`, \`PATCH\`) on \`generated\`, \`settled\`, and \`cancelled\` (removed \`acknowledged\`) with optional 0, 1, or multiple \`deduction_si_numbers\` chips + Admin Delete/Void on Debit Claims.
       - **6 Separated Live & Sandbox Logs**: Admin Sidebar separates **Customer Hub** (\`Customer Returns\`, \`Customer Credit Memos\`, \`Customer Replacements\`) and **Supplier RTV** (\`Supplier Claims (RTV)\`, \`Debit Claims Ledger\`, \`Supplier Replacements\`) for Live Operations strictly (\`!isTestRecord\`), mirrored 1:1 inside **Test Mode Sandbox** (\`isTestRecord === true\`).
       - **4 Dedicated Ledger \`.xlsx\` Reports & Auto-Email Scheduling (\`POST /api/send-email?action=ledger-report\`)**: Supports \`ledgerType\` = \`supplier_debit_claims\`, \`supplier_replacements\`, \`customer_credit_memos\`, \`customer_replacements\` for manual download/email and **disabled-by-default** auto-send schedules (\`rma_settings.ledger_reports_schedule_config\`), with recipients defaulting to \`new_rma\` and strict Live vs. Test Mode isolation.
-    - **2026-12-11 Flexible Many-to-Many SKU ↔ Barcode Mapping & Admin Default Matching**:
-      - \`public.products\` replaces strict single-column \`UNIQUE(barcode)\` with composite uniqueness on \`(barcode, COALESCE(code, ''))\` plus \`is_default_for_barcode\` / \`is_default_for_sku\` partial unique indexes (\`migrate_flexible_sku_barcode_defaults.sql\`), supporting both **1 Barcode → Multiple SKUs** and **1 SKU → Multiple Barcodes** without overwriting sibling records.
-      - \`GET /api/v1/products/lookup?barcode=...\` and \`catalogService.findProduct\` query all matching rows, prioritize the Admin-set Default Match (\`is_default_for_barcode\` on barcode scans, \`is_default_for_sku\` on SKU lookups), fall back to the most recently verified/updated row, and return \`matchedBy\`, \`alternateMatchesCount\`, and \`alternateMatches\`.
-      - \`POST /api/v1/products\`, \`PATCH /api/v1/products/{id}\`, \`SavedProductsTab\`, and \`ProductEditModal\` match safely by \`id\` or \`(barcode, code)\`, badge shared barcodes/SKUs, and expose one-click **Set as Default Match** controls.
+    - **2026-12-11 Unique Barcode / Multi-Barcode SKU Mapping & Display-Only Multi-Supplier View**:
+      - \`public.products\` maintains strict single-row-per-barcode uniqueness (**1 Barcode = 1 Row**; saving an updated SKU for an existing barcode updates that barcode's row with zero 400/409 errors) while allowing **1 SKU → Multiple Barcodes** (a new barcode with an existing SKU creates a separate catalog row).
+      - \`GET /api/v1/products/lookup?barcode=...\` and \`catalogService.findProduct\` resolve barcodes unambiguously and return \`matchedBy\`, \`alternateMatchesCount\`, and \`alternateMatches\` when looking up an SKU shared across multiple barcodes.
+      - \`SavedProductsTab\` and \`ProductEditModal\` badge \`Shared SKU (N Barcodes)\`, remove confusing Default Match checkboxes, and display all known real supplier names seen for each item across existing catalog & RMA records (strictly display-only—emailing and \`Pending Assignment\` rules remain unchanged).
     - **2026-12-11 Isolation, Sandbox Parity & Auto Daily Excel Date Controls**:
       - **System-Wide Test vs. Live Isolation**: \`catalogService.getUniqueSuppliers\`, \`SupplierInput\` (unique mode-scoped \`<datalist>\` IDs), \`QuickRMAActionModal\`, \`RmaEmailEditorView\`, \`PinRequestsQueueModal\`, \`CustomerRMAInvitesModal\`, and \`ArchiveAndTrashTab\` (including scoped \`Empty Live/Test Trash\`) strictly isolate Live and Test Mode data.
       - **Uniform Sandbox Tab Counts**: All 6 tabs in \`TestModeSandboxTab\` display \`(N)\`, including \`Sandbox Debit Claims (N)\`.
@@ -19030,14 +18931,12 @@ export const ProductSchema = z.object({
   ae_name: z.string().nullable().optional().openapi({ description: 'Assigned Customer Account Executive', example: 'Jaezelle Benito' }),
   ae_email: z.string().nullable().optional().openapi({ description: 'Assigned Customer AE Email', example: 'jaezelle.benito@pingconmarketing.com' }),
   is_verified: z.boolean().default(true).openapi({ example: true }),
-  is_default_for_barcode: z.boolean().default(false).openapi({ description: 'True when this row is the Admin-designated Default Match for its barcode', example: true }),
-  is_default_for_sku: z.boolean().default(false).openapi({ description: 'True when this row is the Admin-designated Default Match for its SKU code', example: true }),
   created_at: z.string().datetime().optional(),
   updated_at: z.string().datetime().optional()
 }).openapi('Product');
 
 export const CreateProductSchema = z.object({
-  id: z.number().int().optional().openapi({ description: 'Optional numeric product ID to update an existing mapping directly', example: 341 }),
+  id: z.number().int().optional().openapi({ description: 'Optional numeric product ID to update an existing catalog row directly', example: 341 }),
   barcode: z.string().min(1, 'Barcode is required').openapi({ example: '4800016644833' }),
   ean_code: z.string().optional().openapi({ example: '4800016644833' }),
   name: z.string().min(1, 'Product name is required').openapi({ example: 'Oishi Prawn Crackers 50g' }),
@@ -19049,9 +18948,7 @@ export const CreateProductSchema = z.object({
   unit_name: z.string().optional().default('pc').openapi({ example: 'pack' }),
   image_url: z.string().optional().openapi({ example: 'https://example.com/item.jpg' }),
   ae_name: z.string().optional().openapi({ example: 'Jaezelle Benito' }),
-  ae_email: z.string().optional().openapi({ example: 'jaezelle.benito@pingconmarketing.com' }),
-  is_default_for_barcode: z.boolean().optional().openapi({ description: 'Promote this mapping as the Default Match when this barcode is scanned', example: true }),
-  is_default_for_sku: z.boolean().optional().openapi({ description: 'Promote this mapping as the Default Match when this SKU is looked up', example: true })
+  ae_email: z.string().optional().openapi({ example: 'jaezelle.benito@pingconmarketing.com' })
 }).openapi('CreateProductRequest');
 
 export function registerProductRoutes(registry) {
@@ -19059,8 +18956,8 @@ export function registerProductRoutes(registry) {
   registry.registerPath({
     method: 'get',
     path: '/api/v1/products/lookup',
-    summary: 'Public Barcode/Product Lookup (Default Matching) & Pinpoint GPS Reverse-Geocode Proxy',
-    description: 'Secure server-side proxy resolving barcodes/SKUs across Supabase & ERPLY catalog with Many-to-Many SKU <-> Barcode Admin Default Matching (`is_default_for_barcode` when scanned by barcode, `is_default_for_sku` when looked up by SKU, returning `alternateMatchesCount` and `alternateMatches`), OR reverse-geocoding dock GPS coordinates (`?action=reverse-geocode&lat=...&lon=...`) using Priority 1 Known Warehouse / Dock Geofence Anchors (`rma_settings.known_gps_locations`, seeded Pingcon Warehouse 64 Mendez Rd, Baesa, Quezon City 1106), Priority 2 Google Maps Geocoding API, and Priority 3 Nominatim `zoom=18` Street+ZIP resolution (`API_ROUTE_COUNT === 12`).',
+    summary: 'Public Barcode/Product Lookup & Pinpoint GPS Reverse-Geocode Proxy',
+    description: 'Secure server-side proxy resolving barcodes/SKUs across Supabase & ERPLY catalog (Unique Barcode: 1 Barcode = 1 Row; Shared SKU: 1 SKU -> Many Barcodes, returning `matchedBy`, `alternateMatchesCount`, and `alternateMatches` when an SKU maps to multiple barcodes), OR reverse-geocoding dock GPS coordinates (`?action=reverse-geocode&lat=...&lon=...`) using Priority 1 Known Warehouse / Dock Geofence Anchors (`rma_settings.known_gps_locations`, seeded Pingcon Warehouse 64 Mendez Rd, Baesa, Quezon City 1106), Priority 2 Google Maps Geocoding API, and Priority 3 Nominatim `zoom=18` Street+ZIP resolution (`API_ROUTE_COUNT === 12`).',
     tags: ['Products & Catalog'],
     request: {
       query: z.object({
@@ -19140,8 +19037,8 @@ export function registerProductRoutes(registry) {
   registry.registerPath({
     method: 'post',
     path: '/api/v1/products',
-    summary: 'Create or Upsert Product Mapping (Many-to-Many SKU <-> Barcode)',
-    description: 'Creates or updates a product mapping matched safely by numeric `id` or composite `(barcode, code)` pair—allowing 1 Barcode -> Multiple SKUs and 1 SKU -> Multiple Barcodes without silently overwriting sibling records. Supports `is_default_for_barcode` and `is_default_for_sku` default-match promotion.',
+    summary: 'Create or Upsert Product (Unique Barcode / Multi-Barcode SKU)',
+    description: 'Creates or updates a product matched by numeric `id` or unique `barcode` (1 Barcode = 1 Row; saving a new/updated SKU for an existing barcode updates that row rather than creating a duplicate). Multiple barcodes may share the same SKU (`code`), creating separate rows per barcode.',
     tags: ['Products & Catalog'],
     request: {
       body: {
@@ -22502,19 +22399,9 @@ export default function App() {
     const barcodeStr = String(reportOrChild.barcode || '').trim();
     const explicitName = String(reportOrChild.name || reportOrChild.item_name || reportOrChild.productName || '').trim();
 
-    // Look up existing catalog entry: prefer exact (barcode, code) match, then Admin default for barcode, then first match
-    const reportRawCode = String(reportOrChild.code || reportOrChild.sku || '').trim();
-    const barcodeMatches = barcodeStr
-      ? savedProductsList.filter(p => p.barcode && String(p.barcode).trim() === barcodeStr)
-      : [];
-    const existing = barcodeMatches.length > 0
-      ? (
-        (reportRawCode && reportRawCode !== barcodeStr
-          ? barcodeMatches.find(p => String(p.code || '').trim().toLowerCase() === reportRawCode.toLowerCase())
-          : null) ||
-        barcodeMatches.find(p => p.is_default_for_barcode === true) ||
-        barcodeMatches[0]
-      )
+    // Look up existing catalog entry by unique barcode
+    const existing = barcodeStr
+      ? savedProductsList.find(p => p.barcode && String(p.barcode).trim() === barcodeStr) || null
       : null;
 
     // Barcode and SKU are strictly different.
@@ -25294,11 +25181,11 @@ export default function App() {
                                 className="w-full max-w-xs px-2 py-1 bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 rounded-lg text-[11px] font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500 cursor-pointer"
                               >
                                 <option value={String(detectedProduct.id || '')}>
-                                  {detectedProduct.code || 'No SKU'} — {detectedProduct.name} {detectedProduct.is_default_for_barcode ? '(Default)' : ''}
+                                  {detectedProduct.barcode || 'No Barcode'} • {detectedProduct.code || 'No SKU'} — {detectedProduct.name}
                                 </option>
                                 {detectedProduct.alternateMatches.map((alt) => (
                                   <option key={String(alt.id || `${alt.barcode}-${alt.code}`)} value={String(alt.id || '')}>
-                                    {alt.code || 'No SKU'} — {alt.name} {alt.is_default_for_barcode ? '(Default)' : ''}
+                                    {alt.barcode || 'No Barcode'} • {alt.code || 'No SKU'} — {alt.name}
                                   </option>
                                 ))}
                               </select>
@@ -26137,6 +26024,7 @@ export default function App() {
                   {normalizedTab === 'products' && (
                     <SavedProductsTab
                       products={savedProductsList}
+                      reports={recentReportsList}
                       isLoading={isSavedProductsLoading}
                       onAddProduct={() => {
                         setEditingProduct(null);
@@ -26148,34 +26036,6 @@ export default function App() {
                       }}
                       onDeleteProduct={requestDeleteProduct}
                       onBulkDeleteProduct={requestBulkDeleteProducts}
-                      onSetDefaultMatch={async (prod, scope = 'both') => {
-                        try {
-                          const res = await catalogService.setDefaultProductMatch(prod, scope);
-                          if (res?.product) {
-                            const updated = res.product;
-                            setSavedProductsList(prev => prev.map(p => {
-                              if (p.id === updated.id) {
-                                return {
-                                  ...p,
-                                  is_default_for_barcode: updated.is_default_for_barcode,
-                                  is_default_for_sku: updated.is_default_for_sku
-                                };
-                              }
-                              let next = p;
-                              if (updated.is_default_for_barcode && String(p.barcode || '').trim() === String(updated.barcode || '').trim()) {
-                                next = { ...next, is_default_for_barcode: false };
-                              }
-                              if (updated.is_default_for_sku && updated.code && String(p.code || '').trim().toLowerCase() === String(updated.code || '').trim().toLowerCase()) {
-                                next = { ...next, is_default_for_sku: false };
-                              }
-                              return next;
-                            }));
-                            showToast(`Default Match set to ${updated.code || updated.name} (${updated.barcode})`, 'success');
-                          }
-                        } catch (err) {
-                          showToast(err?.message || 'Failed to update Default Match.', 'error');
-                        }
-                      }}
                       currentUser={currentUser}
                     />
                   )}
@@ -26545,6 +26405,7 @@ export default function App() {
         }}
         product={editingProduct}
         savedProducts={savedProductsList}
+        reports={recentReportsList}
         currentUser={currentUser}
         onSaved={async (prod) => {
           const barcode = prod?.barcode ? String(prod.barcode).trim() : '';
@@ -26582,13 +26443,12 @@ export default function App() {
               return rep;
             }));
 
-            // Optimistically update savedProductsList by numeric ID (or exact barcode+code pair) and sync sibling default flags
+            // Optimistically update savedProductsList by numeric ID or unique barcode (1 Barcode = 1 Row)
             setSavedProductsList(prev => {
               const savedId = prod?.id;
-              const codeLower = String(code || '').trim().toLowerCase();
               const idx = prev.findIndex(p =>
                 (savedId !== undefined && savedId !== null && p.id === savedId) ||
-                (String(p.barcode || '').trim() === barcode && String(p.code || '').trim().toLowerCase() === codeLower)
+                String(p.barcode || '').trim() === barcode
               );
               const newEntry = {
                 ...(idx >= 0 ? prev[idx] : {}),
@@ -26605,21 +26465,9 @@ export default function App() {
                 supplier_name: supplierName,
                 is_verified: true
               };
-              const updatedList = idx >= 0
+              return idx >= 0
                 ? prev.map((p, i) => (i === idx ? newEntry : p))
                 : [newEntry, ...prev];
-
-              return updatedList.map((p) => {
-                if (newEntry.id && p.id === newEntry.id) return p;
-                let next = p;
-                if (newEntry.is_default_for_barcode && String(p.barcode || '').trim() === barcode) {
-                  next = { ...next, is_default_for_barcode: false };
-                }
-                if (newEntry.is_default_for_sku && codeLower && String(p.code || '').trim().toLowerCase() === codeLower) {
-                  next = { ...next, is_default_for_sku: false };
-                }
-                return next;
-              });
             });
 
             // Persist to Supabase rma_reports ONLY for pending_admin_details / unidentified rows matching this barcode
@@ -43487,7 +43335,7 @@ export default function HowItWorksModal({ isOpen, onClose }) {
                     Repackers scan the <strong>existing factory barcode or SKU on the box</strong> via phone camera. The app queries <strong>wholesale database items</strong> in real-time. No need to pre-print product QR codes!
                   </p>
                   <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1 list-disc list-inside">
-                    <li><strong>Live SKU Lookup &amp; Default Matching:</strong> Automatically fills official Product Name, SKU, and Contract Price from the catalog. When a barcode or SKU has multiple mappings (e.g., after a sudden manufacturer barcode or SKU change), the scanner automatically selects the Admin-designated <strong>Default Match</strong> and lets operators switch to an alternate mapping if needed.</li>
+                    <li><strong>Live Barcode &amp; SKU Lookup:</strong> Automatically fills official Product Name, SKU, and Contract Price from the catalog. Each barcode maps to a single catalog row, while a single SKU can have multiple barcodes (e.g., after a manufacturer packaging/barcode update).</li>
                     <li><strong>Re-scan increment:</strong> Scanning the same barcode again increments quantity by +1.</li>
                     <li><strong>Direct numeric box:</strong> Click the box and type large quantities (e.g. <code>20</code> or <code>100</code>) immediately.</li>
                     <li><strong>Defect Photo & GPS:</strong> Upload carton photos and capture dock GPS coordinates.</li>
@@ -48239,12 +48087,12 @@ import {
   Building2,
   ChevronDown,
   Lock,
-  Star,
   Layers
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { authService } from '../services/authService';
 import { notificationService } from '../services/notificationService';
+import { getItemKnownSuppliers } from '../utils/rmaHelpers';
 import ImageLightboxModal from './ImageLightboxModal';
 import SupplierInput from './SupplierInput';
 import ProductAutoSuggest from './ProductAutoSuggest';
@@ -48252,7 +48100,7 @@ import EmailRecipientsEditor from './EmailRecipientsEditor';
 import CameraCaptureModal from './CameraCaptureModal';
 import { stampWatermarkOnImage } from '../utils/cameraWatermark';
 
-export default function ProductEditModal({ isOpen, onClose, product, savedProducts = [], onSaved, onDeleted, currentUser }) {
+export default function ProductEditModal({ isOpen, onClose, product, savedProducts = [], reports = [], onSaved, onDeleted, currentUser }) {
   const isEditing = Boolean(product && product.id && (typeof product.id === 'number' || (/^\d+$/.test(String(product.id).trim()) && !String(product.id).startsWith('prod_'))));
   // Lock barcode ONLY when assigning SKU to a newly scanned uncatalogued RMA (not when editing catalog or adding a new product)
   const isLockedScannedBarcode = Boolean(!isEditing && product && product.barcode);
@@ -48260,8 +48108,6 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
   const [name, setName] = useState('');
   const [barcode, setBarcode] = useState('');
   const [code, setCode] = useState('');
-  const [isDefaultForBarcode, setIsDefaultForBarcode] = useState(true);
-  const [isDefaultForSku, setIsDefaultForSku] = useState(true);
   const [supplierName, setSupplierName] = useState('');
   const [price, setPrice] = useState('');
   const [priceWithVat, setPriceWithVat] = useState('');
@@ -48367,12 +48213,6 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
 
         // Default unified company
         setCompany('Wholesale Distribution');
-        setIsDefaultForBarcode(
-          typeof product.is_default_for_barcode === 'boolean' ? product.is_default_for_barcode : true
-        );
-        setIsDefaultForSku(
-          typeof product.is_default_for_sku === 'boolean' ? product.is_default_for_sku : true
-        );
       } else {
         // Reset for new product
         setName('');
@@ -48387,8 +48227,6 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
         setPhotoPreview(null);
         setSelectedAe(null);
         setCompany('Wholesale Distribution');
-        setIsDefaultForBarcode(true);
-        setIsDefaultForSku(true);
       }
       setPhotoFile(null);
       setAeSearch('');
@@ -48509,19 +48347,34 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
     }
   };
 
-  // Live sibling awareness for Many-to-Many SKU <-> Barcode mappings
+  // Live sibling awareness:
+  // - 1 Barcode = 1 Row (saving an existing barcode updates that row rather than creating a duplicate)
+  // - 1 SKU = Many Barcodes (saving a new barcode with an existing SKU creates a separate row)
   const siblingMappings = useMemo(() => {
     const cleanB = String(barcode || '').trim();
     const cleanC = String(code || '').trim().toLowerCase();
     const currentId = isEditing ? Number(product?.id) : null;
-    const sameBarcode = cleanB
-      ? savedProducts.filter(p => String(p.barcode || '').trim() === cleanB && (!currentId || Number(p.id) !== currentId))
-      : [];
+    const existingBarcodeMatch = cleanB
+      ? savedProducts.find(p => String(p.barcode || '').trim() === cleanB && (!currentId || Number(p.id) !== currentId)) || null
+      : null;
     const sameSku = cleanC
-      ? savedProducts.filter(p => String(p.code || p.sku || '').trim().toLowerCase() === cleanC && (!currentId || Number(p.id) !== currentId))
+      ? savedProducts.filter(p =>
+          String(p.code || p.sku || '').trim().toLowerCase() === cleanC &&
+          (!currentId || Number(p.id) !== currentId) &&
+          (!existingBarcodeMatch || Number(p.id) !== Number(existingBarcodeMatch.id))
+        )
       : [];
-    return { sameBarcode, sameSku };
+    return { existingBarcodeMatch, sameSku };
   }, [savedProducts, barcode, code, isEditing, product]);
+
+  // Display-only list of all known suppliers from existing catalog & RMA records for this item
+  const knownSuppliersFromRecords = useMemo(() => {
+    return getItemKnownSuppliers(
+      { barcode, code, supplier_name: supplierName },
+      savedProducts,
+      reports
+    );
+  }, [barcode, code, supplierName, savedProducts, reports]);
 
   // Filter employees for AE Search
   const filteredEmployees = useMemo(() => {
@@ -48570,9 +48423,7 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
         aeEmail: selectedAe?.email || null,
         ae_name: selectedAe?.name || null,
         ae_email: selectedAe?.email || null,
-        company: company,
-        isDefaultForBarcode: Boolean(isDefaultForBarcode),
-        isDefaultForSku: Boolean(code.trim() && isDefaultForSku)
+        company: company
       };
 
       let savedProductData;
@@ -48771,7 +48622,7 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
                       ? 'bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 cursor-not-allowed select-all'
                       : 'bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-slate-800'
                   }`}
-                  title={isLockedScannedBarcode ? "Scanned barcode is locked during SKU assignment to prevent data corruption." : "Enter product barcode (multiple SKUs can share a barcode)"}
+                  title={isLockedScannedBarcode ? "Scanned barcode is locked during SKU assignment to prevent data corruption." : "Enter unique product barcode (each barcode has 1 catalog row; multiple barcodes can share an SKU)"}
                 />
               </div>
 
@@ -48793,72 +48644,44 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
               </div>
             </div>
 
-            {/* BARCODE & SKU DEFAULT MATCHING (MANY-TO-MANY MAPPING CONTROL) */}
-            <div className="p-3.5 bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/70 rounded-2xl space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-black text-indigo-950 dark:text-indigo-200">
-                  <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400 shrink-0" />
-                  <span>Scanner Default Match</span>
-                </div>
-                {(siblingMappings.sameBarcode.length > 0 || siblingMappings.sameSku.length > 0) && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 dark:bg-indigo-900/70 text-indigo-800 dark:text-indigo-200">
-                    <Layers className="w-3 h-3" />
-                    Shared Mapping
-                  </span>
+            {/* BARCODE UNIQUENESS / SHARED SKU NOTICE */}
+            {(siblingMappings.existingBarcodeMatch || siblingMappings.sameSku.length > 0) && (
+              <div className="space-y-2">
+                {siblingMappings.existingBarcodeMatch && (
+                  <div className={`p-3 rounded-2xl border text-[11px] flex items-start gap-2 ${
+                    isEditing
+                      ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200'
+                      : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+                  }`}>
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div>
+                      {isEditing ? (
+                        <>
+                          Barcode <strong className="font-mono">{barcode.trim()}</strong> is already assigned to <strong>{siblingMappings.existingBarcodeMatch.name || 'another product'}</strong>
+                          {siblingMappings.existingBarcodeMatch.code ? ` (SKU: ${siblingMappings.existingBarcodeMatch.code})` : ''}. Each barcode must have only one catalog row.
+                        </>
+                      ) : (
+                        <>
+                          Barcode <strong className="font-mono">{barcode.trim()}</strong> already exists in catalog (<strong>{siblingMappings.existingBarcodeMatch.name || 'existing item'}</strong>
+                          {siblingMappings.existingBarcodeMatch.code ? ` • SKU: ${siblingMappings.existingBarcodeMatch.code}` : ''}). Saving will <strong>update that existing row</strong> instead of creating a duplicate.
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {siblingMappings.sameSku.length > 0 && (
+                  <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/70 rounded-2xl text-[11px] text-indigo-900 dark:text-indigo-200 flex items-start gap-2">
+                    <Layers className="w-4 h-4 shrink-0 mt-0.5 text-indigo-600 dark:text-indigo-400" />
+                    <div>
+                      <strong>Shared SKU:</strong> {siblingMappings.sameSku.length} other {siblingMappings.sameSku.length === 1 ? 'barcode uses' : 'barcodes use'} this SKU (
+                      <span className="font-mono">{siblingMappings.sameSku.slice(0, 3).map(s => s.barcode).join(', ')}{siblingMappings.sameSku.length > 3 ? '…' : ''}</span>
+                      ). Saving with a new barcode creates a separate catalog row for this SKU.
+                    </div>
+                  </div>
                 )}
               </div>
-
-              {(siblingMappings.sameBarcode.length > 0 || siblingMappings.sameSku.length > 0) && (
-                <div className="text-[11px] text-indigo-900 dark:text-indigo-200 bg-white/80 dark:bg-slate-900/60 border border-indigo-200/80 dark:border-indigo-800 rounded-xl px-2.5 py-2 space-y-0.5">
-                  {siblingMappings.sameBarcode.length > 0 && (
-                    <div>
-                      <strong>{siblingMappings.sameBarcode.length}</strong> other catalog {siblingMappings.sameBarcode.length === 1 ? 'record shares' : 'records share'} this barcode ({siblingMappings.sameBarcode.slice(0, 3).map(s => s.code || s.name).join(', ')}{siblingMappings.sameBarcode.length > 3 ? '…' : ''}). Saving a new SKU preserves existing records.
-                    </div>
-                  )}
-                  {siblingMappings.sameSku.length > 0 && (
-                    <div>
-                      <strong>{siblingMappings.sameSku.length}</strong> other {siblingMappings.sameSku.length === 1 ? 'barcode shares' : 'barcodes share'} this SKU ({siblingMappings.sameSku.slice(0, 3).map(s => s.barcode).join(', ')}{siblingMappings.sameSku.length > 3 ? '…' : ''}).
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <label className="flex items-start gap-2 cursor-pointer text-[11px] font-bold text-slate-800 dark:text-slate-200">
-                  <input
-                    type="checkbox"
-                    checked={isDefaultForBarcode}
-                    onChange={(e) => setIsDefaultForBarcode(e.target.checked)}
-                    data-testid="product-edit-default-barcode-checkbox"
-                    className="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
-                  />
-                  <span>
-                    Set as Default Match when this Barcode is scanned
-                    <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                      Automatically selects this SKU on every barcode scan.
-                    </span>
-                  </span>
-                </label>
-
-                {code.trim() && (
-                  <label className="flex items-start gap-2 cursor-pointer text-[11px] font-bold text-slate-800 dark:text-slate-200">
-                    <input
-                      type="checkbox"
-                      checked={isDefaultForSku}
-                      onChange={(e) => setIsDefaultForSku(e.target.checked)}
-                      data-testid="product-edit-default-sku-checkbox"
-                      className="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
-                    />
-                    <span>
-                      Set as Default Match when this SKU is looked up
-                      <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                        Automatically resolves to this barcode when searching by SKU.
-                      </span>
-                    </span>
-                  </label>
-                )}
-              </div>
-            </div>
+            )}
 
             {/* CUSTOMER ACCOUNT EXECUTIVE (AE) SELECTOR - OPTIONAL */}
             <div className="p-3.5 bg-blue-50/60 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 rounded-2xl space-y-2 relative">
@@ -49029,8 +48852,8 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
             </div>
 
             {/* Supplier */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
                 Supplier Name
               </label>
               <SupplierInput
@@ -49039,6 +48862,24 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
                 placeholder="e.g. Savemore / Mondelez / Bonita"
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-slate-800"
               />
+              {knownSuppliersFromRecords.length > 1 && (
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                    <Building2 className="w-3 h-3 shrink-0" />
+                    <span>All Suppliers Seen in Existing Records ({knownSuppliersFromRecords.length})</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {knownSuppliersFromRecords.map((sup) => (
+                      <span
+                        key={sup}
+                        className="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
+                      >
+                        {sup}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Catalog Update Email Recipients & Optional Notification Toggle */}
@@ -56979,22 +56820,22 @@ import {
   ArrowDown,
   Filter,
   RotateCcw,
-  Star,
   Layers
 } from 'lucide-react';
 import ImageLightboxModal from './ImageLightboxModal';
 import TablePagination from './TablePagination';
 import { copyTextSafe } from '../utils/clipboard';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
+import { buildItemSuppliersIndex, getItemKnownSuppliers } from '../utils/rmaHelpers';
 
 export default function SavedProductsTab({ 
   products = [], 
+  reports = [],
   isLoading = false,
   onAddProduct, 
   onEditProduct, 
   onDeleteProduct,
   onBulkDeleteProduct,
-  onSetDefaultMatch,
   currentUser 
 }) {
   const [filterQuery, setFilterQuery] = useState('');
@@ -57004,7 +56845,6 @@ export default function SavedProductsTab({
   const [sortDirection, setSortDirection] = useState('desc');
   const [selectedLightbox, setSelectedLightbox] = useState(null);
   const [copiedBarcode, setCopiedBarcode] = useState(null);
-  const [settingDefaultId, setSettingDefaultId] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [selectedProductIds, setSelectedProductIds] = useState(new Set());
@@ -57042,46 +56882,42 @@ export default function SavedProductsTab({
     setTimeout(() => setCopiedBarcode(null), 2000);
   };
 
-  // Derive unique suppliers for the filter dropdown
+  // Display-only index of all real suppliers seen across existing catalog & RMA records
+  const itemSuppliersIndex = useMemo(() => {
+    return buildItemSuppliersIndex(products, reports);
+  }, [products, reports]);
+
+  // Derive unique suppliers for the filter dropdown (including suppliers from existing records)
   const uniqueSuppliers = useMemo(() => {
     const set = new Set();
     products.forEach(p => {
-      const s = p.supplier_name || p.supplierName;
-      if (s && s.trim()) set.add(s.trim());
+      const known = getItemKnownSuppliers(p, itemSuppliersIndex);
+      if (known.length > 0) {
+        known.forEach(s => set.add(s));
+      } else {
+        const s = p.supplier_name || p.supplierName;
+        if (s && s.trim()) set.add(s.trim());
+      }
     });
     return Array.from(set).sort();
-  }, [products]);
+  }, [products, itemSuppliersIndex]);
 
-  // Detect shared barcodes (1 Barcode -> Many SKUs) and shared SKUs (1 SKU -> Many Barcodes)
-  const { barcodeCounts, skuCounts, sharedMappingsCount } = useMemo(() => {
-    const bMap = new Map();
+  // Detect shared SKUs (1 SKU -> Many Barcodes)
+  const { skuCounts, sharedSkuRowsCount } = useMemo(() => {
     const sMap = new Map();
     products.forEach(p => {
-      const b = String(p.barcode || '').trim();
       const s = String(p.code || p.sku || '').trim().toLowerCase();
-      if (b) bMap.set(b, (bMap.get(b) || 0) + 1);
       if (s) sMap.set(s, (sMap.get(s) || 0) + 1);
     });
     let sharedRows = 0;
     products.forEach(p => {
-      const b = String(p.barcode || '').trim();
       const s = String(p.code || p.sku || '').trim().toLowerCase();
-      if ((b && (bMap.get(b) || 0) > 1) || (s && (sMap.get(s) || 0) > 1)) {
+      if (s && (sMap.get(s) || 0) > 1) {
         sharedRows++;
       }
     });
-    return { barcodeCounts: bMap, skuCounts: sMap, sharedMappingsCount: sharedRows };
+    return { skuCounts: sMap, sharedSkuRowsCount: sharedRows };
   }, [products]);
-
-  const handleSetDefaultClick = async (product) => {
-    if (!onSetDefaultMatch || !product?.id) return;
-    setSettingDefaultId(product.id);
-    try {
-      await onSetDefaultMatch(product, 'both');
-    } finally {
-      setSettingDefaultId(null);
-    }
-  };
 
   // Handle column header sorting
   const handleSort = (field) => {
@@ -57099,31 +56935,38 @@ export default function SavedProductsTab({
     const q = filterQuery.toLowerCase().trim();
 
     let list = products.filter(p => {
+      const knownSuppliers = getItemKnownSuppliers(p, itemSuppliersIndex);
+      const fallbackSupplier = (p.supplier_name || p.supplierName || '').trim();
+
       // Text search
       if (q) {
+        const matchesSupplier = knownSuppliers.some(s => s.toLowerCase().includes(q)) ||
+          fallbackSupplier.toLowerCase().includes(q);
         const matches = (
           (p.name || '').toLowerCase().includes(q) ||
           (p.barcode || '').toLowerCase().includes(q) ||
           (p.code || '').toLowerCase().includes(q) ||
           String(p.id || '').includes(q) ||
-          (p.supplier_name || p.supplierName || '').toLowerCase().includes(q)
+          matchesSupplier
         );
         if (!matches) return false;
       }
 
-      // Supplier filter
+      // Supplier filter (matches primary or any supplier seen in existing records)
       if (filterSupplier !== 'all') {
-        const s = (p.supplier_name || p.supplierName || '').trim();
-        if (s !== filterSupplier) return false;
+        const filterLower = filterSupplier.toLowerCase();
+        const matchesFilter =
+          knownSuppliers.some(s => s.toLowerCase() === filterLower) ||
+          fallbackSupplier.toLowerCase() === filterLower;
+        if (!matchesFilter) return false;
       }
 
       // Status / Mapping filter
       if (filterStatus === 'verified' && p.is_verified === false) return false;
       if (filterStatus === 'pending' && p.is_verified !== false) return false;
       if (filterStatus === 'shared') {
-        const b = String(p.barcode || '').trim();
         const s = String(p.code || p.sku || '').trim().toLowerCase();
-        const isShared = (b && (barcodeCounts.get(b) || 0) > 1) || (s && (skuCounts.get(s) || 0) > 1);
+        const isShared = Boolean(s && (skuCounts.get(s) || 0) > 1);
         if (!isShared) return false;
       }
 
@@ -57173,7 +57016,7 @@ export default function SavedProductsTab({
     });
 
     return list;
-  }, [products, filterQuery, filterSupplier, filterStatus, sortField, sortDirection, barcodeCounts, skuCounts]);
+  }, [products, filterQuery, filterSupplier, filterStatus, sortField, sortDirection, skuCounts, itemSuppliersIndex]);
 
   // Paginated slice
   const paginatedProducts = useMemo(() => {
@@ -57368,7 +57211,7 @@ export default function SavedProductsTab({
               <option value="all">All Status</option>
               <option value="verified">Verified Only</option>
               <option value="pending">Pending Verification</option>
-              <option value="shared">Shared Barcodes / SKUs ({sharedMappingsCount})</option>
+              <option value="shared">Shared SKUs ({sharedSkuRowsCount})</option>
             </select>
 
             {/* Reset Filters Button */}
@@ -57538,19 +57381,13 @@ export default function SavedProductsTab({
                   const photoSrc = product.image_url || product.imageUrl;
                   const isCopied = copiedBarcode === product.barcode;
                   const isSelected = selectedProductIds.has(product.id || product.barcode);
-                  const cleanBarcode = String(product.barcode || '').trim();
                   const cleanSkuLower = String(product.code || product.sku || '').trim().toLowerCase();
-                  const sharedBarcodeCount = cleanBarcode ? (barcodeCounts.get(cleanBarcode) || 0) : 0;
                   const sharedSkuCount = cleanSkuLower ? (skuCounts.get(cleanSkuLower) || 0) : 0;
-                  const isSharedBarcode = sharedBarcodeCount > 1;
                   const isSharedSku = sharedSkuCount > 1;
-                  const isSharedAny = isSharedBarcode || isSharedSku;
-                  const isDefaultBarcode = Boolean(product.is_default_for_barcode);
-                  const isDefaultSku = Boolean(product.is_default_for_sku);
-                  const needsDefaultAction =
-                    (isSharedBarcode && !isDefaultBarcode) ||
-                    (isSharedSku && !isDefaultSku);
-                  const isPromoting = settingDefaultId === product.id;
+                  const knownSuppliers = getItemKnownSuppliers(product, itemSuppliersIndex);
+                  const displaySuppliers = knownSuppliers.length > 0
+                    ? knownSuppliers
+                    : [product.supplier_name || product.supplierName || 'Savemore'];
 
                   return (
                     <tr 
@@ -57610,42 +57447,26 @@ export default function SavedProductsTab({
                         )}
                       </td>
 
-                      {/* 3. Barcode with copy button & Shared Barcode / Default badge */}
+                      {/* 3. Barcode with copy button */}
                       <td className="py-2 px-1.5">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-1 font-mono font-bold text-slate-800 dark:text-slate-200 text-[11px]">
-                            <span>{product.barcode}</span>
-                            <button
-                              type="button"
-                              onClick={() => copyToClipboard(product.barcode)}
-                              className="p-0.5 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md transition-colors shrink-0"
-                              title="Copy barcode"
-                            >
-                              {isCopied ? (
-                                <Check className="w-3 h-3 text-emerald-600" />
-                              ) : (
-                                <Copy className="w-3 h-3" />
-                              )}
-                            </button>
-                          </div>
-                          {isSharedBarcode && (
-                            <div className="flex flex-wrap items-center gap-1">
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap">
-                                <Layers className="w-2.5 h-2.5 shrink-0" />
-                                Shared ({sharedBarcodeCount} SKUs)
-                              </span>
-                              {isDefaultBarcode && (
-                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 whitespace-nowrap">
-                                  <Star className="w-2.5 h-2.5 fill-current shrink-0" />
-                                  Default Match
-                                </span>
-                              )}
-                            </div>
-                          )}
+                        <div className="flex items-center gap-1 font-mono font-bold text-slate-800 dark:text-slate-200 text-[11px]">
+                          <span>{product.barcode}</span>
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(product.barcode)}
+                            className="p-0.5 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md transition-colors shrink-0"
+                            title="Copy barcode"
+                          >
+                            {isCopied ? (
+                              <Check className="w-3 h-3 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                          </button>
                         </div>
                       </td>
 
-                      {/* 4. SKU / Code with Shared SKU / Default badge */}
+                      {/* 4. SKU / Code with Shared SKU badge (when multiple barcodes share this SKU) */}
                       <td className="py-2 px-1.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
                         <div className="space-y-1">
                           {product.code ? (
@@ -57661,19 +57482,13 @@ export default function SavedProductsTab({
                                 <Layers className="w-2.5 h-2.5 shrink-0" />
                                 Shared ({sharedSkuCount} Barcodes)
                               </span>
-                              {isDefaultSku && (
-                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 whitespace-nowrap">
-                                  <Star className="w-2.5 h-2.5 fill-current shrink-0" />
-                                  Default SKU
-                                </span>
-                              )}
                             </div>
                           )}
                         </div>
                       </td>
 
                       {/* 5. Product Name */}
-                      <td className="py-2 px-1.5 font-bold text-slate-900 dark:text-white max-w-[140px] truncate" title={product.name}>
+                      <td className="py-2 px-1.5 font-bold text-slate-900 dark:text-white max-w-[160px] truncate" title={product.name}>
                         {product.name}
                       </td>
 
@@ -57682,9 +57497,26 @@ export default function SavedProductsTab({
                         ₱{Number(product.price_with_vat || product.priceWithVat || product.price || 0).toFixed(2)}
                       </td>
 
-                      {/* 7. Supplier */}
-                      <td className="py-2 px-1.5 font-semibold text-xs text-slate-700 dark:text-slate-300 truncate max-w-[100px]" title={product.supplier_name || product.supplierName || 'Savemore'}>
-                        {product.supplier_name || product.supplierName || 'Savemore'}
+                      {/* 7. Supplier(s) - displays all known suppliers from existing records */}
+                      <td className="py-2 px-1.5 font-semibold text-xs text-slate-700 dark:text-slate-300 min-w-[130px] max-w-[210px]" title={displaySuppliers.join(', ')}>
+                        {displaySuppliers.length <= 1 ? (
+                          <span className="block truncate">{displaySuppliers[0]}</span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1">
+                            {displaySuppliers.map((sup, sIdx) => (
+                              <span
+                                key={`${sup}-${sIdx}`}
+                                className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold leading-tight ${
+                                  sIdx === 0
+                                    ? 'bg-slate-100 dark:bg-slate-700/80 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-600'
+                                    : 'bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-200 border border-blue-200/80 dark:border-blue-800/80'
+                                }`}
+                              >
+                                {sup}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </td>
 
                       {/* 8. Customer AE */}
@@ -57712,26 +57544,9 @@ export default function SavedProductsTab({
                         </span>
                       </td>
 
-                      {/* 10. Actions: Set Default Match, Edit & Delete */}
+                      {/* 10. Actions: Edit & Delete */}
                       <td className="py-2 px-1.5 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1">
-                          {canEdit && onSetDefaultMatch && isSharedAny && needsDefaultAction && (
-                            <button
-                              type="button"
-                              disabled={isPromoting}
-                              onClick={() => handleSetDefaultClick(product)}
-                              data-testid={`set-default-match-btn-${product.id}`}
-                              className="px-2 py-1 text-[10px] font-black text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 border border-amber-300 dark:border-amber-700 rounded-lg inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
-                              title="Set this SKU/Barcode pair as the automatic Default Match on scan"
-                            >
-                              {isPromoting ? (
-                                <RefreshCw className="w-3 h-3 animate-spin" />
-                              ) : (
-                                <Star className="w-3 h-3" />
-                              )}
-                              <span>Set as Default Match</span>
-                            </button>
-                          )}
                           {canEdit && (
                             <button
                               type="button"
@@ -57826,19 +57641,13 @@ export default function SavedProductsTab({
             const hasPhoto = Boolean(product.image_url || product.imageUrl);
             const photoSrc = product.image_url || product.imageUrl;
             const isSelected = selectedProductIds.has(product.id || product.barcode);
-            const cleanBarcode = String(product.barcode || '').trim();
             const cleanSkuLower = String(product.code || product.sku || '').trim().toLowerCase();
-            const sharedBarcodeCount = cleanBarcode ? (barcodeCounts.get(cleanBarcode) || 0) : 0;
             const sharedSkuCount = cleanSkuLower ? (skuCounts.get(cleanSkuLower) || 0) : 0;
-            const isSharedBarcode = sharedBarcodeCount > 1;
             const isSharedSku = sharedSkuCount > 1;
-            const isSharedAny = isSharedBarcode || isSharedSku;
-            const isDefaultBarcode = Boolean(product.is_default_for_barcode);
-            const isDefaultSku = Boolean(product.is_default_for_sku);
-            const needsDefaultAction =
-              (isSharedBarcode && !isDefaultBarcode) ||
-              (isSharedSku && !isDefaultSku);
-            const isPromoting = settingDefaultId === product.id;
+            const knownSuppliers = getItemKnownSuppliers(product, itemSuppliersIndex);
+            const displaySuppliers = knownSuppliers.length > 0
+              ? knownSuppliers
+              : [product.supplier_name || product.supplierName || 'Savemore'];
 
             return (
               <div 
@@ -57903,45 +57712,50 @@ export default function SavedProductsTab({
                         Barcode: <strong className="text-slate-800 dark:text-slate-200">{product.barcode}</strong>
                       </div>
 
-                      {isSharedAny && (
+                      {isSharedSku && (
                         <div className="flex flex-wrap items-center gap-1 mt-1.5">
-                          {isSharedBarcode && (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                              <Layers className="w-2.5 h-2.5" />
-                              Shared Barcode ({sharedBarcodeCount} SKUs)
-                            </span>
-                          )}
-                          {isSharedSku && (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                              <Layers className="w-2.5 h-2.5" />
-                              Shared SKU ({sharedSkuCount} Barcodes)
-                            </span>
-                          )}
-                          {((isSharedBarcode && isDefaultBarcode) || (isSharedSku && isDefaultSku)) && (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
-                              <Star className="w-2.5 h-2.5 fill-current" />
-                              Default Match
-                            </span>
-                          )}
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                            <Layers className="w-2.5 h-2.5" />
+                            Shared SKU ({sharedSkuCount} Barcodes)
+                          </span>
                         </div>
                       )}
                     </div>
                   </div>
 
-                  {/* Metadata: Price & Supplier & AE */}
-                  <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between text-xs">
-                    <div>
+                  {/* Metadata: Price & Supplier(s) & AE */}
+                  <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-700/60 flex items-start justify-between gap-2 text-xs">
+                    <div className="shrink-0">
                       <span className="text-[10px] text-slate-400 dark:text-slate-500 block font-medium">Price (w/ VAT)</span>
                       <span className="font-black text-emerald-600 dark:text-emerald-400 font-mono text-sm">
                         ₱{Number(product.price_with_vat || product.priceWithVat || product.price || 0).toFixed(2)}
                       </span>
                     </div>
 
-                    <div className="text-right">
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500 block font-medium">Supplier</span>
-                      <span className="font-bold text-slate-700 dark:text-slate-300 truncate max-w-[120px] block">
-                        {product.supplier_name || product.supplierName || 'Savemore'}
+                    <div className="text-right min-w-0 flex-1" title={displaySuppliers.join(', ')}>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500 block font-medium">
+                        {displaySuppliers.length > 1 ? `Suppliers (${displaySuppliers.length})` : 'Supplier'}
                       </span>
+                      {displaySuppliers.length <= 1 ? (
+                        <span className="font-bold text-slate-700 dark:text-slate-300 truncate block">
+                          {displaySuppliers[0]}
+                        </span>
+                      ) : (
+                        <div className="flex flex-wrap justify-end gap-1 mt-0.5">
+                          {displaySuppliers.map((sup, sIdx) => (
+                            <span
+                              key={`${sup}-${sIdx}`}
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[9.5px] font-bold leading-tight ${
+                                sIdx === 0
+                                  ? 'bg-slate-100 dark:bg-slate-700/80 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-600'
+                                  : 'bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-200 border border-blue-200/80 dark:border-blue-800/80'
+                              }`}
+                            >
+                              {sup}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -57954,20 +57768,8 @@ export default function SavedProductsTab({
                   </div>
                 </div>
 
-                {/* Actions: Set Default Match, Edit & Delete */}
+                {/* Actions: Edit & Delete */}
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex flex-wrap items-center justify-end gap-1.5">
-                  {canEdit && onSetDefaultMatch && isSharedAny && needsDefaultAction && (
-                    <button
-                      type="button"
-                      disabled={isPromoting}
-                      onClick={() => handleSetDefaultClick(product)}
-                      className="px-2.5 py-1.5 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 rounded-xl text-[11px] font-black flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
-                      title="Set as automatic Default Match on scan"
-                    >
-                      {isPromoting ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Star className="w-3 h-3" />}
-                      <span>Set as Default Match</span>
-                    </button>
-                  )}
                   {canEdit && (
                     <button
                       type="button"
@@ -75165,8 +74967,6 @@ export const catalogService = {
       ae_email: raw.ae_email || null,
       company: options.company !== undefined ? options.company : (raw.company || null),
       isVerified: options.forceVerified ? true : (raw.isVerified !== false && raw.is_verified !== false),
-      is_default_for_barcode: Boolean(raw.is_default_for_barcode),
-      is_default_for_sku: Boolean(raw.is_default_for_sku),
       matchedBy: raw.matchedBy || options.matchedBy || null,
       alternateMatchesCount: Number(raw.alternateMatchesCount ?? options.alternateMatchesCount ?? 0) || 0,
       alternateMatches: Array.isArray(raw.alternateMatches)
@@ -75190,13 +74990,8 @@ export const catalogService = {
 
     const matchedBy = barcodeMatches.length > 0 ? 'barcode' : (skuMatches.length > 0 ? 'sku' : 'barcode');
     const pool = barcodeMatches.length > 0 ? barcodeMatches : (skuMatches.length > 0 ? skuMatches : valid);
-    const defaultField = matchedBy === 'sku' ? 'is_default_for_sku' : 'is_default_for_barcode';
 
     const sorted = [...pool].sort((a, b) => {
-      const defA = a[defaultField] === true ? 1 : 0;
-      const defB = b[defaultField] === true ? 1 : 0;
-      if (defA !== defB) return defB - defA;
-
       const verA = a.is_verified !== false ? 1 : 0;
       const verB = b.is_verified !== false ? 1 : 0;
       if (verA !== verB) return verB - verA;
@@ -75216,10 +75011,11 @@ export const catalogService = {
   },
 
   /**
-   * Safely upsert a product row by exact (barcode, code) pair (or numeric id) without
-   * overwriting sibling SKUs sharing a barcode or sibling barcodes sharing an SKU.
+   * Safely upsert a product row by unique barcode (or numeric id).
+   * - 1 Barcode = 1 Row: saving a new/updated SKU for an existing barcode updates that barcode's row.
+   * - 1 SKU = Many Barcodes: saving a new barcode with an existing SKU creates a separate row for that barcode.
    */
-  async _upsertProductByPair(rawPayload, { existingId = null, isDefaultForBarcode = undefined, isDefaultForSku = undefined } = {}) {
+  async _upsertProductByPair(rawPayload, { existingId = null } = {}) {
     const cleanBarcode = String(rawPayload?.barcode || '').trim();
     if (!cleanBarcode) throw new Error('Product Barcode is required.');
     const cleanCode = rawPayload?.code ? String(rawPayload.code).trim() : null;
@@ -75228,80 +75024,29 @@ export const catalogService = {
     if (existingId !== null && existingId !== undefined && /^\d+$/.test(String(existingId).trim())) {
       const { data: byId } = await supabase
         .from('products')
-        .select('id, barcode, code, is_default_for_barcode, is_default_for_sku')
+        .select('id, barcode, code')
         .eq('id', Number(existingId))
         .limit(1);
       if (byId && byId.length > 0) matchedRow = byId[0];
     }
 
     if (!matchedRow) {
-      let pairQ = supabase
+      const { data: byBarcode } = await supabase
         .from('products')
-        .select('id, barcode, code, is_default_for_barcode, is_default_for_sku')
-        .eq('barcode', cleanBarcode);
-      pairQ = cleanCode ? pairQ.eq('code', cleanCode) : pairQ.is('code', null);
-      const { data: byPair } = await pairQ.limit(1);
-      if (byPair && byPair.length > 0) matchedRow = byPair[0];
-    }
-
-    let targetDefaultBarcode = typeof isDefaultForBarcode === 'boolean'
-      ? isDefaultForBarcode
-      : matchedRow?.is_default_for_barcode;
-    if (targetDefaultBarcode === undefined) {
-      const { data: defB } = await supabase
-        .from('products')
-        .select('id')
+        .select('id, barcode, code')
         .eq('barcode', cleanBarcode)
-        .eq('is_default_for_barcode', true)
         .limit(1);
-      targetDefaultBarcode = !(defB && defB.length > 0);
-    }
-
-    let targetDefaultSku = typeof isDefaultForSku === 'boolean'
-      ? isDefaultForSku
-      : matchedRow?.is_default_for_sku;
-    if (targetDefaultSku === undefined) {
-      if (cleanCode) {
-        const { data: defS } = await supabase
-          .from('products')
-          .select('id')
-          .ilike('code', cleanCode)
-          .eq('is_default_for_sku', true)
-          .limit(1);
-        targetDefaultSku = !(defS && defS.length > 0);
-      } else {
-        targetDefaultSku = false;
-      }
-    }
-
-    // Clear sibling defaults before promoting (respects partial unique indexes)
-    if (targetDefaultBarcode === true) {
-      let clearB = supabase
-        .from('products')
-        .update({ is_default_for_barcode: false })
-        .eq('barcode', cleanBarcode)
-        .eq('is_default_for_barcode', true);
-      if (matchedRow?.id) clearB = clearB.neq('id', matchedRow.id);
-      await clearB.catch?.(() => {}) || clearB;
-    }
-    if (targetDefaultSku === true && cleanCode) {
-      let clearS = supabase
-        .from('products')
-        .update({ is_default_for_sku: false })
-        .ilike('code', cleanCode)
-        .eq('is_default_for_sku', true);
-      if (matchedRow?.id) clearS = clearS.neq('id', matchedRow.id);
-      await clearS.catch?.(() => {}) || clearS;
+      if (byBarcode && byBarcode.length > 0) matchedRow = byBarcode[0];
     }
 
     const rowPayload = {
       ...rawPayload,
       barcode: cleanBarcode,
       code: cleanCode,
-      is_default_for_barcode: Boolean(targetDefaultBarcode),
-      is_default_for_sku: Boolean(cleanCode && targetDefaultSku),
       updated_at: new Date().toISOString()
     };
+    delete rowPayload.is_default_for_barcode;
+    delete rowPayload.is_default_for_sku;
 
     const executeWrite = async (payloadToWrite) => {
       if (matchedRow?.id) {
@@ -75321,7 +75066,7 @@ export const catalogService = {
 
     let { data, error } = await executeWrite(rowPayload);
 
-    // Strip unknown columns defensively (e.g., before SQL migration is applied) and retry
+    // Strip unknown columns defensively and retry
     for (let attempt = 0; attempt < 3 && error; attempt++) {
       const errMsg = String(error?.message || '');
       const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column products\.([a-zA-Z0-9_]+) does not exist/i);
@@ -75623,8 +75368,9 @@ export const catalogService = {
   },
 
   /**
-   * ADMIN ACTION: Add a brand new product mapping to the saved catalog
-   * Supports Many-to-Many SKU <-> Barcode mappings without overwriting sibling records.
+   * ADMIN ACTION: Add or update a product in the saved catalog.
+   * - Unique Barcode (1 Barcode = 1 Row): saving an existing barcode updates that row (no duplicate row).
+   * - Shared SKU (1 SKU = Many Barcodes): saving a new barcode with the same SKU creates a separate row.
    */
   async createProduct({
     barcode,
@@ -75640,11 +75386,7 @@ export const catalogService = {
     imageUrl,
     aeName,
     aeEmail,
-    company,
-    isDefaultForBarcode,
-    isDefaultForSku,
-    is_default_for_barcode,
-    is_default_for_sku
+    company
   }) {
     const cleanBarcode = String(barcode || '').trim();
     if (!cleanBarcode) throw new Error('Product Barcode is required.');
@@ -75672,17 +75414,7 @@ export const catalogService = {
       is_verified: true
     };
 
-    const resolvedDefBarcode = typeof isDefaultForBarcode === 'boolean'
-      ? isDefaultForBarcode
-      : (typeof is_default_for_barcode === 'boolean' ? is_default_for_barcode : undefined);
-    const resolvedDefSku = typeof isDefaultForSku === 'boolean'
-      ? isDefaultForSku
-      : (typeof is_default_for_sku === 'boolean' ? is_default_for_sku : undefined);
-
-    const { data: savedData, error: saveError } = await this._upsertProductByPair(newProd, {
-      isDefaultForBarcode: resolvedDefBarcode,
-      isDefaultForSku: resolvedDefSku
-    });
+    const { data: savedData, error: saveError } = await this._upsertProductByPair(newProd);
 
     if (saveError || !savedData) {
       throw new Error(`Failed to save product: ${saveError?.message || 'Database insert failed'}`);
@@ -75716,11 +75448,7 @@ export const catalogService = {
     imageUrl,
     aeName,
     aeEmail,
-    company,
-    isDefaultForBarcode,
-    isDefaultForSku,
-    is_default_for_barcode,
-    is_default_for_sku
+    company
   }) {
     if (!id && !barcode) throw new Error('Product identifier required for update.');
 
@@ -75739,31 +75467,18 @@ export const catalogService = {
     const cleanBarcode = String(barcode || '').trim();
     const cleanCode = code !== undefined ? (code ? code.trim() : null) : undefined;
 
-    const resolvedDefBarcode = typeof isDefaultForBarcode === 'boolean'
-      ? isDefaultForBarcode
-      : (typeof is_default_for_barcode === 'boolean' ? is_default_for_barcode : undefined);
-    const resolvedDefSku = typeof isDefaultForSku === 'boolean'
-      ? isDefaultForSku
-      : (typeof is_default_for_sku === 'boolean' ? is_default_for_sku : undefined);
-
-    // Clear sibling defaults before promoting this row
-    if (resolvedDefBarcode === true && cleanBarcode) {
-      let clearB = supabase
+    // Prevent changing barcode onto a barcode already owned by a different catalog row
+    if (isNumericId && cleanBarcode) {
+      const { data: conflictRows } = await supabase
         .from('products')
-        .update({ is_default_for_barcode: false })
+        .select('id, name, code')
         .eq('barcode', cleanBarcode)
-        .eq('is_default_for_barcode', true);
-      if (isNumericId) clearB = clearB.neq('id', Number(id));
-      await clearB;
-    }
-    if (resolvedDefSku === true && cleanCode) {
-      let clearS = supabase
-        .from('products')
-        .update({ is_default_for_sku: false })
-        .ilike('code', cleanCode)
-        .eq('is_default_for_sku', true);
-      if (isNumericId) clearS = clearS.neq('id', Number(id));
-      await clearS;
+        .neq('id', Number(id))
+        .limit(1);
+      if (conflictRows && conflictRows.length > 0) {
+        const conflict = conflictRows[0];
+        throw new Error(`Barcode ${cleanBarcode} is already registered to "${conflict.name || 'another product'}"${conflict.code ? ` (SKU: ${conflict.code})` : ''}. Each barcode must have a single catalog row.`);
+      }
     }
 
     const updates = {
@@ -75779,8 +75494,6 @@ export const catalogService = {
       ae_name: aeName !== undefined ? (aeName ? aeName.trim() : null) : undefined,
       ae_email: aeEmail !== undefined ? (aeEmail ? aeEmail.trim() : null) : undefined,
       company: company !== undefined ? (company ? company.trim() : null) : undefined,
-      is_default_for_barcode: resolvedDefBarcode,
-      is_default_for_sku: cleanCode === null ? false : resolvedDefSku,
       is_verified: true,
       updated_at: new Date().toISOString()
     };
@@ -75793,7 +75506,6 @@ export const catalogService = {
       query = query.eq('id', Number(id));
     } else if (cleanBarcode) {
       query = query.eq('barcode', cleanBarcode);
-      if (cleanCode) query = query.eq('code', cleanCode);
     } else {
       throw new Error('Valid numeric product ID or barcode required for update.');
     }
@@ -75807,10 +75519,7 @@ export const catalogService = {
         delete updates[colMatch[1]];
         let retryQuery = supabase.from('products').update(updates);
         if (isNumericId) retryQuery = retryQuery.eq('id', Number(id));
-        else if (cleanBarcode) {
-          retryQuery = retryQuery.eq('barcode', cleanBarcode);
-          if (cleanCode) retryQuery = retryQuery.eq('code', cleanCode);
-        }
+        else if (cleanBarcode) retryQuery = retryQuery.eq('barcode', cleanBarcode);
         const retryRes = await retryQuery.select();
         data = retryRes.data;
         error = retryRes.error;
@@ -75836,9 +75545,7 @@ export const catalogService = {
         imageUrl,
         aeName,
         aeEmail,
-        company,
-        isDefaultForBarcode: resolvedDefBarcode,
-        isDefaultForSku: resolvedDefSku
+        company
       });
     }
 
@@ -75851,70 +75558,6 @@ export const catalogService = {
     if (this._productLookupCache) this._productLookupCache.clear();
     this.notifyChange('product-updated', { id, barcode: cleanBarcode, code: cleanCode, updates });
     return { success: true, product: updatedProd };
-  },
-
-  /**
-   * ADMIN ACTION: Promote a specific product row as the Default Match for its barcode and/or SKU.
-   * Ensures at most one default per barcode and one default per SKU.
-   */
-  async setDefaultProductMatch(productOrId, scope = 'both') {
-    const productId = typeof productOrId === 'object' && productOrId !== null ? productOrId.id : productOrId;
-    if (!productId || !/^\d+$/.test(String(productId).trim())) {
-      throw new Error('Valid numeric product ID is required to set Default Match.');
-    }
-
-    const numericId = Number(productId);
-    const { data: target, error: fetchErr } = await supabase
-      .from('products')
-      .select('*')
-      .eq('id', numericId)
-      .single();
-
-    if (fetchErr || !target) {
-      throw new Error(`Product #${numericId} not found.`);
-    }
-
-    const updateBarcodeDefault = scope === 'barcode' || scope === 'both';
-    const updateSkuDefault = (scope === 'sku' || scope === 'both') && Boolean(target.code && String(target.code).trim());
-
-    if (updateBarcodeDefault && target.barcode) {
-      const { error: clearBErr } = await supabase
-        .from('products')
-        .update({ is_default_for_barcode: false })
-        .eq('barcode', target.barcode)
-        .eq('is_default_for_barcode', true)
-        .neq('id', numericId);
-      if (clearBErr) throw new Error(`Failed clearing sibling barcode default: ${clearBErr.message}`);
-    }
-
-    if (updateSkuDefault && target.code) {
-      const { error: clearSErr } = await supabase
-        .from('products')
-        .update({ is_default_for_sku: false })
-        .ilike('code', String(target.code).trim())
-        .eq('is_default_for_sku', true)
-        .neq('id', numericId);
-      if (clearSErr) throw new Error(`Failed clearing sibling SKU default: ${clearSErr.message}`);
-    }
-
-    const patch = { updated_at: new Date().toISOString() };
-    if (updateBarcodeDefault) patch.is_default_for_barcode = true;
-    if (updateSkuDefault) patch.is_default_for_sku = true;
-
-    const { data: updated, error: updErr } = await supabase
-      .from('products')
-      .update(patch)
-      .eq('id', numericId)
-      .select('*')
-      .single();
-
-    if (updErr) {
-      throw new Error(`Failed setting Default Match: ${updErr.message}`);
-    }
-
-    if (this._productLookupCache) this._productLookupCache.clear();
-    this.notifyChange('product-default-updated', { id: numericId, barcode: target.barcode, code: target.code, product: updated });
-    return { success: true, product: updated };
   },
 
   /**
@@ -75958,47 +75601,14 @@ export const catalogService = {
     }
 
     let deleteError = null;
-    let deletedRow = null;
 
-    // Delete strictly by ID when available so sibling SKUs sharing the same barcode are never wiped!
+    // Delete strictly by ID when available
     if (id) {
-      const { data, error } = await supabase.from('products').delete().eq('id', id).select('id, barcode, code, is_default_for_barcode, is_default_for_sku');
+      const { error } = await supabase.from('products').delete().eq('id', id);
       if (error) deleteError = error;
-      else if (data && data.length > 0) deletedRow = data[0];
     } else if (barcode) {
-      const { data, error } = await supabase.from('products').delete().eq('barcode', barcode).select('id, barcode, code, is_default_for_barcode, is_default_for_sku');
+      const { error } = await supabase.from('products').delete().eq('barcode', barcode);
       if (error) deleteError = error;
-      else if (data && data.length > 0) deletedRow = data[0];
-    }
-
-    // If the deleted row held a default flag, promote the most recently updated remaining sibling
-    if (!deleteError && deletedRow) {
-      try {
-        if (deletedRow.is_default_for_barcode && deletedRow.barcode) {
-          const { data: nextB } = await supabase
-            .from('products')
-            .select('id')
-            .eq('barcode', deletedRow.barcode)
-            .order('updated_at', { ascending: false })
-            .limit(1);
-          if (nextB && nextB.length > 0) {
-            await supabase.from('products').update({ is_default_for_barcode: true }).eq('id', nextB[0].id);
-          }
-        }
-        if (deletedRow.is_default_for_sku && deletedRow.code) {
-          const { data: nextS } = await supabase
-            .from('products')
-            .select('id')
-            .ilike('code', String(deletedRow.code).trim())
-            .order('updated_at', { ascending: false })
-            .limit(1);
-          if (nextS && nextS.length > 0) {
-            await supabase.from('products').update({ is_default_for_sku: true }).eq('id', nextS[0].id);
-          }
-        }
-      } catch (promoteErr) {
-        console.warn('Non-blocking sibling default promotion notice:', promoteErr?.message || promoteErr);
-      }
     }
 
     if (deleteError) {
@@ -97262,6 +96872,87 @@ export function isRealSupplierName(val) {
     return false;
   }
   return true;
+}
+
+/**
+ * Builds an O(P + R) lookup index of all real supplier names associated with each
+ * barcode and SKU across existing catalog products and RMA records (display-only).
+ */
+export function buildItemSuppliersIndex(savedProducts = [], reports = []) {
+  const byBarcode = new Map();
+  const bySku = new Map();
+
+  const addSupplier = (map, key, rawSup) => {
+    if (!key || !isRealSupplierName(rawSup)) return;
+    const display = String(rawSup).trim();
+    const lower = display.toLowerCase();
+    let bucket = map.get(key);
+    if (!bucket) {
+      bucket = new Map();
+      map.set(key, bucket);
+    }
+    if (!bucket.has(lower)) {
+      bucket.set(lower, display);
+    }
+  };
+
+  const ingestRecord = (rec) => {
+    if (!rec) return;
+    const sup = rec.supplier_name || rec.supplierName || rec.supplier;
+    if (!isRealSupplierName(sup)) return;
+    const b = String(rec.barcode || '').trim();
+    const sku = String(rec.code || rec.sku || '').trim().toLowerCase();
+    if (b) addSupplier(byBarcode, b, sup);
+    if (sku) addSupplier(bySku, sku, sup);
+  };
+
+  if (Array.isArray(savedProducts)) {
+    for (const p of savedProducts) ingestRecord(p);
+  }
+  if (Array.isArray(reports)) {
+    for (const rep of reports) {
+      if (!rep || isTrashedRecord(rep) || isTestRecord(rep)) continue;
+      ingestRecord(rep);
+    }
+  }
+
+  return { byBarcode, bySku };
+}
+
+/**
+ * Returns deduplicated list of all real supplier names associated with an item
+ * (primary product supplier first if real, followed by any others from existing records).
+ * Strictly for display — does not alter emailing or pending assignment rules.
+ */
+export function getItemKnownSuppliers(item, indexOrProducts = null, reports = []) {
+  const seen = new Map();
+  const push = (val) => {
+    if (!isRealSupplierName(val)) return;
+    const display = String(val).trim();
+    const lower = display.toLowerCase();
+    if (!seen.has(lower)) seen.set(lower, display);
+  };
+
+  if (item) {
+    push(item.supplier_name || item.supplierName || item.supplier);
+  }
+
+  const index =
+    indexOrProducts && indexOrProducts.byBarcode && indexOrProducts.bySku
+      ? indexOrProducts
+      : buildItemSuppliersIndex(Array.isArray(indexOrProducts) ? indexOrProducts : [], reports);
+
+  const b = String(item?.barcode || '').trim();
+  const sku = String(item?.code || item?.sku || '').trim().toLowerCase();
+
+  if (b && index.byBarcode.has(b)) {
+    for (const sup of index.byBarcode.get(b).values()) push(sup);
+  }
+  if (sku && index.bySku.has(sku)) {
+    for (const sup of index.bySku.get(sku).values()) push(sup);
+  }
+
+  return Array.from(seen.values());
 }
 
 /**

@@ -39,7 +39,6 @@ export default async function handler(req, res) {
       .from('products')
       .select('*')
       .eq('barcode', cleanId)
-      .order('is_default_for_barcode', { ascending: false })
       .order('updated_at', { ascending: false })
       .limit(50);
     return { rows: byBarcode || [], error: errB, matchedById: false };
@@ -96,9 +95,7 @@ export default async function handler(req, res) {
         'brand_name',
         'unit_name',
         'image_url',
-        'is_verified',
-        'is_default_for_barcode',
-        'is_default_for_sku'
+        'is_verified'
       ];
       const updateData = { updated_at: new Date().toISOString() };
 
@@ -106,28 +103,6 @@ export default async function handler(req, res) {
         if (body && body[field] !== undefined) {
           updateData[field] = body[field];
         }
-      }
-
-      const effectiveBarcode = String(updateData.barcode !== undefined ? updateData.barcode : target.barcode || '').trim();
-      const effectiveCode = (updateData.code !== undefined ? updateData.code : target.code)
-        ? String(updateData.code !== undefined ? updateData.code : target.code).trim()
-        : null;
-
-      if (updateData.is_default_for_barcode === true && effectiveBarcode) {
-        await supabase
-          .from('products')
-          .update({ is_default_for_barcode: false })
-          .eq('barcode', effectiveBarcode)
-          .eq('is_default_for_barcode', true)
-          .neq('id', target.id);
-      }
-      if (updateData.is_default_for_sku === true && effectiveCode) {
-        await supabase
-          .from('products')
-          .update({ is_default_for_sku: false })
-          .ilike('code', effectiveCode)
-          .eq('is_default_for_sku', true)
-          .neq('id', target.id);
       }
 
       const { data, error } = await supabase

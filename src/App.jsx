@@ -1812,19 +1812,9 @@ export default function App() {
     const barcodeStr = String(reportOrChild.barcode || '').trim();
     const explicitName = String(reportOrChild.name || reportOrChild.item_name || reportOrChild.productName || '').trim();
 
-    // Look up existing catalog entry: prefer exact (barcode, code) match, then Admin default for barcode, then first match
-    const reportRawCode = String(reportOrChild.code || reportOrChild.sku || '').trim();
-    const barcodeMatches = barcodeStr
-      ? savedProductsList.filter(p => p.barcode && String(p.barcode).trim() === barcodeStr)
-      : [];
-    const existing = barcodeMatches.length > 0
-      ? (
-        (reportRawCode && reportRawCode !== barcodeStr
-          ? barcodeMatches.find(p => String(p.code || '').trim().toLowerCase() === reportRawCode.toLowerCase())
-          : null) ||
-        barcodeMatches.find(p => p.is_default_for_barcode === true) ||
-        barcodeMatches[0]
-      )
+    // Look up existing catalog entry by unique barcode
+    const existing = barcodeStr
+      ? savedProductsList.find(p => p.barcode && String(p.barcode).trim() === barcodeStr) || null
       : null;
 
     // Barcode and SKU are strictly different.
@@ -4604,11 +4594,11 @@ export default function App() {
                                 className="w-full max-w-xs px-2 py-1 bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 rounded-lg text-[11px] font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500 cursor-pointer"
                               >
                                 <option value={String(detectedProduct.id || '')}>
-                                  {detectedProduct.code || 'No SKU'} — {detectedProduct.name} {detectedProduct.is_default_for_barcode ? '(Default)' : ''}
+                                  {detectedProduct.barcode || 'No Barcode'} • {detectedProduct.code || 'No SKU'} — {detectedProduct.name}
                                 </option>
                                 {detectedProduct.alternateMatches.map((alt) => (
                                   <option key={String(alt.id || `${alt.barcode}-${alt.code}`)} value={String(alt.id || '')}>
-                                    {alt.code || 'No SKU'} — {alt.name} {alt.is_default_for_barcode ? '(Default)' : ''}
+                                    {alt.barcode || 'No Barcode'} • {alt.code || 'No SKU'} — {alt.name}
                                   </option>
                                 ))}
                               </select>
@@ -5447,6 +5437,7 @@ export default function App() {
                   {normalizedTab === 'products' && (
                     <SavedProductsTab
                       products={savedProductsList}
+                      reports={recentReportsList}
                       isLoading={isSavedProductsLoading}
                       onAddProduct={() => {
                         setEditingProduct(null);
@@ -5458,34 +5449,6 @@ export default function App() {
                       }}
                       onDeleteProduct={requestDeleteProduct}
                       onBulkDeleteProduct={requestBulkDeleteProducts}
-                      onSetDefaultMatch={async (prod, scope = 'both') => {
-                        try {
-                          const res = await catalogService.setDefaultProductMatch(prod, scope);
-                          if (res?.product) {
-                            const updated = res.product;
-                            setSavedProductsList(prev => prev.map(p => {
-                              if (p.id === updated.id) {
-                                return {
-                                  ...p,
-                                  is_default_for_barcode: updated.is_default_for_barcode,
-                                  is_default_for_sku: updated.is_default_for_sku
-                                };
-                              }
-                              let next = p;
-                              if (updated.is_default_for_barcode && String(p.barcode || '').trim() === String(updated.barcode || '').trim()) {
-                                next = { ...next, is_default_for_barcode: false };
-                              }
-                              if (updated.is_default_for_sku && updated.code && String(p.code || '').trim().toLowerCase() === String(updated.code || '').trim().toLowerCase()) {
-                                next = { ...next, is_default_for_sku: false };
-                              }
-                              return next;
-                            }));
-                            showToast(`Default Match set to ${updated.code || updated.name} (${updated.barcode})`, 'success');
-                          }
-                        } catch (err) {
-                          showToast(err?.message || 'Failed to update Default Match.', 'error');
-                        }
-                      }}
                       currentUser={currentUser}
                     />
                   )}
@@ -5855,6 +5818,7 @@ export default function App() {
         }}
         product={editingProduct}
         savedProducts={savedProductsList}
+        reports={recentReportsList}
         currentUser={currentUser}
         onSaved={async (prod) => {
           const barcode = prod?.barcode ? String(prod.barcode).trim() : '';
@@ -5892,13 +5856,12 @@ export default function App() {
               return rep;
             }));
 
-            // Optimistically update savedProductsList by numeric ID (or exact barcode+code pair) and sync sibling default flags
+            // Optimistically update savedProductsList by numeric ID or unique barcode (1 Barcode = 1 Row)
             setSavedProductsList(prev => {
               const savedId = prod?.id;
-              const codeLower = String(code || '').trim().toLowerCase();
               const idx = prev.findIndex(p =>
                 (savedId !== undefined && savedId !== null && p.id === savedId) ||
-                (String(p.barcode || '').trim() === barcode && String(p.code || '').trim().toLowerCase() === codeLower)
+                String(p.barcode || '').trim() === barcode
               );
               const newEntry = {
                 ...(idx >= 0 ? prev[idx] : {}),
@@ -5915,21 +5878,9 @@ export default function App() {
                 supplier_name: supplierName,
                 is_verified: true
               };
-              const updatedList = idx >= 0
+              return idx >= 0
                 ? prev.map((p, i) => (i === idx ? newEntry : p))
                 : [newEntry, ...prev];
-
-              return updatedList.map((p) => {
-                if (newEntry.id && p.id === newEntry.id) return p;
-                let next = p;
-                if (newEntry.is_default_for_barcode && String(p.barcode || '').trim() === barcode) {
-                  next = { ...next, is_default_for_barcode: false };
-                }
-                if (newEntry.is_default_for_sku && codeLower && String(p.code || '').trim().toLowerCase() === codeLower) {
-                  next = { ...next, is_default_for_sku: false };
-                }
-                return next;
-              });
             });
 
             // Persist to Supabase rma_reports ONLY for pending_admin_details / unidentified rows matching this barcode
