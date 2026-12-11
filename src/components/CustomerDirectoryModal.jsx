@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   X,
   Building2,
   MapPin,
-  Phone,
+  Mail,
   Plus,
   Search,
   Edit3,
@@ -28,7 +28,7 @@ const EMPTY_FORM = {
   customer_name: '',
   pickup_address: '',
   contact_person: '',
-  contact_phone: '',
+  contact_email: '',
   email_to: '',
   email_cc: '',
   notes: ''
@@ -59,6 +59,8 @@ export default function CustomerDirectoryModal({
     setScopeIsTest(Boolean(isTestMode));
   }, [isTestMode]);
   const modeIsTest = isEmbeddedPage ? scopeIsTest : Boolean(isTestMode);
+  const modeIsTestRef = useRef(modeIsTest);
+  modeIsTestRef.current = modeIsTest;
 
   const [contacts, setContacts] = useState(() =>
     customerDirectoryService.getCachedDirectory({ isTestMode: modeIsTest })
@@ -129,6 +131,7 @@ export default function CustomerDirectoryModal({
         String(c.customer_name || '').toLowerCase().includes(q) ||
         String(c.pickup_address || '').toLowerCase().includes(q) ||
         String(c.contact_person || '').toLowerCase().includes(q) ||
+        String(c.contact_email || '').toLowerCase().includes(q) ||
         String(c.contact_phone || '').toLowerCase().includes(q) ||
         String(c.email_to || '').toLowerCase().includes(q) ||
         String(c.email_cc || '').toLowerCase().includes(q) ||
@@ -175,7 +178,9 @@ export default function CustomerDirectoryModal({
       customer_name: contact.customer_name || '',
       pickup_address: contact.pickup_address || '',
       contact_person: contact.contact_person || '',
-      contact_phone: contact.contact_phone || '',
+      contact_email:
+        contact.contact_email ||
+        (String(contact.contact_phone || '').includes('@') ? contact.contact_phone : ''),
       email_to: contact.email_to || '',
       email_cc: contact.email_cc || '',
       notes: contact.notes || ''
@@ -202,21 +207,26 @@ export default function CustomerDirectoryModal({
       });
       return;
     }
+    const saveModeIsTest = modeIsTest;
     setIsSaving(true);
     setFeedback(null);
     try {
       const { saved, directory } = await customerDirectoryService.upsertContact(form, {
         explicitEdit: true,
-        isTestMode: modeIsTest
+        isTestMode: saveModeIsTest
       });
-      setContacts(directory);
-      setShowForm(false);
-      setForm(EMPTY_FORM);
-      const msg = `Saved "${saved.customer_name}" to ${modeIsTest ? 'Sandbox' : 'Live'} Customer Directory.`;
-      setFeedback({ type: 'success', message: msg });
-      onShowToast?.(msg, 'success');
+      if (modeIsTestRef.current === saveModeIsTest) {
+        setContacts(directory);
+        setShowForm(false);
+        setForm(EMPTY_FORM);
+        const msg = `Saved "${saved.customer_name}" to ${saveModeIsTest ? 'Sandbox' : 'Live'} Customer Directory.`;
+        setFeedback({ type: 'success', message: msg });
+        onShowToast?.(msg, 'success');
+      }
     } catch (err) {
-      setFeedback({ type: 'error', message: err?.message || 'Failed saving customer contact.' });
+      if (modeIsTestRef.current === saveModeIsTest) {
+        setFeedback({ type: 'error', message: err?.message || 'Failed saving customer contact.' });
+      }
     } finally {
       setIsSaving(false);
     }
@@ -383,7 +393,7 @@ export default function CustomerDirectoryModal({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search customer/store name, pickup address, contact person, phone, or email..."
+              placeholder="Search customer/store name, pickup address, contact person, or email..."
               className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500"
             />
             {searchTerm && (
@@ -510,14 +520,14 @@ export default function CustomerDirectoryModal({
 
                 <div>
                   <label className="block text-[11px] font-black text-slate-700 dark:text-slate-200 mb-1">
-                    Contact Phone / Mobile (Optional)
+                    Site Contact Email (Optional)
                   </label>
                   <input
-                    type="text"
-                    data-testid="customer-dir-contact-phone-input"
-                    value={form.contact_phone}
-                    onChange={(e) => setForm((p) => ({ ...p, contact_phone: e.target.value }))}
-                    placeholder="e.g. 0917-555-0199"
+                    type="email"
+                    data-testid="customer-dir-contact-email-input"
+                    value={form.contact_email}
+                    onChange={(e) => setForm((p) => ({ ...p, contact_email: e.target.value }))}
+                    placeholder="e.g. maria.santos@customer.com"
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
@@ -621,10 +631,10 @@ export default function CustomerDirectoryModal({
                             <span>{c.contact_person}</span>
                           </div>
                         )}
-                        {c.contact_phone && (
-                          <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1 mt-0.5">
-                            <Phone className="w-3 h-3 shrink-0" />
-                            <span>{c.contact_phone}</span>
+                        {(c.contact_email || c.contact_phone) && (
+                          <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1 mt-0.5 break-all">
+                            <Mail className="w-3 h-3 shrink-0" />
+                            <span>{c.contact_email || c.contact_phone}</span>
                           </div>
                         )}
                         {c.notes && (
@@ -702,7 +712,7 @@ export default function CustomerDirectoryModal({
                       <div className="font-black text-sm text-slate-900 dark:text-white break-words">
                         {c.customer_name}
                       </div>
-                      {(c.contact_person || c.contact_phone) && (
+                      {(c.contact_person || c.contact_email || c.contact_phone) && (
                         <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5">
                           {c.contact_person && (
                             <span className="inline-flex items-center gap-1">
@@ -710,10 +720,10 @@ export default function CustomerDirectoryModal({
                               <span>{c.contact_person}</span>
                             </span>
                           )}
-                          {c.contact_phone && (
-                            <span className="inline-flex items-center gap-1 font-mono">
-                              <Phone className="w-3 h-3 shrink-0" />
-                              <span>{c.contact_phone}</span>
+                          {(c.contact_email || c.contact_phone) && (
+                            <span className="inline-flex items-center gap-1 font-mono break-all">
+                              <Mail className="w-3 h-3 shrink-0" />
+                              <span>{c.contact_email || c.contact_phone}</span>
                             </span>
                           )}
                         </div>

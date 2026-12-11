@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-11T01:57:27.800Z
+Generated At: 2026-12-11T02:22:18.404Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -5170,6 +5170,10 @@ Each test scenario defines:
 - [ ] **TC-ISO-02 (Invites, PIN Requests & Archive/Trash Scope Isolation):** Verify `CustomerRMAInvitesModal`, `PinRequestsQueueModal`, and `ArchiveAndTrashTab` default to the active environment (`Live` vs. `Test`), scope all counts accordingly, and ensure `Empty Live/Test Trash (N)` only purges records in the active scope.
 - [ ] **TC-SBX-01 (Sandbox 6-Tab Uniform Count Badges):** Open Admin → Test Mode Sandbox and confirm all 6 tabs display `(N)`, including `Sandbox Debit Claims (N)`.
 - [ ] **TC-XLS-01 (Auto Daily Excel Date Window & Summary Target Day):** In **System Settings → Schedules**, verify **All Time / Rolling Days (`7/14/30/60/90`/custom) / Custom Date Range** applies to both `RMA-MATRIX.xlsx` and `RMA-AUDITMATRIX.xlsx`, and **Daily RMA Summary Target Day** (`Yesterday` default / `Today` / `Custom Date`) persists and is honored by both manual sends and scheduled cron runs.
+- [ ] **TC-CUST-CAM-01 (Timestamp Camera Portal Isolation):** Open *Confirm Warehouse Arrival* and *Reject Claim*, launch **Timestamp Camera**, click inside the camera dialog and capture a photo; verify the parent modal remains open, the photo attaches without error, and the staff watermark tag displays properly.
+- [ ] **TC-CUST-EMAIL-01 (Email Auto-Commit, Auto-Population & Phone → Email):** Type a customer email in `EmailChipInput` and click Submit directly without pressing Enter; verify the email auto-commits and appears in the Test Mode `"Would Send in LIVE Production"` banner. Verify *Confirm Warehouse Arrival* pre-fills editable Customer/Store Name & Emails and *Dispatch Pickup* / *Customer Directory* collect **Site Contact Email (Optional)** instead of Phone.
+- [ ] **TC-CUST-FORM-01 (Simplified Customer Credit Memo / Replacement Modals & 3-Column Printable Forms):** Resolve a Customer RMA as Credit Memo and Replacement; verify Step 2 omits photo slots and Driver/ID/Plate fields (retaining `Processed By *`), and printable Letter/PDF forms omit Driver/Plate/ID/Contact rows with the 3-column signature block (**Finance Head** / **Warehouse Head** / **Customer / Store Representative**).
+- [ ] **TC-CUST-LINK-01 (Same RMA Ref Supplier RTV Link, Post-Resolution Re-Scan & Reset Unlink):** Verify **Link / Forward to Supplier RTV** is hidden before resolution, appears after resolution on `step === 'done'` and on QR re-scan, reuses the exact same `rma_number` in Supplier RTV with a `Linked from Customer RMA` badge, keeps Customer & Supplier rows isolated on QR scan/edit/delete, and removes the linked Supplier RTV row when **Reset to Pending** is triggered on the Customer RMA.
 
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
@@ -5888,6 +5892,31 @@ Each test scenario defines:
   4. **Compact Expandable Multi-RMA Rows:** On a consolidated claim with 3+ RMAs, assert inline display shows at most 2 `whitespace-nowrap` RMA pills + `+N more` button (no mid-ID line breaks or tall row bloat); click `+N more` and verify the inline tray expands showing all included RMAs.
   5. **Exact PHT Date & Time + `Total Pieces` Column:** Assert each row shows `YYYY-MM-DD HH:mm PHT`, column header reads `Total Pieces` (with `pcs` + `N RMAs` subtitle), KPI reads `Total Pieces Claimed`, `SN` (`#1`, `#2`, ...) column renders, column sorting works, and `TablePagination` paginates rows.
   6. **Mobile Card View & Unclipped Print Form Toolbar (`390×844`):** Verify Debit Claims Ledger renders vertical cards on Mobile with zero horizontal table clipping, and the Print Form modal scrolls cleanly in a single region without clipping `2 Ours + 1 Theirs (3 Papers)`.
+
+---
+
+## Batch 2026-12-11 (Customer RMA Lifecycle Fixes & Workflow Upgrades — 6 Items)
+- **Status:** ⏳ Pending Playwright Verification
+- **Files Changed:** `src/components/CameraCaptureModal.jsx`, `src/components/CustomerWarehouseReceiptModal.jsx`, `src/components/CustomerRejectClaimModal.jsx`, `src/components/EmailChipInput.jsx`, `src/components/CustomerPickupDispatchModal.jsx`, `src/components/CustomerDirectoryModal.jsx`, `src/services/customerDirectoryService.js`, `src/services/notificationService.js`, `api/send-email.js`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/components/SupplierPickupFormModal.jsx`, `src/utils/pickupFormPdf.js`, `src/services/catalogService.js`, `src/services/creditMemoService.js`, `src/services/supplierClaimService.js`, `src/App.jsx`, `src/components/SupplierClaimsTab.jsx`, `src/components/CustomerHubTab.jsx`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/imapReplySyncHandler.js`, `api/_lib/rmaEmailEditHandler.js`, `api/upload-photo.js`
+- **What to Verify with Playwright:**
+  1. **Timestamp Camera Portal Isolation (`CustomerWarehouseReceiptModal` & `CustomerRejectClaimModal`):** Open *Confirm Warehouse Arrival* and *Reject Claim*, click **Timestamp Camera**, click inside `[data-testid="camera-capture-modal"]` and capture/select an image → assert the parent modal stays open, photo uploads cleanly (no double-array error), and `tagName` renders in the HUD.
+  2. **Customer Email Auto-Commit, Test Mode Preview, Warehouse Arrival Auto-Population & Phone → Email:**
+     - Type a valid email into any `EmailChipInput` and immediately click Submit without pressing Enter → assert `onBlur` commits the chip cleanly.
+     - In Test Mode, verify Dispatch Pickup & Warehouse Arrival emails show Customer TO/CC inside the `"Would Send in LIVE Production"` banner.
+     - Open *Confirm Warehouse Arrival* → assert editable **Customer / Store Name** (`[data-testid="receipt-customer-name-input"]`) and **Customer Email To / CC** pre-fill from `customer_pickup` and edits persist downstream.
+     - Verify *Dispatch Pickup* (`[data-testid="dispatch-destination-email-input"]`) and *Customer Directory* (`[data-testid="customer-dir-contact-email-input"]`) collect **Site Contact Email (Optional)** (`type="email"`) instead of Phone.
+  3. **Simplified Customer Credit Memo & Replacement Modals + Printable 3-Column Forms:**
+     - Resolve a Customer RMA as Credit Memo and as Replacement → assert Step 2 pre-fills Customer Name & Emails, hides all photo upload slots and Driver/ID/Plate inputs, and retains `Processed By (Staff Full Name) *`.
+     - Open the printable Letter form & PDF → assert Driver/Plate/ID/Contact rows are omitted and the 3-column signature block renders **FINANCE HEAD**, **WAREHOUSE HEAD** (pre-filled with `Processed By` — `Head of Warehouse / Processed By`), and **CUSTOMER / STORE REPRESENTATIVE** (`Received & Acknowledged` / `Signature Over Printed Name & Date`).
+  4. **Same RMA Ref When Linking to Supplier RTV + Stream Collision Guards:**
+     - Link a Customer RMA to Supplier RTV → assert the created `supplier_outbound` row reuses the exact same `rma_number` and displays `[data-testid="linked-customer-rma-badge"]` (`Linked from Customer RMA: {rma_number}`) in `SupplierClaimsTab` (Desktop & Mobile).
+     - Scan the shared RMA QR from Customer Hub vs. Supplier RTV → assert stream-aware routing opens the matching stream row; editing/deleting one stream row does not overwrite or delete the sibling stream row.
+  5. **Post-Resolution QR Re-Scan "Link / Forward to Supplier RTV":**
+     - On an unresolved Customer RMA (`!currentOutcome.hasDecision`), assert **Link / Forward to Supplier RTV** is hidden.
+     - After resolving (Credit Memo, Replacement, Scrap, or Restock), assert `[data-testid="wizard-done-link-supplier-rtv-btn"]` appears on `step === 'done'`, and re-scanning the QR displays `[data-testid="wizard-link-supplier-rtv-btn"]` inside the Current Outcome banner (flipping to `[data-testid="wizard-already-linked-rtv-badge"]` once linked).
+  6. **Reset to Pending Removes Supplier RTV Link:**
+     - On a linked Customer RMA, assert `Reset to Pending` is enabled in `CustomerHubTab` (`canResetPending` includes `isLinkedToRtv`).
+     - Trigger **Reset to Pending** → assert the linked `supplier_outbound` row is deleted/unlinked, `linked_supplier_rtv` & `customer_pickup` metadata are cleared, and the Customer RMA returns cleanly to `Pending`.
 
 --- END FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
 
@@ -6765,6 +6794,12 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
    - **Overall RMA Matrix (`RMA-MATRIX.xlsx`) & 3-Tab Audit Matrix (`RMA-AUDITMATRIX.xlsx`)** share a unified 3-mode **Date Window** selector (**All Time**, **Rolling Days** `7 / 14 / 30 / 60 / 90` or custom `1–365`, or **Custom Date Range**) honored by both manual dispatches and scheduled cron runs.
    - **Daily RMA Summary (`RMA-SUMMARY.xlsx`)** provides an explicit **Summary Target Day** selector (**Yesterday** recommended default for 8:00 AM PHT morning runs to capture the full completed `00:00–23:59` prior day, **Today**, or **Custom Date**).
    - `LedgerStatusModal` supports `Escape`-key close and non-truncating SI placeholder; `SupplierPickupFormModal` uses a single scrollable modal body so mobile copy-preset buttons are never clipped.
+4. **Customer RMA Lifecycle Fixes & Workflow Upgrades (Batch 2026-12-11):**
+   - **Camera Portal Isolation:** `CameraCaptureModal` stops click propagation on its root container, and `CustomerWarehouseReceiptModal` / `CustomerRejectClaimModal` render it as a sibling outside the backdrop `<div>` with `tagName` and proper `File[]` handling.
+   - **Email Auto-Commit, Auto-Population & Phone → Email:** `EmailChipInput` auto-commits valid drafts on `onBlur`; `CustomerWarehouseReceiptModal` pre-fills editable **Customer / Store Name** and **To / CC** emails and persists edits back to `ai_document_metadata.customer_pickup`; Test Mode `"Would Send in LIVE Production"` banners explicitly display Customer TO/CC recipients; and Customer Pickup Dispatch + Customer Directory collect **Site Contact Email (Optional)** instead of Phone.
+   - **Simplified Customer Credit Memo & Replacement Flow + 3-Column Signatures:** Customer resolution Step 2 hides Supplier-only photo slots and Driver/ID/Plate fields while retaining `Processed By (Staff Full Name) *`. Printable Letter & PDF Customer forms omit Driver/Plate/ID/Contact rows and standardize on a 3-column signature block: **Finance Head** (`Finance Head Approval`), **Warehouse Head** (pre-filled with `Processed By` — `Head of Warehouse / Processed By`), and **Customer / Store Representative** (`Received & Acknowledged`).
+   - **Same-RMA-Ref Supplier RTV Linking + Collision Guards:** Forwarding a Customer RMA to Supplier RTV reuses the original `rma_number` (distinguished by `rma_type` and `id`) and shows a `Linked from Customer RMA: {rma_number}` badge in `SupplierClaimsTab`. All frontend QR routing, local state updates, service queries, and backend handlers (`dailyFollowUpHandler`, `imapReplySyncHandler`, `rmaEmailEditHandler`, `upload-photo`) scope by `id` / `rma_type` to prevent cross-stream collisions.
+   - **Post-Resolution QR Re-Scan & Reset Unlink:** **Link / Forward to Supplier RTV** stays hidden on the initial 4-choice screen and appears inside the **Current Outcome** banner on post-resolution QR re-scan as well as on the `step === 'done'` confirmation screen. **Reset to Pending** on a Customer RMA also deletes/unlinks any linked `supplier_outbound` row and clears `linked_supplier_rtv` and `customer_pickup` metadata.
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -7223,7 +7258,7 @@ export default async function handler(req, res) {
             • <strong>Would Send in LIVE Production — TO:</strong> <span style="font-family: monospace;">${escBanner(previewLiveTo.join(', ') || 'None configured')}</span><br/>
             • <strong>Would Send in LIVE Production — CC:</strong> <span style="font-family: monospace;">${previewLiveCc.length ? escBanner(previewLiveCc.join(', ')) : 'None'}</span>
             ${previewLiveCustTo.length > 0 || previewLiveCustCc.length > 0
-              ? `<br/>• <strong>Customer / Store Email(s) (Live):</strong> <span style="font-family: monospace;">${escBanner(previewLiveCustTo.join(', ') || 'None')}</span>${previewLiveCustCc.length ? ` (CC: <span style="font-family: monospace;">${escBanner(previewLiveCustCc.join(', '))}</span>)` : ''}`
+              ? `<br/>• <strong>Would Send to Customer / Store (LIVE):</strong> TO: <span style="font-family: monospace;">${escBanner(previewLiveCustTo.join(', ') || 'None')}</span>${previewLiveCustCc.length ? ` • CC: <span style="font-family: monospace;">${escBanner(previewLiveCustCc.join(', '))}</span>` : ''}`
               : ''}
             ${isScrapTypePreview
               ? '<br/>• <strong>External Suppliers (Live):</strong> Excluded (Strictly Internal Only)'
@@ -7241,7 +7276,7 @@ export default async function handler(req, res) {
       `;
 
       finalHtml = testBanner + finalHtml;
-      finalText = `[TEST MODE ACTIVE - Safe Sandbox Delivery -> TO: ${finalTo}${finalCc.length ? ` | CC: ${finalCc.join(', ')}` : ''} | Sandbox: ${resolvedSandboxEmail}]\n[IF LIVE PRODUCTION (Not emailed) -> TO: ${previewLiveTo.join(', ') || 'None'}${previewLiveCc.length ? ` | CC: ${previewLiveCc.join(', ')}` : ''}]\n\n${finalText}`;
+      finalText = `[TEST MODE ACTIVE - Safe Sandbox Delivery -> TO: ${finalTo}${finalCc.length ? ` | CC: ${finalCc.join(', ')}` : ''} | Sandbox: ${resolvedSandboxEmail}]\n[IF LIVE PRODUCTION (Not emailed) -> TO: ${previewLiveTo.join(', ') || 'None'}${previewLiveCc.length ? ` | CC: ${previewLiveCc.join(', ')}` : ''}${previewLiveCustTo.length || previewLiveCustCc.length ? ` | Customer TO: ${previewLiveCustTo.join(', ') || 'None'}${previewLiveCustCc.length ? ` | Customer CC: ${previewLiveCustCc.join(', ')}` : ''}` : ''}]\n\n${finalText}`;
       console.log(`🧪 [TEST MODE] Dispatched safely via SMTP to ${finalTo} (CC: ${finalCc.join(', ') || 'none'})`);
     }
 
@@ -7832,6 +7867,7 @@ export default async function handler(req, res) {
       const rawId = parsedBody?.reportId ?? parsedBody?.id ?? null;
       const cleanId = rawId !== null && /^\d+$/.test(String(rawId).trim()) ? parseInt(String(rawId).trim(), 10) : null;
       const cleanRma = String(parsedBody?.rmaNumber || parsedBody?.rma_number || '').trim() || null;
+      const cleanRmaType = String(parsedBody?.rmaType || parsedBody?.rma_type || '').trim() || null;
       if (!cleanId && !cleanRma) {
         return res.status(400).json({ success: false, error: 'Missing reportId or rmaNumber' });
       }
@@ -7852,9 +7888,14 @@ export default async function handler(req, res) {
 
       let existingRow = null;
       if (shouldMerge || clearMediaPending) {
-        let lookup = supabase.from('rma_reports').select('id, rma_number, photos, paperwork_photos, google_drive_folder_url, google_drive_folder_id, audit_trail, ai_document_metadata');
-        lookup = cleanId ? lookup.eq('id', cleanId) : lookup.eq('rma_number', cleanRma);
-        const { data: found } = await lookup.maybeSingle();
+        let lookup = supabase.from('rma_reports').select('id, rma_number, rma_type, photos, paperwork_photos, google_drive_folder_url, google_drive_folder_id, audit_trail, ai_document_metadata');
+        if (cleanId) {
+          lookup = lookup.eq('id', cleanId);
+        } else {
+          lookup = lookup.eq('rma_number', cleanRma);
+          if (cleanRmaType) lookup = lookup.eq('rma_type', cleanRmaType);
+        }
+        const { data: found } = await lookup.limit(1).maybeSingle();
         if (found) existingRow = found;
       }
 
@@ -7896,9 +7937,12 @@ export default async function handler(req, res) {
 
       for (let attempt = 0; attempt < 4; attempt++) {
         let q = supabase.from('rma_reports').update(currentPayload);
-        q = (existingRow?.id || cleanId)
-          ? q.eq('id', existingRow?.id || cleanId)
-          : q.eq('rma_number', cleanRma);
+        if (existingRow?.id || cleanId) {
+          q = q.eq('id', existingRow?.id || cleanId);
+        } else {
+          q = q.eq('rma_number', cleanRma);
+          if (cleanRmaType) q = q.eq('rma_type', cleanRmaType);
+        }
         const { data, error } = await q.select('*').maybeSingle();
         if (!error) {
           updatedRow = data;
@@ -11205,11 +11249,20 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     smtpUser = smtp.smtpUser || smtpUser;
   }
 
-  // 4. Fetch reports (targeted single-RMA lookup when rmaNumber is specified) + catalog products
+  // 4. Fetch reports (targeted single-RMA lookup when rmaNumber/reportId is specified) + catalog products
+  const targetReportId = payload?.reportId || payload?.report_id || req.query?.reportId || null;
+  const targetRmaType = String(payload?.rmaType || payload?.rma_type || req.query?.rmaType || '').trim() || null;
   const buildReportsQuery = () => {
-    const q = db.from('rma_reports').select('*');
+    let q = db.from('rma_reports').select('*');
+    if (targetReportId && /^\d+$/.test(String(targetReportId))) {
+      return q.eq('id', Number(targetReportId));
+    }
     if (targetRmaNumber) {
-      return q.ilike('rma_number', targetRmaNumber);
+      q = q.ilike('rma_number', targetRmaNumber);
+      if (targetRmaType) {
+        q = q.eq('rma_type', targetRmaType);
+      }
+      return q;
     }
     return q.order('created_at', { ascending: false });
   };
@@ -14161,7 +14214,15 @@ export async function applyRmaXlsxUpdates({
   ]);
 
   if (fetchErr) throw new Error(`Failed loading target RMA ${targetRma}: ${fetchErr.message}`);
-  const existing = (matchedRows || []).find((r) => String(r.rma_number || '').toUpperCase() === targetRma && !r.parent_rma_id) || matchedRows?.[0];
+  const exactMatchedRows = (matchedRows || []).filter(
+    (r) => String(r.rma_number || '').toUpperCase() === targetRma && !r.parent_rma_id
+  );
+  // Prefer supplier_outbound when Customer & Supplier rows share the same rma_number (email reply sync targets Supplier RTV follow-ups)
+  const existing =
+    exactMatchedRows.find((r) => r.rma_type === 'supplier_outbound') ||
+    exactMatchedRows[0] ||
+    (matchedRows || []).find((r) => r.rma_type === 'supplier_outbound') ||
+    matchedRows?.[0];
   if (!existing) {
     throw new Error(`RMA record ${targetRma} not found in database.`);
   }
@@ -17076,6 +17137,7 @@ Retained for backwards-compatible REST API clients only; the streamlined portal 
     - **Read-Only Live Production Preview in All Test Emails**: Every Test Mode email (\`/api/send-email\`, \`daily-followup\`, \`daily-matrix\`, \`daily-summary\`, \`daily-audit-matrix\`, and invites) displays both **Actual Test Mode TO / CC** and **Would Send in LIVE Production — TO / CC** (plus Live Supplier emails, or *Excluded — Internal Only* for Scrap) without ever emailing Live recipients.
     - **Strict DR vs. PO / SI Separation**: \`resolveStrictDrNumber\` prevents \`PO\` / \`SI\` values from bleeding into \`Delivery Receipt (DR) #\` via legacy \`invoice_dr_number\`, and clearing DR persists cleanly across \`QuickRMAActionModal\`, \`RmaEmailEditorView\`, \`rmaEmailEditHandler\`, \`imapReplySyncHandler\`, and \`catalogService\`.
     - **Public Intake Case Pack Count & Standardized 9 Defect Reasons (Condition Grade Removed)**: Selecting \`case\` on the Public Intake Portal requires entering verified \`pieces_per_case\` with live total-piece calculation and a physical count verification notice. Standardized 9-item \`DEFECT_REASONS\` includes \`5- Deflated / Bloated\`, \`8- No Label / Damaged Label\`, and \`9- Other Defect\`. Unused \`Condition Grade\` has been removed from UI, exports, and API payloads.
+    - **2026-12-11 Customer RMA Lifecycle Upgrades**: CameraCaptureModal portal click-propagation isolation; EmailChipInput onBlur auto-commit & Test Mode Live-recipient Customer TO/CC preview; editable Customer/Store Name auto-population in Warehouse Arrival; Phone-to-Email migration in Customer Dispatch & Directory; simplified Customer Credit Memo/Replacement modals & 3-column Finance Head/Warehouse Head/Customer Rep printable forms; same-RMA-ref Customer-to-Supplier RTV linking with \`id\`/\`rma_type\` collision guards across frontend, services, and backend APIs (\`daily-followup\`, \`upload-photo\`, \`rma-email-edit\`, \`imapReplySyncHandler\`); post-resolution QR re-scan Link to Supplier RTV action; and Reset to Pending removing linked \`supplier_outbound\` rows.
     - **2026-12-09 Operational Upgrades**: Admin photo lightbox GPS badges, strict Test vs. Live Supplier Directory isolation with auto-save/auto-populate/backfill, dedicated \`Debit Claims Ledger\` tab, full Customer Hub lifecycle (Pickup Team Dispatch -> Warehouse Arrival Completeness Gate -> 5-Way Resolution including Reject Claim -> Non-Destructive Supplier RTV Link -> Independent Reorder Flag), email-only Excel report reference incrementing, 3 independent daily auto-send PHT schedules, universal \`+ Add\` email chip UI, and editable company addresses (Pingcon, Keysys, A2Z2GO, Bonita).
     - **2026-12-10 Ledger, Template & Reporting Upgrades**:
       - **Supplier Debit Claim Template Guard & Label**: Explicit \`forceStream\` (\`'supplier' | 'customer'\`) guarantees Supplier Debit Claims always render the Supplier Debit Claim template (never Customer Credit Memo), with top-right reference label \`Credit Memo #: RTV-...\` while preserving all \`SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM\` headings and labels.
@@ -17639,7 +17701,7 @@ async function resolveInviteByToken(token) {
   return merged;
 }
 
-async function findTargetReport(rmaNumber) {
+async function findTargetReport(rmaNumber, preferredRmaType = null) {
   const cleanRma = String(rmaNumber || '').trim();
   if (!cleanRma) return null;
 
@@ -17648,10 +17710,13 @@ async function findTargetReport(rmaNumber) {
     .select('*')
     .eq('rma_number', cleanRma)
     .order('created_at', { ascending: true })
-    .limit(5);
+    .limit(10);
 
   if (error || !Array.isArray(data) || data.length === 0) return null;
-  const parent = data[0];
+  const preferred = preferredRmaType
+    ? data.find((r) => r.rma_type === preferredRmaType)
+    : null;
+  const parent = preferred || data[0];
   return { parent, allRows: data };
 }
 
@@ -17770,7 +17835,8 @@ export async function handleRmaEmailEdit(req, res) {
     }, req);
   }
 
-  const found = await findTargetReport(targetRmaNumber);
+  const preferredStream = String(invite?.stream_type || req.query?.rma_type || body?.rma_type || '').trim() || 'customer_inbound';
+  const found = await findTargetReport(targetRmaNumber, preferredStream);
   if (!found?.parent) {
     return sendJson(res, 404, {
       success: false,
@@ -21320,6 +21386,26 @@ export default function App() {
         return;
       }
 
+      // Determine preferred stream context so shared rma_number between Customer Hub & Supplier RTV resolves to the active stream
+      const preferredStream =
+        (isAdminView && adminActiveTab === 'claims') ||
+        (!isAdminView && gateSession?.stream_type === 'supplier_outbound')
+          ? 'supplier_outbound'
+          : 'customer_inbound';
+
+      const pickStreamPreferredRow = (rows = []) => {
+        if (!Array.isArray(rows) || rows.length === 0) return null;
+        const activeRows = rows.filter((r) => !isTrashedRecord(r));
+        const pool = activeRows.length > 0 ? activeRows : rows;
+        return (
+          pool.find((r) =>
+            preferredStream === 'supplier_outbound'
+              ? r.rma_type === 'supplier_outbound'
+              : r.rma_type !== 'supplier_outbound'
+          ) || pool[0]
+        );
+      };
+
       // Helper: query Supabase for exact standalone RMA (with graceful prefix fallback for legacy split RMAs like RMA-2026-0137-UGS9 -> -1..-4)
       const fetchParentRmaFromDb = async () => {
         const { data, error } = await supabase
@@ -21327,10 +21413,10 @@ export default function App() {
           .select('*')
           .eq('rma_number', scannedRma)
           .order('id', { ascending: true })
-          .limit(5);
+          .limit(10);
         if (error) throw error;
         if (Array.isArray(data) && data.length > 0) {
-          return data.find((r) => !isTrashedRecord(r)) || data[0];
+          return pickStreamPreferredRow(data);
         }
         // Fallback for legacy printed QR stickers whose items were promoted to -1, -2, -3...
         const { data: legacyData, error: legacyErr } = await supabase
@@ -21342,8 +21428,9 @@ export default function App() {
         if (!legacyErr && Array.isArray(legacyData) && legacyData.length > 0) {
           const validLegacy = legacyData.filter((r) => !isTrashedRecord(r));
           if (validLegacy.length > 0) {
-            showToast(`Legacy QR ${scannedRma} was split into ${validLegacy.length} separate RMAs (${validLegacy.map(x => x.rma_number).join(', ')}). Opening ${validLegacy[0].rma_number}.`, 'info');
-            return validLegacy[0];
+            const picked = pickStreamPreferredRow(validLegacy) || validLegacy[0];
+            showToast(`Legacy QR ${scannedRma} was split into ${validLegacy.length} separate RMAs (${validLegacy.map(x => x.rma_number).join(', ')}). Opening ${picked.rma_number}.`, 'info');
+            return picked;
           }
         }
         return null;
@@ -21354,10 +21441,8 @@ export default function App() {
       const localMatches = recentReportsList.filter(
         (r) => String(r.rma_number || r.rmaNumber || '').toUpperCase() === scannedRma.toUpperCase()
       );
-      const localFallback =
-        localMatches.find((r) => /^\d+$/.test(String(r.id || '')) && !isTrashedRecord(r)) ||
-        localMatches.find((r) => /^\d+$/.test(String(r.id || ''))) ||
-        null;
+      const numericLocalMatches = localMatches.filter((r) => /^\d+$/.test(String(r.id || '')));
+      const localFallback = pickStreamPreferredRow(numericLocalMatches) || null;
 
       const hasOptimisticPending = Boolean(
         localMatches.length > 0 ||
@@ -21715,7 +21800,9 @@ export default function App() {
     mutationEpochRef.current += 1;
     try {
       setRecentReportsList(prev => prev.map(r => {
-        if ((id && r.id === id) || (rmaNumber && r.rma_number === rmaNumber)) {
+        const idMatch = Boolean(id && r.id === id);
+        const rmaFallbackMatch = Boolean(!id && rmaNumber && r.rma_number === rmaNumber && (!item?.rma_type || r.rma_type === item.rma_type));
+        if (idMatch || rmaFallbackMatch) {
           return {
             ...r,
             ai_document_metadata: {
@@ -21747,9 +21834,9 @@ export default function App() {
     mutationEpochRef.current += 1;
     try {
       const idSet = new Set(reportsList.map(r => r.id).filter(Boolean));
-      const rmaSet = new Set(reportsList.map(r => r.rma_number).filter(Boolean));
+      const noIdKeys = new Set(reportsList.filter(r => !r.id && r.rma_number).map(r => `${r.rma_type || ''}::${r.rma_number}`));
       setRecentReportsList(prev => prev.map(r => {
-        if (idSet.has(r.id) || (r.rma_number && rmaSet.has(r.rma_number))) {
+        if (idSet.has(r.id) || (r.rma_number && noIdKeys.has(`${r.rma_type || ''}::${r.rma_number}`))) {
           return {
             ...r,
             ai_document_metadata: {
@@ -21782,7 +21869,9 @@ export default function App() {
     if (!item) return;
     mutationEpochRef.current += 1;
     setRecentReportsList(prev => prev.map(r => {
-      if ((item.id && r.id === item.id) || (item.rma_number && r.rma_number === item.rma_number)) {
+      const idMatch = Boolean(item.id && r.id === item.id);
+      const rmaFallbackMatch = Boolean(!item.id && item.rma_number && r.rma_number === item.rma_number && (!item.rma_type || r.rma_type === item.rma_type));
+      if (idMatch || rmaFallbackMatch) {
         const meta = { ...(r.ai_document_metadata || {}) };
         delete meta.is_trashed;
         delete meta.trashed_at;
@@ -21816,7 +21905,7 @@ export default function App() {
     try {
       setRecentReportsList(prev => prev.filter(r => {
         if (item.id && r.id === item.id) return false;
-        if (item.rma_number && r.rma_number === item.rma_number) return false;
+        if (!item.id && item.rma_number && r.rma_number === item.rma_number && (!item.rma_type || r.rma_type === item.rma_type)) return false;
         return true;
       }));
       await catalogService.permanentlyDeleteReport(item.id, item.rma_number, item);
@@ -21849,8 +21938,9 @@ export default function App() {
     const confirmed = window.confirm(`PERMANENT TRASH PURGE WARNING (${scopeLabel}):\n\nAre you sure you want to permanently delete ${targetItems.length} ${scopeLabel} item(s) from the 30-day trash bin? This action cannot be reversed.`);
     if (!confirmed) return;
     try {
-      const trashedIds = new Set(targetItems.map(r => r.id || r.rma_number));
-      setRecentReportsList(prev => prev.filter(r => !trashedIds.has(r.id) && !trashedIds.has(r.rma_number)));
+      const trashedIds = new Set(targetItems.map(r => r.id).filter(Boolean));
+      const trashedNoIdKeys = new Set(targetItems.filter(r => !r.id && r.rma_number).map(r => `${r.rma_type || ''}::${r.rma_number}`));
+      setRecentReportsList(prev => prev.filter(r => !trashedIds.has(r.id) && !trashedNoIdKeys.has(`${r.rma_type || ''}::${r.rma_number}`)));
       for (const item of targetItems) {
         try {
           await catalogService.permanentlyDeleteReport(item.id, item.rma_number, item);
@@ -26160,7 +26250,8 @@ export default function App() {
           if (updated && (updated.id || updated.rma_number)) {
             setRecentReportsList(prev => prev.map(r => {
               const idMatch = r && r.id && updated.id && String(r.id) === String(updated.id);
-              const rmaMatch = r && r.rma_number && updated.rma_number && String(r.rma_number) === String(updated.rma_number) && !r.parent_rma_id;
+              const sameStream = !updated.rma_type || !r?.rma_type || r.rma_type === updated.rma_type;
+              const rmaMatch = !updated.id && r && r.rma_number && updated.rma_number && String(r.rma_number) === String(updated.rma_number) && sameStream && !r.parent_rma_id;
               return (idMatch || rmaMatch) ? { ...r, ...updated } : r;
             }));
           }
@@ -26168,9 +26259,11 @@ export default function App() {
         onRefresh={(updated, newChild) => {
           if (newChild) {
             setRecentReportsList(prev => {
-              const filtered = prev.filter(r => r.id !== newChild.id && r.rma_number !== newChild.rma_number);
+              const filtered = prev.filter(r => r.id !== newChild.id && !(r.rma_number === newChild.rma_number && (!newChild.rma_type || r.rma_type === newChild.rma_type)));
               const updatedList = filtered.map(r => {
-                if (updated && (r.id === updated.id || (r.rma_number && r.rma_number === updated.rma_number))) {
+                const idMatch = updated && r.id && updated.id && String(r.id) === String(updated.id);
+                const sameStream = !updated?.rma_type || !r?.rma_type || r.rma_type === updated.rma_type;
+                if (idMatch || (updated && !updated.id && r.rma_number && r.rma_number === updated.rma_number && sameStream)) {
                   return { ...r, ...updated };
                 }
                 return r;
@@ -26183,7 +26276,8 @@ export default function App() {
             }
             setRecentReportsList(prev => prev.map(r => {
               const idMatch = r && r.id && updated.id && String(r.id) === String(updated.id);
-              const rmaMatch = r && r.rma_number && updated.rma_number && String(r.rma_number) === String(updated.rma_number);
+              const sameStream = !updated.rma_type || !r?.rma_type || r.rma_type === updated.rma_type;
+              const rmaMatch = !updated.id && r && r.rma_number && updated.rma_number && String(r.rma_number) === String(updated.rma_number) && sameStream;
               return (idMatch || rmaMatch) ? { ...r, ...updated } : r;
             }));
           }
@@ -26213,7 +26307,8 @@ export default function App() {
             setRecentReportsList(prev => prev.map(r => {
               const match = updatedList.find(updated => {
                 const idMatch = r && r.id && updated.id && String(r.id) === String(updated.id);
-                const rmaMatch = r && r.rma_number && updated.rma_number && String(r.rma_number) === String(updated.rma_number) && !r.parent_rma_id;
+                const sameStream = !updated.rma_type || !r?.rma_type || r.rma_type === updated.rma_type;
+                const rmaMatch = !updated.id && r && r.rma_number && updated.rma_number && String(r.rma_number) === String(updated.rma_number) && sameStream && !r.parent_rma_id;
                 return idMatch || rmaMatch;
               });
               return match ? { ...r, ...match } : r;
@@ -28604,6 +28699,7 @@ export default function CameraCaptureModal({
   const modalContent = (
     <div
       data-testid="camera-capture-modal"
+      onClick={(e) => e.stopPropagation()}
       className="fixed inset-0 z-[200] bg-slate-950/90 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 animate-in fade-in"
       role="dialog"
       aria-modal="true"
@@ -31826,7 +31922,7 @@ import {
   X,
   Building2,
   MapPin,
-  Phone,
+  Mail,
   Plus,
   Search,
   Edit3,
@@ -31851,7 +31947,7 @@ const EMPTY_FORM = {
   customer_name: '',
   pickup_address: '',
   contact_person: '',
-  contact_phone: '',
+  contact_email: '',
   email_to: '',
   email_cc: '',
   notes: ''
@@ -31954,6 +32050,7 @@ export default function CustomerDirectoryModal({
         String(c.customer_name || '').toLowerCase().includes(q) ||
         String(c.pickup_address || '').toLowerCase().includes(q) ||
         String(c.contact_person || '').toLowerCase().includes(q) ||
+        String(c.contact_email || '').toLowerCase().includes(q) ||
         String(c.contact_phone || '').toLowerCase().includes(q) ||
         String(c.email_to || '').toLowerCase().includes(q) ||
         String(c.email_cc || '').toLowerCase().includes(q) ||
@@ -32000,7 +32097,9 @@ export default function CustomerDirectoryModal({
       customer_name: contact.customer_name || '',
       pickup_address: contact.pickup_address || '',
       contact_person: contact.contact_person || '',
-      contact_phone: contact.contact_phone || '',
+      contact_email:
+        contact.contact_email ||
+        (String(contact.contact_phone || '').includes('@') ? contact.contact_phone : ''),
       email_to: contact.email_to || '',
       email_cc: contact.email_cc || '',
       notes: contact.notes || ''
@@ -32213,7 +32312,7 @@ export default function CustomerDirectoryModal({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search customer/store name, pickup address, contact person, phone, or email..."
+              placeholder="Search customer/store name, pickup address, contact person, or email..."
               className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500"
             />
             {searchTerm && (
@@ -32340,14 +32439,14 @@ export default function CustomerDirectoryModal({
 
                 <div>
                   <label className="block text-[11px] font-black text-slate-700 dark:text-slate-200 mb-1">
-                    Contact Phone / Mobile (Optional)
+                    Site Contact Email (Optional)
                   </label>
                   <input
-                    type="text"
-                    data-testid="customer-dir-contact-phone-input"
-                    value={form.contact_phone}
-                    onChange={(e) => setForm((p) => ({ ...p, contact_phone: e.target.value }))}
-                    placeholder="e.g. 0917-555-0199"
+                    type="email"
+                    data-testid="customer-dir-contact-email-input"
+                    value={form.contact_email}
+                    onChange={(e) => setForm((p) => ({ ...p, contact_email: e.target.value }))}
+                    placeholder="e.g. maria.santos@customer.com"
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
@@ -32451,10 +32550,10 @@ export default function CustomerDirectoryModal({
                             <span>{c.contact_person}</span>
                           </div>
                         )}
-                        {c.contact_phone && (
-                          <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1 mt-0.5">
-                            <Phone className="w-3 h-3 shrink-0" />
-                            <span>{c.contact_phone}</span>
+                        {(c.contact_email || c.contact_phone) && (
+                          <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1 mt-0.5 break-all">
+                            <Mail className="w-3 h-3 shrink-0" />
+                            <span>{c.contact_email || c.contact_phone}</span>
                           </div>
                         )}
                         {c.notes && (
@@ -32532,7 +32631,7 @@ export default function CustomerDirectoryModal({
                       <div className="font-black text-sm text-slate-900 dark:text-white break-words">
                         {c.customer_name}
                       </div>
-                      {(c.contact_person || c.contact_phone) && (
+                      {(c.contact_person || c.contact_email || c.contact_phone) && (
                         <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5">
                           {c.contact_person && (
                             <span className="inline-flex items-center gap-1">
@@ -32540,10 +32639,10 @@ export default function CustomerDirectoryModal({
                               <span>{c.contact_person}</span>
                             </span>
                           )}
-                          {c.contact_phone && (
-                            <span className="inline-flex items-center gap-1 font-mono">
-                              <Phone className="w-3 h-3 shrink-0" />
-                              <span>{c.contact_phone}</span>
+                          {(c.contact_email || c.contact_phone) && (
+                            <span className="inline-flex items-center gap-1 font-mono break-all">
+                              <Mail className="w-3 h-3 shrink-0" />
+                              <span>{c.contact_email || c.contact_phone}</span>
                             </span>
                           )}
                         </div>
@@ -33521,6 +33620,7 @@ export default function CustomerHubTab({
     const canResetPending = Boolean(
       stage !== 'pending' ||
       outcome.hasDecision ||
+      isLinkedToRtv ||
       String(item.status || 'pending').toLowerCase() !== 'pending'
     );
     const isUnassignedSku = canUpdateItemDetails && !savedProductsList.some(p => p.barcode && String(p.barcode) === String(item.barcode));
@@ -34953,7 +35053,7 @@ import {
   MapPin,
   Building2,
   User,
-  Phone,
+  Mail,
   Check,
   Search,
   AlertTriangle,
@@ -35008,7 +35108,7 @@ export default function CustomerPickupDispatchModal({
   const [destinationName, setDestinationName] = useState('');
   const [destinationAddress, setDestinationAddress] = useState('');
   const [destinationContactPerson, setDestinationContactPerson] = useState('');
-  const [destinationContactPhone, setDestinationContactPhone] = useState('');
+  const [destinationContactEmail, setDestinationContactEmail] = useState('');
   const [saveToDirectory, setSaveToDirectory] = useState(true);
 
   // Driver & Vehicle fields
@@ -35108,8 +35208,16 @@ export default function CustomerPickupDispatchModal({
       setDestinationContactPerson(
         prevPickup.destination_contact_person || matchedCustomer.contact_person || ''
       );
-      setDestinationContactPhone(
-        prevPickup.destination_contact_phone || matchedCustomer.contact_phone || ''
+      const resolveLegacyContactEmail = (val) => {
+        const s = String(val || '').trim();
+        return s.includes('@') ? s : '';
+      };
+      setDestinationContactEmail(
+        prevPickup.destination_contact_email ||
+          matchedCustomer.contact_email ||
+          resolveLegacyContactEmail(prevPickup.destination_contact_phone) ||
+          resolveLegacyContactEmail(matchedCustomer.contact_phone) ||
+          ''
       );
       setCustomerEmailTo(
         prevPickup.customer_email_to || matchedCustomer.email_to || first?.ae_email || ''
@@ -35121,7 +35229,10 @@ export default function CustomerPickupDispatchModal({
       setDestinationName(initialBranchName);
       setDestinationAddress(prevPickup.destination_address || '');
       setDestinationContactPerson(prevPickup.destination_contact_person || '');
-      setDestinationContactPhone(prevPickup.destination_contact_phone || '');
+      const legacyEmail = String(prevPickup.destination_contact_phone || '').trim();
+      setDestinationContactEmail(
+        prevPickup.destination_contact_email || (legacyEmail.includes('@') ? legacyEmail : '')
+      );
       setCustomerEmailTo(prevPickup.customer_email_to || first?.ae_email || '');
       setCustomerEmailCc(prevPickup.customer_email_cc || '');
       setSaveToDirectory(true);
@@ -35158,7 +35269,8 @@ export default function CustomerPickupDispatchModal({
     setDestinationName(cust.customer_name || '');
     setDestinationAddress(cust.pickup_address || '');
     setDestinationContactPerson(cust.contact_person || '');
-    setDestinationContactPhone(cust.contact_phone || '');
+    const legacyPhone = String(cust.contact_phone || '').trim();
+    setDestinationContactEmail(cust.contact_email || (legacyPhone.includes('@') ? legacyPhone : ''));
     if (cust.email_to) {
       setCustomerEmailTo(cust.email_to);
     }
@@ -35244,7 +35356,7 @@ export default function CustomerPickupDispatchModal({
               customer_name: destinationName.trim(),
               pickup_address: destinationAddress.trim(),
               contact_person: destinationContactPerson.trim(),
-              contact_phone: destinationContactPhone.trim(),
+              contact_email: destinationContactEmail.trim(),
               customer_email_to: customerEmailTo,
               customer_email_cc: customerEmailCc
             },
@@ -35262,7 +35374,7 @@ export default function CustomerPickupDispatchModal({
         destination_name: destinationName.trim(),
         destination_address: destinationAddress.trim(),
         destination_contact_person: destinationContactPerson.trim(),
-        destination_contact_phone: destinationContactPhone.trim(),
+        destination_contact_email: destinationContactEmail.trim(),
         customer_directory_id: resolvedCustomerDirId,
         driver_name: driverName.trim(),
         driver_id_type: driverIdType.trim(),
@@ -35572,16 +35684,16 @@ export default function CustomerPickupDispatchModal({
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Site Contact Phone (Optional)
+                    Site Contact Email (Optional)
                   </label>
                   <div className="relative">
-                    <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                    <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
                     <input
-                      type="text"
-                      data-testid="dispatch-destination-phone-input"
-                      value={destinationContactPhone}
-                      onChange={(e) => setDestinationContactPhone(e.target.value)}
-                      placeholder="e.g. 0917-555-0199"
+                      type="email"
+                      data-testid="dispatch-destination-email-input"
+                      value={destinationContactEmail}
+                      onChange={(e) => setDestinationContactEmail(e.target.value)}
+                      placeholder="e.g. maria.santos@customer.com"
                       className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-semibold"
                     />
                   </div>
@@ -36033,10 +36145,11 @@ export default function CustomerRejectClaimModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[105] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/75 backdrop-blur-sm"
-      onClick={onClose}
-    >
+    <>
+      <div
+        className="fixed inset-0 z-[105] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/75 backdrop-blur-sm"
+        onClick={onClose}
+      >
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
@@ -36239,18 +36352,19 @@ export default function CustomerRejectClaimModal({
           </button>
         </div>
       </form>
+      </div>
       <CameraCaptureModal
         isOpen={isCameraOpen}
         onClose={() => setIsCameraOpen(false)}
         title="Timestamp Camera — Rejection Inspection Proof"
         subtitle="Stamps live PHT date/time & inspector tag"
-        tagText={currentUser?.name || 'Warehouse Inspection'}
-        onCapture={(file) => {
+        tagName={currentUser?.name || 'Warehouse Inspection'}
+        onCapture={(files) => {
           setIsCameraOpen(false);
-          if (file) handlePhotoUpload([file]);
+          if (files) handlePhotoUpload(Array.isArray(files) ? files : [files]);
         }}
       />
-    </div>
+    </>
   );
 }
 
@@ -37557,6 +37671,7 @@ export default function CustomerWarehouseReceiptModal({
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 640px)').matches : true
   );
   const [notes, setNotes] = useState('');
+  const [destinationName, setDestinationName] = useState('');
   const [customerEmailTo, setCustomerEmailTo] = useState('');
   const [customerEmailCc, setCustomerEmailCc] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -37591,6 +37706,9 @@ export default function CustomerWarehouseReceiptModal({
     setQtyById(initQty);
     setReorderById(initReorder);
     setWarehousePhotos(Array.isArray(firstPickup.warehouse_received_photos) ? firstPickup.warehouse_received_photos : []);
+    setDestinationName(
+      String(firstPickup.destination_name || first?.store_branch || first?.reporter_name || '').trim()
+    );
     setCustomerEmailTo(firstPickup.customer_email_to || first?.ae_email || '');
     setCustomerEmailCc(firstPickup.customer_email_cc || '');
   }, [isOpen, first?.id, list.length]);
@@ -37641,6 +37759,7 @@ export default function CustomerWarehouseReceiptModal({
     setIsSubmitting(true);
     setErrorMsg('');
     try {
+      const cleanDestName = destinationName.trim();
       const { updatedReports, receiptSummary } = await catalogService.confirmCustomerWarehouseReceipt(
         list,
         {
@@ -37652,6 +37771,9 @@ export default function CustomerWarehouseReceiptModal({
           warehousePhotos,
           finalizeShortage,
           notes,
+          destination_name: cleanDestName,
+          customer_email_to: customerEmailTo,
+          customer_email_cc: customerEmailCc,
           received_by: currentUser?.name || currentUser?.email || 'Warehouse Staff'
         },
         { isTestMode: Boolean(isTestMode), currentUser }
@@ -37662,6 +37784,9 @@ export default function CustomerWarehouseReceiptModal({
         receiptSummary,
         dispatchInfo: {
           ...firstPickup,
+          destination_name: cleanDestName || firstPickup.destination_name || first?.store_branch || '',
+          customer_email_to: customerEmailTo,
+          customer_email_cc: customerEmailCc,
           received_by: currentUser?.name || currentUser?.email || 'Warehouse Staff',
           receipt_notes: notes
         },
@@ -37681,10 +37806,11 @@ export default function CustomerWarehouseReceiptModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[105] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/75 backdrop-blur-sm"
-      onClick={onClose}
-    >
+    <>
+      <div
+        className="fixed inset-0 z-[105] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/75 backdrop-blur-sm"
+        onClick={onClose}
+      >
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
@@ -38014,26 +38140,41 @@ export default function CustomerWarehouseReceiptModal({
             </div>
           </div>
 
-          {/* Email Recipients */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <EmailChipInput
-              label="Customer / Store Email — Main (To) (Optional)"
-              value={customerEmailTo}
-              onChange={setCustomerEmailTo}
-              placeholder="store.manager@customer.com"
-              emptyText="Internal recipients always receive this email."
-              accent="emerald"
-              testId="receipt-customer-email-to"
-            />
-            <EmailChipInput
-              label="Customer / Store Email — CC (Optional)"
-              value={customerEmailCc}
-              onChange={setCustomerEmailCc}
-              placeholder="accounting@customer.com"
-              emptyText="No CC recipients."
-              accent="slate"
-              testId="receipt-customer-email-cc"
-            />
+          {/* Customer / Store Name & Email Recipients (Auto-Populated, Still Editable) */}
+          <div className="space-y-3">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Customer / Store Name
+              </label>
+              <input
+                type="text"
+                data-testid="receipt-customer-name-input"
+                value={destinationName}
+                onChange={(e) => setDestinationName(e.target.value)}
+                placeholder="e.g. Savemore Market — Makati Branch"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <EmailChipInput
+                label="Customer / Store Email — Main (To) (Optional)"
+                value={customerEmailTo}
+                onChange={setCustomerEmailTo}
+                placeholder="store.manager@customer.com"
+                emptyText="Internal recipients always receive this email."
+                accent="emerald"
+                testId="receipt-customer-email-to"
+              />
+              <EmailChipInput
+                label="Customer / Store Email — CC (Optional)"
+                value={customerEmailCc}
+                onChange={setCustomerEmailCc}
+                placeholder="accounting@customer.com"
+                emptyText="No CC recipients."
+                accent="slate"
+                testId="receipt-customer-email-cc"
+              />
+            </div>
           </div>
 
           <div>
@@ -38080,18 +38221,19 @@ export default function CustomerWarehouseReceiptModal({
           </button>
         </div>
       </form>
+      </div>
       <CameraCaptureModal
         isOpen={isCameraOpen}
         onClose={() => setIsCameraOpen(false)}
         title="Timestamp Camera — Warehouse Arrival Proof"
         subtitle="Stamps live PHT date/time & warehouse receiving tag"
-        tagText={currentUser?.name || 'Warehouse Receiving'}
-        onCapture={(file) => {
+        tagName={currentUser?.name || 'Warehouse Receiving'}
+        onCapture={(files) => {
           setIsCameraOpen(false);
-          if (file) handlePhotoSelect([file]);
+          if (files) handlePhotoSelect(Array.isArray(files) ? files : [files]);
         }}
       />
-    </div>
+    </>
   );
 }
 
@@ -39643,7 +39785,7 @@ export default function EmailChipInput({
     }
   };
 
-  const handleAdd = () => {
+  const handleAdd = ({ fromBlur = false } = {}) => {
     if (disabled) return;
     const raw = String(draft || '').trim();
     if (!raw) return;
@@ -39665,7 +39807,12 @@ export default function EmailChipInput({
     const fresh = candidates.filter((c) => !existing.has(c));
 
     if (fresh.length === 0) {
-      setError('This email is already added.');
+      if (fromBlur) {
+        setError('');
+        setDraft('');
+      } else {
+        setError('This email is already added.');
+      }
       return;
     }
 
@@ -39754,6 +39901,7 @@ export default function EmailChipInput({
               if (error) setError('');
             }}
             onKeyDown={handleKeyDown}
+            onBlur={() => handleAdd({ fromBlur: true })}
             placeholder={placeholder}
             data-testid={testId ? `${testId}-input` : undefined}
             className="flex-1 min-w-0 px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
@@ -42782,7 +42930,8 @@ export default function HowItWorksModal({ isOpen, onClose }) {
                     <li><strong>Pull-Out Checkbox:</strong> Verifies physical receipt of goods at warehouse receiving dock.</li>
                     <li><strong>Credit Memo Number:</strong> Issues official credit reference (e.g. <code>CM-2026-0145</code>).</li>
                     <li><strong>Amount Authorization:</strong> Full or partial credit amount in ₱, posted under GL-4010.</li>
-                    <li>Updates ticket status to <strong>"Credit Memo Issued"</strong> with date & finance officer stamp.</li>
+                    <li><strong>Simplified Customer Forms:</strong> Credit Memo &amp; Replacement forms pre-fill Customer/Store details and print with a 3-column <strong>Finance Head / Warehouse Head / Customer Representative</strong> signature block.</li>
+                    <li><strong>Same-Ref Supplier RTV Link:</strong> Re-scan any resolved Customer RMA QR to forward it to Supplier RTV under the exact same RMA #, and Reset to Pending cleanly unlinks both sides.</li>
                   </ul>
                 </div>
 
@@ -61615,6 +61764,8 @@ export default function SimpleSupplierRtvWizardModal({
   const [isScanningPlate, setIsScanningPlate] = useState(false);
   const [ocrNotice, setOcrNotice] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isForwardingToRtv, setIsForwardingToRtv] = useState(false);
+  const [rtvLinkFeedback, setRtvLinkFeedback] = useState('');
   const [isResettingTimeline, setIsResettingTimeline] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -61715,6 +61866,9 @@ export default function SimpleSupplierRtvWizardModal({
       return (sameBc || sameSku) && !isPendingSupplierName(r.supplier_name || r.supplierName || r.supplier);
     });
 
+    const custPickupMeta = (meta.customer_pickup && typeof meta.customer_pickup === 'object')
+      ? meta.customer_pickup
+      : {};
     const partyCandidates = reportIsSupplier
       ? [
         pickup.supplier_name,
@@ -61723,6 +61877,7 @@ export default function SimpleSupplierRtvWizardModal({
         targetReport.supplier
       ]
       : [
+        custPickupMeta.destination_name,
         pickup.customer_name,
         targetReport.store_branch,
         targetReport.customer_name,
@@ -61762,9 +61917,9 @@ export default function SimpleSupplierRtvWizardModal({
         pushRawEmails(initFollowUpCcSet, dirInitial.email_cc);
       }
     } else {
-      // Customer Hub: NEVER auto-fill Supplier Directory emails; only read customer emails saved on this report
+      // Customer Hub: NEVER auto-fill Supplier Directory emails; read customer emails saved on this report (with ae_email fallback)
       const custPickup = (meta.customer_pickup && typeof meta.customer_pickup === 'object') ? meta.customer_pickup : {};
-      pushRawEmails(initFollowUpToSet, custPickup.customer_email_to || pickup.customer_email_to || '');
+      pushRawEmails(initFollowUpToSet, custPickup.customer_email_to || pickup.customer_email_to || targetReport.ae_email || '');
       pushRawEmails(initFollowUpCcSet, custPickup.customer_email_cc || pickup.customer_email_cc || '');
     }
     const initToArr = Array.from(initFollowUpToSet);
@@ -61851,6 +62006,7 @@ export default function SimpleSupplierRtvWizardModal({
     }
 
     setErrorMsg('');
+    setRtvLinkFeedback('');
     setOcrNotice(null);
     setUploadProgress('');
     setSavedReport(null);
@@ -62459,29 +62615,30 @@ export default function SimpleSupplierRtvWizardModal({
     const cleanEmailTo = supplierEmailTo.trim();
     const cleanEmailCc = supplierEmailCc.trim();
 
-    const oversizedSlots = PICKUP_PHOTO_SLOTS.filter((slot) => (photoSlots[slot.key] || []).length > MAX_PHOTOS_PER_SLOT);
-    if (oversizedSlots.length > 0) {
-      setErrorMsg(`Maximum ${MAX_PHOTOS_PER_SLOT} photos allowed per category (${oversizedSlots.map((s) => s.title).join(', ')}).`);
-      return;
-    }
+    if (isSupplierStream) {
+      const oversizedSlots = PICKUP_PHOTO_SLOTS.filter((slot) => (photoSlots[slot.key] || []).length > MAX_PHOTOS_PER_SLOT);
+      if (oversizedSlots.length > 0) {
+        setErrorMsg(`Maximum ${MAX_PHOTOS_PER_SLOT} photos allowed per category (${oversizedSlots.map((s) => s.title).join(', ')}).`);
+        return;
+      }
 
-    const totalPhotosSelected = PICKUP_PHOTO_SLOTS.reduce(
-      (sum, slot) => sum + (Array.isArray(photoSlots[slot.key]) ? photoSlots[slot.key].length : 0),
-      0
-    );
-    if (totalPhotosSelected > MAX_TOTAL_PICKUP_PHOTOS) {
-      setErrorMsg(`Maximum ${MAX_TOTAL_PICKUP_PHOTOS} total pickup photos allowed across all 5 categories.`);
-      return;
-    }
+      const totalPhotosSelected = PICKUP_PHOTO_SLOTS.reduce(
+        (sum, slot) => sum + (Array.isArray(photoSlots[slot.key]) ? photoSlots[slot.key].length : 0),
+        0
+      );
+      if (totalPhotosSelected > MAX_TOTAL_PICKUP_PHOTOS) {
+        setErrorMsg(`Maximum ${MAX_TOTAL_PICKUP_PHOTOS} total pickup photos allowed across all 5 categories.`);
+        return;
+      }
 
-    const isCustomerCreditResolution = !isSupplierStream && selectedOption === 'customer_credit';
-    if (!isCustomerCreditResolution && !driverName.trim()) {
-      setErrorMsg("Please enter the Driver's / Representative's Full Name (from their valid gov't/legal ID).");
-      return;
-    }
-    if (!isCustomerCreditResolution && !truckPlate.trim()) {
-      setErrorMsg('Please enter the Truck Plate Number.');
-      return;
+      if (!driverName.trim()) {
+        setErrorMsg("Please enter the Driver's / Representative's Full Name (from their valid gov't/legal ID).");
+        return;
+      }
+      if (!truckPlate.trim()) {
+        setErrorMsg('Please enter the Truck Plate Number.');
+        return;
+      }
     }
 
     setIsSaving(true);
@@ -62493,17 +62650,19 @@ export default function SimpleSupplierRtvWizardModal({
 
       const uploadedUrlMap = {};
       const pendingUploads = [];
-      PICKUP_PHOTO_SLOTS.forEach((slot) => {
-        const entries = Array.isArray(photoSlots[slot.key]) ? photoSlots[slot.key] : [];
-        uploadedUrlMap[slot.key] = new Array(entries.length).fill('');
-        entries.forEach((entry, idx) => {
-          if (entry?.file) {
-            pendingUploads.push({ slot, idx, entry });
-          } else if (entry?.existingUrl) {
-            uploadedUrlMap[slot.key][idx] = entry.existingUrl;
-          }
+      if (isSupplierStream) {
+        PICKUP_PHOTO_SLOTS.forEach((slot) => {
+          const entries = Array.isArray(photoSlots[slot.key]) ? photoSlots[slot.key] : [];
+          uploadedUrlMap[slot.key] = new Array(entries.length).fill('');
+          entries.forEach((entry, idx) => {
+            if (entry?.file) {
+              pendingUploads.push({ slot, idx, entry });
+            } else if (entry?.existingUrl) {
+              uploadedUrlMap[slot.key][idx] = entry.existingUrl;
+            }
+          });
         });
-      });
+      }
 
       const newPhotoUrls = [];
       const totalToUpload = pendingUploads.length;
@@ -62648,7 +62807,12 @@ export default function SimpleSupplierRtvWizardModal({
             ? {
                 supplier_name: cleanSupplier,
                 supplier_email_to: cleanEmailTo,
-                supplier_email_cc: cleanEmailCc
+                supplier_email_cc: cleanEmailCc,
+                driver_name: driverName.trim(),
+                driver_id_type: driverIdType.trim() || "Driver's License (LTO)",
+                driver_license_no: driverLicenseNo.trim(),
+                truck_plate: truckPlate.trim().toUpperCase(),
+                photos: uploadedUrlMap
               }
             : {
                 supplier_name: '',
@@ -62656,13 +62820,13 @@ export default function SimpleSupplierRtvWizardModal({
                 customer_email_to: cleanEmailTo,
                 customer_email_cc: cleanEmailCc,
                 supplier_email_to: '',
-                supplier_email_cc: ''
+                supplier_email_cc: '',
+                driver_name: '',
+                driver_id_type: '',
+                driver_license_no: '',
+                truck_plate: '',
+                photos: {}
               }),
-          driver_name: driverName.trim(),
-          driver_id_type: driverIdType.trim() || "Driver's License (LTO)",
-          driver_license_no: driverLicenseNo.trim(),
-          truck_plate: truckPlate.trim().toUpperCase(),
-          photos: uploadedUrlMap,
           drive_folder_id: currentFolderId || null,
           drive_folder_url: currentFolderUrl || null,
           picked_up_at: repPickup.picked_up_at || pickedUpAtIso,
@@ -62671,6 +62835,8 @@ export default function SimpleSupplierRtvWizardModal({
         };
 
         const nextLocation = isSupplierStream ? 'Supplier Return Area (RTV)' : 'Customer Return Area';
+        const customerAuditNote = `${repPickup.picked_up_at ? 'Updated' : 'Finalized'} "${activeOpt.title}" for ${cleanSupplier}${resolvedClaimNumber ? ` [${resolvedClaimNumber}]` : ''}${isConsolidatedBatch ? ` (Consolidated: ${batchRmaNumbers.length} RMAs)` : ''} — Processed by ${cleanProcessedBy}.`;
+        const supplierAuditNote = `${repPickup.picked_up_at ? 'Updated' : 'Picked up by'} ${driverName.trim()} (Plate ${truckPlate.trim().toUpperCase()}) for "${activeOpt.title}"${resolvedClaimNumber ? ` [${resolvedClaimNumber}]` : ''}${isConsolidatedBatch ? ` (Consolidated: ${batchRmaNumbers.length} RMAs)` : ''} with ${totalSavedPhotosCount} Drive photo(s) archived.`;
         const updatedRep = await catalogService.saveSimpleSupplierRtvDisposition(rep, {
           disposition: activeOpt.id,
           status: 'picked_up',
@@ -62682,8 +62848,8 @@ export default function SimpleSupplierRtvWizardModal({
           google_drive_folder_id: currentFolderId || null,
           google_drive_folder_url: currentFolderUrl || null,
           appendPhotoUrls: newPhotoUrls,
-          auditAction: repPickup.picked_up_at ? 'PICKUP_DETAILS_UPDATED' : 'SUPPLIER_DRIVER_PICKUP_VERIFIED',
-          auditNote: `${repPickup.picked_up_at ? 'Updated' : 'Picked up by'} ${driverName.trim()} (Plate ${truckPlate.trim().toUpperCase()}) for "${activeOpt.title}"${resolvedClaimNumber ? ` [${resolvedClaimNumber}]` : ''}${isConsolidatedBatch ? ` (Consolidated: ${batchRmaNumbers.length} RMAs)` : ''} with ${totalSavedPhotosCount} Drive photo(s) archived.`,
+          auditAction: repPickup.picked_up_at ? 'PICKUP_DETAILS_UPDATED' : (isSupplierStream ? 'SUPPLIER_DRIVER_PICKUP_VERIFIED' : 'CUSTOMER_RESOLUTION_FINALIZED'),
+          auditNote: isSupplierStream ? supplierAuditNote : customerAuditNote,
           metadataPatch: {
             simple_rtv_disposition: activeOpt.id,
             simple_rtv_label: activeOpt.title,
@@ -62818,6 +62984,41 @@ export default function SimpleSupplierRtvWizardModal({
     ? (currentOutcome.formType === 'replacement' ? 'Replacement Form' : 'Credit Memo Form')
     : (currentOutcome.formType === 'replacement' ? 'Replacement Form' : 'Debit Claim Form');
   const activePartySuggestions = isSupplierStream ? supplierSuggestions : customerBranchSuggestions;
+  const linkedSupplierRtvNumber =
+    activeReport?.ai_document_metadata?.linked_supplier_rtv?.rma_number ||
+    activeBatchReports.map((r) => r?.ai_document_metadata?.linked_supplier_rtv?.rma_number).find(Boolean) ||
+    '';
+  const allBatchLinkedToRtv =
+    !isSupplierStream &&
+    activeBatchReports.length > 0 &&
+    activeBatchReports.every((r) => Boolean(r?.ai_document_metadata?.linked_supplier_rtv?.rma_number));
+
+  const handleForwardToSupplierRtv = async () => {
+    if (isSupplierStream || isForwardingToRtv) return;
+    const unlinked = activeBatchReports.filter((r) => !r?.ai_document_metadata?.linked_supplier_rtv?.rma_number);
+    if (unlinked.length === 0) return;
+    setIsForwardingToRtv(true);
+    setErrorMsg('');
+    setRtvLinkFeedback('');
+    try {
+      const { createdSupplierRmas, updatedCustomerRmas } = await catalogService.forwardCustomerRmaToSupplierRtv(
+        unlinked,
+        { isTestMode: isTest, currentUser: activeUser }
+      );
+      const updatedMap = new Map((updatedCustomerRmas || []).map((u) => [String(u.id || u.rma_number), u]));
+      const mergedBatch = activeBatchReports.map((r) => updatedMap.get(String(r.id || r.rma_number)) || r);
+      setWizardReports(mergedBatch);
+      setSavedReport(mergedBatch[0]);
+      setSavedBatchReports(mergedBatch);
+      const linkedRef = createdSupplierRmas?.[0]?.rma_number || mergedBatch[0]?.rma_number || rmaNumber;
+      setRtvLinkFeedback(`Linked to Supplier RTV (${linkedRef}).`);
+      onSuccess?.(mergedBatch.length > 1 ? mergedBatch : mergedBatch[0]);
+    } catch (err) {
+      setErrorMsg(err?.message || 'Failed linking Customer RMA to Supplier RTV.');
+    } finally {
+      setIsForwardingToRtv(false);
+    }
+  };
 
   return (
     <>
@@ -62857,7 +63058,7 @@ export default function SimpleSupplierRtvWizardModal({
                   : step === 'pickup'
                     ? (isSupplierStream
                       ? 'Step 2 of 2: Driver Pickup Verification, Supplier Emails & Drive Photos (Max 10/Slot)'
-                      : 'Step 2 of 2: Customer Handover Verification, Customer Emails & Drive Photos (Max 10/Slot)')
+                      : 'Step 2 of 2: Customer Details, Email Recipients & Staff Sign-Off')
                     : (isSupplierStream
                       ? 'Decision Saved — Ready for Warehouse & Supplier Records'
                       : 'Decision Saved — Ready for Warehouse & Customer Records')}
@@ -63086,8 +63287,30 @@ export default function SimpleSupplierRtvWizardModal({
                       onClick={() => setStep('pickup')}
                       className="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 border border-emerald-400 dark:border-emerald-600 text-emerald-800 dark:text-emerald-200 text-xs font-bold cursor-pointer"
                     >
-                      ✏️ Edit Pickup &amp; Photos
+                      {isSupplierStream ? '✏️ Edit Pickup & Photos' : '✏️ Edit Details & Emails'}
                     </button>
+                  )}
+                  {!isSupplierStream && (
+                    allBatchLinkedToRtv ? (
+                      <span
+                        data-testid="wizard-already-linked-rtv-badge"
+                        className="px-3 py-2 rounded-xl bg-purple-100 dark:bg-purple-950/70 border border-purple-300 dark:border-purple-700 text-purple-900 dark:text-purple-200 text-xs font-black inline-flex items-center gap-1.5"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                        <span>Already Linked to Supplier RTV ({linkedSupplierRtvNumber || rmaNumber})</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid="wizard-link-supplier-rtv-btn"
+                        disabled={isForwardingToRtv}
+                        onClick={handleForwardToSupplierRtv}
+                        className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 transition-colors"
+                      >
+                        {isForwardingToRtv ? <Loader2 className="w-4 h-4 animate-spin" /> : <Truck className="w-4 h-4" />}
+                        <span>{isForwardingToRtv ? 'Linking...' : 'Link / Forward to Supplier RTV'}</span>
+                      </button>
+                    )
                   )}
                 </div>
               </div>
@@ -63435,19 +63658,27 @@ export default function SimpleSupplierRtvWizardModal({
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                        <Truck className="w-5 h-5 text-amber-600" />
+                        {isSupplierStream ? <Truck className="w-5 h-5 text-amber-600" /> : <FileCheck2 className="w-5 h-5 text-emerald-600" />}
                         <span>
                           {isSupplierStream
                             ? `Driver Pickup Verification (${completedPhotoCount}/5 Optional Slots)`
-                            : `Customer Handover & Verification (${completedPhotoCount}/5 Optional Slots)`}
+                            : (selectedOption === 'customer_exchange'
+                              ? 'Customer Replacement Details & Printable Form'
+                              : 'Customer Credit Memo Details & Printable Form')}
                         </span>
                       </h3>
-                      <span className="px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-slate-700 text-white text-[11px] font-mono font-black">
-                        Total: {totalPhotoCount}/{MAX_TOTAL_PICKUP_PHOTOS} photos (Optional)
-                      </span>
+                      {isSupplierStream && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-slate-700 text-white text-[11px] font-mono font-black">
+                          Total: {totalPhotoCount}/{MAX_TOTAL_PICKUP_PHOTOS} photos (Optional)
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Purpose: <strong className="text-slate-800 dark:text-slate-200">{chosenOptionObj?.title}</strong> • All 5 photo categories are <strong>(Optional)</strong> (max {MAX_PHOTOS_PER_SLOT}/slot, {MAX_TOTAL_PICKUP_PHOTOS} total). Upload ID Front / Truck Plate to auto-fill with AI OCR, or submit directly.
+                      {isSupplierStream ? (
+                        <>Purpose: <strong className="text-slate-800 dark:text-slate-200">{chosenOptionObj?.title}</strong> • All 5 photo categories are <strong>(Optional)</strong> (max {MAX_PHOTOS_PER_SLOT}/slot, {MAX_TOTAL_PICKUP_PHOTOS} total). Upload ID Front / Truck Plate to auto-fill with AI OCR, or submit directly.</>
+                      ) : (
+                        <>Purpose: <strong className="text-slate-800 dark:text-slate-200">{chosenOptionObj?.title}</strong> • Confirm customer name, email recipients, and Processed By to generate the printable Letter form.</>
+                      )}
                     </p>
                   </div>
                   <button
@@ -63549,8 +63780,8 @@ export default function SimpleSupplierRtvWizardModal({
                   )}
                 </div>
 
-                {/* OCR Status */}
-                {ocrNotice && (
+                {/* OCR Status (Supplier RTV Only) */}
+                {isSupplierStream && ocrNotice && (
                   <div className={`p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${ocrNotice.type === 'success'
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-700 dark:text-emerald-200'
                     : ocrNotice.type === 'warn'
@@ -63562,7 +63793,8 @@ export default function SimpleSupplierRtvWizardModal({
                   </div>
                 )}
 
-                {/* 5 Photo Checklist Grid (Max 10 photos per category / 50 total) */}
+                {/* 5 Photo Checklist Grid (Supplier RTV Only — hidden for Customer Credit Memo & Replacement) */}
+                {isSupplierStream && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {PICKUP_PHOTO_SLOTS.map((slot, slotIdx) => {
                     const slotPhotos = Array.isArray(photoSlots[slot.key]) ? photoSlots[slot.key] : [];
@@ -63682,19 +63914,27 @@ export default function SimpleSupplierRtvWizardModal({
                     );
                   })}
                 </div>
+                )}
 
-                {/* Auto-filled Driver Info, Valid Gov't ID, Truck Plate & Manual Processed By */}
+                {/* Auto-filled Driver Info, Valid Gov't ID, Truck Plate (Supplier RTV Only) & Manual Processed By (Both Streams) */}
                 <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
                       <UserCheck className="w-4 h-4 text-emerald-600" />
-                      <span>Driver / Representative, Truck &amp; Staff Details (Printed on Letter Form)</span>
+                      <span>
+                        {isSupplierStream
+                          ? 'Driver / Representative, Truck & Staff Details (Printed on Letter Form)'
+                          : 'Staff Sign-Off (Printed on Letter Form)'}
+                      </span>
                     </div>
-                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
-                      Accepts ANY Valid PH Gov’t or Legal ID
-                    </span>
+                    {isSupplierStream && (
+                      <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                        Accepts ANY Valid PH Gov’t or Legal ID
+                      </span>
+                    )}
                   </div>
 
+                  {isSupplierStream && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
@@ -63750,6 +63990,7 @@ export default function SimpleSupplierRtvWizardModal({
                       />
                     </div>
                   </div>
+                  )}
 
                   <div className={`p-3 rounded-xl border ${processedByMissing
                     ? 'bg-amber-50/70 dark:bg-amber-950/20 border-amber-300 dark:border-amber-700'
@@ -63780,7 +64021,9 @@ export default function SimpleSupplierRtvWizardModal({
                   </div>
 
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Note: Pickup Date &amp; Time, Driver Contact #, Driver Signature, and Releasing Staff&apos;s Signature stay blank on the printed Letter sheet so both parties can sign &amp; fill physically at handover.
+                    {isSupplierStream
+                      ? "Note: Pickup Date & Time, Driver Contact #, Driver Signature, and Releasing Staff's Signature stay blank on the printed Letter sheet so both parties can sign & fill physically at handover."
+                      : 'Note: Processed By pre-fills the Warehouse Head approval line on the printed Letter form alongside Finance Head and Customer / Store Representative signature lines.'}
                   </p>
                 </div>
 
@@ -63800,12 +64043,16 @@ export default function SimpleSupplierRtvWizardModal({
                   <div className="text-xs leading-snug">
                     <div className="font-black text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
                       <Mail className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                      <span>{isAlreadyPickedUp ? 'Re-send Pickup / Claim Email Notification' : 'Send Pickup / Claim Email Notification'}</span>
+                      <span>
+                        {isSupplierStream
+                          ? (isAlreadyPickedUp ? 'Re-send Pickup / Claim Email Notification' : 'Send Pickup / Claim Email Notification')
+                          : (isAlreadyPickedUp ? 'Re-send Customer Resolution Email Notification' : 'Send Customer Resolution Email Notification')}
+                      </span>
                     </div>
                     <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
                       {isAlreadyPickedUp
-                        ? 'Unchecked automatically when editing an existing claim so recipients are not sent duplicate emails. Check this box if you want to email an updated PDF.'
-                        : 'Sends the pickup confirmation and PDF form to the configured recipients upon completion.'}
+                        ? 'Unchecked automatically when editing an existing record so recipients are not sent duplicate emails. Check this box if you want to email an updated PDF.'
+                        : 'Sends the confirmation email and PDF form to the configured recipients upon completion.'}
                     </p>
                   </div>
                 </label>
@@ -63820,14 +64067,18 @@ export default function SimpleSupplierRtvWizardModal({
                   {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <FileCheck2 className="w-5 h-5" />}
                   <span>
                     {isSaving
-                      ? (uploadProgress || 'Saving & uploading photos...')
-                      : isAlreadyPickedUp
-                        ? (newPendingPhotoCount > 0
-                          ? `Upload ${newPendingPhotoCount} New Photo${newPendingPhotoCount === 1 ? '' : 's'}, Save Updates & Open Letter Form`
-                          : 'Save Updates & Open Letter Form (No Duplicate Claim ID)')
-                        : totalPhotoCount > 0
-                          ? `Upload ${totalPhotoCount} Photo${totalPhotoCount === 1 ? '' : 's'} to RMA Drive, Mark PICKED UP & Print Letter Form`
-                          : 'Mark PICKED UP & Print Letter Form (0 Photos Optional)'}
+                      ? (uploadProgress || (isSupplierStream ? 'Saving & uploading photos...' : 'Saving & generating form...'))
+                      : !isSupplierStream
+                        ? (isAlreadyPickedUp
+                          ? `Save Updates & Open ${selectedOption === 'customer_exchange' ? 'Replacement' : 'Credit Memo'} Form`
+                          : `Confirm & Open ${selectedOption === 'customer_exchange' ? 'Replacement' : 'Credit Memo'} Form`)
+                        : isAlreadyPickedUp
+                          ? (newPendingPhotoCount > 0
+                            ? `Upload ${newPendingPhotoCount} New Photo${newPendingPhotoCount === 1 ? '' : 's'}, Save Updates & Open Letter Form`
+                            : 'Save Updates & Open Letter Form (No Duplicate Claim ID)')
+                          : totalPhotoCount > 0
+                            ? `Upload ${totalPhotoCount} Photo${totalPhotoCount === 1 ? '' : 's'} to RMA Drive, Mark PICKED UP & Print Letter Form`
+                            : 'Mark PICKED UP & Print Letter Form (0 Photos Optional)'}
                   </span>
                 </button>
               </div>
@@ -63850,6 +64101,13 @@ export default function SimpleSupplierRtvWizardModal({
                   </p>
                 </div>
 
+                {rtvLinkFeedback && (
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-100 dark:bg-purple-950/70 border border-purple-300 dark:border-purple-700 text-purple-900 dark:text-purple-200 text-xs font-bold">
+                    <CheckCircle2 className="w-4 h-4 text-purple-600 shrink-0" />
+                    <span>{rtvLinkFeedback}</span>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                   {isAlreadyPickedUp && (
                     <button
@@ -63860,6 +64118,28 @@ export default function SimpleSupplierRtvWizardModal({
                       <FileCheck2 className="w-4 h-4" />
                       <span>Open Letter {existingFormLabel}</span>
                     </button>
+                  )}
+                  {!isSupplierStream && (
+                    allBatchLinkedToRtv ? (
+                      <span
+                        data-testid="wizard-done-already-linked-rtv-badge"
+                        className="px-4 py-2.5 rounded-xl bg-purple-100 dark:bg-purple-950/70 border border-purple-300 dark:border-purple-700 text-purple-900 dark:text-purple-200 text-xs sm:text-sm font-black inline-flex items-center gap-1.5"
+                      >
+                        <CheckCircle2 className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                        <span>Already Linked to Supplier RTV ({linkedSupplierRtvNumber || rmaNumber})</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid="wizard-done-link-supplier-rtv-btn"
+                        disabled={isForwardingToRtv}
+                        onClick={handleForwardToSupplierRtv}
+                        className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-black inline-flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-50 transition-colors"
+                      >
+                        {isForwardingToRtv ? <Loader2 className="w-4 h-4 animate-spin" /> : <Truck className="w-4 h-4" />}
+                        <span>{isForwardingToRtv ? 'Linking...' : 'Link / Forward to Supplier RTV'}</span>
+                      </button>
+                    )
                   )}
                   <button
                     type="button"
@@ -66154,6 +66434,17 @@ export default function SupplierClaimsTab({
                               </div>
                             );
                           })()}
+                          {r.ai_document_metadata?.linked_customer_rma?.rma_number && (
+                            <div className="mt-1">
+                              <span
+                                data-testid="linked-customer-rma-badge"
+                                className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-sky-50 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-800 inline-flex items-center gap-0.5"
+                                title={`Linked from Customer RMA ${r.ai_document_metadata.linked_customer_rma.rma_number}`}
+                              >
+                                Linked from Customer RMA: {r.ai_document_metadata.linked_customer_rma.rma_number}
+                              </span>
+                            </div>
+                          )}
                         </td>
 
                         {/* Vendor / Supplier & Warehouse Bin */}
@@ -66496,6 +66787,17 @@ export default function SupplierClaimsTab({
                               </div>
                             );
                           })()}
+                          {r.ai_document_metadata?.linked_customer_rma?.rma_number && (
+                            <div className="mt-1">
+                              <span
+                                data-testid="linked-customer-rma-badge"
+                                className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-sky-50 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-800 inline-flex items-center gap-0.5"
+                                title={`Linked from Customer RMA ${r.ai_document_metadata.linked_customer_rma.rma_number}`}
+                              >
+                                Linked from Customer RMA: {r.ai_document_metadata.linked_customer_rma.rma_number}
+                              </span>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     </React.Fragment>
@@ -66552,6 +66854,14 @@ export default function SupplierClaimsTab({
                       <span className="font-mono font-black text-xs text-slate-900 dark:text-white">
                         {r.rma_number}
                       </span>
+                      {r.ai_document_metadata?.linked_customer_rma?.rma_number && (
+                        <span
+                          data-testid="linked-customer-rma-badge"
+                          className="px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold bg-sky-50 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-800"
+                        >
+                          Linked from Customer RMA: {r.ai_document_metadata.linked_customer_rma.rma_number}
+                        </span>
+                      )}
                       {onViewQR && (
                         <button
                           type="button"
@@ -68874,17 +69184,23 @@ export default function SupplierPickupFormModal({
             {isBatch ? `Batch (${effectiveReports.length} RMAs)` : `RMA #: ${rmaNumber}`}
           </div>
           <div className="text-[8.5px] text-black font-semibold">
-            {outcome.formattedTime ? `${outcome.formattedTime} • ` : ''}
-            {photoTotalCount > 0 && photoTotalCount !== photoSlotCount
-              ? `${photoSlotCount}/5 Cats (${photoTotalCount} Photos) Verified`
-              : `${photoSlotCount}/5 Drive Photos Verified`}
+            {isCustomerStream
+              ? (outcome.formattedTime || preparedDateTime)
+              : (
+                <>
+                  {outcome.formattedTime ? `${outcome.formattedTime} • ` : ''}
+                  {photoTotalCount > 0 && photoTotalCount !== photoSlotCount
+                    ? `${photoSlotCount}/5 Cats (${photoTotalCount} Photos) Verified`
+                    : `${photoSlotCount}/5 Drive Photos Verified`}
+                </>
+              )}
           </div>
         </div>
       </div>
 
       {/* Party & Logistics Info Box — Pure B&W */}
       {isCustomerStream ? (
-        <div className={`grid grid-cols-12 gap-x-3 gap-y-1 border border-black bg-white text-black ${isCompactMode ? 'p-1.5' : 'p-2.5'}`}>
+        <div className={`grid grid-cols-12 gap-x-3 gap-y-1.5 border border-black bg-white text-black ${isCompactMode ? 'p-1.5' : 'p-2.5'}`}>
           <div className="col-span-6">
             <span className="text-[8px] font-bold uppercase text-black block">
               Customer / Store / Organization Name
@@ -68906,37 +69222,21 @@ export default function SupplierPickupFormModal({
               {customerAddressDisplay || '_______________________________'}
             </span>
           </div>
-          <div className="col-span-6">
-            <span className="text-[8px] font-bold uppercase text-black block">Representative / Driver Name</span>
-            <span className="font-bold text-black">
-              {driverName || '_______________________________'}
+          <div className="col-span-6 pt-1 border-t border-black">
+            <span className="text-[8px] font-bold uppercase text-black block">
+              Date &amp; Time (YYYY-MM-DD HH:mm)
             </span>
-          </div>
-          <div className="col-span-6">
-            <span className="text-[8px] font-bold uppercase text-black block">Vehicle Plate # &amp; Valid ID (When Applicable)</span>
-            <span className="font-mono font-bold text-black break-words">
-              {customerPlateAndIdDisplay || '__________________________'}
+            <span className="font-mono font-bold text-black">
+              {handoverDateTimeDisplay || preparedDateTime}
             </span>
           </div>
           <div className="col-span-6 pt-1 border-t border-black">
             <span className="text-[8px] font-bold uppercase text-black block">
-              Handover Date &amp; Time (YYYY-MM-DD HH:mm)
+              Processed By
             </span>
-            {handoverDateTimeDisplay ? (
-              <span className="font-mono font-bold text-black">{handoverDateTimeDisplay}</span>
-            ) : (
-              <div className={`${isCompactMode ? 'h-3' : 'h-4'} border-b border-black mt-0.5`} />
-            )}
-          </div>
-          <div className="col-span-6 pt-1 border-t border-black">
-            <span className="text-[8px] font-bold uppercase text-black block">
-              Contact #
+            <span className="font-bold text-black break-words">
+              {preparedBy || '_______________________________'}
             </span>
-            {customerContactDisplay ? (
-              <span className="font-mono font-bold text-black">{customerContactDisplay}</span>
-            ) : (
-              <div className={`${isCompactMode ? 'h-3' : 'h-4'} border-b border-black mt-0.5`} />
-            )}
           </div>
         </div>
       ) : (
@@ -69063,7 +69363,7 @@ export default function SupplierPickupFormModal({
         </table>
       </div>
 
-      {/* Signatures Block — Pure B&W (Customer Hub 3-Column Finance/AE/Customer vs. Supplier RTV Logistics/Driver/Releasing) */}
+      {/* Signatures Block — Pure B&W (Customer Hub 3-Column Finance/Warehouse/Customer vs. Supplier RTV Logistics/Driver/Releasing) */}
       {isCustomerStream ? (
         <div className="pickup-signatures-block grid grid-cols-3 gap-2.5 pt-0.5 text-center bg-white text-black" data-testid="customer-form-signatures">
           <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
@@ -69081,30 +69381,39 @@ export default function SupplierPickupFormModal({
               }`}
               title="Click to edit Finance Head name"
             />
-            <div className="text-[7.5px] font-mono font-bold text-black mt-1 whitespace-nowrap">
+            <div className="text-[7.5px] text-black mt-1">Finance Head Approval</div>
+            <div className="text-[7.5px] font-mono font-bold text-black whitespace-nowrap">
               Prepared: {preparedDateTime}
             </div>
           </div>
 
           <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
             <div className="text-[8px] font-bold uppercase text-black">
-              ACCOUNT EXECUTIVE
+              WAREHOUSE HEAD
             </div>
-            <div className={`font-bold text-black border-b border-black text-[10px] truncate min-h-[1.15rem] ${isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'}`}>
-              {accountExecutiveDisplay || '\u00A0'}
-            </div>
-            <div className="text-[8px] text-black mt-1">Customer Coordination</div>
+            <input
+              type="text"
+              aria-label="Warehouse Head / Processed By Name"
+              value={preparedBy}
+              onChange={(e) => setPreparedBy(e.target.value)}
+              placeholder="Warehouse Head / Processed By"
+              className={`w-full text-center font-bold text-black bg-transparent border-0 border-b border-black focus:outline-none print:placeholder-transparent text-[10px] ${
+                isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'
+              }`}
+              title="Click to edit Warehouse Head / Processed By name"
+            />
+            <div className="text-[7.5px] text-black mt-1 leading-tight">Head of Warehouse / Processed By</div>
           </div>
 
           <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
             <div className="text-[8px] font-bold uppercase text-black">
-              RECEIVED &amp; ACKNOWLEDGED
+              CUSTOMER / STORE REPRESENTATIVE
             </div>
             <div className={`border-b border-black text-[10px] min-h-[1.15rem] ${isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'}`}>
               {'\u00A0'}
             </div>
-            <div className="text-[7.5px] text-black mt-1 leading-tight">Signature Over Printed Name &amp; Date</div>
-            <div className="text-[7.5px] font-semibold text-black leading-tight">Customer Authorized Rep</div>
+            <div className="text-[7.5px] font-semibold text-black mt-1 leading-tight">Received &amp; Acknowledged</div>
+            <div className="text-[7.5px] text-black leading-tight">Signature Over Printed Name &amp; Date</div>
           </div>
         </div>
       ) : (
@@ -75451,6 +75760,75 @@ export const catalogService = {
     const currentMeta = (primaryRow?.ai_document_metadata && typeof primaryRow.ai_document_metadata === 'object')
       ? { ...primaryRow.ai_document_metadata }
       : {};
+
+    // If resetting a Customer RMA (customer_inbound), also unlink & remove any linked Supplier RTV (supplier_outbound) row
+    let removedLinkedRtvIds = [];
+    if (primaryRow.rma_type !== 'supplier_outbound') {
+      const linkedMeta = currentMeta.linked_supplier_rtv;
+      const linkedIdsSet = new Set();
+      if (linkedMeta?.id !== undefined && linkedMeta?.id !== null && /^\d+$/.test(String(linkedMeta.id))) {
+        linkedIdsSet.add(Number(linkedMeta.id));
+      }
+      const rmaCandidates = Array.from(
+        new Set([primaryRow.rma_number, linkedMeta?.rma_number].map((v) => String(v || '').trim()).filter(Boolean))
+      );
+      try {
+        if (rmaCandidates.length > 0) {
+          const { data: supRows } = await supabase
+            .from('rma_reports')
+            .select('id, rma_number, ai_document_metadata')
+            .eq('rma_type', 'supplier_outbound')
+            .in('rma_number', rmaCandidates);
+          for (const sr of supRows || []) {
+            const linkedCustId = sr?.ai_document_metadata?.linked_customer_rma?.id;
+            const linkedCustRma = sr?.ai_document_metadata?.linked_customer_rma?.rma_number;
+            if (
+              (linkedCustId !== undefined && linkedCustId !== null && String(linkedCustId) === String(primaryRow.id)) ||
+              (linkedCustRma && String(linkedCustRma) === String(primaryRow.rma_number)) ||
+              (linkedMeta?.rma_number && String(sr.rma_number) === String(linkedMeta.rma_number))
+            ) {
+              if (/^\d+$/.test(String(sr.id))) linkedIdsSet.add(Number(sr.id));
+            }
+          }
+        }
+        // Fallback lookup via JSONB linked_customer_rma.id in case rma_number differed
+        if (linkedIdsSet.size === 0 && primaryRow.id !== undefined && primaryRow.id !== null) {
+          const { data: byJsonRows } = await supabase
+            .from('rma_reports')
+            .select('id')
+            .eq('rma_type', 'supplier_outbound')
+            .contains('ai_document_metadata', { linked_customer_rma: { id: primaryRow.id } });
+          for (const jr of byJsonRows || []) {
+            if (/^\d+$/.test(String(jr.id))) linkedIdsSet.add(Number(jr.id));
+          }
+        }
+      } catch (lookupLinkedErr) {
+        console.warn('[resetReportToPending] Linked Supplier RTV lookup warning:', lookupLinkedErr?.message || lookupLinkedErr);
+      }
+
+      removedLinkedRtvIds = Array.from(linkedIdsSet);
+      if (removedLinkedRtvIds.length > 0) {
+        try {
+          const { data: delData, error: delErr } = await supabase
+            .from('rma_reports')
+            .delete()
+            .in('id', removedLinkedRtvIds)
+            .eq('rma_type', 'supplier_outbound')
+            .select('id');
+          if (delErr || !delData || delData.length === 0) {
+            await supabase
+              .from('rma_reports')
+              .update({ status: 'deleted' })
+              .in('id', removedLinkedRtvIds)
+              .eq('rma_type', 'supplier_outbound');
+          }
+        } catch (delLinkedErr) {
+          console.warn('[resetReportToPending] Linked Supplier RTV delete warning:', delLinkedErr?.message || delLinkedErr);
+        }
+      }
+      delete currentMeta.linked_supplier_rtv;
+    }
+
     delete currentMeta.workflow_resolution;
     delete currentMeta.resolved_at;
     delete currentMeta.resolved_by;
@@ -75546,6 +75924,9 @@ export const catalogService = {
     const finalReport = Array.isArray(updatedData) && updatedData.length > 0 ? updatedData[0] : { ...primaryRow, ...updates };
 
     this.notifyChange('report-updated', { report: finalReport });
+    if (removedLinkedRtvIds.length > 0) {
+      this.notifyChange('report-deleted', { ids: removedLinkedRtvIds, rmaNumber: finalReport.rma_number });
+    }
     this.notifyChange('coworker-queue-updated', {
       reportId: finalReport.id,
       rmaNumber: finalReport.rma_number,
@@ -75914,14 +76295,13 @@ export const catalogService = {
         }
       }
 
-      const deleteByExactRma = Boolean(rmaNumber && (!isNumericId || !explicitItemOrPhotos?.parent_rma_id));
+      const cleanRmaType = explicitItemOrPhotos?.rma_type || null;
       let query = supabase.from('rma_reports').delete();
-      if (deleteByExactRma) {
-        query = query.eq('rma_number', rmaNumber);
-      } else if (isNumericId) {
-        query = query.eq('id', id);
+      if (isNumericId) {
+        query = query.eq('id', Number(id));
       } else {
         query = query.eq('rma_number', rmaNumber);
+        if (cleanRmaType) query = query.eq('rma_type', cleanRmaType);
       }
       const { data, error } = await query.select();
 
@@ -75931,9 +76311,12 @@ export const catalogService = {
         let softQuery = supabase.from('rma_reports').update({
           status: 'deleted'
         });
-        if (deleteByExactRma) softQuery = softQuery.eq('rma_number', rmaNumber);
-        else if (isNumericId) softQuery = softQuery.eq('id', id);
-        else softQuery = softQuery.eq('rma_number', rmaNumber);
+        if (isNumericId) {
+          softQuery = softQuery.eq('id', Number(id));
+        } else {
+          softQuery = softQuery.eq('rma_number', rmaNumber);
+          if (cleanRmaType) softQuery = softQuery.eq('rma_type', cleanRmaType);
+        }
         const { error: softErr } = await softQuery;
         if (softErr) {
           console.error('Soft delete error:', softErr);
@@ -76033,12 +76416,16 @@ export const catalogService = {
 
     try {
       let deleteError = null;
+      const nonNumericReports = reportsList.filter((r) => !(r?.id !== undefined && r?.id !== null && /^\d+$/.test(String(r.id))));
       if (numericIds.length > 0) {
         const { error } = await supabase.from('rma_reports').delete().in('id', numericIds);
         if (error) deleteError = error;
       }
-      if (rmaNumbers.length > 0) {
-        const { error } = await supabase.from('rma_reports').delete().in('rma_number', rmaNumbers);
+      for (const rem of nonNumericReports) {
+        if (!rem?.rma_number) continue;
+        let q = supabase.from('rma_reports').delete().eq('rma_number', rem.rma_number);
+        if (rem.rma_type) q = q.eq('rma_type', rem.rma_type);
+        const { error } = await q;
         if (error && !deleteError) deleteError = error;
       }
 
@@ -76048,8 +76435,11 @@ export const catalogService = {
         if (numericIds.length > 0) {
           await supabase.from('rma_reports').update({ status: 'deleted' }).in('id', numericIds);
         }
-        if (rmaNumbers.length > 0) {
-          await supabase.from('rma_reports').update({ status: 'deleted' }).in('rma_number', rmaNumbers);
+        for (const rem of nonNumericReports) {
+          if (!rem?.rma_number) continue;
+          let sq = supabase.from('rma_reports').update({ status: 'deleted' }).eq('rma_number', rem.rma_number);
+          if (rem.rma_type) sq = sq.eq('rma_type', rem.rma_type);
+          await sq;
         }
       }
 
@@ -77192,6 +77582,15 @@ export const catalogService = {
         needs_reorder: nextReorderStatus === 'needs_reorder',
         customer_pickup: {
           ...prevPickup,
+          ...(String(receiptPayload.destination_name || '').trim()
+            ? { destination_name: String(receiptPayload.destination_name).trim() }
+            : {}),
+          ...(receiptPayload.customer_email_to !== undefined
+            ? { customer_email_to: String(receiptPayload.customer_email_to || '').trim() }
+            : {}),
+          ...(receiptPayload.customer_email_cc !== undefined
+            ? { customer_email_cc: String(receiptPayload.customer_email_cc || '').trim() }
+            : {}),
           stage: nextStage,
           receipt_status: isComplete ? 'complete' : 'incomplete',
           received_at: nowIso,
@@ -77337,7 +77736,38 @@ export const catalogService = {
       }
 
       const recordIsTest = Boolean(isTestMode || isTestRecord(custRep));
-      const newRtvNumber = this.generateRMANumber(null, recordIsTest);
+      // Reuse the exact original Customer RMA number for the linked Supplier RTV row (distinguished by rma_type & id)
+      const newRtvNumber = String(custRep.rma_number || '').trim() || this.generateRMANumber(null, recordIsTest);
+
+      // Guard against duplicate supplier_outbound row with the same rma_number
+      const { data: existingSupRows } = await supabase
+        .from('rma_reports')
+        .select('*')
+        .eq('rma_number', newRtvNumber)
+        .eq('rma_type', 'supplier_outbound')
+        .limit(5);
+      const existingActiveSup = (existingSupRows || []).find(
+        (r) => String(r?.status || '').toLowerCase() !== 'deleted' && !r?.ai_document_metadata?.is_trashed
+      );
+      if (existingActiveSup) {
+        createdSupplierRmas.push(existingActiveSup);
+        const syncedCustMeta = {
+          ...prevMeta,
+          linked_supplier_rtv: {
+            id: existingActiveSup.id || null,
+            rma_number: existingActiveSup.rma_number,
+            forwarded_at: prevMeta?.linked_supplier_rtv?.forwarded_at || nowIso,
+            forwarded_by: prevMeta?.linked_supplier_rtv?.forwarded_by || actorName
+          }
+        };
+        const { data: syncedRows } = await supabase
+          .from('rma_reports')
+          .update({ ai_document_metadata: syncedCustMeta })
+          .eq('id', custRep.id)
+          .select();
+        updatedCustomerRmas.push(syncedRows?.[0] || { ...custRep, ai_document_metadata: syncedCustMeta });
+        continue;
+      }
       const warehousePhotos = prevMeta?.customer_pickup?.warehouse_received_photos;
       const effectivePhotos = Array.isArray(warehousePhotos) && warehousePhotos.length > 0
         ? warehousePhotos
@@ -77942,7 +78372,8 @@ export const creditMemoService = {
               notes: rmaReportBackup,
               status: 'credit_memo_issued'
             })
-            .in('rma_number', rmaNumbersList);
+            .in('rma_number', rmaNumbersList)
+            .eq('rma_type', 'customer_inbound');
           if (!rmaErr && !dbSuccess) dbSuccess = true;
         }
         if (reportIdsList.length > 0) {
@@ -78072,7 +78503,8 @@ export const creditMemoService = {
             }),
             status: 'credit_memo_issued'
           })
-          .in('rma_number', rmaNumbersList);
+          .in('rma_number', rmaNumbersList)
+          .eq('rma_type', 'customer_inbound');
       } catch (e) {}
     }
 
@@ -78222,6 +78654,7 @@ export const creditMemoService = {
             status: 'pending'
           })
           .in('rma_number', linkedRmas)
+          .eq('rma_type', 'customer_inbound')
       );
     }
     if (linkedIds.length > 0) {
@@ -78300,7 +78733,8 @@ export const creditMemoService = {
             notes: null,
             status: 'pending'
           })
-          .in('rma_number', targetRmas);
+          .in('rma_number', targetRmas)
+          .eq('rma_type', 'customer_inbound');
       } catch (e) {}
     }
     if (targetIds.length > 0) {
@@ -78368,6 +78802,9 @@ function normalizeCustomerRecord(entry) {
   const contactPerson = String(
     entry.contact_person || entry.contactPerson || entry.destination_contact_person || ''
   ).trim();
+  const contactEmail = String(
+    entry.contact_email || entry.contactEmail || entry.destination_contact_email || ''
+  ).trim();
   const contactPhone = String(
     entry.contact_phone || entry.contactPhone || entry.destination_contact_phone || entry.phone || ''
   ).trim();
@@ -78388,6 +78825,7 @@ function normalizeCustomerRecord(entry) {
     customer_name: cleanName,
     pickup_address: pickupAddress,
     contact_person: contactPerson,
+    contact_email: contactEmail,
     contact_phone: contactPhone,
     email_to: emailTo,
     email_cc: emailCc,
@@ -78415,6 +78853,7 @@ function normalizeDirectoryList(raw, { isTestMode = false } = {}) {
         ...norm,
         pickup_address: norm.pickup_address || existing.pickup_address,
         contact_person: norm.contact_person || existing.contact_person,
+        contact_email: norm.contact_email || existing.contact_email,
         contact_phone: norm.contact_phone || existing.contact_phone,
         email_to: norm.email_to || existing.email_to,
         email_cc: norm.email_cc || existing.email_cc,
@@ -78541,6 +78980,9 @@ export const customerDirectoryService = {
     const contactPerson = String(
       contact.contact_person ?? contact.contactPerson ?? contact.destination_contact_person ?? ''
     ).trim();
+    const contactEmail = String(
+      contact.contact_email ?? contact.contactEmail ?? contact.destination_contact_email ?? ''
+    ).trim();
     const contactPhone = String(
       contact.contact_phone ?? contact.contactPhone ?? contact.destination_contact_phone ?? ''
     ).trim();
@@ -78577,6 +79019,7 @@ export const customerDirectoryService = {
       customer_name: cleanName,
       pickup_address: explicitEdit ? pickupAddress : (pickupAddress || prev?.pickup_address || ''),
       contact_person: explicitEdit ? contactPerson : (contactPerson || prev?.contact_person || ''),
+      contact_email: explicitEdit ? contactEmail : (contactEmail || prev?.contact_email || ''),
       contact_phone: explicitEdit ? contactPhone : (contactPhone || prev?.contact_phone || ''),
       email_to: explicitEdit ? emailTo : (emailTo || prev?.email_to || ''),
       email_cc: explicitEdit ? emailCc : (emailCc || prev?.email_cc || ''),
@@ -78603,6 +79046,7 @@ export const customerDirectoryService = {
       customer_name,
       pickup_address,
       contact_person,
+      contact_email,
       contact_phone,
       customer_email_to,
       customer_email_cc,
@@ -78626,6 +79070,7 @@ export const customerDirectoryService = {
         customer_name: cleanName,
         pickup_address: cleanAddr,
         contact_person: String(contact_person || '').trim(),
+        contact_email: String(contact_email || '').trim(),
         contact_phone: String(contact_phone || '').trim(),
         email_to: emailTo,
         email_cc: emailCc,
@@ -78712,6 +79157,7 @@ export const customerDirectoryService = {
 
       const pickupAddress = String(pickupMeta.destination_address || '').trim();
       const contactPerson = String(pickupMeta.destination_contact_person || '').trim();
+      const contactEmail = String(pickupMeta.destination_contact_email || '').trim();
       const contactPhone = String(pickupMeta.destination_contact_phone || '').trim();
       const emailTo = normalizeEmailString(pickupMeta.customer_email_to || row.ae_email || '');
       const emailCc = normalizeEmailString(pickupMeta.customer_email_cc || '');
@@ -78727,6 +79173,7 @@ export const customerDirectoryService = {
           customer_name: custName,
           pickup_address: pickupAddress,
           contact_person: contactPerson,
+          contact_email: contactEmail,
           contact_phone: contactPhone,
           email_to: emailTo,
           email_cc: emailCc,
@@ -78739,12 +79186,14 @@ export const customerDirectoryService = {
         (!prev.email_to && emailTo) ||
         (!prev.email_cc && emailCc) ||
         (!prev.contact_person && contactPerson) ||
+        (!prev.contact_email && contactEmail) ||
         (!prev.contact_phone && contactPhone)
       ) {
         byKey.set(key, {
           ...prev,
           pickup_address: prev.pickup_address || pickupAddress,
           contact_person: prev.contact_person || contactPerson,
+          contact_email: prev.contact_email || contactEmail,
           contact_phone: prev.contact_phone || contactPhone,
           email_to: prev.email_to || emailTo,
           email_cc: prev.email_cc || emailCc,
@@ -83232,11 +83681,22 @@ export const notificationService = {
       this.resolveTestModeActive(list[0], isTestMode) ||
       list.some((r) => isTestRecord(r))
     );
-    const config = this.resolveCompanyConfig(list[0], 'pickup_debit_claim', testActive);
+    const first = list[0];
+    const resolvedCustomerTo =
+      customerEmailTo ||
+      dispatchInfo.customer_email_to ||
+      first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
+      '';
+    const resolvedCustomerCc =
+      customerEmailCc ||
+      dispatchInfo.customer_email_cc ||
+      first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
+      '';
+    const config = this.resolveCompanyConfig(first, 'pickup_debit_claim', testActive);
     const sandboxEmail = this.getTestSandboxEmail();
     const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
-    const extraTo = splitEmailListPreserveSynthetic(customerEmailTo);
-    const extraCc = splitEmailListPreserveSynthetic(customerEmailCc);
+    const extraTo = splitEmailListPreserveSynthetic(resolvedCustomerTo);
+    const extraCc = splitEmailListPreserveSynthetic(resolvedCustomerCc);
     const toList = Array.from(new Set([...(baseProfile.toList || []), ...extraTo]));
     const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...extraCc])).filter((e) => !toList.includes(e));
 
@@ -83248,10 +83708,10 @@ export const notificationService = {
       ? Array.from(new Set([...(liveBaseProfile?.ccList || []), ...extraCc])).filter((e) => !livePreviewTo.includes(e))
       : [];
 
-    const first = list[0];
     const batchId = dispatchInfo.pickup_batch_id || 'PICKUP-BATCH';
     const customerLabel =
       dispatchInfo.destination_name ||
+      first?.ai_document_metadata?.customer_pickup?.destination_name ||
       first.store_branch ||
       first.reporter_name ||
       'Customer';
@@ -83262,8 +83722,8 @@ export const notificationService = {
       reports: list,
       dispatchInfo: {
         ...dispatchInfo,
-        customer_email_to: customerEmailTo || dispatchInfo.customer_email_to || '',
-        customer_email_cc: customerEmailCc || dispatchInfo.customer_email_cc || ''
+        customer_email_to: resolvedCustomerTo,
+        customer_email_cc: resolvedCustomerCc
       },
       isTestMode: testActive,
       senderEmail: config?.senderEmail || ''
@@ -83339,10 +83799,21 @@ export const notificationService = {
       this.resolveTestModeActive(list[0], isTestMode) ||
       list.some((r) => isTestRecord(r))
     );
+    const first = list[0];
+    const resolvedCustomerTo =
+      customerEmailTo ||
+      dispatchInfo.customer_email_to ||
+      first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
+      '';
+    const resolvedCustomerCc =
+      customerEmailCc ||
+      dispatchInfo.customer_email_cc ||
+      first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
+      '';
     const sandboxEmail = this.getTestSandboxEmail();
     const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
-    const extraTo = splitEmailListPreserveSynthetic(customerEmailTo);
-    const extraCc = splitEmailListPreserveSynthetic(customerEmailCc);
+    const extraTo = splitEmailListPreserveSynthetic(resolvedCustomerTo);
+    const extraCc = splitEmailListPreserveSynthetic(resolvedCustomerCc);
     const toList = Array.from(new Set([...(baseProfile.toList || []), ...extraTo]));
     const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...extraCc])).filter((e) => !toList.includes(e));
 
@@ -83354,9 +83825,13 @@ export const notificationService = {
       ? Array.from(new Set([...(liveBaseProfile?.ccList || []), ...extraCc])).filter((e) => !livePreviewTo.includes(e))
       : [];
 
-    const first = list[0];
     const batchId = dispatchInfo.pickup_batch_id || first?.ai_document_metadata?.customer_pickup?.pickup_batch_id || 'WAREHOUSE-RECEIPT';
-    const customerLabel = first.store_branch || first.reporter_name || 'Customer';
+    const customerLabel =
+      dispatchInfo.destination_name ||
+      first?.ai_document_metadata?.customer_pickup?.destination_name ||
+      first.store_branch ||
+      first.reporter_name ||
+      'Customer';
     const allComplete = receiptSummary.length > 0 && receiptSummary.every((s) => s.isComplete);
     const completenessLabel = allComplete ? 'COMPLETE' : 'INCOMPLETE / SHORT';
     const subjectPrefix = testActive ? '[TEST] ' : '';
@@ -85074,11 +85549,17 @@ export const supplierClaimService = {
         const rmaNum = item.rma_number;
         if (!rmaNum) continue;
 
-        // Fetch current row to append to audit_trail
-        const { data: currentRows } = await supabase
+        // Fetch current supplier_outbound row by numeric id first, or scope rma_number by supplier_outbound
+        const hasNumericItemId = item.id !== undefined && item.id !== null && /^\d+$/.test(String(item.id));
+        let rowQuery = supabase
           .from('rma_reports')
-          .select('id, audit_trail, notes')
-          .eq('rma_number', rmaNum);
+          .select('id, audit_trail, notes, rma_type');
+        if (hasNumericItemId) {
+          rowQuery = rowQuery.eq('id', Number(item.id));
+        } else {
+          rowQuery = rowQuery.eq('rma_number', rmaNum).eq('rma_type', 'supplier_outbound');
+        }
+        const { data: currentRows } = await rowQuery;
 
         const row = currentRows && currentRows[0];
         if (row) {
@@ -92676,7 +93157,9 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   const photoSummaryLabel = totalPhotos > 0 && totalPhotos !== slotCount
     ? `${slotCount}/5 Cats (${totalPhotos} Photos) Verified`
     : `${slotCount}/5 Drive Photos Verified`;
-  const statusLine = `${info.formattedTime ? `${info.formattedTime} • ` : ''}${photoSummaryLabel}`;
+  const statusLine = info.isCustomerStream
+    ? (info.formattedTime || info.preparedDateTime || '')
+    : `${info.formattedTime ? `${info.formattedTime} • ` : ''}${photoSummaryLabel}`;
   ctx.fillText(statusLine, innerX + innerW, y + (compact ? 47 : 54), innerW * 0.42);
 
   // Badges row below Company letterhead
@@ -92726,7 +93209,7 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   const row1H = compact ? (52 + emailLines.length * 16) : (62 + emailLines.length * 18);
   const row2H = compact ? 44 : 52;
   const row3H = compact ? 52 : 62;
-  const metaBoxH = row1H + row2H + row3H;
+  const metaBoxH = info.isCustomerStream ? (row1H + row3H) : (row1H + row2H + row3H);
 
   ctx.lineWidth = 1.6;
   ctx.strokeRect(boxX, y, boxW, metaBoxH);
@@ -92758,37 +93241,45 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   if (info.isCustomerStream) {
     ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
     ctx.fillText(info.customerAddress || '________________________', boxX + colHalf + 12, y + 27, colHalf - 24);
-  } else {
-    ctx.font = `700 ${compact ? 18 : 20}px "Courier New", Courier, monospace`;
-    ctx.fillText(info.truckPlate || '________________________', boxX + colHalf + 12, y + 27, colHalf - 24);
+
+    // Customer Stream Row 2: Date & Time | Processed By (no Driver/Plate/ID/Contact rows)
+    const custR2Y = y + row1H;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(boxX, custR2Y);
+    ctx.lineTo(boxX + boxW, custR2Y);
+    ctx.stroke();
+
+    ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
+    ctx.fillText('DATE & TIME (YYYY-MM-DD HH:mm)', boxX + 12, custR2Y + 7);
+    ctx.fillText('PROCESSED BY', boxX + colHalf + 12, custR2Y + 7);
+
+    const custDateText = info.handoverDateTime || info.preparedDateTime || '';
+    ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
+    ctx.fillText(custDateText || '________________________', boxX + 12, custR2Y + (compact ? 26 : 31), colHalf - 24);
+    ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
+    ctx.fillText(info.preparedBy || '________________________', boxX + colHalf + 12, custR2Y + (compact ? 26 : 31), colHalf - 24);
+
+    return y + metaBoxH + (compact ? 10 : 14);
   }
 
-  // Row 2: Representative / Driver Name | Vehicle Plate # & Valid ID (Customer Hub) OR Valid Gov't ID (Supplier RTV)
+  ctx.font = `700 ${compact ? 18 : 20}px "Courier New", Courier, monospace`;
+  ctx.fillText(info.truckPlate || '________________________', boxX + colHalf + 12, y + 27, colHalf - 24);
+
+  // Row 2: Driver / Representative Name | Valid Gov't ID (Supplier RTV)
   const r2Y = y + row1H;
   ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(
-    info.isCustomerStream ? 'REPRESENTATIVE / DRIVER NAME' : 'DRIVER / REPRESENTATIVE NAME',
-    boxX + 12,
-    r2Y + 4
-  );
-  ctx.fillText(
-    info.isCustomerStream ? 'VEHICLE PLATE # & VALID ID (WHEN APPLICABLE)' : "VALID PH GOV'T / LEGAL ID #",
-    boxX + colHalf + 12,
-    r2Y + 4
-  );
+  ctx.fillText('DRIVER / REPRESENTATIVE NAME', boxX + 12, r2Y + 4);
+  ctx.fillText("VALID PH GOV'T / LEGAL ID #", boxX + colHalf + 12, r2Y + 4);
   ctx.font = `700 ${compact ? 17 : 19}px Arial, Helvetica, sans-serif`;
   ctx.fillText(info.driverName || '___________________________', boxX + 12, r2Y + 21, colHalf - 24);
   const idDisplay = info.driverLicense
     ? (info.driverIdType ? `[${info.driverIdType}] ${info.driverLicense}` : info.driverLicense)
     : (info.driverIdType ? `[${info.driverIdType}] ________________` : '___________________________');
-  const customerPlateAndId = [
-    info.truckPlate ? `Plate: ${info.truckPlate}` : '',
-    info.driverLicense ? (info.driverIdType ? `${info.driverIdType}: ${info.driverLicense}` : info.driverLicense) : ''
-  ].filter(Boolean).join(' • ') || '___________________________';
   ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
-  ctx.fillText(info.isCustomerStream ? customerPlateAndId : idDisplay, boxX + colHalf + 12, r2Y + 21, colHalf - 24);
+  ctx.fillText(idDisplay, boxX + colHalf + 12, r2Y + 21, colHalf - 24);
 
-  // Row 3: Handover / Pickup Date & Time | Contact #
+  // Row 3: Pickup Date & Time | Driver Contact # (Supplier RTV)
   const r3Y = r2Y + row2H;
   ctx.lineWidth = 1.4;
   ctx.beginPath();
@@ -92797,38 +93288,15 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   ctx.stroke();
 
   ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(
-    info.isCustomerStream
-      ? 'HANDOVER DATE & TIME (YYYY-MM-DD HH:mm)'
-      : 'PICKUP DATE & TIME (YYYY-MM-DD HH:mm) (DRIVER WRITES)',
-    boxX + 12,
-    r3Y + 7
-  );
-  ctx.fillText(
-    info.isCustomerStream ? 'CONTACT #' : 'DRIVER CONTACT # (DRIVER WRITES)',
-    boxX + colHalf + 12,
-    r3Y + 7
-  );
+  ctx.fillText('PICKUP DATE & TIME (YYYY-MM-DD HH:mm) (DRIVER WRITES)', boxX + 12, r3Y + 7);
+  ctx.fillText('DRIVER CONTACT # (DRIVER WRITES)', boxX + colHalf + 12, r3Y + 7);
 
-  if (info.isCustomerStream && (info.handoverDateTime || info.customerContact)) {
-    ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
-    if (info.handoverDateTime) {
-      ctx.fillText(info.handoverDateTime, boxX + 12, r3Y + (compact ? 25 : 30), colHalf - 24);
-    }
-    if (info.customerContact) {
-      ctx.fillText(info.customerContact, boxX + colHalf + 12, r3Y + (compact ? 25 : 30), colHalf - 24);
-    }
-  }
   ctx.lineWidth = 1.4;
   ctx.beginPath();
-  if (!info.isCustomerStream || !info.handoverDateTime) {
-    ctx.moveTo(boxX + 12, r3Y + metaBoxH - row1H - row2H - 10);
-    ctx.lineTo(boxX + colHalf - 16, r3Y + metaBoxH - row1H - row2H - 10);
-  }
-  if (!info.isCustomerStream || !info.customerContact) {
-    ctx.moveTo(boxX + colHalf + 12, r3Y + metaBoxH - row1H - row2H - 10);
-    ctx.lineTo(boxX + boxW - 12, r3Y + metaBoxH - row1H - row2H - 10);
-  }
+  ctx.moveTo(boxX + 12, r3Y + metaBoxH - row1H - row2H - 10);
+  ctx.lineTo(boxX + colHalf - 16, r3Y + metaBoxH - row1H - row2H - 10);
+  ctx.moveTo(boxX + colHalf + 12, r3Y + metaBoxH - row1H - row2H - 10);
+  ctx.lineTo(boxX + boxW - 12, r3Y + metaBoxH - row1H - row2H - 10);
   ctx.stroke();
 
   return y + metaBoxH + (compact ? 10 : 14);
@@ -93087,17 +93555,17 @@ export function buildPickupFormSignatureBoxes({
         preparedDateTime: preparedDateTime || ''
       },
       {
-        title: 'ACCOUNT EXECUTIVE',
-        name: cleanAe,
-        footer: 'Customer Coordination',
+        title: 'WAREHOUSE HEAD',
+        name: String(preparedBy || '').trim(),
+        footer: 'Head of Warehouse / Processed By',
         subFooter: '',
         preparedDateTime: ''
       },
       {
-        title: 'RECEIVED & ACKNOWLEDGED',
+        title: 'CUSTOMER / STORE REPRESENTATIVE',
         name: '',
-        footer: 'Signature Over Printed Name & Date',
-        subFooter: 'Customer Authorized Rep',
+        footer: 'Received & Acknowledged',
+        subFooter: 'Signature Over Printed Name & Date',
         preparedDateTime: ''
       }
     ];

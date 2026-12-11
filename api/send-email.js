@@ -345,7 +345,7 @@ export default async function handler(req, res) {
             • <strong>Would Send in LIVE Production — TO:</strong> <span style="font-family: monospace;">${escBanner(previewLiveTo.join(', ') || 'None configured')}</span><br/>
             • <strong>Would Send in LIVE Production — CC:</strong> <span style="font-family: monospace;">${previewLiveCc.length ? escBanner(previewLiveCc.join(', ')) : 'None'}</span>
             ${previewLiveCustTo.length > 0 || previewLiveCustCc.length > 0
-              ? `<br/>• <strong>Customer / Store Email(s) (Live):</strong> <span style="font-family: monospace;">${escBanner(previewLiveCustTo.join(', ') || 'None')}</span>${previewLiveCustCc.length ? ` (CC: <span style="font-family: monospace;">${escBanner(previewLiveCustCc.join(', '))}</span>)` : ''}`
+              ? `<br/>• <strong>Would Send to Customer / Store (LIVE):</strong> TO: <span style="font-family: monospace;">${escBanner(previewLiveCustTo.join(', ') || 'None')}</span>${previewLiveCustCc.length ? ` • CC: <span style="font-family: monospace;">${escBanner(previewLiveCustCc.join(', '))}</span>` : ''}`
               : ''}
             ${isScrapTypePreview
               ? '<br/>• <strong>External Suppliers (Live):</strong> Excluded (Strictly Internal Only)'
@@ -363,7 +363,7 @@ export default async function handler(req, res) {
       `;
 
       finalHtml = testBanner + finalHtml;
-      finalText = `[TEST MODE ACTIVE - Safe Sandbox Delivery -> TO: ${finalTo}${finalCc.length ? ` | CC: ${finalCc.join(', ')}` : ''} | Sandbox: ${resolvedSandboxEmail}]\n[IF LIVE PRODUCTION (Not emailed) -> TO: ${previewLiveTo.join(', ') || 'None'}${previewLiveCc.length ? ` | CC: ${previewLiveCc.join(', ')}` : ''}]\n\n${finalText}`;
+      finalText = `[TEST MODE ACTIVE - Safe Sandbox Delivery -> TO: ${finalTo}${finalCc.length ? ` | CC: ${finalCc.join(', ')}` : ''} | Sandbox: ${resolvedSandboxEmail}]\n[IF LIVE PRODUCTION (Not emailed) -> TO: ${previewLiveTo.join(', ') || 'None'}${previewLiveCc.length ? ` | CC: ${previewLiveCc.join(', ')}` : ''}${previewLiveCustTo.length || previewLiveCustCc.length ? ` | Customer TO: ${previewLiveCustTo.join(', ') || 'None'}${previewLiveCustCc.length ? ` | Customer CC: ${previewLiveCustCc.join(', ')}` : ''}` : ''}]\n\n${finalText}`;
       console.log(`🧪 [TEST MODE] Dispatched safely via SMTP to ${finalTo} (CC: ${finalCc.join(', ') || 'none'})`);
     }
 

@@ -42,6 +42,9 @@ function normalizeCustomerRecord(entry) {
   const contactPerson = String(
     entry.contact_person || entry.contactPerson || entry.destination_contact_person || ''
   ).trim();
+  const contactEmail = String(
+    entry.contact_email || entry.contactEmail || entry.destination_contact_email || ''
+  ).trim();
   const contactPhone = String(
     entry.contact_phone || entry.contactPhone || entry.destination_contact_phone || entry.phone || ''
   ).trim();
@@ -62,6 +65,7 @@ function normalizeCustomerRecord(entry) {
     customer_name: cleanName,
     pickup_address: pickupAddress,
     contact_person: contactPerson,
+    contact_email: contactEmail,
     contact_phone: contactPhone,
     email_to: emailTo,
     email_cc: emailCc,
@@ -89,6 +93,7 @@ function normalizeDirectoryList(raw, { isTestMode = false } = {}) {
         ...norm,
         pickup_address: norm.pickup_address || existing.pickup_address,
         contact_person: norm.contact_person || existing.contact_person,
+        contact_email: norm.contact_email || existing.contact_email,
         contact_phone: norm.contact_phone || existing.contact_phone,
         email_to: norm.email_to || existing.email_to,
         email_cc: norm.email_cc || existing.email_cc,
@@ -215,6 +220,9 @@ export const customerDirectoryService = {
     const contactPerson = String(
       contact.contact_person ?? contact.contactPerson ?? contact.destination_contact_person ?? ''
     ).trim();
+    const contactEmail = String(
+      contact.contact_email ?? contact.contactEmail ?? contact.destination_contact_email ?? ''
+    ).trim();
     const contactPhone = String(
       contact.contact_phone ?? contact.contactPhone ?? contact.destination_contact_phone ?? ''
     ).trim();
@@ -251,6 +259,7 @@ export const customerDirectoryService = {
       customer_name: cleanName,
       pickup_address: explicitEdit ? pickupAddress : (pickupAddress || prev?.pickup_address || ''),
       contact_person: explicitEdit ? contactPerson : (contactPerson || prev?.contact_person || ''),
+      contact_email: explicitEdit ? contactEmail : (contactEmail || prev?.contact_email || ''),
       contact_phone: explicitEdit ? contactPhone : (contactPhone || prev?.contact_phone || ''),
       email_to: explicitEdit ? emailTo : (emailTo || prev?.email_to || ''),
       email_cc: explicitEdit ? emailCc : (emailCc || prev?.email_cc || ''),
@@ -277,6 +286,7 @@ export const customerDirectoryService = {
       customer_name,
       pickup_address,
       contact_person,
+      contact_email,
       contact_phone,
       customer_email_to,
       customer_email_cc,
@@ -300,6 +310,7 @@ export const customerDirectoryService = {
         customer_name: cleanName,
         pickup_address: cleanAddr,
         contact_person: String(contact_person || '').trim(),
+        contact_email: String(contact_email || '').trim(),
         contact_phone: String(contact_phone || '').trim(),
         email_to: emailTo,
         email_cc: emailCc,
@@ -386,6 +397,7 @@ export const customerDirectoryService = {
 
       const pickupAddress = String(pickupMeta.destination_address || '').trim();
       const contactPerson = String(pickupMeta.destination_contact_person || '').trim();
+      const contactEmail = String(pickupMeta.destination_contact_email || '').trim();
       const contactPhone = String(pickupMeta.destination_contact_phone || '').trim();
       const emailTo = normalizeEmailString(pickupMeta.customer_email_to || row.ae_email || '');
       const emailCc = normalizeEmailString(pickupMeta.customer_email_cc || '');
@@ -401,6 +413,7 @@ export const customerDirectoryService = {
           customer_name: custName,
           pickup_address: pickupAddress,
           contact_person: contactPerson,
+          contact_email: contactEmail,
           contact_phone: contactPhone,
           email_to: emailTo,
           email_cc: emailCc,
@@ -413,12 +426,14 @@ export const customerDirectoryService = {
         (!prev.email_to && emailTo) ||
         (!prev.email_cc && emailCc) ||
         (!prev.contact_person && contactPerson) ||
+        (!prev.contact_email && contactEmail) ||
         (!prev.contact_phone && contactPhone)
       ) {
         byKey.set(key, {
           ...prev,
           pickup_address: prev.pickup_address || pickupAddress,
           contact_person: prev.contact_person || contactPerson,
+          contact_email: prev.contact_email || contactEmail,
           contact_phone: prev.contact_phone || contactPhone,
           email_to: prev.email_to || emailTo,
           email_cc: prev.email_cc || emailCc,

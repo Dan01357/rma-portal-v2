@@ -897,6 +897,7 @@ export default function CustomerHubTab({
     const canResetPending = Boolean(
       stage !== 'pending' ||
       outcome.hasDecision ||
+      isLinkedToRtv ||
       String(item.status || 'pending').toLowerCase() !== 'pending'
     );
     const isUnassignedSku = canUpdateItemDetails && !savedProductsList.some(p => p.barcode && String(p.barcode) === String(item.barcode));

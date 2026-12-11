@@ -563,17 +563,23 @@ export default function SupplierPickupFormModal({
             {isBatch ? `Batch (${effectiveReports.length} RMAs)` : `RMA #: ${rmaNumber}`}
           </div>
           <div className="text-[8.5px] text-black font-semibold">
-            {outcome.formattedTime ? `${outcome.formattedTime} • ` : ''}
-            {photoTotalCount > 0 && photoTotalCount !== photoSlotCount
-              ? `${photoSlotCount}/5 Cats (${photoTotalCount} Photos) Verified`
-              : `${photoSlotCount}/5 Drive Photos Verified`}
+            {isCustomerStream
+              ? (outcome.formattedTime || preparedDateTime)
+              : (
+                <>
+                  {outcome.formattedTime ? `${outcome.formattedTime} • ` : ''}
+                  {photoTotalCount > 0 && photoTotalCount !== photoSlotCount
+                    ? `${photoSlotCount}/5 Cats (${photoTotalCount} Photos) Verified`
+                    : `${photoSlotCount}/5 Drive Photos Verified`}
+                </>
+              )}
           </div>
         </div>
       </div>
 
       {/* Party & Logistics Info Box — Pure B&W */}
       {isCustomerStream ? (
-        <div className={`grid grid-cols-12 gap-x-3 gap-y-1 border border-black bg-white text-black ${isCompactMode ? 'p-1.5' : 'p-2.5'}`}>
+        <div className={`grid grid-cols-12 gap-x-3 gap-y-1.5 border border-black bg-white text-black ${isCompactMode ? 'p-1.5' : 'p-2.5'}`}>
           <div className="col-span-6">
             <span className="text-[8px] font-bold uppercase text-black block">
               Customer / Store / Organization Name
@@ -595,37 +601,21 @@ export default function SupplierPickupFormModal({
               {customerAddressDisplay || '_______________________________'}
             </span>
           </div>
-          <div className="col-span-6">
-            <span className="text-[8px] font-bold uppercase text-black block">Representative / Driver Name</span>
-            <span className="font-bold text-black">
-              {driverName || '_______________________________'}
+          <div className="col-span-6 pt-1 border-t border-black">
+            <span className="text-[8px] font-bold uppercase text-black block">
+              Date &amp; Time (YYYY-MM-DD HH:mm)
             </span>
-          </div>
-          <div className="col-span-6">
-            <span className="text-[8px] font-bold uppercase text-black block">Vehicle Plate # &amp; Valid ID (When Applicable)</span>
-            <span className="font-mono font-bold text-black break-words">
-              {customerPlateAndIdDisplay || '__________________________'}
+            <span className="font-mono font-bold text-black">
+              {handoverDateTimeDisplay || preparedDateTime}
             </span>
           </div>
           <div className="col-span-6 pt-1 border-t border-black">
             <span className="text-[8px] font-bold uppercase text-black block">
-              Handover Date &amp; Time (YYYY-MM-DD HH:mm)
+              Processed By
             </span>
-            {handoverDateTimeDisplay ? (
-              <span className="font-mono font-bold text-black">{handoverDateTimeDisplay}</span>
-            ) : (
-              <div className={`${isCompactMode ? 'h-3' : 'h-4'} border-b border-black mt-0.5`} />
-            )}
-          </div>
-          <div className="col-span-6 pt-1 border-t border-black">
-            <span className="text-[8px] font-bold uppercase text-black block">
-              Contact #
+            <span className="font-bold text-black break-words">
+              {preparedBy || '_______________________________'}
             </span>
-            {customerContactDisplay ? (
-              <span className="font-mono font-bold text-black">{customerContactDisplay}</span>
-            ) : (
-              <div className={`${isCompactMode ? 'h-3' : 'h-4'} border-b border-black mt-0.5`} />
-            )}
           </div>
         </div>
       ) : (
@@ -752,7 +742,7 @@ export default function SupplierPickupFormModal({
         </table>
       </div>
 
-      {/* Signatures Block — Pure B&W (Customer Hub 3-Column Finance/AE/Customer vs. Supplier RTV Logistics/Driver/Releasing) */}
+      {/* Signatures Block — Pure B&W (Customer Hub 3-Column Finance/Warehouse/Customer vs. Supplier RTV Logistics/Driver/Releasing) */}
       {isCustomerStream ? (
         <div className="pickup-signatures-block grid grid-cols-3 gap-2.5 pt-0.5 text-center bg-white text-black" data-testid="customer-form-signatures">
           <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
@@ -770,30 +760,39 @@ export default function SupplierPickupFormModal({
               }`}
               title="Click to edit Finance Head name"
             />
-            <div className="text-[7.5px] font-mono font-bold text-black mt-1 whitespace-nowrap">
+            <div className="text-[7.5px] text-black mt-1">Finance Head Approval</div>
+            <div className="text-[7.5px] font-mono font-bold text-black whitespace-nowrap">
               Prepared: {preparedDateTime}
             </div>
           </div>
 
           <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
             <div className="text-[8px] font-bold uppercase text-black">
-              ACCOUNT EXECUTIVE
+              WAREHOUSE HEAD
             </div>
-            <div className={`font-bold text-black border-b border-black text-[10px] truncate min-h-[1.15rem] ${isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'}`}>
-              {accountExecutiveDisplay || '\u00A0'}
-            </div>
-            <div className="text-[8px] text-black mt-1">Customer Coordination</div>
+            <input
+              type="text"
+              aria-label="Warehouse Head / Processed By Name"
+              value={preparedBy}
+              onChange={(e) => setPreparedBy(e.target.value)}
+              placeholder="Warehouse Head / Processed By"
+              className={`w-full text-center font-bold text-black bg-transparent border-0 border-b border-black focus:outline-none print:placeholder-transparent text-[10px] ${
+                isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'
+              }`}
+              title="Click to edit Warehouse Head / Processed By name"
+            />
+            <div className="text-[7.5px] text-black mt-1 leading-tight">Head of Warehouse / Processed By</div>
           </div>
 
           <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
             <div className="text-[8px] font-bold uppercase text-black">
-              RECEIVED &amp; ACKNOWLEDGED
+              CUSTOMER / STORE REPRESENTATIVE
             </div>
             <div className={`border-b border-black text-[10px] min-h-[1.15rem] ${isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'}`}>
               {'\u00A0'}
             </div>
-            <div className="text-[7.5px] text-black mt-1 leading-tight">Signature Over Printed Name &amp; Date</div>
-            <div className="text-[7.5px] font-semibold text-black leading-tight">Customer Authorized Rep</div>
+            <div className="text-[7.5px] font-semibold text-black mt-1 leading-tight">Received &amp; Acknowledged</div>
+            <div className="text-[7.5px] text-black leading-tight">Signature Over Printed Name &amp; Date</div>
           </div>
         </div>
       ) : (

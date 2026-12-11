@@ -56,6 +56,7 @@ export default function CustomerWarehouseReceiptModal({
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 640px)').matches : true
   );
   const [notes, setNotes] = useState('');
+  const [destinationName, setDestinationName] = useState('');
   const [customerEmailTo, setCustomerEmailTo] = useState('');
   const [customerEmailCc, setCustomerEmailCc] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -90,6 +91,9 @@ export default function CustomerWarehouseReceiptModal({
     setQtyById(initQty);
     setReorderById(initReorder);
     setWarehousePhotos(Array.isArray(firstPickup.warehouse_received_photos) ? firstPickup.warehouse_received_photos : []);
+    setDestinationName(
+      String(firstPickup.destination_name || first?.store_branch || first?.reporter_name || '').trim()
+    );
     setCustomerEmailTo(firstPickup.customer_email_to || first?.ae_email || '');
     setCustomerEmailCc(firstPickup.customer_email_cc || '');
   }, [isOpen, first?.id, list.length]);
@@ -140,6 +144,7 @@ export default function CustomerWarehouseReceiptModal({
     setIsSubmitting(true);
     setErrorMsg('');
     try {
+      const cleanDestName = destinationName.trim();
       const { updatedReports, receiptSummary } = await catalogService.confirmCustomerWarehouseReceipt(
         list,
         {
@@ -151,6 +156,9 @@ export default function CustomerWarehouseReceiptModal({
           warehousePhotos,
           finalizeShortage,
           notes,
+          destination_name: cleanDestName,
+          customer_email_to: customerEmailTo,
+          customer_email_cc: customerEmailCc,
           received_by: currentUser?.name || currentUser?.email || 'Warehouse Staff'
         },
         { isTestMode: Boolean(isTestMode), currentUser }
@@ -161,6 +169,9 @@ export default function CustomerWarehouseReceiptModal({
         receiptSummary,
         dispatchInfo: {
           ...firstPickup,
+          destination_name: cleanDestName || firstPickup.destination_name || first?.store_branch || '',
+          customer_email_to: customerEmailTo,
+          customer_email_cc: customerEmailCc,
           received_by: currentUser?.name || currentUser?.email || 'Warehouse Staff',
           receipt_notes: notes
         },
@@ -180,10 +191,11 @@ export default function CustomerWarehouseReceiptModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[105] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/75 backdrop-blur-sm"
-      onClick={onClose}
-    >
+    <>
+      <div
+        className="fixed inset-0 z-[105] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/75 backdrop-blur-sm"
+        onClick={onClose}
+      >
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
@@ -513,26 +525,41 @@ export default function CustomerWarehouseReceiptModal({
             </div>
           </div>
 
-          {/* Email Recipients */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <EmailChipInput
-              label="Customer / Store Email — Main (To) (Optional)"
-              value={customerEmailTo}
-              onChange={setCustomerEmailTo}
-              placeholder="store.manager@customer.com"
-              emptyText="Internal recipients always receive this email."
-              accent="emerald"
-              testId="receipt-customer-email-to"
-            />
-            <EmailChipInput
-              label="Customer / Store Email — CC (Optional)"
-              value={customerEmailCc}
-              onChange={setCustomerEmailCc}
-              placeholder="accounting@customer.com"
-              emptyText="No CC recipients."
-              accent="slate"
-              testId="receipt-customer-email-cc"
-            />
+          {/* Customer / Store Name & Email Recipients (Auto-Populated, Still Editable) */}
+          <div className="space-y-3">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Customer / Store Name
+              </label>
+              <input
+                type="text"
+                data-testid="receipt-customer-name-input"
+                value={destinationName}
+                onChange={(e) => setDestinationName(e.target.value)}
+                placeholder="e.g. Savemore Market — Makati Branch"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <EmailChipInput
+                label="Customer / Store Email — Main (To) (Optional)"
+                value={customerEmailTo}
+                onChange={setCustomerEmailTo}
+                placeholder="store.manager@customer.com"
+                emptyText="Internal recipients always receive this email."
+                accent="emerald"
+                testId="receipt-customer-email-to"
+              />
+              <EmailChipInput
+                label="Customer / Store Email — CC (Optional)"
+                value={customerEmailCc}
+                onChange={setCustomerEmailCc}
+                placeholder="accounting@customer.com"
+                emptyText="No CC recipients."
+                accent="slate"
+                testId="receipt-customer-email-cc"
+              />
+            </div>
           </div>
 
           <div>
@@ -579,17 +606,18 @@ export default function CustomerWarehouseReceiptModal({
           </button>
         </div>
       </form>
+      </div>
       <CameraCaptureModal
         isOpen={isCameraOpen}
         onClose={() => setIsCameraOpen(false)}
         title="Timestamp Camera — Warehouse Arrival Proof"
         subtitle="Stamps live PHT date/time & warehouse receiving tag"
-        tagText={currentUser?.name || 'Warehouse Receiving'}
-        onCapture={(file) => {
+        tagName={currentUser?.name || 'Warehouse Receiving'}
+        onCapture={(files) => {
           setIsCameraOpen(false);
-          if (file) handlePhotoSelect([file]);
+          if (files) handlePhotoSelect(Array.isArray(files) ? files : [files]);
         }}
       />
-    </div>
+    </>
   );
 }

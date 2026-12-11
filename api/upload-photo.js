@@ -418,6 +418,7 @@ export default async function handler(req, res) {
       const rawId = parsedBody?.reportId ?? parsedBody?.id ?? null;
       const cleanId = rawId !== null && /^\d+$/.test(String(rawId).trim()) ? parseInt(String(rawId).trim(), 10) : null;
       const cleanRma = String(parsedBody?.rmaNumber || parsedBody?.rma_number || '').trim() || null;
+      const cleanRmaType = String(parsedBody?.rmaType || parsedBody?.rma_type || '').trim() || null;
       if (!cleanId && !cleanRma) {
         return res.status(400).json({ success: false, error: 'Missing reportId or rmaNumber' });
       }
@@ -438,9 +439,14 @@ export default async function handler(req, res) {
 
       let existingRow = null;
       if (shouldMerge || clearMediaPending) {
-        let lookup = supabase.from('rma_reports').select('id, rma_number, photos, paperwork_photos, google_drive_folder_url, google_drive_folder_id, audit_trail, ai_document_metadata');
-        lookup = cleanId ? lookup.eq('id', cleanId) : lookup.eq('rma_number', cleanRma);
-        const { data: found } = await lookup.maybeSingle();
+        let lookup = supabase.from('rma_reports').select('id, rma_number, rma_type, photos, paperwork_photos, google_drive_folder_url, google_drive_folder_id, audit_trail, ai_document_metadata');
+        if (cleanId) {
+          lookup = lookup.eq('id', cleanId);
+        } else {
+          lookup = lookup.eq('rma_number', cleanRma);
+          if (cleanRmaType) lookup = lookup.eq('rma_type', cleanRmaType);
+        }
+        const { data: found } = await lookup.limit(1).maybeSingle();
         if (found) existingRow = found;
       }
 
@@ -482,9 +488,12 @@ export default async function handler(req, res) {
 
       for (let attempt = 0; attempt < 4; attempt++) {
         let q = supabase.from('rma_reports').update(currentPayload);
-        q = (existingRow?.id || cleanId)
-          ? q.eq('id', existingRow?.id || cleanId)
-          : q.eq('rma_number', cleanRma);
+        if (existingRow?.id || cleanId) {
+          q = q.eq('id', existingRow?.id || cleanId);
+        } else {
+          q = q.eq('rma_number', cleanRma);
+          if (cleanRmaType) q = q.eq('rma_type', cleanRmaType);
+        }
         const { data, error } = await q.select('*').maybeSingle();
         if (!error) {
           updatedRow = data;

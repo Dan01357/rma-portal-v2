@@ -278,6 +278,7 @@ export default function CameraCaptureModal({
   const modalContent = (
     <div
       data-testid="camera-capture-modal"
+      onClick={(e) => e.stopPropagation()}
       className="fixed inset-0 z-[200] bg-slate-950/90 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 animate-in fade-in"
       role="dialog"
       aria-modal="true"

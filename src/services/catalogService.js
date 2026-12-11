@@ -2032,6 +2032,75 @@ export const catalogService = {
     const currentMeta = (primaryRow?.ai_document_metadata && typeof primaryRow.ai_document_metadata === 'object')
       ? { ...primaryRow.ai_document_metadata }
       : {};
+
+    // If resetting a Customer RMA (customer_inbound), also unlink & remove any linked Supplier RTV (supplier_outbound) row
+    let removedLinkedRtvIds = [];
+    if (primaryRow.rma_type !== 'supplier_outbound') {
+      const linkedMeta = currentMeta.linked_supplier_rtv;
+      const linkedIdsSet = new Set();
+      if (linkedMeta?.id !== undefined && linkedMeta?.id !== null && /^\d+$/.test(String(linkedMeta.id))) {
+        linkedIdsSet.add(Number(linkedMeta.id));
+      }
+      const rmaCandidates = Array.from(
+        new Set([primaryRow.rma_number, linkedMeta?.rma_number].map((v) => String(v || '').trim()).filter(Boolean))
+      );
+      try {
+        if (rmaCandidates.length > 0) {
+          const { data: supRows } = await supabase
+            .from('rma_reports')
+            .select('id, rma_number, ai_document_metadata')
+            .eq('rma_type', 'supplier_outbound')
+            .in('rma_number', rmaCandidates);
+          for (const sr of supRows || []) {
+            const linkedCustId = sr?.ai_document_metadata?.linked_customer_rma?.id;
+            const linkedCustRma = sr?.ai_document_metadata?.linked_customer_rma?.rma_number;
+            if (
+              (linkedCustId !== undefined && linkedCustId !== null && String(linkedCustId) === String(primaryRow.id)) ||
+              (linkedCustRma && String(linkedCustRma) === String(primaryRow.rma_number)) ||
+              (linkedMeta?.rma_number && String(sr.rma_number) === String(linkedMeta.rma_number))
+            ) {
+              if (/^\d+$/.test(String(sr.id))) linkedIdsSet.add(Number(sr.id));
+            }
+          }
+        }
+        // Fallback lookup via JSONB linked_customer_rma.id in case rma_number differed
+        if (linkedIdsSet.size === 0 && primaryRow.id !== undefined && primaryRow.id !== null) {
+          const { data: byJsonRows } = await supabase
+            .from('rma_reports')
+            .select('id')
+            .eq('rma_type', 'supplier_outbound')
+            .contains('ai_document_metadata', { linked_customer_rma: { id: primaryRow.id } });
+          for (const jr of byJsonRows || []) {
+            if (/^\d+$/.test(String(jr.id))) linkedIdsSet.add(Number(jr.id));
+          }
+        }
+      } catch (lookupLinkedErr) {
+        console.warn('[resetReportToPending] Linked Supplier RTV lookup warning:', lookupLinkedErr?.message || lookupLinkedErr);
+      }
+
+      removedLinkedRtvIds = Array.from(linkedIdsSet);
+      if (removedLinkedRtvIds.length > 0) {
+        try {
+          const { data: delData, error: delErr } = await supabase
+            .from('rma_reports')
+            .delete()
+            .in('id', removedLinkedRtvIds)
+            .eq('rma_type', 'supplier_outbound')
+            .select('id');
+          if (delErr || !delData || delData.length === 0) {
+            await supabase
+              .from('rma_reports')
+              .update({ status: 'deleted' })
+              .in('id', removedLinkedRtvIds)
+              .eq('rma_type', 'supplier_outbound');
+          }
+        } catch (delLinkedErr) {
+          console.warn('[resetReportToPending] Linked Supplier RTV delete warning:', delLinkedErr?.message || delLinkedErr);
+        }
+      }
+      delete currentMeta.linked_supplier_rtv;
+    }
+
     delete currentMeta.workflow_resolution;
     delete currentMeta.resolved_at;
     delete currentMeta.resolved_by;
@@ -2127,6 +2196,9 @@ export const catalogService = {
     const finalReport = Array.isArray(updatedData) && updatedData.length > 0 ? updatedData[0] : { ...primaryRow, ...updates };
 
     this.notifyChange('report-updated', { report: finalReport });
+    if (removedLinkedRtvIds.length > 0) {
+      this.notifyChange('report-deleted', { ids: removedLinkedRtvIds, rmaNumber: finalReport.rma_number });
+    }
     this.notifyChange('coworker-queue-updated', {
       reportId: finalReport.id,
       rmaNumber: finalReport.rma_number,
@@ -2495,14 +2567,13 @@ export const catalogService = {
         }
       }
 
-      const deleteByExactRma = Boolean(rmaNumber && (!isNumericId || !explicitItemOrPhotos?.parent_rma_id));
+      const cleanRmaType = explicitItemOrPhotos?.rma_type || null;
       let query = supabase.from('rma_reports').delete();
-      if (deleteByExactRma) {
-        query = query.eq('rma_number', rmaNumber);
-      } else if (isNumericId) {
-        query = query.eq('id', id);
+      if (isNumericId) {
+        query = query.eq('id', Number(id));
       } else {
         query = query.eq('rma_number', rmaNumber);
+        if (cleanRmaType) query = query.eq('rma_type', cleanRmaType);
       }
       const { data, error } = await query.select();
 
@@ -2512,9 +2583,12 @@ export const catalogService = {
         let softQuery = supabase.from('rma_reports').update({
           status: 'deleted'
         });
-        if (deleteByExactRma) softQuery = softQuery.eq('rma_number', rmaNumber);
-        else if (isNumericId) softQuery = softQuery.eq('id', id);
-        else softQuery = softQuery.eq('rma_number', rmaNumber);
+        if (isNumericId) {
+          softQuery = softQuery.eq('id', Number(id));
+        } else {
+          softQuery = softQuery.eq('rma_number', rmaNumber);
+          if (cleanRmaType) softQuery = softQuery.eq('rma_type', cleanRmaType);
+        }
         const { error: softErr } = await softQuery;
         if (softErr) {
           console.error('Soft delete error:', softErr);
@@ -2614,12 +2688,16 @@ export const catalogService = {
 
     try {
       let deleteError = null;
+      const nonNumericReports = reportsList.filter((r) => !(r?.id !== undefined && r?.id !== null && /^\d+$/.test(String(r.id))));
       if (numericIds.length > 0) {
         const { error } = await supabase.from('rma_reports').delete().in('id', numericIds);
         if (error) deleteError = error;
       }
-      if (rmaNumbers.length > 0) {
-        const { error } = await supabase.from('rma_reports').delete().in('rma_number', rmaNumbers);
+      for (const rem of nonNumericReports) {
+        if (!rem?.rma_number) continue;
+        let q = supabase.from('rma_reports').delete().eq('rma_number', rem.rma_number);
+        if (rem.rma_type) q = q.eq('rma_type', rem.rma_type);
+        const { error } = await q;
         if (error && !deleteError) deleteError = error;
       }
 
@@ -2629,8 +2707,11 @@ export const catalogService = {
         if (numericIds.length > 0) {
           await supabase.from('rma_reports').update({ status: 'deleted' }).in('id', numericIds);
         }
-        if (rmaNumbers.length > 0) {
-          await supabase.from('rma_reports').update({ status: 'deleted' }).in('rma_number', rmaNumbers);
+        for (const rem of nonNumericReports) {
+          if (!rem?.rma_number) continue;
+          let sq = supabase.from('rma_reports').update({ status: 'deleted' }).eq('rma_number', rem.rma_number);
+          if (rem.rma_type) sq = sq.eq('rma_type', rem.rma_type);
+          await sq;
         }
       }
 
@@ -3773,6 +3854,15 @@ export const catalogService = {
         needs_reorder: nextReorderStatus === 'needs_reorder',
         customer_pickup: {
           ...prevPickup,
+          ...(String(receiptPayload.destination_name || '').trim()
+            ? { destination_name: String(receiptPayload.destination_name).trim() }
+            : {}),
+          ...(receiptPayload.customer_email_to !== undefined
+            ? { customer_email_to: String(receiptPayload.customer_email_to || '').trim() }
+            : {}),
+          ...(receiptPayload.customer_email_cc !== undefined
+            ? { customer_email_cc: String(receiptPayload.customer_email_cc || '').trim() }
+            : {}),
           stage: nextStage,
           receipt_status: isComplete ? 'complete' : 'incomplete',
           received_at: nowIso,
@@ -3918,7 +4008,38 @@ export const catalogService = {
       }
 
       const recordIsTest = Boolean(isTestMode || isTestRecord(custRep));
-      const newRtvNumber = this.generateRMANumber(null, recordIsTest);
+      // Reuse the exact original Customer RMA number for the linked Supplier RTV row (distinguished by rma_type & id)
+      const newRtvNumber = String(custRep.rma_number || '').trim() || this.generateRMANumber(null, recordIsTest);
+
+      // Guard against duplicate supplier_outbound row with the same rma_number
+      const { data: existingSupRows } = await supabase
+        .from('rma_reports')
+        .select('*')
+        .eq('rma_number', newRtvNumber)
+        .eq('rma_type', 'supplier_outbound')
+        .limit(5);
+      const existingActiveSup = (existingSupRows || []).find(
+        (r) => String(r?.status || '').toLowerCase() !== 'deleted' && !r?.ai_document_metadata?.is_trashed
+      );
+      if (existingActiveSup) {
+        createdSupplierRmas.push(existingActiveSup);
+        const syncedCustMeta = {
+          ...prevMeta,
+          linked_supplier_rtv: {
+            id: existingActiveSup.id || null,
+            rma_number: existingActiveSup.rma_number,
+            forwarded_at: prevMeta?.linked_supplier_rtv?.forwarded_at || nowIso,
+            forwarded_by: prevMeta?.linked_supplier_rtv?.forwarded_by || actorName
+          }
+        };
+        const { data: syncedRows } = await supabase
+          .from('rma_reports')
+          .update({ ai_document_metadata: syncedCustMeta })
+          .eq('id', custRep.id)
+          .select();
+        updatedCustomerRmas.push(syncedRows?.[0] || { ...custRep, ai_document_metadata: syncedCustMeta });
+        continue;
+      }
       const warehousePhotos = prevMeta?.customer_pickup?.warehouse_received_photos;
       const effectivePhotos = Array.isArray(warehousePhotos) && warehousePhotos.length > 0
         ? warehousePhotos

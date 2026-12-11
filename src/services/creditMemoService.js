@@ -436,7 +436,8 @@ export const creditMemoService = {
               notes: rmaReportBackup,
               status: 'credit_memo_issued'
             })
-            .in('rma_number', rmaNumbersList);
+            .in('rma_number', rmaNumbersList)
+            .eq('rma_type', 'customer_inbound');
           if (!rmaErr && !dbSuccess) dbSuccess = true;
         }
         if (reportIdsList.length > 0) {
@@ -566,7 +567,8 @@ export const creditMemoService = {
             }),
             status: 'credit_memo_issued'
           })
-          .in('rma_number', rmaNumbersList);
+          .in('rma_number', rmaNumbersList)
+          .eq('rma_type', 'customer_inbound');
       } catch (e) {}
     }
 
@@ -716,6 +718,7 @@ export const creditMemoService = {
             status: 'pending'
           })
           .in('rma_number', linkedRmas)
+          .eq('rma_type', 'customer_inbound')
       );
     }
     if (linkedIds.length > 0) {
@@ -794,7 +797,8 @@ export const creditMemoService = {
             notes: null,
             status: 'pending'
           })
-          .in('rma_number', targetRmas);
+          .in('rma_number', targetRmas)
+          .eq('rma_type', 'customer_inbound');
       } catch (e) {}
     }
     if (targetIds.length > 0) {

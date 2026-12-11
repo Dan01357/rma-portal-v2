@@ -322,6 +322,8 @@ export default function SimpleSupplierRtvWizardModal({
   const [isScanningPlate, setIsScanningPlate] = useState(false);
   const [ocrNotice, setOcrNotice] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isForwardingToRtv, setIsForwardingToRtv] = useState(false);
+  const [rtvLinkFeedback, setRtvLinkFeedback] = useState('');
   const [isResettingTimeline, setIsResettingTimeline] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -422,6 +424,9 @@ export default function SimpleSupplierRtvWizardModal({
       return (sameBc || sameSku) && !isPendingSupplierName(r.supplier_name || r.supplierName || r.supplier);
     });
 
+    const custPickupMeta = (meta.customer_pickup && typeof meta.customer_pickup === 'object')
+      ? meta.customer_pickup
+      : {};
     const partyCandidates = reportIsSupplier
       ? [
         pickup.supplier_name,
@@ -430,6 +435,7 @@ export default function SimpleSupplierRtvWizardModal({
         targetReport.supplier
       ]
       : [
+        custPickupMeta.destination_name,
         pickup.customer_name,
         targetReport.store_branch,
         targetReport.customer_name,
@@ -469,9 +475,9 @@ export default function SimpleSupplierRtvWizardModal({
         pushRawEmails(initFollowUpCcSet, dirInitial.email_cc);
       }
     } else {
-      // Customer Hub: NEVER auto-fill Supplier Directory emails; only read customer emails saved on this report
+      // Customer Hub: NEVER auto-fill Supplier Directory emails; read customer emails saved on this report (with ae_email fallback)
       const custPickup = (meta.customer_pickup && typeof meta.customer_pickup === 'object') ? meta.customer_pickup : {};
-      pushRawEmails(initFollowUpToSet, custPickup.customer_email_to || pickup.customer_email_to || '');
+      pushRawEmails(initFollowUpToSet, custPickup.customer_email_to || pickup.customer_email_to || targetReport.ae_email || '');
       pushRawEmails(initFollowUpCcSet, custPickup.customer_email_cc || pickup.customer_email_cc || '');
     }
     const initToArr = Array.from(initFollowUpToSet);
@@ -558,6 +564,7 @@ export default function SimpleSupplierRtvWizardModal({
     }
 
     setErrorMsg('');
+    setRtvLinkFeedback('');
     setOcrNotice(null);
     setUploadProgress('');
     setSavedReport(null);
@@ -1166,29 +1173,30 @@ export default function SimpleSupplierRtvWizardModal({
     const cleanEmailTo = supplierEmailTo.trim();
     const cleanEmailCc = supplierEmailCc.trim();
 
-    const oversizedSlots = PICKUP_PHOTO_SLOTS.filter((slot) => (photoSlots[slot.key] || []).length > MAX_PHOTOS_PER_SLOT);
-    if (oversizedSlots.length > 0) {
-      setErrorMsg(`Maximum ${MAX_PHOTOS_PER_SLOT} photos allowed per category (${oversizedSlots.map((s) => s.title).join(', ')}).`);
-      return;
-    }
+    if (isSupplierStream) {
+      const oversizedSlots = PICKUP_PHOTO_SLOTS.filter((slot) => (photoSlots[slot.key] || []).length > MAX_PHOTOS_PER_SLOT);
+      if (oversizedSlots.length > 0) {
+        setErrorMsg(`Maximum ${MAX_PHOTOS_PER_SLOT} photos allowed per category (${oversizedSlots.map((s) => s.title).join(', ')}).`);
+        return;
+      }
 
-    const totalPhotosSelected = PICKUP_PHOTO_SLOTS.reduce(
-      (sum, slot) => sum + (Array.isArray(photoSlots[slot.key]) ? photoSlots[slot.key].length : 0),
-      0
-    );
-    if (totalPhotosSelected > MAX_TOTAL_PICKUP_PHOTOS) {
-      setErrorMsg(`Maximum ${MAX_TOTAL_PICKUP_PHOTOS} total pickup photos allowed across all 5 categories.`);
-      return;
-    }
+      const totalPhotosSelected = PICKUP_PHOTO_SLOTS.reduce(
+        (sum, slot) => sum + (Array.isArray(photoSlots[slot.key]) ? photoSlots[slot.key].length : 0),
+        0
+      );
+      if (totalPhotosSelected > MAX_TOTAL_PICKUP_PHOTOS) {
+        setErrorMsg(`Maximum ${MAX_TOTAL_PICKUP_PHOTOS} total pickup photos allowed across all 5 categories.`);
+        return;
+      }
 
-    const isCustomerCreditResolution = !isSupplierStream && selectedOption === 'customer_credit';
-    if (!isCustomerCreditResolution && !driverName.trim()) {
-      setErrorMsg("Please enter the Driver's / Representative's Full Name (from their valid gov't/legal ID).");
-      return;
-    }
-    if (!isCustomerCreditResolution && !truckPlate.trim()) {
-      setErrorMsg('Please enter the Truck Plate Number.');
-      return;
+      if (!driverName.trim()) {
+        setErrorMsg("Please enter the Driver's / Representative's Full Name (from their valid gov't/legal ID).");
+        return;
+      }
+      if (!truckPlate.trim()) {
+        setErrorMsg('Please enter the Truck Plate Number.');
+        return;
+      }
     }
 
     setIsSaving(true);
@@ -1200,17 +1208,19 @@ export default function SimpleSupplierRtvWizardModal({
 
       const uploadedUrlMap = {};
       const pendingUploads = [];
-      PICKUP_PHOTO_SLOTS.forEach((slot) => {
-        const entries = Array.isArray(photoSlots[slot.key]) ? photoSlots[slot.key] : [];
-        uploadedUrlMap[slot.key] = new Array(entries.length).fill('');
-        entries.forEach((entry, idx) => {
-          if (entry?.file) {
-            pendingUploads.push({ slot, idx, entry });
-          } else if (entry?.existingUrl) {
-            uploadedUrlMap[slot.key][idx] = entry.existingUrl;
-          }
+      if (isSupplierStream) {
+        PICKUP_PHOTO_SLOTS.forEach((slot) => {
+          const entries = Array.isArray(photoSlots[slot.key]) ? photoSlots[slot.key] : [];
+          uploadedUrlMap[slot.key] = new Array(entries.length).fill('');
+          entries.forEach((entry, idx) => {
+            if (entry?.file) {
+              pendingUploads.push({ slot, idx, entry });
+            } else if (entry?.existingUrl) {
+              uploadedUrlMap[slot.key][idx] = entry.existingUrl;
+            }
+          });
         });
-      });
+      }
 
       const newPhotoUrls = [];
       const totalToUpload = pendingUploads.length;
@@ -1355,7 +1365,12 @@ export default function SimpleSupplierRtvWizardModal({
             ? {
                 supplier_name: cleanSupplier,
                 supplier_email_to: cleanEmailTo,
-                supplier_email_cc: cleanEmailCc
+                supplier_email_cc: cleanEmailCc,
+                driver_name: driverName.trim(),
+                driver_id_type: driverIdType.trim() || "Driver's License (LTO)",
+                driver_license_no: driverLicenseNo.trim(),
+                truck_plate: truckPlate.trim().toUpperCase(),
+                photos: uploadedUrlMap
               }
             : {
                 supplier_name: '',
@@ -1363,13 +1378,13 @@ export default function SimpleSupplierRtvWizardModal({
                 customer_email_to: cleanEmailTo,
                 customer_email_cc: cleanEmailCc,
                 supplier_email_to: '',
-                supplier_email_cc: ''
+                supplier_email_cc: '',
+                driver_name: '',
+                driver_id_type: '',
+                driver_license_no: '',
+                truck_plate: '',
+                photos: {}
               }),
-          driver_name: driverName.trim(),
-          driver_id_type: driverIdType.trim() || "Driver's License (LTO)",
-          driver_license_no: driverLicenseNo.trim(),
-          truck_plate: truckPlate.trim().toUpperCase(),
-          photos: uploadedUrlMap,
           drive_folder_id: currentFolderId || null,
           drive_folder_url: currentFolderUrl || null,
           picked_up_at: repPickup.picked_up_at || pickedUpAtIso,
@@ -1378,6 +1393,8 @@ export default function SimpleSupplierRtvWizardModal({
         };
 
         const nextLocation = isSupplierStream ? 'Supplier Return Area (RTV)' : 'Customer Return Area';
+        const customerAuditNote = `${repPickup.picked_up_at ? 'Updated' : 'Finalized'} "${activeOpt.title}" for ${cleanSupplier}${resolvedClaimNumber ? ` [${resolvedClaimNumber}]` : ''}${isConsolidatedBatch ? ` (Consolidated: ${batchRmaNumbers.length} RMAs)` : ''} — Processed by ${cleanProcessedBy}.`;
+        const supplierAuditNote = `${repPickup.picked_up_at ? 'Updated' : 'Picked up by'} ${driverName.trim()} (Plate ${truckPlate.trim().toUpperCase()}) for "${activeOpt.title}"${resolvedClaimNumber ? ` [${resolvedClaimNumber}]` : ''}${isConsolidatedBatch ? ` (Consolidated: ${batchRmaNumbers.length} RMAs)` : ''} with ${totalSavedPhotosCount} Drive photo(s) archived.`;
         const updatedRep = await catalogService.saveSimpleSupplierRtvDisposition(rep, {
           disposition: activeOpt.id,
           status: 'picked_up',
@@ -1389,8 +1406,8 @@ export default function SimpleSupplierRtvWizardModal({
           google_drive_folder_id: currentFolderId || null,
           google_drive_folder_url: currentFolderUrl || null,
           appendPhotoUrls: newPhotoUrls,
-          auditAction: repPickup.picked_up_at ? 'PICKUP_DETAILS_UPDATED' : 'SUPPLIER_DRIVER_PICKUP_VERIFIED',
-          auditNote: `${repPickup.picked_up_at ? 'Updated' : 'Picked up by'} ${driverName.trim()} (Plate ${truckPlate.trim().toUpperCase()}) for "${activeOpt.title}"${resolvedClaimNumber ? ` [${resolvedClaimNumber}]` : ''}${isConsolidatedBatch ? ` (Consolidated: ${batchRmaNumbers.length} RMAs)` : ''} with ${totalSavedPhotosCount} Drive photo(s) archived.`,
+          auditAction: repPickup.picked_up_at ? 'PICKUP_DETAILS_UPDATED' : (isSupplierStream ? 'SUPPLIER_DRIVER_PICKUP_VERIFIED' : 'CUSTOMER_RESOLUTION_FINALIZED'),
+          auditNote: isSupplierStream ? supplierAuditNote : customerAuditNote,
           metadataPatch: {
             simple_rtv_disposition: activeOpt.id,
             simple_rtv_label: activeOpt.title,
@@ -1525,6 +1542,41 @@ export default function SimpleSupplierRtvWizardModal({
     ? (currentOutcome.formType === 'replacement' ? 'Replacement Form' : 'Credit Memo Form')
     : (currentOutcome.formType === 'replacement' ? 'Replacement Form' : 'Debit Claim Form');
   const activePartySuggestions = isSupplierStream ? supplierSuggestions : customerBranchSuggestions;
+  const linkedSupplierRtvNumber =
+    activeReport?.ai_document_metadata?.linked_supplier_rtv?.rma_number ||
+    activeBatchReports.map((r) => r?.ai_document_metadata?.linked_supplier_rtv?.rma_number).find(Boolean) ||
+    '';
+  const allBatchLinkedToRtv =
+    !isSupplierStream &&
+    activeBatchReports.length > 0 &&
+    activeBatchReports.every((r) => Boolean(r?.ai_document_metadata?.linked_supplier_rtv?.rma_number));
+
+  const handleForwardToSupplierRtv = async () => {
+    if (isSupplierStream || isForwardingToRtv) return;
+    const unlinked = activeBatchReports.filter((r) => !r?.ai_document_metadata?.linked_supplier_rtv?.rma_number);
+    if (unlinked.length === 0) return;
+    setIsForwardingToRtv(true);
+    setErrorMsg('');
+    setRtvLinkFeedback('');
+    try {
+      const { createdSupplierRmas, updatedCustomerRmas } = await catalogService.forwardCustomerRmaToSupplierRtv(
+        unlinked,
+        { isTestMode: isTest, currentUser: activeUser }
+      );
+      const updatedMap = new Map((updatedCustomerRmas || []).map((u) => [String(u.id || u.rma_number), u]));
+      const mergedBatch = activeBatchReports.map((r) => updatedMap.get(String(r.id || r.rma_number)) || r);
+      setWizardReports(mergedBatch);
+      setSavedReport(mergedBatch[0]);
+      setSavedBatchReports(mergedBatch);
+      const linkedRef = createdSupplierRmas?.[0]?.rma_number || mergedBatch[0]?.rma_number || rmaNumber;
+      setRtvLinkFeedback(`Linked to Supplier RTV (${linkedRef}).`);
+      onSuccess?.(mergedBatch.length > 1 ? mergedBatch : mergedBatch[0]);
+    } catch (err) {
+      setErrorMsg(err?.message || 'Failed linking Customer RMA to Supplier RTV.');
+    } finally {
+      setIsForwardingToRtv(false);
+    }
+  };
 
   return (
     <>
@@ -1564,7 +1616,7 @@ export default function SimpleSupplierRtvWizardModal({
                   : step === 'pickup'
                     ? (isSupplierStream
                       ? 'Step 2 of 2: Driver Pickup Verification, Supplier Emails & Drive Photos (Max 10/Slot)'
-                      : 'Step 2 of 2: Customer Handover Verification, Customer Emails & Drive Photos (Max 10/Slot)')
+                      : 'Step 2 of 2: Customer Details, Email Recipients & Staff Sign-Off')
                     : (isSupplierStream
                       ? 'Decision Saved — Ready for Warehouse & Supplier Records'
                       : 'Decision Saved — Ready for Warehouse & Customer Records')}
@@ -1793,8 +1845,30 @@ export default function SimpleSupplierRtvWizardModal({
                       onClick={() => setStep('pickup')}
                       className="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 border border-emerald-400 dark:border-emerald-600 text-emerald-800 dark:text-emerald-200 text-xs font-bold cursor-pointer"
                     >
-                      ✏️ Edit Pickup &amp; Photos
+                      {isSupplierStream ? '✏️ Edit Pickup & Photos' : '✏️ Edit Details & Emails'}
                     </button>
+                  )}
+                  {!isSupplierStream && (
+                    allBatchLinkedToRtv ? (
+                      <span
+                        data-testid="wizard-already-linked-rtv-badge"
+                        className="px-3 py-2 rounded-xl bg-purple-100 dark:bg-purple-950/70 border border-purple-300 dark:border-purple-700 text-purple-900 dark:text-purple-200 text-xs font-black inline-flex items-center gap-1.5"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                        <span>Already Linked to Supplier RTV ({linkedSupplierRtvNumber || rmaNumber})</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid="wizard-link-supplier-rtv-btn"
+                        disabled={isForwardingToRtv}
+                        onClick={handleForwardToSupplierRtv}
+                        className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 transition-colors"
+                      >
+                        {isForwardingToRtv ? <Loader2 className="w-4 h-4 animate-spin" /> : <Truck className="w-4 h-4" />}
+                        <span>{isForwardingToRtv ? 'Linking...' : 'Link / Forward to Supplier RTV'}</span>
+                      </button>
+                    )
                   )}
                 </div>
               </div>
@@ -2142,19 +2216,27 @@ export default function SimpleSupplierRtvWizardModal({
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                        <Truck className="w-5 h-5 text-amber-600" />
+                        {isSupplierStream ? <Truck className="w-5 h-5 text-amber-600" /> : <FileCheck2 className="w-5 h-5 text-emerald-600" />}
                         <span>
                           {isSupplierStream
                             ? `Driver Pickup Verification (${completedPhotoCount}/5 Optional Slots)`
-                            : `Customer Handover & Verification (${completedPhotoCount}/5 Optional Slots)`}
+                            : (selectedOption === 'customer_exchange'
+                              ? 'Customer Replacement Details & Printable Form'
+                              : 'Customer Credit Memo Details & Printable Form')}
                         </span>
                       </h3>
-                      <span className="px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-slate-700 text-white text-[11px] font-mono font-black">
-                        Total: {totalPhotoCount}/{MAX_TOTAL_PICKUP_PHOTOS} photos (Optional)
-                      </span>
+                      {isSupplierStream && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-slate-700 text-white text-[11px] font-mono font-black">
+                          Total: {totalPhotoCount}/{MAX_TOTAL_PICKUP_PHOTOS} photos (Optional)
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Purpose: <strong className="text-slate-800 dark:text-slate-200">{chosenOptionObj?.title}</strong> • All 5 photo categories are <strong>(Optional)</strong> (max {MAX_PHOTOS_PER_SLOT}/slot, {MAX_TOTAL_PICKUP_PHOTOS} total). Upload ID Front / Truck Plate to auto-fill with AI OCR, or submit directly.
+                      {isSupplierStream ? (
+                        <>Purpose: <strong className="text-slate-800 dark:text-slate-200">{chosenOptionObj?.title}</strong> • All 5 photo categories are <strong>(Optional)</strong> (max {MAX_PHOTOS_PER_SLOT}/slot, {MAX_TOTAL_PICKUP_PHOTOS} total). Upload ID Front / Truck Plate to auto-fill with AI OCR, or submit directly.</>
+                      ) : (
+                        <>Purpose: <strong className="text-slate-800 dark:text-slate-200">{chosenOptionObj?.title}</strong> • Confirm customer name, email recipients, and Processed By to generate the printable Letter form.</>
+                      )}
                     </p>
                   </div>
                   <button
@@ -2256,8 +2338,8 @@ export default function SimpleSupplierRtvWizardModal({
                   )}
                 </div>
 
-                {/* OCR Status */}
-                {ocrNotice && (
+                {/* OCR Status (Supplier RTV Only) */}
+                {isSupplierStream && ocrNotice && (
                   <div className={`p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${ocrNotice.type === 'success'
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-700 dark:text-emerald-200'
                     : ocrNotice.type === 'warn'
@@ -2269,7 +2351,8 @@ export default function SimpleSupplierRtvWizardModal({
                   </div>
                 )}
 
-                {/* 5 Photo Checklist Grid (Max 10 photos per category / 50 total) */}
+                {/* 5 Photo Checklist Grid (Supplier RTV Only — hidden for Customer Credit Memo & Replacement) */}
+                {isSupplierStream && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {PICKUP_PHOTO_SLOTS.map((slot, slotIdx) => {
                     const slotPhotos = Array.isArray(photoSlots[slot.key]) ? photoSlots[slot.key] : [];
@@ -2389,19 +2472,27 @@ export default function SimpleSupplierRtvWizardModal({
                     );
                   })}
                 </div>
+                )}
 
-                {/* Auto-filled Driver Info, Valid Gov't ID, Truck Plate & Manual Processed By */}
+                {/* Auto-filled Driver Info, Valid Gov't ID, Truck Plate (Supplier RTV Only) & Manual Processed By (Both Streams) */}
                 <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
                       <UserCheck className="w-4 h-4 text-emerald-600" />
-                      <span>Driver / Representative, Truck &amp; Staff Details (Printed on Letter Form)</span>
+                      <span>
+                        {isSupplierStream
+                          ? 'Driver / Representative, Truck & Staff Details (Printed on Letter Form)'
+                          : 'Staff Sign-Off (Printed on Letter Form)'}
+                      </span>
                     </div>
-                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
-                      Accepts ANY Valid PH Gov’t or Legal ID
-                    </span>
+                    {isSupplierStream && (
+                      <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                        Accepts ANY Valid PH Gov’t or Legal ID
+                      </span>
+                    )}
                   </div>
 
+                  {isSupplierStream && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
@@ -2457,6 +2548,7 @@ export default function SimpleSupplierRtvWizardModal({
                       />
                     </div>
                   </div>
+                  )}
 
                   <div className={`p-3 rounded-xl border ${processedByMissing
                     ? 'bg-amber-50/70 dark:bg-amber-950/20 border-amber-300 dark:border-amber-700'
@@ -2487,7 +2579,9 @@ export default function SimpleSupplierRtvWizardModal({
                   </div>
 
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Note: Pickup Date &amp; Time, Driver Contact #, Driver Signature, and Releasing Staff&apos;s Signature stay blank on the printed Letter sheet so both parties can sign &amp; fill physically at handover.
+                    {isSupplierStream
+                      ? "Note: Pickup Date & Time, Driver Contact #, Driver Signature, and Releasing Staff's Signature stay blank on the printed Letter sheet so both parties can sign & fill physically at handover."
+                      : 'Note: Processed By pre-fills the Warehouse Head approval line on the printed Letter form alongside Finance Head and Customer / Store Representative signature lines.'}
                   </p>
                 </div>
 
@@ -2507,12 +2601,16 @@ export default function SimpleSupplierRtvWizardModal({
                   <div className="text-xs leading-snug">
                     <div className="font-black text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
                       <Mail className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                      <span>{isAlreadyPickedUp ? 'Re-send Pickup / Claim Email Notification' : 'Send Pickup / Claim Email Notification'}</span>
+                      <span>
+                        {isSupplierStream
+                          ? (isAlreadyPickedUp ? 'Re-send Pickup / Claim Email Notification' : 'Send Pickup / Claim Email Notification')
+                          : (isAlreadyPickedUp ? 'Re-send Customer Resolution Email Notification' : 'Send Customer Resolution Email Notification')}
+                      </span>
                     </div>
                     <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
                       {isAlreadyPickedUp
-                        ? 'Unchecked automatically when editing an existing claim so recipients are not sent duplicate emails. Check this box if you want to email an updated PDF.'
-                        : 'Sends the pickup confirmation and PDF form to the configured recipients upon completion.'}
+                        ? 'Unchecked automatically when editing an existing record so recipients are not sent duplicate emails. Check this box if you want to email an updated PDF.'
+                        : 'Sends the confirmation email and PDF form to the configured recipients upon completion.'}
                     </p>
                   </div>
                 </label>
@@ -2527,14 +2625,18 @@ export default function SimpleSupplierRtvWizardModal({
                   {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <FileCheck2 className="w-5 h-5" />}
                   <span>
                     {isSaving
-                      ? (uploadProgress || 'Saving & uploading photos...')
-                      : isAlreadyPickedUp
-                        ? (newPendingPhotoCount > 0
-                          ? `Upload ${newPendingPhotoCount} New Photo${newPendingPhotoCount === 1 ? '' : 's'}, Save Updates & Open Letter Form`
-                          : 'Save Updates & Open Letter Form (No Duplicate Claim ID)')
-                        : totalPhotoCount > 0
-                          ? `Upload ${totalPhotoCount} Photo${totalPhotoCount === 1 ? '' : 's'} to RMA Drive, Mark PICKED UP & Print Letter Form`
-                          : 'Mark PICKED UP & Print Letter Form (0 Photos Optional)'}
+                      ? (uploadProgress || (isSupplierStream ? 'Saving & uploading photos...' : 'Saving & generating form...'))
+                      : !isSupplierStream
+                        ? (isAlreadyPickedUp
+                          ? `Save Updates & Open ${selectedOption === 'customer_exchange' ? 'Replacement' : 'Credit Memo'} Form`
+                          : `Confirm & Open ${selectedOption === 'customer_exchange' ? 'Replacement' : 'Credit Memo'} Form`)
+                        : isAlreadyPickedUp
+                          ? (newPendingPhotoCount > 0
+                            ? `Upload ${newPendingPhotoCount} New Photo${newPendingPhotoCount === 1 ? '' : 's'}, Save Updates & Open Letter Form`
+                            : 'Save Updates & Open Letter Form (No Duplicate Claim ID)')
+                          : totalPhotoCount > 0
+                            ? `Upload ${totalPhotoCount} Photo${totalPhotoCount === 1 ? '' : 's'} to RMA Drive, Mark PICKED UP & Print Letter Form`
+                            : 'Mark PICKED UP & Print Letter Form (0 Photos Optional)'}
                   </span>
                 </button>
               </div>
@@ -2557,6 +2659,13 @@ export default function SimpleSupplierRtvWizardModal({
                   </p>
                 </div>
 
+                {rtvLinkFeedback && (
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-100 dark:bg-purple-950/70 border border-purple-300 dark:border-purple-700 text-purple-900 dark:text-purple-200 text-xs font-bold">
+                    <CheckCircle2 className="w-4 h-4 text-purple-600 shrink-0" />
+                    <span>{rtvLinkFeedback}</span>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                   {isAlreadyPickedUp && (
                     <button
@@ -2567,6 +2676,28 @@ export default function SimpleSupplierRtvWizardModal({
                       <FileCheck2 className="w-4 h-4" />
                       <span>Open Letter {existingFormLabel}</span>
                     </button>
+                  )}
+                  {!isSupplierStream && (
+                    allBatchLinkedToRtv ? (
+                      <span
+                        data-testid="wizard-done-already-linked-rtv-badge"
+                        className="px-4 py-2.5 rounded-xl bg-purple-100 dark:bg-purple-950/70 border border-purple-300 dark:border-purple-700 text-purple-900 dark:text-purple-200 text-xs sm:text-sm font-black inline-flex items-center gap-1.5"
+                      >
+                        <CheckCircle2 className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                        <span>Already Linked to Supplier RTV ({linkedSupplierRtvNumber || rmaNumber})</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid="wizard-done-link-supplier-rtv-btn"
+                        disabled={isForwardingToRtv}
+                        onClick={handleForwardToSupplierRtv}
+                        className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-black inline-flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-50 transition-colors"
+                      >
+                        {isForwardingToRtv ? <Loader2 className="w-4 h-4 animate-spin" /> : <Truck className="w-4 h-4" />}
+                        <span>{isForwardingToRtv ? 'Linking...' : 'Link / Forward to Supplier RTV'}</span>
+                      </button>
+                    )
                   )}
                   <button
                     type="button"

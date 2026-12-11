@@ -712,3 +712,28 @@
   4. **Compact Expandable Multi-RMA Rows:** On a consolidated claim with 3+ RMAs, assert inline display shows at most 2 `whitespace-nowrap` RMA pills + `+N more` button (no mid-ID line breaks or tall row bloat); click `+N more` and verify the inline tray expands showing all included RMAs.
   5. **Exact PHT Date & Time + `Total Pieces` Column:** Assert each row shows `YYYY-MM-DD HH:mm PHT`, column header reads `Total Pieces` (with `pcs` + `N RMAs` subtitle), KPI reads `Total Pieces Claimed`, `SN` (`#1`, `#2`, ...) column renders, column sorting works, and `TablePagination` paginates rows.
   6. **Mobile Card View & Unclipped Print Form Toolbar (`390×844`):** Verify Debit Claims Ledger renders vertical cards on Mobile with zero horizontal table clipping, and the Print Form modal scrolls cleanly in a single region without clipping `2 Ours + 1 Theirs (3 Papers)`.
+
+---
+
+## Batch 2026-12-11 (Customer RMA Lifecycle Fixes & Workflow Upgrades — 6 Items)
+- **Status:** ⏳ Pending Playwright Verification
+- **Files Changed:** `src/components/CameraCaptureModal.jsx`, `src/components/CustomerWarehouseReceiptModal.jsx`, `src/components/CustomerRejectClaimModal.jsx`, `src/components/EmailChipInput.jsx`, `src/components/CustomerPickupDispatchModal.jsx`, `src/components/CustomerDirectoryModal.jsx`, `src/services/customerDirectoryService.js`, `src/services/notificationService.js`, `api/send-email.js`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/components/SupplierPickupFormModal.jsx`, `src/utils/pickupFormPdf.js`, `src/services/catalogService.js`, `src/services/creditMemoService.js`, `src/services/supplierClaimService.js`, `src/App.jsx`, `src/components/SupplierClaimsTab.jsx`, `src/components/CustomerHubTab.jsx`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/imapReplySyncHandler.js`, `api/_lib/rmaEmailEditHandler.js`, `api/upload-photo.js`
+- **What to Verify with Playwright:**
+  1. **Timestamp Camera Portal Isolation (`CustomerWarehouseReceiptModal` & `CustomerRejectClaimModal`):** Open *Confirm Warehouse Arrival* and *Reject Claim*, click **Timestamp Camera**, click inside `[data-testid="camera-capture-modal"]` and capture/select an image → assert the parent modal stays open, photo uploads cleanly (no double-array error), and `tagName` renders in the HUD.
+  2. **Customer Email Auto-Commit, Test Mode Preview, Warehouse Arrival Auto-Population & Phone → Email:**
+     - Type a valid email into any `EmailChipInput` and immediately click Submit without pressing Enter → assert `onBlur` commits the chip cleanly.
+     - In Test Mode, verify Dispatch Pickup & Warehouse Arrival emails show Customer TO/CC inside the `"Would Send in LIVE Production"` banner.
+     - Open *Confirm Warehouse Arrival* → assert editable **Customer / Store Name** (`[data-testid="receipt-customer-name-input"]`) and **Customer Email To / CC** pre-fill from `customer_pickup` and edits persist downstream.
+     - Verify *Dispatch Pickup* (`[data-testid="dispatch-destination-email-input"]`) and *Customer Directory* (`[data-testid="customer-dir-contact-email-input"]`) collect **Site Contact Email (Optional)** (`type="email"`) instead of Phone.
+  3. **Simplified Customer Credit Memo & Replacement Modals + Printable 3-Column Forms:**
+     - Resolve a Customer RMA as Credit Memo and as Replacement → assert Step 2 pre-fills Customer Name & Emails, hides all photo upload slots and Driver/ID/Plate inputs, and retains `Processed By (Staff Full Name) *`.
+     - Open the printable Letter form & PDF → assert Driver/Plate/ID/Contact rows are omitted and the 3-column signature block renders **FINANCE HEAD**, **WAREHOUSE HEAD** (pre-filled with `Processed By` — `Head of Warehouse / Processed By`), and **CUSTOMER / STORE REPRESENTATIVE** (`Received & Acknowledged` / `Signature Over Printed Name & Date`).
+  4. **Same RMA Ref When Linking to Supplier RTV + Stream Collision Guards:**
+     - Link a Customer RMA to Supplier RTV → assert the created `supplier_outbound` row reuses the exact same `rma_number` and displays `[data-testid="linked-customer-rma-badge"]` (`Linked from Customer RMA: {rma_number}`) in `SupplierClaimsTab` (Desktop & Mobile).
+     - Scan the shared RMA QR from Customer Hub vs. Supplier RTV → assert stream-aware routing opens the matching stream row; editing/deleting one stream row does not overwrite or delete the sibling stream row.
+  5. **Post-Resolution QR Re-Scan "Link / Forward to Supplier RTV":**
+     - On an unresolved Customer RMA (`!currentOutcome.hasDecision`), assert **Link / Forward to Supplier RTV** is hidden.
+     - After resolving (Credit Memo, Replacement, Scrap, or Restock), assert `[data-testid="wizard-done-link-supplier-rtv-btn"]` appears on `step === 'done'`, and re-scanning the QR displays `[data-testid="wizard-link-supplier-rtv-btn"]` inside the Current Outcome banner (flipping to `[data-testid="wizard-already-linked-rtv-badge"]` once linked).
+  6. **Reset to Pending Removes Supplier RTV Link:**
+     - On a linked Customer RMA, assert `Reset to Pending` is enabled in `CustomerHubTab` (`canResetPending` includes `isLinkedToRtv`).
+     - Trigger **Reset to Pending** → assert the linked `supplier_outbound` row is deleted/unlinked, `linked_supplier_rtv` & `customer_pickup` metadata are cleared, and the Customer RMA returns cleanly to `Pending`.

@@ -558,7 +558,15 @@ export async function applyRmaXlsxUpdates({
   ]);
 
   if (fetchErr) throw new Error(`Failed loading target RMA ${targetRma}: ${fetchErr.message}`);
-  const existing = (matchedRows || []).find((r) => String(r.rma_number || '').toUpperCase() === targetRma && !r.parent_rma_id) || matchedRows?.[0];
+  const exactMatchedRows = (matchedRows || []).filter(
+    (r) => String(r.rma_number || '').toUpperCase() === targetRma && !r.parent_rma_id
+  );
+  // Prefer supplier_outbound when Customer & Supplier rows share the same rma_number (email reply sync targets Supplier RTV follow-ups)
+  const existing =
+    exactMatchedRows.find((r) => r.rma_type === 'supplier_outbound') ||
+    exactMatchedRows[0] ||
+    (matchedRows || []).find((r) => r.rma_type === 'supplier_outbound') ||
+    matchedRows?.[0];
   if (!existing) {
     throw new Error(`RMA record ${targetRma} not found in database.`);
   }

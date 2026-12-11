@@ -159,7 +159,8 @@ export default function HowItWorksModal({ isOpen, onClose }) {
                     <li><strong>Pull-Out Checkbox:</strong> Verifies physical receipt of goods at warehouse receiving dock.</li>
                     <li><strong>Credit Memo Number:</strong> Issues official credit reference (e.g. <code>CM-2026-0145</code>).</li>
                     <li><strong>Amount Authorization:</strong> Full or partial credit amount in ₱, posted under GL-4010.</li>
-                    <li>Updates ticket status to <strong>"Credit Memo Issued"</strong> with date & finance officer stamp.</li>
+                    <li><strong>Simplified Customer Forms:</strong> Credit Memo &amp; Replacement forms pre-fill Customer/Store details and print with a 3-column <strong>Finance Head / Warehouse Head / Customer Representative</strong> signature block.</li>
+                    <li><strong>Same-Ref Supplier RTV Link:</strong> Re-scan any resolved Customer RMA QR to forward it to Supplier RTV under the exact same RMA #, and Reset to Pending cleanly unlinks both sides.</li>
                   </ul>
                 </div>
 

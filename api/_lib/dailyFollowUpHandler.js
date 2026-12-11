@@ -567,11 +567,20 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     smtpUser = smtp.smtpUser || smtpUser;
   }
 
-  // 4. Fetch reports (targeted single-RMA lookup when rmaNumber is specified) + catalog products
+  // 4. Fetch reports (targeted single-RMA lookup when rmaNumber/reportId is specified) + catalog products
+  const targetReportId = payload?.reportId || payload?.report_id || req.query?.reportId || null;
+  const targetRmaType = String(payload?.rmaType || payload?.rma_type || req.query?.rmaType || '').trim() || null;
   const buildReportsQuery = () => {
-    const q = db.from('rma_reports').select('*');
+    let q = db.from('rma_reports').select('*');
+    if (targetReportId && /^\d+$/.test(String(targetReportId))) {
+      return q.eq('id', Number(targetReportId));
+    }
     if (targetRmaNumber) {
-      return q.ilike('rma_number', targetRmaNumber);
+      q = q.ilike('rma_number', targetRmaNumber);
+      if (targetRmaType) {
+        q = q.eq('rma_type', targetRmaType);
+      }
+      return q;
     }
     return q.order('created_at', { ascending: false });
   };

@@ -304,7 +304,9 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   const photoSummaryLabel = totalPhotos > 0 && totalPhotos !== slotCount
     ? `${slotCount}/5 Cats (${totalPhotos} Photos) Verified`
     : `${slotCount}/5 Drive Photos Verified`;
-  const statusLine = `${info.formattedTime ? `${info.formattedTime} • ` : ''}${photoSummaryLabel}`;
+  const statusLine = info.isCustomerStream
+    ? (info.formattedTime || info.preparedDateTime || '')
+    : `${info.formattedTime ? `${info.formattedTime} • ` : ''}${photoSummaryLabel}`;
   ctx.fillText(statusLine, innerX + innerW, y + (compact ? 47 : 54), innerW * 0.42);
 
   // Badges row below Company letterhead
@@ -354,7 +356,7 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   const row1H = compact ? (52 + emailLines.length * 16) : (62 + emailLines.length * 18);
   const row2H = compact ? 44 : 52;
   const row3H = compact ? 52 : 62;
-  const metaBoxH = row1H + row2H + row3H;
+  const metaBoxH = info.isCustomerStream ? (row1H + row3H) : (row1H + row2H + row3H);
 
   ctx.lineWidth = 1.6;
   ctx.strokeRect(boxX, y, boxW, metaBoxH);
@@ -386,37 +388,45 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   if (info.isCustomerStream) {
     ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
     ctx.fillText(info.customerAddress || '________________________', boxX + colHalf + 12, y + 27, colHalf - 24);
-  } else {
-    ctx.font = `700 ${compact ? 18 : 20}px "Courier New", Courier, monospace`;
-    ctx.fillText(info.truckPlate || '________________________', boxX + colHalf + 12, y + 27, colHalf - 24);
+
+    // Customer Stream Row 2: Date & Time | Processed By (no Driver/Plate/ID/Contact rows)
+    const custR2Y = y + row1H;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(boxX, custR2Y);
+    ctx.lineTo(boxX + boxW, custR2Y);
+    ctx.stroke();
+
+    ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
+    ctx.fillText('DATE & TIME (YYYY-MM-DD HH:mm)', boxX + 12, custR2Y + 7);
+    ctx.fillText('PROCESSED BY', boxX + colHalf + 12, custR2Y + 7);
+
+    const custDateText = info.handoverDateTime || info.preparedDateTime || '';
+    ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
+    ctx.fillText(custDateText || '________________________', boxX + 12, custR2Y + (compact ? 26 : 31), colHalf - 24);
+    ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
+    ctx.fillText(info.preparedBy || '________________________', boxX + colHalf + 12, custR2Y + (compact ? 26 : 31), colHalf - 24);
+
+    return y + metaBoxH + (compact ? 10 : 14);
   }
 
-  // Row 2: Representative / Driver Name | Vehicle Plate # & Valid ID (Customer Hub) OR Valid Gov't ID (Supplier RTV)
+  ctx.font = `700 ${compact ? 18 : 20}px "Courier New", Courier, monospace`;
+  ctx.fillText(info.truckPlate || '________________________', boxX + colHalf + 12, y + 27, colHalf - 24);
+
+  // Row 2: Driver / Representative Name | Valid Gov't ID (Supplier RTV)
   const r2Y = y + row1H;
   ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(
-    info.isCustomerStream ? 'REPRESENTATIVE / DRIVER NAME' : 'DRIVER / REPRESENTATIVE NAME',
-    boxX + 12,
-    r2Y + 4
-  );
-  ctx.fillText(
-    info.isCustomerStream ? 'VEHICLE PLATE # & VALID ID (WHEN APPLICABLE)' : "VALID PH GOV'T / LEGAL ID #",
-    boxX + colHalf + 12,
-    r2Y + 4
-  );
+  ctx.fillText('DRIVER / REPRESENTATIVE NAME', boxX + 12, r2Y + 4);
+  ctx.fillText("VALID PH GOV'T / LEGAL ID #", boxX + colHalf + 12, r2Y + 4);
   ctx.font = `700 ${compact ? 17 : 19}px Arial, Helvetica, sans-serif`;
   ctx.fillText(info.driverName || '___________________________', boxX + 12, r2Y + 21, colHalf - 24);
   const idDisplay = info.driverLicense
     ? (info.driverIdType ? `[${info.driverIdType}] ${info.driverLicense}` : info.driverLicense)
     : (info.driverIdType ? `[${info.driverIdType}] ________________` : '___________________________');
-  const customerPlateAndId = [
-    info.truckPlate ? `Plate: ${info.truckPlate}` : '',
-    info.driverLicense ? (info.driverIdType ? `${info.driverIdType}: ${info.driverLicense}` : info.driverLicense) : ''
-  ].filter(Boolean).join(' • ') || '___________________________';
   ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
-  ctx.fillText(info.isCustomerStream ? customerPlateAndId : idDisplay, boxX + colHalf + 12, r2Y + 21, colHalf - 24);
+  ctx.fillText(idDisplay, boxX + colHalf + 12, r2Y + 21, colHalf - 24);
 
-  // Row 3: Handover / Pickup Date & Time | Contact #
+  // Row 3: Pickup Date & Time | Driver Contact # (Supplier RTV)
   const r3Y = r2Y + row2H;
   ctx.lineWidth = 1.4;
   ctx.beginPath();
@@ -425,38 +435,15 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   ctx.stroke();
 
   ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(
-    info.isCustomerStream
-      ? 'HANDOVER DATE & TIME (YYYY-MM-DD HH:mm)'
-      : 'PICKUP DATE & TIME (YYYY-MM-DD HH:mm) (DRIVER WRITES)',
-    boxX + 12,
-    r3Y + 7
-  );
-  ctx.fillText(
-    info.isCustomerStream ? 'CONTACT #' : 'DRIVER CONTACT # (DRIVER WRITES)',
-    boxX + colHalf + 12,
-    r3Y + 7
-  );
+  ctx.fillText('PICKUP DATE & TIME (YYYY-MM-DD HH:mm) (DRIVER WRITES)', boxX + 12, r3Y + 7);
+  ctx.fillText('DRIVER CONTACT # (DRIVER WRITES)', boxX + colHalf + 12, r3Y + 7);
 
-  if (info.isCustomerStream && (info.handoverDateTime || info.customerContact)) {
-    ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
-    if (info.handoverDateTime) {
-      ctx.fillText(info.handoverDateTime, boxX + 12, r3Y + (compact ? 25 : 30), colHalf - 24);
-    }
-    if (info.customerContact) {
-      ctx.fillText(info.customerContact, boxX + colHalf + 12, r3Y + (compact ? 25 : 30), colHalf - 24);
-    }
-  }
   ctx.lineWidth = 1.4;
   ctx.beginPath();
-  if (!info.isCustomerStream || !info.handoverDateTime) {
-    ctx.moveTo(boxX + 12, r3Y + metaBoxH - row1H - row2H - 10);
-    ctx.lineTo(boxX + colHalf - 16, r3Y + metaBoxH - row1H - row2H - 10);
-  }
-  if (!info.isCustomerStream || !info.customerContact) {
-    ctx.moveTo(boxX + colHalf + 12, r3Y + metaBoxH - row1H - row2H - 10);
-    ctx.lineTo(boxX + boxW - 12, r3Y + metaBoxH - row1H - row2H - 10);
-  }
+  ctx.moveTo(boxX + 12, r3Y + metaBoxH - row1H - row2H - 10);
+  ctx.lineTo(boxX + colHalf - 16, r3Y + metaBoxH - row1H - row2H - 10);
+  ctx.moveTo(boxX + colHalf + 12, r3Y + metaBoxH - row1H - row2H - 10);
+  ctx.lineTo(boxX + boxW - 12, r3Y + metaBoxH - row1H - row2H - 10);
   ctx.stroke();
 
   return y + metaBoxH + (compact ? 10 : 14);
@@ -715,17 +702,17 @@ export function buildPickupFormSignatureBoxes({
         preparedDateTime: preparedDateTime || ''
       },
       {
-        title: 'ACCOUNT EXECUTIVE',
-        name: cleanAe,
-        footer: 'Customer Coordination',
+        title: 'WAREHOUSE HEAD',
+        name: String(preparedBy || '').trim(),
+        footer: 'Head of Warehouse / Processed By',
         subFooter: '',
         preparedDateTime: ''
       },
       {
-        title: 'RECEIVED & ACKNOWLEDGED',
+        title: 'CUSTOMER / STORE REPRESENTATIVE',
         name: '',
-        footer: 'Signature Over Printed Name & Date',
-        subFooter: 'Customer Authorized Rep',
+        footer: 'Received & Acknowledged',
+        subFooter: 'Signature Over Printed Name & Date',
         preparedDateTime: ''
       }
     ];

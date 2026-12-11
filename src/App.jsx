@@ -1191,6 +1191,26 @@ export default function App() {
         return;
       }
 
+      // Determine preferred stream context so shared rma_number between Customer Hub & Supplier RTV resolves to the active stream
+      const preferredStream =
+        (isAdminView && adminActiveTab === 'claims') ||
+        (!isAdminView && gateSession?.stream_type === 'supplier_outbound')
+          ? 'supplier_outbound'
+          : 'customer_inbound';
+
+      const pickStreamPreferredRow = (rows = []) => {
+        if (!Array.isArray(rows) || rows.length === 0) return null;
+        const activeRows = rows.filter((r) => !isTrashedRecord(r));
+        const pool = activeRows.length > 0 ? activeRows : rows;
+        return (
+          pool.find((r) =>
+            preferredStream === 'supplier_outbound'
+              ? r.rma_type === 'supplier_outbound'
+              : r.rma_type !== 'supplier_outbound'
+          ) || pool[0]
+        );
+      };
+
       // Helper: query Supabase for exact standalone RMA (with graceful prefix fallback for legacy split RMAs like RMA-2026-0137-UGS9 -> -1..-4)
       const fetchParentRmaFromDb = async () => {
         const { data, error } = await supabase
@@ -1198,10 +1218,10 @@ export default function App() {
           .select('*')
           .eq('rma_number', scannedRma)
           .order('id', { ascending: true })
-          .limit(5);
+          .limit(10);
         if (error) throw error;
         if (Array.isArray(data) && data.length > 0) {
-          return data.find((r) => !isTrashedRecord(r)) || data[0];
+          return pickStreamPreferredRow(data);
         }
         // Fallback for legacy printed QR stickers whose items were promoted to -1, -2, -3...
         const { data: legacyData, error: legacyErr } = await supabase
@@ -1213,8 +1233,9 @@ export default function App() {
         if (!legacyErr && Array.isArray(legacyData) && legacyData.length > 0) {
           const validLegacy = legacyData.filter((r) => !isTrashedRecord(r));
           if (validLegacy.length > 0) {
-            showToast(`Legacy QR ${scannedRma} was split into ${validLegacy.length} separate RMAs (${validLegacy.map(x => x.rma_number).join(', ')}). Opening ${validLegacy[0].rma_number}.`, 'info');
-            return validLegacy[0];
+            const picked = pickStreamPreferredRow(validLegacy) || validLegacy[0];
+            showToast(`Legacy QR ${scannedRma} was split into ${validLegacy.length} separate RMAs (${validLegacy.map(x => x.rma_number).join(', ')}). Opening ${picked.rma_number}.`, 'info');
+            return picked;
           }
         }
         return null;
@@ -1225,10 +1246,8 @@ export default function App() {
       const localMatches = recentReportsList.filter(
         (r) => String(r.rma_number || r.rmaNumber || '').toUpperCase() === scannedRma.toUpperCase()
       );
-      const localFallback =
-        localMatches.find((r) => /^\d+$/.test(String(r.id || '')) && !isTrashedRecord(r)) ||
-        localMatches.find((r) => /^\d+$/.test(String(r.id || ''))) ||
-        null;
+      const numericLocalMatches = localMatches.filter((r) => /^\d+$/.test(String(r.id || '')));
+      const localFallback = pickStreamPreferredRow(numericLocalMatches) || null;
 
       const hasOptimisticPending = Boolean(
         localMatches.length > 0 ||
@@ -1586,7 +1605,9 @@ export default function App() {
     mutationEpochRef.current += 1;
     try {
       setRecentReportsList(prev => prev.map(r => {
-        if ((id && r.id === id) || (rmaNumber && r.rma_number === rmaNumber)) {
+        const idMatch = Boolean(id && r.id === id);
+        const rmaFallbackMatch = Boolean(!id && rmaNumber && r.rma_number === rmaNumber && (!item?.rma_type || r.rma_type === item.rma_type));
+        if (idMatch || rmaFallbackMatch) {
           return {
             ...r,
             ai_document_metadata: {
@@ -1618,9 +1639,9 @@ export default function App() {
     mutationEpochRef.current += 1;
     try {
       const idSet = new Set(reportsList.map(r => r.id).filter(Boolean));
-      const rmaSet = new Set(reportsList.map(r => r.rma_number).filter(Boolean));
+      const noIdKeys = new Set(reportsList.filter(r => !r.id && r.rma_number).map(r => `${r.rma_type || ''}::${r.rma_number}`));
       setRecentReportsList(prev => prev.map(r => {
-        if (idSet.has(r.id) || (r.rma_number && rmaSet.has(r.rma_number))) {
+        if (idSet.has(r.id) || (r.rma_number && noIdKeys.has(`${r.rma_type || ''}::${r.rma_number}`))) {
           return {
             ...r,
             ai_document_metadata: {
@@ -1653,7 +1674,9 @@ export default function App() {
     if (!item) return;
     mutationEpochRef.current += 1;
     setRecentReportsList(prev => prev.map(r => {
-      if ((item.id && r.id === item.id) || (item.rma_number && r.rma_number === item.rma_number)) {
+      const idMatch = Boolean(item.id && r.id === item.id);
+      const rmaFallbackMatch = Boolean(!item.id && item.rma_number && r.rma_number === item.rma_number && (!item.rma_type || r.rma_type === item.rma_type));
+      if (idMatch || rmaFallbackMatch) {
         const meta = { ...(r.ai_document_metadata || {}) };
         delete meta.is_trashed;
         delete meta.trashed_at;
@@ -1687,7 +1710,7 @@ export default function App() {
     try {
       setRecentReportsList(prev => prev.filter(r => {
         if (item.id && r.id === item.id) return false;
-        if (item.rma_number && r.rma_number === item.rma_number) return false;
+        if (!item.id && item.rma_number && r.rma_number === item.rma_number && (!item.rma_type || r.rma_type === item.rma_type)) return false;
         return true;
       }));
       await catalogService.permanentlyDeleteReport(item.id, item.rma_number, item);
@@ -1720,8 +1743,9 @@ export default function App() {
     const confirmed = window.confirm(`PERMANENT TRASH PURGE WARNING (${scopeLabel}):\n\nAre you sure you want to permanently delete ${targetItems.length} ${scopeLabel} item(s) from the 30-day trash bin? This action cannot be reversed.`);
     if (!confirmed) return;
     try {
-      const trashedIds = new Set(targetItems.map(r => r.id || r.rma_number));
-      setRecentReportsList(prev => prev.filter(r => !trashedIds.has(r.id) && !trashedIds.has(r.rma_number)));
+      const trashedIds = new Set(targetItems.map(r => r.id).filter(Boolean));
+      const trashedNoIdKeys = new Set(targetItems.filter(r => !r.id && r.rma_number).map(r => `${r.rma_type || ''}::${r.rma_number}`));
+      setRecentReportsList(prev => prev.filter(r => !trashedIds.has(r.id) && !trashedNoIdKeys.has(`${r.rma_type || ''}::${r.rma_number}`)));
       for (const item of targetItems) {
         try {
           await catalogService.permanentlyDeleteReport(item.id, item.rma_number, item);
@@ -6031,7 +6055,8 @@ export default function App() {
           if (updated && (updated.id || updated.rma_number)) {
             setRecentReportsList(prev => prev.map(r => {
               const idMatch = r && r.id && updated.id && String(r.id) === String(updated.id);
-              const rmaMatch = r && r.rma_number && updated.rma_number && String(r.rma_number) === String(updated.rma_number) && !r.parent_rma_id;
+              const sameStream = !updated.rma_type || !r?.rma_type || r.rma_type === updated.rma_type;
+              const rmaMatch = !updated.id && r && r.rma_number && updated.rma_number && String(r.rma_number) === String(updated.rma_number) && sameStream && !r.parent_rma_id;
               return (idMatch || rmaMatch) ? { ...r, ...updated } : r;
             }));
           }
@@ -6039,9 +6064,11 @@ export default function App() {
         onRefresh={(updated, newChild) => {
           if (newChild) {
             setRecentReportsList(prev => {
-              const filtered = prev.filter(r => r.id !== newChild.id && r.rma_number !== newChild.rma_number);
+              const filtered = prev.filter(r => r.id !== newChild.id && !(r.rma_number === newChild.rma_number && (!newChild.rma_type || r.rma_type === newChild.rma_type)));
               const updatedList = filtered.map(r => {
-                if (updated && (r.id === updated.id || (r.rma_number && r.rma_number === updated.rma_number))) {
+                const idMatch = updated && r.id && updated.id && String(r.id) === String(updated.id);
+                const sameStream = !updated?.rma_type || !r?.rma_type || r.rma_type === updated.rma_type;
+                if (idMatch || (updated && !updated.id && r.rma_number && r.rma_number === updated.rma_number && sameStream)) {
                   return { ...r, ...updated };
                 }
                 return r;
@@ -6054,7 +6081,8 @@ export default function App() {
             }
             setRecentReportsList(prev => prev.map(r => {
               const idMatch = r && r.id && updated.id && String(r.id) === String(updated.id);
-              const rmaMatch = r && r.rma_number && updated.rma_number && String(r.rma_number) === String(updated.rma_number);
+              const sameStream = !updated.rma_type || !r?.rma_type || r.rma_type === updated.rma_type;
+              const rmaMatch = !updated.id && r && r.rma_number && updated.rma_number && String(r.rma_number) === String(updated.rma_number) && sameStream;
               return (idMatch || rmaMatch) ? { ...r, ...updated } : r;
             }));
           }
@@ -6084,7 +6112,8 @@ export default function App() {
             setRecentReportsList(prev => prev.map(r => {
               const match = updatedList.find(updated => {
                 const idMatch = r && r.id && updated.id && String(r.id) === String(updated.id);
-                const rmaMatch = r && r.rma_number && updated.rma_number && String(r.rma_number) === String(updated.rma_number) && !r.parent_rma_id;
+                const sameStream = !updated.rma_type || !r?.rma_type || r.rma_type === updated.rma_type;
+                const rmaMatch = !updated.id && r && r.rma_number && updated.rma_number && String(r.rma_number) === String(updated.rma_number) && sameStream && !r.parent_rma_id;
                 return idMatch || rmaMatch;
               });
               return match ? { ...r, ...match } : r;

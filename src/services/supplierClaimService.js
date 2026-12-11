@@ -312,11 +312,17 @@ export const supplierClaimService = {
         const rmaNum = item.rma_number;
         if (!rmaNum) continue;
 
-        // Fetch current row to append to audit_trail
-        const { data: currentRows } = await supabase
+        // Fetch current supplier_outbound row by numeric id first, or scope rma_number by supplier_outbound
+        const hasNumericItemId = item.id !== undefined && item.id !== null && /^\d+$/.test(String(item.id));
+        let rowQuery = supabase
           .from('rma_reports')
-          .select('id, audit_trail, notes')
-          .eq('rma_number', rmaNum);
+          .select('id, audit_trail, notes, rma_type');
+        if (hasNumericItemId) {
+          rowQuery = rowQuery.eq('id', Number(item.id));
+        } else {
+          rowQuery = rowQuery.eq('rma_number', rmaNum).eq('rma_type', 'supplier_outbound');
+        }
+        const { data: currentRows } = await rowQuery;
 
         const row = currentRows && currentRows[0];
         if (row) {

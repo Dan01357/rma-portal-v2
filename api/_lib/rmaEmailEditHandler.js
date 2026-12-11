@@ -112,7 +112,7 @@ async function resolveInviteByToken(token) {
   return merged;
 }
 
-async function findTargetReport(rmaNumber) {
+async function findTargetReport(rmaNumber, preferredRmaType = null) {
   const cleanRma = String(rmaNumber || '').trim();
   if (!cleanRma) return null;
 
@@ -121,10 +121,13 @@ async function findTargetReport(rmaNumber) {
     .select('*')
     .eq('rma_number', cleanRma)
     .order('created_at', { ascending: true })
-    .limit(5);
+    .limit(10);
 
   if (error || !Array.isArray(data) || data.length === 0) return null;
-  const parent = data[0];
+  const preferred = preferredRmaType
+    ? data.find((r) => r.rma_type === preferredRmaType)
+    : null;
+  const parent = preferred || data[0];
   return { parent, allRows: data };
 }
 
@@ -243,7 +246,8 @@ export async function handleRmaEmailEdit(req, res) {
     }, req);
   }
 
-  const found = await findTargetReport(targetRmaNumber);
+  const preferredStream = String(invite?.stream_type || req.query?.rma_type || body?.rma_type || '').trim() || 'customer_inbound';
+  const found = await findTargetReport(targetRmaNumber, preferredStream);
   if (!found?.parent) {
     return sendJson(res, 404, {
       success: false,

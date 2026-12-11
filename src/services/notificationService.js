@@ -3503,11 +3503,22 @@ export const notificationService = {
       this.resolveTestModeActive(list[0], isTestMode) ||
       list.some((r) => isTestRecord(r))
     );
-    const config = this.resolveCompanyConfig(list[0], 'pickup_debit_claim', testActive);
+    const first = list[0];
+    const resolvedCustomerTo =
+      customerEmailTo ||
+      dispatchInfo.customer_email_to ||
+      first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
+      '';
+    const resolvedCustomerCc =
+      customerEmailCc ||
+      dispatchInfo.customer_email_cc ||
+      first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
+      '';
+    const config = this.resolveCompanyConfig(first, 'pickup_debit_claim', testActive);
     const sandboxEmail = this.getTestSandboxEmail();
     const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
-    const extraTo = splitEmailListPreserveSynthetic(customerEmailTo);
-    const extraCc = splitEmailListPreserveSynthetic(customerEmailCc);
+    const extraTo = splitEmailListPreserveSynthetic(resolvedCustomerTo);
+    const extraCc = splitEmailListPreserveSynthetic(resolvedCustomerCc);
     const toList = Array.from(new Set([...(baseProfile.toList || []), ...extraTo]));
     const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...extraCc])).filter((e) => !toList.includes(e));
 
@@ -3519,10 +3530,10 @@ export const notificationService = {
       ? Array.from(new Set([...(liveBaseProfile?.ccList || []), ...extraCc])).filter((e) => !livePreviewTo.includes(e))
       : [];
 
-    const first = list[0];
     const batchId = dispatchInfo.pickup_batch_id || 'PICKUP-BATCH';
     const customerLabel =
       dispatchInfo.destination_name ||
+      first?.ai_document_metadata?.customer_pickup?.destination_name ||
       first.store_branch ||
       first.reporter_name ||
       'Customer';
@@ -3533,8 +3544,8 @@ export const notificationService = {
       reports: list,
       dispatchInfo: {
         ...dispatchInfo,
-        customer_email_to: customerEmailTo || dispatchInfo.customer_email_to || '',
-        customer_email_cc: customerEmailCc || dispatchInfo.customer_email_cc || ''
+        customer_email_to: resolvedCustomerTo,
+        customer_email_cc: resolvedCustomerCc
       },
       isTestMode: testActive,
       senderEmail: config?.senderEmail || ''
@@ -3610,10 +3621,21 @@ export const notificationService = {
       this.resolveTestModeActive(list[0], isTestMode) ||
       list.some((r) => isTestRecord(r))
     );
+    const first = list[0];
+    const resolvedCustomerTo =
+      customerEmailTo ||
+      dispatchInfo.customer_email_to ||
+      first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
+      '';
+    const resolvedCustomerCc =
+      customerEmailCc ||
+      dispatchInfo.customer_email_cc ||
+      first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
+      '';
     const sandboxEmail = this.getTestSandboxEmail();
     const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
-    const extraTo = splitEmailListPreserveSynthetic(customerEmailTo);
-    const extraCc = splitEmailListPreserveSynthetic(customerEmailCc);
+    const extraTo = splitEmailListPreserveSynthetic(resolvedCustomerTo);
+    const extraCc = splitEmailListPreserveSynthetic(resolvedCustomerCc);
     const toList = Array.from(new Set([...(baseProfile.toList || []), ...extraTo]));
     const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...extraCc])).filter((e) => !toList.includes(e));
 
@@ -3625,9 +3647,13 @@ export const notificationService = {
       ? Array.from(new Set([...(liveBaseProfile?.ccList || []), ...extraCc])).filter((e) => !livePreviewTo.includes(e))
       : [];
 
-    const first = list[0];
     const batchId = dispatchInfo.pickup_batch_id || first?.ai_document_metadata?.customer_pickup?.pickup_batch_id || 'WAREHOUSE-RECEIPT';
-    const customerLabel = first.store_branch || first.reporter_name || 'Customer';
+    const customerLabel =
+      dispatchInfo.destination_name ||
+      first?.ai_document_metadata?.customer_pickup?.destination_name ||
+      first.store_branch ||
+      first.reporter_name ||
+      'Customer';
     const allComplete = receiptSummary.length > 0 && receiptSummary.every((s) => s.isComplete);
     const completenessLabel = allComplete ? 'COMPLETE' : 'INCOMPLETE / SHORT';
     const subjectPrefix = testActive ? '[TEST] ' : '';

@@ -150,10 +150,11 @@ export default function CustomerRejectClaimModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[105] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/75 backdrop-blur-sm"
-      onClick={onClose}
-    >
+    <>
+      <div
+        className="fixed inset-0 z-[105] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/75 backdrop-blur-sm"
+        onClick={onClose}
+      >
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
@@ -356,17 +357,18 @@ export default function CustomerRejectClaimModal({
           </button>
         </div>
       </form>
+      </div>
       <CameraCaptureModal
         isOpen={isCameraOpen}
         onClose={() => setIsCameraOpen(false)}
         title="Timestamp Camera — Rejection Inspection Proof"
         subtitle="Stamps live PHT date/time & inspector tag"
-        tagText={currentUser?.name || 'Warehouse Inspection'}
-        onCapture={(file) => {
+        tagName={currentUser?.name || 'Warehouse Inspection'}
+        onCapture={(files) => {
           setIsCameraOpen(false);
-          if (file) handlePhotoUpload([file]);
+          if (files) handlePhotoUpload(Array.isArray(files) ? files : [files]);
         }}
       />
-    </div>
+    </>
   );
 }

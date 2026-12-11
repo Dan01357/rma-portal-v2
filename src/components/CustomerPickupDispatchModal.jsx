@@ -7,7 +7,7 @@ import {
   MapPin,
   Building2,
   User,
-  Phone,
+  Mail,
   Check,
   Search,
   AlertTriangle,
@@ -62,7 +62,7 @@ export default function CustomerPickupDispatchModal({
   const [destinationName, setDestinationName] = useState('');
   const [destinationAddress, setDestinationAddress] = useState('');
   const [destinationContactPerson, setDestinationContactPerson] = useState('');
-  const [destinationContactPhone, setDestinationContactPhone] = useState('');
+  const [destinationContactEmail, setDestinationContactEmail] = useState('');
   const [saveToDirectory, setSaveToDirectory] = useState(true);
 
   // Driver & Vehicle fields
@@ -162,8 +162,16 @@ export default function CustomerPickupDispatchModal({
       setDestinationContactPerson(
         prevPickup.destination_contact_person || matchedCustomer.contact_person || ''
       );
-      setDestinationContactPhone(
-        prevPickup.destination_contact_phone || matchedCustomer.contact_phone || ''
+      const resolveLegacyContactEmail = (val) => {
+        const s = String(val || '').trim();
+        return s.includes('@') ? s : '';
+      };
+      setDestinationContactEmail(
+        prevPickup.destination_contact_email ||
+          matchedCustomer.contact_email ||
+          resolveLegacyContactEmail(prevPickup.destination_contact_phone) ||
+          resolveLegacyContactEmail(matchedCustomer.contact_phone) ||
+          ''
       );
       setCustomerEmailTo(
         prevPickup.customer_email_to || matchedCustomer.email_to || first?.ae_email || ''
@@ -175,7 +183,10 @@ export default function CustomerPickupDispatchModal({
       setDestinationName(initialBranchName);
       setDestinationAddress(prevPickup.destination_address || '');
       setDestinationContactPerson(prevPickup.destination_contact_person || '');
-      setDestinationContactPhone(prevPickup.destination_contact_phone || '');
+      const legacyEmail = String(prevPickup.destination_contact_phone || '').trim();
+      setDestinationContactEmail(
+        prevPickup.destination_contact_email || (legacyEmail.includes('@') ? legacyEmail : '')
+      );
       setCustomerEmailTo(prevPickup.customer_email_to || first?.ae_email || '');
       setCustomerEmailCc(prevPickup.customer_email_cc || '');
       setSaveToDirectory(true);
@@ -212,7 +223,8 @@ export default function CustomerPickupDispatchModal({
     setDestinationName(cust.customer_name || '');
     setDestinationAddress(cust.pickup_address || '');
     setDestinationContactPerson(cust.contact_person || '');
-    setDestinationContactPhone(cust.contact_phone || '');
+    const legacyPhone = String(cust.contact_phone || '').trim();
+    setDestinationContactEmail(cust.contact_email || (legacyPhone.includes('@') ? legacyPhone : ''));
     if (cust.email_to) {
       setCustomerEmailTo(cust.email_to);
     }
@@ -298,7 +310,7 @@ export default function CustomerPickupDispatchModal({
               customer_name: destinationName.trim(),
               pickup_address: destinationAddress.trim(),
               contact_person: destinationContactPerson.trim(),
-              contact_phone: destinationContactPhone.trim(),
+              contact_email: destinationContactEmail.trim(),
               customer_email_to: customerEmailTo,
               customer_email_cc: customerEmailCc
             },
@@ -316,7 +328,7 @@ export default function CustomerPickupDispatchModal({
         destination_name: destinationName.trim(),
         destination_address: destinationAddress.trim(),
         destination_contact_person: destinationContactPerson.trim(),
-        destination_contact_phone: destinationContactPhone.trim(),
+        destination_contact_email: destinationContactEmail.trim(),
         customer_directory_id: resolvedCustomerDirId,
         driver_name: driverName.trim(),
         driver_id_type: driverIdType.trim(),
@@ -626,16 +638,16 @@ export default function CustomerPickupDispatchModal({
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Site Contact Phone (Optional)
+                    Site Contact Email (Optional)
                   </label>
                   <div className="relative">
-                    <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                    <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
                     <input
-                      type="text"
-                      data-testid="dispatch-destination-phone-input"
-                      value={destinationContactPhone}
-                      onChange={(e) => setDestinationContactPhone(e.target.value)}
-                      placeholder="e.g. 0917-555-0199"
+                      type="email"
+                      data-testid="dispatch-destination-email-input"
+                      value={destinationContactEmail}
+                      onChange={(e) => setDestinationContactEmail(e.target.value)}
+                      placeholder="e.g. maria.santos@customer.com"
                       className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-semibold"
                     />
                   </div>

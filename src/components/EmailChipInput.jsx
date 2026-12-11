@@ -70,7 +70,7 @@ export default function EmailChipInput({
     }
   };
 
-  const handleAdd = () => {
+  const handleAdd = ({ fromBlur = false } = {}) => {
     if (disabled) return;
     const raw = String(draft || '').trim();
     if (!raw) return;
@@ -92,7 +92,12 @@ export default function EmailChipInput({
     const fresh = candidates.filter((c) => !existing.has(c));
 
     if (fresh.length === 0) {
-      setError('This email is already added.');
+      if (fromBlur) {
+        setError('');
+        setDraft('');
+      } else {
+        setError('This email is already added.');
+      }
       return;
     }
 
@@ -181,6 +186,7 @@ export default function EmailChipInput({
               if (error) setError('');
             }}
             onKeyDown={handleKeyDown}
+            onBlur={() => handleAdd({ fromBlur: true })}
             placeholder={placeholder}
             data-testid={testId ? `${testId}-input` : undefined}
             className="flex-1 min-w-0 px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
