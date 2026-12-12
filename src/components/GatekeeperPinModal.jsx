@@ -408,9 +408,10 @@ export default function GatekeeperPinModal({
     setIsValidatingToken(true);
     checkToken();
 
-    // Active polling every 4 seconds to catch real-time admin revocation while gatekeeper is open
+    // Fallback polling every 30 seconds (paused when tab is hidden; Realtime catches instant revokes)
     const pollInterval = setInterval(async () => {
       if (!isMounted || isRedirectingToGoogleRef.current || !hasValidatedRef.current) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       try {
         const fresh = await inviteService.validateInviteToken(token);
         // Never overwrite valid state on transient network hiccups
@@ -421,7 +422,7 @@ export default function GatekeeperPinModal({
           setValidationResult(fresh);
         }
       } catch {}
-    }, 4000);
+    }, 30000);
 
     return () => {
       isMounted = false;

@@ -574,8 +574,11 @@ export default function App() {
     // 1. Immediate validation on mount / session load
     verifyActiveToken();
 
-    // 2. Poll every 4 seconds to catch dashboard revokes and deletes instantly
-    const pollInterval = setInterval(verifyActiveToken, 4000);
+    // 2. Fallback poll every 30 seconds while tab is visible (Realtime channel catches revokes/deletes instantly)
+    const pollInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      verifyActiveToken();
+    }, 30000);
 
     // 3. Re-verify on window focus and visibility change
     const handleVisibility = () => {
@@ -1070,6 +1073,7 @@ export default function App() {
     let inFlight = false;
     const runReplySyncTick = async () => {
       if (cancelled || inFlight) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       inFlight = true;
       try {
@@ -1096,7 +1100,7 @@ export default function App() {
       }
     };
 
-    const syncIntervalId = setInterval(runReplySyncTick, 60000);
+    const syncIntervalId = setInterval(runReplySyncTick, 300000);
     return () => {
       cancelled = true;
       clearInterval(syncIntervalId);
@@ -2119,6 +2123,9 @@ export default function App() {
   const refreshQueuedRef = useRef(false);
   const bgRefreshTimerRef = useRef(null);
   const lastAutoPurgeRef = useRef(0);
+  const lastRefreshAtRef = useRef(0);
+  const isAdminViewRef = useRef(isAdminView);
+  isAdminViewRef.current = isAdminView;
   const mutationEpochRef = useRef(0);
   const [paperworkShake, setPaperworkShake] = useState(false);
   const [paperworkError, setPaperworkError] = useState(null);
@@ -2571,62 +2578,8 @@ export default function App() {
       }
     });
 
-    // 2. Supabase Realtime channel with graceful error handling & HTTP polling fallback
-    let realtimeChannel = null;
-    try {
-      realtimeChannel = supabase
-        .channel('rma_realtime_stream')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'rma_reports' }, (payload) => {
-          scheduleBackgroundRefresh();
-          if (payload?.eventType === 'INSERT' && payload.new) {
-            const rep = payload.new;
-            addNotification({
-              type: 'rma',
-              title: `New Return Filed: ${rep.rma_number || 'RMA Report'}`,
-              message: `${rep.name || rep.barcode || 'Item'} (${rep.quantity || 1} units) - ${rep.reason || 'Return filed'}`,
-              subtext: rep.reporter_name ? `Reported by ${rep.reporter_name}` : 'Intake Portal'
-            });
-          } else if (payload?.eventType === 'UPDATE' && payload.new) {
-            const rep = payload.new;
-            const res = rep.ai_document_metadata?.workflow_resolution;
-            const reorderMeta = rep.ai_document_metadata?.reorder;
-            let statusTitle = `RMA Updated: ${rep.rma_number}`;
-            let statusMsg = `${rep.name || 'Item'} - Status: ${rep.status}`;
-            if (reorderMeta?.status === 'reordered' && !res) {
-              statusTitle = `🔄 Reordered: ${rep.rma_number}`;
-              statusMsg = `${reorderMeta.po_number ? `PO #${reorderMeta.po_number} recorded. ` : ''}4-Choice Outcome remains independent.`;
-            } else if (res === 'restocked') {
-              statusTitle = `📦 Stocked in WMS: ${rep.rma_number}`;
-              statusMsg = `${rep.name || 'Item'} restocked to inventory.`;
-            } else if (res === 'reordered') {
-              statusTitle = `🔄 Reordered: ${rep.rma_number}`;
-              statusMsg = `Replacement order placed with supplier.`;
-            } else if (res === 'scrapped_no_reorder') {
-              statusTitle = `🚫 Written Off: ${rep.rma_number}`;
-              statusMsg = `Item scrapped without re-ordering.`;
-            }
-            addNotification({
-              type: 'rma',
-              title: statusTitle,
-              message: statusMsg,
-              subtext: rep.supplier_name || 'System Update'
-            });
-          }
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
-          scheduleBackgroundRefresh();
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'admin_users' }, () => {
-          scheduleBackgroundRefresh();
-        })
-        .subscribe((status) => {
-          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            console.warn('[Realtime] WebSocket connection unavailable on this device/network. Operating smoothly on HTTP/REST polling fallback.');
-          }
-        });
-    } catch (wsErr) {
-      console.warn('[Realtime] Subscription skipped (WebSocket unavailable):', wsErr?.message || wsErr);
-    }
+    // 2. Supabase Realtime channel is scoped to Admin View in a dedicated effect below
+    //    so public intake tabs do not open unnecessary Realtime WAL subscriptions.
 
     // 3. Supabase Auth listener for email signup & magic link verification
     const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
@@ -2682,28 +2635,30 @@ export default function App() {
       }
     });
 
-    // 4. Immediate instant update when returning to tab/window
+    // 4. Throttled refresh when returning to tab/window (minimum 30s cooldown to avoid tab-switch storms)
+    const triggerVisibilityRefresh = () => {
+      if (!isAdminViewRef.current) return;
+      if (Date.now() - lastRefreshAtRef.current < 30_000) return;
+      scheduleBackgroundRefresh();
+    };
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        scheduleBackgroundRefresh();
+        triggerVisibilityRefresh();
       }
     };
-    const handleFocus = () => scheduleBackgroundRefresh();
+    const handleFocus = () => triggerVisibilityRefresh();
     window.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('focus', handleFocus);
 
-    // 5. Calm 20-second heartbeat backup polling (realtime Supabase handles instant live sync)
+    // 5. Low-IO 3-minute fallback heartbeat (visible Admin tabs only; Realtime + EventBus handle instant sync)
     const pollInterval = setInterval(() => {
+      if (!isAdminViewRef.current) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       refreshAllData();
-    }, 20000);
+    }, 180000);
 
     return () => {
       unsubscribeBus();
-      if (realtimeChannel) {
-        try {
-          supabase.removeChannel(realtimeChannel);
-        } catch (e) { }
-      }
       authListener?.subscription?.unsubscribe();
       window.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('focus', handleFocus);
@@ -2714,6 +2669,79 @@ export default function App() {
       }
     };
   }, []);
+
+  // Admin-scoped Supabase Realtime subscription & immediate sync on entering Admin View
+  useEffect(() => {
+    if (!isAdminView) return undefined;
+
+    refreshAllData();
+
+    let realtimeChannel = null;
+    try {
+      realtimeChannel = supabase
+        .channel('rma_realtime_stream')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'rma_reports' }, (payload) => {
+          scheduleBackgroundRefresh();
+          if (payload?.eventType === 'INSERT' && payload.new) {
+            const rep = payload.new;
+            addNotification({
+              type: 'rma',
+              title: `New Return Filed: ${rep.rma_number || 'RMA Report'}`,
+              message: `${rep.name || rep.barcode || 'Item'} (${rep.quantity || 1} units) - ${rep.reason || 'Return filed'}`,
+              subtext: rep.reporter_name ? `Reported by ${rep.reporter_name}` : 'Intake Portal'
+            });
+          } else if (payload?.eventType === 'UPDATE' && payload.new) {
+            const rep = payload.new;
+            const res = rep.ai_document_metadata?.workflow_resolution;
+            const reorderMeta = rep.ai_document_metadata?.reorder;
+            let statusTitle = `RMA Updated: ${rep.rma_number}`;
+            let statusMsg = `${rep.name || 'Item'} - Status: ${rep.status}`;
+            if (reorderMeta?.status === 'reordered' && !res) {
+              statusTitle = `🔄 Reordered: ${rep.rma_number}`;
+              statusMsg = `${reorderMeta.po_number ? `PO #${reorderMeta.po_number} recorded. ` : ''}4-Choice Outcome remains independent.`;
+            } else if (res === 'restocked') {
+              statusTitle = `📦 Stocked in WMS: ${rep.rma_number}`;
+              statusMsg = `${rep.name || 'Item'} restocked to inventory.`;
+            } else if (res === 'reordered') {
+              statusTitle = `🔄 Reordered: ${rep.rma_number}`;
+              statusMsg = `Replacement order placed with supplier.`;
+            } else if (res === 'scrapped_no_reorder') {
+              statusTitle = `🚫 Written Off: ${rep.rma_number}`;
+              statusMsg = `Item scrapped without re-ordering.`;
+            }
+            addNotification({
+              type: 'rma',
+              title: statusTitle,
+              message: statusMsg,
+              subtext: rep.supplier_name || 'System Update'
+            });
+          }
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
+          catalogService._savedProductsCache = null;
+          catalogService._savedProductsCacheAt = 0;
+          scheduleBackgroundRefresh();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'admin_users' }, () => {
+          scheduleBackgroundRefresh();
+        })
+        .subscribe((status) => {
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            console.warn('[Realtime] WebSocket connection unavailable on this device/network. Operating smoothly on HTTP/REST polling fallback.');
+          }
+        });
+    } catch (wsErr) {
+      console.warn('[Realtime] Subscription skipped (WebSocket unavailable):', wsErr?.message || wsErr);
+    }
+
+    return () => {
+      if (realtimeChannel) {
+        try {
+          supabase.removeChannel(realtimeChannel);
+        } catch (e) { }
+      }
+    };
+  }, [isAdminView]);
 
   // Check barcode whenever user stops typing to show recognized product name + image
   useEffect(() => {
@@ -2884,44 +2912,72 @@ export default function App() {
 
   const executeRefreshBatch = async () => {
     const batchEpoch = mutationEpochRef.current;
+    lastRefreshAtRef.current = Date.now();
     let sawStaleMutation = false;
+
+    // Public Intake view only needs the cached product catalog for barcode/name lookup;
+    // skip all Admin-only ledger, claims, credit memo, and 500-row report fetches.
+    if (!isAdminViewRef.current) {
+      await catalogService.getSavedProducts().then(saved => {
+        if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
+        setSavedProductsList(saved || []);
+      }).catch(() => { });
+      if (sawStaleMutation) {
+        refreshQueuedRef.current = true;
+      }
+      return;
+    }
+
+    // Fetch primary datasets once and share them in-memory to eliminate duplicate full-table scans
+    // (previously getPendingBarcodes re-scanned rma_reports + products and getCreditMemos ran LIKE '%credit_memo_number%').
+    let fetchedReports = [];
+    let fetchedProducts = [];
+
     await Promise.allSettled([
-      catalogService.getPendingBarcodes().then(pending => {
-        if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
-        setPendingBarcodesList(pending || []);
-      }),
       catalogService.getRecentReports(500).then(reports => {
+        fetchedReports = reports || [];
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
-        setRecentReportsList(reports || []);
-        if (Array.isArray(reports) && reports.length > 0) {
+        setRecentReportsList(fetchedReports);
+        if (Array.isArray(fetchedReports) && fetchedReports.length > 0) {
           const nowMs = Date.now();
           if (nowMs - lastAutoPurgeRef.current > 60_000) {
             lastAutoPurgeRef.current = nowMs;
-            catalogService.autoPurgeExpiredTrash(reports).catch(() => { });
+            catalogService.autoPurgeExpiredTrash(fetchedReports).catch(() => { });
           }
         }
       }),
       catalogService.getSavedProducts().then(saved => {
+        fetchedProducts = saved || [];
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
-        setSavedProductsList(saved || []);
+        setSavedProductsList(fetchedProducts);
       }),
       authService.getEmployees().then(staff => {
         setStaffList(staff || []);
         syncCurrentUserFromStaffList(staff || []);
       }),
-      creditMemoService.getCreditMemos().then(memos => {
-        if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
-        setCreditMemosList(memos || []);
-      }),
       supplierClaimService.getClaims().then(claims => {
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
         setSupplierDebitClaimsList(Array.isArray(claims) ? claims : []);
-      }).catch(() => { }),
+      }).catch(() => { })
+    ]);
+
+    // Second wave: reuse fetchedReports & fetchedProducts in-memory (zero extra rma_reports/products scans)
+    // and reuse cached voided claim numbers populated by supplierClaimService.getClaims() above.
+    await Promise.allSettled([
+      catalogService.getPendingBarcodes({ reports: fetchedReports, products: fetchedProducts }).then(pending => {
+        if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
+        setPendingBarcodesList(pending || []);
+      }),
+      creditMemoService.getCreditMemos({ reports: fetchedReports }).then(memos => {
+        if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
+        setCreditMemosList(memos || []);
+      }),
       supplierClaimService.getVoidedClaimNumbers().then(voided => {
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
         setVoidedDebitClaimNumbers(Array.isArray(voided) ? voided : []);
       }).catch(() => { })
     ]);
+
     if (sawStaleMutation) {
       refreshQueuedRef.current = true;
     }
@@ -2962,7 +3018,7 @@ export default function App() {
     bgRefreshTimerRef.current = setTimeout(() => {
       bgRefreshTimerRef.current = null;
       refreshAllData();
-    }, 250);
+    }, 1200);
   };
 
   const fetchReports = refreshAllData;

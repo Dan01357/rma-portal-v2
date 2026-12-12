@@ -1460,7 +1460,19 @@ async function persistSyncOutcome({
     }
   };
 
-  await upsertSetting(dbClient, SYNC_STATUS_KEY, nextStatus);
+  const prevRunMs = prevStatus?.lastRunAt ? new Date(prevStatus.lastRunAt).getTime() : 0;
+  const nowMsForStatus = new Date(nowIso).getTime();
+  const isRedundantIdleStatusWrite =
+    runStatus === 'idle' &&
+    !includeIdleLogs &&
+    prevStatus?.lastStatus === 'idle' &&
+    Number.isFinite(prevRunMs) &&
+    Number.isFinite(nowMsForStatus) &&
+    nowMsForStatus - prevRunMs < 15 * 60 * 1000;
+
+  if (!isRedundantIdleStatusWrite) {
+    await upsertSetting(dbClient, SYNC_STATUS_KEY, nextStatus);
+  }
 
   const shouldLogEntry = runStatus !== 'idle' || includeIdleLogs;
   if (!shouldLogEntry) return nextStatus;
@@ -1575,6 +1587,22 @@ export async function syncEmailRepliesInternal({
       lockedUntil: existingLock.lockedUntil,
       message: `Another IMAP reply sync (${existingLock.triggerSource || 'active'}) is already in progress.`
     };
+  }
+
+  // Multi-tab Disk-IO cooldown: if another admin tab or cron just ran an IMAP sync within 45s,
+  // skip acquiring/releasing the DB lock and avoid redundant rma_settings WAL writes.
+  if (triggerSource === 'admin_auto_poll') {
+    const prevSyncStatus = parseSettingJson(settingsMap.get(SYNC_STATUS_KEY), null);
+    const prevSyncMs = prevSyncStatus?.lastRunAt ? new Date(prevSyncStatus.lastRunAt).getTime() : 0;
+    if (Number.isFinite(prevSyncMs) && lockNow - prevSyncMs < 45_000) {
+      return {
+        success: true,
+        skipped: true,
+        reason: 'SYNC_COOLDOWN',
+        syncStatus: prevSyncStatus,
+        message: 'Recent IMAP sync already completed within the last 45 seconds.'
+      };
+    }
   }
 
   const lockId = `lock_${lockNow}_${Math.random().toString(36).slice(2, 8)}`;

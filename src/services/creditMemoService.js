@@ -190,18 +190,29 @@ export const creditMemoService = {
       console.warn('credit_memos fetch catch:', e);
     }
 
-    // 2. Legacy / Secondary fallback: Supabase rma_reports (checking notes for credit memo payload)
+    // 2. Legacy / Secondary fallback: check notes for credit memo payload.
+    //    Disk-IO optimization: when caller passes already-fetched `options.reports`, scan in memory
+    //    (0 DB queries). Only fall back to a bounded DB scan if `credit_memos` table failed to load,
+    //    avoiding the unindexed leading-wildcard `LIKE '%credit_memo_number%'` full-table scan.
     try {
-      const { data: reports, error } = await supabase
-        .from('rma_reports')
-        .select('*')
-        .not('status', 'eq', 'deleted')
-        .like('notes', '%credit_memo_number%')
-        .order('created_at', { ascending: false });
+      let reports = Array.isArray(options?.reports) ? options.reports : null;
+      if (!reports && !dbTableQuerySucceeded) {
+        const { data, error } = await supabase
+          .from('rma_reports')
+          .select('id, rma_number, barcode, name, code, supplier_name, ae_name, ae_email, notes, status, created_at')
+          .not('status', 'eq', 'deleted')
+          .like('notes', '%credit_memo_number%')
+          .order('created_at', { ascending: false })
+          .limit(200);
+        if (!error && Array.isArray(data)) {
+          reports = data;
+        }
+      }
 
-      if (!error && Array.isArray(reports)) {
+      if (Array.isArray(reports)) {
         for (const r of reports) {
-          if (r.notes && typeof r.notes === 'string' && r.notes.includes('credit_memo_number')) {
+          if (r?.status === 'deleted') continue;
+          if (r?.notes && typeof r.notes === 'string' && r.notes.includes('credit_memo_number')) {
             try {
               const memoData = JSON.parse(r.notes);
               if (

@@ -525,48 +525,48 @@ export const inviteService = {
       );
     };
 
-    // 1. Primary check against database table: public.rma_invites AND rma_settings (time-boxed fallback)
+    // 1. Primary check against canonical public.rma_invites table first (narrow column projection).
+    //    Only fall back to reading the full rma_settings JSONB array if the table query fails or
+    //    returns no row — prevents reading a large TOASTed JSONB blob on every poll tick.
     const withTimeout = (promise, ms) => Promise.race([
       promise,
       new Promise((resolve) => setTimeout(() => resolve({ data: null, error: { message: 'timeout' } }), ms))
     ]);
 
-    const [tblCheck, settingsCheck] = await Promise.allSettled([
-      withTimeout(supabase.from('rma_invites').select('*').eq('token', cleanToken).maybeSingle(), 15000),
-      withTimeout(supabase.from('rma_settings').select('value').eq('key', SETTINGS_KEY).maybeSingle(), 12000)
-    ]);
+    const INVITE_SELECT_COLS = 'id, token, status, expires_at, stream_type, entity_name, store_branch, authorized_email, duration_value, duration_unit, duration_display, created_by, created_at';
+    const tblResult = await withTimeout(
+      supabase.from('rma_invites').select(INVITE_SELECT_COLS).eq('token', cleanToken).maybeSingle(),
+      15000
+    ).catch((err) => ({ data: null, error: err }));
 
     let tblInvite = null;
-    if (tblCheck.status === 'fulfilled') {
-      const { data, error } = tblCheck.value || {};
-      if (!error) {
-        tableQuerySucceeded = true;
-        if (data) {
-          tblInvite = hydrateInviteRecord(data);
-        }
-      } else if (isNetworkError(error)) {
-        networkErrorDetected = true;
+    if (tblResult && !tblResult.error) {
+      tableQuerySucceeded = true;
+      if (tblResult.data) {
+        tblInvite = hydrateInviteRecord(tblResult.data);
       }
-    } else if (isNetworkError(tblCheck.reason)) {
+    } else if (isNetworkError(tblResult?.error)) {
       networkErrorDetected = true;
     }
 
     let settingsInvite = null;
-    if (settingsCheck.status === 'fulfilled') {
-      const { data, error } = settingsCheck.value || {};
-      if (!error) {
+    if (!tblInvite) {
+      const settingsResult = await withTimeout(
+        supabase.from('rma_settings').select('value').eq('key', SETTINGS_KEY).maybeSingle(),
+        12000
+      ).catch((err) => ({ data: null, error: err }));
+
+      if (settingsResult && !settingsResult.error) {
         settingsQuerySucceeded = true;
-        if (Array.isArray(data?.value)) {
-          const found = data.value.find(i => i.token === cleanToken);
+        if (Array.isArray(settingsResult.data?.value)) {
+          const found = settingsResult.data.value.find(i => i.token === cleanToken);
           if (found) {
             settingsInvite = hydrateInviteRecord(found);
           }
         }
-      } else if (isNetworkError(error)) {
+      } else if (isNetworkError(settingsResult?.error)) {
         networkErrorDetected = true;
       }
-    } else if (isNetworkError(settingsCheck.reason)) {
-      networkErrorDetected = true;
     }
 
     if (tblInvite || settingsInvite) {

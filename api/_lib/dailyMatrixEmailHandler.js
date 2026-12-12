@@ -533,8 +533,8 @@ async function loadReportRuntimeContext(req, body, lastSentKey, reportType = 'ma
   }
 
   const [reportsRes, productsRes, memosRes] = await Promise.all([
-    supabase.from('rma_reports').select('*').order('created_at', { ascending: false }),
-    supabase.from('products').select('*'),
+    supabase.from('rma_reports').select('*').not('status', 'eq', 'deleted').order('created_at', { ascending: false }),
+    supabase.from('products').select('id, barcode, code, name, supplier_name, price, price_with_vat, unit_name, brand_name, is_verified'),
     supabase.from('credit_memos').select('*')
   ]);
 

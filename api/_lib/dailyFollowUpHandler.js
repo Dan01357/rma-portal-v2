@@ -61,6 +61,7 @@ const TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY = 'test_email_recipients_by_type';
 const DAILY_FOLLOWUP_CONFIG_KEY = 'daily_followup_config';
 const DAILY_FOLLOWUP_STATUS_KEY = 'daily_followup_run_status';
 const DAILY_FOLLOWUP_LOGS_KEY = 'daily_followup_run_logs';
+const DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY = 'daily_followup_last_completed_pht_date';
 const MAX_FOLLOWUP_LOG_ENTRIES = 40;
 const TEST_SANDBOX_EMAIL_KEY = 'test_sandbox_email';
 const SUPPLIER_DIRECTORY_KEY = SUPPLIER_DIRECTORY_SETTINGS_KEY;
@@ -361,6 +362,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         TEST_EMAIL_RECIPIENTS_KEY,
         TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY,
         DAILY_FOLLOWUP_CONFIG_KEY,
+        DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY,
         TEST_SANDBOX_EMAIL_KEY,
         SUPPLIER_DIRECTORY_KEY,
         TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
@@ -416,16 +418,20 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     }
   }
 
+  const lastCompletedPhtDate = String(settingsMap.get(DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY) || '').trim();
   let liveSkipReason = null;
   if (respectSchedule && operation === 'run_all' && !force) {
     if (!autoEnabled) {
       liveSkipReason = 'AUTO_DISABLED';
     } else if (!hasReachedManilaSchedule(targetTimePht, nowDate)) {
       liveSkipReason = 'BEFORE_SCHEDULED_TIME';
+    } else if (lastCompletedPhtDate === todayManila) {
+      liveSkipReason = 'ALREADY_RAN_TODAY';
     }
   }
 
-  // Cron requests skip Live Lane if before 13:00 PHT or disabled, EXCEPT when Test Sandbox Auto-Cron is enabled with an accelerated speed
+  // Cron requests skip Live Lane if before 13:00 PHT, disabled, or already completed today,
+  // EXCEPT when Test Sandbox Auto-Cron is enabled with an accelerated speed
   const runLiveLane = auth.callerType === 'cron'
     ? !liveSkipReason
     : !isTestMode && !liveSkipReason;
@@ -434,7 +440,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     : isTestMode && !liveSkipReason;
 
   if (!runLiveLane && !runTestLane && liveSkipReason) {
-    if (!dryRun) {
+    // Avoid ~90 unnecessary rma_settings WAL writes/day on skipped 15-minute cron ticks
+    if (!dryRun && triggerSourceLabel !== 'cron_auto_sweep') {
       await persistFollowUpRunOutcome({
         db,
         nowIso,
@@ -589,7 +596,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const targetReportId = body?.reportId || body?.report_id || req.query?.reportId || null;
   const targetRmaType = String(body?.rmaType || body?.rma_type || req.query?.rmaType || '').trim() || null;
   const buildReportsQuery = () => {
-    let q = db.from('rma_reports').select('*');
+    let q = db.from('rma_reports').select('*').not('status', 'eq', 'deleted');
     if (targetReportId && /^\d+$/.test(String(targetReportId))) {
       return q.eq('id', Number(targetReportId));
     }
@@ -607,7 +614,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     buildReportsQuery(),
     db
       .from('products')
-      .select('*')
+      .select('id, barcode, code, name, supplier_name')
   ]);
 
   if (reportsRes.error) {
@@ -1224,6 +1231,17 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
       skippedItems,
       errors
     });
+
+    // Record daily live-sweep completion so subsequent 15-min cron ticks exit early without full-table scans
+    if (runLiveLane && operation === 'run_all' && !targetRmaNumber && !targetReportId && errors.length === 0) {
+      try {
+        await db.from('rma_settings').upsert({
+          key: DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY,
+          value: todayManila,
+          updated_at: nowIso
+        }, { onConflict: 'key' });
+      } catch { }
+    }
   }
 
   return res.status(200).json({

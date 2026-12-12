@@ -78,6 +78,19 @@ export const catalogService = {
         this._productLookupCache.clear();
       }
     }
+    if (
+      !type ||
+      type === 'data-updated' ||
+      type === 'product-deleted' ||
+      type === 'barcode-verified' ||
+      type === 'product-saved' ||
+      type === 'product-updated' ||
+      type === 'unknown-barcode' ||
+      type === 'pending-barcode-deleted'
+    ) {
+      this._savedProductsCache = null;
+      this._savedProductsCacheAt = 0;
+    }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type, payload } }));
       try {
@@ -1024,7 +1037,12 @@ export const catalogService = {
   /**
    * FETCH ALL VERIFIED SAVED PRODUCTS FROM SUPABASE DATABASE
    */
-  async getSavedProducts() {
+  async getSavedProducts(options = {}) {
+    const forceRefresh = Boolean(options?.forceRefresh);
+    const now = Date.now();
+    if (!forceRefresh && Array.isArray(this._savedProductsCache) && now - (this._savedProductsCacheAt || 0) < 60_000) {
+      return this._savedProductsCache;
+    }
     try {
       const { data, error } = await supabase
         .from('products')
@@ -1035,9 +1053,9 @@ export const catalogService = {
 
       if (error) {
         console.warn('Error fetching saved products from Supabase:', error.message);
-        return [];
+        return this._savedProductsCache || [];
       }
-      return (data || []).map(rawProd => {
+      const mapped = (data || []).map(rawProd => {
         const p = applyDefaultVersionToProduct(rawProd);
         const brand = p.brand_name || '';
         const pcsMatch = brand.match(/\[Pcs\/Cs:(\d+)\]/i);
@@ -1050,9 +1068,12 @@ export const catalogService = {
           brand_name: cleanBrand
         };
       });
+      this._savedProductsCache = mapped;
+      this._savedProductsCacheAt = Date.now();
+      return mapped;
     } catch (e) {
       console.warn('Saved products fetch exception:', e);
-      return [];
+      return this._savedProductsCache || [];
     }
   },
 
@@ -2594,28 +2615,38 @@ export const catalogService = {
   },
 
   /**
-   * Fetch all unmapped items (Awaiting SKU) across active standalone RMA reports
+   * Fetch all unmapped items (Awaiting SKU) across active standalone RMA reports.
+   * Accepts optional pre-fetched `{ reports, products }` arrays to avoid redundant full-table scans.
    */
-  async getPendingBarcodes() {
+  async getPendingBarcodes(options = {}) {
     try {
-      const { data: activeReports, error: rError } = await supabase
-        .from('rma_reports')
-        .select('id, rma_number, barcode, code, name, supplier_name, price, price_with_vat, unit_name, status, created_at, photos, ai_document_metadata, gps_latitude, gps_longitude, gps_accuracy')
-        .not('status', 'eq', 'deleted')
-        .order('created_at', { ascending: false });
+      let activeReports = Array.isArray(options?.reports) ? options.reports : null;
+      if (!activeReports) {
+        const { data, error: rError } = await supabase
+          .from('rma_reports')
+          .select('id, rma_number, barcode, code, name, supplier_name, price, price_with_vat, unit_name, status, created_at, photos, ai_document_metadata, gps_latitude, gps_longitude, gps_accuracy')
+          .not('status', 'eq', 'deleted')
+          .order('created_at', { ascending: false })
+          .limit(500);
 
-      if (rError) {
-        console.warn('Error fetching active reports for pending cross-check:', rError.message);
+        if (rError) {
+          console.warn('Error fetching active reports for pending cross-check:', rError.message);
+        }
+        activeReports = data || [];
       }
 
-      const { data: allProds, error: pError } = await supabase
-        .from('products')
-        .select('id, barcode, code, name, supplier_name, price, price_with_vat, unit_name, is_verified, created_at')
-        .not('name', 'like', '[DELETED]%')
-        .order('created_at', { ascending: false });
+      let allProds = Array.isArray(options?.products) ? options.products : null;
+      if (!allProds) {
+        const { data, error: pError } = await supabase
+          .from('products')
+          .select('id, barcode, code, name, supplier_name, price, price_with_vat, unit_name, is_verified, created_at')
+          .not('name', 'like', '[DELETED]%')
+          .order('created_at', { ascending: false });
 
-      if (pError) {
-        console.warn('Error fetching products for SKU check:', pError.message);
+        if (pError) {
+          console.warn('Error fetching products for SKU check:', pError.message);
+        }
+        allProds = data || [];
       }
 
       const isValidSku = (codeVal, barcodeVal) => {

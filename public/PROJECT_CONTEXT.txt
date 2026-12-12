@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-12T03:28:51.923Z
+Generated At: 2026-12-12T04:41:09.907Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -126,8 +126,10 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── cb768bfe940e7e2494fa091f0ef1d409ad8172cf42548a59eab5717a0f86d8df.json
 │   │   │   │   │   │           ├── d88cb003cc2dda07999acc336a3cd6cf6b20549cff3632a32a186ec7a31a65a4.json
 │   │   │   │   │   │           ├── d960d477cd485fa6f2b98bcb56ad199bf780a3926289f33bfcfeb6f5d329efa7.json
+│   │   │   │   │   │           ├── de5f215a4b7905cb539d7e4d7ec20133104a1f9852b7674dc09139a507f75694.json
 │   │   │   │   │   │           ├── df49224805b1d7158f4638af787d8e586972bad791dfb5436957ecd25e956366.json
-│   │   │   │   │   │           └── ec058eb30c748e462035f46b8522ae81a606ccfd6cf325fc18528857d3ab4938.json
+│   │   │   │   │   │           ├── ec058eb30c748e462035f46b8522ae81a606ccfd6cf325fc18528857d3ab4938.json
+│   │   │   │   │   │           └── f9ce87397c1c7560949169da3b333d29499abe67f0ed01378820870ebcd95422.json
 │   │   │   │   ├── .gfy-replace-bak-mkrvet80.tmp
 │   │   │   │   ├── last_query_stamp
 │   │   │   │   └── stat-index.json
@@ -347,6 +349,7 @@ rma-portal-v2/
 ├── migrate_flatten_legacy_batch_rmas.sql
 ├── migrate_flexible_sku_barcode_defaults.sql
 ├── migrate_product_versioning_and_barcode_linking.sql
+├── optimize_disk_io_indexes.sql
 ├── optimize_free_tier_indexes.sql
 ├── package-lock.json
 ├── package.json
@@ -1967,6 +1970,81 @@ CREATE INDEX IF NOT EXISTS idx_products_replaced_by_barcode
   WHERE replaced_by_barcode IS NOT NULL AND TRIM(replaced_by_barcode) <> '';
 
 --- END FILE: migrate_product_versioning_and_barcode_linking.sql ---
+
+--- START FILE: optimize_disk_io_indexes.sql ---
+-- ==============================================================================
+-- WHOLESALE RMA PORTAL V2 — SUPABASE DISK IO BUDGET OPTIMIZATION MIGRATION
+-- Target Project: rma-system-v2 (lschluviltzsknptwgrz)
+-- Execution: Copy & paste into Supabase Dashboard > SQL Editor > New query > Run
+-- Safe & Idempotent: Non-destructive; safe to run multiple times.
+-- ==============================================================================
+
+-- 1. Partial index for the primary active RMA reports query:
+--    WHERE status <> 'deleted' ORDER BY created_at DESC LIMIT 500
+--    (Standard composite (status, created_at DESC) cannot efficiently serve <> inequality + sort.)
+CREATE INDEX IF NOT EXISTS idx_rma_reports_active_created_at
+  ON public.rma_reports (created_at DESC)
+  WHERE status IS DISTINCT FROM 'deleted';
+
+-- 2. Partial index for active verified catalog products:
+--    WHERE is_verified = true AND name NOT LIKE '[DELETED]%' ORDER BY updated_at DESC
+CREATE INDEX IF NOT EXISTS idx_products_verified_active_updated_at
+  ON public.products (updated_at DESC)
+  WHERE is_verified = true AND name NOT LIKE '[DELETED]%';
+
+-- 3. Trigram GIN indexes for api/_lib/lookupHandler.js ILIKE '%keyword%' search
+--    Prevents sequential scans on public.products during dock/admin keyword lookups.
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+CREATE INDEX IF NOT EXISTS idx_products_name_trgm
+  ON public.products USING gin (name gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_products_barcode_trgm
+  ON public.products USING gin (barcode gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_products_code_trgm
+  ON public.products USING gin (code gin_trgm_ops);
+
+-- 4. Index for credit_memos ordering by credit_issued_at DESC
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'credit_memos' AND column_name = 'credit_issued_at'
+  ) THEN
+    CREATE INDEX IF NOT EXISTS idx_credit_memos_credit_issued_at
+      ON public.credit_memos (credit_issued_at DESC);
+  END IF;
+END $$;
+
+-- 5. Remove duplicate index on rma_settings(key) (already covered by PRIMARY KEY on key)
+--    Reduces unnecessary index write IO on every rma_settings upsert.
+DROP INDEX IF EXISTS public.idx_rma_settings_key;
+
+-- 6. Refresh PostgreSQL query planner statistics
+ANALYZE public.rma_reports;
+ANALYZE public.products;
+ANALYZE public.credit_memos;
+ANALYZE public.supplier_claims;
+ANALYZE public.rma_settings;
+ANALYZE public.rma_invites;
+
+-- ==============================================================================
+-- 7. POST-MIGRATION DIAGNOSTIC SNAPSHOT (Read-Only Verification)
+-- ==============================================================================
+SELECT
+  s.relname AS table_name,
+  pg_size_pretty(pg_total_relation_size(s.relid)) AS total_size,
+  pg_size_pretty(pg_relation_size(s.relid)) AS heap_size,
+  pg_size_pretty(pg_indexes_size(s.relid)) AS index_size,
+  s.n_live_tup,
+  s.n_dead_tup,
+  s.seq_scan,
+  s.idx_scan
+FROM pg_stat_user_tables s
+ORDER BY pg_total_relation_size(s.relid) DESC;
+
+--- END FILE: optimize_disk_io_indexes.sql ---
 
 --- START FILE: optimize_free_tier_indexes.sql ---
 -- ==============================================================================
@@ -11481,6 +11559,7 @@ const TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY = 'test_email_recipients_by_type';
 const DAILY_FOLLOWUP_CONFIG_KEY = 'daily_followup_config';
 const DAILY_FOLLOWUP_STATUS_KEY = 'daily_followup_run_status';
 const DAILY_FOLLOWUP_LOGS_KEY = 'daily_followup_run_logs';
+const DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY = 'daily_followup_last_completed_pht_date';
 const MAX_FOLLOWUP_LOG_ENTRIES = 40;
 const TEST_SANDBOX_EMAIL_KEY = 'test_sandbox_email';
 const SUPPLIER_DIRECTORY_KEY = SUPPLIER_DIRECTORY_SETTINGS_KEY;
@@ -11781,6 +11860,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         TEST_EMAIL_RECIPIENTS_KEY,
         TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY,
         DAILY_FOLLOWUP_CONFIG_KEY,
+        DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY,
         TEST_SANDBOX_EMAIL_KEY,
         SUPPLIER_DIRECTORY_KEY,
         TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
@@ -11836,16 +11916,20 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     }
   }
 
+  const lastCompletedPhtDate = String(settingsMap.get(DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY) || '').trim();
   let liveSkipReason = null;
   if (respectSchedule && operation === 'run_all' && !force) {
     if (!autoEnabled) {
       liveSkipReason = 'AUTO_DISABLED';
     } else if (!hasReachedManilaSchedule(targetTimePht, nowDate)) {
       liveSkipReason = 'BEFORE_SCHEDULED_TIME';
+    } else if (lastCompletedPhtDate === todayManila) {
+      liveSkipReason = 'ALREADY_RAN_TODAY';
     }
   }
 
-  // Cron requests skip Live Lane if before 13:00 PHT or disabled, EXCEPT when Test Sandbox Auto-Cron is enabled with an accelerated speed
+  // Cron requests skip Live Lane if before 13:00 PHT, disabled, or already completed today,
+  // EXCEPT when Test Sandbox Auto-Cron is enabled with an accelerated speed
   const runLiveLane = auth.callerType === 'cron'
     ? !liveSkipReason
     : !isTestMode && !liveSkipReason;
@@ -11854,7 +11938,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     : isTestMode && !liveSkipReason;
 
   if (!runLiveLane && !runTestLane && liveSkipReason) {
-    if (!dryRun) {
+    // Avoid ~90 unnecessary rma_settings WAL writes/day on skipped 15-minute cron ticks
+    if (!dryRun && triggerSourceLabel !== 'cron_auto_sweep') {
       await persistFollowUpRunOutcome({
         db,
         nowIso,
@@ -12009,7 +12094,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const targetReportId = body?.reportId || body?.report_id || req.query?.reportId || null;
   const targetRmaType = String(body?.rmaType || body?.rma_type || req.query?.rmaType || '').trim() || null;
   const buildReportsQuery = () => {
-    let q = db.from('rma_reports').select('*');
+    let q = db.from('rma_reports').select('*').not('status', 'eq', 'deleted');
     if (targetReportId && /^\d+$/.test(String(targetReportId))) {
       return q.eq('id', Number(targetReportId));
     }
@@ -12027,7 +12112,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     buildReportsQuery(),
     db
       .from('products')
-      .select('*')
+      .select('id, barcode, code, name, supplier_name')
   ]);
 
   if (reportsRes.error) {
@@ -12644,6 +12729,17 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
       skippedItems,
       errors
     });
+
+    // Record daily live-sweep completion so subsequent 15-min cron ticks exit early without full-table scans
+    if (runLiveLane && operation === 'run_all' && !targetRmaNumber && !targetReportId && errors.length === 0) {
+      try {
+        await db.from('rma_settings').upsert({
+          key: DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY,
+          value: todayManila,
+          updated_at: nowIso
+        }, { onConflict: 'key' });
+      } catch { }
+    }
   }
 
   return res.status(200).json({
@@ -13216,8 +13312,8 @@ async function loadReportRuntimeContext(req, body, lastSentKey, reportType = 'ma
   }
 
   const [reportsRes, productsRes, memosRes] = await Promise.all([
-    supabase.from('rma_reports').select('*').order('created_at', { ascending: false }),
-    supabase.from('products').select('*'),
+    supabase.from('rma_reports').select('*').not('status', 'eq', 'deleted').order('created_at', { ascending: false }),
+    supabase.from('products').select('id, barcode, code, name, supplier_name, price, price_with_vat, unit_name, brand_name, is_verified'),
     supabase.from('credit_memos').select('*')
   ]);
 
@@ -15909,7 +16005,19 @@ async function persistSyncOutcome({
     }
   };
 
-  await upsertSetting(dbClient, SYNC_STATUS_KEY, nextStatus);
+  const prevRunMs = prevStatus?.lastRunAt ? new Date(prevStatus.lastRunAt).getTime() : 0;
+  const nowMsForStatus = new Date(nowIso).getTime();
+  const isRedundantIdleStatusWrite =
+    runStatus === 'idle' &&
+    !includeIdleLogs &&
+    prevStatus?.lastStatus === 'idle' &&
+    Number.isFinite(prevRunMs) &&
+    Number.isFinite(nowMsForStatus) &&
+    nowMsForStatus - prevRunMs < 15 * 60 * 1000;
+
+  if (!isRedundantIdleStatusWrite) {
+    await upsertSetting(dbClient, SYNC_STATUS_KEY, nextStatus);
+  }
 
   const shouldLogEntry = runStatus !== 'idle' || includeIdleLogs;
   if (!shouldLogEntry) return nextStatus;
@@ -16024,6 +16132,22 @@ export async function syncEmailRepliesInternal({
       lockedUntil: existingLock.lockedUntil,
       message: `Another IMAP reply sync (${existingLock.triggerSource || 'active'}) is already in progress.`
     };
+  }
+
+  // Multi-tab Disk-IO cooldown: if another admin tab or cron just ran an IMAP sync within 45s,
+  // skip acquiring/releasing the DB lock and avoid redundant rma_settings WAL writes.
+  if (triggerSource === 'admin_auto_poll') {
+    const prevSyncStatus = parseSettingJson(settingsMap.get(SYNC_STATUS_KEY), null);
+    const prevSyncMs = prevSyncStatus?.lastRunAt ? new Date(prevSyncStatus.lastRunAt).getTime() : 0;
+    if (Number.isFinite(prevSyncMs) && lockNow - prevSyncMs < 45_000) {
+      return {
+        success: true,
+        skipped: true,
+        reason: 'SYNC_COOLDOWN',
+        syncStatus: prevSyncStatus,
+        message: 'Recent IMAP sync already completed within the last 45 seconds.'
+      };
+    }
   }
 
   const lockId = `lock_${lockNow}_${Math.random().toString(36).slice(2, 8)}`;
@@ -22363,8 +22487,11 @@ export default function App() {
     // 1. Immediate validation on mount / session load
     verifyActiveToken();
 
-    // 2. Poll every 4 seconds to catch dashboard revokes and deletes instantly
-    const pollInterval = setInterval(verifyActiveToken, 4000);
+    // 2. Fallback poll every 30 seconds while tab is visible (Realtime channel catches revokes/deletes instantly)
+    const pollInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      verifyActiveToken();
+    }, 30000);
 
     // 3. Re-verify on window focus and visibility change
     const handleVisibility = () => {
@@ -22859,6 +22986,7 @@ export default function App() {
     let inFlight = false;
     const runReplySyncTick = async () => {
       if (cancelled || inFlight) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       inFlight = true;
       try {
@@ -22885,7 +23013,7 @@ export default function App() {
       }
     };
 
-    const syncIntervalId = setInterval(runReplySyncTick, 60000);
+    const syncIntervalId = setInterval(runReplySyncTick, 300000);
     return () => {
       cancelled = true;
       clearInterval(syncIntervalId);
@@ -23908,6 +24036,9 @@ export default function App() {
   const refreshQueuedRef = useRef(false);
   const bgRefreshTimerRef = useRef(null);
   const lastAutoPurgeRef = useRef(0);
+  const lastRefreshAtRef = useRef(0);
+  const isAdminViewRef = useRef(isAdminView);
+  isAdminViewRef.current = isAdminView;
   const mutationEpochRef = useRef(0);
   const [paperworkShake, setPaperworkShake] = useState(false);
   const [paperworkError, setPaperworkError] = useState(null);
@@ -24360,62 +24491,8 @@ export default function App() {
       }
     });
 
-    // 2. Supabase Realtime channel with graceful error handling & HTTP polling fallback
-    let realtimeChannel = null;
-    try {
-      realtimeChannel = supabase
-        .channel('rma_realtime_stream')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'rma_reports' }, (payload) => {
-          scheduleBackgroundRefresh();
-          if (payload?.eventType === 'INSERT' && payload.new) {
-            const rep = payload.new;
-            addNotification({
-              type: 'rma',
-              title: `New Return Filed: ${rep.rma_number || 'RMA Report'}`,
-              message: `${rep.name || rep.barcode || 'Item'} (${rep.quantity || 1} units) - ${rep.reason || 'Return filed'}`,
-              subtext: rep.reporter_name ? `Reported by ${rep.reporter_name}` : 'Intake Portal'
-            });
-          } else if (payload?.eventType === 'UPDATE' && payload.new) {
-            const rep = payload.new;
-            const res = rep.ai_document_metadata?.workflow_resolution;
-            const reorderMeta = rep.ai_document_metadata?.reorder;
-            let statusTitle = `RMA Updated: ${rep.rma_number}`;
-            let statusMsg = `${rep.name || 'Item'} - Status: ${rep.status}`;
-            if (reorderMeta?.status === 'reordered' && !res) {
-              statusTitle = `🔄 Reordered: ${rep.rma_number}`;
-              statusMsg = `${reorderMeta.po_number ? `PO #${reorderMeta.po_number} recorded. ` : ''}4-Choice Outcome remains independent.`;
-            } else if (res === 'restocked') {
-              statusTitle = `📦 Stocked in WMS: ${rep.rma_number}`;
-              statusMsg = `${rep.name || 'Item'} restocked to inventory.`;
-            } else if (res === 'reordered') {
-              statusTitle = `🔄 Reordered: ${rep.rma_number}`;
-              statusMsg = `Replacement order placed with supplier.`;
-            } else if (res === 'scrapped_no_reorder') {
-              statusTitle = `🚫 Written Off: ${rep.rma_number}`;
-              statusMsg = `Item scrapped without re-ordering.`;
-            }
-            addNotification({
-              type: 'rma',
-              title: statusTitle,
-              message: statusMsg,
-              subtext: rep.supplier_name || 'System Update'
-            });
-          }
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
-          scheduleBackgroundRefresh();
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'admin_users' }, () => {
-          scheduleBackgroundRefresh();
-        })
-        .subscribe((status) => {
-          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            console.warn('[Realtime] WebSocket connection unavailable on this device/network. Operating smoothly on HTTP/REST polling fallback.');
-          }
-        });
-    } catch (wsErr) {
-      console.warn('[Realtime] Subscription skipped (WebSocket unavailable):', wsErr?.message || wsErr);
-    }
+    // 2. Supabase Realtime channel is scoped to Admin View in a dedicated effect below
+    //    so public intake tabs do not open unnecessary Realtime WAL subscriptions.
 
     // 3. Supabase Auth listener for email signup & magic link verification
     const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
@@ -24471,28 +24548,30 @@ export default function App() {
       }
     });
 
-    // 4. Immediate instant update when returning to tab/window
+    // 4. Throttled refresh when returning to tab/window (minimum 30s cooldown to avoid tab-switch storms)
+    const triggerVisibilityRefresh = () => {
+      if (!isAdminViewRef.current) return;
+      if (Date.now() - lastRefreshAtRef.current < 30_000) return;
+      scheduleBackgroundRefresh();
+    };
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        scheduleBackgroundRefresh();
+        triggerVisibilityRefresh();
       }
     };
-    const handleFocus = () => scheduleBackgroundRefresh();
+    const handleFocus = () => triggerVisibilityRefresh();
     window.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('focus', handleFocus);
 
-    // 5. Calm 20-second heartbeat backup polling (realtime Supabase handles instant live sync)
+    // 5. Low-IO 3-minute fallback heartbeat (visible Admin tabs only; Realtime + EventBus handle instant sync)
     const pollInterval = setInterval(() => {
+      if (!isAdminViewRef.current) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       refreshAllData();
-    }, 20000);
+    }, 180000);
 
     return () => {
       unsubscribeBus();
-      if (realtimeChannel) {
-        try {
-          supabase.removeChannel(realtimeChannel);
-        } catch (e) { }
-      }
       authListener?.subscription?.unsubscribe();
       window.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('focus', handleFocus);
@@ -24503,6 +24582,79 @@ export default function App() {
       }
     };
   }, []);
+
+  // Admin-scoped Supabase Realtime subscription & immediate sync on entering Admin View
+  useEffect(() => {
+    if (!isAdminView) return undefined;
+
+    refreshAllData();
+
+    let realtimeChannel = null;
+    try {
+      realtimeChannel = supabase
+        .channel('rma_realtime_stream')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'rma_reports' }, (payload) => {
+          scheduleBackgroundRefresh();
+          if (payload?.eventType === 'INSERT' && payload.new) {
+            const rep = payload.new;
+            addNotification({
+              type: 'rma',
+              title: `New Return Filed: ${rep.rma_number || 'RMA Report'}`,
+              message: `${rep.name || rep.barcode || 'Item'} (${rep.quantity || 1} units) - ${rep.reason || 'Return filed'}`,
+              subtext: rep.reporter_name ? `Reported by ${rep.reporter_name}` : 'Intake Portal'
+            });
+          } else if (payload?.eventType === 'UPDATE' && payload.new) {
+            const rep = payload.new;
+            const res = rep.ai_document_metadata?.workflow_resolution;
+            const reorderMeta = rep.ai_document_metadata?.reorder;
+            let statusTitle = `RMA Updated: ${rep.rma_number}`;
+            let statusMsg = `${rep.name || 'Item'} - Status: ${rep.status}`;
+            if (reorderMeta?.status === 'reordered' && !res) {
+              statusTitle = `🔄 Reordered: ${rep.rma_number}`;
+              statusMsg = `${reorderMeta.po_number ? `PO #${reorderMeta.po_number} recorded. ` : ''}4-Choice Outcome remains independent.`;
+            } else if (res === 'restocked') {
+              statusTitle = `📦 Stocked in WMS: ${rep.rma_number}`;
+              statusMsg = `${rep.name || 'Item'} restocked to inventory.`;
+            } else if (res === 'reordered') {
+              statusTitle = `🔄 Reordered: ${rep.rma_number}`;
+              statusMsg = `Replacement order placed with supplier.`;
+            } else if (res === 'scrapped_no_reorder') {
+              statusTitle = `🚫 Written Off: ${rep.rma_number}`;
+              statusMsg = `Item scrapped without re-ordering.`;
+            }
+            addNotification({
+              type: 'rma',
+              title: statusTitle,
+              message: statusMsg,
+              subtext: rep.supplier_name || 'System Update'
+            });
+          }
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
+          catalogService._savedProductsCache = null;
+          catalogService._savedProductsCacheAt = 0;
+          scheduleBackgroundRefresh();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'admin_users' }, () => {
+          scheduleBackgroundRefresh();
+        })
+        .subscribe((status) => {
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            console.warn('[Realtime] WebSocket connection unavailable on this device/network. Operating smoothly on HTTP/REST polling fallback.');
+          }
+        });
+    } catch (wsErr) {
+      console.warn('[Realtime] Subscription skipped (WebSocket unavailable):', wsErr?.message || wsErr);
+    }
+
+    return () => {
+      if (realtimeChannel) {
+        try {
+          supabase.removeChannel(realtimeChannel);
+        } catch (e) { }
+      }
+    };
+  }, [isAdminView]);
 
   // Check barcode whenever user stops typing to show recognized product name + image
   useEffect(() => {
@@ -24673,44 +24825,72 @@ export default function App() {
 
   const executeRefreshBatch = async () => {
     const batchEpoch = mutationEpochRef.current;
+    lastRefreshAtRef.current = Date.now();
     let sawStaleMutation = false;
+
+    // Public Intake view only needs the cached product catalog for barcode/name lookup;
+    // skip all Admin-only ledger, claims, credit memo, and 500-row report fetches.
+    if (!isAdminViewRef.current) {
+      await catalogService.getSavedProducts().then(saved => {
+        if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
+        setSavedProductsList(saved || []);
+      }).catch(() => { });
+      if (sawStaleMutation) {
+        refreshQueuedRef.current = true;
+      }
+      return;
+    }
+
+    // Fetch primary datasets once and share them in-memory to eliminate duplicate full-table scans
+    // (previously getPendingBarcodes re-scanned rma_reports + products and getCreditMemos ran LIKE '%credit_memo_number%').
+    let fetchedReports = [];
+    let fetchedProducts = [];
+
     await Promise.allSettled([
-      catalogService.getPendingBarcodes().then(pending => {
-        if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
-        setPendingBarcodesList(pending || []);
-      }),
       catalogService.getRecentReports(500).then(reports => {
+        fetchedReports = reports || [];
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
-        setRecentReportsList(reports || []);
-        if (Array.isArray(reports) && reports.length > 0) {
+        setRecentReportsList(fetchedReports);
+        if (Array.isArray(fetchedReports) && fetchedReports.length > 0) {
           const nowMs = Date.now();
           if (nowMs - lastAutoPurgeRef.current > 60_000) {
             lastAutoPurgeRef.current = nowMs;
-            catalogService.autoPurgeExpiredTrash(reports).catch(() => { });
+            catalogService.autoPurgeExpiredTrash(fetchedReports).catch(() => { });
           }
         }
       }),
       catalogService.getSavedProducts().then(saved => {
+        fetchedProducts = saved || [];
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
-        setSavedProductsList(saved || []);
+        setSavedProductsList(fetchedProducts);
       }),
       authService.getEmployees().then(staff => {
         setStaffList(staff || []);
         syncCurrentUserFromStaffList(staff || []);
       }),
-      creditMemoService.getCreditMemos().then(memos => {
-        if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
-        setCreditMemosList(memos || []);
-      }),
       supplierClaimService.getClaims().then(claims => {
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
         setSupplierDebitClaimsList(Array.isArray(claims) ? claims : []);
-      }).catch(() => { }),
+      }).catch(() => { })
+    ]);
+
+    // Second wave: reuse fetchedReports & fetchedProducts in-memory (zero extra rma_reports/products scans)
+    // and reuse cached voided claim numbers populated by supplierClaimService.getClaims() above.
+    await Promise.allSettled([
+      catalogService.getPendingBarcodes({ reports: fetchedReports, products: fetchedProducts }).then(pending => {
+        if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
+        setPendingBarcodesList(pending || []);
+      }),
+      creditMemoService.getCreditMemos({ reports: fetchedReports }).then(memos => {
+        if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
+        setCreditMemosList(memos || []);
+      }),
       supplierClaimService.getVoidedClaimNumbers().then(voided => {
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
         setVoidedDebitClaimNumbers(Array.isArray(voided) ? voided : []);
       }).catch(() => { })
     ]);
+
     if (sawStaleMutation) {
       refreshQueuedRef.current = true;
     }
@@ -24751,7 +24931,7 @@ export default function App() {
     bgRefreshTimerRef.current = setTimeout(() => {
       bgRefreshTimerRef.current = null;
       refreshAllData();
-    }, 250);
+    }, 1200);
   };
 
   const fetchReports = refreshAllData;
@@ -44233,9 +44413,10 @@ export default function GatekeeperPinModal({
     setIsValidatingToken(true);
     checkToken();
 
-    // Active polling every 4 seconds to catch real-time admin revocation while gatekeeper is open
+    // Fallback polling every 30 seconds (paused when tab is hidden; Realtime catches instant revokes)
     const pollInterval = setInterval(async () => {
       if (!isMounted || isRedirectingToGoogleRef.current || !hasValidatedRef.current) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       try {
         const fresh = await inviteService.validateInviteToken(token);
         // Never overwrite valid state on transient network hiccups
@@ -44246,7 +44427,7 @@ export default function GatekeeperPinModal({
           setValidationResult(fresh);
         }
       } catch {}
-    }, 4000);
+    }, 30000);
 
     return () => {
       isMounted = false;
@@ -77653,6 +77834,19 @@ export const catalogService = {
         this._productLookupCache.clear();
       }
     }
+    if (
+      !type ||
+      type === 'data-updated' ||
+      type === 'product-deleted' ||
+      type === 'barcode-verified' ||
+      type === 'product-saved' ||
+      type === 'product-updated' ||
+      type === 'unknown-barcode' ||
+      type === 'pending-barcode-deleted'
+    ) {
+      this._savedProductsCache = null;
+      this._savedProductsCacheAt = 0;
+    }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type, payload } }));
       try {
@@ -78599,7 +78793,12 @@ export const catalogService = {
   /**
    * FETCH ALL VERIFIED SAVED PRODUCTS FROM SUPABASE DATABASE
    */
-  async getSavedProducts() {
+  async getSavedProducts(options = {}) {
+    const forceRefresh = Boolean(options?.forceRefresh);
+    const now = Date.now();
+    if (!forceRefresh && Array.isArray(this._savedProductsCache) && now - (this._savedProductsCacheAt || 0) < 60_000) {
+      return this._savedProductsCache;
+    }
     try {
       const { data, error } = await supabase
         .from('products')
@@ -78610,9 +78809,9 @@ export const catalogService = {
 
       if (error) {
         console.warn('Error fetching saved products from Supabase:', error.message);
-        return [];
+        return this._savedProductsCache || [];
       }
-      return (data || []).map(rawProd => {
+      const mapped = (data || []).map(rawProd => {
         const p = applyDefaultVersionToProduct(rawProd);
         const brand = p.brand_name || '';
         const pcsMatch = brand.match(/\[Pcs\/Cs:(\d+)\]/i);
@@ -78625,9 +78824,12 @@ export const catalogService = {
           brand_name: cleanBrand
         };
       });
+      this._savedProductsCache = mapped;
+      this._savedProductsCacheAt = Date.now();
+      return mapped;
     } catch (e) {
       console.warn('Saved products fetch exception:', e);
-      return [];
+      return this._savedProductsCache || [];
     }
   },
 
@@ -80169,28 +80371,38 @@ export const catalogService = {
   },
 
   /**
-   * Fetch all unmapped items (Awaiting SKU) across active standalone RMA reports
+   * Fetch all unmapped items (Awaiting SKU) across active standalone RMA reports.
+   * Accepts optional pre-fetched `{ reports, products }` arrays to avoid redundant full-table scans.
    */
-  async getPendingBarcodes() {
+  async getPendingBarcodes(options = {}) {
     try {
-      const { data: activeReports, error: rError } = await supabase
-        .from('rma_reports')
-        .select('id, rma_number, barcode, code, name, supplier_name, price, price_with_vat, unit_name, status, created_at, photos, ai_document_metadata, gps_latitude, gps_longitude, gps_accuracy')
-        .not('status', 'eq', 'deleted')
-        .order('created_at', { ascending: false });
+      let activeReports = Array.isArray(options?.reports) ? options.reports : null;
+      if (!activeReports) {
+        const { data, error: rError } = await supabase
+          .from('rma_reports')
+          .select('id, rma_number, barcode, code, name, supplier_name, price, price_with_vat, unit_name, status, created_at, photos, ai_document_metadata, gps_latitude, gps_longitude, gps_accuracy')
+          .not('status', 'eq', 'deleted')
+          .order('created_at', { ascending: false })
+          .limit(500);
 
-      if (rError) {
-        console.warn('Error fetching active reports for pending cross-check:', rError.message);
+        if (rError) {
+          console.warn('Error fetching active reports for pending cross-check:', rError.message);
+        }
+        activeReports = data || [];
       }
 
-      const { data: allProds, error: pError } = await supabase
-        .from('products')
-        .select('id, barcode, code, name, supplier_name, price, price_with_vat, unit_name, is_verified, created_at')
-        .not('name', 'like', '[DELETED]%')
-        .order('created_at', { ascending: false });
+      let allProds = Array.isArray(options?.products) ? options.products : null;
+      if (!allProds) {
+        const { data, error: pError } = await supabase
+          .from('products')
+          .select('id, barcode, code, name, supplier_name, price, price_with_vat, unit_name, is_verified, created_at')
+          .not('name', 'like', '[DELETED]%')
+          .order('created_at', { ascending: false });
 
-      if (pError) {
-        console.warn('Error fetching products for SKU check:', pError.message);
+        if (pError) {
+          console.warn('Error fetching products for SKU check:', pError.message);
+        }
+        allProds = data || [];
       }
 
       const isValidSku = (codeVal, barcodeVal) => {
@@ -82347,18 +82559,29 @@ export const creditMemoService = {
       console.warn('credit_memos fetch catch:', e);
     }
 
-    // 2. Legacy / Secondary fallback: Supabase rma_reports (checking notes for credit memo payload)
+    // 2. Legacy / Secondary fallback: check notes for credit memo payload.
+    //    Disk-IO optimization: when caller passes already-fetched `options.reports`, scan in memory
+    //    (0 DB queries). Only fall back to a bounded DB scan if `credit_memos` table failed to load,
+    //    avoiding the unindexed leading-wildcard `LIKE '%credit_memo_number%'` full-table scan.
     try {
-      const { data: reports, error } = await supabase
-        .from('rma_reports')
-        .select('*')
-        .not('status', 'eq', 'deleted')
-        .like('notes', '%credit_memo_number%')
-        .order('created_at', { ascending: false });
+      let reports = Array.isArray(options?.reports) ? options.reports : null;
+      if (!reports && !dbTableQuerySucceeded) {
+        const { data, error } = await supabase
+          .from('rma_reports')
+          .select('id, rma_number, barcode, name, code, supplier_name, ae_name, ae_email, notes, status, created_at')
+          .not('status', 'eq', 'deleted')
+          .like('notes', '%credit_memo_number%')
+          .order('created_at', { ascending: false })
+          .limit(200);
+        if (!error && Array.isArray(data)) {
+          reports = data;
+        }
+      }
 
-      if (!error && Array.isArray(reports)) {
+      if (Array.isArray(reports)) {
         for (const r of reports) {
-          if (r.notes && typeof r.notes === 'string' && r.notes.includes('credit_memo_number')) {
+          if (r?.status === 'deleted') continue;
+          if (r?.notes && typeof r.notes === 'string' && r.notes.includes('credit_memo_number')) {
             try {
               const memoData = JSON.parse(r.notes);
               if (
@@ -83997,48 +84220,48 @@ export const inviteService = {
       );
     };
 
-    // 1. Primary check against database table: public.rma_invites AND rma_settings (time-boxed fallback)
+    // 1. Primary check against canonical public.rma_invites table first (narrow column projection).
+    //    Only fall back to reading the full rma_settings JSONB array if the table query fails or
+    //    returns no row — prevents reading a large TOASTed JSONB blob on every poll tick.
     const withTimeout = (promise, ms) => Promise.race([
       promise,
       new Promise((resolve) => setTimeout(() => resolve({ data: null, error: { message: 'timeout' } }), ms))
     ]);
 
-    const [tblCheck, settingsCheck] = await Promise.allSettled([
-      withTimeout(supabase.from('rma_invites').select('*').eq('token', cleanToken).maybeSingle(), 15000),
-      withTimeout(supabase.from('rma_settings').select('value').eq('key', SETTINGS_KEY).maybeSingle(), 12000)
-    ]);
+    const INVITE_SELECT_COLS = 'id, token, status, expires_at, stream_type, entity_name, store_branch, authorized_email, duration_value, duration_unit, duration_display, created_by, created_at';
+    const tblResult = await withTimeout(
+      supabase.from('rma_invites').select(INVITE_SELECT_COLS).eq('token', cleanToken).maybeSingle(),
+      15000
+    ).catch((err) => ({ data: null, error: err }));
 
     let tblInvite = null;
-    if (tblCheck.status === 'fulfilled') {
-      const { data, error } = tblCheck.value || {};
-      if (!error) {
-        tableQuerySucceeded = true;
-        if (data) {
-          tblInvite = hydrateInviteRecord(data);
-        }
-      } else if (isNetworkError(error)) {
-        networkErrorDetected = true;
+    if (tblResult && !tblResult.error) {
+      tableQuerySucceeded = true;
+      if (tblResult.data) {
+        tblInvite = hydrateInviteRecord(tblResult.data);
       }
-    } else if (isNetworkError(tblCheck.reason)) {
+    } else if (isNetworkError(tblResult?.error)) {
       networkErrorDetected = true;
     }
 
     let settingsInvite = null;
-    if (settingsCheck.status === 'fulfilled') {
-      const { data, error } = settingsCheck.value || {};
-      if (!error) {
+    if (!tblInvite) {
+      const settingsResult = await withTimeout(
+        supabase.from('rma_settings').select('value').eq('key', SETTINGS_KEY).maybeSingle(),
+        12000
+      ).catch((err) => ({ data: null, error: err }));
+
+      if (settingsResult && !settingsResult.error) {
         settingsQuerySucceeded = true;
-        if (Array.isArray(data?.value)) {
-          const found = data.value.find(i => i.token === cleanToken);
+        if (Array.isArray(settingsResult.data?.value)) {
+          const found = settingsResult.data.value.find(i => i.token === cleanToken);
           if (found) {
             settingsInvite = hydrateInviteRecord(found);
           }
         }
-      } else if (isNetworkError(error)) {
+      } else if (isNetworkError(settingsResult?.error)) {
         networkErrorDetected = true;
       }
-    } else if (isNetworkError(settingsCheck.reason)) {
-      networkErrorDetected = true;
     }
 
     if (tblInvite || settingsInvite) {
@@ -89777,6 +90000,10 @@ const SETTINGS_KEY = 'supplier_claims_store';
 const VOIDED_CLAIMS_STORAGE_KEY = 'rma_portal_voided_supplier_claims_v1';
 const VOIDED_CLAIMS_SETTINGS_KEY = 'voided_supplier_claims_store';
 
+const VOIDED_CLAIMS_CACHE_TTL_MS = 30_000;
+let voidedClaimsCache = null;
+let voidedClaimsCacheAt = 0;
+
 export const supplierClaimService = {
   /**
    * Shared helper to generate sequential prefixed tracking IDs (`RTV-` / `BUF-`)
@@ -89840,7 +90067,12 @@ export const supplierClaimService = {
     );
   },
 
-  async getVoidedClaimNumbers() {
+  async getVoidedClaimNumbers(options = {}) {
+    const forceRefresh = Boolean(options?.forceRefresh);
+    if (!forceRefresh && Array.isArray(voidedClaimsCache) && Date.now() - voidedClaimsCacheAt < VOIDED_CLAIMS_CACHE_TTL_MS) {
+      return voidedClaimsCache;
+    }
+
     let localSet = [];
     try {
       const raw = localStorage.getItem(VOIDED_CLAIMS_STORAGE_KEY);
@@ -89858,6 +90090,8 @@ export const supplierClaimService = {
         .maybeSingle();
       if (!error && Array.isArray(data?.value)) {
         const merged = Array.from(new Set([...localSet, ...data.value].map((s) => String(s || '').trim().toUpperCase()).filter(Boolean)));
+        voidedClaimsCache = merged;
+        voidedClaimsCacheAt = Date.now();
         try {
           localStorage.setItem(VOIDED_CLAIMS_STORAGE_KEY, JSON.stringify(merged));
         } catch {}
@@ -89865,7 +90099,10 @@ export const supplierClaimService = {
       }
     } catch {}
 
-    return Array.from(new Set(localSet.map((s) => String(s || '').trim().toUpperCase()).filter(Boolean)));
+    const fallback = Array.from(new Set(localSet.map((s) => String(s || '').trim().toUpperCase()).filter(Boolean)));
+    voidedClaimsCache = fallback;
+    voidedClaimsCacheAt = Date.now();
+    return fallback;
   },
 
   /**
@@ -89896,19 +90133,25 @@ export const supplierClaimService = {
       // Table may not exist yet in Postgres
     }
 
-    // 2. Also read rma_settings.supplier_claims_store (carries deduction_si_numbers, settlement_notes, & universal sync)
+    // 2. Batch-read rma_settings.supplier_claims_store + voided_supplier_claims_store in ONE round-trip
+    let voidedFromSettings = null;
     try {
       const { data, error } = await supabase
         .from('rma_settings')
-        .select('value')
-        .eq('key', SETTINGS_KEY)
-        .maybeSingle();
+        .select('key, value')
+        .in('key', [SETTINGS_KEY, VOIDED_CLAIMS_SETTINGS_KEY]);
 
-      if (!error && data?.value && Array.isArray(data.value)) {
-        settingsClaims = data.value;
+      if (!error && Array.isArray(data)) {
+        for (const row of data) {
+          if (row?.key === SETTINGS_KEY && Array.isArray(row.value)) {
+            settingsClaims = row.value;
+          } else if (row?.key === VOIDED_CLAIMS_SETTINGS_KEY && Array.isArray(row.value)) {
+            voidedFromSettings = row.value;
+          }
+        }
       }
     } catch (e) {
-      console.warn('Could not read supplier_claims_store from rma_settings:', e.message);
+      console.warn('Could not read supplier claims settings from rma_settings:', e.message);
     }
 
     // 3. Fallback to localStorage if offline or first load
@@ -89920,7 +90163,25 @@ export const supplierClaimService = {
       }
     } catch (e) {}
 
-    const voidedList = await this.getVoidedClaimNumbers();
+    let voidedList;
+    if (Array.isArray(voidedFromSettings)) {
+      let localVoided = [];
+      try {
+        const rawV = localStorage.getItem(VOIDED_CLAIMS_STORAGE_KEY);
+        if (rawV) {
+          const parsedV = JSON.parse(rawV);
+          if (Array.isArray(parsedV)) localVoided = parsedV;
+        }
+      } catch {}
+      voidedList = Array.from(new Set([...localVoided, ...voidedFromSettings].map((s) => String(s || '').trim().toUpperCase()).filter(Boolean)));
+      voidedClaimsCache = voidedList;
+      voidedClaimsCacheAt = Date.now();
+      try {
+        localStorage.setItem(VOIDED_CLAIMS_STORAGE_KEY, JSON.stringify(voidedList));
+      } catch {}
+    } else {
+      voidedList = await this.getVoidedClaimNumbers();
+    }
     const voidedSet = new Set(voidedList);
 
     // Merge by claim_number (preserving deduction_si_numbers & settlement_notes across sources)

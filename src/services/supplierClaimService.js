@@ -10,6 +10,10 @@ const SETTINGS_KEY = 'supplier_claims_store';
 const VOIDED_CLAIMS_STORAGE_KEY = 'rma_portal_voided_supplier_claims_v1';
 const VOIDED_CLAIMS_SETTINGS_KEY = 'voided_supplier_claims_store';
 
+const VOIDED_CLAIMS_CACHE_TTL_MS = 30_000;
+let voidedClaimsCache = null;
+let voidedClaimsCacheAt = 0;
+
 export const supplierClaimService = {
   /**
    * Shared helper to generate sequential prefixed tracking IDs (`RTV-` / `BUF-`)
@@ -73,7 +77,12 @@ export const supplierClaimService = {
     );
   },
 
-  async getVoidedClaimNumbers() {
+  async getVoidedClaimNumbers(options = {}) {
+    const forceRefresh = Boolean(options?.forceRefresh);
+    if (!forceRefresh && Array.isArray(voidedClaimsCache) && Date.now() - voidedClaimsCacheAt < VOIDED_CLAIMS_CACHE_TTL_MS) {
+      return voidedClaimsCache;
+    }
+
     let localSet = [];
     try {
       const raw = localStorage.getItem(VOIDED_CLAIMS_STORAGE_KEY);
@@ -91,6 +100,8 @@ export const supplierClaimService = {
         .maybeSingle();
       if (!error && Array.isArray(data?.value)) {
         const merged = Array.from(new Set([...localSet, ...data.value].map((s) => String(s || '').trim().toUpperCase()).filter(Boolean)));
+        voidedClaimsCache = merged;
+        voidedClaimsCacheAt = Date.now();
         try {
           localStorage.setItem(VOIDED_CLAIMS_STORAGE_KEY, JSON.stringify(merged));
         } catch {}
@@ -98,7 +109,10 @@ export const supplierClaimService = {
       }
     } catch {}
 
-    return Array.from(new Set(localSet.map((s) => String(s || '').trim().toUpperCase()).filter(Boolean)));
+    const fallback = Array.from(new Set(localSet.map((s) => String(s || '').trim().toUpperCase()).filter(Boolean)));
+    voidedClaimsCache = fallback;
+    voidedClaimsCacheAt = Date.now();
+    return fallback;
   },
 
   /**
@@ -129,19 +143,25 @@ export const supplierClaimService = {
       // Table may not exist yet in Postgres
     }
 
-    // 2. Also read rma_settings.supplier_claims_store (carries deduction_si_numbers, settlement_notes, & universal sync)
+    // 2. Batch-read rma_settings.supplier_claims_store + voided_supplier_claims_store in ONE round-trip
+    let voidedFromSettings = null;
     try {
       const { data, error } = await supabase
         .from('rma_settings')
-        .select('value')
-        .eq('key', SETTINGS_KEY)
-        .maybeSingle();
+        .select('key, value')
+        .in('key', [SETTINGS_KEY, VOIDED_CLAIMS_SETTINGS_KEY]);
 
-      if (!error && data?.value && Array.isArray(data.value)) {
-        settingsClaims = data.value;
+      if (!error && Array.isArray(data)) {
+        for (const row of data) {
+          if (row?.key === SETTINGS_KEY && Array.isArray(row.value)) {
+            settingsClaims = row.value;
+          } else if (row?.key === VOIDED_CLAIMS_SETTINGS_KEY && Array.isArray(row.value)) {
+            voidedFromSettings = row.value;
+          }
+        }
       }
     } catch (e) {
-      console.warn('Could not read supplier_claims_store from rma_settings:', e.message);
+      console.warn('Could not read supplier claims settings from rma_settings:', e.message);
     }
 
     // 3. Fallback to localStorage if offline or first load
@@ -153,7 +173,25 @@ export const supplierClaimService = {
       }
     } catch (e) {}
 
-    const voidedList = await this.getVoidedClaimNumbers();
+    let voidedList;
+    if (Array.isArray(voidedFromSettings)) {
+      let localVoided = [];
+      try {
+        const rawV = localStorage.getItem(VOIDED_CLAIMS_STORAGE_KEY);
+        if (rawV) {
+          const parsedV = JSON.parse(rawV);
+          if (Array.isArray(parsedV)) localVoided = parsedV;
+        }
+      } catch {}
+      voidedList = Array.from(new Set([...localVoided, ...voidedFromSettings].map((s) => String(s || '').trim().toUpperCase()).filter(Boolean)));
+      voidedClaimsCache = voidedList;
+      voidedClaimsCacheAt = Date.now();
+      try {
+        localStorage.setItem(VOIDED_CLAIMS_STORAGE_KEY, JSON.stringify(voidedList));
+      } catch {}
+    } else {
+      voidedList = await this.getVoidedClaimNumbers();
+    }
     const voidedSet = new Set(voidedList);
 
     // Merge by claim_number (preserving deduction_si_numbers & settlement_notes across sources)
