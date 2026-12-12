@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-12T07:15:32.408Z
+Generated At: 2026-12-12T08:24:35.871Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -280,6 +280,7 @@ rma-portal-v2/
 │   │   ├── helpers/
 │   │   │   │   └── testUtils.js
 │   │   ├── unit/
+│   │   │   │   ├── auditMatrixUpgrade.test.mjs
 │   │   │   │   ├── customerDirectoryAndDispatch.test.mjs
 │   │   │   │   ├── customerHubStageOverhaul.test.mjs
 │   │   │   │   ├── customerSupplierSeparation.test.mjs
@@ -3135,38 +3136,42 @@ A compact daily snapshot of all RMA lines reported within the selected day/windo
 
 Used to reconcile **our warehouse records (`Self`)** against **the counterparty's records (`Second Party`)** and automatically calculate any **discrepancy (`Result = Self - Second Party`)**.
 
-### Workbook Tabs
-1. **Tab 1 — `Result`**: Live Excel formula variance (`Tab 2 Self - Tab 3 Second Party`). `0` means both sides match.
+### Workbook Tabs & Row Structure
+1. **Tab 1 — `Result`**: Live Excel formula variance (`=Self!<col><row>-'Second Party'!<col><row>`). `0` means both sides match; `(+)` means Self/Warehouse recorded more than 2nd Party; `(-)` means 2nd Party recorded more than Self.
 2. **Tab 2 — `Self`**: Our internal warehouse/portal counts.
 3. **Tab 3 — `Second Party`**: Counterparty's confirmed counts (Supplier's count for Supplier RTV; Customer's count for Customer Hub).
+4. **Row Layout (Zero Merged Cells, Zero Frozen Panes):**
+   - **Row 1:** Report Title & Reference Number
+   - **Row 2:** Metadata Subtitle (Period, Generated PHT, Totals)
+   - **Row 3:** **Formula & Positive/Negative Sign Guide** (wrapped light-blue banner directly above column headers explaining `H = I + J + K + L` and `(+) / (0) / (-)`)
+   - **Row 4:** Bold Navy Column Headers (`A–T`, strictly aligned across all 3 tabs)
+   - **Row 5+:** Data Rows + final `TOTAL` row with live `=SUM(<col>5:<col><lastRow>)`
 
-### 3A. Supplier (Supplier RTV) Columns
-| Col | Column Header | Tab 2 (`Self`) / Tab 3 (`Second Party`) | Tab 1 (`Result`) |
-|---|---|---|---|
-| **A** | `Serial No.` | Sequential line number. | Sequential line number. |
-| **B** | `RMA Number` | Supplier RTV RMA ID. | Supplier RTV RMA ID. |
-| **C** | `Date Reported (YYYY-MM-DD HH:mm)` | Date/time RTV was reported. | Date/time RTV was reported. |
-| **D** | `Supplier Name` | Supplier name (or `Pending Assignment`). | Supplier name. |
-| **E** | `SKU` | Internal product SKU. | Internal product SKU. |
-| **F** | `Barcode` | Product barcode. | Product barcode. |
-| **G** | `Product Description` | Product name/description. | Product name/description. |
-| **H** | `Qty Returned (Pcs)` / `Variance Returned (Self - 2nd Party)` | Pieces reported for return (Self vs. Supplier's record). | `Self - Second Party` variance in returned pieces. |
-| **I** | `Picked Up (Pcs)` / `Variance Picked Up (Self - 2nd Party)` | Pieces picked up by supplier driver (Self vs. Supplier's record). | `Self - Second Party` variance in picked-up pieces. |
-| **J** | `Pcs Not Returned` / `Variance Not Returned (Self - 2nd Party)` | Pieces still pending pickup (Self vs. Supplier's record). | `Self - Second Party` variance in unreturned pieces. |
+> **Strict Quantity Equation & Scrap Rule:** Every row balances strictly as **`Qty Returned (H) = Picked Up (I) + Not Returned (J) + Manually Scrapped (K) + Restocked (L)`**. Only explicit admin-assigned scraps (`status` in `['scrapped', 'disposed']`, `workflow_resolution === 'scrapped_no_reorder'`, or `simple_rtv_disposition === 'scrap'`) count in **`Manually Scrapped (K)`**. Auto-labeled / intake-suggested raw `disposition` scrap text is **NOT** treated as scrapped and stays counted in **`Pcs Not Returned (J)`** (with identical parity in Overall RMA Matrix and Daily RMA Summary).
 
-### 3B. Customer (Customer Hub) Columns
-| Col | Column Header | Tab 2 (`Self`) / Tab 3 (`Second Party`) | Tab 1 (`Result`) |
+### 3A. Aligned Columns (`A–T`) Across Supplier RTV & Customer Hub
+| Col | Column Header (`Tab 2 Self` & `Tab 3 Second Party`) | Tab 1 (`Result`) Header & Live Formula | Explanation |
 |---|---|---|---|
-| **A** | `Serial No.` | Sequential line number. | Sequential line number. |
-| **B** | `RMA Number` | Customer Hub RMA ID. | Customer Hub RMA ID. |
-| **C** | `Date Reported (YYYY-MM-DD HH:mm)` | Date/time customer reported return. | Date/time customer reported return. |
-| **D** | `Supplier Name` | Product's supplier (from catalog) or `Pending Assignment`. | Supplier name. |
-| **E** | `SKU` | Internal product SKU. | Internal product SKU. |
-| **F** | `Barcode` | Product barcode. | Product barcode. |
-| **G** | `Product Description` | Product name/description. | Product name/description. |
-| **H** | `Qty Returned (Pcs)` / `Variance Returned (Self - 2nd Party)` | Pieces customer requested to return (Our record vs. Customer's record). | `Self - Second Party` variance in returned pieces. |
-| **I** | `Picked Up (Pcs)` / `Variance Picked Up (Self - 2nd Party)` | Pieces picked up from customer (Our record vs. Customer's record). | `Self - Second Party` variance in picked-up pieces. |
-| **J** | `Pcs Not Returned` / `Variance Not Returned (Self - 2nd Party)` | Pieces still awaiting pickup from customer (Our record vs. Customer's record). | `Self - Second Party` variance in unreturned pieces. |
+| **A** | `Serial No.` | `Serial No.` | Sequential line number (`1, 2, 3...`). |
+| **B** | `RMA Number` | `RMA Number` | Unique RMA tracking ID. |
+| **C** | `Date Reported (YYYY-MM-DD HH:mm)` | `Date Reported (YYYY-MM-DD HH:mm)` | Exact date/time reported (PHT). |
+| **D** | `Supplier Name` | `Supplier Name` | Explicitly assigned supplier name (or `Pending Assignment`). |
+| **E** | `SKU` | `SKU` | Internal product SKU. |
+| **F** | `Barcode` | `Barcode` | Product barcode. |
+| **G** | `Product Description` | `Product Description` | Product name/description. |
+| **H** | `Qty Returned (Pcs)` | `Variance Returned (Self - 2nd Party)` (`=Self!H<r>-'Second Party'!H<r>`) | Total returned pieces (`H = I + J + K + L`). |
+| **I** | `Picked Up (Pcs)` | `Variance Picked Up (Self - 2nd Party)` (`=Self!I<r>-'Second Party'!I<r>`) | Pieces physically picked up by driver. |
+| **J** | `Pcs Not Returned` | `Variance Not Returned (Self - 2nd Party)` (`=Self!J<r>-'Second Party'!J<r>`) | Unreturned warehouse stock (`H - I - K - L`), including auto-labeled intake scrap. |
+| **K** | `Manually Scrapped (Pcs)` | `Variance Manually Scrapped (Self - 2nd Party)` (`=Self!K<r>-'Second Party'!K<r>`) | Explicit admin-assigned manual scrap only. |
+| **L** | `Restocked (Pcs)` | `Variance Restocked (Self - 2nd Party)` (`=Self!L<r>-'Second Party'!L<r>`) | Pieces restocked back into good inventory. |
+| **M** | `Picked Up by Driver?` | `Picked Up by Driver?` | `Yes` / `No` driver handover confirmation. |
+| **N** | `Driver Pickup Date & Time (YYYY-MM-DD HH:mm)` | `Driver Pickup Date & Time (YYYY-MM-DD HH:mm)` | Actual driver pickup timestamp (PHT), including consolidated batch inheritance. |
+| **O** | `Driver Name, ID & Truck Plate #` | `Driver Name, ID & Truck Plate #` | Formatted `Driver Name [ID Type: ID #] (Truck Plate #)`. |
+| **P** | `Pickup Ref / Claim # & Notes` | `Pickup Ref / Claim # & Notes` | Linked Claim / RTV / BUF / Credit Memo # and pickup notes (if any). |
+| **Q** | `Unit Price (Non-VAT, PHP)` | `Unit Price (Non-VAT, PHP)` | Unit price excluding 12% VAT. |
+| **R** | `Unit Price (w/ 12% VAT, PHP)` | `Unit Price (w/ 12% VAT, PHP)` | Unit price including 12% VAT. |
+| **S** | `Total Price (Non-VAT, PHP)` | `Variance Total Price (Non-VAT, PHP)` (`=Self!S<r>-'Second Party'!S<r>`) | Extended Non-VAT value (`H × Q`). |
+| **T** | `Total Price (w/ 12% VAT, PHP)` | `Variance Total Price (w/ 12% VAT, PHP)` (`=Self!T<r>-'Second Party'!T<r>`) | Extended VAT-inclusive value (`H × R`). |
 
 
 ---
@@ -5589,6 +5594,19 @@ Each test scenario defines:
 
 ---
 
+## ⏳ PENDING VERIFICATION — 2026-12-12 (Item #70)
+
+### 70. 3-Tab Audit Matrix Upgrade & Auto-Scrap vs. Manual Scrap Accounting Fix
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/utils/exportXlsx.js`, `src/utils/exportAuditMatrixXlsx.js`, `src/utils/exportMatrixXlsx.js`, `src/utils/exportSummaryXlsx.js`, `api/_lib/dailyMatrixEmailHandler.js`, `tests/unit/auditMatrixUpgrade.test.mjs`
+- **Unit Verification:** `node --test tests/unit/auditMatrixUpgrade.test.mjs` (3/3 passed).
+- **What to Verify with Playwright / Excel:**
+  1. Download `RMA-AUDITMATRIX` in Test Mode and Live Mode from `RMAMatrixExportModal` (and verify scheduled/manual email attachment parity).
+  2. Confirm **Row 3** displays the wrapped Formula & Positive/Negative Sign Guide (`H = I + J + K + L`, `(+) Self > 2nd Party | (0) Matched | (-) 2nd Party > Self`) directly above **Row 4** headers (`A–T`), with **Row 5+** data rows, zero merged cells, and zero frozen panes.
+  3. Confirm items with only auto-labeled raw `disposition: 'Scrap'` count in **`Pcs Not Returned` (`J`)** (never `0 / 0`), while explicitly admin-scrapped items count in **`Manually Scrapped (Pcs)` (`K`)** and restocked items count in **`Restocked (Pcs)` (`L`)**.
+  4. Confirm driver pickup columns (`M–P`: `Picked Up by Driver?`, `Driver Pickup Date & Time`, `Driver Name, ID & Truck Plate #`, `Pickup Ref / Claim # & Notes`) populate cleanly and align identically across `Result`, `Self`, and `Second Party`.
+
+---
+
 ## ✅ COMPLETED / FINISHED — 2026-12-11 (Items #67–#69 — SKIP)
 
 ### 67. System-Wide Test Mode vs. Live Mode Isolation
@@ -7325,6 +7343,18 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
    - **Auto-Scrapped vs. Manually Scrapped Distinction:**
      - **Auto-Scrapped / Auto-Disposed (>10 Days)** items appear in dedicated **Section C: Items Past the 10-Day Pickup Window (Still Held at Warehouse — Available for Pickup)** with diplomatic wording reassuring suppliers that the physical units remain safely held and available for collection.
      - **Manually Scrapped / Disposed** items appear in **Section B (Completed / Resolved)** clearly marked **`Scrapped / Disposed (No Longer Available for Pickup)`**.
+
+
+---
+
+## 2026-12-12C Operational Updates: 3-Tab Audit Matrix Upgrade & Scrap vs. Not Returned Accounting Fix
+1. **Manual Scrap vs. Auto-Labeled Intake Scrap (`src/utils/rmaHelpers.js`, `exportAuditMatrixXlsx.js`, `exportMatrixXlsx.js`, `exportSummaryXlsx.js`):**
+   - Introduced `isManuallyScrappedRecord()` so only explicit admin resolutions (`status` in `['scrapped', 'disposed']`, `workflow_resolution === 'scrapped_no_reorder'`, or `simple_rtv_disposition === 'scrap'`) count as scrapped.
+   - Auto-labeled intake/triage `disposition` text containing `"scrap"` or `"dispose"` is no longer treated as scrapped; those items remain physically in warehouse stock and count in `Pcs Not Returned` across all 3 Excel workbooks.
+2. **Upgraded 3-Tab Audit Matrix (`RMA-AUDITMATRIX` / `RMASTATUS-AUDITMATRIX`):**
+   - Enforces the airtight 20-column (`A–T`) accounting identity **`Qty Returned (H) = Picked Up (I) + Not Returned (J) + Manually Scrapped (K) + Restocked (L)`** across all 3 tabs (`Result`, `Self`, `Second Party`) with live `=Self!<col><row>-'Second Party'!<col><row>` and `=SUM(...)` formulas.
+   - Adds aligned **Driver Pickup Details** (`M–P`: `Picked Up by Driver?`, `Driver Pickup Date & Time (YYYY-MM-DD HH:mm)`, `Driver Name, ID & Truck Plate #`, `Pickup Ref / Claim # & Notes`) with consolidated batch pickup inheritance.
+   - Adds a wrapped **Row 3 Formula & Positive/Negative Sign Guide** directly above **Row 4 Column Headers** (shifting data rows cleanly to Row 5+) while preserving zero merged cells, zero frozen panes, and strict Live vs. Test isolation across both portal downloads and scheduled email dispatches (`api/_lib/dailyMatrixEmailHandler.js`).
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -13843,7 +13873,7 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
         { label: 'Self Total Pcs', value: dataset.selfTotals.returned.toLocaleString() },
         { label: 'Net Variance Pcs', value: dataset.resultTotals.returned.toLocaleString() }
       ],
-      breakdownHtml: `<strong>3-Tab Reconciliation:</strong> Result (=Self - Second Party) across Total=${dataset.resultTotals.returned.toLocaleString()}, Not Returned Self=${dataset.selfTotals.notReturned.toLocaleString()}, Second Party=${dataset.secondPartyTotals.returned.toLocaleString()}`,
+      breakdownHtml: `<strong>3-Tab Reconciliation:</strong> Result (=Self - Second Party) across Returned=${dataset.resultTotals.returned.toLocaleString()}, Picked Up Self=${dataset.selfTotals.pickedUp.toLocaleString()}, Not Returned Self=${dataset.selfTotals.notReturned.toLocaleString()}, Manually Scrapped Self=${(dataset.selfTotals.manuallyScrapped || 0).toLocaleString()}, Second Party=${dataset.secondPartyTotals.returned.toLocaleString()}`,
       startDate,
       endDate,
       generatedManila,
@@ -13857,7 +13887,7 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
       sandboxEmail,
       footerLabel: 'Pingcon Marketing Operations • Automated Daily RMA-AUDITMATRIX (.xlsx)'
     });
-    const textBody = `${finalSubject}\nReport Ref #: ${auditReportRef}\n3 Tabs: Result (=Self - Second Party), Self, Second Party\nLines: ${dataset.lineCount}, Self Pcs: ${dataset.selfTotals.returned}, Second Party Pcs: ${dataset.secondPartyTotals.returned}, Variance: ${dataset.resultTotals.returned}\nTo: ${finalTo}${requestedTestMode && liveRecipientsPreview ? `\n[IF LIVE PRODUCTION -> TO: ${(liveRecipientsPreview.toList || []).join(', ') || 'None'}${(liveRecipientsPreview.ccList || []).length ? ` | CC: ${liveRecipientsPreview.ccList.join(', ')}` : ''}]` : ''}`;
+    const textBody = `${finalSubject}\nReport Ref #: ${auditReportRef}\n3 Tabs: Result (=Self - Second Party), Self, Second Party (Balance: H = I + J + K + L)\nLines: ${dataset.lineCount}, Self Returned: ${dataset.selfTotals.returned}, Self Picked Up: ${dataset.selfTotals.pickedUp}, Self Not Returned: ${dataset.selfTotals.notReturned}, Self Manual Scrap: ${dataset.selfTotals.manuallyScrapped || 0}, Second Party Pcs: ${dataset.secondPartyTotals.returned}, Net Variance: ${dataset.resultTotals.returned}\nTo: ${finalTo}${requestedTestMode && liveRecipientsPreview ? `\n[IF LIVE PRODUCTION -> TO: ${(liveRecipientsPreview.toList || []).join(', ') || 'None'}${(liveRecipientsPreview.ccList || []).length ? ` | CC: ${liveRecipientsPreview.ccList.join(', ')}` : ''}]` : ''}`;
 
     const smtp = createSmtpTransport();
     let emailMessageId = null;
@@ -45737,7 +45767,7 @@ export default function HowItWorksModal({ isOpen, onClose }) {
                     <span>Settings</span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    Toggle <strong>Test Mode</strong> ON/OFF (strictly isolating Test vs. Live suppliers, invites, PIN requests, and Archive/Trash while showing a read-only Live Production recipient preview banner on all Test emails), customize all <strong>11 Per-Email Recipient Profiles</strong> (including dedicated <strong>10-Day SLA Auto-Disposed</strong> routing), configure individual schedules, date windows (<strong>All Time</strong>, <strong>Rolling Days</strong>, or <strong>Custom Date Range</strong>), and <strong>Yesterday / Today / Custom</strong> target day for all <strong>3 Daily Excel Reports</strong> (<code>RMA-MATRIX</code>, <code>RMA-SUMMARY</code>, <code>RMA-AUDITMATRIX</code>), monitor separated <strong>Inbound Excel Reply Sync (IMAP)</strong> vs. <strong>Outbound 10-Day Follow-Up Scheduler</strong> logs, and test SMTP/Supabase connectivity.
+                    Toggle <strong>Test Mode</strong> ON/OFF (strictly isolating Test vs. Live suppliers, invites, PIN requests, and Archive/Trash while showing a read-only Live Production recipient preview banner on all Test emails), customize all <strong>11 Per-Email Recipient Profiles</strong> (including dedicated <strong>10-Day SLA Auto-Disposed</strong> routing), configure individual schedules, date windows (<strong>All Time</strong>, <strong>Rolling Days</strong>, or <strong>Custom Date Range</strong>), and <strong>Yesterday / Today / Custom</strong> target day for all <strong>3 Daily Excel Reports</strong> (<code>RMA-MATRIX</code>, <code>RMA-SUMMARY</code>, and the upgraded 20-column <code>RMA-AUDITMATRIX</code> with <code>H = I + J + K + L</code> reconciliation, Manual-Only Scrap accounting, Driver Pickup Details, and Row 3 <code>+ / 0 / -</code> Formula Guide), monitor separated <strong>Inbound Excel Reply Sync (IMAP)</strong> vs. <strong>Outbound 10-Day Follow-Up Scheduler</strong> logs, and test SMTP/Supabase connectivity.
                   </p>
                 </div>
 
@@ -93367,6 +93397,9 @@ export async function getDeviceFingerprint() {
  *   - Tab 1 (`Result`): Live Excel subtraction formulas `=Self!<col><row>-'Second Party'!<col><row>`
  *   - Tab 2 (`Self`): Warehouse / RMA Portal recorded quantities (Oct 1, 2026 to current date/time)
  *   - Tab 3 (`Second Party`): Recorded external/supplier quantities (from `second_party_audit_counts`, default 0)
+ *   - Strict Quantity Equation: H (Returned) = I (Picked Up) + J (Not Returned) + K (Manually Scrapped) + L (Restocked)
+ *   - Auto-labeled intake scrap stays in J (Not Returned) until explicitly scrapped by an Admin.
+ *   - Row 3: Wrapped Formula & Positive/Negative Sign Guide directly above Row 4 Column Headers (Row 5+ Data).
  *   - Zero frozen panes, zero merged cells, strict Live vs Test isolation
  */
 import {
@@ -93376,6 +93409,7 @@ import {
   formatSaveFileTimestamp,
   generateExcelReportRefNumber,
   getCleanSku,
+  isManuallyScrappedRecord,
   isRealSupplierName,
   isTestRecord,
   isTrashedRecord
@@ -93424,6 +93458,27 @@ export function buildRmaAuditMatrixDataset({
     });
   }
 
+  // Index consolidated pickup metadata by RMA # so sibling RMAs in a consolidated pickup inherit driver/claim details
+  const consolidatedPickupByRma = new Map();
+  (Array.isArray(reports) ? reports : []).forEach((r) => {
+    if (!r || isTrashedRecord(r)) return;
+    if (Boolean(isTestMode) !== isTestRecord(r)) return;
+    const p = r.ai_document_metadata?.supplier_pickup;
+    if (p && typeof p === 'object' && Array.isArray(p.consolidated_rma_numbers)) {
+      p.consolidated_rma_numbers.forEach((rmaNum) => {
+        const clean = String(rmaNum || '').trim();
+        if (clean && !consolidatedPickupByRma.has(clean)) {
+          consolidatedPickupByRma.set(clean, {
+            pickup: p,
+            simpleDisp: r.ai_document_metadata?.simple_rtv_disposition,
+            simpleLabel: r.ai_document_metadata?.simple_rtv_label,
+            updatedAt: r.ai_document_metadata?.simple_rtv_updated_at
+          });
+        }
+      });
+    }
+  });
+
   const topReports = (Array.isArray(reports) ? reports : []).filter((r) => {
     if (!r || isTrashedRecord(r)) return false;
     if (Boolean(isTestMode) !== isTestRecord(r)) return false;
@@ -93442,7 +93497,14 @@ export function buildRmaAuditMatrixDataset({
     const meta = (report.ai_document_metadata && typeof report.ai_document_metadata === 'object')
       ? report.ai_document_metadata
       : {};
-    const pickup = (meta.supplier_pickup && typeof meta.supplier_pickup === 'object') ? meta.supplier_pickup : {};
+    const batchFallback = consolidatedPickupByRma.get(String(rmaNumber).trim()) || null;
+    const supplierPickup = (meta.supplier_pickup && typeof meta.supplier_pickup === 'object')
+      ? meta.supplier_pickup
+      : (batchFallback?.pickup || {});
+    const customerPickup = (meta.customer_pickup && typeof meta.customer_pickup === 'object')
+      ? meta.customer_pickup
+      : {};
+    const pickup = Object.keys(supplierPickup).length > 0 ? supplierPickup : customerPickup;
 
     effectiveLines.forEach((line, lIdx) => {
       const {
@@ -93461,7 +93523,7 @@ export function buildRmaAuditMatrixDataset({
       const supplierName = [
         line.supplier_name,
         line.supplierName,
-        pickup.supplier_name,
+        supplierPickup.supplier_name,
         report.supplier_name,
         report.supplier
       ].find((c) => isRealSupplierName(c)) || 'Pending Assignment';
@@ -93474,8 +93536,13 @@ export function buildRmaAuditMatrixDataset({
         ...report,
         ...line,
         ai_document_metadata: {
+          ...(batchFallback?.simpleDisp ? {
+            simple_rtv_disposition: batchFallback.simpleDisp,
+            simple_rtv_label: batchFallback.simpleLabel,
+            simple_rtv_updated_at: batchFallback.updatedAt
+          } : {}),
           ...meta,
-          ...(pickup && Object.keys(pickup).length > 0 ? { supplier_pickup: pickup } : {}),
+          ...(supplierPickup && Object.keys(supplierPickup).length > 0 ? { supplier_pickup: supplierPickup } : {}),
           ...((line.ai_document_metadata && typeof line.ai_document_metadata === 'object') ? line.ai_document_metadata : {})
         }
       };
@@ -93483,13 +93550,29 @@ export function buildRmaAuditMatrixDataset({
       const lineMeta = lineWithParentMeta.ai_document_metadata || {};
       const wfRes = String(lineMeta.workflow_resolution || '').toLowerCase().trim();
       const statusLower = String(line.status || report.status || '').toLowerCase().trim();
-      const isRestocked = outcome.choiceKey === 'restock' || wfRes === 'restocked' || statusLower === 'restocked';
-      const isScrapped = outcome.choiceKey === 'scrap' || wfRes === 'scrapped_no_reorder' || statusLower === 'scrapped' || statusLower === 'disposed';
-      const isPickedUp = outcome.isPickedUp;
 
+      const isPickedUp = outcome.isPickedUp;
+      // Strict Manual Scrap rule: raw intake `disposition` text NEVER counts as scrapped
+      const isManuallyScrapped = isManuallyScrappedRecord(lineWithParentMeta);
+      const isRestocked = outcome.choiceKey === 'restock' || wfRes === 'restocked' || statusLower === 'restocked';
+
+      // Mutually exclusive allocation guaranteeing: H = I + J + K + L
       const selfReturnedPcs = totalPieces;
       const selfPickedUpPcs = isPickedUp ? totalPieces : 0;
-      const selfNotReturnedPcs = (!isPickedUp && !isRestocked && !isScrapped) ? totalPieces : 0;
+      const selfManuallyScrappedPcs = (!isPickedUp && isManuallyScrapped) ? totalPieces : 0;
+      const selfRestockedPcs = (!isPickedUp && !isManuallyScrapped && isRestocked) ? totalPieces : 0;
+      const selfNotReturnedPcs = (!isPickedUp && !isManuallyScrapped && !isRestocked) ? totalPieces : 0;
+
+      // Driver pickup details (aligned with exportMatrixXlsx.js)
+      const pickedUpAtRaw = supplierPickup.picked_up_at || customerPickup.picked_up_at || '';
+      const pickupDateTime = isPickedUp && pickedUpAtRaw ? formatDateTimeYmdHm(pickedUpAtRaw) : '';
+      const driverName = String(pickup.driver_name || '').trim();
+      const driverIdStr = [pickup.driver_id_type, pickup.driver_license_no].filter(Boolean).join(': ');
+      const truckPlate = String(pickup.truck_plate || '').trim();
+      const driverAndPlate = [driverName, driverIdStr ? `[${driverIdStr}]` : '', truckPlate ? `(${truckPlate})` : ''].filter(Boolean).join(' ');
+      const claimOrMemoNo = outcome.claimNumber || supplierPickup.claim_number || report.credit_memo_no || report.credit_memo_number || '';
+      const pickupNotes = String(pickup.notes || pickup.remarks || '').trim();
+      const pickupRefAndNotes = [claimOrMemoNo, pickupNotes].filter(Boolean).join(' — ');
 
       const cleanSku = getCleanSku(line.code || line.sku || report.code || report.sku || matchedCatalog?.code || matchedCatalog?.sku, bc);
       const desc = line.name || line.product_name || line.productName || report.name || matchedCatalog?.name || (bc ? `Barcode ${bc}` : 'Returned Item');
@@ -93503,10 +93586,12 @@ export function buildRmaAuditMatrixDataset({
 
       const spReturnedPcs = Math.max(0, Number(spEntry.returnedPcs ?? spEntry.returned_pcs ?? spEntry.pcsReturned ?? 0) || 0);
       const spPickedUpPcs = Math.max(0, Number(spEntry.pickedUpPcs ?? spEntry.picked_up_pcs ?? spEntry.pcsPickedUp ?? 0) || 0);
+      const spManuallyScrappedPcs = Math.max(0, Number(spEntry.manuallyScrappedPcs ?? spEntry.manually_scrapped_pcs ?? spEntry.scrappedPcs ?? spEntry.scrapped_pcs ?? 0) || 0);
+      const spRestockedPcs = Math.max(0, Number(spEntry.restockedPcs ?? spEntry.restocked_pcs ?? 0) || 0);
       const hasExplicitNotReturned = spEntry.notReturnedPcs !== undefined || spEntry.not_returned_pcs !== undefined || spEntry.pcsNotReturned !== undefined;
       const spNotReturnedPcs = hasExplicitNotReturned
         ? Math.max(0, Number(spEntry.notReturnedPcs ?? spEntry.not_returned_pcs ?? spEntry.pcsNotReturned ?? 0) || 0)
-        : Math.max(0, spReturnedPcs - spPickedUpPcs);
+        : Math.max(0, spReturnedPcs - spPickedUpPcs - spManuallyScrappedPcs - spRestockedPcs);
 
       const selfTotalNonVat = Number((selfReturnedPcs * unitPriceNonVat).toFixed(2));
       const selfTotalWithVat = Number((selfReturnedPcs * unitPriceWithVat).toFixed(2));
@@ -93525,12 +93610,22 @@ export function buildRmaAuditMatrixDataset({
         selfReturnedPcs,
         selfPickedUpPcs,
         selfNotReturnedPcs,
+        selfManuallyScrappedPcs,
+        selfRestockedPcs,
         spReturnedPcs,
         spPickedUpPcs,
         spNotReturnedPcs,
+        spManuallyScrappedPcs,
+        spRestockedPcs,
         diffReturnedPcs: selfReturnedPcs - spReturnedPcs,
         diffPickedUpPcs: selfPickedUpPcs - spPickedUpPcs,
         diffNotReturnedPcs: selfNotReturnedPcs - spNotReturnedPcs,
+        diffManuallyScrappedPcs: selfManuallyScrappedPcs - spManuallyScrappedPcs,
+        diffRestockedPcs: selfRestockedPcs - spRestockedPcs,
+        pickedUpByDriver: isPickedUp ? 'Yes' : 'No',
+        pickupDateTime,
+        driverAndPlate,
+        pickupRefAndNotes,
         unitPriceNonVat: Number(unitPriceNonVat.toFixed(2)),
         unitPriceWithVat: Number(unitPriceWithVat.toFixed(2)),
         selfTotalNonVat,
@@ -93557,6 +93652,8 @@ export function buildRmaAuditMatrixDataset({
       returned: rows.reduce((s, r) => s + r.selfReturnedPcs, 0),
       pickedUp: rows.reduce((s, r) => s + r.selfPickedUpPcs, 0),
       notReturned: rows.reduce((s, r) => s + r.selfNotReturnedPcs, 0),
+      manuallyScrapped: rows.reduce((s, r) => s + r.selfManuallyScrappedPcs, 0),
+      restocked: rows.reduce((s, r) => s + r.selfRestockedPcs, 0),
       totalNonVat: Number(rows.reduce((s, r) => s + (r.selfTotalNonVat || 0), 0).toFixed(2)),
       totalWithVat: Number(rows.reduce((s, r) => s + (r.selfTotalWithVat || 0), 0).toFixed(2))
     },
@@ -93564,6 +93661,8 @@ export function buildRmaAuditMatrixDataset({
       returned: rows.reduce((s, r) => s + r.spReturnedPcs, 0),
       pickedUp: rows.reduce((s, r) => s + r.spPickedUpPcs, 0),
       notReturned: rows.reduce((s, r) => s + r.spNotReturnedPcs, 0),
+      manuallyScrapped: rows.reduce((s, r) => s + r.spManuallyScrappedPcs, 0),
+      restocked: rows.reduce((s, r) => s + r.spRestockedPcs, 0),
       totalNonVat: Number(rows.reduce((s, r) => s + (r.spTotalNonVat || 0), 0).toFixed(2)),
       totalWithVat: Number(rows.reduce((s, r) => s + (r.spTotalWithVat || 0), 0).toFixed(2))
     },
@@ -93571,6 +93670,8 @@ export function buildRmaAuditMatrixDataset({
       returned: rows.reduce((s, r) => s + r.diffReturnedPcs, 0),
       pickedUp: rows.reduce((s, r) => s + r.diffPickedUpPcs, 0),
       notReturned: rows.reduce((s, r) => s + r.diffNotReturnedPcs, 0),
+      manuallyScrapped: rows.reduce((s, r) => s + r.diffManuallyScrappedPcs, 0),
+      restocked: rows.reduce((s, r) => s + r.diffRestockedPcs, 0),
       totalNonVat: Number(rows.reduce((s, r) => s + (r.diffTotalNonVat || 0), 0).toFixed(2)),
       totalWithVat: Number(rows.reduce((s, r) => s + (r.diffTotalWithVat || 0), 0).toFixed(2))
     },
@@ -93578,18 +93679,33 @@ export function buildRmaAuditMatrixDataset({
   };
 }
 
-function buildAuditSheetXml({ title, subtitle, columns, rows, firstDataRow = 4, tabMode = 'self', totals }) {
+function buildAuditSheetXml({ title, subtitle, columns, rows, firstDataRow = 5, tabMode = 'self', totals }) {
   const lastColIdx = columns.length - 1;
   const sheetRows = [];
 
+  // Row 1: Title
   sheetRows.push(`<row r="1" ht="24" customHeight="1"><c r="A1" s="8" t="inlineStr"><is><t xml:space="preserve">${escapeXml(title)}</t></is></c></row>`);
+
+  // Row 2: Metadata Subtitle
   const subCells = [`<c r="A2" s="9" t="inlineStr"><is><t xml:space="preserve">${escapeXml(subtitle)}</t></is></c>`];
   for (let c = 1; c <= lastColIdx; c++) subCells.push(`<c r="${colToLetter(c)}2" s="9"/>`);
   sheetRows.push(`<row r="2" ht="18" customHeight="1">${subCells.join('')}</row>`);
 
-  const hdrCells = columns.map((col, idx) => `<c r="${colToLetter(idx)}3" s="1" t="inlineStr"><is><t xml:space="preserve">${escapeXml(col.header)}</t></is></c>`);
-  sheetRows.push(`<row r="3" ht="24" customHeight="1">${hdrCells.join('')}</row>`);
+  // Row 3: Formula & Positive/Negative Sign Guide directly above Column Headers (Row 4)
+  const guideCells = columns.map((col, idx) => {
+    const ref = `${colToLetter(idx)}3`;
+    const styleIdx = idx === 0 ? 11 : 10;
+    const text = col.guideText || '';
+    if (!text) return `<c r="${ref}" s="${styleIdx}"/>`;
+    return `<c r="${ref}" s="${styleIdx}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(text)}</t></is></c>`;
+  });
+  sheetRows.push(`<row r="3" ht="62" customHeight="1">${guideCells.join('')}</row>`);
 
+  // Row 4: Bold Navy Column Headers
+  const hdrCells = columns.map((col, idx) => `<c r="${colToLetter(idx)}4" s="1" t="inlineStr"><is><t xml:space="preserve">${escapeXml(col.header)}</t></is></c>`);
+  sheetRows.push(`<row r="4" ht="28" customHeight="1">${hdrCells.join('')}</row>`);
+
+  // Row 5+: Data Rows
   rows.forEach((rowObj, rIdx) => {
     const rowNum = firstDataRow + rIdx;
     const isAlt = rIdx % 2 === 1;
@@ -93612,6 +93728,7 @@ function buildAuditSheetXml({ title, subtitle, columns, rows, firstDataRow = 4, 
     sheetRows.push(`<row r="${rowNum}" ht="19" customHeight="1">${cells.join('')}</row>`);
   });
 
+  // TOTAL Footer Row
   const footerRowNum = firstDataRow + rows.length;
   const lastDataRow = Math.max(firstDataRow, footerRowNum - 1);
   const footerCells = columns.map((col, cIdx) => {
@@ -93644,39 +93761,116 @@ export function buildRmaAuditMatrixXlsxBytes(options = {}) {
   const genTime = formatDateTimeYmdHm(new Date());
 
   const makeColumns = (mode) => [
-    { key: 'serialNo', header: 'Serial No.', width: 11, type: 'number' },
+    {
+      key: 'serialNo',
+      header: 'Serial No.',
+      width: 13,
+      type: 'number',
+      guideText: 'FORMULA & SIGN GUIDE'
+    },
     { key: 'rmaNumber', header: 'RMA Number', width: 24, type: 'text' },
     { key: 'reportedAt', header: 'Date Reported (YYYY-MM-DD HH:mm)', width: 24, type: 'text' },
     { key: 'supplierName', header: 'Supplier Name', width: 26, type: 'text' },
     { key: 'sku', header: 'SKU', width: 16, type: 'text' },
     { key: 'barcode', header: 'Barcode', width: 18, type: 'text' },
-    { key: 'description', header: 'Product Description', width: 36, type: 'text' },
+    {
+      key: 'description',
+      header: 'Product Description',
+      width: 36,
+      type: 'text',
+      guideText: mode === 'result'
+        ? 'Tab 1 (Result) = Tab 2 (Self) - Tab 3 (Second Party). Quantity balance: H = I + J + K + L.'
+        : mode === 'self'
+          ? 'Warehouse / Portal Counts. Balance: H = I + J + K + L (auto-labeled intake scrap stays in J).'
+          : 'Counterparty Recorded Counts. Balance: H = I + J + K + L.'
+    },
     {
       key: mode === 'result' ? 'diffReturnedPcs' : mode === 'self' ? 'selfReturnedPcs' : 'spReturnedPcs',
       header: mode === 'result' ? 'Variance Returned (Self - 2nd Party)' : 'Qty Returned (Pcs)',
-      width: 24,
+      width: 28,
       type: 'number',
       formulaCol: mode === 'result',
       sumFooter: true,
-      totalKey: 'returned'
+      totalKey: 'returned',
+      guideText: mode === 'result'
+        ? "H = I + J + K + L | =Self!H - 'Second Party'!H | (+) Self > 2nd Party | (0) Matched | (-) 2nd Party > Self"
+        : 'H = I + J + K + L (Total Returned = Picked Up + Not Returned + Manually Scrapped + Restocked)'
     },
     {
       key: mode === 'result' ? 'diffPickedUpPcs' : mode === 'self' ? 'selfPickedUpPcs' : 'spPickedUpPcs',
       header: mode === 'result' ? 'Variance Picked Up (Self - 2nd Party)' : 'Picked Up (Pcs)',
-      width: 24,
+      width: 28,
       type: 'number',
       formulaCol: mode === 'result',
       sumFooter: true,
-      totalKey: 'pickedUp'
+      totalKey: 'pickedUp',
+      guideText: mode === 'result'
+        ? "=Self!I - 'Second Party'!I | (+) Warehouse logged more Picked Up | (0) Matched | (-) 2nd Party logged more Picked Up"
+        : 'Picked Up by Driver (Pcs). Part of H = I + J + K + L.'
     },
     {
       key: mode === 'result' ? 'diffNotReturnedPcs' : mode === 'self' ? 'selfNotReturnedPcs' : 'spNotReturnedPcs',
       header: mode === 'result' ? 'Variance Not Returned (Self - 2nd Party)' : 'Pcs Not Returned',
-      width: 24,
+      width: 28,
       type: 'number',
       formulaCol: mode === 'result',
       sumFooter: true,
-      totalKey: 'notReturned'
+      totalKey: 'notReturned',
+      guideText: mode === 'result'
+        ? "=Self!J - 'Second Party'!J | (+) Warehouse holds more unreturned stock | (0) Matched | (-) 2nd Party shows more unreturned"
+        : 'Not Returned (Pcs) = H - I - K - L. Includes auto-labeled intake scrap still in warehouse.'
+    },
+    {
+      key: mode === 'result' ? 'diffManuallyScrappedPcs' : mode === 'self' ? 'selfManuallyScrappedPcs' : 'spManuallyScrappedPcs',
+      header: mode === 'result' ? 'Variance Manually Scrapped (Self - 2nd Party)' : 'Manually Scrapped (Pcs)',
+      width: 28,
+      type: 'number',
+      formulaCol: mode === 'result',
+      sumFooter: true,
+      totalKey: 'manuallyScrapped',
+      guideText: mode === 'result'
+        ? "=Self!K - 'Second Party'!K | (+) Self manually scrapped more | (0) Matched | (-) 2nd Party recorded more scrap"
+        : 'Manual Admin Scrap ONLY (excludes auto-labeled intake scrap). Part of H = I + J + K + L.'
+    },
+    {
+      key: mode === 'result' ? 'diffRestockedPcs' : mode === 'self' ? 'selfRestockedPcs' : 'spRestockedPcs',
+      header: mode === 'result' ? 'Variance Restocked (Self - 2nd Party)' : 'Restocked (Pcs)',
+      width: 26,
+      type: 'number',
+      formulaCol: mode === 'result',
+      sumFooter: true,
+      totalKey: 'restocked',
+      guideText: mode === 'result'
+        ? "=Self!L - 'Second Party'!L | (+) Self restocked more | (0) Matched | (-) 2nd Party recorded more restocked"
+        : 'Restocked to Good Inventory (Pcs). Part of H = I + J + K + L.'
+    },
+    {
+      key: 'pickedUpByDriver',
+      header: 'Picked Up by Driver?',
+      width: 20,
+      type: 'text',
+      guideText: 'Yes / No driver handover confirmation.'
+    },
+    {
+      key: 'pickupDateTime',
+      header: 'Driver Pickup Date & Time (YYYY-MM-DD HH:mm)',
+      width: 28,
+      type: 'text',
+      guideText: 'Actual driver pickup timestamp (PHT).'
+    },
+    {
+      key: 'driverAndPlate',
+      header: 'Driver Name, ID & Truck Plate #',
+      width: 34,
+      type: 'text',
+      guideText: 'Driver Name [ID Type: License/ID #] (Truck Plate #).'
+    },
+    {
+      key: 'pickupRefAndNotes',
+      header: 'Pickup Ref / Claim # & Notes',
+      width: 30,
+      type: 'text',
+      guideText: 'RTV / BUF / Claim # and pickup notes (if any).'
     },
     {
       key: 'unitPriceNonVat',
@@ -93693,11 +93887,14 @@ export function buildRmaAuditMatrixXlsxBytes(options = {}) {
     {
       key: mode === 'result' ? 'diffTotalNonVat' : mode === 'self' ? 'selfTotalNonVat' : 'spTotalNonVat',
       header: mode === 'result' ? 'Variance Total Price (Non-VAT, PHP)' : 'Total Price (Non-VAT, PHP)',
-      width: 26,
+      width: 28,
       type: 'currency',
       formulaCol: mode === 'result',
       sumFooter: true,
-      totalKey: 'totalNonVat'
+      totalKey: 'totalNonVat',
+      guideText: mode === 'result'
+        ? "=Self!S - 'Second Party'!S | (+) Self value > 2nd Party | (0) Matched | (-) 2nd Party > Self"
+        : 'Qty Returned (H) x Unit Price (Non-VAT, Q)'
     },
     {
       key: mode === 'result' ? 'diffTotalWithVat' : mode === 'self' ? 'selfTotalWithVat' : 'spTotalWithVat',
@@ -93706,24 +93903,29 @@ export function buildRmaAuditMatrixXlsxBytes(options = {}) {
       type: 'currency',
       formulaCol: mode === 'result',
       sumFooter: true,
-      totalKey: 'totalWithVat'
+      totalKey: 'totalWithVat',
+      guideText: mode === 'result'
+        ? "=Self!T - 'Second Party'!T | (+) Self value > 2nd Party | (0) Matched | (-) 2nd Party > Self"
+        : 'Qty Returned (H) x Unit Price (w/ 12% VAT, R)'
     }
   ];
 
   const sheet1Xml = buildAuditSheetXml({
     title: `${titlePrefix}${reportCode} [${resolvedRefNumber}] — TAB 1: RESULT (SELF - SECOND PARTY)`,
-    subtitle: `Report Ref #: ${resolvedRefNumber} | Period: ${dataset.startDate} to ${dataset.endDate} | Generated (PHT): ${genTime} | Formula: Tab 1 (Result) = Tab 2 (Self) - Tab 3 (Second Party)`,
+    subtitle: `Report Ref #: ${resolvedRefNumber} | Period: ${dataset.startDate} to ${dataset.endDate} | Generated (PHT): ${genTime} | Formula: Tab 1 (Result) = Tab 2 (Self) - Tab 3 (Second Party) | Balance: H = I + J + K + L`,
     columns: makeColumns('result'),
     rows: dataset.rows,
+    firstDataRow: 5,
     tabMode: 'result',
     totals: dataset.resultTotals
   });
 
   const sheet2Xml = buildAuditSheetXml({
     title: `${titlePrefix}${reportCode} [${resolvedRefNumber}] — TAB 2: SELF (WAREHOUSE RECORDS)`,
-    subtitle: `Report Ref #: ${resolvedRefNumber} | Period: ${dataset.startDate} to ${dataset.endDate} | Generated (PHT): ${genTime} | Total Returned: ${dataset.selfTotals.returned} pcs | Not Returned: ${dataset.selfTotals.notReturned} pcs`,
+    subtitle: `Report Ref #: ${resolvedRefNumber} | Period: ${dataset.startDate} to ${dataset.endDate} | Generated (PHT): ${genTime} | Returned: ${dataset.selfTotals.returned} | Picked Up: ${dataset.selfTotals.pickedUp} | Not Returned: ${dataset.selfTotals.notReturned} | Manual Scrap: ${dataset.selfTotals.manuallyScrapped} | Restocked: ${dataset.selfTotals.restocked}`,
     columns: makeColumns('self'),
     rows: dataset.rows,
+    firstDataRow: 5,
     tabMode: 'self',
     totals: dataset.selfTotals
   });
@@ -93733,6 +93935,7 @@ export function buildRmaAuditMatrixXlsxBytes(options = {}) {
     subtitle: `Report Ref #: ${resolvedRefNumber} | Period: ${dataset.startDate} to ${dataset.endDate} | Generated (PHT): ${genTime} | Recorded 2nd Party Returned: ${dataset.secondPartyTotals.returned} pcs`,
     columns: makeColumns('second_party'),
     rows: dataset.rows,
+    firstDataRow: 5,
     tabMode: 'second_party',
     totals: dataset.secondPartyTotals
   });
@@ -94613,6 +94816,7 @@ import {
   getCleanSku,
   getCreditMemoRmaNumbers,
   getItemNeedsReorder,
+  isManuallyScrappedRecord,
   isRealSupplierName,
   isTestRecord,
   isTrashedRecord,
@@ -94967,11 +95171,7 @@ export function buildRmaMatrixDataset({
         outcome.choiceKey === 'restock' ||
         workflowRes === 'restocked' ||
         statusLower === 'restocked';
-      const isScrapped =
-        outcome.choiceKey === 'scrap' ||
-        workflowRes === 'scrapped_no_reorder' ||
-        statusLower === 'scrapped' ||
-        statusLower === 'disposed';
+      const isScrapped = isManuallyScrappedRecord(lineWithParentMeta);
       const isReplaced =
         outcome.choiceKey === 'replacement' ||
         dispLower === 'supplier_exchange' ||
@@ -95622,6 +95822,7 @@ import {
   formatSaveFileTimestamp,
   generateExcelReportRefNumber,
   getCleanSku,
+  isManuallyScrappedRecord,
   isRealSupplierName,
   isTestRecord,
   isTrashedRecord
@@ -95728,7 +95929,7 @@ export function buildRmaDailySummaryDataset({
       const wfRes = String(lineMeta.workflow_resolution || '').toLowerCase().trim();
       const statusLower = String(line.status || report.status || '').toLowerCase().trim();
       const isRestocked = outcome.choiceKey === 'restock' || wfRes === 'restocked' || statusLower === 'restocked';
-      const isScrapped = outcome.choiceKey === 'scrap' || wfRes === 'scrapped_no_reorder' || statusLower === 'scrapped' || statusLower === 'disposed';
+      const isScrapped = isManuallyScrappedRecord(lineWithParentMeta);
       const isPickedUp = outcome.isPickedUp;
 
       const pickedUpPcs = isPickedUp ? totalPieces : 0;
@@ -96031,18 +96232,21 @@ export function buildTableStylesXml() {
     <numFmt numFmtId="164" formatCode="#,##0"/>
     <numFmt numFmtId="165" formatCode="#,##0.00"/>
   </numFmts>
-  <fonts count="4">
+  <fonts count="6">
     <font><sz val="10"/><color rgb="FF0F172A"/><name val="Arial"/></font>
     <font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
     <font><b/><sz val="13"/><color rgb="FF0F172A"/><name val="Arial"/></font>
     <font><i/><sz val="10"/><color rgb="FF334155"/><name val="Arial"/></font>
+    <font><i/><sz val="9"/><color rgb="FF1E3A5F"/><name val="Arial"/></font>
+    <font><b/><sz val="9"/><color rgb="FF1E3A5F"/><name val="Arial"/></font>
   </fonts>
-  <fills count="5">
+  <fills count="6">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FF1E3A5F"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFFEF9C3"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFEFF6FF"/></patternFill></fill>
   </fills>
   <borders count="2">
     <border><left/><right/><top/><bottom/><diagonal/></border>
@@ -96057,7 +96261,7 @@ export function buildTableStylesXml() {
   <cellStyleXfs count="1">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
   </cellStyleXfs>
-  <cellXfs count="10">
+  <cellXfs count="12">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
@@ -96068,6 +96272,8 @@ export function buildTableStylesXml() {
     <xf numFmtId="165" fontId="0" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
     <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
     <xf numFmtId="0" fontId="3" fillId="4" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
   </cellXfs>
 </styleSheet>`;
 }
@@ -103003,9 +103209,29 @@ export function appendSaveTimestampToFilename(filename, date = new Date()) {
 }
 
 /**
+ * Distinguishes explicit admin-assigned Manual Scrap from intake/triage auto-labeled raw `disposition` text.
+ * Auto-labeled scrap items are still physically in the warehouse and are NOT real scraps.
+ */
+export function isManuallyScrappedRecord(item) {
+  if (!item || typeof item !== 'object') return false;
+  const meta = (item.ai_document_metadata && typeof item.ai_document_metadata === 'object')
+    ? item.ai_document_metadata
+    : {};
+  const statusLower = String(item.status || '').toLowerCase().trim();
+  const workflowRes = String(meta.workflow_resolution || '').toLowerCase().trim();
+  const simpleDisp = String(meta.simple_rtv_disposition || '').toLowerCase().trim();
+  return (
+    statusLower === 'scrapped' ||
+    statusLower === 'disposed' ||
+    workflowRes === 'scrapped_no_reorder' ||
+    simpleDisp === 'scrap'
+  );
+}
+
+/**
  * Formats an RMA report's 4-Choice decision / pickup status into a human-readable label
  * with exact YYYY-MM-DD HH:mm date/time and normalized metadata flags.
- * Strictly avoids inferring Scrapped from condition_grade or intake reason.
+ * Strictly avoids inferring Scrapped from condition_grade, intake reason, or raw intake disposition text.
  */
 export function formatFourChoiceOutcome(item) {
   const meta = (item?.ai_document_metadata && typeof item.ai_document_metadata === 'object')
@@ -103067,15 +103293,12 @@ export function formatFourChoiceOutcome(item) {
     };
   }
 
-  if (
-    workflowResolution === 'scrapped_no_reorder' ||
-    statusLower === 'scrapped' ||
-    statusLower === 'disposed'
-  ) {
+  if (isManuallyScrappedRecord(item)) {
     return {
       choiceKey: 'scrap',
       formType: null,
       isPickedUp: false,
+      isManuallyScrapped: true,
       hasDecision: true,
       claimNumber,
       timestamp: decisionTs,
@@ -103161,25 +103384,8 @@ export function formatFourChoiceOutcome(item) {
     };
   }
 
-  if (
-    dispLower === 'scrap' ||
-    dispLower.includes('scrap') ||
-    dispLower.includes('dispose') ||
-    dispLower.includes('claim rejected by vendor')
-  ) {
-    return {
-      choiceKey: 'scrap',
-      formType: null,
-      isPickedUp: false,
-      hasDecision: true,
-      claimNumber,
-      timestamp: decisionTs,
-      formattedTime,
-      shortStatus: 'Scrapped',
-      label: `Scrapped${tsSuffix}`,
-      badgeColor: 'bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-700'
-    };
-  }
+  // Note: Raw intake/triage `item.disposition` strings containing "scrap" or "dispose"
+  // are intentionally NOT treated as manually scrapped stock (handled strictly by isManuallyScrappedRecord above).
 
   if (dispLower === 'restock_good' || dispLower.includes('restock')) {
     return {

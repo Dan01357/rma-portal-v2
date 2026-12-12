@@ -12,6 +12,7 @@ import {
   formatSaveFileTimestamp,
   generateExcelReportRefNumber,
   getCleanSku,
+  isManuallyScrappedRecord,
   isRealSupplierName,
   isTestRecord,
   isTrashedRecord
@@ -118,7 +119,7 @@ export function buildRmaDailySummaryDataset({
       const wfRes = String(lineMeta.workflow_resolution || '').toLowerCase().trim();
       const statusLower = String(line.status || report.status || '').toLowerCase().trim();
       const isRestocked = outcome.choiceKey === 'restock' || wfRes === 'restocked' || statusLower === 'restocked';
-      const isScrapped = outcome.choiceKey === 'scrap' || wfRes === 'scrapped_no_reorder' || statusLower === 'scrapped' || statusLower === 'disposed';
+      const isScrapped = isManuallyScrappedRecord(lineWithParentMeta);
       const isPickedUp = outcome.isPickedUp;
 
       const pickedUpPcs = isPickedUp ? totalPieces : 0;

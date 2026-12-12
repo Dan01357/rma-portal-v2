@@ -689,9 +689,29 @@ export function appendSaveTimestampToFilename(filename, date = new Date()) {
 }
 
 /**
+ * Distinguishes explicit admin-assigned Manual Scrap from intake/triage auto-labeled raw `disposition` text.
+ * Auto-labeled scrap items are still physically in the warehouse and are NOT real scraps.
+ */
+export function isManuallyScrappedRecord(item) {
+  if (!item || typeof item !== 'object') return false;
+  const meta = (item.ai_document_metadata && typeof item.ai_document_metadata === 'object')
+    ? item.ai_document_metadata
+    : {};
+  const statusLower = String(item.status || '').toLowerCase().trim();
+  const workflowRes = String(meta.workflow_resolution || '').toLowerCase().trim();
+  const simpleDisp = String(meta.simple_rtv_disposition || '').toLowerCase().trim();
+  return (
+    statusLower === 'scrapped' ||
+    statusLower === 'disposed' ||
+    workflowRes === 'scrapped_no_reorder' ||
+    simpleDisp === 'scrap'
+  );
+}
+
+/**
  * Formats an RMA report's 4-Choice decision / pickup status into a human-readable label
  * with exact YYYY-MM-DD HH:mm date/time and normalized metadata flags.
- * Strictly avoids inferring Scrapped from condition_grade or intake reason.
+ * Strictly avoids inferring Scrapped from condition_grade, intake reason, or raw intake disposition text.
  */
 export function formatFourChoiceOutcome(item) {
   const meta = (item?.ai_document_metadata && typeof item.ai_document_metadata === 'object')
@@ -753,15 +773,12 @@ export function formatFourChoiceOutcome(item) {
     };
   }
 
-  if (
-    workflowResolution === 'scrapped_no_reorder' ||
-    statusLower === 'scrapped' ||
-    statusLower === 'disposed'
-  ) {
+  if (isManuallyScrappedRecord(item)) {
     return {
       choiceKey: 'scrap',
       formType: null,
       isPickedUp: false,
+      isManuallyScrapped: true,
       hasDecision: true,
       claimNumber,
       timestamp: decisionTs,
@@ -847,25 +864,8 @@ export function formatFourChoiceOutcome(item) {
     };
   }
 
-  if (
-    dispLower === 'scrap' ||
-    dispLower.includes('scrap') ||
-    dispLower.includes('dispose') ||
-    dispLower.includes('claim rejected by vendor')
-  ) {
-    return {
-      choiceKey: 'scrap',
-      formType: null,
-      isPickedUp: false,
-      hasDecision: true,
-      claimNumber,
-      timestamp: decisionTs,
-      formattedTime,
-      shortStatus: 'Scrapped',
-      label: `Scrapped${tsSuffix}`,
-      badgeColor: 'bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-700'
-    };
-  }
+  // Note: Raw intake/triage `item.disposition` strings containing "scrap" or "dispose"
+  // are intentionally NOT treated as manually scrapped stock (handled strictly by isManuallyScrappedRecord above).
 
   if (dispLower === 'restock_good' || dispLower.includes('restock')) {
     return {

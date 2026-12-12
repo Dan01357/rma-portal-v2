@@ -19,6 +19,7 @@ import {
   getCleanSku,
   getCreditMemoRmaNumbers,
   getItemNeedsReorder,
+  isManuallyScrappedRecord,
   isRealSupplierName,
   isTestRecord,
   isTrashedRecord,
@@ -373,11 +374,7 @@ export function buildRmaMatrixDataset({
         outcome.choiceKey === 'restock' ||
         workflowRes === 'restocked' ||
         statusLower === 'restocked';
-      const isScrapped =
-        outcome.choiceKey === 'scrap' ||
-        workflowRes === 'scrapped_no_reorder' ||
-        statusLower === 'scrapped' ||
-        statusLower === 'disposed';
+      const isScrapped = isManuallyScrappedRecord(lineWithParentMeta);
       const isReplaced =
         outcome.choiceKey === 'replacement' ||
         dispLower === 'supplier_exchange' ||

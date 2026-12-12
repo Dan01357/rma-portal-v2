@@ -14,6 +14,19 @@
 
 ---
 
+## ⏳ PENDING VERIFICATION — 2026-12-12 (Item #70)
+
+### 70. 3-Tab Audit Matrix Upgrade & Auto-Scrap vs. Manual Scrap Accounting Fix
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/utils/exportXlsx.js`, `src/utils/exportAuditMatrixXlsx.js`, `src/utils/exportMatrixXlsx.js`, `src/utils/exportSummaryXlsx.js`, `api/_lib/dailyMatrixEmailHandler.js`, `tests/unit/auditMatrixUpgrade.test.mjs`
+- **Unit Verification:** `node --test tests/unit/auditMatrixUpgrade.test.mjs` (3/3 passed).
+- **What to Verify with Playwright / Excel:**
+  1. Download `RMA-AUDITMATRIX` in Test Mode and Live Mode from `RMAMatrixExportModal` (and verify scheduled/manual email attachment parity).
+  2. Confirm **Row 3** displays the wrapped Formula & Positive/Negative Sign Guide (`H = I + J + K + L`, `(+) Self > 2nd Party | (0) Matched | (-) 2nd Party > Self`) directly above **Row 4** headers (`A–T`), with **Row 5+** data rows, zero merged cells, and zero frozen panes.
+  3. Confirm items with only auto-labeled raw `disposition: 'Scrap'` count in **`Pcs Not Returned` (`J`)** (never `0 / 0`), while explicitly admin-scrapped items count in **`Manually Scrapped (Pcs)` (`K`)** and restocked items count in **`Restocked (Pcs)` (`L`)**.
+  4. Confirm driver pickup columns (`M–P`: `Picked Up by Driver?`, `Driver Pickup Date & Time`, `Driver Name, ID & Truck Plate #`, `Pickup Ref / Claim # & Notes`) populate cleanly and align identically across `Result`, `Self`, and `Second Party`.
+
+---
+
 ## ✅ COMPLETED / FINISHED — 2026-12-11 (Items #67–#69 — SKIP)
 
 ### 67. System-Wide Test Mode vs. Live Mode Isolation

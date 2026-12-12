@@ -1063,7 +1063,7 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
         { label: 'Self Total Pcs', value: dataset.selfTotals.returned.toLocaleString() },
         { label: 'Net Variance Pcs', value: dataset.resultTotals.returned.toLocaleString() }
       ],
-      breakdownHtml: `<strong>3-Tab Reconciliation:</strong> Result (=Self - Second Party) across Total=${dataset.resultTotals.returned.toLocaleString()}, Not Returned Self=${dataset.selfTotals.notReturned.toLocaleString()}, Second Party=${dataset.secondPartyTotals.returned.toLocaleString()}`,
+      breakdownHtml: `<strong>3-Tab Reconciliation:</strong> Result (=Self - Second Party) across Returned=${dataset.resultTotals.returned.toLocaleString()}, Picked Up Self=${dataset.selfTotals.pickedUp.toLocaleString()}, Not Returned Self=${dataset.selfTotals.notReturned.toLocaleString()}, Manually Scrapped Self=${(dataset.selfTotals.manuallyScrapped || 0).toLocaleString()}, Second Party=${dataset.secondPartyTotals.returned.toLocaleString()}`,
       startDate,
       endDate,
       generatedManila,
@@ -1077,7 +1077,7 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
       sandboxEmail,
       footerLabel: 'Pingcon Marketing Operations • Automated Daily RMA-AUDITMATRIX (.xlsx)'
     });
-    const textBody = `${finalSubject}\nReport Ref #: ${auditReportRef}\n3 Tabs: Result (=Self - Second Party), Self, Second Party\nLines: ${dataset.lineCount}, Self Pcs: ${dataset.selfTotals.returned}, Second Party Pcs: ${dataset.secondPartyTotals.returned}, Variance: ${dataset.resultTotals.returned}\nTo: ${finalTo}${requestedTestMode && liveRecipientsPreview ? `\n[IF LIVE PRODUCTION -> TO: ${(liveRecipientsPreview.toList || []).join(', ') || 'None'}${(liveRecipientsPreview.ccList || []).length ? ` | CC: ${liveRecipientsPreview.ccList.join(', ')}` : ''}]` : ''}`;
+    const textBody = `${finalSubject}\nReport Ref #: ${auditReportRef}\n3 Tabs: Result (=Self - Second Party), Self, Second Party (Balance: H = I + J + K + L)\nLines: ${dataset.lineCount}, Self Returned: ${dataset.selfTotals.returned}, Self Picked Up: ${dataset.selfTotals.pickedUp}, Self Not Returned: ${dataset.selfTotals.notReturned}, Self Manual Scrap: ${dataset.selfTotals.manuallyScrapped || 0}, Second Party Pcs: ${dataset.secondPartyTotals.returned}, Net Variance: ${dataset.resultTotals.returned}\nTo: ${finalTo}${requestedTestMode && liveRecipientsPreview ? `\n[IF LIVE PRODUCTION -> TO: ${(liveRecipientsPreview.toList || []).join(', ') || 'None'}${(liveRecipientsPreview.ccList || []).length ? ` | CC: ${liveRecipientsPreview.ccList.join(', ')}` : ''}]` : ''}`;
 
     const smtp = createSmtpTransport();
     let emailMessageId = null;

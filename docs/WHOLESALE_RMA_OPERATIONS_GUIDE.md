@@ -910,3 +910,15 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
    - **Auto-Scrapped vs. Manually Scrapped Distinction:**
      - **Auto-Scrapped / Auto-Disposed (>10 Days)** items appear in dedicated **Section C: Items Past the 10-Day Pickup Window (Still Held at Warehouse — Available for Pickup)** with diplomatic wording reassuring suppliers that the physical units remain safely held and available for collection.
      - **Manually Scrapped / Disposed** items appear in **Section B (Completed / Resolved)** clearly marked **`Scrapped / Disposed (No Longer Available for Pickup)`**.
+
+
+---
+
+## 2026-12-12C Operational Updates: 3-Tab Audit Matrix Upgrade & Scrap vs. Not Returned Accounting Fix
+1. **Manual Scrap vs. Auto-Labeled Intake Scrap (`src/utils/rmaHelpers.js`, `exportAuditMatrixXlsx.js`, `exportMatrixXlsx.js`, `exportSummaryXlsx.js`):**
+   - Introduced `isManuallyScrappedRecord()` so only explicit admin resolutions (`status` in `['scrapped', 'disposed']`, `workflow_resolution === 'scrapped_no_reorder'`, or `simple_rtv_disposition === 'scrap'`) count as scrapped.
+   - Auto-labeled intake/triage `disposition` text containing `"scrap"` or `"dispose"` is no longer treated as scrapped; those items remain physically in warehouse stock and count in `Pcs Not Returned` across all 3 Excel workbooks.
+2. **Upgraded 3-Tab Audit Matrix (`RMA-AUDITMATRIX` / `RMASTATUS-AUDITMATRIX`):**
+   - Enforces the airtight 20-column (`A–T`) accounting identity **`Qty Returned (H) = Picked Up (I) + Not Returned (J) + Manually Scrapped (K) + Restocked (L)`** across all 3 tabs (`Result`, `Self`, `Second Party`) with live `=Self!<col><row>-'Second Party'!<col><row>` and `=SUM(...)` formulas.
+   - Adds aligned **Driver Pickup Details** (`M–P`: `Picked Up by Driver?`, `Driver Pickup Date & Time (YYYY-MM-DD HH:mm)`, `Driver Name, ID & Truck Plate #`, `Pickup Ref / Claim # & Notes`) with consolidated batch pickup inheritance.
+   - Adds a wrapped **Row 3 Formula & Positive/Negative Sign Guide** directly above **Row 4 Column Headers** (shifting data rows cleanly to Row 5+) while preserving zero merged cells, zero frozen panes, and strict Live vs. Test isolation across both portal downloads and scheduled email dispatches (`api/_lib/dailyMatrixEmailHandler.js`).

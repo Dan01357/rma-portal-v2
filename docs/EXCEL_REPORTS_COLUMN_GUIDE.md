@@ -166,38 +166,42 @@ A compact daily snapshot of all RMA lines reported within the selected day/windo
 
 Used to reconcile **our warehouse records (`Self`)** against **the counterparty's records (`Second Party`)** and automatically calculate any **discrepancy (`Result = Self - Second Party`)**.
 
-### Workbook Tabs
-1. **Tab 1 — `Result`**: Live Excel formula variance (`Tab 2 Self - Tab 3 Second Party`). `0` means both sides match.
+### Workbook Tabs & Row Structure
+1. **Tab 1 — `Result`**: Live Excel formula variance (`=Self!<col><row>-'Second Party'!<col><row>`). `0` means both sides match; `(+)` means Self/Warehouse recorded more than 2nd Party; `(-)` means 2nd Party recorded more than Self.
 2. **Tab 2 — `Self`**: Our internal warehouse/portal counts.
 3. **Tab 3 — `Second Party`**: Counterparty's confirmed counts (Supplier's count for Supplier RTV; Customer's count for Customer Hub).
+4. **Row Layout (Zero Merged Cells, Zero Frozen Panes):**
+   - **Row 1:** Report Title & Reference Number
+   - **Row 2:** Metadata Subtitle (Period, Generated PHT, Totals)
+   - **Row 3:** **Formula & Positive/Negative Sign Guide** (wrapped light-blue banner directly above column headers explaining `H = I + J + K + L` and `(+) / (0) / (-)`)
+   - **Row 4:** Bold Navy Column Headers (`A–T`, strictly aligned across all 3 tabs)
+   - **Row 5+:** Data Rows + final `TOTAL` row with live `=SUM(<col>5:<col><lastRow>)`
 
-### 3A. Supplier (Supplier RTV) Columns
-| Col | Column Header | Tab 2 (`Self`) / Tab 3 (`Second Party`) | Tab 1 (`Result`) |
-|---|---|---|---|
-| **A** | `Serial No.` | Sequential line number. | Sequential line number. |
-| **B** | `RMA Number` | Supplier RTV RMA ID. | Supplier RTV RMA ID. |
-| **C** | `Date Reported (YYYY-MM-DD HH:mm)` | Date/time RTV was reported. | Date/time RTV was reported. |
-| **D** | `Supplier Name` | Supplier name (or `Pending Assignment`). | Supplier name. |
-| **E** | `SKU` | Internal product SKU. | Internal product SKU. |
-| **F** | `Barcode` | Product barcode. | Product barcode. |
-| **G** | `Product Description` | Product name/description. | Product name/description. |
-| **H** | `Qty Returned (Pcs)` / `Variance Returned (Self - 2nd Party)` | Pieces reported for return (Self vs. Supplier's record). | `Self - Second Party` variance in returned pieces. |
-| **I** | `Picked Up (Pcs)` / `Variance Picked Up (Self - 2nd Party)` | Pieces picked up by supplier driver (Self vs. Supplier's record). | `Self - Second Party` variance in picked-up pieces. |
-| **J** | `Pcs Not Returned` / `Variance Not Returned (Self - 2nd Party)` | Pieces still pending pickup (Self vs. Supplier's record). | `Self - Second Party` variance in unreturned pieces. |
+> **Strict Quantity Equation & Scrap Rule:** Every row balances strictly as **`Qty Returned (H) = Picked Up (I) + Not Returned (J) + Manually Scrapped (K) + Restocked (L)`**. Only explicit admin-assigned scraps (`status` in `['scrapped', 'disposed']`, `workflow_resolution === 'scrapped_no_reorder'`, or `simple_rtv_disposition === 'scrap'`) count in **`Manually Scrapped (K)`**. Auto-labeled / intake-suggested raw `disposition` scrap text is **NOT** treated as scrapped and stays counted in **`Pcs Not Returned (J)`** (with identical parity in Overall RMA Matrix and Daily RMA Summary).
 
-### 3B. Customer (Customer Hub) Columns
-| Col | Column Header | Tab 2 (`Self`) / Tab 3 (`Second Party`) | Tab 1 (`Result`) |
+### 3A. Aligned Columns (`A–T`) Across Supplier RTV & Customer Hub
+| Col | Column Header (`Tab 2 Self` & `Tab 3 Second Party`) | Tab 1 (`Result`) Header & Live Formula | Explanation |
 |---|---|---|---|
-| **A** | `Serial No.` | Sequential line number. | Sequential line number. |
-| **B** | `RMA Number` | Customer Hub RMA ID. | Customer Hub RMA ID. |
-| **C** | `Date Reported (YYYY-MM-DD HH:mm)` | Date/time customer reported return. | Date/time customer reported return. |
-| **D** | `Supplier Name` | Product's supplier (from catalog) or `Pending Assignment`. | Supplier name. |
-| **E** | `SKU` | Internal product SKU. | Internal product SKU. |
-| **F** | `Barcode` | Product barcode. | Product barcode. |
-| **G** | `Product Description` | Product name/description. | Product name/description. |
-| **H** | `Qty Returned (Pcs)` / `Variance Returned (Self - 2nd Party)` | Pieces customer requested to return (Our record vs. Customer's record). | `Self - Second Party` variance in returned pieces. |
-| **I** | `Picked Up (Pcs)` / `Variance Picked Up (Self - 2nd Party)` | Pieces picked up from customer (Our record vs. Customer's record). | `Self - Second Party` variance in picked-up pieces. |
-| **J** | `Pcs Not Returned` / `Variance Not Returned (Self - 2nd Party)` | Pieces still awaiting pickup from customer (Our record vs. Customer's record). | `Self - Second Party` variance in unreturned pieces. |
+| **A** | `Serial No.` | `Serial No.` | Sequential line number (`1, 2, 3...`). |
+| **B** | `RMA Number` | `RMA Number` | Unique RMA tracking ID. |
+| **C** | `Date Reported (YYYY-MM-DD HH:mm)` | `Date Reported (YYYY-MM-DD HH:mm)` | Exact date/time reported (PHT). |
+| **D** | `Supplier Name` | `Supplier Name` | Explicitly assigned supplier name (or `Pending Assignment`). |
+| **E** | `SKU` | `SKU` | Internal product SKU. |
+| **F** | `Barcode` | `Barcode` | Product barcode. |
+| **G** | `Product Description` | `Product Description` | Product name/description. |
+| **H** | `Qty Returned (Pcs)` | `Variance Returned (Self - 2nd Party)` (`=Self!H<r>-'Second Party'!H<r>`) | Total returned pieces (`H = I + J + K + L`). |
+| **I** | `Picked Up (Pcs)` | `Variance Picked Up (Self - 2nd Party)` (`=Self!I<r>-'Second Party'!I<r>`) | Pieces physically picked up by driver. |
+| **J** | `Pcs Not Returned` | `Variance Not Returned (Self - 2nd Party)` (`=Self!J<r>-'Second Party'!J<r>`) | Unreturned warehouse stock (`H - I - K - L`), including auto-labeled intake scrap. |
+| **K** | `Manually Scrapped (Pcs)` | `Variance Manually Scrapped (Self - 2nd Party)` (`=Self!K<r>-'Second Party'!K<r>`) | Explicit admin-assigned manual scrap only. |
+| **L** | `Restocked (Pcs)` | `Variance Restocked (Self - 2nd Party)` (`=Self!L<r>-'Second Party'!L<r>`) | Pieces restocked back into good inventory. |
+| **M** | `Picked Up by Driver?` | `Picked Up by Driver?` | `Yes` / `No` driver handover confirmation. |
+| **N** | `Driver Pickup Date & Time (YYYY-MM-DD HH:mm)` | `Driver Pickup Date & Time (YYYY-MM-DD HH:mm)` | Actual driver pickup timestamp (PHT), including consolidated batch inheritance. |
+| **O** | `Driver Name, ID & Truck Plate #` | `Driver Name, ID & Truck Plate #` | Formatted `Driver Name [ID Type: ID #] (Truck Plate #)`. |
+| **P** | `Pickup Ref / Claim # & Notes` | `Pickup Ref / Claim # & Notes` | Linked Claim / RTV / BUF / Credit Memo # and pickup notes (if any). |
+| **Q** | `Unit Price (Non-VAT, PHP)` | `Unit Price (Non-VAT, PHP)` | Unit price excluding 12% VAT. |
+| **R** | `Unit Price (w/ 12% VAT, PHP)` | `Unit Price (w/ 12% VAT, PHP)` | Unit price including 12% VAT. |
+| **S** | `Total Price (Non-VAT, PHP)` | `Variance Total Price (Non-VAT, PHP)` (`=Self!S<r>-'Second Party'!S<r>`) | Extended Non-VAT value (`H × Q`). |
+| **T** | `Total Price (w/ 12% VAT, PHP)` | `Variance Total Price (w/ 12% VAT, PHP)` (`=Self!T<r>-'Second Party'!T<r>`) | Extended VAT-inclusive value (`H × R`). |
 
 
 ---
