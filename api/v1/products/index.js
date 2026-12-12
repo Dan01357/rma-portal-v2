@@ -1,5 +1,6 @@
 import { supabase } from '../../_lib/supabase.js';
 import { requireApiKey, sendJson, setCorsHeaders } from '../../_lib/auth.js';
+import { applyDefaultVersionToProduct, mergeProductVersionOnSave } from '../../_lib/productVersioning.js';
 
 export default async function handler(req, res) {
   setCorsHeaders(res);
@@ -49,7 +50,7 @@ export default async function handler(req, res) {
         total: count || 0,
         limit: numLimit,
         offset: numOffset,
-        data: data || []
+        data: (data || []).map((row) => applyDefaultVersionToProduct(row))
       });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: 'SERVER_ERROR', message: err.message });
@@ -74,7 +75,13 @@ export default async function handler(req, res) {
         supplier_name = 'Savemore',
         brand_name,
         unit_name = 'pc',
-        image_url
+        image_url,
+        version_mode = 'auto',
+        version_label = '',
+        set_as_default = true,
+        barcode_role,
+        replaces_barcode,
+        replaced_by_barcode
       } = body || {};
 
       if (!barcode || !name) {
@@ -93,7 +100,7 @@ export default async function handler(req, res) {
       if (id !== undefined && id !== null && /^\d+$/.test(String(id).trim())) {
         const { data: byId } = await supabase
           .from('products')
-          .select('id, barcode, code')
+          .select('*')
           .eq('id', Number(id))
           .limit(1);
         if (byId && byId.length > 0) existingRow = byId[0];
@@ -101,46 +108,74 @@ export default async function handler(req, res) {
       if (!existingRow) {
         const { data: byBarcode } = await supabase
           .from('products')
-          .select('id, barcode, code')
+          .select('*')
           .eq('barcode', cleanBarcode)
           .limit(1);
         if (byBarcode && byBarcode.length > 0) existingRow = byBarcode[0];
       }
 
+      const versionMerged = mergeProductVersionOnSave(
+        existingRow,
+        {
+          code: cleanCode,
+          name: String(name).trim(),
+          price: parseFloat(price) || 0,
+          price_with_vat: parseFloat(price_with_vat) || 0,
+          supplier_name: supplier_name ? String(supplier_name).trim() : 'Savemore',
+          brand_name: brand_name ? String(brand_name).trim() : null,
+          unit_name: unit_name || 'pc',
+          image_url: image_url || null
+        },
+        {
+          mode: version_mode,
+          setAsDefault: set_as_default !== false,
+          label: version_label,
+          updatedBy: client.name
+        }
+      );
+
       const payload = {
         barcode: cleanBarcode,
-        name: String(name).trim(),
-        code: cleanCode,
-        price: parseFloat(price) || 0,
-        price_with_vat: parseFloat(price_with_vat) || 0,
-        supplier_name: supplier_name ? String(supplier_name).trim() : 'Savemore',
-        brand_name: brand_name ? String(brand_name).trim() : null,
-        unit_name: unit_name || 'pc',
-        image_url: image_url || null,
+        ...versionMerged.topLevelDbFields,
+        sku_versions: versionMerged.sku_versions,
+        default_version_id: versionMerged.default_version_id,
+        ...(barcode_role !== undefined ? { barcode_role: ['active', 'new', 'old'].includes(String(barcode_role).toLowerCase()) ? String(barcode_role).toLowerCase() : 'active' } : {}),
+        ...(replaces_barcode !== undefined ? { replaces_barcode: replaces_barcode ? String(replaces_barcode).trim() : null } : {}),
+        ...(replaced_by_barcode !== undefined ? { replaced_by_barcode: replaced_by_barcode ? String(replaced_by_barcode).trim() : null } : {}),
         is_verified: true,
         updated_at: new Date().toISOString()
       };
 
-      let data = null;
-      let error = null;
+      const executeWrite = async (p) => {
+        if (existingRow?.id) {
+          return await supabase
+            .from('products')
+            .update(p)
+            .eq('id', existingRow.id)
+            .select('*')
+            .single();
+        }
+        return await supabase
+          .from('products')
+          .insert(p)
+          .select('*')
+          .single();
+      };
 
-      if (existingRow?.id) {
-        const resUpd = await supabase
-          .from('products')
-          .update(payload)
-          .eq('id', existingRow.id)
-          .select('*')
-          .single();
-        data = resUpd.data;
-        error = resUpd.error;
-      } else {
-        const resIns = await supabase
-          .from('products')
-          .insert(payload)
-          .select('*')
-          .single();
-        data = resIns.data;
-        error = resIns.error;
+      let { data, error } = await executeWrite(payload);
+
+      // Strip unknown columns defensively if migration hasn't run yet
+      for (let attempt = 0; attempt < 6 && error; attempt++) {
+        const errMsg = String(error?.message || '');
+        const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column products\.([a-zA-Z0-9_]+) does not exist/i);
+        if (colMatch && colMatch[1] && colMatch[1] in payload) {
+          delete payload[colMatch[1]];
+          const retry = await executeWrite(payload);
+          data = retry.data;
+          error = retry.error;
+        } else {
+          break;
+        }
       }
 
       if (error) {
@@ -150,7 +185,7 @@ export default async function handler(req, res) {
       return sendJson(res, existingRow ? 200 : 201, {
         success: true,
         message: `Product ${data.name} (${data.barcode}${data.code ? ` / ${data.code}` : ''}) ${existingRow ? 'updated' : 'created'} successfully by ${client.name}.`,
-        data
+        data: applyDefaultVersionToProduct(data)
       });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: 'SERVER_ERROR', message: err.message });

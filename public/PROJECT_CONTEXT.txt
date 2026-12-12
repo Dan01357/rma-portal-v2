@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-12T02:38:30.797Z
+Generated At: 2026-12-12T03:28:51.923Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -59,6 +59,7 @@ rma-portal-v2/
 │   │   │   │   ├── lookupHandler.js
 │   │   │   │   ├── mockProducts.js
 │   │   │   │   ├── openapiRegistry.js
+│   │   │   │   ├── productVersioning.js
 │   │   │   │   ├── rmaApiSerializer.js
 │   │   │   │   ├── rmaEmailEditHandler.js
 │   │   │   │   ├── smtpMailer.js
@@ -98,7 +99,9 @@ rma-portal-v2/
 │   │   │   │   │   │   └── v0.9.129-s66-g8e49138c4a55/
 │   │   │   │   │   │           ├── 00200f225bfe1b34e733a61830e88c7524f2ecde6bb3cf87b2598ab24b4f69dd.json
 │   │   │   │   │   │           ├── 01d4f7767f2bf432bf34506e5ff5e6d82d79949d2b130c0fefce2b023e85cd1e.json
+│   │   │   │   │   │           ├── 074b8894989d8723b7cbb1e02c0da3cffda33e2cc3ae59622dfbb6581466cab8.json
 │   │   │   │   │   │           ├── 0cffa121ad78c6b1b517fbcf20eca9b7ccfe24fea06746895bc5403f833d71ef.json
+│   │   │   │   │   │           ├── 2bdc99db7a823cbdf1d4ffd7d5e9965f928f6a92f4e24f12043c5628c343a72a.json
 │   │   │   │   │   │           ├── 343edba45815c2cdfab2cb7d325171fbebfb0fdb8834107f5560bfdcc39db4af.json
 │   │   │   │   │   │           ├── 4052954c965239165a92b890e4dc2ec52a60eb25d342ceb03fd209747fa0f854.json
 │   │   │   │   │   │           ├── 43c6759b7920b2a6b6e118ecdcd3c9c405b7d055afd2f86b8b2d84b72c1c1e3c.json
@@ -106,16 +109,22 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 4d4154add1956ecac5ab670f9964ce10b348479777c78f09b2da85b3f1116868.json
 │   │   │   │   │   │           ├── 50b5820f012f6c8a46705e42ec9416c6fdcae23664f18f6838ab6052a4eda2b3.json
 │   │   │   │   │   │           ├── 5358ed8ac9075265326c25d06c16fcdd43584b8565c613d605b666ec189bf32d.json
+│   │   │   │   │   │           ├── 5371065e5bf5b387c6b6e9e276360ebba44b2210a264cb168901350f8a69c917.json
 │   │   │   │   │   │           ├── 54c4d276977eea649b55699e0d7ccb28bd03af71ddd51539894a54fb09b40c99.json
+│   │   │   │   │   │           ├── 55176c22f60e2e384ee385d83d28adcbd863a97053d5074d0f8f76beba57b498.json
 │   │   │   │   │   │           ├── 6786978bd837b89453502bff3562cfab0e92d37e542049367b9ba2acd4a16813.json
 │   │   │   │   │   │           ├── 67dec1826565474f3fa0f13097030921d9760a7ca4d05a9fb2ebedf5cbaa3878.json
 │   │   │   │   │   │           ├── 7fcebc7bceb7a6e2d368d87aa5f14429b57b45eac874f0ec449dab490e2e1b21.json
+│   │   │   │   │   │           ├── 8517dc75cbe232c018dda5bd060a9feaf070b1d4d27b325ca4fd61a476b4dc19.json
 │   │   │   │   │   │           ├── 86bc40a7fea971ce6a6eecd0263bfd1774abc0b5fc9697c098bea2ead39c3486.json
 │   │   │   │   │   │           ├── 896efad610fb2f80a7a6f4d4d8f57786213698886dc8c389efbc3064f10500ee.json
 │   │   │   │   │   │           ├── 8cdf9289ac3c79d92811c6607eb000bf03cf94f2b3eaa51fc318ef1217497fcd.json
 │   │   │   │   │   │           ├── 9018032cb842b0a860b3acebda06af332112a2d64b96efa178927b988d535a74.json
 │   │   │   │   │   │           ├── 9578d90cac0803b7343d6965349fbf22dc4d07c0f7617db261447e14a129a5f9.json
 │   │   │   │   │   │           ├── b8f18090406962acde763b0a21783b4b94c9b67e83b74ddadcefcef734162960.json
+│   │   │   │   │   │           ├── bb9231239a6ec3e4397c7dc5bc05314bfa4c2f6463b1eda3fb542d7b21d5ec3c.json
+│   │   │   │   │   │           ├── cb768bfe940e7e2494fa091f0ef1d409ad8172cf42548a59eab5717a0f86d8df.json
+│   │   │   │   │   │           ├── d88cb003cc2dda07999acc336a3cd6cf6b20549cff3632a32a186ec7a31a65a4.json
 │   │   │   │   │   │           ├── d960d477cd485fa6f2b98bcb56ad199bf780a3926289f33bfcfeb6f5d329efa7.json
 │   │   │   │   │   │           ├── df49224805b1d7158f4638af787d8e586972bad791dfb5436957ecd25e956366.json
 │   │   │   │   │   │           └── ec058eb30c748e462035f46b8522ae81a606ccfd6cf325fc18528857d3ab4938.json
@@ -128,7 +137,6 @@ rma-portal-v2/
 │   │   ├── .graphify_labels.pending.json
 │   │   ├── .graphify_partition_cache.json
 │   │   ├── .graphify_root
-│   │   ├── .rebuild.lock
 │   │   ├── GRAPH_REPORT.md
 │   │   ├── graph.html
 │   │   ├── graph.json
@@ -250,6 +258,7 @@ rma-portal-v2/
 │   │   │   │   ├── pickupFormDescriptors.js
 │   │   │   │   ├── pickupFormPdf.js
 │   │   │   │   ├── printIsolatedElement.js
+│   │   │   │   ├── productVersioning.js
 │   │   │   │   ├── qrDownload.js
 │   │   │   │   ├── rmaAlertXlsx.js
 │   │   │   │   ├── rmaHelpers.js
@@ -273,6 +282,7 @@ rma-portal-v2/
 │   │   │   │   ├── customerSupplierSeparation.test.mjs
 │   │   │   │   ├── dailyFollowUpHandler.test.mjs
 │   │   │   │   ├── externalEmailPolicy.test.mjs
+│   │   │   │   ├── productVersioning.test.mjs
 │   │   │   │   ├── rmaFixes20261205.test.mjs
 │   │   │   │   ├── rmaFixes20261209.test.mjs
 │   │   │   │   ├── signatoryAndPdfLayout.test.mjs
@@ -297,6 +307,7 @@ rma-portal-v2/
 │   │   ├── 16-batch-2026-12-09-verification.spec.js
 │   │   ├── 17-batch-2026-12-10-verification.spec.js
 │   │   ├── 18-batch-2026-12-11-verification.spec.js
+│   │   ├── 19-product-versioning-and-suppliers.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -335,6 +346,7 @@ rma-portal-v2/
 ├── index.html
 ├── migrate_flatten_legacy_batch_rmas.sql
 ├── migrate_flexible_sku_barcode_defaults.sql
+├── migrate_product_versioning_and_barcode_linking.sql
 ├── optimize_free_tier_indexes.sql
 ├── package-lock.json
 ├── package.json
@@ -1904,6 +1916,57 @@ FROM ranked_by_sku r
 WHERE p.id = r.id AND r.rn = 1;
 
 --- END FILE: migrate_flexible_sku_barcode_defaults.sql ---
+
+--- START FILE: migrate_product_versioning_and_barcode_linking.sql ---
+-- ==============================================================================
+-- MIGRATION: Barcode/SKU Same-Row Versioning & Cross-Barcode Transition Linking
+-- Table: public.products
+-- Safe, backward-compatible, idempotent migration (zero downtime)
+-- ==============================================================================
+
+-- 1. Case A (Same Barcode, Changed SKU / Price / Description / Metadata):
+--    Store historical & current versions on the same barcode row, with an
+--    explicit pointer to the currently active Default version used by scanners.
+--    Top-level columns on public.products are always mirrored to the active
+--    Default version for 100% backwards compatibility with existing queries,
+--    bulk imports, and RMA records.
+ALTER TABLE public.products
+  ADD COLUMN IF NOT EXISTS sku_versions jsonb NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS default_version_id text;
+
+-- 2. Case B (Changed Barcode, Same SKU / Information):
+--    Separate rows per barcode, with explicit Old Barcode <-> New Barcode
+--    lineage metadata so staff can clearly see barcode transitions on both rows.
+ALTER TABLE public.products
+  ADD COLUMN IF NOT EXISTS barcode_role text DEFAULT 'active',
+  ADD COLUMN IF NOT EXISTS replaces_barcode text,
+  ADD COLUMN IF NOT EXISTS replaced_by_barcode text;
+
+-- Constrain barcode_role safely if not already constrained
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'products_barcode_role_check'
+      AND conrelid = 'public.products'::regclass
+  ) THEN
+    ALTER TABLE public.products
+      ADD CONSTRAINT products_barcode_role_check
+      CHECK (barcode_role IS NULL OR barcode_role IN ('active', 'new', 'old'));
+  END IF;
+END $$;
+
+-- 3. Lightweight partial indexes for fast Old <-> New barcode lineage lookups
+CREATE INDEX IF NOT EXISTS idx_products_replaces_barcode
+  ON public.products (replaces_barcode)
+  WHERE replaces_barcode IS NOT NULL AND TRIM(replaces_barcode) <> '';
+
+CREATE INDEX IF NOT EXISTS idx_products_replaced_by_barcode
+  ON public.products (replaced_by_barcode)
+  WHERE replaced_by_barcode IS NOT NULL AND TRIM(replaced_by_barcode) <> '';
+
+--- END FILE: migrate_product_versioning_and_barcode_linking.sql ---
 
 --- START FILE: optimize_free_tier_indexes.sql ---
 -- ==============================================================================
@@ -6248,6 +6311,26 @@ Each test scenario defines:
      - In **Test Mode**, click **Preview (Dry Run)** (`[data-testid="preview-weekly-supplier-report-btn"]`) and verify `[data-testid="weekly-supplier-report-preview-panel"]` renders grouped suppliers, Section A/B/C counts (Auto-Scrapped items shown in Section C as still physically held at the warehouse; Manually Scrapped items shown in Section B as no longer available for pickup), suppression banner when OFF, and HTML preview iframe.
      - Click **Send Test Consolidated Report Now** (`[data-testid="send-test-weekly-supplier-report-btn"]`) and assert safe Test Mode dispatch with `.xlsx` attachment and zero emails sent to live suppliers.
 
+---
+
+## ✅ VERIFIED — Batch 2026-12-12C (Multi-Supplier Display Polish & Barcode/SKU Versioning + Old/New Barcode Linking)
+- **Status:** ✅ Verified via Playwright (`tests/19-product-versioning-and-suppliers.spec.js` — 3/3 passed) & Unit Tests (`tests/unit/productVersioning.test.mjs` — 5/5 passed)
+- **Files Changed:** `migrate_product_versioning_and_barcode_linking.sql`, `src/utils/productVersioning.js`, `api/_lib/productVersioning.js`, `src/services/catalogService.js`, `api/_lib/lookupHandler.js`, `api/v1/products/index.js`, `api/v1/products/[id].js`, `api/_lib/schemas/products.schema.js`, `src/components/SavedProductsTab.jsx`, `src/components/ProductEditModal.jsx`, `src/components/HowItWorksModal.jsx`, `src/App.jsx`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`
+- **What to Verify with Playwright:**
+  1. **Multi-Supplier Display Only (Zero Logic Changes):**
+     - Open **Admin → Verified Products Catalog** in both **Rows List (Table)** and **Grid Cards** views.
+     - Assert single-supplier products render `[data-testid="product-suppliers-single"]` with a clean neutral single-vendor chip, while multi-supplier products render `[data-testid="product-suppliers-multi"]` showing an explicit `N Suppliers` badge, highlighted Primary supplier (`[data-testid="product-supplier-primary"]`), and additional supplier pill(s) (`[data-testid="product-supplier-additional"]`) with `+N more` expand/collapse when > 2 additional suppliers exist.
+     - Confirm supplier filtering, search, emailing, and `Pending Assignment` rules remain unchanged.
+  2. **Case A — Same Barcode, Changed SKU / Price / Description (Same-Row History & Default Selection):**
+     - Edit an existing saved product's SKU, Product Name, and Price with **"Save as new version & set as Default"** selected (`[data-testid="product-versioning-section"]`) and an optional change note (`[data-testid="product-version-label-input"]`).
+     - Assert the barcode stays on **one single row** (no duplicate row) and displays `[data-testid="product-versions-badge"]` (`Default • 2 Versions`).
+     - Click `[data-testid="product-versions-badge"]` to open `[data-testid="barcode-versions-modal"]`, assert both old and new versions are listed, and click **`Set as Default`** (`[data-testid="version-set-default-btn"]`) on the older version.
+     - Verify the row's displayed SKU/Name/Price immediately switches to the newly selected Default version, and verify scanning/looking up that barcode on the intake form (`GET /api/v1/products/lookup?barcode=...`) automatically prefills using the currently selected Default version.
+  3. **Case B — Changed Barcode, Same SKU / Info (Separate Rows + Old/New Barcode Linking):**
+     - Click **Add Product**, enter a **new barcode** with an **existing SKU**, verify the **Shared SKU (Barcode Transition)** panel pre-selects `New / Current Barcode` (`[data-testid="product-barcode-role-select"]`) replacing the existing sibling barcode (`[data-testid="product-replaces-barcode-select"]`), and save.
+     - Assert a separate row is created for the new barcode, the new row displays `[data-testid="barcode-role-new"]` (`New Barcode` + `← Old: <oldBarcode>`), and the old row displays `[data-testid="barcode-role-old"]` (`Old Barcode` + `→ New: <newBarcode>`).
+     - Scan the old barcode on the intake form and assert it still auto-fills cleanly while displaying the non-blocking `[data-testid="scanner-old-barcode-notice"]` pill.
+
 --- END FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
 
 --- START FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
@@ -6286,7 +6369,10 @@ flowchart TD
 ### Consolidated Enterprise Operational Architecture
 
 The Admin Workspace provides 4 crystal-clear, segregated operational hubs:
-1. **Saved Products Catalog** (`adminActiveTab === 'products'`): Verified master SKU catalog with multi-vendor auto-suggest, ERP sync, **Unique Barcode / Multi-Barcode SKU Mapping**, and **Display-Only Multi-Supplier Visibility**. Each barcode maps to **one single catalog row** (saving an updated SKU for an existing barcode updates that row in place rather than creating duplicates), while a single SKU can have **multiple barcodes** (e.g., after manufacturer packaging/barcode changes), creating separate rows badged `Shared (N Barcodes)` with a `Shared SKUs` filter. Each item also displays all real supplier names seen across existing catalog and RMA records (strictly for operator visibility—emailing and `Pending Assignment` rules are unchanged).
+1. **Saved Products Catalog** (`adminActiveTab === 'products'`): Verified master SKU catalog with multi-vendor auto-suggest, ERP sync, **Same-Row Barcode/SKU Versioning (Case A)**, **Cross-Barcode Old/New Transition Linking (Case B)**, and **Display-Only Multi-Supplier Visibility**.
+   - **Case A (Same Barcode, Changed SKU / Price / Name / Info):** Kept on **one single row** per barcode. Both old and new versions are preserved in `sku_versions` with a selectable **Default** (`default_version_id`) mirrored to top-level columns so future barcode scans automatically prefill and save using the active Default version.
+   - **Case B (Changed Barcode, Same SKU / Info):** Saved as separate rows per barcode (`1 SKU → Many Barcodes`) with explicit **Old Barcode ↔ New Barcode** transition badges (`barcode_role`, `replaces_barcode`, `replaced_by_barcode`, plus chronological fallback for legacy shared-SKU rows) and clickable jump-to-barcode links on both rows.
+   - **Display-Only Multi-Supplier Clarity:** Visually distinguishes single-supplier items from multi-supplier items (`N Suppliers` indicator + Primary catalog supplier + additional suppliers seen in existing records, with `+N more` overflow toggle) strictly for operator visibility without altering supplier resolution, emailing, or `Pending Assignment` rules.
 2. **Customer RMA Hub (Inbound Logistics & Credit Memos Ledger)** (`adminActiveTab === 'customer_reports'`): Unified inbound returns (`rma_type: 'customer_inbound'`), billing document matching (`SI#`/`DR#`/`PO#`), Pickup Team Dispatch (backed by **Customer Directory** pickup destinations, exact addresses, Timestamp Camera proof photos, and enterprise `[Pickup Team Dispatched]` email notifications) → Warehouse Receipt → Resolution workflow, and an integrated **`Credit Memos Ledger`** sub-tab (in both Live Mode and Test Mode Sandbox) with 12% VAT math and multi-copy US Letter vouchers. **Strict Stream Isolation:** Customer Hub RMAs carry **zero** `supplier_name` or Supplier Directory linkage and never trigger the Supplier RTV 10-Calendar-Day Pickup Countdown; supplier assignment occurs **only** when explicitly forwarded to Supplier RTV.
 3. **Supplier Hub (RTV Claims)** (`adminActiveTab === 'supplier_claims'`): Unified vendor reverse logistics for warehouse floor defects (`rma_type: 'supplier_outbound'`), 10-Calendar-Day Pickup Follow-Up SLA tracking, and 4-Choice RTV dispositions (`SupplierClaimsTab.jsx`), supporting single and batch vendor debit notes with sequential RTV IDs (`RTV-` / `RTV-TEST-`).
 4. **Directory & Locations** (`customer_directory`, `supplier_directory`, `warehouse_locations`): Persistent **Customer Directory** (`customer_directory_store` / `test_customer_directory_store`) storing customer/store names, exact pickup addresses, site contacts, and To/CC emails alongside **Supplier Directory** (`supplier_directory_store` / `test_supplier_directory_store`) and **Warehouse Locations & GPS** — all with strict Live vs. Test Mode storage isolation.
@@ -9690,6 +9776,7 @@ export default async function handler(req, res) {
 --- START FILE: api/v1/products/index.js ---
 import { supabase } from '../../_lib/supabase.js';
 import { requireApiKey, sendJson, setCorsHeaders } from '../../_lib/auth.js';
+import { applyDefaultVersionToProduct, mergeProductVersionOnSave } from '../../_lib/productVersioning.js';
 
 export default async function handler(req, res) {
   setCorsHeaders(res);
@@ -9739,7 +9826,7 @@ export default async function handler(req, res) {
         total: count || 0,
         limit: numLimit,
         offset: numOffset,
-        data: data || []
+        data: (data || []).map((row) => applyDefaultVersionToProduct(row))
       });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: 'SERVER_ERROR', message: err.message });
@@ -9764,7 +9851,13 @@ export default async function handler(req, res) {
         supplier_name = 'Savemore',
         brand_name,
         unit_name = 'pc',
-        image_url
+        image_url,
+        version_mode = 'auto',
+        version_label = '',
+        set_as_default = true,
+        barcode_role,
+        replaces_barcode,
+        replaced_by_barcode
       } = body || {};
 
       if (!barcode || !name) {
@@ -9783,7 +9876,7 @@ export default async function handler(req, res) {
       if (id !== undefined && id !== null && /^\d+$/.test(String(id).trim())) {
         const { data: byId } = await supabase
           .from('products')
-          .select('id, barcode, code')
+          .select('*')
           .eq('id', Number(id))
           .limit(1);
         if (byId && byId.length > 0) existingRow = byId[0];
@@ -9791,46 +9884,74 @@ export default async function handler(req, res) {
       if (!existingRow) {
         const { data: byBarcode } = await supabase
           .from('products')
-          .select('id, barcode, code')
+          .select('*')
           .eq('barcode', cleanBarcode)
           .limit(1);
         if (byBarcode && byBarcode.length > 0) existingRow = byBarcode[0];
       }
 
+      const versionMerged = mergeProductVersionOnSave(
+        existingRow,
+        {
+          code: cleanCode,
+          name: String(name).trim(),
+          price: parseFloat(price) || 0,
+          price_with_vat: parseFloat(price_with_vat) || 0,
+          supplier_name: supplier_name ? String(supplier_name).trim() : 'Savemore',
+          brand_name: brand_name ? String(brand_name).trim() : null,
+          unit_name: unit_name || 'pc',
+          image_url: image_url || null
+        },
+        {
+          mode: version_mode,
+          setAsDefault: set_as_default !== false,
+          label: version_label,
+          updatedBy: client.name
+        }
+      );
+
       const payload = {
         barcode: cleanBarcode,
-        name: String(name).trim(),
-        code: cleanCode,
-        price: parseFloat(price) || 0,
-        price_with_vat: parseFloat(price_with_vat) || 0,
-        supplier_name: supplier_name ? String(supplier_name).trim() : 'Savemore',
-        brand_name: brand_name ? String(brand_name).trim() : null,
-        unit_name: unit_name || 'pc',
-        image_url: image_url || null,
+        ...versionMerged.topLevelDbFields,
+        sku_versions: versionMerged.sku_versions,
+        default_version_id: versionMerged.default_version_id,
+        ...(barcode_role !== undefined ? { barcode_role: ['active', 'new', 'old'].includes(String(barcode_role).toLowerCase()) ? String(barcode_role).toLowerCase() : 'active' } : {}),
+        ...(replaces_barcode !== undefined ? { replaces_barcode: replaces_barcode ? String(replaces_barcode).trim() : null } : {}),
+        ...(replaced_by_barcode !== undefined ? { replaced_by_barcode: replaced_by_barcode ? String(replaced_by_barcode).trim() : null } : {}),
         is_verified: true,
         updated_at: new Date().toISOString()
       };
 
-      let data = null;
-      let error = null;
+      const executeWrite = async (p) => {
+        if (existingRow?.id) {
+          return await supabase
+            .from('products')
+            .update(p)
+            .eq('id', existingRow.id)
+            .select('*')
+            .single();
+        }
+        return await supabase
+          .from('products')
+          .insert(p)
+          .select('*')
+          .single();
+      };
 
-      if (existingRow?.id) {
-        const resUpd = await supabase
-          .from('products')
-          .update(payload)
-          .eq('id', existingRow.id)
-          .select('*')
-          .single();
-        data = resUpd.data;
-        error = resUpd.error;
-      } else {
-        const resIns = await supabase
-          .from('products')
-          .insert(payload)
-          .select('*')
-          .single();
-        data = resIns.data;
-        error = resIns.error;
+      let { data, error } = await executeWrite(payload);
+
+      // Strip unknown columns defensively if migration hasn't run yet
+      for (let attempt = 0; attempt < 6 && error; attempt++) {
+        const errMsg = String(error?.message || '');
+        const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column products\.([a-zA-Z0-9_]+) does not exist/i);
+        if (colMatch && colMatch[1] && colMatch[1] in payload) {
+          delete payload[colMatch[1]];
+          const retry = await executeWrite(payload);
+          data = retry.data;
+          error = retry.error;
+        } else {
+          break;
+        }
       }
 
       if (error) {
@@ -9840,7 +9961,7 @@ export default async function handler(req, res) {
       return sendJson(res, existingRow ? 200 : 201, {
         success: true,
         message: `Product ${data.name} (${data.barcode}${data.code ? ` / ${data.code}` : ''}) ${existingRow ? 'updated' : 'created'} successfully by ${client.name}.`,
-        data
+        data: applyDefaultVersionToProduct(data)
       });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: 'SERVER_ERROR', message: err.message });
@@ -9856,6 +9977,11 @@ export default async function handler(req, res) {
 import { supabase } from '../../_lib/supabase.js';
 import { requireApiKey, sendJson, setCorsHeaders } from '../../_lib/auth.js';
 import lookupHandler from '../../_lib/lookupHandler.js';
+import {
+  applyDefaultVersionToProduct,
+  mergeProductVersionOnSave,
+  switchDefaultProductVersion
+} from '../../_lib/productVersioning.js';
 
 export default async function handler(req, res) {
   setCorsHeaders(res);
@@ -9914,9 +10040,9 @@ export default async function handler(req, res) {
 
       return sendJson(res, 200, {
         success: true,
-        data: rows[0],
+        data: applyDefaultVersionToProduct(rows[0]),
         alternateMatchesCount: Math.max(0, rows.length - 1),
-        alternateMatches: rows.slice(1)
+        alternateMatches: rows.slice(1).map((r) => applyDefaultVersionToProduct(r))
       });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: 'SERVER_ERROR', message: err.message });
@@ -9940,32 +10066,79 @@ export default async function handler(req, res) {
       }
 
       const target = rows[0];
-      const allowedFields = [
-        'barcode',
-        'name',
-        'code',
-        'price',
-        'price_with_vat',
-        'supplier_name',
-        'brand_name',
-        'unit_name',
-        'image_url',
-        'is_verified'
-      ];
       const updateData = { updated_at: new Date().toISOString() };
 
-      for (const field of allowedFields) {
-        if (body && body[field] !== undefined) {
-          updateData[field] = body[field];
+      // Case A: Explicit Default Version Switch (without creating a new version)
+      if (body?.default_version_id && !body?.name && !body?.code && body?.price === undefined) {
+        try {
+          const switched = switchDefaultProductVersion(target, body.default_version_id, {
+            updatedBy: client.name
+          });
+          Object.assign(updateData, switched.topLevelDbFields, {
+            sku_versions: switched.sku_versions,
+            default_version_id: switched.default_version_id
+          });
+        } catch (vErr) {
+          return sendJson(res, 400, { success: false, error: 'INVALID_VERSION', message: vErr.message });
         }
+      } else {
+        const metadataFields = [
+          'name',
+          'code',
+          'price',
+          'price_with_vat',
+          'supplier_name',
+          'brand_name',
+          'unit_name',
+          'image_url'
+        ];
+        const hasMetadataUpdate = metadataFields.some((f) => body && body[f] !== undefined);
+        if (hasMetadataUpdate) {
+          const incoming = {};
+          for (const f of metadataFields) {
+            if (body[f] !== undefined) incoming[f] = body[f];
+          }
+          const merged = mergeProductVersionOnSave(target, incoming, {
+            mode: body?.version_mode || 'auto',
+            setAsDefault: body?.set_as_default !== false,
+            label: body?.version_label || '',
+            updatedBy: client.name
+          });
+          Object.assign(updateData, merged.topLevelDbFields, {
+            sku_versions: merged.sku_versions,
+            default_version_id: merged.default_version_id
+          });
+        }
+        if (body?.barcode !== undefined) updateData.barcode = body.barcode;
+        if (body?.is_verified !== undefined) updateData.is_verified = body.is_verified;
+        if (body?.barcode_role !== undefined) {
+          updateData.barcode_role = ['active', 'new', 'old'].includes(String(body.barcode_role).toLowerCase())
+            ? String(body.barcode_role).toLowerCase()
+            : 'active';
+        }
+        if (body?.replaces_barcode !== undefined) updateData.replaces_barcode = body.replaces_barcode || null;
+        if (body?.replaced_by_barcode !== undefined) updateData.replaced_by_barcode = body.replaced_by_barcode || null;
       }
 
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('products')
         .update(updateData)
         .eq('id', target.id)
         .select('*')
         .single();
+
+      for (let attempt = 0; attempt < 6 && error; attempt++) {
+        const errMsg = String(error?.message || '');
+        const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column products\.([a-zA-Z0-9_]+) does not exist/i);
+        if (colMatch && colMatch[1] && colMatch[1] in updateData) {
+          delete updateData[colMatch[1]];
+          const retry = await supabase.from('products').update(updateData).eq('id', target.id).select('*').single();
+          data = retry.data;
+          error = retry.error;
+        } else {
+          break;
+        }
+      }
 
       if (error) {
         return sendJson(res, 500, { success: false, error: 'UPDATE_ERROR', message: error.message });
@@ -9974,7 +10147,7 @@ export default async function handler(req, res) {
       return sendJson(res, 200, {
         success: true,
         message: `Product ${data.name} updated by ${client.name}.`,
-        data
+        data: applyDefaultVersionToProduct(data)
       });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: 'SERVER_ERROR', message: err.message });
@@ -16703,6 +16876,7 @@ export async function dispatchScheduledLedgerReports(req) {
 import { supabase } from './supabase.js';
 import { sendJson, setCorsHeaders } from './auth.js';
 import { INITIAL_PRODUCTS } from './mockProducts.js';
+import { applyDefaultVersionToProduct } from './productVersioning.js';
 
 const DEFAULT_KNOWN_GPS_LOCATIONS = [
   {
@@ -16880,8 +17054,9 @@ function extractPcsPerCase(item) {
   return Number.isFinite(numPcs) && numPcs > 0 ? numPcs : null;
 }
 
-function normalizeLookupItem(raw, source, fallbackBarcode = null) {
-  if (!raw) return null;
+function normalizeLookupItem(rawInput, source, fallbackBarcode = null) {
+  if (!rawInput) return null;
+  const raw = source === 'database' ? applyDefaultVersionToProduct(rawInput) : rawInput;
   const isErply = source === 'erply_api';
   const isMock = source === 'verified_catalog';
   const barcodeVal = isErply
@@ -16933,6 +17108,13 @@ function normalizeLookupItem(raw, source, fallbackBarcode = null) {
     company: raw.company || null,
     is_verified: isErply || isMock ? true : (raw.is_verified !== false),
     isVerified: isErply || isMock ? true : (raw.is_verified !== false),
+    sku_versions: Array.isArray(raw.sku_versions) ? raw.sku_versions : [],
+    default_version_id: raw.default_version_id || null,
+    versions_count: Number(raw.versions_count ?? raw.versionsCount ?? (Array.isArray(raw.sku_versions) ? raw.sku_versions.length : 1)) || 1,
+    versionsCount: Number(raw.versionsCount ?? raw.versions_count ?? (Array.isArray(raw.sku_versions) ? raw.sku_versions.length : 1)) || 1,
+    barcode_role: raw.barcode_role || 'active',
+    replaces_barcode: raw.replaces_barcode || null,
+    replaced_by_barcode: raw.replaced_by_barcode || null,
     source
   };
 }
@@ -17273,6 +17455,31 @@ export default async function handler(req, res) {
         if (primary) {
           const normalizedPrimary = normalizeLookupItem(primary, 'database');
           const normalizedAlternates = alternates.map((alt) => normalizeLookupItem(alt, 'database'));
+
+          // Case B: fetch sibling barcodes sharing the same SKU (for Old <-> New barcode awareness)
+          let linkedBarcodes = [];
+          try {
+            if (normalizedPrimary.code) {
+              const { data: skuSiblings } = await supabase
+                .from('products')
+                .select('id, barcode, code, name, barcode_role, replaces_barcode, replaced_by_barcode, created_at')
+                .ilike('code', normalizedPrimary.code)
+                .limit(25);
+              if (Array.isArray(skuSiblings)) {
+                linkedBarcodes = skuSiblings
+                  .filter((s) => s && String(s.barcode || '').trim() !== String(normalizedPrimary.barcode || '').trim() && !s.name?.startsWith('[DELETED]'))
+                  .map((s) => ({
+                    id: s.id,
+                    barcode: String(s.barcode || '').trim(),
+                    name: s.name || '',
+                    barcode_role: s.barcode_role || 'active',
+                    replaces_barcode: s.replaces_barcode || null,
+                    replaced_by_barcode: s.replaced_by_barcode || null
+                  }));
+              }
+            }
+          } catch {}
+
           return sendJson(res, 200, {
             success: true,
             found: true,
@@ -17280,11 +17487,13 @@ export default async function handler(req, res) {
             matchedBy,
             alternateMatchesCount: normalizedAlternates.length,
             alternateMatches: normalizedAlternates,
+            linkedBarcodes,
             product: {
               ...normalizedPrimary,
               matchedBy,
               alternateMatchesCount: normalizedAlternates.length,
-              alternateMatches: normalizedAlternates
+              alternateMatches: normalizedAlternates,
+              linkedBarcodes
             }
           });
         }
@@ -17885,6 +18094,30 @@ Click **Authorize** on the top right to test live endpoints directly from this i
 }
 
 --- END FILE: api/_lib/openapiRegistry.js ---
+
+--- START FILE: api/_lib/productVersioning.js ---
+/**
+ * Serverless copy of Product Barcode & SKU / Metadata Versioning utilities
+ * (mirrors src/utils/productVersioning.js for Vercel API routes under api/).
+ */
+export {
+  extractCleanBrandAndPcs,
+  encodeBrandWithPcs,
+  generateVersionId,
+  createVersionSnapshot,
+  parseRawVersionsArray,
+  normalizeProductVersions,
+  getDefaultProductVersion,
+  applyDefaultVersionToProduct,
+  buildTopLevelDbFieldsFromVersion,
+  hasTrackedMetadataChanged,
+  mergeProductVersionOnSave,
+  switchDefaultProductVersion,
+  deleteProductVersionFromList,
+  buildSkuBarcodeRelationships
+} from '../../src/utils/productVersioning.js';
+
+--- END FILE: api/_lib/productVersioning.js ---
 
 --- START FILE: api/_lib/rmaApiSerializer.js ---
 export function parseItemsArray(rawItems) {
@@ -19225,11 +19458,32 @@ export function registerHealthRoutes(registry) {
 --- START FILE: api/_lib/schemas/products.schema.js ---
 import { z, StandardErrorSchema, PaginationQuerySchema } from './common.js';
 
+export const ProductVersionSchema = z.object({
+  version_id: z.string().openapi({ example: 'v_1733990000000_ab12' }),
+  code: z.string().nullable().optional().openapi({ example: 'OISHI-PRAWN-50G-V2' }),
+  name: z.string().openapi({ example: 'Oishi Prawn Crackers 50g (New Pack)' }),
+  price: z.number().default(0).openapi({ example: 25.00 }),
+  price_with_vat: z.number().default(0).openapi({ example: 28.00 }),
+  supplier_name: z.string().optional().openapi({ example: 'Liwayway Marketing' }),
+  brand_name: z.string().nullable().optional().openapi({ example: 'Oishi' }),
+  unit_name: z.string().default('pc').openapi({ example: 'pack' }),
+  pieces_per_case: z.number().int().nullable().optional().openapi({ example: 24 }),
+  image_url: z.string().nullable().optional(),
+  ae_name: z.string().nullable().optional(),
+  ae_email: z.string().nullable().optional(),
+  company: z.string().nullable().optional(),
+  is_default: z.boolean().default(false).openapi({ example: true }),
+  label: z.string().nullable().optional().openapi({ example: '2026 Price Increase' }),
+  created_at: z.string().optional(),
+  updated_at: z.string().optional(),
+  updated_by: z.string().nullable().optional()
+}).openapi('ProductVersion');
+
 export const ProductSchema = z.object({
   id: z.number().int().openapi({ example: 341 }),
   barcode: z.string().openapi({ example: '4800016644833' }),
   ean_code: z.string().nullable().optional().openapi({ description: 'Physical item barcode (EAN / UPC)', example: '4800016644833' }),
-  code: z.string().nullable().optional().openapi({ description: 'Internal SKU / Product Code', example: 'OISHI-PRAWN-50G' }),
+  code: z.string().nullable().optional().openapi({ description: 'Internal SKU / Product Code (mirrors active Default version)', example: 'OISHI-PRAWN-50G' }),
   name: z.string().openapi({ example: 'Oishi Prawn Crackers 50g' }),
   price: z.number().default(0).openapi({ example: 24.50 }),
   price_with_vat: z.number().default(0).openapi({ example: 27.44 }),
@@ -19240,6 +19494,11 @@ export const ProductSchema = z.object({
   ae_name: z.string().nullable().optional().openapi({ description: 'Assigned Customer Account Executive', example: 'Jaezelle Benito' }),
   ae_email: z.string().nullable().optional().openapi({ description: 'Assigned Customer AE Email', example: 'jaezelle.benito@pingconmarketing.com' }),
   is_verified: z.boolean().default(true).openapi({ example: true }),
+  sku_versions: z.array(ProductVersionSchema).optional().openapi({ description: 'Case A: Same-row historical & current SKU/price/info versions for this barcode' }),
+  default_version_id: z.string().nullable().optional().openapi({ description: 'Active Default version_id used by barcode scanner auto-fill', example: 'v_1733990000000_ab12' }),
+  barcode_role: z.enum(['active', 'new', 'old']).optional().openapi({ description: 'Case B: Transition role when multiple barcodes share an SKU', example: 'new' }),
+  replaces_barcode: z.string().nullable().optional().openapi({ description: 'Case B: Old barcode replaced by this new barcode', example: '4800016644001' }),
+  replaced_by_barcode: z.string().nullable().optional().openapi({ description: 'Case B: New barcode that superseded this old barcode', example: '4800016644833' }),
   created_at: z.string().datetime().optional(),
   updated_at: z.string().datetime().optional()
 }).openapi('Product');
@@ -19257,7 +19516,13 @@ export const CreateProductSchema = z.object({
   unit_name: z.string().optional().default('pc').openapi({ example: 'pack' }),
   image_url: z.string().optional().openapi({ example: 'https://example.com/item.jpg' }),
   ae_name: z.string().optional().openapi({ example: 'Jaezelle Benito' }),
-  ae_email: z.string().optional().openapi({ example: 'jaezelle.benito@pingconmarketing.com' })
+  ae_email: z.string().optional().openapi({ example: 'jaezelle.benito@pingconmarketing.com' }),
+  version_mode: z.enum(['auto', 'new_version', 'update_in_place']).optional().openapi({ description: 'Case A: Whether to append a new same-row version or update the active Default in place', example: 'new_version' }),
+  version_label: z.string().optional().openapi({ description: 'Optional change note for the saved version', example: '2026 Price Update' }),
+  set_as_default: z.boolean().optional().default(true).openapi({ description: 'Whether the new version becomes the active Default for scanner auto-fill' }),
+  barcode_role: z.enum(['active', 'new', 'old']).optional().openapi({ description: 'Case B: Explicit Old/New barcode transition role' }),
+  replaces_barcode: z.string().optional().openapi({ description: 'Case B: Old barcode replaced by this barcode' }),
+  replaced_by_barcode: z.string().optional().openapi({ description: 'Case B: New barcode replacing this barcode' })
 }).openapi('CreateProductRequest');
 
 export function registerProductRoutes(registry) {
@@ -19347,7 +19612,7 @@ export function registerProductRoutes(registry) {
     method: 'post',
     path: '/api/v1/products',
     summary: 'Create or Upsert Product (Unique Barcode / Multi-Barcode SKU)',
-    description: 'Creates or updates a product matched by numeric `id` or unique `barcode` (1 Barcode = 1 Row; saving a new/updated SKU for an existing barcode updates that row rather than creating a duplicate). Multiple barcodes may share the same SKU (`code`), creating separate rows per barcode.',
+    description: 'Creates or updates a product matched by numeric `id` or unique `barcode` (1 Barcode = 1 Row; Case A preserves prior SKU/price/name versions in `sku_versions` on the same row and mirrors the selected `default_version_id` onto top-level columns for scanner auto-fill). Case B: Multiple barcodes may share the same SKU (`code`) as separate rows linked via `barcode_role` (`old`/`new`), `replaces_barcode`, and `replaced_by_barcode`.',
     tags: ['Products & Catalog'],
     request: {
       body: {
@@ -26086,6 +26351,22 @@ export default function App() {
                                 +{detectedProduct.alternateMatches.length} Alternate {detectedProduct.alternateMatches.length === 1 ? 'Mapping' : 'Mappings'}
                               </span>
                             )}
+                            {detectedProduct.versionsCount > 1 && (
+                              <span
+                                data-testid="scanner-default-version-badge"
+                                className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-100/80 dark:bg-indigo-950/70 px-2 py-0.5 rounded-full inline-block"
+                              >
+                                Default Version ({detectedProduct.versionsCount} saved)
+                              </span>
+                            )}
+                            {detectedProduct.barcode_role === 'old' && (
+                              <span
+                                data-testid="scanner-old-barcode-notice"
+                                className="text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100/90 dark:bg-amber-950/70 px-2 py-0.5 rounded-full inline-block"
+                              >
+                                Old Barcode{detectedProduct.replaced_by_barcode ? ` → New: ${detectedProduct.replaced_by_barcode}` : ''}
+                              </span>
+                            )}
                           </div>
                           <div className="font-bold text-slate-900 dark:text-white text-xs truncate">
                             {detectedProduct.name}
@@ -26976,6 +27257,14 @@ export default function App() {
                       }}
                       onDeleteProduct={requestDeleteProduct}
                       onBulkDeleteProduct={requestBulkDeleteProducts}
+                      onSetDefaultVersion={async (prod, versionId) => {
+                        const res = await catalogService.setDefaultProductVersion(prod.id, versionId);
+                        if (res?.product) {
+                          setSavedProductsList(prev => prev.map(p => (p.id === res.product.id ? { ...p, ...res.product } : p)));
+                        }
+                        const saved = await catalogService.getSavedProducts();
+                        if (Array.isArray(saved)) setSavedProductsList(saved);
+                      }}
                       currentUser={currentUser}
                     />
                   )}
@@ -27405,9 +27694,22 @@ export default function App() {
                 supplier_name: supplierName,
                 is_verified: true
               };
-              return idx >= 0
+              const nextList = idx >= 0
                 ? prev.map((p, i) => (i === idx ? newEntry : p))
                 : [newEntry, ...prev];
+              const cleanReplaces = String(prod?.replaces_barcode || '').trim();
+              const cleanReplacedBy = String(prod?.replaced_by_barcode || '').trim();
+              if (!cleanReplaces && !cleanReplacedBy) return nextList;
+              return nextList.map(p => {
+                const pBc = String(p.barcode || '').trim();
+                if (cleanReplaces && pBc === cleanReplaces && pBc !== barcode) {
+                  return { ...p, barcode_role: 'old', replaced_by_barcode: barcode };
+                }
+                if (cleanReplacedBy && pBc === cleanReplacedBy && pBc !== barcode) {
+                  return { ...p, barcode_role: 'new', replaces_barcode: barcode };
+                }
+                return p;
+              });
             });
 
             // Persist to Supabase rma_reports ONLY for pending_admin_details / unidentified rows matching this barcode
@@ -44679,7 +44981,7 @@ export default function HowItWorksModal({ isOpen, onClose }) {
                     Repackers scan the <strong>existing factory barcode or SKU on the box</strong> via phone camera. The app queries <strong>wholesale database items</strong> in real-time. No need to pre-print product QR codes!
                   </p>
                   <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1 list-disc list-inside">
-                    <li><strong>Live Barcode &amp; SKU Lookup:</strong> Automatically fills official Product Name, SKU, and Contract Price from the catalog. Each barcode maps to a single catalog row, while a single SKU can have multiple barcodes (e.g., after a manufacturer packaging/barcode update).</li>
+                    <li><strong>Live Barcode &amp; SKU Lookup + Versioning:</strong> Automatically fills official Product Name, SKU, and Contract Price from the catalog. When an existing barcode changes SKU/price/info, both old and new versions are kept on the <strong>same row</strong> and future scans auto-fill using the admin-selected <strong>Default</strong> version. When an SKU changes barcode, the new barcode is saved as a separate row with clear <strong>Old Barcode ↔ New Barcode</strong> transition links.</li>
                     <li><strong>Re-scan increment:</strong> Scanning the same barcode again increments quantity by +1.</li>
                     <li><strong>Direct numeric box:</strong> Click the box and type large quantities (e.g. <code>20</code> or <code>100</code>) immediately.</li>
                     <li><strong>Defect Photo & GPS:</strong> Upload carton photos and capture dock GPS coordinates.</li>
@@ -49431,12 +49733,16 @@ import {
   Building2,
   ChevronDown,
   Lock,
-  Layers
+  Layers,
+  History,
+  Star,
+  ArrowRightLeft
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { authService } from '../services/authService';
 import { notificationService } from '../services/notificationService';
 import { getItemKnownSuppliers } from '../utils/rmaHelpers';
+import { normalizeProductVersions, hasTrackedMetadataChanged } from '../utils/productVersioning';
 import ImageLightboxModal from './ImageLightboxModal';
 import SupplierInput from './SupplierInput';
 import ProductAutoSuggest from './ProductAutoSuggest';
@@ -49472,6 +49778,18 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
 
   // Company Division: 'Pingcon / Bonita' vs 'A2Z2GO / Keysys'
   const [company, setCompany] = useState('Pingcon / Bonita');
+
+  // Case A: Same-row SKU & Info Versioning state
+  const [versionMode, setVersionMode] = useState('new_version'); // 'new_version' | 'update_in_place'
+  const [versionLabel, setVersionLabel] = useState('');
+  const [localVersions, setLocalVersions] = useState([]);
+  const [switchingVersionId, setSwitchingVersionId] = useState(null);
+  const [deletingVersionId, setDeletingVersionId] = useState(null);
+
+  // Case B: Cross-barcode Old <-> New transition linking state
+  const [barcodeRole, setBarcodeRole] = useState('active'); // 'active' | 'new' | 'old'
+  const [replacesBarcode, setReplacesBarcode] = useState('');
+  const [replacedByBarcode, setReplacedByBarcode] = useState('');
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorNotice, setErrorNotice] = useState(null);
@@ -49557,6 +49875,14 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
 
         // Default unified company
         setCompany('Wholesale Distribution');
+
+        // Case A & Case B initial states from existing product
+        setLocalVersions(normalizeProductVersions(product));
+        setVersionMode('new_version');
+        setVersionLabel('');
+        setBarcodeRole(product.barcode_role || 'active');
+        setReplacesBarcode(product.replaces_barcode || '');
+        setReplacedByBarcode(product.replaced_by_barcode || '');
       } else {
         // Reset for new product
         setName('');
@@ -49571,6 +49897,12 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
         setPhotoPreview(null);
         setSelectedAe(null);
         setCompany('Wholesale Distribution');
+        setLocalVersions([]);
+        setVersionMode('new_version');
+        setVersionLabel('');
+        setBarcodeRole('active');
+        setReplacesBarcode('');
+        setReplacedByBarcode('');
       }
       setPhotoFile(null);
       setAeSearch('');
@@ -49720,6 +50052,82 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
     );
   }, [barcode, code, supplierName, savedProducts, reports]);
 
+  // Case A: Active existing row (when editing OR entering an existing barcode) & whether metadata changed
+  const versionTargetRow = isEditing ? product : siblingMappings.existingBarcodeMatch;
+  const displayedVersions = useMemo(() => {
+    if (isEditing && localVersions.length > 0) return localVersions;
+    if (versionTargetRow) return normalizeProductVersions(versionTargetRow);
+    return [];
+  }, [isEditing, localVersions, versionTargetRow]);
+
+  const hasVersionedMetadataChange = useMemo(() => {
+    if (!versionTargetRow) return false;
+    return hasTrackedMetadataChanged(versionTargetRow, {
+      code: code.trim() || null,
+      name: name.trim(),
+      price: Number((parseFloat(price) || 0).toFixed(2)),
+      price_with_vat: Number((parseFloat(priceWithVat) || parseFloat(price) || 0).toFixed(2)),
+      supplier_name: supplierName.trim() || 'Savemore',
+      unit_name: unitName.trim() || 'pc',
+      pieces_per_case: parseInt(piecesPerCase, 10) || null,
+      image_url: imageUrl || null,
+      ae_name: selectedAe?.name || null,
+      ae_email: selectedAe?.email || null
+    });
+  }, [versionTargetRow, code, name, price, priceWithVat, supplierName, unitName, piecesPerCase, imageUrl, selectedAe]);
+
+  // Case B: Auto-suggest "New Barcode replacing <Old Barcode>" when adding a new barcode with an existing SKU
+  useEffect(() => {
+    if (!isOpen || isEditing) return;
+    if (siblingMappings.sameSku.length > 0 && barcodeRole === 'active' && !replacesBarcode) {
+      setBarcodeRole('new');
+      setReplacesBarcode(String(siblingMappings.sameSku[0]?.barcode || '').trim());
+    }
+  }, [isOpen, isEditing, siblingMappings.sameSku, barcodeRole, replacesBarcode]);
+
+  const handleSwitchDefaultVersionInModal = async (ver) => {
+    if (!isEditing || !product?.id || !ver?.version_id) return;
+    setSwitchingVersionId(ver.version_id);
+    setErrorNotice(null);
+    try {
+      const res = await catalogService.setDefaultProductVersion(product.id, ver.version_id);
+      const updated = res?.product;
+      if (updated) {
+        setLocalVersions(normalizeProductVersions(updated));
+        setName(updated.name || '');
+        setCode(updated.code || '');
+        setPrice(updated.price !== undefined ? String(updated.price) : '0');
+        setPriceWithVat(updated.price_with_vat !== undefined ? String(updated.price_with_vat) : '0');
+        setSupplierName(updated.supplier_name || '');
+        setUnitName(updated.unit_name || 'pc');
+        setPiecesPerCase(updated.pieces_per_case ? String(updated.pieces_per_case) : '');
+        if (onSaved) onSaved(updated);
+      }
+    } catch (err) {
+      setErrorNotice(err?.message || 'Failed to switch default version.');
+    } finally {
+      setSwitchingVersionId(null);
+    }
+  };
+
+  const handleDeleteVersionInModal = async (ver) => {
+    if (!isEditing || !product?.id || !ver?.version_id || ver.is_default) return;
+    if (!window.confirm(`Remove historical version "${ver.code || ver.name}" from this barcode's history?`)) return;
+    setDeletingVersionId(ver.version_id);
+    setErrorNotice(null);
+    try {
+      const res = await catalogService.deleteProductVersion(product.id, ver.version_id);
+      if (res?.product) {
+        setLocalVersions(normalizeProductVersions(res.product));
+        if (onSaved) onSaved(res.product);
+      }
+    } catch (err) {
+      setErrorNotice(err?.message || 'Failed to remove historical version.');
+    } finally {
+      setDeletingVersionId(null);
+    }
+  };
+
   // Filter employees for AE Search
   const filteredEmployees = useMemo(() => {
     const q = aeSearch.toLowerCase().trim();
@@ -49767,7 +50175,12 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
         aeEmail: selectedAe?.email || null,
         ae_name: selectedAe?.name || null,
         ae_email: selectedAe?.email || null,
-        company: company
+        company: company,
+        versionMode: versionTargetRow ? versionMode : 'auto',
+        versionLabel: versionLabel.trim() || '',
+        barcodeRole: barcodeRole || 'active',
+        replacesBarcode: barcodeRole === 'new' ? (replacesBarcode.trim() || null) : null,
+        replacedByBarcode: barcodeRole === 'old' ? (replacedByBarcode.trim() || null) : null
       };
 
       let savedProductData;
@@ -50015,12 +50428,83 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
                 )}
 
                 {siblingMappings.sameSku.length > 0 && (
-                  <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/70 rounded-2xl text-[11px] text-indigo-900 dark:text-indigo-200 flex items-start gap-2">
-                    <Layers className="w-4 h-4 shrink-0 mt-0.5 text-indigo-600 dark:text-indigo-400" />
-                    <div>
-                      <strong>Shared SKU:</strong> {siblingMappings.sameSku.length} other {siblingMappings.sameSku.length === 1 ? 'barcode uses' : 'barcodes use'} this SKU (
-                      <span className="font-mono">{siblingMappings.sameSku.slice(0, 3).map(s => s.barcode).join(', ')}{siblingMappings.sameSku.length > 3 ? '…' : ''}</span>
-                      ). Saving with a new barcode creates a separate catalog row for this SKU.
+                  <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/70 rounded-2xl text-[11px] text-indigo-900 dark:text-indigo-200 space-y-2.5">
+                    <div className="flex items-start gap-2">
+                      <Layers className="w-4 h-4 shrink-0 mt-0.5 text-indigo-600 dark:text-indigo-400" />
+                      <div>
+                        <strong>Shared SKU (Barcode Transition):</strong> {siblingMappings.sameSku.length} other {siblingMappings.sameSku.length === 1 ? 'barcode uses' : 'barcodes use'} this SKU (
+                        <span className="font-mono">{siblingMappings.sameSku.slice(0, 3).map(s => s.barcode).join(', ')}{siblingMappings.sameSku.length > 3 ? '…' : ''}</span>
+                        ). Saving with a new barcode creates a separate catalog row.
+                      </div>
+                    </div>
+
+                    {/* Case B: Explicit Old Barcode <-> New Barcode Transition Linking */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-indigo-200/70 dark:border-indigo-800/70">
+                      <div>
+                        <label className="block text-[10px] font-black uppercase tracking-wider text-indigo-800 dark:text-indigo-300 mb-1">
+                          Barcode Transition Status
+                        </label>
+                        <select
+                          data-testid="product-barcode-role-select"
+                          value={barcodeRole}
+                          onChange={(e) => {
+                            const nextRole = e.target.value;
+                            setBarcodeRole(nextRole);
+                            if (nextRole === 'new' && !replacesBarcode && siblingMappings.sameSku[0]?.barcode) {
+                              setReplacesBarcode(String(siblingMappings.sameSku[0].barcode));
+                            } else if (nextRole === 'old' && !replacedByBarcode && siblingMappings.sameSku[0]?.barcode) {
+                              setReplacedByBarcode(String(siblingMappings.sameSku[0].barcode));
+                            }
+                          }}
+                          className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 rounded-xl text-[11px] font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-600 cursor-pointer"
+                        >
+                          <option value="new">New / Current Barcode</option>
+                          <option value="old">Old / Superseded Barcode</option>
+                          <option value="active">Standard Shared Barcode</option>
+                        </select>
+                      </div>
+
+                      {barcodeRole === 'new' && (
+                        <div>
+                          <label className="block text-[10px] font-black uppercase tracking-wider text-indigo-800 dark:text-indigo-300 mb-1">
+                            Replaces Old Barcode
+                          </label>
+                          <select
+                            data-testid="product-replaces-barcode-select"
+                            value={replacesBarcode}
+                            onChange={(e) => setReplacesBarcode(e.target.value)}
+                            className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 rounded-xl text-[11px] font-mono font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-600 cursor-pointer"
+                          >
+                            <option value="">— Auto-link by SKU —</option>
+                            {siblingMappings.sameSku.map((sib) => (
+                              <option key={sib.id || sib.barcode} value={sib.barcode}>
+                                {sib.barcode} ({sib.name || 'Existing'})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {barcodeRole === 'old' && (
+                        <div>
+                          <label className="block text-[10px] font-black uppercase tracking-wider text-indigo-800 dark:text-indigo-300 mb-1">
+                            Replaced By New Barcode
+                          </label>
+                          <select
+                            data-testid="product-replaced-by-barcode-select"
+                            value={replacedByBarcode}
+                            onChange={(e) => setReplacedByBarcode(e.target.value)}
+                            className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 rounded-xl text-[11px] font-mono font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-600 cursor-pointer"
+                          >
+                            <option value="">— Auto-link by SKU —</option>
+                            {siblingMappings.sameSku.map((sib) => (
+                              <option key={sib.id || sib.barcode} value={sib.barcode}>
+                                {sib.barcode} ({sib.name || 'Newer'})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -50225,6 +50709,143 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
                 </div>
               )}
             </div>
+
+            {/* Case A: Same-Row SKU & Info Versioning (only when editing or updating an existing barcode) */}
+            {versionTargetRow && (
+              <div
+                data-testid="product-versioning-section"
+                className="p-3.5 bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900/70 rounded-2xl space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-black text-indigo-950 dark:text-indigo-200">
+                    <History className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                    <span>SKU &amp; Info Versions ({displayedVersions.length})</span>
+                  </div>
+                  <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                    Same Barcode • Scanner uses Default
+                  </span>
+                </div>
+
+                {hasVersionedMetadataChange && (
+                  <div className="p-2.5 bg-white dark:bg-slate-900/90 border border-indigo-200 dark:border-indigo-800 rounded-xl space-y-2">
+                    <div className="text-[10.5px] font-black text-slate-700 dark:text-slate-200">
+                      How should these changes be saved?
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="flex items-start gap-2 cursor-pointer text-[11px] text-slate-700 dark:text-slate-200">
+                        <input
+                          type="radio"
+                          name="product-version-mode"
+                          value="new_version"
+                          checked={versionMode === 'new_version'}
+                          onChange={() => setVersionMode('new_version')}
+                          className="mt-0.5 text-indigo-600 focus:ring-indigo-500"
+                        />
+                        <span>
+                          <strong className="text-slate-900 dark:text-white">Save as new version &amp; set as Default</strong>
+                          <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                            Keeps previous SKU/price/name in history on this barcode row; future scans use this new Default.
+                          </span>
+                        </span>
+                      </label>
+                      <label className="flex items-start gap-2 cursor-pointer text-[11px] text-slate-700 dark:text-slate-200">
+                        <input
+                          type="radio"
+                          name="product-version-mode"
+                          value="update_in_place"
+                          checked={versionMode === 'update_in_place'}
+                          onChange={() => setVersionMode('update_in_place')}
+                          className="mt-0.5 text-indigo-600 focus:ring-indigo-500"
+                        />
+                        <span>
+                          <strong className="text-slate-900 dark:text-white">Update current Default in place</strong>
+                          <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                            Overwrites the active Default version without adding a new history entry (best for typo fixes).
+                          </span>
+                        </span>
+                      </label>
+                    </div>
+                    {versionMode === 'new_version' && (
+                      <input
+                        type="text"
+                        data-testid="product-version-label-input"
+                        value={versionLabel}
+                        onChange={(e) => setVersionLabel(e.target.value)}
+                        placeholder="Optional change note (e.g. 2026 Price Increase, New SKU)"
+                        className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-semibold text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500"
+                      />
+                    )}
+                  </div>
+                )}
+
+                {displayedVersions.length > 0 && (
+                  <div data-testid="product-versions-list" className="space-y-1.5">
+                    {displayedVersions.map((ver, vIdx) => (
+                      <div
+                        key={ver.version_id}
+                        className={`p-2.5 rounded-xl border flex items-start justify-between gap-2 ${
+                          ver.is_default
+                            ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800'
+                            : 'bg-white dark:bg-slate-900/80 border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-mono font-black text-[11px] text-slate-900 dark:text-white">
+                              {ver.code || 'No SKU'}
+                            </span>
+                            {ver.is_default ? (
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900/70 text-emerald-800 dark:text-emerald-200">
+                                <Star className="w-2.5 h-2.5 fill-current" />
+                                Default (Scanner)
+                              </span>
+                            ) : (
+                              <span className="text-[9.5px] font-bold text-slate-500 dark:text-slate-400">
+                                v{vIdx + 1}
+                              </span>
+                            )}
+                            {ver.label && (
+                              <span className="text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 truncate">
+                                • {ver.label}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate">
+                            {ver.name}
+                          </div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                            ₱{Number(ver.price_with_vat || ver.price || 0).toFixed(2)} w/ VAT • {ver.supplier_name || '—'} • {ver.unit_name || 'pc'}
+                          </div>
+                        </div>
+
+                        {isEditing && !ver.is_default && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              data-testid="modal-set-default-version-btn"
+                              disabled={switchingVersionId === ver.version_id}
+                              onClick={() => handleSwitchDefaultVersionInModal(ver)}
+                              className="px-2 py-1 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg text-[10px] font-extrabold transition-colors cursor-pointer"
+                            >
+                              {switchingVersionId === ver.version_id ? '...' : 'Set Default'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingVersionId === ver.version_id}
+                              onClick={() => handleDeleteVersionInModal(ver)}
+                              className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition-colors cursor-pointer"
+                              title="Remove historical version"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Catalog Update Email Recipients & Optional Notification Toggle */}
             <div className="space-y-2 pt-1">
@@ -58164,13 +58785,103 @@ import {
   ArrowDown,
   Filter,
   RotateCcw,
-  Layers
+  Layers,
+  History,
+  Building2,
+  ArrowRight,
+  ArrowLeft,
+  Star
 } from 'lucide-react';
 import ImageLightboxModal from './ImageLightboxModal';
 import TablePagination from './TablePagination';
 import { copyTextSafe } from '../utils/clipboard';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 import { buildItemSuppliersIndex, getItemKnownSuppliers } from '../utils/rmaHelpers';
+import { normalizeProductVersions, buildSkuBarcodeRelationships } from '../utils/productVersioning';
+
+/**
+ * Pure presentational multi-supplier display helper (strictly display-only;
+ * zero changes to supplier resolution, filtering, emailing, or RMA logic).
+ */
+function SupplierDisplayBadgeGroup({ suppliers = [], alignRight = false }) {
+  const [expanded, setExpanded] = useState(false);
+  const safeList = Array.isArray(suppliers) && suppliers.length > 0 ? suppliers : ['Savemore'];
+
+  if (safeList.length <= 1) {
+    return (
+      <div
+        data-testid="product-suppliers-single"
+        className={`inline-flex items-center gap-1 max-w-full ${alignRight ? 'justify-end' : 'justify-start'}`}
+        title={`Single supplier: ${safeList[0]}`}
+      >
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-slate-700 max-w-full">
+          <Building2 className="w-2.5 h-2.5 text-slate-400 dark:text-slate-500 shrink-0" />
+          <span className="truncate">{safeList[0]}</span>
+        </span>
+      </div>
+    );
+  }
+
+  const primarySupplier = safeList[0];
+  const additionalSuppliers = safeList.slice(1);
+  const visibleAdditional = expanded ? additionalSuppliers : additionalSuppliers.slice(0, 1);
+  const hiddenCount = Math.max(0, additionalSuppliers.length - visibleAdditional.length);
+
+  return (
+    <div
+      data-testid="product-suppliers-multi"
+      className={`space-y-1 max-w-full ${alignRight ? 'flex flex-col items-end' : ''}`}
+      title={`Multiple known suppliers (${safeList.length}): ${safeList.join(', ')}`}
+    >
+      <div className={`flex items-center gap-1 flex-wrap ${alignRight ? 'justify-end' : 'justify-start'}`}>
+        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200/90 dark:border-indigo-800 whitespace-nowrap">
+          <Building2 className="w-2.5 h-2.5 shrink-0" />
+          {safeList.length} Suppliers
+        </span>
+        <span
+          data-testid="product-supplier-primary"
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold leading-tight bg-slate-100 dark:bg-slate-700/90 text-slate-900 dark:text-white border border-slate-300/90 dark:border-slate-600"
+          title={`Primary catalog supplier: ${primarySupplier}`}
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+          <span className="truncate max-w-[140px]">{primarySupplier}</span>
+        </span>
+      </div>
+
+      <div className={`flex flex-wrap items-center gap-1 ${alignRight ? 'justify-end' : 'justify-start'}`}>
+        {visibleAdditional.map((sup, idx) => (
+          <span
+            key={`${sup}-${idx}`}
+            data-testid="product-supplier-additional"
+            className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold leading-tight bg-blue-50/90 dark:bg-blue-950/50 text-blue-800 dark:text-blue-200 border border-blue-200/80 dark:border-blue-800/80"
+            title={`Additional known supplier: ${sup}`}
+          >
+            <span className="truncate max-w-[140px]">{sup}</span>
+          </span>
+        ))}
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-indigo-100/80 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-200/80 dark:hover:bg-indigo-900 transition-colors cursor-pointer"
+            title={`Show ${hiddenCount} more supplier${hiddenCount > 1 ? 's' : ''}`}
+          >
+            +{hiddenCount} more
+          </button>
+        )}
+        {expanded && additionalSuppliers.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setExpanded(false)}
+            className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[9.5px] font-bold text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+          >
+            Less
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function SavedProductsTab({ 
   products = [], 
@@ -58180,6 +58891,7 @@ export default function SavedProductsTab({
   onEditProduct, 
   onDeleteProduct,
   onBulkDeleteProduct,
+  onSetDefaultVersion,
   currentUser 
 }) {
   const [filterQuery, setFilterQuery] = useState('');
@@ -58188,6 +58900,9 @@ export default function SavedProductsTab({
   const [sortField, setSortField] = useState('id');
   const [sortDirection, setSortDirection] = useState('desc');
   const [selectedLightbox, setSelectedLightbox] = useState(null);
+  const [versionModalProduct, setVersionModalProduct] = useState(null);
+  const [switchingVersionId, setSwitchingVersionId] = useState(null);
+  const [versionSwitchError, setVersionSwitchError] = useState(null);
   const [copiedBarcode, setCopiedBarcode] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -58246,22 +58961,51 @@ export default function SavedProductsTab({
     return Array.from(set).sort();
   }, [products, itemSuppliersIndex]);
 
-  // Detect shared SKUs (1 SKU -> Many Barcodes)
-  const { skuCounts, sharedSkuRowsCount } = useMemo(() => {
+  // Detect shared SKUs (1 SKU -> Many Barcodes) & Old <-> New Barcode relationships (Case B)
+  // plus count barcodes with multiple SKU/info versions (Case A)
+  const { skuCounts, sharedSkuRowsCount, versionedRowsCount, skuRelationships } = useMemo(() => {
     const sMap = new Map();
+    let versionedRows = 0;
     products.forEach(p => {
       const s = String(p.code || p.sku || '').trim().toLowerCase();
       if (s) sMap.set(s, (sMap.get(s) || 0) + 1);
+      if (normalizeProductVersions(p).length > 1) versionedRows++;
     });
+    const relationships = buildSkuBarcodeRelationships(products);
     let sharedRows = 0;
     products.forEach(p => {
-      const s = String(p.code || p.sku || '').trim().toLowerCase();
-      if (s && (sMap.get(s) || 0) > 1) {
-        sharedRows++;
-      }
+      const rel = relationships.byId.get(p.id) || relationships.byBarcode.get(String(p.barcode || '').trim());
+      if (rel?.isSharedSku) sharedRows++;
     });
-    return { skuCounts: sMap, sharedSkuRowsCount: sharedRows };
+    return {
+      skuCounts: sMap,
+      sharedSkuRowsCount: sharedRows,
+      versionedRowsCount: versionedRows,
+      skuRelationships: relationships
+    };
   }, [products]);
+
+  // Keep versionModalProduct synchronized when products list refreshes after a Default switch
+  const activeVersionModalProduct = useMemo(() => {
+    if (!versionModalProduct) return null;
+    return (
+      products.find(p => (versionModalProduct.id && p.id === versionModalProduct.id) || p.barcode === versionModalProduct.barcode) ||
+      versionModalProduct
+    );
+  }, [versionModalProduct, products]);
+
+  const handleQuickSwitchDefaultVersion = async (product, versionId) => {
+    if (!onSetDefaultVersion || !product?.id || !versionId) return;
+    setSwitchingVersionId(versionId);
+    setVersionSwitchError(null);
+    try {
+      await onSetDefaultVersion(product, versionId);
+    } catch (err) {
+      setVersionSwitchError(err?.message || 'Failed to switch default version.');
+    } finally {
+      setSwitchingVersionId(null);
+    }
+  };
 
   // Handle column header sorting
   const handleSort = (field) => {
@@ -58309,9 +59053,11 @@ export default function SavedProductsTab({
       if (filterStatus === 'verified' && p.is_verified === false) return false;
       if (filterStatus === 'pending' && p.is_verified !== false) return false;
       if (filterStatus === 'shared') {
-        const s = String(p.code || p.sku || '').trim().toLowerCase();
-        const isShared = Boolean(s && (skuCounts.get(s) || 0) > 1);
-        if (!isShared) return false;
+        const rel = skuRelationships.byId.get(p.id) || skuRelationships.byBarcode.get(String(p.barcode || '').trim());
+        if (!rel?.isSharedSku) return false;
+      }
+      if (filterStatus === 'versioned') {
+        if (normalizeProductVersions(p).length <= 1) return false;
       }
 
       return true;
@@ -58360,7 +59106,7 @@ export default function SavedProductsTab({
     });
 
     return list;
-  }, [products, filterQuery, filterSupplier, filterStatus, sortField, sortDirection, skuCounts, itemSuppliersIndex]);
+  }, [products, filterQuery, filterSupplier, filterStatus, sortField, sortDirection, skuCounts, skuRelationships, itemSuppliersIndex]);
 
   // Paginated slice
   const paginatedProducts = useMemo(() => {
@@ -58555,7 +59301,8 @@ export default function SavedProductsTab({
               <option value="all">All Status</option>
               <option value="verified">Verified Only</option>
               <option value="pending">Pending Verification</option>
-              <option value="shared">Shared SKUs ({sharedSkuRowsCount})</option>
+              <option value="shared">Shared SKUs / Old-New Barcodes ({sharedSkuRowsCount})</option>
+              <option value="versioned">Versioned Barcodes ({versionedRowsCount})</option>
             </select>
 
             {/* Reset Filters Button */}
@@ -58727,7 +59474,10 @@ export default function SavedProductsTab({
                   const isSelected = selectedProductIds.has(product.id || product.barcode);
                   const cleanSkuLower = String(product.code || product.sku || '').trim().toLowerCase();
                   const sharedSkuCount = cleanSkuLower ? (skuCounts.get(cleanSkuLower) || 0) : 0;
-                  const isSharedSku = sharedSkuCount > 1;
+                  const skuRel = skuRelationships.byId.get(product.id) || skuRelationships.byBarcode.get(String(product.barcode || '').trim());
+                  const isSharedSku = Boolean(skuRel?.isSharedSku || sharedSkuCount > 1);
+                  const productVersions = normalizeProductVersions(product);
+                  const hasMultipleVersions = productVersions.length > 1;
                   const knownSuppliers = getItemKnownSuppliers(product, itemSuppliersIndex);
                   const displaySuppliers = knownSuppliers.length > 0
                     ? knownSuppliers
@@ -58791,26 +59541,78 @@ export default function SavedProductsTab({
                         )}
                       </td>
 
-                      {/* 3. Barcode with copy button */}
-                      <td className="py-2 px-1.5">
-                        <div className="flex items-center gap-1 font-mono font-bold text-slate-800 dark:text-slate-200 text-[11px]">
-                          <span>{product.barcode}</span>
-                          <button
-                            type="button"
-                            onClick={() => copyToClipboard(product.barcode)}
-                            className="p-0.5 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md transition-colors shrink-0"
-                            title="Copy barcode"
-                          >
-                            {isCopied ? (
-                              <Check className="w-3 h-3 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3 h-3" />
-                            )}
-                          </button>
+                      {/* 3. Barcode with copy button & Old/New Barcode transition indicator (Case B) */}
+                      <td className="py-2 px-1.5 min-w-[155px]">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1 font-mono font-bold text-slate-800 dark:text-slate-200 text-[11px]">
+                            <span>{product.barcode}</span>
+                            <button
+                              type="button"
+                              onClick={() => copyToClipboard(product.barcode)}
+                              className="p-0.5 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md transition-colors shrink-0"
+                              title="Copy barcode"
+                            >
+                              {isCopied ? (
+                                <Check className="w-3 h-3 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                            </button>
+                          </div>
+                          {skuRel?.role === 'old' && (
+                            <div className="flex flex-wrap items-center gap-1 font-sans">
+                              <span
+                                data-testid="barcode-role-old"
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 whitespace-nowrap"
+                              >
+                                Old Barcode
+                              </span>
+                              {skuRel.replacedByBarcodes?.slice(0, 1).map((newBc) => (
+                                <button
+                                  key={newBc}
+                                  type="button"
+                                  onClick={() => {
+                                    setFilterQuery(newBc);
+                                    setCurrentPage(1);
+                                  }}
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition-colors cursor-pointer whitespace-nowrap"
+                                  title={`Jump to New Barcode ${newBc}`}
+                                >
+                                  <ArrowRight className="w-2.5 h-2.5 shrink-0" />
+                                  <span>New: {newBc}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          {skuRel?.role === 'new' && (
+                            <div className="flex flex-wrap items-center gap-1 font-sans">
+                              <span
+                                data-testid="barcode-role-new"
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-emerald-100 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 whitespace-nowrap"
+                              >
+                                New Barcode
+                              </span>
+                              {skuRel.replacesBarcodes?.slice(0, 1).map((oldBc) => (
+                                <button
+                                  key={oldBc}
+                                  type="button"
+                                  onClick={() => {
+                                    setFilterQuery(oldBc);
+                                    setCurrentPage(1);
+                                  }}
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition-colors cursor-pointer whitespace-nowrap"
+                                  title={`Jump to Old Barcode ${oldBc}`}
+                                >
+                                  <ArrowLeft className="w-2.5 h-2.5 shrink-0" />
+                                  <span>Old: {oldBc}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </td>
 
-                      {/* 4. SKU / Code with Shared SKU badge (when multiple barcodes share this SKU) */}
+                      {/* 4. SKU / Code with Same-Row Version Badge (Case A) & Shared SKU badge (Case B) */}
                       <td className="py-2 px-1.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
                         <div className="space-y-1">
                           {product.code ? (
@@ -58820,14 +59622,29 @@ export default function SavedProductsTab({
                           ) : (
                             <span className="text-slate-300 dark:text-slate-600 italic">—</span>
                           )}
-                          {isSharedSku && (
-                            <div className="flex flex-wrap items-center gap-1 font-sans">
+                          <div className="flex flex-wrap items-center gap-1 font-sans">
+                            {hasMultipleVersions && (
+                              <button
+                                type="button"
+                                data-testid="product-versions-badge"
+                                onClick={() => {
+                                  setVersionSwitchError(null);
+                                  setVersionModalProduct(product);
+                                }}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-indigo-50 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 transition-colors cursor-pointer whitespace-nowrap"
+                                title="View SKU & info history or switch Default version for scanner"
+                              >
+                                <History className="w-2.5 h-2.5 shrink-0" />
+                                <span>Default • {productVersions.length} Versions</span>
+                              </button>
+                            )}
+                            {isSharedSku && (
                               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 whitespace-nowrap">
                                 <Layers className="w-2.5 h-2.5 shrink-0" />
-                                Shared ({sharedSkuCount} Barcodes)
+                                Shared ({skuRel?.sharedCount || sharedSkuCount} Barcodes)
                               </span>
-                            </div>
-                          )}
+                            )}
+                          </div>
                         </div>
                       </td>
 
@@ -58841,26 +59658,9 @@ export default function SavedProductsTab({
                         ₱{Number(product.price_with_vat || product.priceWithVat || product.price || 0).toFixed(2)}
                       </td>
 
-                      {/* 7. Supplier(s) - displays all known suppliers from existing records */}
-                      <td className="py-2 px-1.5 font-semibold text-xs text-slate-700 dark:text-slate-300 min-w-[130px] max-w-[210px]" title={displaySuppliers.join(', ')}>
-                        {displaySuppliers.length <= 1 ? (
-                          <span className="block truncate">{displaySuppliers[0]}</span>
-                        ) : (
-                          <div className="flex flex-wrap gap-1">
-                            {displaySuppliers.map((sup, sIdx) => (
-                              <span
-                                key={`${sup}-${sIdx}`}
-                                className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold leading-tight ${
-                                  sIdx === 0
-                                    ? 'bg-slate-100 dark:bg-slate-700/80 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-600'
-                                    : 'bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-200 border border-blue-200/80 dark:border-blue-800/80'
-                                }`}
-                              >
-                                {sup}
-                              </span>
-                            ))}
-                          </div>
-                        )}
+                      {/* 7. Supplier(s) - display-only visual clarity for single vs. multiple suppliers */}
+                      <td className="py-2 px-1.5 font-semibold text-xs text-slate-700 dark:text-slate-300 min-w-[165px] max-w-[260px]">
+                        <SupplierDisplayBadgeGroup suppliers={displaySuppliers} />
                       </td>
 
                       {/* 8. Customer AE */}
@@ -58987,7 +59787,10 @@ export default function SavedProductsTab({
             const isSelected = selectedProductIds.has(product.id || product.barcode);
             const cleanSkuLower = String(product.code || product.sku || '').trim().toLowerCase();
             const sharedSkuCount = cleanSkuLower ? (skuCounts.get(cleanSkuLower) || 0) : 0;
-            const isSharedSku = sharedSkuCount > 1;
+            const skuRel = skuRelationships.byId.get(product.id) || skuRelationships.byBarcode.get(String(product.barcode || '').trim());
+            const isSharedSku = Boolean(skuRel?.isSharedSku || sharedSkuCount > 1);
+            const productVersions = normalizeProductVersions(product);
+            const hasMultipleVersions = productVersions.length > 1;
             const knownSuppliers = getItemKnownSuppliers(product, itemSuppliersIndex);
             const displaySuppliers = knownSuppliers.length > 0
               ? knownSuppliers
@@ -59056,12 +59859,46 @@ export default function SavedProductsTab({
                         Barcode: <strong className="text-slate-800 dark:text-slate-200">{product.barcode}</strong>
                       </div>
 
-                      {isSharedSku && (
+                      {(hasMultipleVersions || isSharedSku || skuRel?.role === 'old' || skuRel?.role === 'new') && (
                         <div className="flex flex-wrap items-center gap-1 mt-1.5">
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                            <Layers className="w-2.5 h-2.5" />
-                            Shared SKU ({sharedSkuCount} Barcodes)
-                          </span>
+                          {skuRel?.role === 'old' && (
+                            <span
+                              data-testid="barcode-role-old"
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800"
+                            >
+                              Old Barcode
+                              {skuRel.replacedByBarcodes?.[0] ? ` → ${skuRel.replacedByBarcodes[0]}` : ''}
+                            </span>
+                          )}
+                          {skuRel?.role === 'new' && (
+                            <span
+                              data-testid="barcode-role-new"
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-emerald-100 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+                            >
+                              New Barcode
+                              {skuRel.replacesBarcodes?.[0] ? ` ← ${skuRel.replacesBarcodes[0]}` : ''}
+                            </span>
+                          )}
+                          {hasMultipleVersions && (
+                            <button
+                              type="button"
+                              data-testid="product-versions-badge"
+                              onClick={() => {
+                                setVersionSwitchError(null);
+                                setVersionModalProduct(product);
+                              }}
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-indigo-50 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 transition-colors cursor-pointer"
+                            >
+                              <History className="w-2.5 h-2.5" />
+                              Default • {productVersions.length} Versions
+                            </button>
+                          )}
+                          {isSharedSku && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                              <Layers className="w-2.5 h-2.5" />
+                              Shared SKU ({skuRel?.sharedCount || sharedSkuCount} Barcodes)
+                            </span>
+                          )}
                         </div>
                       )}
                     </div>
@@ -59076,30 +59913,11 @@ export default function SavedProductsTab({
                       </span>
                     </div>
 
-                    <div className="text-right min-w-0 flex-1" title={displaySuppliers.join(', ')}>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500 block font-medium">
+                    <div className="text-right min-w-0 flex-1">
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500 block font-medium mb-0.5">
                         {displaySuppliers.length > 1 ? `Suppliers (${displaySuppliers.length})` : 'Supplier'}
                       </span>
-                      {displaySuppliers.length <= 1 ? (
-                        <span className="font-bold text-slate-700 dark:text-slate-300 truncate block">
-                          {displaySuppliers[0]}
-                        </span>
-                      ) : (
-                        <div className="flex flex-wrap justify-end gap-1 mt-0.5">
-                          {displaySuppliers.map((sup, sIdx) => (
-                            <span
-                              key={`${sup}-${sIdx}`}
-                              className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[9.5px] font-bold leading-tight ${
-                                sIdx === 0
-                                  ? 'bg-slate-100 dark:bg-slate-700/80 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-600'
-                                  : 'bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-200 border border-blue-200/80 dark:border-blue-800/80'
-                              }`}
-                            >
-                              {sup}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                      <SupplierDisplayBadgeGroup suppliers={displaySuppliers} alignRight />
                     </div>
                   </div>
 
@@ -59200,6 +60018,139 @@ export default function SavedProductsTab({
       </div>
       )}
       </>
+      )}
+
+      {/* Barcode SKU & Info Versions Quick Switcher Modal (Case A) */}
+      {activeVersionModalProduct && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in"
+          onClick={() => setVersionModalProduct(null)}
+        >
+          <div
+            data-testid="barcode-versions-modal"
+            className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full flex flex-col max-h-[88dvh] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="p-2 bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 rounded-xl shrink-0">
+                  <History className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black text-slate-900 dark:text-white truncate">
+                    SKU &amp; Info Versions
+                  </h3>
+                  <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                    Barcode: {activeVersionModalProduct.barcode}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVersionModalProduct(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2.5">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Future barcode scans automatically prefill and save using the currently selected <strong className="text-slate-800 dark:text-slate-200">Default</strong> version below.
+              </p>
+
+              {versionSwitchError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+                  {versionSwitchError}
+                </div>
+              )}
+
+              {normalizeProductVersions(activeVersionModalProduct).map((ver, vIdx) => (
+                <div
+                  key={ver.version_id}
+                  data-testid={ver.is_default ? 'version-card-default' : 'version-card-history'}
+                  className={`p-3 rounded-2xl border transition-all space-y-1.5 ${
+                    ver.is_default
+                      ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800'
+                      : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono font-black text-xs text-slate-900 dark:text-white">
+                          {ver.code || 'No SKU'}
+                        </span>
+                        {ver.is_default ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900/70 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700">
+                            <Star className="w-2.5 h-2.5 fill-current" />
+                            Default (Scanner)
+                          </span>
+                        ) : (
+                          <span className="px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                            Version {vIdx + 1}
+                          </span>
+                        )}
+                        {ver.label && (
+                          <span className="text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
+                            • {ver.label}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs font-bold text-slate-800 dark:text-slate-100 mt-0.5">
+                        {ver.name}
+                      </div>
+                    </div>
+
+                    {canEdit && onSetDefaultVersion && !ver.is_default && (
+                      <button
+                        type="button"
+                        data-testid="version-set-default-btn"
+                        disabled={switchingVersionId === ver.version_id}
+                        onClick={() => handleQuickSwitchDefaultVersion(activeVersionModalProduct, ver.version_id)}
+                        className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-[11px] font-extrabold shrink-0 transition-colors cursor-pointer"
+                      >
+                        {switchingVersionId === ver.version_id ? 'Switching...' : 'Set as Default'}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400">
+                    <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                      ₱{Number(ver.price_with_vat || ver.price || 0).toFixed(2)} w/ VAT
+                    </span>
+                    <span>Supplier: <strong className="text-slate-800 dark:text-slate-200">{ver.supplier_name || '—'}</strong></span>
+                    <span>Unit: <strong className="text-slate-800 dark:text-slate-200">{ver.unit_name || 'pc'}</strong></span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="p-3.5 sm:px-5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+              {canEdit ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = activeVersionModalProduct;
+                    setVersionModalProduct(null);
+                    if (onEditProduct) onEditProduct(target);
+                  }}
+                  className="px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>Edit / Add Version</span>
+                </button>
+              ) : <div />}
+              <button
+                type="button"
+                onClick={() => setVersionModalProduct(null)}
+                className="px-4 py-2 bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-extrabold cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Fullscreen Image Lightbox Modal */}
@@ -69533,7 +70484,7 @@ export default function SupplierDirectoryModal({
           setContacts(res.directory);
         }
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => {
         if (active) setIsLoading(false);
       });
@@ -69707,7 +70658,7 @@ export default function SupplierDirectoryModal({
             <div className={`p-2 rounded-xl border shrink-0 ${isEmbeddedPage
               ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800'
               : 'bg-amber-500/20 border-amber-400/40'
-            }`}>
+              }`}>
               <BookOpen className={`w-5 h-5 ${isEmbeddedPage ? 'text-amber-600 dark:text-amber-400' : 'text-amber-300'}`} />
             </div>
             <div className="min-w-0">
@@ -69715,11 +70666,10 @@ export default function SupplierDirectoryModal({
                 <h2 className="text-sm sm:text-base font-black tracking-tight truncate">
                   Supplier Emails Directory
                 </h2>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                  modeIsTest
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${modeIsTest
                     ? 'bg-amber-200 dark:bg-amber-950 text-amber-900 dark:text-amber-300 border border-amber-400'
                     : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300'
-                }`}>
+                  }`}>
                   {modeIsTest ? '🧪 Sandbox Isolated' : '🟢 Live Production'}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black font-mono">
@@ -69739,11 +70689,10 @@ export default function SupplierDirectoryModal({
                   type="button"
                   onClick={() => setScopeIsTest(false)}
                   data-testid="supplier-dir-scope-live"
-                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                    !scopeIsTest
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${!scopeIsTest
                       ? 'bg-emerald-600 text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                  }`}
+                    }`}
                 >
                   Live Mode
                 </button>
@@ -69751,11 +70700,10 @@ export default function SupplierDirectoryModal({
                   type="button"
                   onClick={() => setScopeIsTest(true)}
                   data-testid="supplier-dir-scope-test"
-                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                    scopeIsTest
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${scopeIsTest
                       ? 'bg-amber-600 text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                  }`}
+                    }`}
                 >
                   Test Mode
                 </button>
@@ -69765,11 +70713,10 @@ export default function SupplierDirectoryModal({
               type="button"
               onClick={handleManualSyncFromReports}
               disabled={isSyncingBackfill}
-              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer disabled:opacity-50 ${
-                isEmbeddedPage
+              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer disabled:opacity-50 ${isEmbeddedPage
                   ? 'bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
                   : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
-              }`}
+                }`}
               title="Import any existing supplier name & email pairs from RMA records in this mode"
             >
               {isSyncingBackfill ? 'Syncing...' : 'Sync Existing RMAs'}
@@ -69841,11 +70788,10 @@ export default function SupplierDirectoryModal({
           )}
 
           {feedback && (
-            <div className={`p-3 rounded-2xl border font-bold flex items-center gap-2 ${
-              feedback.type === 'success'
+            <div className={`p-3 rounded-2xl border font-bold flex items-center gap-2 ${feedback.type === 'success'
                 ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
                 : 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-200'
-            }`}>
+              }`}>
               {feedback.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
               <span>{feedback.message}</span>
             </div>
@@ -70021,11 +70967,10 @@ export default function SupplierDirectoryModal({
                             data-testid={`supplier-row-email-toggle-${c.id || c.supplier_name}`}
                             disabled={!canEditDirectory || togglingEmailId === (c.id || c.supplier_name)}
                             onClick={() => handleToggleContactEmail(c)}
-                            className={`px-2.5 py-1 rounded-full text-[10px] font-black border transition-colors cursor-pointer disabled:opacity-60 ${
-                              c.email_enabled !== false
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-black border transition-colors cursor-pointer disabled:opacity-60 ${c.email_enabled !== false
                                 ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100'
                                 : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-100'
-                            }`}
+                              }`}
                             title={c.email_enabled !== false ? 'Click to suppress external emails for this supplier' : 'Click to allow external emails for this supplier'}
                           >
                             {togglingEmailId === (c.id || c.supplier_name)
@@ -70142,11 +71087,10 @@ export default function SupplierDirectoryModal({
                           data-testid={`supplier-mob-email-toggle-${c.id || c.supplier_name}`}
                           disabled={!canEditDirectory || togglingEmailId === (c.id || c.supplier_name)}
                           onClick={() => handleToggleContactEmail(c)}
-                          className={`px-2.5 py-1 rounded-full text-[10px] font-black border cursor-pointer disabled:opacity-60 ${
-                            c.email_enabled !== false
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-black border cursor-pointer disabled:opacity-60 ${c.email_enabled !== false
                               ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
                               : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700'
-                          }`}
+                            }`}
                         >
                           {c.email_enabled !== false ? 'Email: Enabled' : 'Email: Suppressed'}
                         </button>
@@ -76646,6 +77590,12 @@ import {
 } from '../utils/rmaHelpers';
 import { isPlaceholderSupplier } from '../utils/followUpWorkflow';
 import { supplierDirectoryService } from './supplierDirectoryService';
+import {
+  applyDefaultVersionToProduct,
+  mergeProductVersionOnSave,
+  switchDefaultProductVersion,
+  deleteProductVersionFromList
+} from '../utils/productVersioning';
 
 // Serialize Trash / Archive / Restore / Hard-Delete DB read-modify-write operations in FIFO order
 // so rapid consecutive clicks (e.g., Archive -> Restore) never overwrite newer state on Postgres.
@@ -77181,8 +78131,9 @@ export const catalogService = {
     return 'Pending Assignment';
   },
 
-  _normalizeCatalogProduct(raw, sourceLabel, fallbackBarcode = null, options = {}) {
-    if (!raw) return null;
+  _normalizeCatalogProduct(rawInput, sourceLabel, fallbackBarcode = null, options = {}) {
+    if (!rawInput) return null;
+    const raw = applyDefaultVersionToProduct(rawInput);
     const isMock = options.isMock === true;
     const barcodeVal = String(raw.barcode || fallbackBarcode || '').trim();
     const rawSku = String(raw.code || raw.sku || '').trim();
@@ -77226,6 +78177,14 @@ export const catalogService = {
       ae_email: raw.ae_email || null,
       company: options.company !== undefined ? options.company : (raw.company || null),
       isVerified: options.forceVerified ? true : (raw.isVerified !== false && raw.is_verified !== false),
+      sku_versions: Array.isArray(raw.sku_versions) ? raw.sku_versions : [],
+      default_version_id: raw.default_version_id || null,
+      versions_count: Number(raw.versions_count ?? raw.versionsCount ?? (Array.isArray(raw.sku_versions) ? raw.sku_versions.length : 1)) || 1,
+      versionsCount: Number(raw.versionsCount ?? raw.versions_count ?? (Array.isArray(raw.sku_versions) ? raw.sku_versions.length : 1)) || 1,
+      barcode_role: raw.barcode_role || 'active',
+      replaces_barcode: raw.replaces_barcode || null,
+      replaced_by_barcode: raw.replaced_by_barcode || null,
+      linkedBarcodes: Array.isArray(raw.linkedBarcodes) ? raw.linkedBarcodes : (Array.isArray(options.linkedBarcodes) ? options.linkedBarcodes : []),
       matchedBy: raw.matchedBy || options.matchedBy || null,
       alternateMatchesCount: Number(raw.alternateMatchesCount ?? options.alternateMatchesCount ?? 0) || 0,
       alternateMatches: Array.isArray(raw.alternateMatches)
@@ -77271,10 +78230,11 @@ export const catalogService = {
 
   /**
    * Safely upsert a product row by unique barcode (or numeric id).
-   * - 1 Barcode = 1 Row: saving a new/updated SKU for an existing barcode updates that barcode's row.
-   * - 1 SKU = Many Barcodes: saving a new barcode with an existing SKU creates a separate row for that barcode.
+   * - 1 Barcode = 1 Row: saving a new/updated SKU/info for an existing barcode updates that barcode's row
+   *   and preserves prior versions in `sku_versions` (Case A).
+   * - 1 SKU = Many Barcodes: saving a new barcode with an existing SKU creates a separate row for that barcode (Case B).
    */
-  async _upsertProductByPair(rawPayload, { existingId = null } = {}) {
+  async _upsertProductByPair(rawPayload, { existingId = null, versionMode = 'auto', versionLabel = '', setAsDefault = true, updatedBy = null } = {}) {
     const cleanBarcode = String(rawPayload?.barcode || '').trim();
     if (!cleanBarcode) throw new Error('Product Barcode is required.');
     const cleanCode = rawPayload?.code ? String(rawPayload.code).trim() : null;
@@ -77283,7 +78243,7 @@ export const catalogService = {
     if (existingId !== null && existingId !== undefined && /^\d+$/.test(String(existingId).trim())) {
       const { data: byId } = await supabase
         .from('products')
-        .select('id, barcode, code')
+        .select('*')
         .eq('id', Number(existingId))
         .limit(1);
       if (byId && byId.length > 0) matchedRow = byId[0];
@@ -77292,16 +78252,32 @@ export const catalogService = {
     if (!matchedRow) {
       const { data: byBarcode } = await supabase
         .from('products')
-        .select('id, barcode, code')
+        .select('*')
         .eq('barcode', cleanBarcode)
         .limit(1);
       if (byBarcode && byBarcode.length > 0) matchedRow = byBarcode[0];
     }
 
+    const versionMerged = mergeProductVersionOnSave(
+      matchedRow,
+      {
+        ...rawPayload,
+        code: cleanCode
+      },
+      {
+        mode: versionMode,
+        setAsDefault,
+        label: versionLabel,
+        updatedBy: updatedBy || authService.getCurrentUser()?.name || authService.getCurrentUser()?.email || null
+      }
+    );
+
     const rowPayload = {
       ...rawPayload,
+      ...versionMerged.topLevelDbFields,
       barcode: cleanBarcode,
-      code: cleanCode,
+      sku_versions: versionMerged.sku_versions,
+      default_version_id: versionMerged.default_version_id,
       updated_at: new Date().toISOString()
     };
     delete rowPayload.is_default_for_barcode;
@@ -77325,8 +78301,8 @@ export const catalogService = {
 
     let { data, error } = await executeWrite(rowPayload);
 
-    // Strip unknown columns defensively and retry
-    for (let attempt = 0; attempt < 3 && error; attempt++) {
+    // Strip unknown columns defensively and retry (supports pre-migration DB gracefully)
+    for (let attempt = 0; attempt < 6 && error; attempt++) {
       const errMsg = String(error?.message || '');
       const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column products\.([a-zA-Z0-9_]+) does not exist/i);
       if (colMatch && colMatch[1] && colMatch[1] in rowPayload) {
@@ -77340,6 +78316,52 @@ export const catalogService = {
     }
 
     return { data, error };
+  },
+
+  /**
+   * Synchronize reciprocal Old <-> New barcode lineage links on sibling rows (Case B).
+   * Non-blocking and gracefully strips unknown columns if DB migration is pending.
+   */
+  async _syncReciprocalBarcodeLink(currentBarcode, { barcodeRole, replacesBarcode, replacedByBarcode } = {}) {
+    const cleanCurrent = String(currentBarcode || '').trim();
+    const cleanReplaces = String(replacesBarcode || '').trim();
+    const cleanReplacedBy = String(replacedByBarcode || '').trim();
+    if (!cleanCurrent) return;
+
+    const safeUpdateByBarcode = async (targetBarcode, patch) => {
+      if (!targetBarcode || targetBarcode === cleanCurrent) return;
+      const body = { ...patch, updated_at: new Date().toISOString() };
+      let { error } = await supabase.from('products').update(body).eq('barcode', targetBarcode);
+      for (let attempt = 0; attempt < 4 && error; attempt++) {
+        const errMsg = String(error?.message || '');
+        const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column products\.([a-zA-Z0-9_]+) does not exist/i);
+        if (colMatch && colMatch[1] && colMatch[1] in body) {
+          delete body[colMatch[1]];
+          if (Object.keys(body).length <= 1) return;
+          const retry = await supabase.from('products').update(body).eq('barcode', targetBarcode);
+          error = retry.error;
+        } else {
+          break;
+        }
+      }
+    };
+
+    try {
+      if (cleanReplaces && (barcodeRole === 'new' || !barcodeRole || barcodeRole === 'active')) {
+        await safeUpdateByBarcode(cleanReplaces, {
+          barcode_role: 'old',
+          replaced_by_barcode: cleanCurrent
+        });
+      }
+      if (cleanReplacedBy && barcodeRole === 'old') {
+        await safeUpdateByBarcode(cleanReplacedBy, {
+          barcode_role: 'new',
+          replaces_barcode: cleanCurrent
+        });
+      }
+    } catch (err) {
+      console.warn('Non-blocking reciprocal barcode link sync notice:', err?.message || err);
+    }
   },
 
   async findProduct(barcodeOrQuery) {
@@ -77590,7 +78612,8 @@ export const catalogService = {
         console.warn('Error fetching saved products from Supabase:', error.message);
         return [];
       }
-      return (data || []).map(p => {
+      return (data || []).map(rawProd => {
+        const p = applyDefaultVersionToProduct(rawProd);
         const brand = p.brand_name || '';
         const pcsMatch = brand.match(/\[Pcs\/Cs:(\d+)\]/i);
         const pieces = pcsMatch ? parseInt(pcsMatch[1], 10) : (p.pieces_per_case || null);
@@ -77645,7 +78668,13 @@ export const catalogService = {
     imageUrl,
     aeName,
     aeEmail,
-    company
+    company,
+    versionMode = 'auto',
+    versionLabel = '',
+    setAsDefault = true,
+    barcodeRole,
+    replacesBarcode,
+    replacedByBarcode
   }) {
     const cleanBarcode = String(barcode || '').trim();
     if (!cleanBarcode) throw new Error('Product Barcode is required.');
@@ -77656,6 +78685,12 @@ export const catalogService = {
     if (resolvedPcs && Number(resolvedPcs) > 0) {
       resolvedBrand = resolvedBrand ? `${resolvedBrand} [Pcs/Cs:${resolvedPcs}]` : `[Pcs/Cs:${resolvedPcs}]`;
     }
+
+    const cleanRole = ['active', 'new', 'old'].includes(String(barcodeRole || '').trim().toLowerCase())
+      ? String(barcodeRole).trim().toLowerCase()
+      : (replacesBarcode ? 'new' : 'active');
+    const cleanReplaces = replacesBarcode ? String(replacesBarcode).trim() : null;
+    const cleanReplacedBy = replacedByBarcode ? String(replacedByBarcode).trim() : null;
 
     const newProd = {
       barcode: cleanBarcode,
@@ -77670,20 +78705,35 @@ export const catalogService = {
       ae_name: aeName ? aeName.trim() : null,
       ae_email: aeEmail ? aeEmail.trim() : null,
       company: company ? company.trim() : null,
+      barcode_role: cleanRole,
+      replaces_barcode: cleanReplaces,
+      replaced_by_barcode: cleanReplacedBy,
       is_verified: true
     };
 
-    const { data: savedData, error: saveError } = await this._upsertProductByPair(newProd);
+    const { data: savedData, error: saveError } = await this._upsertProductByPair(newProd, {
+      versionMode,
+      versionLabel,
+      setAsDefault
+    });
 
     if (saveError || !savedData) {
       throw new Error(`Failed to save product: ${saveError?.message || 'Database insert failed'}`);
     }
 
-    const enrichedProduct = {
+    if (cleanReplaces || cleanReplacedBy) {
+      await this._syncReciprocalBarcodeLink(cleanBarcode, {
+        barcodeRole: cleanRole,
+        replacesBarcode: cleanReplaces,
+        replacedByBarcode: cleanReplacedBy
+      });
+    }
+
+    const enrichedProduct = applyDefaultVersionToProduct({
       ...savedData,
       pieces_per_case: resolvedPcs ? Number(resolvedPcs) : null,
       piecesPerCase: resolvedPcs ? Number(resolvedPcs) : null
-    };
+    });
 
     if (this._productLookupCache) this._productLookupCache.clear();
     this.notifyChange('product-created', { barcode: cleanBarcode, code: newProd.code, product: enrichedProduct });
@@ -77692,6 +78742,8 @@ export const catalogService = {
 
   /**
    * ADMIN ACTION: Edit an existing product record (matched strictly by numeric ID when available)
+   * Preserves historical SKU/price/description versions on the same barcode row (Case A)
+   * and updates Old/New barcode transition links when specified (Case B).
    */
   async updateProduct(id, {
     barcode,
@@ -77707,7 +78759,13 @@ export const catalogService = {
     imageUrl,
     aeName,
     aeEmail,
-    company
+    company,
+    versionMode = 'auto',
+    versionLabel = '',
+    setAsDefault = true,
+    barcodeRole,
+    replacesBarcode,
+    replacedByBarcode
   }) {
     if (!id && !barcode) throw new Error('Product identifier required for update.');
 
@@ -77740,19 +78798,52 @@ export const catalogService = {
       }
     }
 
+    // Fetch existing row so we can safely preserve previous SKU/info versions on the same row
+    let existingRow = null;
+    try {
+      let existingQ = supabase.from('products').select('*').limit(1);
+      if (isNumericId) existingQ = existingQ.eq('id', Number(id));
+      else if (cleanBarcode) existingQ = existingQ.eq('barcode', cleanBarcode);
+      const { data: existingRows } = await existingQ;
+      if (existingRows && existingRows.length > 0) existingRow = existingRows[0];
+    } catch (e) {}
+
+    const incomingFields = {
+      name: name ? name.trim() : existingRow?.name,
+      code: cleanCode !== undefined ? cleanCode : existingRow?.code,
+      supplier_name: supplierName ? supplierName.trim() : existingRow?.supplier_name,
+      price: price !== undefined ? Number(price || 0) : existingRow?.price,
+      price_with_vat: priceWithVat !== undefined ? Number(priceWithVat || price || 0) : existingRow?.price_with_vat,
+      brand_name: resolvedBrand !== undefined ? resolvedBrand : existingRow?.brand_name,
+      unit_name: unitName ? unitName.trim() : existingRow?.unit_name,
+      pieces_per_case: resolvedPcs !== undefined ? (resolvedPcs ? Number(resolvedPcs) : null) : undefined,
+      image_url: imageUrl !== undefined ? (imageUrl ? imageUrl.trim() : null) : existingRow?.image_url,
+      ae_name: aeName !== undefined ? (aeName ? aeName.trim() : null) : existingRow?.ae_name,
+      ae_email: aeEmail !== undefined ? (aeEmail ? aeEmail.trim() : null) : existingRow?.ae_email,
+      company: company !== undefined ? (company ? company.trim() : null) : existingRow?.company
+    };
+
+    const versionMerged = mergeProductVersionOnSave(existingRow, incomingFields, {
+      mode: versionMode,
+      setAsDefault,
+      label: versionLabel,
+      updatedBy: authService.getCurrentUser()?.name || authService.getCurrentUser()?.email || null
+    });
+
+    const cleanRole = barcodeRole !== undefined
+      ? (['active', 'new', 'old'].includes(String(barcodeRole || '').trim().toLowerCase()) ? String(barcodeRole).trim().toLowerCase() : 'active')
+      : undefined;
+    const cleanReplaces = replacesBarcode !== undefined ? (replacesBarcode ? String(replacesBarcode).trim() : null) : undefined;
+    const cleanReplacedBy = replacedByBarcode !== undefined ? (replacedByBarcode ? String(replacedByBarcode).trim() : null) : undefined;
+
     const updates = {
       barcode: isNumericId && cleanBarcode ? cleanBarcode : undefined,
-      name: name ? name.trim() : undefined,
-      code: cleanCode,
-      supplier_name: supplierName ? supplierName.trim() : undefined,
-      price: price !== undefined ? Number(price || 0) : undefined,
-      price_with_vat: priceWithVat !== undefined ? Number(priceWithVat || price || 0) : undefined,
-      brand_name: resolvedBrand,
-      unit_name: unitName ? unitName.trim() : undefined,
-      image_url: imageUrl !== undefined ? (imageUrl ? imageUrl.trim() : null) : undefined,
-      ae_name: aeName !== undefined ? (aeName ? aeName.trim() : null) : undefined,
-      ae_email: aeEmail !== undefined ? (aeEmail ? aeEmail.trim() : null) : undefined,
-      company: company !== undefined ? (company ? company.trim() : null) : undefined,
+      ...versionMerged.topLevelDbFields,
+      sku_versions: versionMerged.sku_versions,
+      default_version_id: versionMerged.default_version_id,
+      barcode_role: cleanRole,
+      replaces_barcode: cleanReplaces,
+      replaced_by_barcode: cleanReplacedBy,
       is_verified: true,
       updated_at: new Date().toISOString()
     };
@@ -77771,7 +78862,7 @@ export const catalogService = {
 
     let { data, error } = await query.select();
 
-    for (let attempt = 0; attempt < 3 && error; attempt++) {
+    for (let attempt = 0; attempt < 6 && error; attempt++) {
       const errMsg = String(error?.message || '');
       const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column products\.([a-zA-Z0-9_]+) does not exist/i);
       if (colMatch && colMatch[1] && colMatch[1] in updates) {
@@ -77804,18 +78895,125 @@ export const catalogService = {
         imageUrl,
         aeName,
         aeEmail,
-        company
+        company,
+        versionMode,
+        versionLabel,
+        setAsDefault,
+        barcodeRole,
+        replacesBarcode,
+        replacedByBarcode
       });
     }
 
-    const updatedProd = data?.[0] ? {
+    const effectiveBarcode = cleanBarcode || data?.[0]?.barcode || existingRow?.barcode;
+    if (effectiveBarcode && (cleanReplaces || cleanReplacedBy)) {
+      await this._syncReciprocalBarcodeLink(effectiveBarcode, {
+        barcodeRole: cleanRole || data?.[0]?.barcode_role || 'active',
+        replacesBarcode: cleanReplaces,
+        replacedByBarcode: cleanReplacedBy
+      });
+    }
+
+    const updatedProd = data?.[0] ? applyDefaultVersionToProduct({
       ...data[0],
-      pieces_per_case: resolvedPcs ? Number(resolvedPcs) : null,
-      piecesPerCase: resolvedPcs ? Number(resolvedPcs) : null
-    } : null;
+      pieces_per_case: resolvedPcs ? Number(resolvedPcs) : (data[0].pieces_per_case ?? null),
+      piecesPerCase: resolvedPcs ? Number(resolvedPcs) : (data[0].pieces_per_case ?? null)
+    }) : null;
 
     if (this._productLookupCache) this._productLookupCache.clear();
-    this.notifyChange('product-updated', { id, barcode: cleanBarcode, code: cleanCode, updates });
+    this.notifyChange('product-updated', { id, barcode: effectiveBarcode, code: cleanCode, updates });
+    return { success: true, product: updatedProd };
+  },
+
+  /**
+   * ADMIN ACTION (Case A): Switch the active Default SKU/info version on a barcode row.
+   * Synchronizes top-level columns so future barcode scans automatically prefill the chosen Default.
+   */
+  async setDefaultProductVersion(productId, targetVersionId) {
+    if (!productId || !targetVersionId) {
+      throw new Error('Product ID and target version ID are required.');
+    }
+    const { data: rows, error: fetchErr } = await supabase
+      .from('products')
+      .select('*')
+      .eq('id', Number(productId))
+      .limit(1);
+    if (fetchErr || !rows || rows.length === 0) {
+      throw new Error(`Product #${productId} not found.`);
+    }
+
+    const switched = switchDefaultProductVersion(rows[0], targetVersionId, {
+      updatedBy: authService.getCurrentUser()?.name || authService.getCurrentUser()?.email || null
+    });
+
+    const updates = {
+      ...switched.topLevelDbFields,
+      sku_versions: switched.sku_versions,
+      default_version_id: switched.default_version_id,
+      updated_at: new Date().toISOString()
+    };
+
+    let { data, error } = await supabase
+      .from('products')
+      .update(updates)
+      .eq('id', Number(productId))
+      .select()
+      .single();
+
+    for (let attempt = 0; attempt < 4 && error; attempt++) {
+      const errMsg = String(error?.message || '');
+      const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column products\.([a-zA-Z0-9_]+) does not exist/i);
+      if (colMatch && colMatch[1] && colMatch[1] in updates) {
+        delete updates[colMatch[1]];
+        const retry = await supabase.from('products').update(updates).eq('id', Number(productId)).select().single();
+        data = retry.data;
+        error = retry.error;
+      } else {
+        break;
+      }
+    }
+
+    if (error) throw new Error(`Failed to switch default version: ${error.message}`);
+
+    const updatedProd = applyDefaultVersionToProduct(data);
+    if (this._productLookupCache) this._productLookupCache.clear();
+    this.notifyChange('product-updated', { id: productId, barcode: updatedProd?.barcode, defaultVersionId: targetVersionId });
+    return { success: true, product: updatedProd };
+  },
+
+  /**
+   * ADMIN ACTION (Case A): Delete a non-default historical version from a barcode row.
+   */
+  async deleteProductVersion(productId, targetVersionId) {
+    if (!productId || !targetVersionId) {
+      throw new Error('Product ID and target version ID are required.');
+    }
+    const { data: rows, error: fetchErr } = await supabase
+      .from('products')
+      .select('*')
+      .eq('id', Number(productId))
+      .limit(1);
+    if (fetchErr || !rows || rows.length === 0) {
+      throw new Error(`Product #${productId} not found.`);
+    }
+
+    const { sku_versions, default_version_id } = deleteProductVersionFromList(rows[0], targetVersionId);
+    const { data, error } = await supabase
+      .from('products')
+      .update({
+        sku_versions,
+        default_version_id,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', Number(productId))
+      .select()
+      .single();
+
+    if (error) throw new Error(`Failed to remove version: ${error.message}`);
+
+    const updatedProd = applyDefaultVersionToProduct(data);
+    if (this._productLookupCache) this._productLookupCache.clear();
+    this.notifyChange('product-updated', { id: productId, barcode: updatedProd?.barcode });
     return { success: true, product: updatedProd };
   },
 
@@ -98385,6 +99583,556 @@ export function printIsolatedElement({
 }
 
 --- END FILE: src/utils/printIsolatedElement.js ---
+
+--- START FILE: src/utils/productVersioning.js ---
+/**
+ * Product Barcode & SKU / Metadata Versioning + Cross-Barcode Linking Utilities
+ *
+ * Case A — Same Barcode, Changed SKU / Price / Name / Info:
+ *   - Kept on the same `products` row (1 Barcode = 1 Row).
+ *   - Historical and current versions are stored in `sku_versions` (JSONB array)
+ *     with `default_version_id` pointing to the active Default version.
+ *   - Top-level columns on `products` always mirror the active Default version
+ *     for 100% backwards compatibility with legacy queries, bulk imports, and RMAs.
+ *
+ * Case B — Changed Barcode, Same SKU / Info:
+ *   - Stored as separate `products` rows (1 SKU -> Many Barcodes).
+ *   - Explicit `barcode_role` ('active' | 'new' | 'old'), `replaces_barcode`, and
+ *     `replaced_by_barcode` link Old <-> New barcodes, with deterministic
+ *     chronological fallback for pre-existing shared-SKU rows.
+ */
+
+export function extractCleanBrandAndPcs(rawBrand, rawPcs = null) {
+  const brandStr = String(rawBrand || '');
+  const pcsMatch = brandStr.match(/\[Pcs\/Cs:(\d+)\]/i);
+  const cleanBrand = brandStr.replace(/\s*\[Pcs\/Cs:\d+\]/gi, '').trim() || null;
+  const candidatePcs =
+    rawPcs !== undefined && rawPcs !== null && rawPcs !== ''
+      ? Number(rawPcs)
+      : (pcsMatch ? parseInt(pcsMatch[1], 10) : null);
+  const piecesPerCase = Number.isFinite(candidatePcs) && candidatePcs > 0 ? Math.round(candidatePcs) : null;
+  return { cleanBrand, piecesPerCase };
+}
+
+export function encodeBrandWithPcs(cleanBrand, piecesPerCase) {
+  const base = String(cleanBrand || '').replace(/\s*\[Pcs\/Cs:\d+\]/gi, '').trim();
+  const numPcs = Number(piecesPerCase);
+  if (Number.isFinite(numPcs) && numPcs > 0) {
+    const tag = `[Pcs/Cs:${Math.round(numPcs)}]`;
+    return base ? `${base} ${tag}` : tag;
+  }
+  return base || null;
+}
+
+export function generateVersionId(prefix = 'v') {
+  const ts = Date.now();
+  const rand = Math.random().toString(36).slice(2, 6);
+  return `${prefix}_${ts}_${rand}`;
+}
+
+function toSafeNumber(val, fallback = 0) {
+  const n = Number(val);
+  return Number.isFinite(n) ? Number(n.toFixed(2)) : fallback;
+}
+
+function toCleanString(val) {
+  if (val === undefined || val === null) return null;
+  const s = String(val).trim();
+  return s || null;
+}
+
+export function createVersionSnapshot(fields = {}, options = {}) {
+  const now = options.timestamp || new Date().toISOString();
+  const { cleanBrand, piecesPerCase } = extractCleanBrandAndPcs(
+    fields.brand_name ?? fields.brandName ?? fields.brand,
+    fields.pieces_per_case ?? fields.piecesPerCase
+  );
+  const price = toSafeNumber(fields.price ?? fields.unit_price ?? 0, 0);
+  const rawVat = fields.price_with_vat ?? fields.priceWithVat;
+  const priceWithVat =
+    rawVat !== undefined && rawVat !== null && rawVat !== ''
+      ? toSafeNumber(rawVat, price)
+      : price;
+
+  const supplierVal =
+    toCleanString(fields.supplier_name ?? fields.supplierName ?? fields.supplier) || 'Pending Assignment';
+  const unitVal = toCleanString(fields.unit_name ?? fields.unitName) || 'pc';
+
+  return {
+    version_id: toCleanString(options.versionId || fields.version_id) || generateVersionId(),
+    code: toCleanString(fields.code ?? fields.sku),
+    name: toCleanString(fields.name) || '',
+    price,
+    price_with_vat: priceWithVat,
+    supplier_name: supplierVal,
+    brand_name: cleanBrand,
+    unit_name: unitVal,
+    pieces_per_case: piecesPerCase,
+    image_url: toCleanString(fields.image_url ?? fields.imageUrl),
+    ae_name: toCleanString(fields.ae_name ?? fields.aeName),
+    ae_email: toCleanString(fields.ae_email ?? fields.aeEmail),
+    company: toCleanString(fields.company),
+    is_default: Boolean(options.isDefault ?? fields.is_default),
+    label: toCleanString(options.label ?? fields.label),
+    created_at: fields.created_at || now,
+    updated_at: options.timestamp || fields.updated_at || now,
+    updated_by: toCleanString(options.updatedBy ?? fields.updated_by)
+  };
+}
+
+export function parseRawVersionsArray(rawVersions) {
+  if (Array.isArray(rawVersions)) return rawVersions.filter((v) => v && typeof v === 'object');
+  if (typeof rawVersions === 'string' && rawVersions.trim()) {
+    try {
+      const parsed = JSON.parse(rawVersions);
+      if (Array.isArray(parsed)) return parsed.filter((v) => v && typeof v === 'object');
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+/**
+ * Normalizes a product's `sku_versions` array.
+ * For legacy rows with empty/missing `sku_versions`, synthesizes a virtual default
+ * version from the row's top-level columns so callers always get >= 1 version.
+ */
+export function normalizeProductVersions(product) {
+  if (!product || typeof product !== 'object') return [];
+
+  const rawList = parseRawVersionsArray(product.sku_versions);
+  let normalized = [];
+
+  if (rawList.length > 0) {
+    normalized = rawList.map((entry, idx) =>
+      createVersionSnapshot(entry, {
+        versionId: toCleanString(entry.version_id) || `v_legacy_${idx + 1}`,
+        isDefault: Boolean(entry.is_default),
+        timestamp: entry.updated_at || entry.created_at || product.updated_at || product.created_at
+      })
+    );
+  } else {
+    normalized = [
+      createVersionSnapshot(product, {
+        versionId: toCleanString(product.default_version_id) || 'v_initial',
+        isDefault: true,
+        label: 'Initial Version',
+        timestamp: product.updated_at || product.created_at || new Date().toISOString()
+      })
+    ];
+  }
+
+  // Ensure exactly one active default version
+  const preferredId = toCleanString(product.default_version_id);
+  let defaultIdx = preferredId
+    ? normalized.findIndex((v) => v.version_id === preferredId)
+    : -1;
+  if (defaultIdx === -1) {
+    defaultIdx = normalized.findIndex((v) => v.is_default);
+  }
+  if (defaultIdx === -1) {
+    defaultIdx = normalized.length - 1;
+  }
+
+  return normalized.map((v, idx) => ({
+    ...v,
+    is_default: idx === defaultIdx
+  }));
+}
+
+export function getDefaultProductVersion(product) {
+  const versions = normalizeProductVersions(product);
+  if (versions.length === 0) return null;
+  return versions.find((v) => v.is_default) || versions[versions.length - 1];
+}
+
+/**
+ * Overlays the currently selected Default version's fields onto the returned
+ * product object while preserving top-level compatibility for legacy rows.
+ */
+export function applyDefaultVersionToProduct(product) {
+  if (!product || typeof product !== 'object') return product;
+  const rawList = parseRawVersionsArray(product.sku_versions);
+  const versions = normalizeProductVersions(product);
+  const active = versions.find((v) => v.is_default) || versions[0];
+  const hasStoredVersions = rawList.length > 0;
+
+  if (!hasStoredVersions || !active) {
+    return {
+      ...product,
+      sku_versions: versions,
+      default_version_id: active?.version_id || product.default_version_id || 'v_initial',
+      versions_count: versions.length,
+      versionsCount: versions.length
+    };
+  }
+
+  return {
+    ...product,
+    code: active.code,
+    sku: active.code,
+    name: active.name || product.name,
+    price: active.price,
+    price_with_vat: active.price_with_vat,
+    priceWithVat: active.price_with_vat,
+    supplier_name: active.supplier_name || product.supplier_name,
+    supplierName: active.supplier_name || product.supplierName || product.supplier_name,
+    supplier: active.supplier_name || product.supplier || product.supplier_name,
+    brand_name: active.brand_name,
+    brandName: active.brand_name,
+    unit_name: active.unit_name || 'pc',
+    unitName: active.unit_name || 'pc',
+    pieces_per_case: active.pieces_per_case,
+    piecesPerCase: active.pieces_per_case,
+    image_url: active.image_url !== undefined ? active.image_url : product.image_url,
+    imageUrl: active.image_url !== undefined ? active.image_url : (product.imageUrl || product.image_url),
+    ae_name: active.ae_name !== undefined ? active.ae_name : product.ae_name,
+    ae_email: active.ae_email !== undefined ? active.ae_email : product.ae_email,
+    company: active.company !== undefined ? active.company : product.company,
+    sku_versions: versions,
+    default_version_id: active.version_id,
+    versions_count: versions.length,
+    versionsCount: versions.length
+  };
+}
+
+export function buildTopLevelDbFieldsFromVersion(version) {
+  if (!version) return {};
+  return {
+    code: version.code || null,
+    name: version.name || '',
+    price: toSafeNumber(version.price, 0),
+    price_with_vat: toSafeNumber(version.price_with_vat, toSafeNumber(version.price, 0)),
+    supplier_name: version.supplier_name || 'Pending Assignment',
+    brand_name: encodeBrandWithPcs(version.brand_name, version.pieces_per_case),
+    unit_name: version.unit_name || 'pc',
+    image_url: version.image_url || null,
+    ae_name: version.ae_name || null,
+    ae_email: version.ae_email || null,
+    company: version.company || null
+  };
+}
+
+export function hasTrackedMetadataChanged(baseFields, incomingFields) {
+  if (!baseFields || !incomingFields) return true;
+  const a = createVersionSnapshot(baseFields, { versionId: 'cmp_a' });
+  const b = createVersionSnapshot(incomingFields, { versionId: 'cmp_b' });
+
+  const normStr = (v) => String(v || '').trim().toLowerCase();
+  if (normStr(a.code) !== normStr(b.code)) return true;
+  if (normStr(a.name) !== normStr(b.name)) return true;
+  if (Math.abs(a.price - b.price) > 0.005) return true;
+  if (Math.abs(a.price_with_vat - b.price_with_vat) > 0.005) return true;
+  if (normStr(a.supplier_name) !== normStr(b.supplier_name)) return true;
+  if (normStr(a.unit_name) !== normStr(b.unit_name)) return true;
+  if ((a.pieces_per_case || null) !== (b.pieces_per_case || null)) return true;
+  if (normStr(a.brand_name) !== normStr(b.brand_name)) return true;
+  if (normStr(a.ae_name) !== normStr(b.ae_name)) return true;
+  if (normStr(a.ae_email) !== normStr(b.ae_email)) return true;
+  if (normStr(a.image_url) !== normStr(b.image_url)) return true;
+  return false;
+}
+
+/**
+ * Merges an incoming product save into `sku_versions` for a barcode row.
+ *
+ * - mode === 'new_version': Always appends a new version (preserving prior snapshot).
+ * - mode === 'update_in_place': Updates the currently active default version in place.
+ * - mode === 'auto': Appends a new version if tracked metadata changed on an existing row;
+ *   otherwise updates in place.
+ */
+export function mergeProductVersionOnSave(existingRow, incomingFields, options = {}) {
+  const {
+    mode = 'auto',
+    setAsDefault = true,
+    label = '',
+    updatedBy = null,
+    timestamp = new Date().toISOString()
+  } = options;
+
+  if (!existingRow) {
+    const initialVersion = createVersionSnapshot(incomingFields, {
+      versionId: generateVersionId(),
+      isDefault: true,
+      label: toCleanString(label) || 'Initial Version',
+      updatedBy,
+      timestamp
+    });
+    return {
+      sku_versions: [initialVersion],
+      default_version_id: initialVersion.version_id,
+      defaultVersion: initialVersion,
+      topLevelDbFields: buildTopLevelDbFieldsFromVersion(initialVersion),
+      addedNewVersion: true
+    };
+  }
+
+  const existingVersions = normalizeProductVersions(existingRow);
+  const currentDefault = existingVersions.find((v) => v.is_default) || existingVersions[existingVersions.length - 1];
+  const mergedIncoming = {
+    ...currentDefault,
+    ...incomingFields
+  };
+  const changed = hasTrackedMetadataChanged(currentDefault, mergedIncoming);
+  const shouldCreateNew = mode === 'new_version' || (mode === 'auto' && changed);
+
+  if (!shouldCreateNew) {
+    const updatedList = existingVersions.map((v) => {
+      if (v.version_id !== currentDefault.version_id) return v;
+      return createVersionSnapshot(
+        {
+          ...v,
+          ...mergedIncoming,
+          created_at: v.created_at
+        },
+        {
+          versionId: v.version_id,
+          isDefault: true,
+          label: toCleanString(label) || v.label,
+          updatedBy: updatedBy || v.updated_by,
+          timestamp
+        }
+      );
+    });
+    const nextDefault = updatedList.find((v) => v.is_default) || updatedList[updatedList.length - 1];
+    return {
+      sku_versions: updatedList,
+      default_version_id: nextDefault.version_id,
+      defaultVersion: nextDefault,
+      topLevelDbFields: buildTopLevelDbFieldsFromVersion(nextDefault),
+      addedNewVersion: false
+    };
+  }
+
+  const newVersion = createVersionSnapshot(mergedIncoming, {
+    versionId: generateVersionId(),
+    isDefault: setAsDefault !== false,
+    label: toCleanString(label) || `Version ${existingVersions.length + 1}`,
+    updatedBy,
+    timestamp
+  });
+
+  const nextVersions =
+    setAsDefault !== false
+      ? [
+          ...existingVersions.map((v) => ({ ...v, is_default: false })),
+          { ...newVersion, is_default: true }
+        ]
+      : [...existingVersions, { ...newVersion, is_default: false }];
+
+  const activeDefault = nextVersions.find((v) => v.is_default) || newVersion;
+  return {
+    sku_versions: nextVersions,
+    default_version_id: activeDefault.version_id,
+    defaultVersion: activeDefault,
+    topLevelDbFields: buildTopLevelDbFieldsFromVersion(activeDefault),
+    addedNewVersion: true
+  };
+}
+
+/**
+ * Switches the active Default version for a barcode row and returns the updated
+ * `sku_versions`, `default_version_id`, and synchronized top-level DB fields.
+ */
+export function switchDefaultProductVersion(existingRow, targetVersionId, options = {}) {
+  const cleanTarget = toCleanString(targetVersionId);
+  if (!cleanTarget) throw new Error('Target version_id is required.');
+
+  const versions = normalizeProductVersions(existingRow);
+  const exists = versions.some((v) => v.version_id === cleanTarget);
+  if (!exists) {
+    throw new Error(`Version "${cleanTarget}" not found on this product.`);
+  }
+
+  const timestamp = options.timestamp || new Date().toISOString();
+  const updatedVersions = versions.map((v) => ({
+    ...v,
+    is_default: v.version_id === cleanTarget,
+    updated_at: v.version_id === cleanTarget ? timestamp : v.updated_at
+  }));
+  const nextDefault = updatedVersions.find((v) => v.version_id === cleanTarget);
+
+  return {
+    sku_versions: updatedVersions,
+    default_version_id: nextDefault.version_id,
+    defaultVersion: nextDefault,
+    topLevelDbFields: buildTopLevelDbFieldsFromVersion(nextDefault)
+  };
+}
+
+/**
+ * Removes a non-default historical version from `sku_versions`.
+ * Refuses to delete the currently active Default version or the last remaining version.
+ */
+export function deleteProductVersionFromList(existingRow, targetVersionId) {
+  const cleanTarget = toCleanString(targetVersionId);
+  if (!cleanTarget) throw new Error('Target version_id is required.');
+
+  const versions = normalizeProductVersions(existingRow);
+  if (versions.length <= 1) {
+    throw new Error('Cannot remove the only remaining version on this barcode.');
+  }
+
+  const target = versions.find((v) => v.version_id === cleanTarget);
+  if (!target) {
+    throw new Error(`Version "${cleanTarget}" not found.`);
+  }
+  if (target.is_default) {
+    throw new Error('Cannot remove the active Default version. Switch to another Default version first.');
+  }
+
+  const remaining = versions.filter((v) => v.version_id !== cleanTarget);
+  const activeDefault = remaining.find((v) => v.is_default) || remaining[remaining.length - 1];
+  return {
+    sku_versions: remaining,
+    default_version_id: activeDefault.version_id
+  };
+}
+
+/**
+ * Case B — Cross-Barcode SKU Relationship Builder.
+ * Groups products by shared SKU (and explicit `replaces_barcode` / `replaced_by_barcode`
+ * links) and classifies each row in a barcode transition as 'old' or 'new' so both
+ * rows clearly display their Old Barcode <-> New Barcode relationship.
+ */
+export function buildSkuBarcodeRelationships(products = []) {
+  const byId = new Map();
+  const byBarcode = new Map();
+  if (!Array.isArray(products) || products.length === 0) {
+    return { byId, byBarcode };
+  }
+
+  const skuGroups = new Map();
+  const productByBarcode = new Map();
+
+  for (const p of products) {
+    if (!p) continue;
+    const bc = String(p.barcode || '').trim();
+    if (bc) productByBarcode.set(bc, p);
+    const skuKey = String(p.code || p.sku || '').trim().toLowerCase();
+    if (skuKey) {
+      if (!skuGroups.has(skuKey)) skuGroups.set(skuKey, []);
+      skuGroups.get(skuKey).push(p);
+    }
+  }
+
+  const getChronoRank = (p) => {
+    const t = p?.created_at ? new Date(p.created_at).getTime() : 0;
+    const idNum = Number(p?.id) || 0;
+    return [Number.isFinite(t) ? t : 0, idNum];
+  };
+
+  const compareOldestFirst = (a, b) => {
+    const [ta, ida] = getChronoRank(a);
+    const [tb, idb] = getChronoRank(b);
+    if (ta !== tb) return ta - tb;
+    return ida - idb;
+  };
+
+  for (const p of products) {
+    if (!p) continue;
+    const bc = String(p.barcode || '').trim();
+    const skuKey = String(p.code || p.sku || '').trim().toLowerCase();
+    const sameSkuList = skuKey ? (skuGroups.get(skuKey) || []) : [];
+    const siblings = sameSkuList.filter((other) => String(other.barcode || '').trim() !== bc);
+
+    const explicitRoleRaw = String(p.barcode_role || '').trim().toLowerCase();
+    const explicitReplaces = String(p.replaces_barcode || '').trim();
+    const explicitReplacedBy = String(p.replaced_by_barcode || '').trim();
+
+    const replacesSet = new Set();
+    const replacedBySet = new Set();
+    if (explicitReplaces && explicitReplaces !== bc) replacesSet.add(explicitReplaces);
+    if (explicitReplacedBy && explicitReplacedBy !== bc) replacedBySet.add(explicitReplacedBy);
+
+    // Reverse lookup from other rows pointing to this barcode
+    for (const other of products) {
+      if (!other) continue;
+      const otherBc = String(other.barcode || '').trim();
+      if (!otherBc || otherBc === bc) continue;
+      if (String(other.replaces_barcode || '').trim() === bc) {
+        replacedBySet.add(otherBc);
+      }
+      if (String(other.replaced_by_barcode || '').trim() === bc) {
+        replacesSet.add(otherBc);
+      }
+    }
+
+    const isSharedSku = sameSkuList.length > 1;
+    const hasExplicitLink =
+      explicitRoleRaw === 'old' ||
+      explicitRoleRaw === 'new' ||
+      replacesSet.size > 0 ||
+      replacedBySet.size > 0;
+
+    let role = 'active';
+    let isExplicitRole = false;
+
+    if (explicitRoleRaw === 'old' || explicitRoleRaw === 'new') {
+      role = explicitRoleRaw;
+      isExplicitRole = true;
+    } else if (replacedBySet.size > 0 && replacesSet.size === 0) {
+      role = 'old';
+      isExplicitRole = true;
+    } else if (replacesSet.size > 0 && replacedBySet.size === 0) {
+      role = 'new';
+      isExplicitRole = true;
+    } else if (isSharedSku) {
+      // Deterministic chronological fallback for existing shared-SKU rows:
+      // newest row -> 'new', older row(s) -> 'old'
+      const sorted = [...sameSkuList].sort(compareOldestFirst);
+      const newest = sorted[sorted.length - 1];
+      if (newest && String(newest.barcode || '').trim() === bc) {
+        role = 'new';
+        for (const s of sorted.slice(0, -1)) {
+          const sbc = String(s.barcode || '').trim();
+          if (sbc && sbc !== bc) replacesSet.add(sbc);
+        }
+      } else {
+        role = 'old';
+        const newestBc = String(newest?.barcode || '').trim();
+        if (newestBc && newestBc !== bc) replacedBySet.add(newestBc);
+      }
+    }
+
+    // If explicitly marked 'new' or 'old' without a target barcode, populate from SKU siblings
+    if (role === 'new' && replacesSet.size === 0 && siblings.length > 0) {
+      siblings.forEach((s) => {
+        const sbc = String(s.barcode || '').trim();
+        if (sbc) replacesSet.add(sbc);
+      });
+    } else if (role === 'old' && replacedBySet.size === 0 && siblings.length > 0) {
+      const sortedSibs = [...siblings].sort(compareOldestFirst);
+      const latestSib = sortedSibs[sortedSibs.length - 1];
+      const sbc = String(latestSib?.barcode || '').trim();
+      if (sbc) replacedBySet.add(sbc);
+    }
+
+    const rel = {
+      isSharedSku: isSharedSku || hasExplicitLink,
+      sharedCount: Math.max(sameSkuList.length, 1 + replacesSet.size + replacedBySet.size),
+      role,
+      isExplicitRole,
+      replacesBarcodes: Array.from(replacesSet),
+      replacedByBarcodes: Array.from(replacedBySet),
+      siblingBarcodes: siblings.map((s) => ({
+        id: s.id,
+        barcode: String(s.barcode || '').trim(),
+        name: s.name || '',
+        barcode_role: s.barcode_role || 'active',
+        created_at: s.created_at || null
+      }))
+    };
+
+    if (p.id !== undefined && p.id !== null) byId.set(p.id, rel);
+    if (bc) byBarcode.set(bc, rel);
+  }
+
+  return { byId, byBarcode };
+}
+
+--- END FILE: src/utils/productVersioning.js ---
 
 --- START FILE: src/utils/qrDownload.js ---
 /**

@@ -1,6 +1,7 @@
 import { supabase } from './supabase.js';
 import { sendJson, setCorsHeaders } from './auth.js';
 import { INITIAL_PRODUCTS } from './mockProducts.js';
+import { applyDefaultVersionToProduct } from './productVersioning.js';
 
 const DEFAULT_KNOWN_GPS_LOCATIONS = [
   {
@@ -178,8 +179,9 @@ function extractPcsPerCase(item) {
   return Number.isFinite(numPcs) && numPcs > 0 ? numPcs : null;
 }
 
-function normalizeLookupItem(raw, source, fallbackBarcode = null) {
-  if (!raw) return null;
+function normalizeLookupItem(rawInput, source, fallbackBarcode = null) {
+  if (!rawInput) return null;
+  const raw = source === 'database' ? applyDefaultVersionToProduct(rawInput) : rawInput;
   const isErply = source === 'erply_api';
   const isMock = source === 'verified_catalog';
   const barcodeVal = isErply
@@ -231,6 +233,13 @@ function normalizeLookupItem(raw, source, fallbackBarcode = null) {
     company: raw.company || null,
     is_verified: isErply || isMock ? true : (raw.is_verified !== false),
     isVerified: isErply || isMock ? true : (raw.is_verified !== false),
+    sku_versions: Array.isArray(raw.sku_versions) ? raw.sku_versions : [],
+    default_version_id: raw.default_version_id || null,
+    versions_count: Number(raw.versions_count ?? raw.versionsCount ?? (Array.isArray(raw.sku_versions) ? raw.sku_versions.length : 1)) || 1,
+    versionsCount: Number(raw.versionsCount ?? raw.versions_count ?? (Array.isArray(raw.sku_versions) ? raw.sku_versions.length : 1)) || 1,
+    barcode_role: raw.barcode_role || 'active',
+    replaces_barcode: raw.replaces_barcode || null,
+    replaced_by_barcode: raw.replaced_by_barcode || null,
     source
   };
 }
@@ -571,6 +580,31 @@ export default async function handler(req, res) {
         if (primary) {
           const normalizedPrimary = normalizeLookupItem(primary, 'database');
           const normalizedAlternates = alternates.map((alt) => normalizeLookupItem(alt, 'database'));
+
+          // Case B: fetch sibling barcodes sharing the same SKU (for Old <-> New barcode awareness)
+          let linkedBarcodes = [];
+          try {
+            if (normalizedPrimary.code) {
+              const { data: skuSiblings } = await supabase
+                .from('products')
+                .select('id, barcode, code, name, barcode_role, replaces_barcode, replaced_by_barcode, created_at')
+                .ilike('code', normalizedPrimary.code)
+                .limit(25);
+              if (Array.isArray(skuSiblings)) {
+                linkedBarcodes = skuSiblings
+                  .filter((s) => s && String(s.barcode || '').trim() !== String(normalizedPrimary.barcode || '').trim() && !s.name?.startsWith('[DELETED]'))
+                  .map((s) => ({
+                    id: s.id,
+                    barcode: String(s.barcode || '').trim(),
+                    name: s.name || '',
+                    barcode_role: s.barcode_role || 'active',
+                    replaces_barcode: s.replaces_barcode || null,
+                    replaced_by_barcode: s.replaced_by_barcode || null
+                  }));
+              }
+            }
+          } catch {}
+
           return sendJson(res, 200, {
             success: true,
             found: true,
@@ -578,11 +612,13 @@ export default async function handler(req, res) {
             matchedBy,
             alternateMatchesCount: normalizedAlternates.length,
             alternateMatches: normalizedAlternates,
+            linkedBarcodes,
             product: {
               ...normalizedPrimary,
               matchedBy,
               alternateMatchesCount: normalizedAlternates.length,
-              alternateMatches: normalizedAlternates
+              alternateMatches: normalizedAlternates,
+              linkedBarcodes
             }
           });
         }

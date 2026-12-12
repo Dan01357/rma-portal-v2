@@ -1,10 +1,31 @@
 import { z, StandardErrorSchema, PaginationQuerySchema } from './common.js';
 
+export const ProductVersionSchema = z.object({
+  version_id: z.string().openapi({ example: 'v_1733990000000_ab12' }),
+  code: z.string().nullable().optional().openapi({ example: 'OISHI-PRAWN-50G-V2' }),
+  name: z.string().openapi({ example: 'Oishi Prawn Crackers 50g (New Pack)' }),
+  price: z.number().default(0).openapi({ example: 25.00 }),
+  price_with_vat: z.number().default(0).openapi({ example: 28.00 }),
+  supplier_name: z.string().optional().openapi({ example: 'Liwayway Marketing' }),
+  brand_name: z.string().nullable().optional().openapi({ example: 'Oishi' }),
+  unit_name: z.string().default('pc').openapi({ example: 'pack' }),
+  pieces_per_case: z.number().int().nullable().optional().openapi({ example: 24 }),
+  image_url: z.string().nullable().optional(),
+  ae_name: z.string().nullable().optional(),
+  ae_email: z.string().nullable().optional(),
+  company: z.string().nullable().optional(),
+  is_default: z.boolean().default(false).openapi({ example: true }),
+  label: z.string().nullable().optional().openapi({ example: '2026 Price Increase' }),
+  created_at: z.string().optional(),
+  updated_at: z.string().optional(),
+  updated_by: z.string().nullable().optional()
+}).openapi('ProductVersion');
+
 export const ProductSchema = z.object({
   id: z.number().int().openapi({ example: 341 }),
   barcode: z.string().openapi({ example: '4800016644833' }),
   ean_code: z.string().nullable().optional().openapi({ description: 'Physical item barcode (EAN / UPC)', example: '4800016644833' }),
-  code: z.string().nullable().optional().openapi({ description: 'Internal SKU / Product Code', example: 'OISHI-PRAWN-50G' }),
+  code: z.string().nullable().optional().openapi({ description: 'Internal SKU / Product Code (mirrors active Default version)', example: 'OISHI-PRAWN-50G' }),
   name: z.string().openapi({ example: 'Oishi Prawn Crackers 50g' }),
   price: z.number().default(0).openapi({ example: 24.50 }),
   price_with_vat: z.number().default(0).openapi({ example: 27.44 }),
@@ -15,6 +36,11 @@ export const ProductSchema = z.object({
   ae_name: z.string().nullable().optional().openapi({ description: 'Assigned Customer Account Executive', example: 'Jaezelle Benito' }),
   ae_email: z.string().nullable().optional().openapi({ description: 'Assigned Customer AE Email', example: 'jaezelle.benito@pingconmarketing.com' }),
   is_verified: z.boolean().default(true).openapi({ example: true }),
+  sku_versions: z.array(ProductVersionSchema).optional().openapi({ description: 'Case A: Same-row historical & current SKU/price/info versions for this barcode' }),
+  default_version_id: z.string().nullable().optional().openapi({ description: 'Active Default version_id used by barcode scanner auto-fill', example: 'v_1733990000000_ab12' }),
+  barcode_role: z.enum(['active', 'new', 'old']).optional().openapi({ description: 'Case B: Transition role when multiple barcodes share an SKU', example: 'new' }),
+  replaces_barcode: z.string().nullable().optional().openapi({ description: 'Case B: Old barcode replaced by this new barcode', example: '4800016644001' }),
+  replaced_by_barcode: z.string().nullable().optional().openapi({ description: 'Case B: New barcode that superseded this old barcode', example: '4800016644833' }),
   created_at: z.string().datetime().optional(),
   updated_at: z.string().datetime().optional()
 }).openapi('Product');
@@ -32,7 +58,13 @@ export const CreateProductSchema = z.object({
   unit_name: z.string().optional().default('pc').openapi({ example: 'pack' }),
   image_url: z.string().optional().openapi({ example: 'https://example.com/item.jpg' }),
   ae_name: z.string().optional().openapi({ example: 'Jaezelle Benito' }),
-  ae_email: z.string().optional().openapi({ example: 'jaezelle.benito@pingconmarketing.com' })
+  ae_email: z.string().optional().openapi({ example: 'jaezelle.benito@pingconmarketing.com' }),
+  version_mode: z.enum(['auto', 'new_version', 'update_in_place']).optional().openapi({ description: 'Case A: Whether to append a new same-row version or update the active Default in place', example: 'new_version' }),
+  version_label: z.string().optional().openapi({ description: 'Optional change note for the saved version', example: '2026 Price Update' }),
+  set_as_default: z.boolean().optional().default(true).openapi({ description: 'Whether the new version becomes the active Default for scanner auto-fill' }),
+  barcode_role: z.enum(['active', 'new', 'old']).optional().openapi({ description: 'Case B: Explicit Old/New barcode transition role' }),
+  replaces_barcode: z.string().optional().openapi({ description: 'Case B: Old barcode replaced by this barcode' }),
+  replaced_by_barcode: z.string().optional().openapi({ description: 'Case B: New barcode replacing this barcode' })
 }).openapi('CreateProductRequest');
 
 export function registerProductRoutes(registry) {
@@ -122,7 +154,7 @@ export function registerProductRoutes(registry) {
     method: 'post',
     path: '/api/v1/products',
     summary: 'Create or Upsert Product (Unique Barcode / Multi-Barcode SKU)',
-    description: 'Creates or updates a product matched by numeric `id` or unique `barcode` (1 Barcode = 1 Row; saving a new/updated SKU for an existing barcode updates that row rather than creating a duplicate). Multiple barcodes may share the same SKU (`code`), creating separate rows per barcode.',
+    description: 'Creates or updates a product matched by numeric `id` or unique `barcode` (1 Barcode = 1 Row; Case A preserves prior SKU/price/name versions in `sku_versions` on the same row and mirrors the selected `default_version_id` onto top-level columns for scanner auto-fill). Case B: Multiple barcodes may share the same SKU (`code`) as separate rows linked via `barcode_role` (`old`/`new`), `replaces_barcode`, and `replaced_by_barcode`.',
     tags: ['Products & Catalog'],
     request: {
       body: {

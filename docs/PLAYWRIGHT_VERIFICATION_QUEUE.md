@@ -814,3 +814,23 @@
      - Edit day/time/range, click **Save Schedule** (`[data-testid="save-weekly-supplier-report-btn"]`), reload, and assert persistence.
      - In **Test Mode**, click **Preview (Dry Run)** (`[data-testid="preview-weekly-supplier-report-btn"]`) and verify `[data-testid="weekly-supplier-report-preview-panel"]` renders grouped suppliers, Section A/B/C counts (Auto-Scrapped items shown in Section C as still physically held at the warehouse; Manually Scrapped items shown in Section B as no longer available for pickup), suppression banner when OFF, and HTML preview iframe.
      - Click **Send Test Consolidated Report Now** (`[data-testid="send-test-weekly-supplier-report-btn"]`) and assert safe Test Mode dispatch with `.xlsx` attachment and zero emails sent to live suppliers.
+
+---
+
+## ✅ VERIFIED — Batch 2026-12-12C (Multi-Supplier Display Polish & Barcode/SKU Versioning + Old/New Barcode Linking)
+- **Status:** ✅ Verified via Playwright (`tests/19-product-versioning-and-suppliers.spec.js` — 3/3 passed) & Unit Tests (`tests/unit/productVersioning.test.mjs` — 5/5 passed)
+- **Files Changed:** `migrate_product_versioning_and_barcode_linking.sql`, `src/utils/productVersioning.js`, `api/_lib/productVersioning.js`, `src/services/catalogService.js`, `api/_lib/lookupHandler.js`, `api/v1/products/index.js`, `api/v1/products/[id].js`, `api/_lib/schemas/products.schema.js`, `src/components/SavedProductsTab.jsx`, `src/components/ProductEditModal.jsx`, `src/components/HowItWorksModal.jsx`, `src/App.jsx`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`
+- **What to Verify with Playwright:**
+  1. **Multi-Supplier Display Only (Zero Logic Changes):**
+     - Open **Admin → Verified Products Catalog** in both **Rows List (Table)** and **Grid Cards** views.
+     - Assert single-supplier products render `[data-testid="product-suppliers-single"]` with a clean neutral single-vendor chip, while multi-supplier products render `[data-testid="product-suppliers-multi"]` showing an explicit `N Suppliers` badge, highlighted Primary supplier (`[data-testid="product-supplier-primary"]`), and additional supplier pill(s) (`[data-testid="product-supplier-additional"]`) with `+N more` expand/collapse when > 2 additional suppliers exist.
+     - Confirm supplier filtering, search, emailing, and `Pending Assignment` rules remain unchanged.
+  2. **Case A — Same Barcode, Changed SKU / Price / Description (Same-Row History & Default Selection):**
+     - Edit an existing saved product's SKU, Product Name, and Price with **"Save as new version & set as Default"** selected (`[data-testid="product-versioning-section"]`) and an optional change note (`[data-testid="product-version-label-input"]`).
+     - Assert the barcode stays on **one single row** (no duplicate row) and displays `[data-testid="product-versions-badge"]` (`Default • 2 Versions`).
+     - Click `[data-testid="product-versions-badge"]` to open `[data-testid="barcode-versions-modal"]`, assert both old and new versions are listed, and click **`Set as Default`** (`[data-testid="version-set-default-btn"]`) on the older version.
+     - Verify the row's displayed SKU/Name/Price immediately switches to the newly selected Default version, and verify scanning/looking up that barcode on the intake form (`GET /api/v1/products/lookup?barcode=...`) automatically prefills using the currently selected Default version.
+  3. **Case B — Changed Barcode, Same SKU / Info (Separate Rows + Old/New Barcode Linking):**
+     - Click **Add Product**, enter a **new barcode** with an **existing SKU**, verify the **Shared SKU (Barcode Transition)** panel pre-selects `New / Current Barcode` (`[data-testid="product-barcode-role-select"]`) replacing the existing sibling barcode (`[data-testid="product-replaces-barcode-select"]`), and save.
+     - Assert a separate row is created for the new barcode, the new row displays `[data-testid="barcode-role-new"]` (`New Barcode` + `← Old: <oldBarcode>`), and the old row displays `[data-testid="barcode-role-old"]` (`Old Barcode` + `→ New: <newBarcode>`).
+     - Scan the old barcode on the intake form and assert it still auto-fills cleanly while displaying the non-blocking `[data-testid="scanner-old-barcode-notice"]` pill.

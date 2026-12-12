@@ -19,13 +19,103 @@ import {
   ArrowDown,
   Filter,
   RotateCcw,
-  Layers
+  Layers,
+  History,
+  Building2,
+  ArrowRight,
+  ArrowLeft,
+  Star
 } from 'lucide-react';
 import ImageLightboxModal from './ImageLightboxModal';
 import TablePagination from './TablePagination';
 import { copyTextSafe } from '../utils/clipboard';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 import { buildItemSuppliersIndex, getItemKnownSuppliers } from '../utils/rmaHelpers';
+import { normalizeProductVersions, buildSkuBarcodeRelationships } from '../utils/productVersioning';
+
+/**
+ * Pure presentational multi-supplier display helper (strictly display-only;
+ * zero changes to supplier resolution, filtering, emailing, or RMA logic).
+ */
+function SupplierDisplayBadgeGroup({ suppliers = [], alignRight = false }) {
+  const [expanded, setExpanded] = useState(false);
+  const safeList = Array.isArray(suppliers) && suppliers.length > 0 ? suppliers : ['Savemore'];
+
+  if (safeList.length <= 1) {
+    return (
+      <div
+        data-testid="product-suppliers-single"
+        className={`inline-flex items-center gap-1 max-w-full ${alignRight ? 'justify-end' : 'justify-start'}`}
+        title={`Single supplier: ${safeList[0]}`}
+      >
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-slate-700 max-w-full">
+          <Building2 className="w-2.5 h-2.5 text-slate-400 dark:text-slate-500 shrink-0" />
+          <span className="truncate">{safeList[0]}</span>
+        </span>
+      </div>
+    );
+  }
+
+  const primarySupplier = safeList[0];
+  const additionalSuppliers = safeList.slice(1);
+  const visibleAdditional = expanded ? additionalSuppliers : additionalSuppliers.slice(0, 1);
+  const hiddenCount = Math.max(0, additionalSuppliers.length - visibleAdditional.length);
+
+  return (
+    <div
+      data-testid="product-suppliers-multi"
+      className={`space-y-1 max-w-full ${alignRight ? 'flex flex-col items-end' : ''}`}
+      title={`Multiple known suppliers (${safeList.length}): ${safeList.join(', ')}`}
+    >
+      <div className={`flex items-center gap-1 flex-wrap ${alignRight ? 'justify-end' : 'justify-start'}`}>
+        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200/90 dark:border-indigo-800 whitespace-nowrap">
+          <Building2 className="w-2.5 h-2.5 shrink-0" />
+          {safeList.length} Suppliers
+        </span>
+        <span
+          data-testid="product-supplier-primary"
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold leading-tight bg-slate-100 dark:bg-slate-700/90 text-slate-900 dark:text-white border border-slate-300/90 dark:border-slate-600"
+          title={`Primary catalog supplier: ${primarySupplier}`}
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+          <span className="truncate max-w-[140px]">{primarySupplier}</span>
+        </span>
+      </div>
+
+      <div className={`flex flex-wrap items-center gap-1 ${alignRight ? 'justify-end' : 'justify-start'}`}>
+        {visibleAdditional.map((sup, idx) => (
+          <span
+            key={`${sup}-${idx}`}
+            data-testid="product-supplier-additional"
+            className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold leading-tight bg-blue-50/90 dark:bg-blue-950/50 text-blue-800 dark:text-blue-200 border border-blue-200/80 dark:border-blue-800/80"
+            title={`Additional known supplier: ${sup}`}
+          >
+            <span className="truncate max-w-[140px]">{sup}</span>
+          </span>
+        ))}
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-indigo-100/80 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-200/80 dark:hover:bg-indigo-900 transition-colors cursor-pointer"
+            title={`Show ${hiddenCount} more supplier${hiddenCount > 1 ? 's' : ''}`}
+          >
+            +{hiddenCount} more
+          </button>
+        )}
+        {expanded && additionalSuppliers.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setExpanded(false)}
+            className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[9.5px] font-bold text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+          >
+            Less
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function SavedProductsTab({ 
   products = [], 
@@ -35,6 +125,7 @@ export default function SavedProductsTab({
   onEditProduct, 
   onDeleteProduct,
   onBulkDeleteProduct,
+  onSetDefaultVersion,
   currentUser 
 }) {
   const [filterQuery, setFilterQuery] = useState('');
@@ -43,6 +134,9 @@ export default function SavedProductsTab({
   const [sortField, setSortField] = useState('id');
   const [sortDirection, setSortDirection] = useState('desc');
   const [selectedLightbox, setSelectedLightbox] = useState(null);
+  const [versionModalProduct, setVersionModalProduct] = useState(null);
+  const [switchingVersionId, setSwitchingVersionId] = useState(null);
+  const [versionSwitchError, setVersionSwitchError] = useState(null);
   const [copiedBarcode, setCopiedBarcode] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -101,22 +195,51 @@ export default function SavedProductsTab({
     return Array.from(set).sort();
   }, [products, itemSuppliersIndex]);
 
-  // Detect shared SKUs (1 SKU -> Many Barcodes)
-  const { skuCounts, sharedSkuRowsCount } = useMemo(() => {
+  // Detect shared SKUs (1 SKU -> Many Barcodes) & Old <-> New Barcode relationships (Case B)
+  // plus count barcodes with multiple SKU/info versions (Case A)
+  const { skuCounts, sharedSkuRowsCount, versionedRowsCount, skuRelationships } = useMemo(() => {
     const sMap = new Map();
+    let versionedRows = 0;
     products.forEach(p => {
       const s = String(p.code || p.sku || '').trim().toLowerCase();
       if (s) sMap.set(s, (sMap.get(s) || 0) + 1);
+      if (normalizeProductVersions(p).length > 1) versionedRows++;
     });
+    const relationships = buildSkuBarcodeRelationships(products);
     let sharedRows = 0;
     products.forEach(p => {
-      const s = String(p.code || p.sku || '').trim().toLowerCase();
-      if (s && (sMap.get(s) || 0) > 1) {
-        sharedRows++;
-      }
+      const rel = relationships.byId.get(p.id) || relationships.byBarcode.get(String(p.barcode || '').trim());
+      if (rel?.isSharedSku) sharedRows++;
     });
-    return { skuCounts: sMap, sharedSkuRowsCount: sharedRows };
+    return {
+      skuCounts: sMap,
+      sharedSkuRowsCount: sharedRows,
+      versionedRowsCount: versionedRows,
+      skuRelationships: relationships
+    };
   }, [products]);
+
+  // Keep versionModalProduct synchronized when products list refreshes after a Default switch
+  const activeVersionModalProduct = useMemo(() => {
+    if (!versionModalProduct) return null;
+    return (
+      products.find(p => (versionModalProduct.id && p.id === versionModalProduct.id) || p.barcode === versionModalProduct.barcode) ||
+      versionModalProduct
+    );
+  }, [versionModalProduct, products]);
+
+  const handleQuickSwitchDefaultVersion = async (product, versionId) => {
+    if (!onSetDefaultVersion || !product?.id || !versionId) return;
+    setSwitchingVersionId(versionId);
+    setVersionSwitchError(null);
+    try {
+      await onSetDefaultVersion(product, versionId);
+    } catch (err) {
+      setVersionSwitchError(err?.message || 'Failed to switch default version.');
+    } finally {
+      setSwitchingVersionId(null);
+    }
+  };
 
   // Handle column header sorting
   const handleSort = (field) => {
@@ -164,9 +287,11 @@ export default function SavedProductsTab({
       if (filterStatus === 'verified' && p.is_verified === false) return false;
       if (filterStatus === 'pending' && p.is_verified !== false) return false;
       if (filterStatus === 'shared') {
-        const s = String(p.code || p.sku || '').trim().toLowerCase();
-        const isShared = Boolean(s && (skuCounts.get(s) || 0) > 1);
-        if (!isShared) return false;
+        const rel = skuRelationships.byId.get(p.id) || skuRelationships.byBarcode.get(String(p.barcode || '').trim());
+        if (!rel?.isSharedSku) return false;
+      }
+      if (filterStatus === 'versioned') {
+        if (normalizeProductVersions(p).length <= 1) return false;
       }
 
       return true;
@@ -215,7 +340,7 @@ export default function SavedProductsTab({
     });
 
     return list;
-  }, [products, filterQuery, filterSupplier, filterStatus, sortField, sortDirection, skuCounts, itemSuppliersIndex]);
+  }, [products, filterQuery, filterSupplier, filterStatus, sortField, sortDirection, skuCounts, skuRelationships, itemSuppliersIndex]);
 
   // Paginated slice
   const paginatedProducts = useMemo(() => {
@@ -410,7 +535,8 @@ export default function SavedProductsTab({
               <option value="all">All Status</option>
               <option value="verified">Verified Only</option>
               <option value="pending">Pending Verification</option>
-              <option value="shared">Shared SKUs ({sharedSkuRowsCount})</option>
+              <option value="shared">Shared SKUs / Old-New Barcodes ({sharedSkuRowsCount})</option>
+              <option value="versioned">Versioned Barcodes ({versionedRowsCount})</option>
             </select>
 
             {/* Reset Filters Button */}
@@ -582,7 +708,10 @@ export default function SavedProductsTab({
                   const isSelected = selectedProductIds.has(product.id || product.barcode);
                   const cleanSkuLower = String(product.code || product.sku || '').trim().toLowerCase();
                   const sharedSkuCount = cleanSkuLower ? (skuCounts.get(cleanSkuLower) || 0) : 0;
-                  const isSharedSku = sharedSkuCount > 1;
+                  const skuRel = skuRelationships.byId.get(product.id) || skuRelationships.byBarcode.get(String(product.barcode || '').trim());
+                  const isSharedSku = Boolean(skuRel?.isSharedSku || sharedSkuCount > 1);
+                  const productVersions = normalizeProductVersions(product);
+                  const hasMultipleVersions = productVersions.length > 1;
                   const knownSuppliers = getItemKnownSuppliers(product, itemSuppliersIndex);
                   const displaySuppliers = knownSuppliers.length > 0
                     ? knownSuppliers
@@ -646,26 +775,78 @@ export default function SavedProductsTab({
                         )}
                       </td>
 
-                      {/* 3. Barcode with copy button */}
-                      <td className="py-2 px-1.5">
-                        <div className="flex items-center gap-1 font-mono font-bold text-slate-800 dark:text-slate-200 text-[11px]">
-                          <span>{product.barcode}</span>
-                          <button
-                            type="button"
-                            onClick={() => copyToClipboard(product.barcode)}
-                            className="p-0.5 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md transition-colors shrink-0"
-                            title="Copy barcode"
-                          >
-                            {isCopied ? (
-                              <Check className="w-3 h-3 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3 h-3" />
-                            )}
-                          </button>
+                      {/* 3. Barcode with copy button & Old/New Barcode transition indicator (Case B) */}
+                      <td className="py-2 px-1.5 min-w-[155px]">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1 font-mono font-bold text-slate-800 dark:text-slate-200 text-[11px]">
+                            <span>{product.barcode}</span>
+                            <button
+                              type="button"
+                              onClick={() => copyToClipboard(product.barcode)}
+                              className="p-0.5 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md transition-colors shrink-0"
+                              title="Copy barcode"
+                            >
+                              {isCopied ? (
+                                <Check className="w-3 h-3 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                            </button>
+                          </div>
+                          {skuRel?.role === 'old' && (
+                            <div className="flex flex-wrap items-center gap-1 font-sans">
+                              <span
+                                data-testid="barcode-role-old"
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 whitespace-nowrap"
+                              >
+                                Old Barcode
+                              </span>
+                              {skuRel.replacedByBarcodes?.slice(0, 1).map((newBc) => (
+                                <button
+                                  key={newBc}
+                                  type="button"
+                                  onClick={() => {
+                                    setFilterQuery(newBc);
+                                    setCurrentPage(1);
+                                  }}
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition-colors cursor-pointer whitespace-nowrap"
+                                  title={`Jump to New Barcode ${newBc}`}
+                                >
+                                  <ArrowRight className="w-2.5 h-2.5 shrink-0" />
+                                  <span>New: {newBc}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          {skuRel?.role === 'new' && (
+                            <div className="flex flex-wrap items-center gap-1 font-sans">
+                              <span
+                                data-testid="barcode-role-new"
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-emerald-100 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 whitespace-nowrap"
+                              >
+                                New Barcode
+                              </span>
+                              {skuRel.replacesBarcodes?.slice(0, 1).map((oldBc) => (
+                                <button
+                                  key={oldBc}
+                                  type="button"
+                                  onClick={() => {
+                                    setFilterQuery(oldBc);
+                                    setCurrentPage(1);
+                                  }}
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition-colors cursor-pointer whitespace-nowrap"
+                                  title={`Jump to Old Barcode ${oldBc}`}
+                                >
+                                  <ArrowLeft className="w-2.5 h-2.5 shrink-0" />
+                                  <span>Old: {oldBc}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </td>
 
-                      {/* 4. SKU / Code with Shared SKU badge (when multiple barcodes share this SKU) */}
+                      {/* 4. SKU / Code with Same-Row Version Badge (Case A) & Shared SKU badge (Case B) */}
                       <td className="py-2 px-1.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
                         <div className="space-y-1">
                           {product.code ? (
@@ -675,14 +856,29 @@ export default function SavedProductsTab({
                           ) : (
                             <span className="text-slate-300 dark:text-slate-600 italic">—</span>
                           )}
-                          {isSharedSku && (
-                            <div className="flex flex-wrap items-center gap-1 font-sans">
+                          <div className="flex flex-wrap items-center gap-1 font-sans">
+                            {hasMultipleVersions && (
+                              <button
+                                type="button"
+                                data-testid="product-versions-badge"
+                                onClick={() => {
+                                  setVersionSwitchError(null);
+                                  setVersionModalProduct(product);
+                                }}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-indigo-50 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 transition-colors cursor-pointer whitespace-nowrap"
+                                title="View SKU & info history or switch Default version for scanner"
+                              >
+                                <History className="w-2.5 h-2.5 shrink-0" />
+                                <span>Default • {productVersions.length} Versions</span>
+                              </button>
+                            )}
+                            {isSharedSku && (
                               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 whitespace-nowrap">
                                 <Layers className="w-2.5 h-2.5 shrink-0" />
-                                Shared ({sharedSkuCount} Barcodes)
+                                Shared ({skuRel?.sharedCount || sharedSkuCount} Barcodes)
                               </span>
-                            </div>
-                          )}
+                            )}
+                          </div>
                         </div>
                       </td>
 
@@ -696,26 +892,9 @@ export default function SavedProductsTab({
                         ₱{Number(product.price_with_vat || product.priceWithVat || product.price || 0).toFixed(2)}
                       </td>
 
-                      {/* 7. Supplier(s) - displays all known suppliers from existing records */}
-                      <td className="py-2 px-1.5 font-semibold text-xs text-slate-700 dark:text-slate-300 min-w-[130px] max-w-[210px]" title={displaySuppliers.join(', ')}>
-                        {displaySuppliers.length <= 1 ? (
-                          <span className="block truncate">{displaySuppliers[0]}</span>
-                        ) : (
-                          <div className="flex flex-wrap gap-1">
-                            {displaySuppliers.map((sup, sIdx) => (
-                              <span
-                                key={`${sup}-${sIdx}`}
-                                className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold leading-tight ${
-                                  sIdx === 0
-                                    ? 'bg-slate-100 dark:bg-slate-700/80 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-600'
-                                    : 'bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-200 border border-blue-200/80 dark:border-blue-800/80'
-                                }`}
-                              >
-                                {sup}
-                              </span>
-                            ))}
-                          </div>
-                        )}
+                      {/* 7. Supplier(s) - display-only visual clarity for single vs. multiple suppliers */}
+                      <td className="py-2 px-1.5 font-semibold text-xs text-slate-700 dark:text-slate-300 min-w-[165px] max-w-[260px]">
+                        <SupplierDisplayBadgeGroup suppliers={displaySuppliers} />
                       </td>
 
                       {/* 8. Customer AE */}
@@ -842,7 +1021,10 @@ export default function SavedProductsTab({
             const isSelected = selectedProductIds.has(product.id || product.barcode);
             const cleanSkuLower = String(product.code || product.sku || '').trim().toLowerCase();
             const sharedSkuCount = cleanSkuLower ? (skuCounts.get(cleanSkuLower) || 0) : 0;
-            const isSharedSku = sharedSkuCount > 1;
+            const skuRel = skuRelationships.byId.get(product.id) || skuRelationships.byBarcode.get(String(product.barcode || '').trim());
+            const isSharedSku = Boolean(skuRel?.isSharedSku || sharedSkuCount > 1);
+            const productVersions = normalizeProductVersions(product);
+            const hasMultipleVersions = productVersions.length > 1;
             const knownSuppliers = getItemKnownSuppliers(product, itemSuppliersIndex);
             const displaySuppliers = knownSuppliers.length > 0
               ? knownSuppliers
@@ -911,12 +1093,46 @@ export default function SavedProductsTab({
                         Barcode: <strong className="text-slate-800 dark:text-slate-200">{product.barcode}</strong>
                       </div>
 
-                      {isSharedSku && (
+                      {(hasMultipleVersions || isSharedSku || skuRel?.role === 'old' || skuRel?.role === 'new') && (
                         <div className="flex flex-wrap items-center gap-1 mt-1.5">
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                            <Layers className="w-2.5 h-2.5" />
-                            Shared SKU ({sharedSkuCount} Barcodes)
-                          </span>
+                          {skuRel?.role === 'old' && (
+                            <span
+                              data-testid="barcode-role-old"
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800"
+                            >
+                              Old Barcode
+                              {skuRel.replacedByBarcodes?.[0] ? ` → ${skuRel.replacedByBarcodes[0]}` : ''}
+                            </span>
+                          )}
+                          {skuRel?.role === 'new' && (
+                            <span
+                              data-testid="barcode-role-new"
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-emerald-100 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+                            >
+                              New Barcode
+                              {skuRel.replacesBarcodes?.[0] ? ` ← ${skuRel.replacesBarcodes[0]}` : ''}
+                            </span>
+                          )}
+                          {hasMultipleVersions && (
+                            <button
+                              type="button"
+                              data-testid="product-versions-badge"
+                              onClick={() => {
+                                setVersionSwitchError(null);
+                                setVersionModalProduct(product);
+                              }}
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-indigo-50 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 transition-colors cursor-pointer"
+                            >
+                              <History className="w-2.5 h-2.5" />
+                              Default • {productVersions.length} Versions
+                            </button>
+                          )}
+                          {isSharedSku && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                              <Layers className="w-2.5 h-2.5" />
+                              Shared SKU ({skuRel?.sharedCount || sharedSkuCount} Barcodes)
+                            </span>
+                          )}
                         </div>
                       )}
                     </div>
@@ -931,30 +1147,11 @@ export default function SavedProductsTab({
                       </span>
                     </div>
 
-                    <div className="text-right min-w-0 flex-1" title={displaySuppliers.join(', ')}>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500 block font-medium">
+                    <div className="text-right min-w-0 flex-1">
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500 block font-medium mb-0.5">
                         {displaySuppliers.length > 1 ? `Suppliers (${displaySuppliers.length})` : 'Supplier'}
                       </span>
-                      {displaySuppliers.length <= 1 ? (
-                        <span className="font-bold text-slate-700 dark:text-slate-300 truncate block">
-                          {displaySuppliers[0]}
-                        </span>
-                      ) : (
-                        <div className="flex flex-wrap justify-end gap-1 mt-0.5">
-                          {displaySuppliers.map((sup, sIdx) => (
-                            <span
-                              key={`${sup}-${sIdx}`}
-                              className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[9.5px] font-bold leading-tight ${
-                                sIdx === 0
-                                  ? 'bg-slate-100 dark:bg-slate-700/80 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-600'
-                                  : 'bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-200 border border-blue-200/80 dark:border-blue-800/80'
-                              }`}
-                            >
-                              {sup}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                      <SupplierDisplayBadgeGroup suppliers={displaySuppliers} alignRight />
                     </div>
                   </div>
 
@@ -1055,6 +1252,139 @@ export default function SavedProductsTab({
       </div>
       )}
       </>
+      )}
+
+      {/* Barcode SKU & Info Versions Quick Switcher Modal (Case A) */}
+      {activeVersionModalProduct && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in"
+          onClick={() => setVersionModalProduct(null)}
+        >
+          <div
+            data-testid="barcode-versions-modal"
+            className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full flex flex-col max-h-[88dvh] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="p-2 bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 rounded-xl shrink-0">
+                  <History className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black text-slate-900 dark:text-white truncate">
+                    SKU &amp; Info Versions
+                  </h3>
+                  <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                    Barcode: {activeVersionModalProduct.barcode}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVersionModalProduct(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2.5">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Future barcode scans automatically prefill and save using the currently selected <strong className="text-slate-800 dark:text-slate-200">Default</strong> version below.
+              </p>
+
+              {versionSwitchError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+                  {versionSwitchError}
+                </div>
+              )}
+
+              {normalizeProductVersions(activeVersionModalProduct).map((ver, vIdx) => (
+                <div
+                  key={ver.version_id}
+                  data-testid={ver.is_default ? 'version-card-default' : 'version-card-history'}
+                  className={`p-3 rounded-2xl border transition-all space-y-1.5 ${
+                    ver.is_default
+                      ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800'
+                      : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono font-black text-xs text-slate-900 dark:text-white">
+                          {ver.code || 'No SKU'}
+                        </span>
+                        {ver.is_default ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900/70 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700">
+                            <Star className="w-2.5 h-2.5 fill-current" />
+                            Default (Scanner)
+                          </span>
+                        ) : (
+                          <span className="px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                            Version {vIdx + 1}
+                          </span>
+                        )}
+                        {ver.label && (
+                          <span className="text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
+                            • {ver.label}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs font-bold text-slate-800 dark:text-slate-100 mt-0.5">
+                        {ver.name}
+                      </div>
+                    </div>
+
+                    {canEdit && onSetDefaultVersion && !ver.is_default && (
+                      <button
+                        type="button"
+                        data-testid="version-set-default-btn"
+                        disabled={switchingVersionId === ver.version_id}
+                        onClick={() => handleQuickSwitchDefaultVersion(activeVersionModalProduct, ver.version_id)}
+                        className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-[11px] font-extrabold shrink-0 transition-colors cursor-pointer"
+                      >
+                        {switchingVersionId === ver.version_id ? 'Switching...' : 'Set as Default'}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400">
+                    <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                      ₱{Number(ver.price_with_vat || ver.price || 0).toFixed(2)} w/ VAT
+                    </span>
+                    <span>Supplier: <strong className="text-slate-800 dark:text-slate-200">{ver.supplier_name || '—'}</strong></span>
+                    <span>Unit: <strong className="text-slate-800 dark:text-slate-200">{ver.unit_name || 'pc'}</strong></span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="p-3.5 sm:px-5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+              {canEdit ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = activeVersionModalProduct;
+                    setVersionModalProduct(null);
+                    if (onEditProduct) onEditProduct(target);
+                  }}
+                  className="px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>Edit / Add Version</span>
+                </button>
+              ) : <div />}
+              <button
+                type="button"
+                onClick={() => setVersionModalProduct(null)}
+                className="px-4 py-2 bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-extrabold cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Fullscreen Image Lightbox Modal */}

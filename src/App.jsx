@@ -4562,6 +4562,22 @@ export default function App() {
                                 +{detectedProduct.alternateMatches.length} Alternate {detectedProduct.alternateMatches.length === 1 ? 'Mapping' : 'Mappings'}
                               </span>
                             )}
+                            {detectedProduct.versionsCount > 1 && (
+                              <span
+                                data-testid="scanner-default-version-badge"
+                                className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-100/80 dark:bg-indigo-950/70 px-2 py-0.5 rounded-full inline-block"
+                              >
+                                Default Version ({detectedProduct.versionsCount} saved)
+                              </span>
+                            )}
+                            {detectedProduct.barcode_role === 'old' && (
+                              <span
+                                data-testid="scanner-old-barcode-notice"
+                                className="text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100/90 dark:bg-amber-950/70 px-2 py-0.5 rounded-full inline-block"
+                              >
+                                Old Barcode{detectedProduct.replaced_by_barcode ? ` → New: ${detectedProduct.replaced_by_barcode}` : ''}
+                              </span>
+                            )}
                           </div>
                           <div className="font-bold text-slate-900 dark:text-white text-xs truncate">
                             {detectedProduct.name}
@@ -5452,6 +5468,14 @@ export default function App() {
                       }}
                       onDeleteProduct={requestDeleteProduct}
                       onBulkDeleteProduct={requestBulkDeleteProducts}
+                      onSetDefaultVersion={async (prod, versionId) => {
+                        const res = await catalogService.setDefaultProductVersion(prod.id, versionId);
+                        if (res?.product) {
+                          setSavedProductsList(prev => prev.map(p => (p.id === res.product.id ? { ...p, ...res.product } : p)));
+                        }
+                        const saved = await catalogService.getSavedProducts();
+                        if (Array.isArray(saved)) setSavedProductsList(saved);
+                      }}
                       currentUser={currentUser}
                     />
                   )}
@@ -5881,9 +5905,22 @@ export default function App() {
                 supplier_name: supplierName,
                 is_verified: true
               };
-              return idx >= 0
+              const nextList = idx >= 0
                 ? prev.map((p, i) => (i === idx ? newEntry : p))
                 : [newEntry, ...prev];
+              const cleanReplaces = String(prod?.replaces_barcode || '').trim();
+              const cleanReplacedBy = String(prod?.replaced_by_barcode || '').trim();
+              if (!cleanReplaces && !cleanReplacedBy) return nextList;
+              return nextList.map(p => {
+                const pBc = String(p.barcode || '').trim();
+                if (cleanReplaces && pBc === cleanReplaces && pBc !== barcode) {
+                  return { ...p, barcode_role: 'old', replaced_by_barcode: barcode };
+                }
+                if (cleanReplacedBy && pBc === cleanReplacedBy && pBc !== barcode) {
+                  return { ...p, barcode_role: 'new', replaces_barcode: barcode };
+                }
+                return p;
+              });
             });
 
             // Persist to Supabase rma_reports ONLY for pending_admin_details / unidentified rows matching this barcode

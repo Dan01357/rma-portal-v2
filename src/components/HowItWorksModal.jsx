@@ -111,7 +111,7 @@ export default function HowItWorksModal({ isOpen, onClose }) {
                     Repackers scan the <strong>existing factory barcode or SKU on the box</strong> via phone camera. The app queries <strong>wholesale database items</strong> in real-time. No need to pre-print product QR codes!
                   </p>
                   <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1 list-disc list-inside">
-                    <li><strong>Live Barcode &amp; SKU Lookup:</strong> Automatically fills official Product Name, SKU, and Contract Price from the catalog. Each barcode maps to a single catalog row, while a single SKU can have multiple barcodes (e.g., after a manufacturer packaging/barcode update).</li>
+                    <li><strong>Live Barcode &amp; SKU Lookup + Versioning:</strong> Automatically fills official Product Name, SKU, and Contract Price from the catalog. When an existing barcode changes SKU/price/info, both old and new versions are kept on the <strong>same row</strong> and future scans auto-fill using the admin-selected <strong>Default</strong> version. When an SKU changes barcode, the new barcode is saved as a separate row with clear <strong>Old Barcode ↔ New Barcode</strong> transition links.</li>
                     <li><strong>Re-scan increment:</strong> Scanning the same barcode again increments quantity by +1.</li>
                     <li><strong>Direct numeric box:</strong> Click the box and type large quantities (e.g. <code>20</code> or <code>100</code>) immediately.</li>
                     <li><strong>Defect Photo & GPS:</strong> Upload carton photos and capture dock GPS coordinates.</li>

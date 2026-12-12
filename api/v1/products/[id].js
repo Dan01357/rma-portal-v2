@@ -1,6 +1,11 @@
 import { supabase } from '../../_lib/supabase.js';
 import { requireApiKey, sendJson, setCorsHeaders } from '../../_lib/auth.js';
 import lookupHandler from '../../_lib/lookupHandler.js';
+import {
+  applyDefaultVersionToProduct,
+  mergeProductVersionOnSave,
+  switchDefaultProductVersion
+} from '../../_lib/productVersioning.js';
 
 export default async function handler(req, res) {
   setCorsHeaders(res);
@@ -59,9 +64,9 @@ export default async function handler(req, res) {
 
       return sendJson(res, 200, {
         success: true,
-        data: rows[0],
+        data: applyDefaultVersionToProduct(rows[0]),
         alternateMatchesCount: Math.max(0, rows.length - 1),
-        alternateMatches: rows.slice(1)
+        alternateMatches: rows.slice(1).map((r) => applyDefaultVersionToProduct(r))
       });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: 'SERVER_ERROR', message: err.message });
@@ -85,32 +90,79 @@ export default async function handler(req, res) {
       }
 
       const target = rows[0];
-      const allowedFields = [
-        'barcode',
-        'name',
-        'code',
-        'price',
-        'price_with_vat',
-        'supplier_name',
-        'brand_name',
-        'unit_name',
-        'image_url',
-        'is_verified'
-      ];
       const updateData = { updated_at: new Date().toISOString() };
 
-      for (const field of allowedFields) {
-        if (body && body[field] !== undefined) {
-          updateData[field] = body[field];
+      // Case A: Explicit Default Version Switch (without creating a new version)
+      if (body?.default_version_id && !body?.name && !body?.code && body?.price === undefined) {
+        try {
+          const switched = switchDefaultProductVersion(target, body.default_version_id, {
+            updatedBy: client.name
+          });
+          Object.assign(updateData, switched.topLevelDbFields, {
+            sku_versions: switched.sku_versions,
+            default_version_id: switched.default_version_id
+          });
+        } catch (vErr) {
+          return sendJson(res, 400, { success: false, error: 'INVALID_VERSION', message: vErr.message });
         }
+      } else {
+        const metadataFields = [
+          'name',
+          'code',
+          'price',
+          'price_with_vat',
+          'supplier_name',
+          'brand_name',
+          'unit_name',
+          'image_url'
+        ];
+        const hasMetadataUpdate = metadataFields.some((f) => body && body[f] !== undefined);
+        if (hasMetadataUpdate) {
+          const incoming = {};
+          for (const f of metadataFields) {
+            if (body[f] !== undefined) incoming[f] = body[f];
+          }
+          const merged = mergeProductVersionOnSave(target, incoming, {
+            mode: body?.version_mode || 'auto',
+            setAsDefault: body?.set_as_default !== false,
+            label: body?.version_label || '',
+            updatedBy: client.name
+          });
+          Object.assign(updateData, merged.topLevelDbFields, {
+            sku_versions: merged.sku_versions,
+            default_version_id: merged.default_version_id
+          });
+        }
+        if (body?.barcode !== undefined) updateData.barcode = body.barcode;
+        if (body?.is_verified !== undefined) updateData.is_verified = body.is_verified;
+        if (body?.barcode_role !== undefined) {
+          updateData.barcode_role = ['active', 'new', 'old'].includes(String(body.barcode_role).toLowerCase())
+            ? String(body.barcode_role).toLowerCase()
+            : 'active';
+        }
+        if (body?.replaces_barcode !== undefined) updateData.replaces_barcode = body.replaces_barcode || null;
+        if (body?.replaced_by_barcode !== undefined) updateData.replaced_by_barcode = body.replaced_by_barcode || null;
       }
 
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('products')
         .update(updateData)
         .eq('id', target.id)
         .select('*')
         .single();
+
+      for (let attempt = 0; attempt < 6 && error; attempt++) {
+        const errMsg = String(error?.message || '');
+        const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column products\.([a-zA-Z0-9_]+) does not exist/i);
+        if (colMatch && colMatch[1] && colMatch[1] in updateData) {
+          delete updateData[colMatch[1]];
+          const retry = await supabase.from('products').update(updateData).eq('id', target.id).select('*').single();
+          data = retry.data;
+          error = retry.error;
+        } else {
+          break;
+        }
+      }
 
       if (error) {
         return sendJson(res, 500, { success: false, error: 'UPDATE_ERROR', message: error.message });
@@ -119,7 +171,7 @@ export default async function handler(req, res) {
       return sendJson(res, 200, {
         success: true,
         message: `Product ${data.name} updated by ${client.name}.`,
-        data
+        data: applyDefaultVersionToProduct(data)
       });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: 'SERVER_ERROR', message: err.message });

@@ -15,6 +15,12 @@ import {
 } from '../utils/rmaHelpers';
 import { isPlaceholderSupplier } from '../utils/followUpWorkflow';
 import { supplierDirectoryService } from './supplierDirectoryService';
+import {
+  applyDefaultVersionToProduct,
+  mergeProductVersionOnSave,
+  switchDefaultProductVersion,
+  deleteProductVersionFromList
+} from '../utils/productVersioning';
 
 // Serialize Trash / Archive / Restore / Hard-Delete DB read-modify-write operations in FIFO order
 // so rapid consecutive clicks (e.g., Archive -> Restore) never overwrite newer state on Postgres.
@@ -550,8 +556,9 @@ export const catalogService = {
     return 'Pending Assignment';
   },
 
-  _normalizeCatalogProduct(raw, sourceLabel, fallbackBarcode = null, options = {}) {
-    if (!raw) return null;
+  _normalizeCatalogProduct(rawInput, sourceLabel, fallbackBarcode = null, options = {}) {
+    if (!rawInput) return null;
+    const raw = applyDefaultVersionToProduct(rawInput);
     const isMock = options.isMock === true;
     const barcodeVal = String(raw.barcode || fallbackBarcode || '').trim();
     const rawSku = String(raw.code || raw.sku || '').trim();
@@ -595,6 +602,14 @@ export const catalogService = {
       ae_email: raw.ae_email || null,
       company: options.company !== undefined ? options.company : (raw.company || null),
       isVerified: options.forceVerified ? true : (raw.isVerified !== false && raw.is_verified !== false),
+      sku_versions: Array.isArray(raw.sku_versions) ? raw.sku_versions : [],
+      default_version_id: raw.default_version_id || null,
+      versions_count: Number(raw.versions_count ?? raw.versionsCount ?? (Array.isArray(raw.sku_versions) ? raw.sku_versions.length : 1)) || 1,
+      versionsCount: Number(raw.versionsCount ?? raw.versions_count ?? (Array.isArray(raw.sku_versions) ? raw.sku_versions.length : 1)) || 1,
+      barcode_role: raw.barcode_role || 'active',
+      replaces_barcode: raw.replaces_barcode || null,
+      replaced_by_barcode: raw.replaced_by_barcode || null,
+      linkedBarcodes: Array.isArray(raw.linkedBarcodes) ? raw.linkedBarcodes : (Array.isArray(options.linkedBarcodes) ? options.linkedBarcodes : []),
       matchedBy: raw.matchedBy || options.matchedBy || null,
       alternateMatchesCount: Number(raw.alternateMatchesCount ?? options.alternateMatchesCount ?? 0) || 0,
       alternateMatches: Array.isArray(raw.alternateMatches)
@@ -640,10 +655,11 @@ export const catalogService = {
 
   /**
    * Safely upsert a product row by unique barcode (or numeric id).
-   * - 1 Barcode = 1 Row: saving a new/updated SKU for an existing barcode updates that barcode's row.
-   * - 1 SKU = Many Barcodes: saving a new barcode with an existing SKU creates a separate row for that barcode.
+   * - 1 Barcode = 1 Row: saving a new/updated SKU/info for an existing barcode updates that barcode's row
+   *   and preserves prior versions in `sku_versions` (Case A).
+   * - 1 SKU = Many Barcodes: saving a new barcode with an existing SKU creates a separate row for that barcode (Case B).
    */
-  async _upsertProductByPair(rawPayload, { existingId = null } = {}) {
+  async _upsertProductByPair(rawPayload, { existingId = null, versionMode = 'auto', versionLabel = '', setAsDefault = true, updatedBy = null } = {}) {
     const cleanBarcode = String(rawPayload?.barcode || '').trim();
     if (!cleanBarcode) throw new Error('Product Barcode is required.');
     const cleanCode = rawPayload?.code ? String(rawPayload.code).trim() : null;
@@ -652,7 +668,7 @@ export const catalogService = {
     if (existingId !== null && existingId !== undefined && /^\d+$/.test(String(existingId).trim())) {
       const { data: byId } = await supabase
         .from('products')
-        .select('id, barcode, code')
+        .select('*')
         .eq('id', Number(existingId))
         .limit(1);
       if (byId && byId.length > 0) matchedRow = byId[0];
@@ -661,16 +677,32 @@ export const catalogService = {
     if (!matchedRow) {
       const { data: byBarcode } = await supabase
         .from('products')
-        .select('id, barcode, code')
+        .select('*')
         .eq('barcode', cleanBarcode)
         .limit(1);
       if (byBarcode && byBarcode.length > 0) matchedRow = byBarcode[0];
     }
 
+    const versionMerged = mergeProductVersionOnSave(
+      matchedRow,
+      {
+        ...rawPayload,
+        code: cleanCode
+      },
+      {
+        mode: versionMode,
+        setAsDefault,
+        label: versionLabel,
+        updatedBy: updatedBy || authService.getCurrentUser()?.name || authService.getCurrentUser()?.email || null
+      }
+    );
+
     const rowPayload = {
       ...rawPayload,
+      ...versionMerged.topLevelDbFields,
       barcode: cleanBarcode,
-      code: cleanCode,
+      sku_versions: versionMerged.sku_versions,
+      default_version_id: versionMerged.default_version_id,
       updated_at: new Date().toISOString()
     };
     delete rowPayload.is_default_for_barcode;
@@ -694,8 +726,8 @@ export const catalogService = {
 
     let { data, error } = await executeWrite(rowPayload);
 
-    // Strip unknown columns defensively and retry
-    for (let attempt = 0; attempt < 3 && error; attempt++) {
+    // Strip unknown columns defensively and retry (supports pre-migration DB gracefully)
+    for (let attempt = 0; attempt < 6 && error; attempt++) {
       const errMsg = String(error?.message || '');
       const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column products\.([a-zA-Z0-9_]+) does not exist/i);
       if (colMatch && colMatch[1] && colMatch[1] in rowPayload) {
@@ -709,6 +741,52 @@ export const catalogService = {
     }
 
     return { data, error };
+  },
+
+  /**
+   * Synchronize reciprocal Old <-> New barcode lineage links on sibling rows (Case B).
+   * Non-blocking and gracefully strips unknown columns if DB migration is pending.
+   */
+  async _syncReciprocalBarcodeLink(currentBarcode, { barcodeRole, replacesBarcode, replacedByBarcode } = {}) {
+    const cleanCurrent = String(currentBarcode || '').trim();
+    const cleanReplaces = String(replacesBarcode || '').trim();
+    const cleanReplacedBy = String(replacedByBarcode || '').trim();
+    if (!cleanCurrent) return;
+
+    const safeUpdateByBarcode = async (targetBarcode, patch) => {
+      if (!targetBarcode || targetBarcode === cleanCurrent) return;
+      const body = { ...patch, updated_at: new Date().toISOString() };
+      let { error } = await supabase.from('products').update(body).eq('barcode', targetBarcode);
+      for (let attempt = 0; attempt < 4 && error; attempt++) {
+        const errMsg = String(error?.message || '');
+        const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column products\.([a-zA-Z0-9_]+) does not exist/i);
+        if (colMatch && colMatch[1] && colMatch[1] in body) {
+          delete body[colMatch[1]];
+          if (Object.keys(body).length <= 1) return;
+          const retry = await supabase.from('products').update(body).eq('barcode', targetBarcode);
+          error = retry.error;
+        } else {
+          break;
+        }
+      }
+    };
+
+    try {
+      if (cleanReplaces && (barcodeRole === 'new' || !barcodeRole || barcodeRole === 'active')) {
+        await safeUpdateByBarcode(cleanReplaces, {
+          barcode_role: 'old',
+          replaced_by_barcode: cleanCurrent
+        });
+      }
+      if (cleanReplacedBy && barcodeRole === 'old') {
+        await safeUpdateByBarcode(cleanReplacedBy, {
+          barcode_role: 'new',
+          replaces_barcode: cleanCurrent
+        });
+      }
+    } catch (err) {
+      console.warn('Non-blocking reciprocal barcode link sync notice:', err?.message || err);
+    }
   },
 
   async findProduct(barcodeOrQuery) {
@@ -959,7 +1037,8 @@ export const catalogService = {
         console.warn('Error fetching saved products from Supabase:', error.message);
         return [];
       }
-      return (data || []).map(p => {
+      return (data || []).map(rawProd => {
+        const p = applyDefaultVersionToProduct(rawProd);
         const brand = p.brand_name || '';
         const pcsMatch = brand.match(/\[Pcs\/Cs:(\d+)\]/i);
         const pieces = pcsMatch ? parseInt(pcsMatch[1], 10) : (p.pieces_per_case || null);
@@ -1014,7 +1093,13 @@ export const catalogService = {
     imageUrl,
     aeName,
     aeEmail,
-    company
+    company,
+    versionMode = 'auto',
+    versionLabel = '',
+    setAsDefault = true,
+    barcodeRole,
+    replacesBarcode,
+    replacedByBarcode
   }) {
     const cleanBarcode = String(barcode || '').trim();
     if (!cleanBarcode) throw new Error('Product Barcode is required.');
@@ -1025,6 +1110,12 @@ export const catalogService = {
     if (resolvedPcs && Number(resolvedPcs) > 0) {
       resolvedBrand = resolvedBrand ? `${resolvedBrand} [Pcs/Cs:${resolvedPcs}]` : `[Pcs/Cs:${resolvedPcs}]`;
     }
+
+    const cleanRole = ['active', 'new', 'old'].includes(String(barcodeRole || '').trim().toLowerCase())
+      ? String(barcodeRole).trim().toLowerCase()
+      : (replacesBarcode ? 'new' : 'active');
+    const cleanReplaces = replacesBarcode ? String(replacesBarcode).trim() : null;
+    const cleanReplacedBy = replacedByBarcode ? String(replacedByBarcode).trim() : null;
 
     const newProd = {
       barcode: cleanBarcode,
@@ -1039,20 +1130,35 @@ export const catalogService = {
       ae_name: aeName ? aeName.trim() : null,
       ae_email: aeEmail ? aeEmail.trim() : null,
       company: company ? company.trim() : null,
+      barcode_role: cleanRole,
+      replaces_barcode: cleanReplaces,
+      replaced_by_barcode: cleanReplacedBy,
       is_verified: true
     };
 
-    const { data: savedData, error: saveError } = await this._upsertProductByPair(newProd);
+    const { data: savedData, error: saveError } = await this._upsertProductByPair(newProd, {
+      versionMode,
+      versionLabel,
+      setAsDefault
+    });
 
     if (saveError || !savedData) {
       throw new Error(`Failed to save product: ${saveError?.message || 'Database insert failed'}`);
     }
 
-    const enrichedProduct = {
+    if (cleanReplaces || cleanReplacedBy) {
+      await this._syncReciprocalBarcodeLink(cleanBarcode, {
+        barcodeRole: cleanRole,
+        replacesBarcode: cleanReplaces,
+        replacedByBarcode: cleanReplacedBy
+      });
+    }
+
+    const enrichedProduct = applyDefaultVersionToProduct({
       ...savedData,
       pieces_per_case: resolvedPcs ? Number(resolvedPcs) : null,
       piecesPerCase: resolvedPcs ? Number(resolvedPcs) : null
-    };
+    });
 
     if (this._productLookupCache) this._productLookupCache.clear();
     this.notifyChange('product-created', { barcode: cleanBarcode, code: newProd.code, product: enrichedProduct });
@@ -1061,6 +1167,8 @@ export const catalogService = {
 
   /**
    * ADMIN ACTION: Edit an existing product record (matched strictly by numeric ID when available)
+   * Preserves historical SKU/price/description versions on the same barcode row (Case A)
+   * and updates Old/New barcode transition links when specified (Case B).
    */
   async updateProduct(id, {
     barcode,
@@ -1076,7 +1184,13 @@ export const catalogService = {
     imageUrl,
     aeName,
     aeEmail,
-    company
+    company,
+    versionMode = 'auto',
+    versionLabel = '',
+    setAsDefault = true,
+    barcodeRole,
+    replacesBarcode,
+    replacedByBarcode
   }) {
     if (!id && !barcode) throw new Error('Product identifier required for update.');
 
@@ -1109,19 +1223,52 @@ export const catalogService = {
       }
     }
 
+    // Fetch existing row so we can safely preserve previous SKU/info versions on the same row
+    let existingRow = null;
+    try {
+      let existingQ = supabase.from('products').select('*').limit(1);
+      if (isNumericId) existingQ = existingQ.eq('id', Number(id));
+      else if (cleanBarcode) existingQ = existingQ.eq('barcode', cleanBarcode);
+      const { data: existingRows } = await existingQ;
+      if (existingRows && existingRows.length > 0) existingRow = existingRows[0];
+    } catch (e) {}
+
+    const incomingFields = {
+      name: name ? name.trim() : existingRow?.name,
+      code: cleanCode !== undefined ? cleanCode : existingRow?.code,
+      supplier_name: supplierName ? supplierName.trim() : existingRow?.supplier_name,
+      price: price !== undefined ? Number(price || 0) : existingRow?.price,
+      price_with_vat: priceWithVat !== undefined ? Number(priceWithVat || price || 0) : existingRow?.price_with_vat,
+      brand_name: resolvedBrand !== undefined ? resolvedBrand : existingRow?.brand_name,
+      unit_name: unitName ? unitName.trim() : existingRow?.unit_name,
+      pieces_per_case: resolvedPcs !== undefined ? (resolvedPcs ? Number(resolvedPcs) : null) : undefined,
+      image_url: imageUrl !== undefined ? (imageUrl ? imageUrl.trim() : null) : existingRow?.image_url,
+      ae_name: aeName !== undefined ? (aeName ? aeName.trim() : null) : existingRow?.ae_name,
+      ae_email: aeEmail !== undefined ? (aeEmail ? aeEmail.trim() : null) : existingRow?.ae_email,
+      company: company !== undefined ? (company ? company.trim() : null) : existingRow?.company
+    };
+
+    const versionMerged = mergeProductVersionOnSave(existingRow, incomingFields, {
+      mode: versionMode,
+      setAsDefault,
+      label: versionLabel,
+      updatedBy: authService.getCurrentUser()?.name || authService.getCurrentUser()?.email || null
+    });
+
+    const cleanRole = barcodeRole !== undefined
+      ? (['active', 'new', 'old'].includes(String(barcodeRole || '').trim().toLowerCase()) ? String(barcodeRole).trim().toLowerCase() : 'active')
+      : undefined;
+    const cleanReplaces = replacesBarcode !== undefined ? (replacesBarcode ? String(replacesBarcode).trim() : null) : undefined;
+    const cleanReplacedBy = replacedByBarcode !== undefined ? (replacedByBarcode ? String(replacedByBarcode).trim() : null) : undefined;
+
     const updates = {
       barcode: isNumericId && cleanBarcode ? cleanBarcode : undefined,
-      name: name ? name.trim() : undefined,
-      code: cleanCode,
-      supplier_name: supplierName ? supplierName.trim() : undefined,
-      price: price !== undefined ? Number(price || 0) : undefined,
-      price_with_vat: priceWithVat !== undefined ? Number(priceWithVat || price || 0) : undefined,
-      brand_name: resolvedBrand,
-      unit_name: unitName ? unitName.trim() : undefined,
-      image_url: imageUrl !== undefined ? (imageUrl ? imageUrl.trim() : null) : undefined,
-      ae_name: aeName !== undefined ? (aeName ? aeName.trim() : null) : undefined,
-      ae_email: aeEmail !== undefined ? (aeEmail ? aeEmail.trim() : null) : undefined,
-      company: company !== undefined ? (company ? company.trim() : null) : undefined,
+      ...versionMerged.topLevelDbFields,
+      sku_versions: versionMerged.sku_versions,
+      default_version_id: versionMerged.default_version_id,
+      barcode_role: cleanRole,
+      replaces_barcode: cleanReplaces,
+      replaced_by_barcode: cleanReplacedBy,
       is_verified: true,
       updated_at: new Date().toISOString()
     };
@@ -1140,7 +1287,7 @@ export const catalogService = {
 
     let { data, error } = await query.select();
 
-    for (let attempt = 0; attempt < 3 && error; attempt++) {
+    for (let attempt = 0; attempt < 6 && error; attempt++) {
       const errMsg = String(error?.message || '');
       const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column products\.([a-zA-Z0-9_]+) does not exist/i);
       if (colMatch && colMatch[1] && colMatch[1] in updates) {
@@ -1173,18 +1320,125 @@ export const catalogService = {
         imageUrl,
         aeName,
         aeEmail,
-        company
+        company,
+        versionMode,
+        versionLabel,
+        setAsDefault,
+        barcodeRole,
+        replacesBarcode,
+        replacedByBarcode
       });
     }
 
-    const updatedProd = data?.[0] ? {
+    const effectiveBarcode = cleanBarcode || data?.[0]?.barcode || existingRow?.barcode;
+    if (effectiveBarcode && (cleanReplaces || cleanReplacedBy)) {
+      await this._syncReciprocalBarcodeLink(effectiveBarcode, {
+        barcodeRole: cleanRole || data?.[0]?.barcode_role || 'active',
+        replacesBarcode: cleanReplaces,
+        replacedByBarcode: cleanReplacedBy
+      });
+    }
+
+    const updatedProd = data?.[0] ? applyDefaultVersionToProduct({
       ...data[0],
-      pieces_per_case: resolvedPcs ? Number(resolvedPcs) : null,
-      piecesPerCase: resolvedPcs ? Number(resolvedPcs) : null
-    } : null;
+      pieces_per_case: resolvedPcs ? Number(resolvedPcs) : (data[0].pieces_per_case ?? null),
+      piecesPerCase: resolvedPcs ? Number(resolvedPcs) : (data[0].pieces_per_case ?? null)
+    }) : null;
 
     if (this._productLookupCache) this._productLookupCache.clear();
-    this.notifyChange('product-updated', { id, barcode: cleanBarcode, code: cleanCode, updates });
+    this.notifyChange('product-updated', { id, barcode: effectiveBarcode, code: cleanCode, updates });
+    return { success: true, product: updatedProd };
+  },
+
+  /**
+   * ADMIN ACTION (Case A): Switch the active Default SKU/info version on a barcode row.
+   * Synchronizes top-level columns so future barcode scans automatically prefill the chosen Default.
+   */
+  async setDefaultProductVersion(productId, targetVersionId) {
+    if (!productId || !targetVersionId) {
+      throw new Error('Product ID and target version ID are required.');
+    }
+    const { data: rows, error: fetchErr } = await supabase
+      .from('products')
+      .select('*')
+      .eq('id', Number(productId))
+      .limit(1);
+    if (fetchErr || !rows || rows.length === 0) {
+      throw new Error(`Product #${productId} not found.`);
+    }
+
+    const switched = switchDefaultProductVersion(rows[0], targetVersionId, {
+      updatedBy: authService.getCurrentUser()?.name || authService.getCurrentUser()?.email || null
+    });
+
+    const updates = {
+      ...switched.topLevelDbFields,
+      sku_versions: switched.sku_versions,
+      default_version_id: switched.default_version_id,
+      updated_at: new Date().toISOString()
+    };
+
+    let { data, error } = await supabase
+      .from('products')
+      .update(updates)
+      .eq('id', Number(productId))
+      .select()
+      .single();
+
+    for (let attempt = 0; attempt < 4 && error; attempt++) {
+      const errMsg = String(error?.message || '');
+      const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column products\.([a-zA-Z0-9_]+) does not exist/i);
+      if (colMatch && colMatch[1] && colMatch[1] in updates) {
+        delete updates[colMatch[1]];
+        const retry = await supabase.from('products').update(updates).eq('id', Number(productId)).select().single();
+        data = retry.data;
+        error = retry.error;
+      } else {
+        break;
+      }
+    }
+
+    if (error) throw new Error(`Failed to switch default version: ${error.message}`);
+
+    const updatedProd = applyDefaultVersionToProduct(data);
+    if (this._productLookupCache) this._productLookupCache.clear();
+    this.notifyChange('product-updated', { id: productId, barcode: updatedProd?.barcode, defaultVersionId: targetVersionId });
+    return { success: true, product: updatedProd };
+  },
+
+  /**
+   * ADMIN ACTION (Case A): Delete a non-default historical version from a barcode row.
+   */
+  async deleteProductVersion(productId, targetVersionId) {
+    if (!productId || !targetVersionId) {
+      throw new Error('Product ID and target version ID are required.');
+    }
+    const { data: rows, error: fetchErr } = await supabase
+      .from('products')
+      .select('*')
+      .eq('id', Number(productId))
+      .limit(1);
+    if (fetchErr || !rows || rows.length === 0) {
+      throw new Error(`Product #${productId} not found.`);
+    }
+
+    const { sku_versions, default_version_id } = deleteProductVersionFromList(rows[0], targetVersionId);
+    const { data, error } = await supabase
+      .from('products')
+      .update({
+        sku_versions,
+        default_version_id,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', Number(productId))
+      .select()
+      .single();
+
+    if (error) throw new Error(`Failed to remove version: ${error.message}`);
+
+    const updatedProd = applyDefaultVersionToProduct(data);
+    if (this._productLookupCache) this._productLookupCache.clear();
+    this.notifyChange('product-updated', { id: productId, barcode: updatedProd?.barcode });
     return { success: true, product: updatedProd };
   },
 
