@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-12T06:33:18.994Z
+Generated At: 2026-12-12T07:15:32.408Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -169,6 +169,7 @@ rma-portal-v2/
 │   │   │   │   ├── AdminSidebar.jsx
 │   │   │   │   ├── ApiKeysManagementSection.jsx
 │   │   │   │   ├── ArchiveAndTrashTab.jsx
+│   │   │   │   ├── BackgroundSyncQueuePill.jsx
 │   │   │   │   ├── CameraCaptureModal.jsx
 │   │   │   │   ├── CreditMemoModal.jsx
 │   │   │   │   ├── CreditMemosTab.jsx
@@ -21979,6 +21980,7 @@ import {
   Menu
 } from 'lucide-react';
 import AdminSidebar from './components/AdminSidebar';
+import BackgroundSyncQueuePill from './components/BackgroundSyncQueuePill';
 import CreditMemosTab from './components/CreditMemosTab';
 import DebitClaimsTab from './components/DebitClaimsTab';
 import ReplacementsLedgerTab, { buildReplacementLedgerRows } from './components/ReplacementsLedgerTab';
@@ -24041,6 +24043,36 @@ export default function App() {
   const isAdminViewRef = useRef(isAdminView);
   isAdminViewRef.current = isAdminView;
   const mutationEpochRef = useRef(0);
+  const [bgSyncJobs, setBgSyncJobs] = useState([]);
+  const bgSyncJobsRef = useRef([]);
+  bgSyncJobsRef.current = bgSyncJobs;
+  const bgSyncWorkerRunningRef = useRef(false);
+
+  // Warn before closing/reloading browser tab if background RMA uploads/emails are active or failed
+  useEffect(() => {
+    const hasUnsentJobs = bgSyncJobs.some(
+      (j) => j.status === 'queued' || j.status === 'syncing' || j.status === 'failed'
+    );
+    if (!hasUnsentJobs) return undefined;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = 'RMA photos or alert emails are still syncing. Are you sure you want to leave?';
+      return e.returnValue;
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [bgSyncJobs]);
+
+  // Auto-clear completed sync jobs after 10 seconds once all queued/failed items are resolved
+  useEffect(() => {
+    if (bgSyncJobs.length === 0) return undefined;
+    const allDone = bgSyncJobs.every((j) => j.status === 'done');
+    if (!allDone) return undefined;
+    const timer = setTimeout(() => {
+      setBgSyncJobs((prev) => prev.filter((j) => j.status !== 'done'));
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, [bgSyncJobs]);
   const [paperworkShake, setPaperworkShake] = useState(false);
   const [paperworkError, setPaperworkError] = useState(null);
   const [siNumber, setSiNumber] = useState('');
@@ -25431,7 +25463,7 @@ export default function App() {
       google_drive_folder_id: null,
       gps: capturedGps,
       customRecipients: null,
-      deferEmail: hasPendingMediaUploads
+      deferEmail: true
     };
 
     const pendingMediaBundle = hasPendingMediaUploads
@@ -25457,46 +25489,186 @@ export default function App() {
       pendingMedia: pendingMediaBundle
     });
 
-    (async () => {
-      try {
-        // Step A: Save core RMA row to Supabase immediately (fast, small payload — prevents dropped inserts & skipped numbers)
-        const res = await catalogService.submitReport(coreSubmitPayload);
+    enqueueBackgroundSyncJob({
+      id: `${rmaNumber}_${Date.now()}`,
+      rmaNumber,
+      itemName: effectiveItemName,
+      status: 'queued',
+      phase: 'saving',
+      hasPhotos: hasPendingMediaUploads,
+      dbSaved: false,
+      photosSynced: !hasPendingMediaUploads,
+      emailSent: false,
+      error: null,
+      payload: coreSubmitPayload,
+      savedReport: null,
+      pendingMedia: pendingMediaBundle,
+      uploadedMedia: null,
+      isTestMode: effectiveIsTestMode
+    });
+  };
 
+  const updateBgSyncJob = (jobId, patch) => {
+    setBgSyncJobs((prev) => {
+      const next = prev.map((j) => (j.id === jobId ? { ...j, ...(typeof patch === 'function' ? patch(j) : patch) } : j));
+      bgSyncJobsRef.current = next;
+      return next;
+    });
+  };
+
+  const runSingleBgSyncJob = async (jobId) => {
+    let job = bgSyncJobsRef.current.find((j) => j.id === jobId);
+    if (!job) return;
+
+    const rmaNumber = job.rmaNumber;
+    updateBgSyncJob(jobId, { status: 'syncing', error: null });
+
+    try {
+      // Step A: Save core RMA row to Supabase (idempotent — skipped on retry if already saved)
+      let savedReport = job.savedReport;
+      if (!job.dbSaved) {
+        updateBgSyncJob(jobId, { phase: 'saving' });
+        const res = await catalogService.submitReport(job.payload);
+        savedReport = res?.report || job.payload;
+        updateBgSyncJob(jobId, { dbSaved: true, savedReport });
         setSubmitSyncStatus((prev) =>
           prev?.rmaNumber === rmaNumber
             ? { rmaNumber, status: 'saved', error: null, retryPayload: null, pendingMedia: null }
             : prev
         );
-
         if (res?.report) {
           recordSessionSubmittedQr(res.report);
-          setRecentReportsList(prev => [res.report, ...prev.filter(r => r.rma_number !== rmaNumber)]);
+          setRecentReportsList((prev) => [res.report, ...prev.filter((r) => r.rma_number !== rmaNumber)]);
         }
-
-        // Step B: Upload photos & paperwork to Google Drive asynchronously and reliably persist to rma_reports
-        if (pendingMediaBundle) {
-          await uploadAndSyncSubmissionMedia(res?.report || coreSubmitPayload, rmaNumber, pendingMediaBundle);
-        }
-
-        setTimeout(() => {
-          refreshAllData();
-        }, 100);
-      } catch (err) {
-        console.error('Background report sync error:', err);
-        const errMsg = err?.message || 'Could not save report to database';
-        setSubmitSyncStatus({
-          rmaNumber,
-          status: 'failed',
-          error: errMsg,
-          retryPayload: coreSubmitPayload,
-          pendingMedia: pendingMediaBundle
-        });
-        showToast(`Failed to save ${rmaNumber} to database: ${errMsg}. Click "Retry Save" on the QR card.`, 'error');
       }
-    })();
+
+      // Step B: Upload & sync photos to Google Drive + rma_reports (skipped on retry if already synced)
+      let uploadedMedia = job.uploadedMedia || {
+        photos: [],
+        paperwork_photos: [],
+        google_drive_folder_url: null,
+        google_drive_folder_id: null,
+        syncedDbReport: null
+      };
+      if (job.pendingMedia && !job.photosSynced) {
+        updateBgSyncJob(jobId, { phase: 'uploading_photos' });
+        const mediaResult = await uploadAndSyncSubmissionMedia(savedReport || job.payload, rmaNumber, job.pendingMedia, {
+          skipEmailDispatch: true
+        });
+        if (!mediaResult?.ok) {
+          throw new Error(mediaResult?.error || 'Photo upload or database media sync failed');
+        }
+        uploadedMedia = mediaResult;
+        savedReport = mediaResult.syncedDbReport || savedReport;
+        updateBgSyncJob(jobId, { photosSynced: true, uploadedMedia, savedReport });
+      }
+
+      // Step C: Dispatch New RMA Alert email (verified + 1 automatic retry on transient error)
+      if (!job.emailSent) {
+        updateBgSyncJob(jobId, { phase: 'sending_email' });
+        const enrichedReportForEmail = {
+          ...(uploadedMedia?.syncedDbReport || savedReport || job.payload || {}),
+          photos: uploadedMedia?.photos || savedReport?.photos || [],
+          paperwork_photos: uploadedMedia?.paperwork_photos || savedReport?.paperwork_photos || [],
+          ...(uploadedMedia?.google_drive_folder_url ? { google_drive_folder_url: uploadedMedia.google_drive_folder_url } : {}),
+          ...(uploadedMedia?.google_drive_folder_id ? { google_drive_folder_id: uploadedMedia.google_drive_folder_id } : {})
+        };
+        if (savedReport) {
+          recordSessionSubmittedQr(enrichedReportForEmail);
+          setRecentReportsList((prev) => [enrichedReportForEmail, ...prev.filter((r) => r.rma_number !== rmaNumber)]);
+        }
+
+        let emailRes = await notificationService.sendRMANotification(enrichedReportForEmail, Boolean(job.isTestMode), {
+          customRecipients: null
+        });
+        if (!emailRes || emailRes.success === false) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          emailRes = await notificationService.sendRMANotification(enrichedReportForEmail, Boolean(job.isTestMode), {
+            customRecipients: null
+          });
+        }
+        if (!emailRes || emailRes.success === false) {
+          const errDetail = emailRes?.error || 'Email service did not confirm delivery';
+          throw new Error(`Email failed: ${String(errDetail).slice(0, 140)}`);
+        }
+        updateBgSyncJob(jobId, { emailSent: true });
+      }
+
+      updateBgSyncJob(jobId, { status: 'done', phase: 'done', error: null });
+    } catch (err) {
+      const errMsg = err?.message || 'Background sync failed';
+      console.error(`Background sync failed for ${rmaNumber}:`, err);
+      updateBgSyncJob(jobId, { status: 'failed', phase: 'failed', error: errMsg });
+      setSubmitSyncStatus((prev) =>
+        prev?.rmaNumber === rmaNumber && !job.dbSaved
+          ? { rmaNumber, status: 'failed', error: errMsg, retryPayload: job.payload, pendingMedia: job.pendingMedia }
+          : prev
+      );
+      showToast(`${rmaNumber}: ${errMsg}. Open the sync pill in the bottom-right to Retry.`, 'error');
+    }
   };
 
-  const uploadAndSyncSubmissionMedia = async (savedReport, targetRmaNumber, mediaBundle) => {
+  const drainBgSyncQueue = async () => {
+    if (bgSyncWorkerRunningRef.current) return;
+    bgSyncWorkerRunningRef.current = true;
+    try {
+      while (true) {
+        const nextJob = bgSyncJobsRef.current.find((j) => j.status === 'queued');
+        if (!nextJob) break;
+        await runSingleBgSyncJob(nextJob.id);
+      }
+    } finally {
+      bgSyncWorkerRunningRef.current = false;
+    }
+  };
+
+  const enqueueBackgroundSyncJob = (newJob) => {
+    setBgSyncJobs((prev) => {
+      const next = [newJob, ...prev.slice(0, 24)];
+      bgSyncJobsRef.current = next;
+      return next;
+    });
+    setTimeout(() => {
+      drainBgSyncQueue();
+    }, 0);
+  };
+
+  const handleRetryBgSyncJob = (jobId) => {
+    updateBgSyncJob(jobId, { status: 'queued', error: null });
+    setTimeout(() => {
+      drainBgSyncQueue();
+    }, 0);
+  };
+
+  const handleRetryAllFailedBgSyncJobs = () => {
+    setBgSyncJobs((prev) => {
+      const next = prev.map((j) => (j.status === 'failed' ? { ...j, status: 'queued', error: null } : j));
+      bgSyncJobsRef.current = next;
+      return next;
+    });
+    setTimeout(() => {
+      drainBgSyncQueue();
+    }, 0);
+  };
+
+  const handleDismissCompletedBgSyncJobs = () => {
+    setBgSyncJobs((prev) => {
+      const next = prev.filter((j) => j.status !== 'done');
+      bgSyncJobsRef.current = next;
+      return next;
+    });
+  };
+
+  const handleDismissBgSyncJob = (jobId) => {
+    setBgSyncJobs((prev) => {
+      const next = prev.filter((j) => j.id !== jobId);
+      bgSyncJobsRef.current = next;
+      return next;
+    });
+  };
+
+  const uploadAndSyncSubmissionMedia = async (savedReport, targetRmaNumber, mediaBundle, options = {}) => {
+    const skipEmailDispatch = Boolean(options?.skipEmailDispatch);
     const {
       photoFiles: bundlePhotoFiles = [],
       paperworkPhotos: bundlePaperworkPhotos = [],
@@ -25504,7 +25676,9 @@ export default function App() {
       effectiveIsTestMode: bundleIsTestMode = false
     } = mediaBundle || {};
 
-    if (bundlePhotoFiles.length === 0 && bundlePaperworkPhotos.length === 0) return;
+    if (bundlePhotoFiles.length === 0 && bundlePaperworkPhotos.length === 0) {
+      return { ok: true, photos: [], paperwork_photos: [], google_drive_folder_url: null, google_drive_folder_id: null, syncedDbReport: savedReport || null };
+    }
 
     const compressFallbackBase64 = async (rawFile) => {
       try {
@@ -25594,30 +25768,45 @@ export default function App() {
         );
       } catch (syncErr) {
         console.error(`Failed to persist uploaded photos for ${targetRmaNumber}:`, syncErr);
-        showToast(
-          `Warning: ${targetRmaNumber} was saved, but its photos could not be synced to the database (${syncErr?.message || 'network timeout'}). You can re-attach them from Admin -> Add Photo.`,
-          'error'
-        );
+        return {
+          ok: false,
+          error: `Photo sync failed (${syncErr?.message || 'network timeout'})`,
+          photos: allUploadedDamagedUrls,
+          paperwork_photos: uploadedPaperworkUrls,
+          google_drive_folder_url: gdriveFolderUrl,
+          google_drive_folder_id: gdriveFolderId,
+          syncedDbReport: null
+        };
       }
     }
 
-    // Step C: Dispatch the New RMA Alert email NOW with all uploaded damaged item photos & mirror Excel attached!
-    const enrichedReportForEmail = {
-      ...(syncedDbReport || savedReport || {}),
+    if (!skipEmailDispatch) {
+      const enrichedReportForEmail = {
+        ...(syncedDbReport || savedReport || {}),
+        photos: allUploadedDamagedUrls,
+        paperwork_photos: uploadedPaperworkUrls,
+        ...(gdriveFolderUrl ? { google_drive_folder_url: gdriveFolderUrl } : {}),
+        ...(gdriveFolderId ? { google_drive_folder_id: gdriveFolderId } : {})
+      };
+      if (savedReport) {
+        recordSessionSubmittedQr(enrichedReportForEmail);
+        setRecentReportsList(prev => [enrichedReportForEmail, ...prev.filter(r => r.rma_number !== targetRmaNumber)]);
+      }
+      notificationService.sendRMANotification(enrichedReportForEmail, bundleIsTestMode, {
+        customRecipients: null
+      }).catch(emailErr => {
+        console.warn('Background RMA report notification notice (with photos):', emailErr?.message || emailErr);
+      });
+    }
+
+    return {
+      ok: true,
       photos: allUploadedDamagedUrls,
       paperwork_photos: uploadedPaperworkUrls,
-      ...(gdriveFolderUrl ? { google_drive_folder_url: gdriveFolderUrl } : {}),
-      ...(gdriveFolderId ? { google_drive_folder_id: gdriveFolderId } : {})
+      google_drive_folder_url: gdriveFolderUrl,
+      google_drive_folder_id: gdriveFolderId,
+      syncedDbReport: syncedDbReport || savedReport || null
     };
-    if (savedReport) {
-      recordSessionSubmittedQr(enrichedReportForEmail);
-      setRecentReportsList(prev => [enrichedReportForEmail, ...prev.filter(r => r.rma_number !== targetRmaNumber)]);
-    }
-    notificationService.sendRMANotification(enrichedReportForEmail, bundleIsTestMode, {
-      customRecipients: null
-    }).catch(emailErr => {
-      console.warn('Background RMA report notification notice (with photos):', emailErr?.message || emailErr);
-    });
   };
 
   const handleRetryFailedSubmit = async () => {
@@ -28397,6 +28586,14 @@ export default function App() {
         </div>
       )}
 
+      <BackgroundSyncQueuePill
+        jobs={bgSyncJobs}
+        onRetryJob={handleRetryBgSyncJob}
+        onRetryAllFailed={handleRetryAllFailedBgSyncJobs}
+        onDismissCompleted={handleDismissCompletedBgSyncJobs}
+        onDismissJob={handleDismissBgSyncJob}
+      />
+
     </div>
   );
 }
@@ -30321,6 +30518,215 @@ export default function ArchiveAndTrashTab({
 
 
 --- END FILE: src/components/ArchiveAndTrashTab.jsx ---
+
+--- START FILE: src/components/BackgroundSyncQueuePill.jsx ---
+import React, { useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Loader2,
+  Mail,
+  Camera,
+  Database,
+  RefreshCw,
+  X
+} from 'lucide-react';
+
+/**
+ * Non-blocking floating background sync queue pill for rapid-fire RMA submissions.
+ * Lets warehouse/store users click "Report Another" immediately while photos & alert emails
+ * finish uploading sequentially in the background, with 1-click Retry for any failed item.
+ */
+export default function BackgroundSyncQueuePill({
+  jobs = [],
+  onRetryJob,
+  onRetryAllFailed,
+  onDismissCompleted,
+  onDismissJob
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  if (!Array.isArray(jobs) || jobs.length === 0) return null;
+
+  const activeJobs = jobs.filter((j) => j.status === 'queued' || j.status === 'syncing');
+  const failedJobs = jobs.filter((j) => j.status === 'failed');
+  const doneJobs = jobs.filter((j) => j.status === 'done');
+
+  const hasFailed = failedJobs.length > 0;
+  const hasActive = activeJobs.length > 0;
+
+  let pillClasses = 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-500/60';
+  let pillIcon = <CheckCircle2 className="w-4 h-4 shrink-0" />;
+  let pillLabel = `${doneJobs.length} RMA${doneJobs.length === 1 ? '' : 's'} synced & emailed`;
+
+  if (hasFailed) {
+    pillClasses = 'bg-rose-600 hover:bg-rose-700 text-white border-rose-500/60';
+    pillIcon = <AlertTriangle className="w-4 h-4 shrink-0" />;
+    pillLabel = hasActive
+      ? `${activeJobs.length} syncing • ${failedJobs.length} need${failedJobs.length === 1 ? 's' : ''} retry`
+      : `${failedJobs.length} RMA${failedJobs.length === 1 ? '' : 's'} need${failedJobs.length === 1 ? 's' : ''} retry`;
+  } else if (hasActive) {
+    pillClasses = 'bg-blue-600 hover:bg-blue-700 text-white border-blue-500/60';
+    pillIcon = <Loader2 className="w-4 h-4 shrink-0 animate-spin" />;
+    pillLabel = `Syncing ${activeJobs.length} RMA${activeJobs.length === 1 ? '' : 's'} (photos & emails)...`;
+  }
+
+  const getPhaseLabel = (job) => {
+    if (job.status === 'done') return 'Saved, photos & email sent';
+    if (job.status === 'queued') return 'Queued — waiting turn';
+    if (job.status === 'failed') return job.error || 'Sync failed — tap Retry';
+    if (job.phase === 'saving') return 'Saving RMA record...';
+    if (job.phase === 'uploading_photos') return 'Uploading photos...';
+    if (job.phase === 'sending_email') return 'Sending alert email...';
+    return 'Syncing...';
+  };
+
+  return (
+    <div
+      className="print:hidden fixed bottom-4 right-4 z-[90] flex flex-col items-end gap-2 max-w-[calc(100vw-2rem)]"
+      role="status"
+      aria-live="polite"
+    >
+      {expanded && (
+        <div className="w-80 sm:w-96 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
+            <div>
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                Background Sync Queue ({jobs.length})
+              </h4>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                You can keep submitting reports while photos &amp; emails finish.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700"
+              aria-label="Collapse sync queue"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+            {jobs.map((job) => {
+              const isJobFailed = job.status === 'failed';
+              const isJobDone = job.status === 'done';
+              const isJobSyncing = job.status === 'syncing';
+              return (
+                <div key={job.id} className="px-4 py-3 flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      {isJobDone && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
+                      {isJobFailed && <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />}
+                      {isJobSyncing && <Loader2 className="w-3.5 h-3.5 text-blue-500 shrink-0 animate-spin" />}
+                      {job.status === 'queued' && (
+                        <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0" />
+                      )}
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                        {job.rmaNumber}
+                      </span>
+                    </div>
+                    {job.itemName && (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        {job.itemName}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[10px] font-semibold">
+                      <span className={`inline-flex items-center gap-1 ${job.dbSaved ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
+                        <Database className="w-3 h-3" />
+                        {job.dbSaved ? 'Saved' : 'DB'}
+                      </span>
+                      {job.hasPhotos && (
+                        <span className={`inline-flex items-center gap-1 ${job.photosSynced ? 'text-emerald-600 dark:text-emerald-400' : isJobFailed && !job.photosSynced ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'}`}>
+                          <Camera className="w-3 h-3" />
+                          {job.photosSynced ? 'Photos' : 'Photos'}
+                        </span>
+                      )}
+                      <span className={`inline-flex items-center gap-1 ${job.emailSent ? 'text-emerald-600 dark:text-emerald-400' : isJobFailed && !job.emailSent ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'}`}>
+                        <Mail className="w-3 h-3" />
+                        {job.emailSent ? 'Emailed' : 'Email'}
+                      </span>
+                    </div>
+                    <p className={`text-[11px] mt-1 leading-snug break-words ${isJobFailed ? 'text-rose-600 dark:text-rose-400 font-medium' : 'text-slate-500 dark:text-slate-400'}`}>
+                      {getPhaseLabel(job)}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                    {isJobFailed && onRetryJob && (
+                      <button
+                        type="button"
+                        onClick={() => onRetryJob(job.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shadow-sm transition-colors"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        Retry
+                      </button>
+                    )}
+                    {(isJobDone || isJobFailed) && onDismissJob && (
+                      <button
+                        type="button"
+                        onClick={() => onDismissJob(job.id)}
+                        className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                        title="Dismiss"
+                        aria-label={`Dismiss ${job.rmaNumber}`}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {(hasFailed || (doneJobs.length > 0 && !hasActive)) && (
+            <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+              {hasFailed && onRetryAllFailed ? (
+                <button
+                  type="button"
+                  onClick={onRetryAllFailed}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-colors"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Retry All ({failedJobs.length})
+                </button>
+              ) : (
+                <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                  All uploads &amp; emails finished
+                </span>
+              )}
+              {doneJobs.length > 0 && onDismissCompleted && (
+                <button
+                  type="button"
+                  onClick={onDismissCompleted}
+                  className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                >
+                  Clear completed
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={() => setExpanded((prev) => !prev)}
+        className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full border shadow-lg text-xs font-bold transition-all ${pillClasses}`}
+      >
+        {pillIcon}
+        <span>{pillLabel}</span>
+        {expanded ? <ChevronDown className="w-3.5 h-3.5 opacity-90" /> : <ChevronUp className="w-3.5 h-3.5 opacity-90" />}
+      </button>
+    </div>
+  );
+}
+
+--- END FILE: src/components/BackgroundSyncQueuePill.jsx ---
 
 --- START FILE: src/components/CameraCaptureModal.jsx ---
 import React, { useEffect, useRef, useState } from 'react';

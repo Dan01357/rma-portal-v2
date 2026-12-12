@@ -66,6 +66,7 @@ import {
   Menu
 } from 'lucide-react';
 import AdminSidebar from './components/AdminSidebar';
+import BackgroundSyncQueuePill from './components/BackgroundSyncQueuePill';
 import CreditMemosTab from './components/CreditMemosTab';
 import DebitClaimsTab from './components/DebitClaimsTab';
 import ReplacementsLedgerTab, { buildReplacementLedgerRows } from './components/ReplacementsLedgerTab';
@@ -2128,6 +2129,36 @@ export default function App() {
   const isAdminViewRef = useRef(isAdminView);
   isAdminViewRef.current = isAdminView;
   const mutationEpochRef = useRef(0);
+  const [bgSyncJobs, setBgSyncJobs] = useState([]);
+  const bgSyncJobsRef = useRef([]);
+  bgSyncJobsRef.current = bgSyncJobs;
+  const bgSyncWorkerRunningRef = useRef(false);
+
+  // Warn before closing/reloading browser tab if background RMA uploads/emails are active or failed
+  useEffect(() => {
+    const hasUnsentJobs = bgSyncJobs.some(
+      (j) => j.status === 'queued' || j.status === 'syncing' || j.status === 'failed'
+    );
+    if (!hasUnsentJobs) return undefined;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = 'RMA photos or alert emails are still syncing. Are you sure you want to leave?';
+      return e.returnValue;
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [bgSyncJobs]);
+
+  // Auto-clear completed sync jobs after 10 seconds once all queued/failed items are resolved
+  useEffect(() => {
+    if (bgSyncJobs.length === 0) return undefined;
+    const allDone = bgSyncJobs.every((j) => j.status === 'done');
+    if (!allDone) return undefined;
+    const timer = setTimeout(() => {
+      setBgSyncJobs((prev) => prev.filter((j) => j.status !== 'done'));
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, [bgSyncJobs]);
   const [paperworkShake, setPaperworkShake] = useState(false);
   const [paperworkError, setPaperworkError] = useState(null);
   const [siNumber, setSiNumber] = useState('');
@@ -3518,7 +3549,7 @@ export default function App() {
       google_drive_folder_id: null,
       gps: capturedGps,
       customRecipients: null,
-      deferEmail: hasPendingMediaUploads
+      deferEmail: true
     };
 
     const pendingMediaBundle = hasPendingMediaUploads
@@ -3544,46 +3575,186 @@ export default function App() {
       pendingMedia: pendingMediaBundle
     });
 
-    (async () => {
-      try {
-        // Step A: Save core RMA row to Supabase immediately (fast, small payload — prevents dropped inserts & skipped numbers)
-        const res = await catalogService.submitReport(coreSubmitPayload);
+    enqueueBackgroundSyncJob({
+      id: `${rmaNumber}_${Date.now()}`,
+      rmaNumber,
+      itemName: effectiveItemName,
+      status: 'queued',
+      phase: 'saving',
+      hasPhotos: hasPendingMediaUploads,
+      dbSaved: false,
+      photosSynced: !hasPendingMediaUploads,
+      emailSent: false,
+      error: null,
+      payload: coreSubmitPayload,
+      savedReport: null,
+      pendingMedia: pendingMediaBundle,
+      uploadedMedia: null,
+      isTestMode: effectiveIsTestMode
+    });
+  };
 
+  const updateBgSyncJob = (jobId, patch) => {
+    setBgSyncJobs((prev) => {
+      const next = prev.map((j) => (j.id === jobId ? { ...j, ...(typeof patch === 'function' ? patch(j) : patch) } : j));
+      bgSyncJobsRef.current = next;
+      return next;
+    });
+  };
+
+  const runSingleBgSyncJob = async (jobId) => {
+    let job = bgSyncJobsRef.current.find((j) => j.id === jobId);
+    if (!job) return;
+
+    const rmaNumber = job.rmaNumber;
+    updateBgSyncJob(jobId, { status: 'syncing', error: null });
+
+    try {
+      // Step A: Save core RMA row to Supabase (idempotent — skipped on retry if already saved)
+      let savedReport = job.savedReport;
+      if (!job.dbSaved) {
+        updateBgSyncJob(jobId, { phase: 'saving' });
+        const res = await catalogService.submitReport(job.payload);
+        savedReport = res?.report || job.payload;
+        updateBgSyncJob(jobId, { dbSaved: true, savedReport });
         setSubmitSyncStatus((prev) =>
           prev?.rmaNumber === rmaNumber
             ? { rmaNumber, status: 'saved', error: null, retryPayload: null, pendingMedia: null }
             : prev
         );
-
         if (res?.report) {
           recordSessionSubmittedQr(res.report);
-          setRecentReportsList(prev => [res.report, ...prev.filter(r => r.rma_number !== rmaNumber)]);
+          setRecentReportsList((prev) => [res.report, ...prev.filter((r) => r.rma_number !== rmaNumber)]);
         }
-
-        // Step B: Upload photos & paperwork to Google Drive asynchronously and reliably persist to rma_reports
-        if (pendingMediaBundle) {
-          await uploadAndSyncSubmissionMedia(res?.report || coreSubmitPayload, rmaNumber, pendingMediaBundle);
-        }
-
-        setTimeout(() => {
-          refreshAllData();
-        }, 100);
-      } catch (err) {
-        console.error('Background report sync error:', err);
-        const errMsg = err?.message || 'Could not save report to database';
-        setSubmitSyncStatus({
-          rmaNumber,
-          status: 'failed',
-          error: errMsg,
-          retryPayload: coreSubmitPayload,
-          pendingMedia: pendingMediaBundle
-        });
-        showToast(`Failed to save ${rmaNumber} to database: ${errMsg}. Click "Retry Save" on the QR card.`, 'error');
       }
-    })();
+
+      // Step B: Upload & sync photos to Google Drive + rma_reports (skipped on retry if already synced)
+      let uploadedMedia = job.uploadedMedia || {
+        photos: [],
+        paperwork_photos: [],
+        google_drive_folder_url: null,
+        google_drive_folder_id: null,
+        syncedDbReport: null
+      };
+      if (job.pendingMedia && !job.photosSynced) {
+        updateBgSyncJob(jobId, { phase: 'uploading_photos' });
+        const mediaResult = await uploadAndSyncSubmissionMedia(savedReport || job.payload, rmaNumber, job.pendingMedia, {
+          skipEmailDispatch: true
+        });
+        if (!mediaResult?.ok) {
+          throw new Error(mediaResult?.error || 'Photo upload or database media sync failed');
+        }
+        uploadedMedia = mediaResult;
+        savedReport = mediaResult.syncedDbReport || savedReport;
+        updateBgSyncJob(jobId, { photosSynced: true, uploadedMedia, savedReport });
+      }
+
+      // Step C: Dispatch New RMA Alert email (verified + 1 automatic retry on transient error)
+      if (!job.emailSent) {
+        updateBgSyncJob(jobId, { phase: 'sending_email' });
+        const enrichedReportForEmail = {
+          ...(uploadedMedia?.syncedDbReport || savedReport || job.payload || {}),
+          photos: uploadedMedia?.photos || savedReport?.photos || [],
+          paperwork_photos: uploadedMedia?.paperwork_photos || savedReport?.paperwork_photos || [],
+          ...(uploadedMedia?.google_drive_folder_url ? { google_drive_folder_url: uploadedMedia.google_drive_folder_url } : {}),
+          ...(uploadedMedia?.google_drive_folder_id ? { google_drive_folder_id: uploadedMedia.google_drive_folder_id } : {})
+        };
+        if (savedReport) {
+          recordSessionSubmittedQr(enrichedReportForEmail);
+          setRecentReportsList((prev) => [enrichedReportForEmail, ...prev.filter((r) => r.rma_number !== rmaNumber)]);
+        }
+
+        let emailRes = await notificationService.sendRMANotification(enrichedReportForEmail, Boolean(job.isTestMode), {
+          customRecipients: null
+        });
+        if (!emailRes || emailRes.success === false) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          emailRes = await notificationService.sendRMANotification(enrichedReportForEmail, Boolean(job.isTestMode), {
+            customRecipients: null
+          });
+        }
+        if (!emailRes || emailRes.success === false) {
+          const errDetail = emailRes?.error || 'Email service did not confirm delivery';
+          throw new Error(`Email failed: ${String(errDetail).slice(0, 140)}`);
+        }
+        updateBgSyncJob(jobId, { emailSent: true });
+      }
+
+      updateBgSyncJob(jobId, { status: 'done', phase: 'done', error: null });
+    } catch (err) {
+      const errMsg = err?.message || 'Background sync failed';
+      console.error(`Background sync failed for ${rmaNumber}:`, err);
+      updateBgSyncJob(jobId, { status: 'failed', phase: 'failed', error: errMsg });
+      setSubmitSyncStatus((prev) =>
+        prev?.rmaNumber === rmaNumber && !job.dbSaved
+          ? { rmaNumber, status: 'failed', error: errMsg, retryPayload: job.payload, pendingMedia: job.pendingMedia }
+          : prev
+      );
+      showToast(`${rmaNumber}: ${errMsg}. Open the sync pill in the bottom-right to Retry.`, 'error');
+    }
   };
 
-  const uploadAndSyncSubmissionMedia = async (savedReport, targetRmaNumber, mediaBundle) => {
+  const drainBgSyncQueue = async () => {
+    if (bgSyncWorkerRunningRef.current) return;
+    bgSyncWorkerRunningRef.current = true;
+    try {
+      while (true) {
+        const nextJob = bgSyncJobsRef.current.find((j) => j.status === 'queued');
+        if (!nextJob) break;
+        await runSingleBgSyncJob(nextJob.id);
+      }
+    } finally {
+      bgSyncWorkerRunningRef.current = false;
+    }
+  };
+
+  const enqueueBackgroundSyncJob = (newJob) => {
+    setBgSyncJobs((prev) => {
+      const next = [newJob, ...prev.slice(0, 24)];
+      bgSyncJobsRef.current = next;
+      return next;
+    });
+    setTimeout(() => {
+      drainBgSyncQueue();
+    }, 0);
+  };
+
+  const handleRetryBgSyncJob = (jobId) => {
+    updateBgSyncJob(jobId, { status: 'queued', error: null });
+    setTimeout(() => {
+      drainBgSyncQueue();
+    }, 0);
+  };
+
+  const handleRetryAllFailedBgSyncJobs = () => {
+    setBgSyncJobs((prev) => {
+      const next = prev.map((j) => (j.status === 'failed' ? { ...j, status: 'queued', error: null } : j));
+      bgSyncJobsRef.current = next;
+      return next;
+    });
+    setTimeout(() => {
+      drainBgSyncQueue();
+    }, 0);
+  };
+
+  const handleDismissCompletedBgSyncJobs = () => {
+    setBgSyncJobs((prev) => {
+      const next = prev.filter((j) => j.status !== 'done');
+      bgSyncJobsRef.current = next;
+      return next;
+    });
+  };
+
+  const handleDismissBgSyncJob = (jobId) => {
+    setBgSyncJobs((prev) => {
+      const next = prev.filter((j) => j.id !== jobId);
+      bgSyncJobsRef.current = next;
+      return next;
+    });
+  };
+
+  const uploadAndSyncSubmissionMedia = async (savedReport, targetRmaNumber, mediaBundle, options = {}) => {
+    const skipEmailDispatch = Boolean(options?.skipEmailDispatch);
     const {
       photoFiles: bundlePhotoFiles = [],
       paperworkPhotos: bundlePaperworkPhotos = [],
@@ -3591,7 +3762,9 @@ export default function App() {
       effectiveIsTestMode: bundleIsTestMode = false
     } = mediaBundle || {};
 
-    if (bundlePhotoFiles.length === 0 && bundlePaperworkPhotos.length === 0) return;
+    if (bundlePhotoFiles.length === 0 && bundlePaperworkPhotos.length === 0) {
+      return { ok: true, photos: [], paperwork_photos: [], google_drive_folder_url: null, google_drive_folder_id: null, syncedDbReport: savedReport || null };
+    }
 
     const compressFallbackBase64 = async (rawFile) => {
       try {
@@ -3681,30 +3854,45 @@ export default function App() {
         );
       } catch (syncErr) {
         console.error(`Failed to persist uploaded photos for ${targetRmaNumber}:`, syncErr);
-        showToast(
-          `Warning: ${targetRmaNumber} was saved, but its photos could not be synced to the database (${syncErr?.message || 'network timeout'}). You can re-attach them from Admin -> Add Photo.`,
-          'error'
-        );
+        return {
+          ok: false,
+          error: `Photo sync failed (${syncErr?.message || 'network timeout'})`,
+          photos: allUploadedDamagedUrls,
+          paperwork_photos: uploadedPaperworkUrls,
+          google_drive_folder_url: gdriveFolderUrl,
+          google_drive_folder_id: gdriveFolderId,
+          syncedDbReport: null
+        };
       }
     }
 
-    // Step C: Dispatch the New RMA Alert email NOW with all uploaded damaged item photos & mirror Excel attached!
-    const enrichedReportForEmail = {
-      ...(syncedDbReport || savedReport || {}),
+    if (!skipEmailDispatch) {
+      const enrichedReportForEmail = {
+        ...(syncedDbReport || savedReport || {}),
+        photos: allUploadedDamagedUrls,
+        paperwork_photos: uploadedPaperworkUrls,
+        ...(gdriveFolderUrl ? { google_drive_folder_url: gdriveFolderUrl } : {}),
+        ...(gdriveFolderId ? { google_drive_folder_id: gdriveFolderId } : {})
+      };
+      if (savedReport) {
+        recordSessionSubmittedQr(enrichedReportForEmail);
+        setRecentReportsList(prev => [enrichedReportForEmail, ...prev.filter(r => r.rma_number !== targetRmaNumber)]);
+      }
+      notificationService.sendRMANotification(enrichedReportForEmail, bundleIsTestMode, {
+        customRecipients: null
+      }).catch(emailErr => {
+        console.warn('Background RMA report notification notice (with photos):', emailErr?.message || emailErr);
+      });
+    }
+
+    return {
+      ok: true,
       photos: allUploadedDamagedUrls,
       paperwork_photos: uploadedPaperworkUrls,
-      ...(gdriveFolderUrl ? { google_drive_folder_url: gdriveFolderUrl } : {}),
-      ...(gdriveFolderId ? { google_drive_folder_id: gdriveFolderId } : {})
+      google_drive_folder_url: gdriveFolderUrl,
+      google_drive_folder_id: gdriveFolderId,
+      syncedDbReport: syncedDbReport || savedReport || null
     };
-    if (savedReport) {
-      recordSessionSubmittedQr(enrichedReportForEmail);
-      setRecentReportsList(prev => [enrichedReportForEmail, ...prev.filter(r => r.rma_number !== targetRmaNumber)]);
-    }
-    notificationService.sendRMANotification(enrichedReportForEmail, bundleIsTestMode, {
-      customRecipients: null
-    }).catch(emailErr => {
-      console.warn('Background RMA report notification notice (with photos):', emailErr?.message || emailErr);
-    });
   };
 
   const handleRetryFailedSubmit = async () => {
@@ -6483,6 +6671,14 @@ export default function App() {
           </div>
         </div>
       )}
+
+      <BackgroundSyncQueuePill
+        jobs={bgSyncJobs}
+        onRetryJob={handleRetryBgSyncJob}
+        onRetryAllFailed={handleRetryAllFailedBgSyncJobs}
+        onDismissCompleted={handleDismissCompletedBgSyncJobs}
+        onDismissJob={handleDismissBgSyncJob}
+      />
 
     </div>
   );
