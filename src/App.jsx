@@ -2124,6 +2124,7 @@ export default function App() {
   const bgRefreshTimerRef = useRef(null);
   const lastAutoPurgeRef = useRef(0);
   const lastRefreshAtRef = useRef(0);
+  const realtimeConnectedRef = useRef(false);
   const isAdminViewRef = useRef(isAdminView);
   isAdminViewRef.current = isAdminView;
   const mutationEpochRef = useRef(0);
@@ -2635,10 +2636,13 @@ export default function App() {
       }
     });
 
-    // 4. Throttled refresh when returning to tab/window (minimum 30s cooldown to avoid tab-switch storms)
+    // 4. Realtime-aware throttled refresh when returning to tab/window
+    //    When Realtime WebSocket is connected, live patches already arrive in-place — avoid re-downloading
+    //    the entire table on every alt-tab (5 min cooldown when connected, 60s when offline/fallback).
     const triggerVisibilityRefresh = () => {
       if (!isAdminViewRef.current) return;
-      if (Date.now() - lastRefreshAtRef.current < 30_000) return;
+      const minCooldownMs = realtimeConnectedRef.current ? 300_000 : 60_000;
+      if (Date.now() - lastRefreshAtRef.current < minCooldownMs) return;
       scheduleBackgroundRefresh();
     };
     const handleVisibility = () => {
@@ -2650,10 +2654,13 @@ export default function App() {
     window.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('focus', handleFocus);
 
-    // 5. Low-IO 3-minute fallback heartbeat (visible Admin tabs only; Realtime + EventBus handle instant sync)
+    // 5. Ultra-low-Egress fallback heartbeat (visible Admin tabs only):
+    //    10 minutes when Realtime is SUBSCRIBED, 3 minutes if Realtime WebSocket is unavailable.
     const pollInterval = setInterval(() => {
       if (!isAdminViewRef.current) return;
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      const minIntervalMs = realtimeConnectedRef.current ? 600_000 : 180_000;
+      if (Date.now() - lastRefreshAtRef.current < minIntervalMs) return;
       refreshAllData();
     }, 180000);
 
@@ -2681,9 +2688,15 @@ export default function App() {
       realtimeChannel = supabase
         .channel('rma_realtime_stream')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'rma_reports' }, (payload) => {
-          scheduleBackgroundRefresh();
+          // Patch React state in-place from the Realtime payload (0 KB extra Egress instead of re-fetching all 500 rows)
           if (payload?.eventType === 'INSERT' && payload.new) {
             const rep = payload.new;
+            if (rep.status !== 'deleted') {
+              setRecentReportsList((prev) => {
+                const exists = prev.some((r) => String(r.id) === String(rep.id));
+                return exists ? prev.map((r) => (String(r.id) === String(rep.id) ? { ...r, ...rep } : r)) : [rep, ...prev];
+              });
+            }
             addNotification({
               type: 'rma',
               title: `New Return Filed: ${rep.rma_number || 'RMA Report'}`,
@@ -2692,6 +2705,13 @@ export default function App() {
             });
           } else if (payload?.eventType === 'UPDATE' && payload.new) {
             const rep = payload.new;
+            setRecentReportsList((prev) => {
+              if (rep.status === 'deleted') {
+                return prev.filter((r) => String(r.id) !== String(rep.id));
+              }
+              const exists = prev.some((r) => String(r.id) === String(rep.id));
+              return exists ? prev.map((r) => (String(r.id) === String(rep.id) ? { ...r, ...rep } : r)) : [rep, ...prev];
+            });
             const res = rep.ai_document_metadata?.workflow_resolution;
             const reorderMeta = rep.ai_document_metadata?.reorder;
             let statusTitle = `RMA Updated: ${rep.rma_number}`;
@@ -2715,6 +2735,10 @@ export default function App() {
               message: statusMsg,
               subtext: rep.supplier_name || 'System Update'
             });
+          } else if (payload?.eventType === 'DELETE' && payload.old?.id) {
+            setRecentReportsList((prev) => prev.filter((r) => String(r.id) !== String(payload.old.id)));
+          } else {
+            scheduleBackgroundRefresh();
           }
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
@@ -2726,8 +2750,13 @@ export default function App() {
           scheduleBackgroundRefresh();
         })
         .subscribe((status) => {
-          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            console.warn('[Realtime] WebSocket connection unavailable on this device/network. Operating smoothly on HTTP/REST polling fallback.');
+          if (status === 'SUBSCRIBED') {
+            realtimeConnectedRef.current = true;
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            realtimeConnectedRef.current = false;
+            if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+              console.warn('[Realtime] WebSocket connection unavailable on this device/network. Operating smoothly on HTTP/REST polling fallback.');
+            }
           }
         });
     } catch (wsErr) {

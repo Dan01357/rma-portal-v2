@@ -10,7 +10,7 @@ const SETTINGS_KEY = 'supplier_claims_store';
 const VOIDED_CLAIMS_STORAGE_KEY = 'rma_portal_voided_supplier_claims_v1';
 const VOIDED_CLAIMS_SETTINGS_KEY = 'voided_supplier_claims_store';
 
-const VOIDED_CLAIMS_CACHE_TTL_MS = 30_000;
+const VOIDED_CLAIMS_CACHE_TTL_MS = 300_000;
 let voidedClaimsCache = null;
 let voidedClaimsCacheAt = 0;
 

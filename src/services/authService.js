@@ -3,7 +3,7 @@ import { supabase } from '../supabaseClient';
 const AUTH_STORAGE_KEY = 'rma_portal_admin_session';
 const HR_API_KEY_STORAGE = 'pingcon_hr_api_key';
 
-const EMPLOYEES_CACHE_TTL_MS = 60_000;
+const EMPLOYEES_CACHE_TTL_MS = 300_000;
 let employeesCache = null;
 let employeesCacheAt = 0;
 let employeesInFlight = null;

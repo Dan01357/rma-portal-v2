@@ -1040,7 +1040,7 @@ export const catalogService = {
   async getSavedProducts(options = {}) {
     const forceRefresh = Boolean(options?.forceRefresh);
     const now = Date.now();
-    if (!forceRefresh && Array.isArray(this._savedProductsCache) && now - (this._savedProductsCacheAt || 0) < 60_000) {
+    if (!forceRefresh && Array.isArray(this._savedProductsCache) && now - (this._savedProductsCacheAt || 0) < 300_000) {
       return this._savedProductsCache;
     }
     try {
