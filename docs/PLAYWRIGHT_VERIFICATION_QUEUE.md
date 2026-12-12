@@ -789,3 +789,28 @@
   4. **Attached PDF Layout & Automatic Multi-Page / Multi-PDF Overflow:**
      - Generate a Customer Credit Memo PDF in Test Mode (`[TEST MODE RECORD]` badge active) and visually inspect the rendered canvas/PDF → assert **zero overlap** between `COPY 1 OF 2` / `[TEST MODE RECORD]` badges and `CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM`.
      - Generate a consolidated batch PDF with 8+ line items (or long multi-line product names) → assert automatic promotion out of compact dual-copy mode into full-page Letter pagination with `Page X of Y` footers and zero clipped rows/signatures.
+
+
+---
+
+## ⏳ PENDING VERIFICATION — Batch 2026-12-12B (External Email Delivery Controls & Scheduled Weekly Consolidated Supplier RMA Report)
+- **Status:** ⏳ Pending Playwright Verification
+- **Files Changed:** `src/utils/externalEmailPolicy.js`, `src/utils/weeklySupplierReport.js`, `src/components/ExternalEmailDeliveryCard.jsx`, `src/components/WeeklySupplierReportCard.jsx`, `src/components/SettingsTab.jsx`, `src/services/supplierDirectoryService.js`, `src/services/customerDirectoryService.js`, `src/components/SupplierDirectoryModal.jsx`, `src/components/CustomerDirectoryModal.jsx`, `src/services/notificationService.js`, `src/services/inviteService.js`, `api/send-email.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/weeklySupplierReportHandler.js`, `.github/workflows/rma-scheduler.yml`, `api/_lib/schemas/rma.schema.js`, `api/_lib/openapiRegistry.js`
+- **What to Verify with Playwright:**
+  1. **Global External Supplier & Customer Email Toggles (Live vs. Test Isolation):**
+     - Open **Admin → Settings → Email & Recipients** and locate `[data-testid="external-email-controls-card"]`.
+     - Verify both **Enable External Supplier Emails** (`[data-testid="toggle-external-supplier-emails"]`) and **Enable External Customer Emails** (`[data-testid="toggle-external-customer-emails"]`) default to **OFF (`Suppressed — Internal Only`)**.
+     - Switch scope to **Test Mode** (`[data-testid="ext-email-scope-test"]`), toggle **Enable External Supplier Emails** ON, reload, and assert it persists in Test Mode while **Live Mode** (`[data-testid="ext-email-scope-live"]`) remains OFF.
+  2. **Per-Supplier & Per-Customer Directory Toggles:**
+     - Open **Supplier Directory** (`SupplierDirectoryModal`) and **Customer Directory** (`CustomerDirectoryModal`) in Test Mode.
+     - Assert `[data-testid="supplier-dir-global-off-banner"]` / `[data-testid="customer-dir-global-off-banner"]` renders whenever the corresponding global switch is OFF.
+     - Add/edit a contact with `[data-testid="supplier-dir-email-enabled-toggle"]` / `[data-testid="customer-dir-email-enabled-toggle"]` and verify one-click inline toggle (`[data-testid="supplier-row-email-toggle-..."]`, `[data-testid="customer-row-email-toggle-..."]`) switches between `Enabled` and `Suppressed` and persists across reload.
+  3. **Suppressed-Recipient Enforcement & Email Body Banner:**
+     - With External Supplier or External Customer Emails disabled (globally or per contact), trigger a Test Mode email (e.g., Customer Dispatch Pickup or Weekly Consolidated Supplier Report Dry-Run/Send).
+     - Assert actual SMTP `deliveredTo` / `deliveredCc` strictly excludes the suppressed external address while internal/sandbox recipients still receive delivery, and the email HTML body renders **`Intended External Recipients (Not Sent — External Supplier/Customer Emails Disabled)`** listing the suppressed addresses.
+  4. **Weekly Consolidated Supplier RMA Report (Schedule Persistence, Dry-Run Preview & Test Mode Send):**
+     - Open **Admin → Settings → Schedules** and locate `[data-testid="weekly-supplier-report-card"]`.
+     - Verify defaults: **Tuesday** (`[data-testid="weekly-supplier-report-day-select"]`), **13:00 (1:00 PM PHT)** (`[data-testid="weekly-supplier-report-time-input"]`), **Rolling Days — Past 7 Days** (`[data-testid="weekly-supplier-report-range-mode"]`).
+     - Edit day/time/range, click **Save Schedule** (`[data-testid="save-weekly-supplier-report-btn"]`), reload, and assert persistence.
+     - In **Test Mode**, click **Preview (Dry Run)** (`[data-testid="preview-weekly-supplier-report-btn"]`) and verify `[data-testid="weekly-supplier-report-preview-panel"]` renders grouped suppliers, Section A/B/C counts (Auto-Scrapped items shown in Section C as still physically held at the warehouse; Manually Scrapped items shown in Section B as no longer available for pickup), suppression banner when OFF, and HTML preview iframe.
+     - Click **Send Test Consolidated Report Now** (`[data-testid="send-test-weekly-supplier-report-btn"]`) and assert safe Test Mode dispatch with `.xlsx` attachment and zero emails sent to live suppliers.

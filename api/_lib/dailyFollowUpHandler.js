@@ -40,10 +40,19 @@ import {
 import {
   SUPPLIER_DIRECTORY_SETTINGS_KEY,
   TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
+  CUSTOMER_DIRECTORY_SETTINGS_KEY,
+  TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY,
   normalizeSupplierDirectoryKey,
   parseSupplierDirectoryValue,
   isSyntheticUnroutableEmail
 } from '../../src/utils/supplierDirectoryHelpers.js';
+import {
+  EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
+  TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
+  parseExternalEmailConfig,
+  classifyAndFilterExternalRecipients,
+  injectSuppressedExternalBanner
+} from '../../src/utils/externalEmailPolicy.js';
 
 const EMAIL_RECIPIENTS_KEY = 'email_recipients';
 const EMAIL_RECIPIENTS_BY_TYPE_KEY = 'email_recipients_by_type';
@@ -223,7 +232,8 @@ function buildDirectoryLookupMap(rawDir) {
     if (!k) continue;
     map.set(k, {
       emailToList: splitEmailStringOrList(entry.email_to || entry.supplier_email_to || ''),
-      emailCcList: splitEmailStringOrList(entry.email_cc || entry.supplier_email_cc || '')
+      emailCcList: splitEmailStringOrList(entry.email_cc || entry.supplier_email_cc || ''),
+      emailEnabled: entry.email_enabled !== false
     });
   }
   return map;
@@ -354,6 +364,10 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         TEST_SANDBOX_EMAIL_KEY,
         SUPPLIER_DIRECTORY_KEY,
         TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
+        CUSTOMER_DIRECTORY_SETTINGS_KEY,
+        TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY,
+        EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
+        TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
         XLSX_PROTECTION_SETTINGS_KEY
       ]);
 
@@ -370,6 +384,10 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     body.sandboxEmail || settingsMap.get(TEST_SANDBOX_EMAIL_KEY) || DEFAULT_SANDBOX_EMAIL
   );
   const xlsxProtCfg = parseXlsxProtectionValue(settingsMap.get(XLSX_PROTECTION_SETTINGS_KEY));
+  const liveExternalEmailCfg = parseExternalEmailConfig(settingsMap.get(EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY));
+  const testExternalEmailCfg = parseExternalEmailConfig(settingsMap.get(TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY));
+  const liveCustomerDirRaw = parseSupplierDirectoryValue(settingsMap.get(CUSTOMER_DIRECTORY_SETTINGS_KEY));
+  const testCustomerDirRaw = parseSupplierDirectoryValue(settingsMap.get(TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY));
 
   const rawFollowUpCfg = settingsMap.get(DAILY_FOLLOWUP_CONFIG_KEY);
   const followUpConfig = {
@@ -972,6 +990,31 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
       const isSupplierStreamRma = report?.rma_type === 'supplier_outbound';
       const rmaPrefix = isSupplierStreamRma ? 'RMASTATUS' : 'RMA';
 
+      // Enforce Global + Per-Supplier / Per-Customer External Email Delivery Controls
+      const activeExtCfg = effectiveTestRecord ? testExternalEmailCfg : liveExternalEmailCfg;
+      const activeCustDirRaw = effectiveTestRecord ? testCustomerDirRaw : liveCustomerDirRaw;
+      const extFollowUpPolicy = classifyAndFilterExternalRecipients({
+        toList: finalTo,
+        ccList: finalCc,
+        emailType: 'supplier_followup',
+        partyType: isSupplierStreamRma ? 'supplier' : 'customer',
+        partyName: isSupplierStreamRma ? supplierName : (report?.store_branch || report?.reporter_name || ''),
+        explicitExternalTo: supplierTo,
+        explicitExternalCc: supplierCc,
+        globalConfig: activeExtCfg,
+        supplierDirectory: activeDirRaw,
+        customerDirectory: activeCustDirRaw,
+        internalEmailAllowList: [...baseInternalTo, ...baseInternalCc, ...(effectiveTestRecord ? [sandboxEmail] : [])],
+        internalFallbackTo: baseInternalTo,
+        internalFallbackCc: baseInternalCc,
+        sandboxEmail: effectiveTestRecord ? sandboxEmail : ''
+      });
+      if (extFollowUpPolicy.hasSuppressedExternal) {
+        finalTo = extFollowUpPolicy.finalTo;
+        finalCc = extFollowUpPolicy.finalCc;
+        internalOnly = true;
+      }
+
       let liveFollowUpPreview = null;
       if (effectiveTestRecord) {
         const liveDirHit = (!isUnassigned && liveDirectoryMap.get(normalizeDirKey(supplierName))) || null;
@@ -1020,7 +1063,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         scopedXlsxAttachment = await protectXlsxAttachment(scopedXlsxAttachment, xlsxProtCfg);
       }
 
-      const emailPayload = buildFollowUpEmailContent({
+      const rawEmailPayload = buildFollowUpEmailContent({
         report,
         allReports: activeRows,
         catalogProducts,
@@ -1034,6 +1077,16 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         sandboxEmail,
         now: nowDate
       });
+      const injectedFollowUp = injectSuppressedExternalBanner(
+        rawEmailPayload.html,
+        rawEmailPayload.text,
+        extFollowUpPolicy
+      );
+      const emailPayload = {
+        ...rawEmailPayload,
+        html: injectedFollowUp.html,
+        text: injectedFollowUp.text
+      };
 
       try {
         if (!dryRun && transporter && finalTo.length > 0) {
@@ -1112,6 +1165,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           supplierKey,
           supplierName,
           internalOnly,
+          externalSuppressed: Boolean(extFollowUpPolicy?.hasSuppressedExternal),
+          suppressedExternalRecipients: extFollowUpPolicy?.suppressedExternalEmails || [],
           attachmentFilename: scopedXlsxAttachment?.filename || null,
           calendarDay: wf.calendarDay,
           isAcceleratedTestSla: wf.isAcceleratedTestSla,

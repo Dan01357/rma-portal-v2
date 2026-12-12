@@ -66,6 +66,8 @@ import ApiKeysManagementSection from './ApiKeysManagementSection';
 import WarehouseLocationsModal from './WarehouseLocationsModal';
 import EmailRecipientsEditor from './EmailRecipientsEditor';
 import SupplierDirectoryModal from './SupplierDirectoryModal';
+import ExternalEmailDeliveryCard from './ExternalEmailDeliveryCard';
+import WeeklySupplierReportCard from './WeeklySupplierReportCard';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 
 export default function SettingsTab({ 
@@ -1148,6 +1150,12 @@ export default function SettingsTab({
 
       {showEmailsTab && (
       <>
+      {/* CARD 0: EXTERNAL EMAIL DELIVERY CONTROLS (GLOBAL SUPPLIER & CUSTOMER SWITCHES) */}
+      <ExternalEmailDeliveryCard
+        isTestMode={isTestMode}
+        onNavigateTab={onNavigateTab}
+      />
+
       {/* CARD 1: SUPER ADMIN RMA EMAIL RECIPIENTS CONFIGURATION */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-7 shadow-sm space-y-6 w-full min-w-0 box-border">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4 w-full min-w-0">
@@ -2032,6 +2040,9 @@ export default function SettingsTab({
 
       {showSchedulesTab && (
       <div className="space-y-5">
+        {/* Scheduled Weekly Consolidated Supplier RMA Report */}
+        <WeeklySupplierReportCard isTestMode={isTestMode} />
+
         {/* Configurable Auto Daily Matrix & Manual Matrix Schedule Controls */}
         <div className={`p-5 sm:p-6 rounded-3xl shadow-sm space-y-3.5 text-xs border ${
           isTestMode

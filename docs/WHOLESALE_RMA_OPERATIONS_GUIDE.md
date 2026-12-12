@@ -892,3 +892,18 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
    - Fixed canvas `textBaseline` state leakage in `drawBadge()` and added automatic badge wrapping and dynamic header/meta height computation so `COPY 1 OF 2` / `[TEST MODE RECORD]` badges never overlap the form title.
    - Added measured height-based overflow detection (`canFitCompactDualCopy`) so compact 1-page dual-copy sheets automatically promote to full-page US Letter pagination with `Page X of Y` footers whenever content would clip.
    - Added size-aware multi-PDF splitting (`generatePickupFormPdfAttachments` + `planPdfAttachmentChunks`): generates a single multi-page PDF by default and automatically splits by copy (or part) only when a large batch exceeds safe email/Vercel payload limits.
+
+
+---
+
+## 2026-12-12B Operational Updates: External Email Delivery Controls & Weekly Consolidated Supplier RMA Report
+1. **Global & Per-Contact External Email Delivery Controls (Strict Live vs. Test Isolation):**
+   - **Settings → Email & Recipients (`ExternalEmailDeliveryCard.jsx`):** Exposes two separate master switches — **Enable External Supplier Emails** and **Enable External Customer Emails** (persisted under `external_email_delivery_config` for Live and `test_external_email_delivery_config` for Test; **both default to OFF / Suppressed** for safe rollout).
+   - **Per-Supplier & Per-Customer Directory Toggles (`SupplierDirectoryModal.jsx`, `CustomerDirectoryModal.jsx`):** Every contact has an `email_enabled` switch (editable in the Add/Edit form and via one-click inline status pill in the table/cards). When the global switch is OFF, both directories display a clear status banner explaining that external delivery is currently suppressed globally.
+   - **Zero-Leak Enforcement & Intended-Recipient Visibility Banner (`src/utils/externalEmailPolicy.js`, `api/send-email.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/weeklySupplierReportHandler.js`):** When external delivery is disabled (globally or per contact), external supplier/customer addresses are strictly excluded from SMTP `To`/`Cc`/`Bcc`, internal recipients still receive the email, and the email body prepends a prominent **`Intended External Recipients (Not Sent — External Supplier/Customer Emails Disabled)`** audit banner listing the suppressed addresses and reason.
+2. **Scheduled Weekly Consolidated Supplier RMA Report (`src/utils/weeklySupplierReport.js`, `api/_lib/weeklySupplierReportHandler.js`, `WeeklySupplierReportCard.jsx`):**
+   - Sends **one consolidated email + unencrypted `.xlsx` summary per supplier** (instead of one email per RMA), scheduled by default for **every Tuesday at 1:00 PM Asia/Manila (PHT)** covering the **past 7 days** plus any still-open awaiting-pickup RMAs.
+   - **Editable in Settings → Schedules:** Day of Week, Send Time (PHT), Content Date Range (Rolling Days or Custom Date Range), and inclusion checkboxes, plus **Preview (Dry Run)** with rendered HTML preview and **Send Test Consolidated Report Now** in Test Mode.
+   - **Auto-Scrapped vs. Manually Scrapped Distinction:**
+     - **Auto-Scrapped / Auto-Disposed (>10 Days)** items appear in dedicated **Section C: Items Past the 10-Day Pickup Window (Still Held at Warehouse — Available for Pickup)** with diplomatic wording reassuring suppliers that the physical units remain safely held and available for collection.
+     - **Manually Scrapped / Disposed** items appear in **Section B (Completed / Resolved)** clearly marked **`Scrapped / Disposed (No Longer Available for Pickup)`**.

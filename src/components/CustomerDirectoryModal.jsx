@@ -12,12 +12,18 @@ import {
   Save,
   CheckCircle2,
   AlertTriangle,
-  Loader2
+  Loader2,
+  ShieldAlert
 } from 'lucide-react';
 import {
   customerDirectoryService,
   CUSTOMER_DIRECTORY_EVENT
 } from '../services/customerDirectoryService';
+import {
+  getExternalEmailConfigStorageKey,
+  parseExternalEmailConfig
+} from '../utils/externalEmailPolicy';
+import { SETTINGS_SYNC_EVENT } from '../services/notificationService';
 import { authService } from '../services/authService';
 import { formatDateTimeYmdHm } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
@@ -31,7 +37,8 @@ const EMPTY_FORM = {
   contact_email: '',
   email_to: '',
   email_cc: '',
-  notes: ''
+  notes: '',
+  email_enabled: true
 };
 
 /**
@@ -69,6 +76,15 @@ export default function CustomerDirectoryModal({
   const [isSyncingBackfill, setIsSyncingBackfill] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [togglingEmailId, setTogglingEmailId] = useState(null);
+  const [globalCustomerEmailsEnabled, setGlobalCustomerEmailsEnabled] = useState(() => {
+    try {
+      const raw = typeof window !== 'undefined' ? localStorage.getItem(getExternalEmailConfigStorageKey(modeIsTest)) : null;
+      return parseExternalEmailConfig(raw).customerExternalEmailsEnabled;
+    } catch {
+      return false;
+    }
+  });
   const [searchTerm, setSearchTerm] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -91,6 +107,24 @@ export default function CustomerDirectoryModal({
     };
     window.addEventListener(CUSTOMER_DIRECTORY_EVENT, syncHandler);
     return () => window.removeEventListener(CUSTOMER_DIRECTORY_EVENT, syncHandler);
+  }, [modeIsTest]);
+
+  useEffect(() => {
+    const syncGlobalExt = () => {
+      try {
+        const raw = typeof window !== 'undefined' ? localStorage.getItem(getExternalEmailConfigStorageKey(modeIsTest)) : null;
+        setGlobalCustomerEmailsEnabled(parseExternalEmailConfig(raw).customerExternalEmailsEnabled);
+      } catch {
+        setGlobalCustomerEmailsEnabled(false);
+      }
+    };
+    syncGlobalExt();
+    window.addEventListener(SETTINGS_SYNC_EVENT, syncGlobalExt);
+    window.addEventListener('storage', syncGlobalExt);
+    return () => {
+      window.removeEventListener(SETTINGS_SYNC_EVENT, syncGlobalExt);
+      window.removeEventListener('storage', syncGlobalExt);
+    };
   }, [modeIsTest]);
 
   useEffect(() => {
@@ -183,7 +217,8 @@ export default function CustomerDirectoryModal({
         (String(contact.contact_phone || '').includes('@') ? contact.contact_phone : ''),
       email_to: contact.email_to || '',
       email_cc: contact.email_cc || '',
-      notes: contact.notes || ''
+      notes: contact.notes || '',
+      email_enabled: contact.email_enabled !== false
     });
     setFeedback(null);
     setShowForm(true);
@@ -259,6 +294,29 @@ export default function CustomerDirectoryModal({
       setFeedback({ type: 'error', message: err?.message || 'Failed deleting customer contact.' });
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleToggleContactEmail = async (contact) => {
+    if (!canEditDirectory) return;
+    const keyId = contact.id || contact.customer_name;
+    const nextEnabled = contact.email_enabled === false;
+    setTogglingEmailId(keyId);
+    setFeedback(null);
+    try {
+      const updatedList = await customerDirectoryService.setEmailEnabled(keyId, nextEnabled, {
+        isTestMode: modeIsTest
+      });
+      setContacts(updatedList);
+      const msg = nextEnabled
+        ? `Enabled external emails for "${contact.customer_name}".`
+        : `Suppressed external emails for "${contact.customer_name}" (internal recipients will still receive emails with intended-recipient notice).`;
+      setFeedback({ type: 'success', message: msg });
+      onShowToast?.(msg, 'success');
+    } catch (err) {
+      setFeedback({ type: 'error', message: err?.message || 'Failed updating customer email toggle.' });
+    } finally {
+      setTogglingEmailId(null);
     }
   };
 
@@ -433,6 +491,18 @@ export default function CustomerDirectoryModal({
               : 'p-5 flex-1 overflow-y-auto space-y-4 text-xs'
           }
         >
+          {!globalCustomerEmailsEnabled && (
+            <div
+              data-testid="customer-dir-global-off-banner"
+              className="p-3 rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 flex items-start gap-2.5"
+            >
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <div className="text-[11px] leading-relaxed">
+                <strong className="font-black">Global External Customer Emails is currently OFF</strong> in Settings ({modeIsTest ? 'Test Mode' : 'Live Mode'}). No emails are being sent to external customer addresses right now — internal recipients still receive every email with an <em>Intended External Recipients (Not Sent)</em> notice. Per-customer toggles below take effect once the global switch is enabled.
+              </div>
+            </div>
+          )}
+
           {feedback && (
             <div
               className={`p-3 rounded-2xl border font-bold flex items-center gap-2 ${
@@ -564,6 +634,25 @@ export default function CustomerDirectoryModal({
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
+                <div className="sm:col-span-2">
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      data-testid="customer-dir-email-enabled-toggle"
+                      checked={form.email_enabled !== false}
+                      onChange={(e) => setForm((p) => ({ ...p, email_enabled: e.target.checked }))}
+                      className="mt-0.5 w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-slate-900 dark:text-white">
+                        Allow External Email Delivery to this Customer
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        When unchecked, this customer&apos;s emails are excluded from SMTP To/Cc and shown inside the email body as <em>Intended External Recipients (Not Sent)</em>.
+                      </div>
+                    </div>
+                  </label>
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-1">
@@ -611,6 +700,7 @@ export default function CustomerDirectoryModal({
                     <th className="py-2.5 px-3 min-w-[220px]">Pickup Address / Destination</th>
                     <th className="py-2.5 px-3 min-w-[180px]">Main Email(s) (TO)</th>
                     <th className="py-2.5 px-3 min-w-[160px]">CC Email(s)</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">External Email</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">Last Updated</th>
                     <th className="py-2.5 px-3 text-right whitespace-nowrap">Actions</th>
                   </tr>
@@ -658,6 +748,24 @@ export default function CustomerDirectoryModal({
                       </td>
                       <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300 align-top break-words">
                         {c.email_cc || <span className="text-slate-400 italic">None</span>}
+                      </td>
+                      <td className="py-2.5 px-3 align-top whitespace-nowrap">
+                        <button
+                          type="button"
+                          data-testid={`customer-row-email-toggle-${c.id || c.customer_name}`}
+                          disabled={!canEditDirectory || togglingEmailId === (c.id || c.customer_name)}
+                          onClick={() => handleToggleContactEmail(c)}
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-black border transition-colors cursor-pointer disabled:opacity-60 ${
+                            c.email_enabled !== false
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100'
+                              : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-100'
+                          }`}
+                          title={c.email_enabled !== false ? 'Click to suppress external emails for this customer' : 'Click to allow external emails for this customer'}
+                        >
+                          {togglingEmailId === (c.id || c.customer_name)
+                            ? 'Saving...'
+                            : (c.email_enabled !== false ? 'Enabled' : 'Suppressed')}
+                        </button>
                       </td>
                       <td className="py-2.5 px-3 font-mono text-[10px] text-slate-500 align-top whitespace-nowrap">
                         {c.updated_at ? formatDateTimeYmdHm(c.updated_at) : '—'}
@@ -785,8 +893,23 @@ export default function CustomerDirectoryModal({
                         {c.notes}
                       </div>
                     )}
-                    <div className="text-[10px] font-mono text-slate-400 pt-0.5">
-                      Updated: {c.updated_at ? formatDateTimeYmdHm(c.updated_at) : '—'}
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="text-[10px] font-mono text-slate-400">
+                        Updated: {c.updated_at ? formatDateTimeYmdHm(c.updated_at) : '—'}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid={`customer-mob-email-toggle-${c.id || c.customer_name}`}
+                        disabled={!canEditDirectory || togglingEmailId === (c.id || c.customer_name)}
+                        onClick={() => handleToggleContactEmail(c)}
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-black border cursor-pointer disabled:opacity-60 ${
+                          c.email_enabled !== false
+                            ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+                            : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700'
+                        }`}
+                      >
+                        {c.email_enabled !== false ? 'Email: Enabled' : 'Email: Suppressed'}
+                      </button>
                     </div>
                   </div>
                 </div>

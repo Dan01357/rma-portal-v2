@@ -57,6 +57,20 @@ import {
 import { generatePickupFormPdfAttachments } from '../utils/pickupFormPdf';
 import { getSignatorySettings } from '../utils/signatorySettings';
 import { buildRmaAlertXlsxAttachment } from '../utils/rmaAlertXlsx';
+import {
+  EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
+  TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
+  getExternalEmailConfigSettingsKey,
+  getExternalEmailConfigStorageKey,
+  parseExternalEmailConfig
+} from '../utils/externalEmailPolicy';
+import {
+  WEEKLY_SUPPLIER_REPORT_CONFIG_KEY,
+  TEST_WEEKLY_SUPPLIER_REPORT_CONFIG_KEY,
+  getWeeklySupplierReportConfigSettingsKey,
+  getWeeklySupplierReportConfigStorageKey,
+  parseWeeklySupplierReportConfig
+} from '../utils/weeklySupplierReport';
 
 const splitEmailList = (raw) => {
   if (!raw) return [];
@@ -96,6 +110,7 @@ export const EMAIL_PROFILE_TYPES = [
   { id: 'daily_matrix_auto', label: 'Auto Daily PHT Overall Matrix', badge: 'Cron (.xlsx)', description: 'Scheduled daily Asia/Manila (.xlsx) report recipients, window & HH:mm time (default 1:00 PM PHT).' },
   { id: 'manual_matrix', label: 'Manual Overall Matrix Email', badge: 'Manual (.xlsx)', description: 'On-demand Overall/Hub Matrix (.xlsx) email dispatch recipients.' },
   { id: 'supplier_followup', label: 'Daily 10-Day Pickup Follow-Up Extra CCs', badge: '10-Day SLA', description: 'Optional internal CCs added on daily supplier/customer pickup follow-up emails (default 1:00 PM PHT).' },
+  { id: 'weekly_supplier_report', label: 'Weekly Consolidated Supplier RMA Report Extra CCs', badge: 'Weekly (.xlsx)', description: 'Internal TO/CC recipients copied on the scheduled Weekly Consolidated Supplier RMA Report (default Tuesday 1:00 PM PHT).' },
   { id: 'product_update', label: 'Catalog Product Update', badge: 'Catalog', description: 'Dispatched when verified catalog product details or pricing are updated.' },
   { id: 'invite_email', label: 'Portal / RMA Editor Invite Extra CCs', badge: 'Invites', description: 'Optional extra recipients CC’d automatically on generated portal/editor invites.' },
   { id: 'ledger_supplier_debit_claims', label: 'Supplier Debit Claims Report (.xlsx)', badge: 'Ledger (.xlsx)', description: 'Recipients for manual & scheduled Supplier Debit Claims Excel reports (defaults to New RMA Alert recipients).' },
@@ -1028,7 +1043,11 @@ export const notificationService = {
           'test_sandbox_email',
           'xlsx_protection_config',
           'second_party_audit_counts',
-          'ledger_reports_schedule_config'
+          'ledger_reports_schedule_config',
+          EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
+          TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
+          WEEKLY_SUPPLIER_REPORT_CONFIG_KEY,
+          TEST_WEEKLY_SUPPLIER_REPORT_CONFIG_KEY
         ]);
 
       if (!error && Array.isArray(data)) {
@@ -1118,6 +1137,36 @@ export const notificationService = {
           }
         }
 
+        const liveExtRaw = map.get(EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY);
+        if (liveExtRaw !== undefined && typeof window !== 'undefined') {
+          localStorage.setItem(
+            getExternalEmailConfigStorageKey(false),
+            JSON.stringify(parseExternalEmailConfig(liveExtRaw))
+          );
+        }
+        const testExtRaw = map.get(TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY);
+        if (testExtRaw !== undefined && typeof window !== 'undefined') {
+          localStorage.setItem(
+            getExternalEmailConfigStorageKey(true),
+            JSON.stringify(parseExternalEmailConfig(testExtRaw))
+          );
+        }
+
+        const liveWeeklyRaw = map.get(WEEKLY_SUPPLIER_REPORT_CONFIG_KEY);
+        if (liveWeeklyRaw !== undefined && typeof window !== 'undefined') {
+          localStorage.setItem(
+            getWeeklySupplierReportConfigStorageKey(false),
+            JSON.stringify(parseWeeklySupplierReportConfig(liveWeeklyRaw))
+          );
+        }
+        const testWeeklyRaw = map.get(TEST_WEEKLY_SUPPLIER_REPORT_CONFIG_KEY);
+        if (testWeeklyRaw !== undefined && typeof window !== 'undefined') {
+          localStorage.setItem(
+            getWeeklySupplierReportConfigStorageKey(true),
+            JSON.stringify(parseWeeklySupplierReportConfig(testWeeklyRaw))
+          );
+        }
+
         if (typeof window !== 'undefined') {
           broadcastSettingsSync({ loadedFromDb: true });
         }
@@ -1133,8 +1182,152 @@ export const notificationService = {
       testProfilesByType: this.getAllEmailProfiles(true),
       dailyMatrixConfig: this.getDailyMatrixConfig(),
       dailyFollowUpConfig: this.getDailyFollowUpConfig(),
-      testSandboxEmail: this.getTestSandboxEmail()
+      testSandboxEmail: this.getTestSandboxEmail(),
+      liveExternalEmailConfig: this.getExternalEmailConfig(false),
+      testExternalEmailConfig: this.getExternalEmailConfig(true),
+      liveWeeklySupplierReportConfig: this.getWeeklySupplierReportConfig(false),
+      testWeeklySupplierReportConfig: this.getWeeklySupplierReportConfig(true)
     };
+  },
+
+  getExternalEmailConfig(isTestMode = false) {
+    const key = getExternalEmailConfigStorageKey(Boolean(isTestMode));
+    try {
+      if (typeof window !== 'undefined') {
+        const raw = localStorage.getItem(key);
+        if (raw) return parseExternalEmailConfig(raw);
+      }
+    } catch {}
+    return parseExternalEmailConfig(null);
+  },
+
+  async saveExternalEmailConfig(nextConfig = {}, isTestMode = false) {
+    const modeFlag = Boolean(isTestMode);
+    const normalized = {
+      ...parseExternalEmailConfig(nextConfig),
+      updatedAt: new Date().toISOString()
+    };
+    const storageKey = getExternalEmailConfigStorageKey(modeFlag);
+    const dbKey = getExternalEmailConfigSettingsKey(modeFlag);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(storageKey, JSON.stringify(normalized));
+      broadcastSettingsSync({ externalEmailConfig: normalized, isTestMode: modeFlag });
+    }
+    try {
+      await supabase
+        .from('rma_settings')
+        .upsert({
+          key: dbKey,
+          value: normalized,
+          updated_at: normalized.updatedAt
+        }, { onConflict: 'key' });
+    } catch (e) {
+      console.warn(`Notice saving ${dbKey}:`, e?.message || e);
+    }
+    return normalized;
+  },
+
+  getWeeklySupplierReportConfig(isTestMode = false) {
+    const key = getWeeklySupplierReportConfigStorageKey(Boolean(isTestMode));
+    try {
+      if (typeof window !== 'undefined') {
+        const raw = localStorage.getItem(key);
+        if (raw) return parseWeeklySupplierReportConfig(raw);
+      }
+    } catch {}
+    return parseWeeklySupplierReportConfig(null);
+  },
+
+  async saveWeeklySupplierReportConfig(nextConfig = {}, isTestMode = false) {
+    const modeFlag = Boolean(isTestMode);
+    const normalized = {
+      ...parseWeeklySupplierReportConfig(nextConfig),
+      updatedAt: new Date().toISOString()
+    };
+    const storageKey = getWeeklySupplierReportConfigStorageKey(modeFlag);
+    const dbKey = getWeeklySupplierReportConfigSettingsKey(modeFlag);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(storageKey, JSON.stringify(normalized));
+      broadcastSettingsSync({ weeklySupplierReportConfig: normalized, isTestMode: modeFlag });
+    }
+    try {
+      await supabase
+        .from('rma_settings')
+        .upsert({
+          key: dbKey,
+          value: normalized,
+          updated_at: normalized.updatedAt
+        }, { onConflict: 'key' });
+    } catch (e) {
+      console.warn(`Notice saving ${dbKey}:`, e?.message || e);
+    }
+    return normalized;
+  },
+
+  async runWeeklySupplierReportNow({
+    isTestMode = false,
+    dryRun = false,
+    force = true,
+    respectSchedule = false,
+    supplierName = '',
+    rangeMode = '',
+    rollingDays = null,
+    startDate = '',
+    endDate = ''
+  } = {}) {
+    try {
+      let authHeaders = { 'Content-Type': 'application/json' };
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData?.session?.access_token;
+        if (token) authHeaders.Authorization = `Bearer ${token}`;
+      } catch {}
+
+      const res = await fetch('/api/send-email?action=weekly-supplier-report', {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({
+          action: 'weekly-supplier-report',
+          isTestMode: Boolean(isTestMode),
+          dryRun: Boolean(dryRun),
+          force: Boolean(force),
+          respectSchedule: Boolean(respectSchedule),
+          ...(supplierName ? { supplierName } : {}),
+          ...(rangeMode ? { rangeMode } : {}),
+          ...(rollingDays ? { rollingDays } : {}),
+          ...(startDate ? { startDate } : {}),
+          ...(endDate ? { endDate } : {}),
+          sandboxEmail: this.getTestSandboxEmail()
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        return { success: false, error: data?.message || data?.error || `HTTP ${res.status}` };
+      }
+      return data || { success: true };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Weekly supplier report request failed.' };
+    }
+  },
+
+  async fetchWeeklySupplierReportLogs() {
+    try {
+      let authHeaders = {};
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData?.session?.access_token;
+        if (token) authHeaders.Authorization = `Bearer ${token}`;
+      } catch {}
+      const res = await fetch('/api/send-email?action=weekly-supplier-report-logs', {
+        method: 'GET',
+        headers: authHeaders
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) return { success: false, statusSummary: null, logs: [], error: data?.message || `HTTP ${res.status}` };
+      return data || { success: true, statusSummary: null, logs: [] };
+    } catch (err) {
+      return { success: false, statusSummary: null, logs: [], error: err?.message || 'Failed loading logs.' };
+    }
   },
 
   /**
@@ -2674,6 +2867,12 @@ export const notificationService = {
           } : {}),
           emailType: profileKey,
           sandboxEmail,
+          externalRecipientContext: {
+            partyType: isScrapEvent ? 'internal' : (isCustomerStream ? 'customer' : 'supplier'),
+            partyName: partyDisplay,
+            externalTo: isScrapEvent ? [] : supplierToList,
+            externalCc: isScrapEvent ? [] : supplierCcList
+          },
           ...(isScrapEvent && blockedSupplierEmails.size > 0
             ? { excludedSupplierEmails: Array.from(blockedSupplierEmails) }
             : {}),
@@ -3004,6 +3203,14 @@ export const notificationService = {
           ...(liveClosedPreview ? { liveRecipientsPreview: liveClosedPreview } : {}),
           emailType: 'followup_closed',
           sandboxEmail,
+          externalRecipientContext: {
+            partyType: report?.rma_type === 'supplier_outbound' ? 'supplier' : 'customer',
+            partyName: report?.rma_type === 'supplier_outbound'
+              ? (wf?.party?.supplierName || report?.supplier_name || '')
+              : (report?.store_branch || report?.reporter_name || ''),
+            externalTo: partyTo,
+            externalCc: partyCc
+          },
           attachments: closedPhotoAttachments
         })
       });
@@ -3606,6 +3813,12 @@ export const notificationService = {
         text: plainTextLines.join('\n'),
         emailType: 'customer_pickup_dispatch',
         sandboxEmail,
+        externalRecipientContext: {
+          partyType: 'customer',
+          partyName: customerLabel,
+          externalTo: extraTo,
+          externalCc: extraCc
+        },
         isTestMode: testActive,
         isTestModeExplicitRecipients: testActive,
         ...(testActive ? {
@@ -3763,6 +3976,12 @@ export const notificationService = {
         html,
         emailType: 'customer_warehouse_arrival',
         sandboxEmail,
+        externalRecipientContext: {
+          partyType: 'customer',
+          partyName: customerLabel,
+          externalTo: extraTo,
+          externalCc: extraCc
+        },
         isTestMode: testActive,
         isTestModeExplicitRecipients: testActive,
         ...(testActive ? {
@@ -3878,6 +4097,12 @@ export const notificationService = {
         html,
         emailType: 'customer_claim_rejected',
         sandboxEmail,
+        externalRecipientContext: {
+          partyType: 'customer',
+          partyName: customerLabel,
+          externalTo: extraTo,
+          externalCc: extraCc
+        },
         isTestMode: testActive,
         isTestModeExplicitRecipients: testActive,
         ...(testActive ? {

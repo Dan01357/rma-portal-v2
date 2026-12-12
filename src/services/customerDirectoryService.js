@@ -55,6 +55,7 @@ function normalizeCustomerRecord(entry) {
     entry.email_cc || entry.customer_email_cc || entry.cc || ''
   );
   const notes = String(entry.notes || '').trim();
+  const emailEnabled = entry.email_enabled !== false;
   const id = String(
     entry.id || `cust_${normalizeCustomerKey(cleanName).replace(/[^a-z0-9]+/g, '_')}`
   ).trim();
@@ -70,6 +71,7 @@ function normalizeCustomerRecord(entry) {
     email_to: emailTo,
     email_cc: emailCc,
     notes,
+    email_enabled: emailEnabled,
     updated_at: updatedAt
   };
 }
@@ -97,7 +99,8 @@ function normalizeDirectoryList(raw, { isTestMode = false } = {}) {
         contact_phone: norm.contact_phone || existing.contact_phone,
         email_to: norm.email_to || existing.email_to,
         email_cc: norm.email_cc || existing.email_cc,
-        notes: norm.notes || existing.notes
+        notes: norm.notes || existing.notes,
+        email_enabled: existing.email_enabled === false ? false : norm.email_enabled !== false
       });
     }
   }
@@ -229,6 +232,7 @@ export const customerDirectoryService = {
     const emailTo = normalizeEmailString(contact.email_to ?? contact.customer_email_to ?? '');
     const emailCc = normalizeEmailString(contact.email_cc ?? contact.customer_email_cc ?? '');
     const notes = String(contact.notes ?? '').trim();
+    const hasExplicitEmailEnabled = typeof contact.email_enabled === 'boolean';
 
     if (!modeFlag && isBlockedLiveCustomerContact(cleanName, emailTo, emailCc)) {
       if (!explicitEdit) return null;
@@ -264,6 +268,9 @@ export const customerDirectoryService = {
       email_to: explicitEdit ? emailTo : (emailTo || prev?.email_to || ''),
       email_cc: explicitEdit ? emailCc : (emailCc || prev?.email_cc || ''),
       notes: explicitEdit ? notes : (notes || prev?.notes || ''),
+      email_enabled: hasExplicitEmailEnabled
+        ? contact.email_enabled
+        : (prev ? prev.email_enabled !== false : true),
       updated_at: new Date().toISOString()
     };
 
@@ -338,6 +345,31 @@ export const customerDirectoryService = {
       (c) => c.id !== idTarget && normalizeCustomerKey(c.customer_name) !== rawKey
     );
     return persistDirectoryToDb(filtered, modeFlag);
+  },
+
+  async setEmailEnabled(idOrName, enabled, { isTestMode = false } = {}) {
+    const modeFlag = Boolean(isTestMode);
+    const rawKey = normalizeCustomerKey(idOrName);
+    const idTarget = String(idOrName || '').trim();
+    if (!idTarget) return this.getCachedDirectory({ isTestMode: modeFlag });
+
+    let current = this.getCachedDirectory({ isTestMode: modeFlag });
+    try {
+      const dbList = await fetchDirectoryFromDb(modeFlag);
+      if (Array.isArray(dbList)) current = dbList;
+    } catch {}
+
+    const nextList = current.map((c) => {
+      if (c.id === idTarget || normalizeCustomerKey(c.customer_name) === rawKey) {
+        return {
+          ...c,
+          email_enabled: Boolean(enabled),
+          updated_at: new Date().toISOString()
+        };
+      }
+      return c;
+    });
+    return persistDirectoryToDb(nextList, modeFlag);
   },
 
   /**

@@ -698,7 +698,14 @@ curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/RMA-202
     security: [{ BearerAuth: [] }],
     request: {
       query: z.object({
-        action: z.enum(['daily-followup', 'daily-matrix', 'sync-email-replies', 'reply-sync-logs']).openapi({ example: 'daily-followup' }),
+        action: z.enum([
+          'daily-followup',
+          'daily-matrix',
+          'weekly-supplier-report',
+          'weekly-supplier-report-logs',
+          'sync-email-replies',
+          'reply-sync-logs'
+        ]).openapi({ example: 'daily-followup' }),
         respectSchedule: z.enum(['true', 'false', '1']).optional().openapi({ example: 'true' }),
         force: z.enum(['true', 'false', '1']).optional(),
         dryRun: z.enum(['true', 'false', '1']).optional(),
@@ -723,12 +730,19 @@ curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/RMA-202
 - **Standard, Lifecycle & Admin-Only Test Mode Emails**: Routes Live notifications via \`rma_settings.email_recipients_by_type\` and Test Mode notifications via Admin-only \`rma_settings.test_email_recipients\` / \`test_email_recipients_by_type\` (**never exposed on public \`/\`**), enforcing \`[TEST] \` as the first subject word and Sandbox isolation (default \`mgan@pingconmarketing.com\`). New RMA alerts attach an editable single-item \`Serial No. | Field | Value | Format / Notes\` mirror \`.xlsx\` workbook (matching subject + \`formatSaveFileTimestamp\`, including \`Warehouse Location\`, \`Account Executive (AE)\`, and \`AE Email\`) and set \`replyTo\`. \`pickup_debit_claim\` omits \`Store / Branch:\` and \`Warehouse Location:\` while embedding \`Explanation / Defect Notes:\`, optional 5-slot pickup photos (max 50), and \`Debit-Claim-Form-*.pdf\` / \`Customer-Credit-Handover-Form-*.pdf\`.
 - **\`?action=daily-followup\`**: Runs automated 4-Step Workflow & Day 0..10 Pickup Follow-Up SLA per standalone RMA (default \`13:00\` PHT; manual UI \`Send Follow-Up\` buttons removed; stops immediately on Picked Up / \`✓ Case Close\`; resettable via \`resetReportToPending\`; auto-disposes >10 calendar days unclaimed to \`Disposal / Scrap Area\` w/ \`workflow_resolution: "scrapped_no_reorder"\` and notifies \`rma_auto_disposed\` internal recipients).
 - **\`?action=daily-matrix\`**: Generates and emails the strict OOXML Overall RMA Matrix (\`.xlsx\`) using \`daily_matrix_config\` (Rolling Days or Custom \`YYYY-MM-DD\`, scope, \`includeZeroCatalogSkus\`, editable \`autoSendTimePht\`).
+- **\`?action=weekly-supplier-report\` / \`?action=weekly-supplier-report-logs\`**: Generates and dispatches **one consolidated lifecycle email + unencrypted \`.xlsx\` per supplier** (default **every Tuesday at 1:00 PM PHT**, past 7 days + open pending RMAs, editable in Settings), distinguishing Auto-Scrapped (>10-day) warehouse-held items (Section C) from manually scrapped items (Section B), supporting \`dryRun: true\` preview and Test Mode isolation, and enforcing Global + Per-Supplier external email delivery controls (\`external_email_delivery_config\`).
 - **\`?action=sync-email-replies\` / \`?action=ingest-xlsx-reply\`**: Automatically polls recent Gmail IMAP \`.xlsx\` replies via \`UID SEARCH SINCE\` + recursive nested MIME parsing (manual Upload/Check UI buttons removed; Admin UI polls every 60s), updates single-item RMA fields directly from Column C of the 4-column Field|Value mirror (including \`Supplier Name\`, \`Warehouse Location\`, \`Account Executive (AE)\`, \`AE Email\`, \`SI/DR/PO\`, \`Expiry\`, \`Batch/Lot\`), enforces strict Test (\`RMA-TEST-...\`) vs Live (\`RMA-...\`) isolation, preserves \`[TEST_MODE]\`, updates \`rma_settings.supplier_directory_store\`, and appends \`EMAIL_XLSX_REPLY_UPDATE\` to \`audit_trail\`.`,
     tags: ['Automation & Email'],
     security: [{ BearerAuth: [] }],
     request: {
       query: z.object({
-        action: z.enum(['daily-followup', 'daily-matrix', 'sync-email-replies', 'ingest-xlsx-reply']).optional()
+        action: z.enum([
+          'daily-followup',
+          'daily-matrix',
+          'weekly-supplier-report',
+          'sync-email-replies',
+          'ingest-xlsx-reply'
+        ]).optional()
       }),
       body: {
         required: true,

@@ -14,6 +14,10 @@ on:
         description: 'Force Daily Follow-Up & Auto-Dispose check regardless of configured HH:mm'
         required: false
         default: 'false'
+      force_weekly_supplier_report:
+        description: 'Force Weekly Consolidated Supplier RMA Report regardless of configured Day/HH:mm'
+        required: false
+        default: 'false'
 
 jobs:
   dispatch-schedules:
@@ -72,6 +76,17 @@ jobs:
             -H "Content-Type: application/json" \
             -d '{"action":"daily-followup","operation":"run_all","respectSchedule":true}' \
             "${{ secrets.RMA_PORTAL_URL }}/api/send-email?action=daily-followup&respectSchedule=true${FORCE_PARAM}"
+
+      - name: Trigger Weekly Consolidated Supplier RMA Report (respects Settings Day-of-Week & HH:mm Asia/Manila)
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          FORCE_PARAM=""
+          if [ "${{ github.event.inputs.force_weekly_supplier_report }}" = "true" ]; then FORCE_PARAM="&force=true"; fi
+          curl --fail --silent --show-error -X POST \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json" \
+            -d '{"action":"weekly-supplier-report","respectSchedule":true}' \
+            "${{ secrets.RMA_PORTAL_URL }}/api/send-email?action=weekly-supplier-report&respectSchedule=true${FORCE_PARAM}"
 
       - name: Sync Incoming .xlsx Email Replies (2-Way Reply Poller)
         if: steps.check.outputs.ready == 'true'

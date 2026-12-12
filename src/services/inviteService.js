@@ -941,6 +941,12 @@ export const inviteService = {
           }
         } : {}),
         emailType: 'invite_email',
+        externalRecipientContext: {
+          partyType: isEditor ? 'internal' : (isSupplierRtv ? 'supplier' : 'customer'),
+          partyName: entityLabel,
+          externalTo: isEditor ? [] : [primaryEmail].filter(Boolean),
+          externalCc: isEditor ? [] : ccEmails
+        },
         text: `Pingcon RMA Portal Link: ${inviteUrl}\n\nAuthorized for: ${recipientsText}\nValidity: ${expDateStr}\n\nThis link is locked to authorized Google account(s). Forwarding to unauthorized users is prohibited.`
       })
     });

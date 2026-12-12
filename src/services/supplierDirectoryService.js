@@ -37,6 +37,7 @@ function normalizeContactRecord(entry) {
   const emailCc = normalizeEmailString(entry.email_cc || entry.supplier_email_cc || entry.cc || '');
   const contactPerson = String(entry.contact_person || entry.contactPerson || '').trim();
   const notes = String(entry.notes || '').trim();
+  const emailEnabled = entry.email_enabled !== false;
   const id = String(entry.id || `sup_${normalizeSupplierKey(cleanName).replace(/[^a-z0-9]+/g, '_')}`).trim();
   const updatedAt = entry.updated_at || new Date().toISOString();
 
@@ -47,6 +48,7 @@ function normalizeContactRecord(entry) {
     email_cc: emailCc,
     contact_person: contactPerson,
     notes,
+    email_enabled: emailEnabled,
     updated_at: updatedAt
   };
 }
@@ -71,7 +73,8 @@ function normalizeDirectoryList(raw, { isTestMode = false } = {}) {
         email_to: norm.email_to || existing.email_to,
         email_cc: norm.email_cc || existing.email_cc,
         contact_person: norm.contact_person || existing.contact_person,
-        notes: norm.notes || existing.notes
+        notes: norm.notes || existing.notes,
+        email_enabled: existing.email_enabled === false ? false : norm.email_enabled !== false
       });
     }
   }
@@ -186,6 +189,7 @@ export const supplierDirectoryService = {
     const emailCc = normalizeEmailString(contact.email_cc ?? contact.supplier_email_cc ?? '');
     const contactPerson = String(contact.contact_person ?? contact.contactPerson ?? '').trim();
     const notes = String(contact.notes ?? '').trim();
+    const hasExplicitEmailEnabled = typeof contact.email_enabled === 'boolean';
 
     // Never permit placeholder/test emails or test supplier names into Live Supplier Directory
     if (!modeFlag && isBlockedLiveDirectoryContact(cleanName, emailTo, emailCc)) {
@@ -212,6 +216,9 @@ export const supplierDirectoryService = {
       email_cc: explicitEdit ? emailCc : (emailCc || prev?.email_cc || ''),
       contact_person: explicitEdit ? contactPerson : (contactPerson || prev?.contact_person || ''),
       notes: explicitEdit ? notes : (notes || prev?.notes || ''),
+      email_enabled: hasExplicitEmailEnabled
+        ? contact.email_enabled
+        : (prev ? prev.email_enabled !== false : true),
       updated_at: new Date().toISOString()
     };
 
@@ -268,6 +275,31 @@ export const supplierDirectoryService = {
       (c) => c.id !== idTarget && normalizeSupplierKey(c.supplier_name) !== rawKey
     );
     return persistDirectoryToDb(filtered, modeFlag);
+  },
+
+  async setEmailEnabled(idOrName, enabled, { isTestMode = false } = {}) {
+    const modeFlag = Boolean(isTestMode);
+    const rawKey = normalizeSupplierKey(idOrName);
+    const idTarget = String(idOrName || '').trim();
+    if (!idTarget) return this.getCachedDirectory({ isTestMode: modeFlag });
+
+    let current = this.getCachedDirectory({ isTestMode: modeFlag });
+    try {
+      const dbList = await fetchDirectoryFromDb(modeFlag);
+      if (Array.isArray(dbList)) current = dbList;
+    } catch {}
+
+    const nextList = current.map((c) => {
+      if (c.id === idTarget || normalizeSupplierKey(c.supplier_name) === rawKey) {
+        return {
+          ...c,
+          email_enabled: Boolean(enabled),
+          updated_at: new Date().toISOString()
+        };
+      }
+      return c;
+    });
+    return persistDirectoryToDb(nextList, modeFlag);
   },
 
   /**

@@ -324,3 +324,33 @@ All 4 separated ledgers provide **Download Excel (.xlsx)**, **Email Report Now**
   - Both workbooks now honor the saved **Date Window Mode** in **System Settings → Schedules**: **All Time (Start to Finish)** (`includeAllRecords: true`), **Rolling Days** (`7 / 14 / 30 / 60 / 90` or custom `1–365` days, fixed on scheduled cron runs so `matrixConfig.rollingDays` is always respected), or **Custom Date Range** (`startDate` to `endDate`).
 - **Daily RMA Summary (`RMA-SUMMARY.xlsx`)**:
   - Supports an explicit **Summary Target Day** (`summaryDateMode`: **`yesterday`** [recommended default for 8:00 AM PHT morning runs to capture the full completed `00:00–23:59` prior Manila day], **`today`**, or **`custom`** with `summaryCustomDate`).
+
+---
+
+## 9. Weekly Consolidated Supplier RMA Report (`Weekly_Supplier_RMA_Report_<Supplier>_<YYYY-MM-DD>.xlsx`)
+- **Dispatch Cadence & Endpoint:** Scheduled via `.github/workflows/rma-scheduler.yml` → `POST /api/send-email?action=weekly-supplier-report&respectSchedule=true` (default **every Tuesday at 1:00 PM Asia/Manila (PHT)** covering the **past 7 days** + all still-open awaiting-pickup RMAs; editable in **Settings → Schedules**).
+- **Consolidation Rule:** Generates **one consolidated email + one unencrypted `.xlsx` attachment per supplier** (unfrozen, unmerged, no password protection since it is supplier-facing).
+- **Columns (`Weekly RMA Report` sheet):**
+  1. `Section` (`A - Waiting for Pickup` | `B - Completed / Resolved` | `C - Past 10-Day Window (Still Held at Warehouse)`)
+  2. `RMA #`
+  3. `Report Date` (`YYYY-MM-DD`)
+  4. `Resolved / Auto-Closed Date` (`YYYY-MM-DD`)
+  5. `Product Name`
+  6. `SKU`
+  7. `Barcode`
+  8. `Qty`
+  9. `Unit`
+  10. `Unit Price (PHP)`
+  11. `Total Value (PHP)`
+  12. `Defect Reason`
+  13. `Current Status` (e.g., `Awaiting Supplier Pickup`, `Debit Claim`, `Replacement`, `Credit Memo`, `Restocked to Good Stock`, `Scrapped / Disposed (No Longer Available for Pickup)` for manually scrapped items, or `Past 10-Day Window (Auto-Closed — Still Held at Warehouse)` for >10-day auto-scrapped items)
+  14. `Step 1 (Filed)`
+  15. `Step 2 (Follow-Up)`
+  16. `Step 3 (Pickup)`
+  17. `Step 4 (Closure)`
+  18. `Claim / Ledger Status`
+  19. `Reference #(s)` (`RTV-` / `DC-` / `BUF-` / `CM-`)
+  20. `SI / DR #(s)`
+  21. `Warehouse Location`
+  22. `Pickup / Warehouse Notes`
+- **External Email Delivery Controls:** Obeys Global **Enable External Supplier Emails** (`external_email_delivery_config`) and per-supplier `email_enabled` toggles. When suppressed, the email + `.xlsx` are delivered to internal recipients only with an **`Intended External Recipients (Not Sent)`** banner inside the email body.

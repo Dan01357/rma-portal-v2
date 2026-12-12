@@ -12,12 +12,18 @@ import {
   CheckCircle2,
   AlertTriangle,
   Loader2,
-  Building2
+  Building2,
+  ShieldAlert
 } from 'lucide-react';
 import {
   supplierDirectoryService,
   SUPPLIER_DIRECTORY_EVENT
 } from '../services/supplierDirectoryService';
+import {
+  getExternalEmailConfigStorageKey,
+  parseExternalEmailConfig
+} from '../utils/externalEmailPolicy';
+import { SETTINGS_SYNC_EVENT } from '../services/notificationService';
 import { authService } from '../services/authService';
 import { formatDateTimeYmdHm } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
@@ -29,7 +35,8 @@ const EMPTY_FORM = {
   email_to: '',
   email_cc: '',
   contact_person: '',
-  notes: ''
+  notes: '',
+  email_enabled: true
 };
 
 /**
@@ -61,6 +68,15 @@ export default function SupplierDirectoryModal({
   const [isSyncingBackfill, setIsSyncingBackfill] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [togglingEmailId, setTogglingEmailId] = useState(null);
+  const [globalSupplierEmailsEnabled, setGlobalSupplierEmailsEnabled] = useState(() => {
+    try {
+      const raw = typeof window !== 'undefined' ? localStorage.getItem(getExternalEmailConfigStorageKey(modeIsTest)) : null;
+      return parseExternalEmailConfig(raw).supplierExternalEmailsEnabled;
+    } catch {
+      return false;
+    }
+  });
   const [searchTerm, setSearchTerm] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -86,6 +102,24 @@ export default function SupplierDirectoryModal({
   }, [modeIsTest]);
 
   useEffect(() => {
+    const syncGlobalExt = () => {
+      try {
+        const raw = typeof window !== 'undefined' ? localStorage.getItem(getExternalEmailConfigStorageKey(modeIsTest)) : null;
+        setGlobalSupplierEmailsEnabled(parseExternalEmailConfig(raw).supplierExternalEmailsEnabled);
+      } catch {
+        setGlobalSupplierEmailsEnabled(false);
+      }
+    };
+    syncGlobalExt();
+    window.addEventListener(SETTINGS_SYNC_EVENT, syncGlobalExt);
+    window.addEventListener('storage', syncGlobalExt);
+    return () => {
+      window.removeEventListener(SETTINGS_SYNC_EVENT, syncGlobalExt);
+      window.removeEventListener('storage', syncGlobalExt);
+    };
+  }, [modeIsTest]);
+
+  useEffect(() => {
     if (!isOpen && !isEmbeddedPage) return;
     let active = true;
     setFeedback(null);
@@ -106,7 +140,7 @@ export default function SupplierDirectoryModal({
           setContacts(res.directory);
         }
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => {
         if (active) setIsLoading(false);
       });
@@ -167,7 +201,8 @@ export default function SupplierDirectoryModal({
       email_to: contact.email_to || '',
       email_cc: contact.email_cc || '',
       contact_person: contact.contact_person || '',
-      notes: contact.notes || ''
+      notes: contact.notes || '',
+      email_enabled: contact.email_enabled !== false
     });
     setFeedback(null);
     setShowForm(true);
@@ -229,6 +264,29 @@ export default function SupplierDirectoryModal({
     }
   };
 
+  const handleToggleContactEmail = async (contact) => {
+    if (!canEditDirectory) return;
+    const keyId = contact.id || contact.supplier_name;
+    const nextEnabled = contact.email_enabled === false;
+    setTogglingEmailId(keyId);
+    setFeedback(null);
+    try {
+      const updatedList = await supplierDirectoryService.setEmailEnabled(keyId, nextEnabled, {
+        isTestMode: modeIsTest
+      });
+      setContacts(updatedList);
+      const msg = nextEnabled
+        ? `Enabled external emails for "${contact.supplier_name}".`
+        : `Suppressed external emails for "${contact.supplier_name}" (internal recipients will still receive emails with intended-recipient notice).`;
+      setFeedback({ type: 'success', message: msg });
+      onShowToast?.(msg, 'success');
+    } catch (err) {
+      setFeedback({ type: 'error', message: err?.message || 'Failed updating supplier email toggle.' });
+    } finally {
+      setTogglingEmailId(null);
+    }
+  };
+
   if (!isAdminOrSuperAdmin) return null;
   if (!isOpen && !isEmbeddedPage) return null;
 
@@ -256,7 +314,7 @@ export default function SupplierDirectoryModal({
             <div className={`p-2 rounded-xl border shrink-0 ${isEmbeddedPage
               ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800'
               : 'bg-amber-500/20 border-amber-400/40'
-            }`}>
+              }`}>
               <BookOpen className={`w-5 h-5 ${isEmbeddedPage ? 'text-amber-600 dark:text-amber-400' : 'text-amber-300'}`} />
             </div>
             <div className="min-w-0">
@@ -264,11 +322,10 @@ export default function SupplierDirectoryModal({
                 <h2 className="text-sm sm:text-base font-black tracking-tight truncate">
                   Supplier Emails Directory
                 </h2>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                  modeIsTest
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${modeIsTest
                     ? 'bg-amber-200 dark:bg-amber-950 text-amber-900 dark:text-amber-300 border border-amber-400'
                     : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300'
-                }`}>
+                  }`}>
                   {modeIsTest ? '🧪 Sandbox Isolated' : '🟢 Live Production'}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black font-mono">
@@ -288,11 +345,10 @@ export default function SupplierDirectoryModal({
                   type="button"
                   onClick={() => setScopeIsTest(false)}
                   data-testid="supplier-dir-scope-live"
-                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                    !scopeIsTest
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${!scopeIsTest
                       ? 'bg-emerald-600 text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                  }`}
+                    }`}
                 >
                   Live Mode
                 </button>
@@ -300,11 +356,10 @@ export default function SupplierDirectoryModal({
                   type="button"
                   onClick={() => setScopeIsTest(true)}
                   data-testid="supplier-dir-scope-test"
-                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                    scopeIsTest
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${scopeIsTest
                       ? 'bg-amber-600 text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                  }`}
+                    }`}
                 >
                   Test Mode
                 </button>
@@ -314,11 +369,10 @@ export default function SupplierDirectoryModal({
               type="button"
               onClick={handleManualSyncFromReports}
               disabled={isSyncingBackfill}
-              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer disabled:opacity-50 ${
-                isEmbeddedPage
+              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer disabled:opacity-50 ${isEmbeddedPage
                   ? 'bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
                   : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
-              }`}
+                }`}
               title="Import any existing supplier name & email pairs from RMA records in this mode"
             >
               {isSyncingBackfill ? 'Syncing...' : 'Sync Existing RMAs'}
@@ -377,12 +431,23 @@ export default function SupplierDirectoryModal({
 
         {/* Body */}
         <div className={isEmbeddedPage ? 'p-5 space-y-4 text-xs' : 'p-5 flex-1 overflow-y-auto space-y-4 text-xs'}>
+          {!globalSupplierEmailsEnabled && (
+            <div
+              data-testid="supplier-dir-global-off-banner"
+              className="p-3 rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 flex items-start gap-2.5"
+            >
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <div className="text-[11px] leading-relaxed">
+                <strong className="font-black">Global External Supplier Emails is currently OFF</strong> in Settings ({modeIsTest ? 'Test Mode' : 'Live Mode'}). No emails are being sent to external supplier addresses right now — internal recipients still receive every email with an <em>Intended External Recipients (Not Sent)</em> notice. Per-supplier toggles below take effect once the global switch is enabled.
+              </div>
+            </div>
+          )}
+
           {feedback && (
-            <div className={`p-3 rounded-2xl border font-bold flex items-center gap-2 ${
-              feedback.type === 'success'
+            <div className={`p-3 rounded-2xl border font-bold flex items-center gap-2 ${feedback.type === 'success'
                 ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
                 : 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-200'
-            }`}>
+              }`}>
               {feedback.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
               <span>{feedback.message}</span>
             </div>
@@ -467,6 +532,25 @@ export default function SupplierDirectoryModal({
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
+                <div className="sm:col-span-2">
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      data-testid="supplier-dir-email-enabled-toggle"
+                      checked={form.email_enabled !== false}
+                      onChange={(e) => setForm((p) => ({ ...p, email_enabled: e.target.checked }))}
+                      className="mt-0.5 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-slate-900 dark:text-white">
+                        Allow External Email Delivery to this Supplier
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        When unchecked, this supplier&apos;s emails are excluded from SMTP To/Cc and shown inside the email body as <em>Intended External Recipients (Not Sent)</em>.
+                      </div>
+                    </div>
+                  </label>
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-1">
@@ -507,6 +591,7 @@ export default function SupplierDirectoryModal({
                       <th className="py-2.5 px-3 min-w-[160px]">Supplier / Contact</th>
                       <th className="py-2.5 px-3 min-w-[200px]">Primary Email(s) (TO)</th>
                       <th className="py-2.5 px-3 min-w-[180px]">CC Email(s)</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">External Email</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">Last Updated</th>
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">Actions</th>
                     </tr>
@@ -531,6 +616,23 @@ export default function SupplierDirectoryModal({
                         </td>
                         <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300 align-top break-words">
                           {c.email_cc || <span className="text-slate-400 italic">None</span>}
+                        </td>
+                        <td className="py-2.5 px-3 align-top whitespace-nowrap">
+                          <button
+                            type="button"
+                            data-testid={`supplier-row-email-toggle-${c.id || c.supplier_name}`}
+                            disabled={!canEditDirectory || togglingEmailId === (c.id || c.supplier_name)}
+                            onClick={() => handleToggleContactEmail(c)}
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-black border transition-colors cursor-pointer disabled:opacity-60 ${c.email_enabled !== false
+                                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100'
+                                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-100'
+                              }`}
+                            title={c.email_enabled !== false ? 'Click to suppress external emails for this supplier' : 'Click to allow external emails for this supplier'}
+                          >
+                            {togglingEmailId === (c.id || c.supplier_name)
+                              ? 'Saving...'
+                              : (c.email_enabled !== false ? 'Enabled' : 'Suppressed')}
+                          </button>
                         </td>
                         <td className="py-2.5 px-3 font-mono text-[10px] text-slate-500 align-top whitespace-nowrap">
                           {c.updated_at ? formatDateTimeYmdHm(c.updated_at) : '—'}
@@ -632,8 +734,22 @@ export default function SupplierDirectoryModal({
                       {c.notes && (
                         <div className="text-[10px] text-slate-500 dark:text-slate-400 italic">{c.notes}</div>
                       )}
-                      <div className="text-[10px] font-mono text-slate-400 pt-0.5">
-                        Updated: {c.updated_at ? formatDateTimeYmdHm(c.updated_at) : '—'}
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-[10px] font-mono text-slate-400">
+                          Updated: {c.updated_at ? formatDateTimeYmdHm(c.updated_at) : '—'}
+                        </span>
+                        <button
+                          type="button"
+                          data-testid={`supplier-mob-email-toggle-${c.id || c.supplier_name}`}
+                          disabled={!canEditDirectory || togglingEmailId === (c.id || c.supplier_name)}
+                          onClick={() => handleToggleContactEmail(c)}
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-black border cursor-pointer disabled:opacity-60 ${c.email_enabled !== false
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+                              : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700'
+                            }`}
+                        >
+                          {c.email_enabled !== false ? 'Email: Enabled' : 'Email: Suppressed'}
+                        </button>
                       </div>
                     </div>
                   </div>

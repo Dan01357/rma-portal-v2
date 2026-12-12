@@ -35,6 +35,20 @@ const VALID_RMA_REPORT_COLUMNS = new Set([
 
 function createSupabaseStub({ settings = [], reports = [], products = [] } = {}) {
   const settingsRows = settings.map((s) => ({ ...s }));
+  const hasLiveExtCfg = settingsRows.some((s) => s.key === 'external_email_delivery_config');
+  const hasTestExtCfg = settingsRows.some((s) => s.key === 'test_external_email_delivery_config');
+  if (!hasLiveExtCfg) {
+    settingsRows.push({
+      key: 'external_email_delivery_config',
+      value: { supplierExternalEmailsEnabled: true, customerExternalEmailsEnabled: true }
+    });
+  }
+  if (!hasTestExtCfg) {
+    settingsRows.push({
+      key: 'test_external_email_delivery_config',
+      value: { supplierExternalEmailsEnabled: true, customerExternalEmailsEnabled: true }
+    });
+  }
   const reportRows = reports.map((r) => structuredClone(r));
   const productRows = products.map((p) => structuredClone(p));
   const updatePayloads = [];

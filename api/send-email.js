@@ -7,6 +7,10 @@ import {
 import { handleLedgerReportEmail } from './_lib/ledgerReportEmailHandler.js';
 import { handleDailyFollowUp, handleGetDailyFollowUpLogs } from './_lib/dailyFollowUpHandler.js';
 import {
+  handleWeeklySupplierReport,
+  handleGetWeeklySupplierReportLogs
+} from './_lib/weeklySupplierReportHandler.js';
+import {
   handleSyncEmailReplies,
   handleIngestXlsxReply,
   handleGetReplySyncLogs
@@ -30,9 +34,16 @@ import {
   SUPPLIER_DIRECTORY_SETTINGS_KEY,
   TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
   CUSTOMER_DIRECTORY_SETTINGS_KEY,
+  TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY,
   parseSupplierDirectoryValue,
   isSyntheticUnroutableEmail
 } from '../src/utils/supplierDirectoryHelpers.js';
+import {
+  getExternalEmailConfigSettingsKey,
+  parseExternalEmailConfig,
+  classifyAndFilterExternalRecipients,
+  injectSuppressedExternalBanner
+} from '../src/utils/externalEmailPolicy.js';
 
 export default async function handler(req, res) {
   // CORS configuration
@@ -79,6 +90,12 @@ export default async function handler(req, res) {
     }
     if (requestedAction === 'followup-logs') {
       return await handleGetDailyFollowUpLogs(req, res);
+    }
+    if (requestedAction === 'weekly-supplier-report') {
+      return await handleWeeklySupplierReport(req, res, payload);
+    }
+    if (requestedAction === 'weekly-supplier-report-logs') {
+      return await handleGetWeeklySupplierReportLogs(req, res);
     }
     if (requestedAction === 'sync-email-replies') {
       return await handleSyncEmailReplies(req, res, payload);
@@ -408,6 +425,98 @@ export default async function handler(req, res) {
       }
     }
 
+    // Master Server-Side External Email Delivery Gate (Global + Per-Supplier & Per-Customer)
+    // Enforced in BOTH Live Mode and Test Mode (using strictly isolated Live vs. Test settings & directories).
+    let extPolicyResult = null;
+    try {
+      const extCfgKey = getExternalEmailConfigSettingsKey(isTestMode);
+      const supDirKey = isTestMode ? TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY : SUPPLIER_DIRECTORY_SETTINGS_KEY;
+      const custDirKey = isTestMode ? TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY : CUSTOMER_DIRECTORY_SETTINGS_KEY;
+      const intGlobalKey = isTestMode ? 'test_email_recipients' : 'email_recipients';
+      const intByTypeKey = isTestMode ? 'test_email_recipients_by_type' : 'email_recipients_by_type';
+
+      const { data: extRows } = await supabase
+        .from('rma_settings')
+        .select('key, value')
+        .in('key', [extCfgKey, supDirKey, custDirKey, intGlobalKey, intByTypeKey, 'test_sandbox_email']);
+
+      const extMap = new Map((extRows || []).map((r) => [r.key, r.value]));
+      const parseMaybeObj = (v) => (typeof v === 'string' ? (() => { try { return JSON.parse(v); } catch { return null; } })() : v);
+      const extGlobalCfg = parseExternalEmailConfig(extMap.get(extCfgKey));
+      const activeSupDir = parseSupplierDirectoryValue(extMap.get(supDirKey));
+      const activeCustDir = parseSupplierDirectoryValue(extMap.get(custDirKey));
+      const savedIntGlobal = parseMaybeObj(extMap.get(intGlobalKey));
+      const savedIntByType = parseMaybeObj(extMap.get(intByTypeKey));
+      const resolvedSandbox = normalizeSandboxEmail(payload?.sandboxEmail || extMap.get('test_sandbox_email') || DEFAULT_SANDBOX_EMAIL);
+
+      const cleanTypeKey = String(emailType || '').trim();
+      const intTypeProf = cleanTypeKey && savedIntByType && typeof savedIntByType === 'object'
+        ? savedIntByType[cleanTypeKey]
+        : null;
+      const intNewRmaProf = savedIntByType && typeof savedIntByType === 'object' ? savedIntByType.new_rma : null;
+
+      const internalAllow = new Set([
+        ...normalizeEmailArrayForPreview(DEFAULT_EMAIL_RECIPIENTS?.toEmail),
+        ...normalizeEmailArrayForPreview(DEFAULT_EMAIL_RECIPIENTS?.baseCcList),
+        ...normalizeEmailArrayForPreview(savedIntGlobal?.toList ?? savedIntGlobal?.toEmail),
+        ...normalizeEmailArrayForPreview(savedIntGlobal?.baseCcList ?? savedIntGlobal?.ccList),
+        ...normalizeEmailArrayForPreview(intNewRmaProf?.toList ?? intNewRmaProf?.toEmail ?? intNewRmaProf?.to),
+        ...normalizeEmailArrayForPreview(intNewRmaProf?.ccList ?? intNewRmaProf?.cc),
+        ...normalizeEmailArrayForPreview(intTypeProf?.toList ?? intTypeProf?.toEmail ?? intTypeProf?.to),
+        ...normalizeEmailArrayForPreview(intTypeProf?.ccList ?? intTypeProf?.cc),
+        ...(isTestMode ? [resolvedSandbox] : [])
+      ]);
+
+      const fallbackInternalTo = isTestMode
+        ? (normalizeEmailArray(savedIntGlobal?.toList ?? savedIntGlobal?.toEmail).length > 0
+            ? normalizeEmailArray(savedIntGlobal?.toList ?? savedIntGlobal?.toEmail)
+            : [resolvedSandbox])
+        : (normalizeEmailArray(intNewRmaProf?.toList ?? intNewRmaProf?.toEmail ?? intNewRmaProf?.to).length > 0
+            ? normalizeEmailArray(intNewRmaProf?.toList ?? intNewRmaProf?.toEmail ?? intNewRmaProf?.to)
+            : (normalizeEmailArray(savedIntGlobal?.toList ?? savedIntGlobal?.toEmail).length > 0
+                ? normalizeEmailArray(savedIntGlobal?.toList ?? savedIntGlobal?.toEmail)
+                : normalizeEmailArray(DEFAULT_EMAIL_RECIPIENTS?.toEmail)));
+      const fallbackInternalCc = isTestMode
+        ? normalizeEmailArray(savedIntGlobal?.baseCcList ?? savedIntGlobal?.ccList)
+        : (normalizeEmailArray(intNewRmaProf?.ccList ?? intNewRmaProf?.cc).length > 0
+            ? normalizeEmailArray(intNewRmaProf?.ccList ?? intNewRmaProf?.cc)
+            : normalizeEmailArray(DEFAULT_EMAIL_RECIPIENTS?.baseCcList));
+
+      const extCtx = (payload?.externalRecipientContext && typeof payload.externalRecipientContext === 'object')
+        ? payload.externalRecipientContext
+        : {};
+
+      extPolicyResult = classifyAndFilterExternalRecipients({
+        toList: normalizeEmailArray(finalTo),
+        ccList: Array.isArray(finalCc) ? finalCc : normalizeEmailArray(finalCc),
+        emailType: cleanTypeKey,
+        partyType: extCtx.partyType || '',
+        partyName: extCtx.partyName || '',
+        explicitExternalTo: extCtx.externalTo || [],
+        explicitExternalCc: extCtx.externalCc || [],
+        globalConfig: extGlobalCfg,
+        supplierDirectory: activeSupDir,
+        customerDirectory: activeCustDir,
+        internalEmailAllowList: Array.from(internalAllow),
+        internalFallbackTo: fallbackInternalTo,
+        internalFallbackCc: fallbackInternalCc,
+        sandboxEmail: isTestMode ? resolvedSandbox : ''
+      });
+
+      if (extPolicyResult.hasSuppressedExternal) {
+        finalTo = extPolicyResult.finalTo.join(', ');
+        finalCc = extPolicyResult.finalCc;
+        const injected = injectSuppressedExternalBanner(finalHtml, finalText, extPolicyResult);
+        finalHtml = injected.html;
+        finalText = injected.text;
+        console.log(
+          `🛡️ [External Email Policy] Suppressed external recipients (${extPolicyResult.suppressedExternalEmails.join(', ')}) — delivered internally to ${finalTo}`
+        );
+      }
+    } catch (extErr) {
+      console.warn('[External Email Policy Warning]:', extErr?.message || extErr);
+    }
+
     let processedAttachments = Array.isArray(attachments) ? attachments.filter(Boolean) : [];
     const recipientListForEncCheck = [
       ...String(finalTo || '').split(/[,;]+/),
@@ -513,7 +622,11 @@ export default async function handler(req, res) {
       success: true,
       messageId: info.messageId,
       testMode: isTestMode,
-      deliveredTo: finalTo
+      deliveredTo: finalTo,
+      deliveredCc: finalCc,
+      externalSuppressionApplied: Boolean(extPolicyResult?.hasSuppressedExternal),
+      suppressedExternalRecipients: extPolicyResult?.suppressedExternalEmails || [],
+      suppressionReasons: extPolicyResult?.suppressionReasons || []
     });
   } catch (error) {
     console.error('Error in send-email API handler:', error);
