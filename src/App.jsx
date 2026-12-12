@@ -72,6 +72,7 @@ import ReplacementsLedgerTab, { buildReplacementLedgerRows } from './components/
 import CustomerWarehouseReceiptModal from './components/CustomerWarehouseReceiptModal';
 import CustomerPickupDispatchModal from './components/CustomerPickupDispatchModal';
 import { loadCompanyProfiles } from './utils/companyProfiles';
+import { loadSignatorySettings } from './utils/signatorySettings';
 import SupplierDirectoryModal from './components/SupplierDirectoryModal';
 import CustomerDirectoryModal from './components/CustomerDirectoryModal';
 import { downloadQrCodePng, downloadBoxStickerPng } from './utils/qrDownload';
@@ -314,6 +315,8 @@ export default function App() {
 
   useEffect(() => {
     loadCompanyProfiles().catch(() => { });
+    loadSignatorySettings({ isTestMode: false }).catch(() => { });
+    loadSignatorySettings({ isTestMode: true }).catch(() => { });
   }, []);
   const adminMainScrollRef = useRef(null);
 

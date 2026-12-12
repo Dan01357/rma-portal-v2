@@ -16,6 +16,7 @@ import {
   Search
 } from 'lucide-react';
 import { creditMemoService } from '../services/creditMemoService';
+import { getSignatorySettings } from '../utils/signatorySettings';
 import {
   hasAssignedSku,
   isTestRecord,
@@ -70,7 +71,7 @@ export default function CreditMemoModal({
   const [pullOutRef, setPullOutRef] = useState('');
   const [pullOutDate, setPullOutDate] = useState(() => formatDateYmd(new Date()));
   const [creditAmount, setCreditAmount] = useState('0.00');
-  const [financeHead, setFinanceHead] = useState(creditMemo?.credit_issued_by || 'Analiza B. Benoza');
+  const [financeHead, setFinanceHead] = useState(() => creditMemo?.credit_issued_by || getSignatorySettings({ isTestMode: Boolean(isTestMode) }).financeHead);
   const [notes, setNotes] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState(null);
@@ -293,13 +294,13 @@ export default function CreditMemoModal({
         setPullOutRef(creditMemo.pull_out_ref || creditMemoService.generatePullOutReference(creditMemosCount));
         setPullOutDate(formatDateYmd(creditMemo.pull_out_date || new Date()) || formatDateYmd(new Date()));
         setCreditAmount(Number(creditMemo.credit_amount || creditMemo.amount || 0).toFixed(2));
-        setFinanceHead(creditMemo.credit_issued_by || 'Analiza B. Benoza');
+        setFinanceHead(creditMemo.credit_issued_by || getSignatorySettings({ isTestMode: Boolean(isTestMode) }).financeHead);
         setNotes(stripCreditMemoMetaTag(creditMemo.clean_notes ?? creditMemo.notes ?? ''));
       } else if (preselectedBatch.length > 1) {
         setSelectionMode('consolidated');
         const keys = preselectedBatch.map(getReportKey).filter(Boolean);
         setSelectedConsolidatedKeys(keys);
-        setFinanceHead('Analiza B. Benoza');
+        setFinanceHead(getSignatorySettings({ isTestMode: Boolean(isTestMode) }).financeHead);
         setPullOutRef(creditMemoService.generatePullOutReference(creditMemosCount));
         setPullOutDate(formatDateYmd(new Date()));
         setNotes('');
@@ -314,7 +315,7 @@ export default function CreditMemoModal({
           setPullOutRef(creditMemoService.generatePullOutReference(creditMemosCount));
           setPullOutDate(formatDateYmd(new Date()));
         }
-        setFinanceHead('Analiza B. Benoza');
+        setFinanceHead(getSignatorySettings({ isTestMode: Boolean(isTestMode) }).financeHead);
       }
     } else if (!isOpen) {
       prevIsOpenRef.current = false;
@@ -1191,29 +1192,32 @@ export default function CreditMemoModal({
               </div>
             </div>
 
-            {/* ROW 4: Authorized Finance Head */}
+            {/* ROW 4: Authorized Finance Head (Read-Only — Managed in Settings) */}
             <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl space-y-1.5 text-xs">
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                Authorized Finance Head / Approved By *
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Authorized Finance Head / Approved By
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                  Managed in Settings
+                </span>
+              </div>
               <div className="flex items-center gap-2">
                 <div className="p-2 bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 rounded-xl shrink-0">
                   <User className="w-4 h-4" />
                 </div>
-                <input
-                  type="text"
-                  required
-                  value={financeHead}
-                  onChange={(e) => setFinanceHead(e.target.value)}
-                  placeholder="e.g. Analiza B. Benoza"
-                  className="flex-1 px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-purple-600 focus:ring-1 focus:ring-purple-500"
-                />
+                <div
+                  data-testid="credit-memo-finance-head-readonly"
+                  className="flex-1 px-3 py-2 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
+                >
+                  {financeHead || 'Not set in Settings'}
+                </div>
                 <span className="text-[10px] font-black px-2 py-1 bg-purple-50 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 rounded-lg shrink-0 uppercase">
                   Finance Head
                 </span>
               </div>
               <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                Authorized financial signatory appearing on the credit memo voucher and official audit records.
+                Read-only signatory managed in Settings. Appears on the credit memo voucher and official audit records.
               </p>
             </div>
 

@@ -65,8 +65,15 @@ export function resolvePickupFormDescriptor({
 
 /**
  * Pure 3-column signature boxes builder for both Customer Hub and Supplier RTV forms.
- * - Customer Hub: Finance Head (editable, default Analiza B. Benoza), Account Executive (clean blank when unassigned, no "N/A"),
- *   and Received & Acknowledged (clean blank above signature line, no "(Customer Signature)").
+ * - Customer Hub:
+ *   1. FINANCE HEAD — Settings-managed read-only signatory (`customerSigners.financeHead`)
+ *   2. WAREHOUSE HEAD — Settings-managed read-only signatory (`customerSigners.warehouseHead`)
+ *   3. CUSTOMER / STORE REPRESENTATIVE — blank line for physical signature
+ *   (Strictly separate from `preparedBy`, which appears in the `PROCESSED BY` cell of the Customer meta box.)
+ * - Supplier RTV:
+ *   1. PREPARED BY (LOGISTICS / WAREHOUSE) — `preparedBy` (processing staff)
+ *   2. SUPPLIER DRIVER'S SIGNATURE
+ *   3. RELEASING STAFF'S SIGNATURE
  */
 export function buildPickupFormSignatureBoxes({
   isCustomerStream = false,
@@ -74,30 +81,27 @@ export function buildPickupFormSignatureBoxes({
   preparedDateTime = '',
   customerSigners = {}
 } = {}) {
-  const rawAe = String(customerSigners?.accountExecutive || '').trim();
-  const cleanAe = rawAe && rawAe.toLowerCase() !== 'n/a' ? rawAe : '';
-
   if (isCustomerStream) {
     return [
       {
         title: 'FINANCE HEAD',
-        name: String(customerSigners?.financeHead || 'Analiza B. Benoza').trim() || 'Analiza B. Benoza',
+        name: String(customerSigners?.financeHead ?? '').trim(),
         footer: 'Finance Head Approval',
         subFooter: '',
         preparedDateTime: preparedDateTime || ''
       },
       {
-        title: 'ACCOUNT EXECUTIVE',
-        name: cleanAe,
-        footer: 'Customer Coordination',
+        title: 'WAREHOUSE HEAD',
+        name: String(customerSigners?.warehouseHead ?? '').trim(),
+        footer: 'Warehouse Head Approval',
         subFooter: '',
         preparedDateTime: ''
       },
       {
-        title: 'RECEIVED & ACKNOWLEDGED',
+        title: 'CUSTOMER / STORE REPRESENTATIVE',
         name: '',
-        footer: 'Signature Over Printed Name & Date',
-        subFooter: 'Customer Authorized Rep',
+        footer: 'Received & Acknowledged',
+        subFooter: 'Signature Over Printed Name & Date',
         preparedDateTime: ''
       }
     ];

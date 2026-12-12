@@ -49,18 +49,21 @@ test('App.jsx and CustomerHubTab.jsx remove duplicate CreditMemoModal / CreditMe
   assert.doesNotMatch(hubSrc, /Consolidated CM \(/);
 });
 
-test('SupplierPickupFormModal.jsx renders exact Customer Hub Letter titles, Non-VAT breakdown, and 3-column signatures', () => {
+test('SupplierPickupFormModal.jsx renders exact Customer Hub Letter titles, Non-VAT breakdown, and read-only 3-column signatures', () => {
   const modalSrc = readSrc('src/components/SupplierPickupFormModal.jsx');
   assert.match(modalSrc, /CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM/);
   assert.match(modalSrc, /CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM/);
   assert.match(modalSrc, /Customer \/ Store \/ Organization Name/);
   assert.match(modalSrc, /Customer Address \/ Branch/);
-  assert.match(modalSrc, /Representative \/ Driver Name/);
+  assert.match(modalSrc, /Processed By/);
   assert.match(modalSrc, /Non-VAT Base:/);
   assert.match(modalSrc, /FINANCE HEAD/);
-  assert.match(modalSrc, /ACCOUNT EXECUTIVE/);
-  assert.match(modalSrc, /RECEIVED &amp; ACKNOWLEDGED/);
-  assert.match(modalSrc, /Analiza B\. Benoza/);
+  assert.match(modalSrc, /WAREHOUSE HEAD/);
+  assert.match(modalSrc, /Warehouse Head Approval/);
+  assert.doesNotMatch(modalSrc, /Head of Warehouse \/ Processed By/);
+  assert.match(modalSrc, /CUSTOMER \/ STORE REPRESENTATIVE/);
+  assert.match(modalSrc, /form-finance-head-readonly/);
+  assert.match(modalSrc, /form-warehouse-head-readonly/);
   assert.match(modalSrc, /normalizeCreditMemosToReports/);
 });
 

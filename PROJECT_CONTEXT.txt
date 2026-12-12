@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-11T08:38:08.074Z
+Generated At: 2026-12-12T01:57:56.838Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -96,8 +96,10 @@ rma-portal-v2/
 │   │   │   │   ├── ast/
 │   │   │   │   │   │   └── v0.9.129-s66-g8e49138c4a55/
 │   │   │   │   │   │           ├── 00200f225bfe1b34e733a61830e88c7524f2ecde6bb3cf87b2598ab24b4f69dd.json
+│   │   │   │   │   │           ├── 01d4f7767f2bf432bf34506e5ff5e6d82d79949d2b130c0fefce2b023e85cd1e.json
 │   │   │   │   │   │           ├── 0cffa121ad78c6b1b517fbcf20eca9b7ccfe24fea06746895bc5403f833d71ef.json
 │   │   │   │   │   │           ├── 343edba45815c2cdfab2cb7d325171fbebfb0fdb8834107f5560bfdcc39db4af.json
+│   │   │   │   │   │           ├── 4052954c965239165a92b890e4dc2ec52a60eb25d342ceb03fd209747fa0f854.json
 │   │   │   │   │   │           ├── 43c6759b7920b2a6b6e118ecdcd3c9c405b7d055afd2f86b8b2d84b72c1c1e3c.json
 │   │   │   │   │   │           ├── 492aa602942de3a046342d87e223512dd765258f4c2fc3a1558e202572099546.json
 │   │   │   │   │   │           ├── 4d4154add1956ecac5ab670f9964ce10b348479777c78f09b2da85b3f1116868.json
@@ -105,12 +107,16 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 5358ed8ac9075265326c25d06c16fcdd43584b8565c613d605b666ec189bf32d.json
 │   │   │   │   │   │           ├── 54c4d276977eea649b55699e0d7ccb28bd03af71ddd51539894a54fb09b40c99.json
 │   │   │   │   │   │           ├── 6786978bd837b89453502bff3562cfab0e92d37e542049367b9ba2acd4a16813.json
+│   │   │   │   │   │           ├── 67dec1826565474f3fa0f13097030921d9760a7ca4d05a9fb2ebedf5cbaa3878.json
+│   │   │   │   │   │           ├── 7fcebc7bceb7a6e2d368d87aa5f14429b57b45eac874f0ec449dab490e2e1b21.json
 │   │   │   │   │   │           ├── 86bc40a7fea971ce6a6eecd0263bfd1774abc0b5fc9697c098bea2ead39c3486.json
 │   │   │   │   │   │           ├── 896efad610fb2f80a7a6f4d4d8f57786213698886dc8c389efbc3064f10500ee.json
 │   │   │   │   │   │           ├── 8cdf9289ac3c79d92811c6607eb000bf03cf94f2b3eaa51fc318ef1217497fcd.json
+│   │   │   │   │   │           ├── 9018032cb842b0a860b3acebda06af332112a2d64b96efa178927b988d535a74.json
 │   │   │   │   │   │           ├── 9578d90cac0803b7343d6965349fbf22dc4d07c0f7617db261447e14a129a5f9.json
 │   │   │   │   │   │           ├── b8f18090406962acde763b0a21783b4b94c9b67e83b74ddadcefcef734162960.json
 │   │   │   │   │   │           ├── d960d477cd485fa6f2b98bcb56ad199bf780a3926289f33bfcfeb6f5d329efa7.json
+│   │   │   │   │   │           ├── df49224805b1d7158f4638af787d8e586972bad791dfb5436957ecd25e956366.json
 │   │   │   │   │   │           └── ec058eb30c748e462035f46b8522ae81a606ccfd6cf325fc18528857d3ab4938.json
 │   │   │   │   ├── .gfy-replace-bak-mkrvet80.tmp
 │   │   │   │   ├── last_query_stamp
@@ -121,7 +127,6 @@ rma-portal-v2/
 │   │   ├── .graphify_labels.pending.json
 │   │   ├── .graphify_partition_cache.json
 │   │   ├── .graphify_root
-│   │   ├── .rebuild.lock
 │   │   ├── GRAPH_REPORT.md
 │   │   ├── graph.html
 │   │   ├── graph.json
@@ -243,6 +248,7 @@ rma-portal-v2/
 │   │   │   │   ├── qrDownload.js
 │   │   │   │   ├── rmaAlertXlsx.js
 │   │   │   │   ├── rmaHelpers.js
+│   │   │   │   ├── signatorySettings.js
 │   │   │   │   └── supplierDirectoryHelpers.js
 │   │   ├── App.jsx
 │   │   ├── index.css
@@ -262,6 +268,7 @@ rma-portal-v2/
 │   │   │   │   ├── dailyFollowUpHandler.test.mjs
 │   │   │   │   ├── rmaFixes20261205.test.mjs
 │   │   │   │   ├── rmaFixes20261209.test.mjs
+│   │   │   │   ├── signatoryAndPdfLayout.test.mjs
 │   │   │   │   ├── supplierDirectoryIsolation.test.mjs
 │   │   │   │   └── unifiedCustomerCreditMemo.test.mjs
 │   │   ├── 01-public-intake.spec.js
@@ -3110,7 +3117,7 @@ All 4 separated ledgers provide **Download Excel (.xlsx)**, **Email Report Now**
 | **F** | `Credit Amount` | Currency | Total credited amount (PHP). |
 | **G** | `Status` | Text | 3-status lifecycle: `Generated`, `Settled`, or `Cancelled`. |
 | **H** | `Deduction SI #(s)` | Text | Optional 0, 1, or multiple Sales Invoice #(s) deducted against. |
-| **I** | `Issued By` | Text | Finance officer / staff who issued the Credit Memo. |
+| **I** | `Finance Head / Issued By` | Text | Authorized Finance Head signatory (managed in Settings, strictly isolated between Live & Test; distinct from `Processed By (Staff)`). |
 
 ### 4. Customer Replacements Report (`Customer_Replacements_Report_*.xlsx`)
 | Col | Column Header | Type | Description |
@@ -6145,6 +6152,26 @@ Each test scenario defines:
      - For an item whose barcode or SKU appears under 2+ distinct real suppliers across existing catalog/RMA records (excluding `Pending Assignment` / placeholders), assert all real suppliers render as badges in `SavedProductsTab` (Table View & Grid Cards), are searchable/filterable in the Supplier dropdown, and appear under `All Suppliers Seen in Existing Records` in `ProductEditModal`.
      - Confirm emailing and `Pending Assignment` rules remain completely unchanged.
 
+---
+
+## ⏳ PENDING VERIFICATION — Batch 2026-12-12 (Settings-Managed Signatories, Role Separation & Attached PDF Layout/Overflow)
+- **Status:** ⏳ Pending Playwright Verification
+- **Files Changed:** `src/utils/signatorySettings.js`, `src/components/SettingsTab.jsx`, `src/App.jsx`, `src/utils/pickupFormDescriptors.js`, `src/utils/pickupFormPdf.js`, `src/components/SupplierPickupFormModal.jsx`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/components/CreditMemosTab.jsx`, `src/components/CreditMemoModal.jsx`, `src/components/CreditMemoVoucherModal.jsx`, `src/components/FinanceCreditMemoTab.jsx`, `src/services/creditMemoService.js`, `src/services/notificationService.js`, `src/utils/exportLedgerXlsx.js`, `api/_lib/ledgerReportEmailHandler.js`, `api/_lib/schemas/rma.schema.js`, `api/_lib/openapiRegistry.js`
+- **What to Verify with Playwright:**
+  1. **Settings-Managed `Finance Head` & `Warehouse Head` (Strict Live vs. Test Isolation):**
+     - Open **Admin → Settings → Email & Recipients** and locate `[data-testid="form-signatories-settings-card"]`.
+     - Verify `Finance Head` defaults to `Analiza B. Benoza` and `Warehouse Head` defaults to blank (`""`).
+     - In **Test Mode**, edit `Finance Head` and `Warehouse Head` (`[data-testid="settings-finance-head-input"]`, `[data-testid="settings-warehouse-head-input"]`), click **Save Signatories** (`[data-testid="save-signatories-btn"]`), reload, and assert both persist in Test Mode while **Live Mode** signatories remain completely untouched.
+  2. **Read-Only Signatories in Operational Modals & Printables:**
+     - Open a Customer Credit Memo / Replacement resolution in `SimpleSupplierRtvWizardModal` (Step 2) → assert `[data-testid="wizard-signatories-readonly"]` displays read-only `Finance Head` & `Warehouse Head` with `"Managed in Settings"` badge, completely separate from the editable `Processed By (Staff Full Name) *` field.
+     - Open `SupplierPickupFormModal` for a Customer Credit Memo → assert `[data-testid="form-finance-head-readonly"]` and `[data-testid="form-warehouse-head-readonly"]` are read-only `<div>`s (no `<input>` editing for Finance Head / Warehouse Head), `[data-testid="pickup-form-signatories-banner"]` shows `"Signatories managed in Settings"`, and the `WAREHOUSE HEAD` footer reads `Warehouse Head Approval` (zero `"Head of Warehouse / Processed By"` text).
+  3. **Clear 3-Role Separation (`Processed By (Staff)` vs. `Warehouse Head` vs. `Finance Head`):**
+     - Confirm `Processed By` in the Customer form meta box displays the staff name who processed the RMA, while `WAREHOUSE HEAD` displays the Settings-managed Warehouse Head (or clean blank if unset) and `FINANCE HEAD` displays the Settings-managed Finance Head.
+     - Confirm generated Customer lifecycle emails show distinct rows for `Processed By (Staff):`, `Warehouse Head:`, and `Finance Head:`.
+  4. **Attached PDF Layout & Automatic Multi-Page / Multi-PDF Overflow:**
+     - Generate a Customer Credit Memo PDF in Test Mode (`[TEST MODE RECORD]` badge active) and visually inspect the rendered canvas/PDF → assert **zero overlap** between `COPY 1 OF 2` / `[TEST MODE RECORD]` badges and `CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM`.
+     - Generate a consolidated batch PDF with 8+ line items (or long multi-line product names) → assert automatic promotion out of compact dual-copy mode into full-page Letter pagination with `Page X of Y` footers and zero clipped rows/signatures.
+
 --- END FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
 
 --- START FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
@@ -7027,6 +7054,21 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
    - **Simplified Customer Credit Memo & Replacement Flow + 3-Column Signatures:** Customer resolution Step 2 hides Supplier-only photo slots and Driver/ID/Plate fields while retaining `Processed By (Staff Full Name) *`. Printable Letter & PDF Customer forms omit Driver/Plate/ID/Contact rows and standardize on a 3-column signature block: **Finance Head** (`Finance Head Approval`), **Warehouse Head** (pre-filled with `Processed By` — `Head of Warehouse / Processed By`), and **Customer / Store Representative** (`Received & Acknowledged`).
    - **Same-RMA-Ref Supplier RTV Linking + Collision Guards:** Forwarding a Customer RMA to Supplier RTV reuses the original `rma_number` (distinguished by `rma_type` and `id`) and shows a `Linked from Customer RMA: {rma_number}` badge in `SupplierClaimsTab`. All frontend QR routing, local state updates, service queries, and backend handlers (`dailyFollowUpHandler`, `imapReplySyncHandler`, `rmaEmailEditHandler`, `upload-photo`) scope by `id` / `rma_type` to prevent cross-stream collisions.
    - **Post-Resolution QR Re-Scan & Reset Unlink:** **Link / Forward to Supplier RTV** stays hidden on the initial 4-choice screen and appears inside the **Current Outcome** banner on post-resolution QR re-scan as well as on the `step === 'done'` confirmation screen. **Reset to Pending** on a Customer RMA also deletes/unlinks any linked `supplier_outbound` row and clears `linked_supplier_rtv` and `customer_pickup` metadata.
+
+---
+
+## 2026-12-12 Operational Updates: Settings-Managed Signatories, 3-Role Separation & PDF Overflow Engine
+1. **Settings-Managed `Finance Head` & `Warehouse Head` (Strict Live vs. Test Isolation):**
+   - Official signatories (`Finance Head` defaulting to `Analiza B. Benoza`; `Warehouse Head` defaulting to blank until configured) are edited exclusively in **Admin → Settings** (`src/utils/signatorySettings.js`, persisted under `rma_settings` keys `form_signatories_store` for Live and `test_form_signatories_store` for Test).
+   - Operational modals (`SimpleSupplierRtvWizardModal`, `SupplierPickupFormModal`, `CreditMemoModal`, `CreditMemoVoucherModal`, `FinanceCreditMemoTab`) display `Finance Head` and `Warehouse Head` as **read-only** fields labeled `"Managed in Settings"`.
+2. **Strict Separation of `Processed By (Staff)` vs. `Warehouse Head` vs. `Finance Head`:**
+   - Removed the conflated `"Head of Warehouse / Processed By"` signature label everywhere (`pickupFormDescriptors.js`, `SupplierPickupFormModal.jsx`, `pickupFormPdf.js`).
+   - Customer forms show `Processed By` (processing staff) in the Party & Logistics box, while the 3-column signature block renders **FINANCE HEAD** (`Finance Head Approval`), **WAREHOUSE HEAD** (`Warehouse Head Approval`), and **CUSTOMER / STORE REPRESENTATIVE** (`Received & Acknowledged`).
+   - Lifecycle notification emails (`notificationService.js`) clearly label `Processed By (Staff):`, `Warehouse Head:`, and `Finance Head:` as separate rows.
+3. **Attached PDF Layout Fixes & Automatic Overflow Handling (`src/utils/pickupFormPdf.js`):**
+   - Fixed canvas `textBaseline` state leakage in `drawBadge()` and added automatic badge wrapping and dynamic header/meta height computation so `COPY 1 OF 2` / `[TEST MODE RECORD]` badges never overlap the form title.
+   - Added measured height-based overflow detection (`canFitCompactDualCopy`) so compact 1-page dual-copy sheets automatically promote to full-page US Letter pagination with `Page X of Y` footers whenever content would clip.
+   - Added size-aware multi-PDF splitting (`generatePickupFormPdfAttachments` + `planPdfAttachmentChunks`): generates a single multi-page PDF by default and automatically splits by copy (or part) only when a large batch exceeds safe email/Vercel payload limits.
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -16034,7 +16076,8 @@ async function loadLedgerRecords(ledgerType, isTestMode) {
       'supplier_claims_store',
       'voided_supplier_claims_store',
       'consolidated_cm_items_store',
-      'replacement_ledger_meta_store'
+      'replacement_ledger_meta_store',
+      isTestMode ? 'test_form_signatories_store' : 'form_signatories_store'
     ])
   ]);
 
@@ -16096,12 +16139,15 @@ async function loadLedgerRecords(ledgerType, isTestMode) {
   if (ledgerType === 'customer_credit_memos') {
     const { data: dbMemos } = await supabase.from('credit_memos').select('*').order('credit_issued_at', { ascending: false });
     const cmStore = parseJsonSetting(settingsMap.get('consolidated_cm_items_store'), {});
+    const sigRaw = parseJsonSetting(settingsMap.get(isTestMode ? 'test_form_signatories_store' : 'form_signatories_store'), {});
+    const configuredFinanceHead = String(sigRaw?.financeHead ?? sigRaw?.finance_head ?? 'Analiza B. Benoza').trim();
     const filtered = (dbMemos || [])
       .filter((m) => Boolean(isTestRecord(m)) === Boolean(isTestMode))
       .map((m) => {
         const entry = cmStore?.[m.credit_memo_number] || {};
         return {
           ...m,
+          credit_issued_by: m.credit_issued_by || configuredFinanceHead,
           status: normalizeLedgerStatus(entry.status ?? m.status),
           deduction_si_numbers: normalizeDeductionSiNumbers(entry.deduction_si_numbers ?? m.deduction_si_numbers),
           consolidated_rma_numbers: Array.isArray(entry.rma_numbers) ? entry.rma_numbers : undefined
@@ -17521,6 +17567,7 @@ Retained for backwards-compatible REST API clients only; the streamlined portal 
     - **Read-Only Live Production Preview in All Test Emails**: Every Test Mode email (\`/api/send-email\`, \`daily-followup\`, \`daily-matrix\`, \`daily-summary\`, \`daily-audit-matrix\`, and invites) displays both **Actual Test Mode TO / CC** and **Would Send in LIVE Production — TO / CC** (plus Live Supplier emails, or *Excluded — Internal Only* for Scrap) without ever emailing Live recipients.
     - **Strict DR vs. PO / SI Separation**: \`resolveStrictDrNumber\` prevents \`PO\` / \`SI\` values from bleeding into \`Delivery Receipt (DR) #\` via legacy \`invoice_dr_number\`, and clearing DR persists cleanly across \`QuickRMAActionModal\`, \`RmaEmailEditorView\`, \`rmaEmailEditHandler\`, \`imapReplySyncHandler\`, and \`catalogService\`.
     - **Public Intake Case Pack Count & Standardized 9 Defect Reasons (Condition Grade Removed)**: Selecting \`case\` on the Public Intake Portal requires entering verified \`pieces_per_case\` with live total-piece calculation and a physical count verification notice. Standardized 9-item \`DEFECT_REASONS\` includes \`5- Deflated / Bloated\`, \`8- No Label / Damaged Label\`, and \`9- Other Defect\`. Unused \`Condition Grade\` has been removed from UI, exports, and API payloads.
+    - **2026-12-12 Signatories, Role Separation & PDF Overflow Engine**: Settings-managed \`Finance Head\` & \`Warehouse Head\` signatories (\`form_signatories_store\` / \`test_form_signatories_store\`, strictly Live/Test isolated) displayed read-only across operational modals, forms, PDFs, and emails; strict separation of \`Processed By (Staff)\`, \`Warehouse Head\`, and \`Finance Head\` across UI, printables, emails, exports, and APIs; and canvas PDF header/badge overlap fixes with measured compact-vs-full-page overflow detection, \`Page X of Y\` footers, and automatic size-safe multi-PDF splitting.
     - **2026-12-11 Customer RMA Lifecycle Upgrades**: CameraCaptureModal portal click-propagation isolation; EmailChipInput onBlur auto-commit & Test Mode Live-recipient Customer TO/CC preview; editable Customer/Store Name auto-population in Warehouse Arrival; Phone-to-Email migration in Customer Dispatch & Directory; simplified Customer Credit Memo/Replacement modals & 3-column Finance Head/Warehouse Head/Customer Rep printable forms; same-RMA-ref Customer-to-Supplier RTV linking with \`id\`/\`rma_type\` collision guards across frontend, services, and backend APIs (\`daily-followup\`, \`upload-photo\`, \`rma-email-edit\`, \`imapReplySyncHandler\`); post-resolution QR re-scan Link to Supplier RTV action; and Reset to Pending removing linked \`supplier_outbound\` rows.
     - **2026-12-09 Operational Upgrades**: Admin photo lightbox GPS badges, strict Test vs. Live Supplier Directory isolation with auto-save/auto-populate/backfill, dedicated \`Debit Claims Ledger\` tab, full Customer Hub lifecycle (Pickup Team Dispatch -> Warehouse Arrival Completeness Gate -> 5-Way Resolution including Reject Claim -> Non-Destructive Supplier RTV Link -> Independent Reorder Flag), email-only Excel report reference incrementing, 3 independent daily auto-send PHT schedules, universal \`+ Add\` email chip UI, and editable company addresses (Pingcon, Keysys, A2Z2GO, Bonita).
     - **2026-12-10 Ledger, Template & Reporting Upgrades**:
@@ -19179,7 +19226,9 @@ export const ReorderMetadataSchema = z.object({
 
 export const SupplierPickupMetadataSchema = z.object({
   disposition: FourChoiceOutcomeEnum.optional(),
-  processed_by: z.string().min(1).optional().openapi({ example: 'Juan Dela Cruz', description: 'Mandatory manually entered Pingcon staff full name (zero auto-fill on new records)' }),
+  processed_by: z.string().min(1).optional().openapi({ example: 'Juan Dela Cruz', description: 'Staff member full name who processed the RMA/pickup (distinct from Finance Head & Warehouse Head signatories)' }),
+  finance_head: z.string().optional().openapi({ example: 'Analiza B. Benoza', description: 'Read-only Finance Head signatory snapshot resolved from Admin Settings (Live/Test isolated)' }),
+  warehouse_head: z.string().optional().openapi({ example: '', description: 'Read-only Warehouse Head signatory snapshot resolved from Admin Settings (blank until configured; Live/Test isolated)' }),
   driver_name: z.string().optional().openapi({ example: 'Pedro Penduko' }),
   driver_id_type: z.string().optional().openapi({ example: 'PhilSys National ID (PhilID / ePhilID)' }),
   driver_license_no: z.string().optional().openapi({ example: 'PSN-4801-9988-7766' }),
@@ -20659,6 +20708,7 @@ import ReplacementsLedgerTab, { buildReplacementLedgerRows } from './components/
 import CustomerWarehouseReceiptModal from './components/CustomerWarehouseReceiptModal';
 import CustomerPickupDispatchModal from './components/CustomerPickupDispatchModal';
 import { loadCompanyProfiles } from './utils/companyProfiles';
+import { loadSignatorySettings } from './utils/signatorySettings';
 import SupplierDirectoryModal from './components/SupplierDirectoryModal';
 import CustomerDirectoryModal from './components/CustomerDirectoryModal';
 import { downloadQrCodePng, downloadBoxStickerPng } from './utils/qrDownload';
@@ -20901,6 +20951,8 @@ export default function App() {
 
   useEffect(() => {
     loadCompanyProfiles().catch(() => { });
+    loadSignatorySettings({ isTestMode: false }).catch(() => { });
+    loadSignatorySettings({ isTestMode: true }).catch(() => { });
   }, []);
   const adminMainScrollRef = useRef(null);
 
@@ -29321,6 +29373,7 @@ import {
   Search
 } from 'lucide-react';
 import { creditMemoService } from '../services/creditMemoService';
+import { getSignatorySettings } from '../utils/signatorySettings';
 import {
   hasAssignedSku,
   isTestRecord,
@@ -29375,7 +29428,7 @@ export default function CreditMemoModal({
   const [pullOutRef, setPullOutRef] = useState('');
   const [pullOutDate, setPullOutDate] = useState(() => formatDateYmd(new Date()));
   const [creditAmount, setCreditAmount] = useState('0.00');
-  const [financeHead, setFinanceHead] = useState(creditMemo?.credit_issued_by || 'Analiza B. Benoza');
+  const [financeHead, setFinanceHead] = useState(() => creditMemo?.credit_issued_by || getSignatorySettings({ isTestMode: Boolean(isTestMode) }).financeHead);
   const [notes, setNotes] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState(null);
@@ -29598,13 +29651,13 @@ export default function CreditMemoModal({
         setPullOutRef(creditMemo.pull_out_ref || creditMemoService.generatePullOutReference(creditMemosCount));
         setPullOutDate(formatDateYmd(creditMemo.pull_out_date || new Date()) || formatDateYmd(new Date()));
         setCreditAmount(Number(creditMemo.credit_amount || creditMemo.amount || 0).toFixed(2));
-        setFinanceHead(creditMemo.credit_issued_by || 'Analiza B. Benoza');
+        setFinanceHead(creditMemo.credit_issued_by || getSignatorySettings({ isTestMode: Boolean(isTestMode) }).financeHead);
         setNotes(stripCreditMemoMetaTag(creditMemo.clean_notes ?? creditMemo.notes ?? ''));
       } else if (preselectedBatch.length > 1) {
         setSelectionMode('consolidated');
         const keys = preselectedBatch.map(getReportKey).filter(Boolean);
         setSelectedConsolidatedKeys(keys);
-        setFinanceHead('Analiza B. Benoza');
+        setFinanceHead(getSignatorySettings({ isTestMode: Boolean(isTestMode) }).financeHead);
         setPullOutRef(creditMemoService.generatePullOutReference(creditMemosCount));
         setPullOutDate(formatDateYmd(new Date()));
         setNotes('');
@@ -29619,7 +29672,7 @@ export default function CreditMemoModal({
           setPullOutRef(creditMemoService.generatePullOutReference(creditMemosCount));
           setPullOutDate(formatDateYmd(new Date()));
         }
-        setFinanceHead('Analiza B. Benoza');
+        setFinanceHead(getSignatorySettings({ isTestMode: Boolean(isTestMode) }).financeHead);
       }
     } else if (!isOpen) {
       prevIsOpenRef.current = false;
@@ -30496,29 +30549,32 @@ export default function CreditMemoModal({
               </div>
             </div>
 
-            {/* ROW 4: Authorized Finance Head */}
+            {/* ROW 4: Authorized Finance Head (Read-Only — Managed in Settings) */}
             <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl space-y-1.5 text-xs">
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                Authorized Finance Head / Approved By *
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Authorized Finance Head / Approved By
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                  Managed in Settings
+                </span>
+              </div>
               <div className="flex items-center gap-2">
                 <div className="p-2 bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 rounded-xl shrink-0">
                   <User className="w-4 h-4" />
                 </div>
-                <input
-                  type="text"
-                  required
-                  value={financeHead}
-                  onChange={(e) => setFinanceHead(e.target.value)}
-                  placeholder="e.g. Analiza B. Benoza"
-                  className="flex-1 px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-purple-600 focus:ring-1 focus:ring-purple-500"
-                />
+                <div
+                  data-testid="credit-memo-finance-head-readonly"
+                  className="flex-1 px-3 py-2 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
+                >
+                  {financeHead || 'Not set in Settings'}
+                </div>
                 <span className="text-[10px] font-black px-2 py-1 bg-purple-50 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 rounded-lg shrink-0 uppercase">
                   Finance Head
                 </span>
               </div>
               <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                Authorized financial signatory appearing on the credit memo voucher and official audit records.
+                Read-only signatory managed in Settings. Appears on the credit memo voucher and official audit records.
               </p>
             </div>
 
@@ -30620,6 +30676,7 @@ import {
 import TablePagination from './TablePagination';
 import LedgerStatusModal from './LedgerStatusModal';
 import { creditMemoService } from '../services/creditMemoService';
+import { getSignatorySettings } from '../utils/signatorySettings';
 import { notificationService } from '../services/notificationService';
 import { downloadLedgerReportXlsx } from '../utils/exportLedgerXlsx';
 import {
@@ -30711,7 +30768,9 @@ export default function CreditMemosTab({
           pull_out_ref: pu.pull_out_ref || 'Customer Hub Resolution',
           pull_out_date: formatDateYmd(pu.picked_up_at || meta.simple_rtv_updated_at || r.created_at) || '',
           credit_issued_at: pu.picked_up_at || meta.simple_rtv_updated_at || r.created_at,
-          credit_issued_by: pu.finance_head || pu.processed_by || 'Analiza B. Benoza',
+          credit_issued_by: pu.finance_head || getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(r)) }).financeHead,
+          warehouse_head: pu.warehouse_head ?? getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(r)) }).warehouseHead,
+          processed_by: pu.processed_by || '',
           customer_ae_name: r.ae_name || '',
           consolidated_rma_numbers: [],
           consolidated_items: [],
@@ -31842,6 +31901,7 @@ import { X, Printer, Receipt, AlertTriangle } from 'lucide-react';
 import { printIsolatedElement } from '../utils/printIsolatedElement';
 import { buildPickupFormCopiesList } from '../utils/pickupFormPdf';
 import { COMPANY_PROFILES, resolveCompanyProfile } from '../utils/companyProfiles';
+import { getSignatorySettings } from '../utils/signatorySettings';
 import {
   formatDateYmd,
   formatDateTimeYmdHm,
@@ -32313,12 +32373,13 @@ export default function CreditMemoVoucherModal({ isOpen, onClose, creditMemo, cr
                     {/* Signatures & Certification Grid */}
                     <div className="voucher-signatures pt-6 sm:pt-7 border-t border-black grid grid-cols-3 gap-3 text-center text-xs bg-white text-black">
                       <div className="space-y-1">
-                        <input
-                          type="text"
-                          defaultValue={memo.credit_issued_by || 'Analiza B. Benoza'}
-                          className="border-b border-black pb-1 font-bold text-black text-xs text-center w-full bg-transparent border-t-0 border-l-0 border-r-0 focus:outline-none print:border-b print:border-black"
-                          title="Click to edit Finance Head name if needed"
-                        />
+                        <div
+                          data-testid="voucher-finance-head-readonly"
+                          title="Managed in Settings"
+                          className="border-b border-black pb-1 font-bold text-black text-xs text-center w-full min-h-[1.25rem]"
+                        >
+                          {memo.credit_issued_by || getSignatorySettings({ isTestMode: Boolean(memo?.is_test_mode) }).financeHead || '\u00A0'}
+                        </div>
                         <span className="text-[10px] uppercase font-bold text-black block">
                           Finance Head
                         </span>
@@ -41541,12 +41602,13 @@ import {
   UserCheck
 } from 'lucide-react';
 import { formatPeso, formatDateYmd } from '../utils/rmaHelpers';
+import { getSignatorySettings } from '../utils/signatorySettings';
 
 export default function FinanceCreditMemoTab({ tickets = [], onUpdateTicket }) {
   const [selectedTicketId, setSelectedTicketId] = useState(null);
   const [creditMemoNo, setCreditMemoNo] = useState('');
   const [creditAmount, setCreditAmount] = useState('');
-  const [issuedBy, setIssuedBy] = useState('Analiza B. Benoza');
+  const issuedBy = getSignatorySettings({ isTestMode: false }).financeHead;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
 
@@ -41836,17 +41898,20 @@ export default function FinanceCreditMemoTab({ tickets = [], onUpdateTicket }) {
               </div>
 
               <div>
-                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Issued By (Finance Head / Officer)
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={issuedBy}
-                  onChange={(e) => setIssuedBy(e.target.value)}
-                  placeholder="e.g. Analiza B. Benoza"
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 font-semibold focus:outline-none focus:border-brand-500"
-                />
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="block font-medium text-slate-700 dark:text-slate-300">
+                    Finance Head (Read-Only)
+                  </span>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    Managed in Settings
+                  </span>
+                </div>
+                <div
+                  data-testid="finance-tab-finance-head-readonly"
+                  className="w-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 font-semibold"
+                >
+                  {issuedBy || 'Not set in Settings'}
+                </div>
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1 text-[11px] text-slate-600 dark:text-slate-300 font-mono">
@@ -58198,6 +58263,12 @@ import {
   saveCompanyProfiles,
   resetCompanyProfiles
 } from '../utils/companyProfiles';
+import {
+  getSignatorySettings,
+  loadSignatorySettings,
+  saveSignatorySettings,
+  resetSignatorySettings
+} from '../utils/signatorySettings';
 import EmailChipInput from './EmailChipInput';
 import { purchaseOrdersApi } from '../services/purchaseOrdersApi';
 import ApiKeysManagementSection from './ApiKeysManagementSection';
@@ -58275,6 +58346,58 @@ export default function SettingsTab({
   const [companyProfiles, setCompanyProfiles] = useState(() => getCompanyProfiles());
   const [isSavingCompanyProfiles, setIsSavingCompanyProfiles] = useState(false);
   const [companyProfilesFeedback, setCompanyProfilesFeedback] = useState(null);
+
+  // Editable Official Form Signatories (Finance Head & Warehouse Head) — Strictly Separated Live vs Test
+  const [signatories, setSignatories] = useState(() => getSignatorySettings({ isTestMode: Boolean(isTestMode) }));
+  const [isSavingSignatories, setIsSavingSignatories] = useState(false);
+  const [signatoriesFeedback, setSignatoriesFeedback] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    const scopeTest = Boolean(isTestMode);
+    setSignatories(getSignatorySettings({ isTestMode: scopeTest }));
+    setSignatoriesFeedback(null);
+    loadSignatorySettings({ isTestMode: scopeTest }).then((loaded) => {
+      if (active && loaded) {
+        setSignatories(loaded);
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [isTestMode]);
+
+  const handleSaveSignatories = async () => {
+    setIsSavingSignatories(true);
+    setSignatoriesFeedback(null);
+    try {
+      const saved = await saveSignatorySettings(signatories, { isTestMode: Boolean(isTestMode) });
+      setSignatories(saved);
+      setSignatoriesFeedback({
+        type: 'success',
+        message: `${isTestMode ? '[Test Mode] ' : '[Live] '}Official form signatories saved and synced (read-only across operational modals, forms, PDFs & emails).`
+      });
+    } catch (err) {
+      setSignatoriesFeedback({ type: 'error', message: err?.message || 'Failed to save signatory settings.' });
+    } finally {
+      setIsSavingSignatories(false);
+    }
+  };
+
+  const handleResetSignatories = async () => {
+    setIsSavingSignatories(true);
+    setSignatoriesFeedback(null);
+    try {
+      const defaults = await resetSignatorySettings({ isTestMode: Boolean(isTestMode) });
+      setSignatories(defaults);
+      setSignatoriesFeedback({
+        type: 'success',
+        message: `${isTestMode ? '[Test Mode] ' : '[Live] '}Signatories restored to defaults (Finance Head: Analiza B. Benoza, Warehouse Head: blank).`
+      });
+    } catch (err) {
+      setSignatoriesFeedback({ type: 'error', message: err?.message || 'Failed to reset signatories.' });
+    } finally {
+      setIsSavingSignatories(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -59501,6 +59624,133 @@ export default function SettingsTab({
                       : 'Product Account Executive (AE) email is also CC’d automatically when applicable.'
           }
         />
+      </div>
+
+      {/* CARD 2: OFFICIAL FORM SIGNATORIES (FINANCE HEAD & WAREHOUSE HEAD — STRICTLY SEPARATED LIVE VS TEST) */}
+      <div
+        data-testid="form-signatories-settings-card"
+        className={`bg-white dark:bg-slate-900 border rounded-3xl p-4 sm:p-7 shadow-sm space-y-5 w-full min-w-0 box-border ${
+          isTestMode
+            ? 'border-amber-300 dark:border-amber-700/80'
+            : 'border-slate-200 dark:border-slate-800'
+        }`}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+          <div className="flex items-center space-x-3 min-w-0">
+            <div className={`p-2.5 rounded-2xl border shrink-0 ${
+              isTestMode
+                ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800'
+                : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
+            }`}>
+              <Shield className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  Official Form Signatories (Finance Head &amp; Warehouse Head)
+                </h2>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border shrink-0 ${
+                  isTestMode
+                    ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300 border-amber-300 dark:border-amber-700'
+                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                }`}>
+                  {isTestMode ? 'Test Mode Sandbox' : 'Live Production'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Displayed as <strong>read-only</strong> signatories on Customer Credit Memo / Replacement forms, attached PDFs, and notification emails. Separate from each RMA&apos;s <strong>Processed By (Staff)</strong>. Live and Test Mode signatories are stored separately.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleResetSignatories}
+              disabled={isSavingSignatories}
+              data-testid="reset-signatories-btn"
+              className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Reset Defaults</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveSignatories}
+              disabled={isSavingSignatories}
+              data-testid="save-signatories-btn"
+              className={`px-4 py-2 rounded-xl text-white text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 ${
+                isTestMode
+                  ? 'bg-amber-600 hover:bg-amber-700'
+                  : 'bg-emerald-600 hover:bg-emerald-700'
+              }`}
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{isSavingSignatories ? 'Saving...' : 'Save Signatories'}</span>
+            </button>
+          </div>
+        </div>
+
+        {signatoriesFeedback && (
+          <div
+            data-testid="signatories-feedback"
+            className={`p-3 rounded-2xl text-xs font-bold flex items-center gap-2 ${
+              signatoriesFeedback.type === 'success'
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+            }`}
+          >
+            {signatoriesFeedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{signatoriesFeedback.message}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">
+            <label
+              htmlFor="settings-finance-head-input"
+              className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200"
+            >
+              Finance Head
+            </label>
+            <input
+              id="settings-finance-head-input"
+              data-testid="settings-finance-head-input"
+              type="text"
+              value={signatories.financeHead}
+              onChange={(e) => setSignatories((prev) => ({ ...prev, financeHead: e.target.value }))}
+              placeholder="e.g. Analiza B. Benoza"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
+            />
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Appears on the <strong>FINANCE HEAD</strong> approval signature block on Customer Credit Memo &amp; Replacement forms and PDFs.
+            </p>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">
+            <label
+              htmlFor="settings-warehouse-head-input"
+              className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200"
+            >
+              Warehouse Head
+            </label>
+            <input
+              id="settings-warehouse-head-input"
+              data-testid="settings-warehouse-head-input"
+              type="text"
+              value={signatories.warehouseHead}
+              onChange={(e) => setSignatories((prev) => ({ ...prev, warehouseHead: e.target.value }))}
+              placeholder="Leave blank until assigned (e.g. Juan Dela Cruz)"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
+            />
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Appears on the <strong>WAREHOUSE HEAD</strong> approval signature block (blank until configured here). Distinct from <strong>Processed By (Staff)</strong>.
+            </p>
+          </div>
+        </div>
       </div>
       </>
       )}
@@ -62108,6 +62358,7 @@ import { creditMemoService } from '../services/creditMemoService';
 import { notificationService } from '../services/notificationService';
 import { supplierDirectoryService, SUPPLIER_DIRECTORY_EVENT } from '../services/supplierDirectoryService';
 import { customerDirectoryService, CUSTOMER_DIRECTORY_EVENT } from '../services/customerDirectoryService';
+import { getSignatorySettings } from '../utils/signatorySettings';
 import {
   extractGoogleDriveFolderId,
   formatQuantityWithPackSize,
@@ -63166,7 +63417,13 @@ export default function SimpleSupplierRtvWizardModal({
             ...(isConsolidatedBatch ? { consolidated_rma_numbers: batchRmaNumbers } : {}),
             picked_up_at: null,
             updated_at: nowIso,
-            processed_by: cleanProcessedBy
+            processed_by: cleanProcessedBy,
+            ...(isSupplierStream
+              ? {}
+              : {
+                  finance_head: getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(rep)) }).financeHead,
+                  warehouse_head: getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(rep)) }).warehouseHead
+                })
           }
           : undefined;
 
@@ -63486,7 +63743,13 @@ export default function SimpleSupplierRtvWizardModal({
           drive_folder_url: currentFolderUrl || null,
           picked_up_at: repPickup.picked_up_at || pickedUpAtIso,
           updated_at: nowIso,
-          processed_by: cleanProcessedBy
+          processed_by: cleanProcessedBy,
+          ...(isSupplierStream
+            ? {}
+            : {
+                finance_head: getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(rep)) }).financeHead,
+                warehouse_head: getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(rep)) }).warehouseHead
+              })
         };
 
         const nextLocation = isSupplierStream ? 'Supplier Return Area (RTV)' : 'Customer Return Area';
@@ -64675,10 +64938,49 @@ export default function SimpleSupplierRtvWizardModal({
                     />
                   </div>
 
+                  {!isSupplierStream && (() => {
+                    const activeSignatories = getSignatorySettings({ isTestMode: Boolean(isTestMode || activeBatch.some((r) => isTestRecord(r))) });
+                    return (
+                      <div
+                        data-testid="wizard-signatories-readonly"
+                        className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                            Official Form Signatories (Read-Only)
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">
+                            Managed in Settings
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div>
+                            <div className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Finance Head</div>
+                            <div
+                              data-testid="wizard-finance-head-readonly"
+                              className="mt-0.5 px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100"
+                            >
+                              {activeSignatories.financeHead || 'Not set in Settings'}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Warehouse Head</div>
+                            <div
+                              data-testid="wizard-warehouse-head-readonly"
+                              className="mt-0.5 px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100"
+                            >
+                              {activeSignatories.warehouseHead || 'Not set in Settings (blank on form)'}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     {isSupplierStream
                       ? "Note: Pickup Date & Time, Driver Contact #, Driver Signature, and Releasing Staff's Signature stay blank on the printed Letter sheet so both parties can sign & fill physically at handover."
-                      : 'Note: Processed By pre-fills the Warehouse Head approval line on the printed Letter form alongside Finance Head and Customer / Store Representative signature lines.'}
+                      : 'Note: Processed By records the staff member who processed this RMA (shown in emails and the form Processed By field). Finance Head and Warehouse Head approval lines are filled automatically from Settings.'}
                   </p>
                 </div>
 
@@ -69268,6 +69570,7 @@ import { X, Printer, Scissors, CheckCircle2, FileCheck2, FolderOpen, Layers, Ale
 import { printIsolatedElement } from '../utils/printIsolatedElement';
 import { buildPickupFormCopiesList } from '../utils/pickupFormPdf';
 import { COMPANY_PROFILES, resolveCompanyProfile } from '../utils/companyProfiles';
+import { getSignatorySettings } from '../utils/signatorySettings';
 import {
   formatPeso,
   getConsolidatedPickupItems,
@@ -69392,11 +69695,12 @@ function normalizeCreditMemosToReports(creditMemos = [], allReports = []) {
             disposition: resolvedDisposition,
             claim_number: memo.credit_memo_number || linkedPickup.claim_number || '',
             customer_name: linkedPickup.customer_name || customerLabel,
-            finance_head: memo.credit_issued_by || linkedPickup.finance_head || 'Analiza B. Benoza',
+            finance_head: memo.credit_issued_by || linkedPickup.finance_head || getSignatorySettings({ isTestMode: Boolean(isTestRecord(memo) || isTestRecord(linked)) }).financeHead,
+            warehouse_head: linkedPickup.warehouse_head ?? getSignatorySettings({ isTestMode: Boolean(isTestRecord(memo) || isTestRecord(linked)) }).warehouseHead,
             pull_out_ref: memo.pull_out_ref || linkedPickup.pull_out_ref || '',
             updated_at: issuedAt,
             picked_up_at: issuedAt,
-            processed_by: memo.credit_issued_by || linkedPickup.processed_by || 'Finance'
+            processed_by: linkedPickup.processed_by || memo.processed_by || ''
           }
         }
       });
@@ -69451,7 +69755,7 @@ export default function SupplierPickupFormModal({
   const [ourCopyCount, setOurCopyCount] = useState(1);
   const [otherCopyCount, setOtherCopyCount] = useState(1);
   const [preparedBy, setPreparedBy] = useState('');
-  const [financeHeadName, setFinanceHeadName] = useState('Analiza B. Benoza');
+  const [settingsSignatories, setSettingsSignatories] = useState(() => getSignatorySettings({ isTestMode: false }));
   const [ourCompanyName, setOurCompanyName] = useState(COMPANY_PROFILES[0].name);
 
   const {
@@ -69485,13 +69789,24 @@ export default function SupplierPickupFormModal({
     }).items;
     setLayoutMode(initialItems.length >= 4 ? 'separated' : 'combined');
     const pickupMeta = primaryReport?.ai_document_metadata?.supplier_pickup || {};
+    const recordIsTest = effectiveReports.some((r) => isTestRecord(r));
     const initialPrepared = String(pickupMeta.processed_by || '')
       .replace(/\s*\([^)]*\)/g, '')
       .trim();
     setPreparedBy(initialPrepared);
-    setFinanceHeadName(String(pickupMeta.finance_head || 'Analiza B. Benoza').trim() || 'Analiza B. Benoza');
+    setSettingsSignatories(getSignatorySettings({ isTestMode: recordIsTest }));
     setOurCompanyName(resolveCompanyProfile(pickupMeta.our_company_name || primaryReport?.ai_document_metadata?.our_company_name).name);
   }, [isOpen, primaryReport?.id, primaryReport?.rma_number, effectiveReports.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onSignatoriesChanged = () => {
+      const recordIsTest = effectiveReports.some((r) => isTestRecord(r));
+      setSettingsSignatories(getSignatorySettings({ isTestMode: recordIsTest }));
+    };
+    window.addEventListener('rma-signatories-changed', onSignatoriesChanged);
+    return () => window.removeEventListener('rma-signatories-changed', onSignatoriesChanged);
+  }, [effectiveReports]);
 
   const activeCompanyProfile = useMemo(() => resolveCompanyProfile(ourCompanyName), [ourCompanyName]);
 
@@ -70007,24 +70322,22 @@ export default function SupplierPickupFormModal({
         </table>
       </div>
 
-      {/* Signatures Block — Pure B&W (Customer Hub 3-Column Finance/Warehouse/Customer vs. Supplier RTV Logistics/Driver/Releasing) */}
+      {/* Signatures Block — Pure B&W (Customer Hub 3-Column Read-Only Settings Signatories vs. Supplier RTV Logistics/Driver/Releasing) */}
       {isCustomerStream ? (
         <div className="pickup-signatures-block grid grid-cols-3 gap-2.5 pt-0.5 text-center bg-white text-black" data-testid="customer-form-signatures">
           <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
             <div className="text-[8px] font-bold uppercase text-black">
               FINANCE HEAD
             </div>
-            <input
-              type="text"
-              aria-label="Finance Head Name"
-              value={financeHeadName}
-              onChange={(e) => setFinanceHeadName(e.target.value)}
-              placeholder="Analiza B. Benoza"
-              className={`w-full text-center font-bold text-black bg-transparent border-0 border-b border-black focus:outline-none print:placeholder-transparent text-[10px] ${
+            <div
+              data-testid="form-finance-head-readonly"
+              title="Managed in Settings"
+              className={`w-full text-center font-bold text-black border-b border-black text-[10px] min-h-[1.15rem] ${
                 isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'
               }`}
-              title="Click to edit Finance Head name"
-            />
+            >
+              {String(settingsSignatories.financeHead || pickup.finance_head || '').trim() || '\u00A0'}
+            </div>
             <div className="text-[7.5px] text-black mt-1">Finance Head Approval</div>
             <div className="text-[7.5px] font-mono font-bold text-black whitespace-nowrap">
               Prepared: {preparedDateTime}
@@ -70035,18 +70348,16 @@ export default function SupplierPickupFormModal({
             <div className="text-[8px] font-bold uppercase text-black">
               WAREHOUSE HEAD
             </div>
-            <input
-              type="text"
-              aria-label="Warehouse Head / Processed By Name"
-              value={preparedBy}
-              onChange={(e) => setPreparedBy(e.target.value)}
-              placeholder="Warehouse Head / Processed By"
-              className={`w-full text-center font-bold text-black bg-transparent border-0 border-b border-black focus:outline-none print:placeholder-transparent text-[10px] ${
+            <div
+              data-testid="form-warehouse-head-readonly"
+              title="Managed in Settings"
+              className={`w-full text-center font-bold text-black border-b border-black text-[10px] min-h-[1.15rem] ${
                 isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'
               }`}
-              title="Click to edit Warehouse Head / Processed By name"
-            />
-            <div className="text-[7.5px] text-black mt-1 leading-tight">Head of Warehouse / Processed By</div>
+            >
+              {String(settingsSignatories.warehouseHead || pickup.warehouse_head || '').trim() || '\u00A0'}
+            </div>
+            <div className="text-[7.5px] text-black mt-1 leading-tight">Warehouse Head Approval</div>
           </div>
 
           <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
@@ -70298,6 +70609,37 @@ export default function SupplierPickupFormModal({
                 : `Total Output: ${totalCopiesCount} Paper${totalCopiesCount === 1 ? '' : 's'} (${totalCopiesCount} Cop${totalCopiesCount === 1 ? 'y' : 'ies'})`}
             </span>
           </div>
+
+          {isCustomerStream && (
+            <div
+              data-testid="pickup-form-signatories-banner"
+              className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300"
+            >
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span>
+                  <strong>Finance Head:</strong>{' '}
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {String(settingsSignatories.financeHead || pickup.finance_head || '').trim() || 'Not set'}
+                  </span>
+                </span>
+                <span>
+                  <strong>Warehouse Head:</strong>{' '}
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {String(settingsSignatories.warehouseHead || pickup.warehouse_head || '').trim() || 'Not set'}
+                  </span>
+                </span>
+                <span>
+                  <strong>Processed By (Staff):</strong>{' '}
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {preparedBy || 'Not specified'}
+                  </span>
+                </span>
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-bold">
+                Signatories managed in Settings
+              </span>
+            </div>
+          )}
 
           {showCombinedOverflowWarning && (
             <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[11px] font-bold flex items-center justify-between gap-2">
@@ -78711,6 +79053,7 @@ import {
   normalizeLedgerStatus,
   normalizeDeductionSiNumbers
 } from '../utils/ledgerHelpers';
+import { getSignatorySettings } from '../utils/signatorySettings';
 
 const CREDIT_MEMOS_STORAGE_KEY = 'rma_portal_credit_memos_v2';
 const CONSOLIDATED_CM_SETTINGS_KEY = 'consolidated_cm_items_store';
@@ -79067,7 +79410,7 @@ export const creditMemoService = {
       credit_amount: creditAmount,
       pull_out_ref: pullOutRef,
       pull_out_date: pullOutDate,
-      credit_issued_by: memoData.credit_issued_by || 'Analiza B. Benoza',
+      credit_issued_by: memoData.credit_issued_by || getSignatorySettings({ isTestMode: Boolean(memoData?.is_test_mode) }).financeHead,
       credit_issued_by_email: memoData.credit_issued_by_email || 'analiza@savemore.com',
       credit_issued_at: new Date().toISOString(),
       notes: packedNotes,
@@ -80996,7 +81339,8 @@ import {
   parseSupplierDirectoryValue,
   normalizeSupplierDirectoryKey
 } from '../utils/supplierDirectoryHelpers';
-import { generatePickupFormPdfAttachment } from '../utils/pickupFormPdf';
+import { generatePickupFormPdfAttachments } from '../utils/pickupFormPdf';
+import { getSignatorySettings } from '../utils/signatorySettings';
 import { buildRmaAlertXlsxAttachment } from '../utils/rmaAlertXlsx';
 
 const splitEmailList = (raw) => {
@@ -82911,6 +83255,9 @@ export const notificationService = {
       ? meta.supplier_pickup
       : {};
     const effectiveActor = String(actorName || pickup.processed_by || meta.simple_rtv_updated_by || '').trim();
+    const emailSignatories = getSignatorySettings({ isTestMode: Boolean(isTestMode) });
+    const resolvedFinanceHead = String(emailSignatories.financeHead || pickup.finance_head || '').trim();
+    const resolvedWarehouseHead = String(emailSignatories.warehouseHead || pickup.warehouse_head || '').trim();
     const claimNo = pickup.claim_number || (String(primaryReport.notes || '').match(/\[(?:RTV|BUF):\s*([^\]]+)\]/i)?.[1]?.trim()) || '';
     const refHeadline = isBatch
       ? `${effectiveReports.length} Consolidated RMAs (${claimNo || rmaNumber})`
@@ -83097,9 +83444,18 @@ export const notificationService = {
                   <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(eventTimeMdyHm)} PHT${eventDateIso ? ` <span style="color:#64748b;font-weight:600;">(ISO: ${escapeEmailHtml(eventDateIso)})</span>` : ''}</div>
                 </div>
                 <div class="row">
-                  <div class="col-label">Processed By:</div>
+                  <div class="col-label">Processed By (Staff):</div>
                   <div class="col-val">${escapeEmailHtml(effectiveActor || 'Not specified')}</div>
                 </div>
+                ${(isCustomerStream && isPickupEvent) ? `
+                <div class="row">
+                  <div class="col-label">Warehouse Head:</div>
+                  <div class="col-val">${escapeEmailHtml(resolvedWarehouseHead || 'Not set in Settings')}</div>
+                </div>
+                <div class="row">
+                  <div class="col-label">Finance Head:</div>
+                  <div class="col-val">${escapeEmailHtml(resolvedFinanceHead || 'Not set in Settings')}</div>
+                </div>` : ''}
                 ${aeSummary ? `
                 <div class="row">
                   <div class="col-label">Customer AE:</div>
@@ -83426,23 +83782,31 @@ export const notificationService = {
 
       const attachments = [];
       let pdfAttachedFilename = null;
+      const emailSignatories = getSignatorySettings({ isTestMode: testActive });
+      const resolvedFinanceHead = String(emailSignatories.financeHead || pickup.finance_head || '').trim();
+      const resolvedWarehouseHead = String(emailSignatories.warehouseHead || pickup.warehouse_head || '').trim();
       if (isPickupEvent) {
-        const pdfAttachment = generatePickupFormPdfAttachment({
+        const pdfAttachments = generatePickupFormPdfAttachments({
           report: primaryReport,
           reports: effectiveReports,
           allReports,
           catalogProducts,
           preparedByOverride: pickup.processed_by || effectiveActor || '',
+          financeHeadOverride: resolvedFinanceHead,
+          warehouseHeadOverride: resolvedWarehouseHead,
+          isTestMode: testActive,
           combineIdentical: true
         });
-        if (pdfAttachment) {
-          attachments.push({
-            filename: pdfAttachment.filename,
-            content: pdfAttachment.content,
-            encoding: 'base64',
-            contentType: 'application/pdf'
+        if (Array.isArray(pdfAttachments) && pdfAttachments.length > 0) {
+          pdfAttachments.forEach((pdfAttachment) => {
+            attachments.push({
+              filename: pdfAttachment.filename,
+              content: pdfAttachment.content,
+              encoding: 'base64',
+              contentType: 'application/pdf'
+            });
           });
-          pdfAttachedFilename = pdfAttachment.filename;
+          pdfAttachedFilename = pdfAttachments.map((a) => a.filename).join(', ');
         }
       }
 
@@ -83554,7 +83918,13 @@ export const notificationService = {
             ]
           : []),
         ...(allIntakePhotos.length > 0 ? [`Damaged / Intake Photos: ${allIntakePhotos.length} photo(s) included`] : []),
-        `Processed By: ${effectiveActor || 'Not specified'}`,
+        `Processed By (Staff): ${effectiveActor || 'Not specified'}`,
+        ...(isCustomerStream && isPickupEvent
+          ? [
+              `Warehouse Head: ${resolvedWarehouseHead || 'Not set in Settings'}`,
+              `Finance Head: ${resolvedFinanceHead || 'Not set in Settings'}`
+            ]
+          : []),
         `Event Time (YYYY-MM-DD HH:mm): ${eventTimeStr}`
       ];
 
@@ -84647,7 +85017,7 @@ export const notificationService = {
           <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:14px;font-size:12px;">
             <strong>Pickup Team &amp; Receiving Details:</strong><br/>
             Driver / Staff: <strong>${dispatchInfo.driver_name || 'N/A'}</strong> • Vehicle Plate: <strong>${dispatchInfo.truck_plate || 'N/A'}</strong><br/>
-            Received &amp; Verified By: <strong>${dispatchInfo.received_by || 'Warehouse Staff'}</strong>
+            Received &amp; Verified By (Staff): <strong>${dispatchInfo.received_by || 'Warehouse Staff'}</strong>
             ${dispatchInfo.receipt_notes ? `<br/>Notes: ${dispatchInfo.receipt_notes}` : ''}
           </div>
           <table style="width:100%;border-collapse:collapse;font-size:12px;">
@@ -89959,7 +90329,7 @@ export const LEDGER_REPORT_DEFINITIONS = {
       { header: 'Credit Amount', width: 18, type: 'currency' },
       { header: 'Status', width: 14, type: 'text' },
       { header: 'Deduction SI #(s)', width: 26, type: 'text' },
-      { header: 'Issued By', width: 22, type: 'text' }
+      { header: 'Finance Head / Issued By', width: 24, type: 'text' }
     ]
   },
   customer_replacements: {
@@ -90022,7 +90392,7 @@ function mapRowsForLedger(ledgerType, records = []) {
       Number(Number(m.credit_amount ?? m.amount ?? 0).toFixed(2)),
       formatLedgerStatusLabel(m.status),
       formatDeductionSiDisplay(m.deduction_si_numbers),
-      String(m.credit_issued_by || 'Analiza B. Benoza').trim()
+      String(m.credit_issued_by || m.finance_head || 'Analiza B. Benoza').trim()
     ]);
   }
   // customer_replacements
@@ -93567,8 +93937,15 @@ export function resolvePickupFormDescriptor({
 
 /**
  * Pure 3-column signature boxes builder for both Customer Hub and Supplier RTV forms.
- * - Customer Hub: Finance Head (editable, default Analiza B. Benoza), Account Executive (clean blank when unassigned, no "N/A"),
- *   and Received & Acknowledged (clean blank above signature line, no "(Customer Signature)").
+ * - Customer Hub:
+ *   1. FINANCE HEAD — Settings-managed read-only signatory (`customerSigners.financeHead`)
+ *   2. WAREHOUSE HEAD — Settings-managed read-only signatory (`customerSigners.warehouseHead`)
+ *   3. CUSTOMER / STORE REPRESENTATIVE — blank line for physical signature
+ *   (Strictly separate from `preparedBy`, which appears in the `PROCESSED BY` cell of the Customer meta box.)
+ * - Supplier RTV:
+ *   1. PREPARED BY (LOGISTICS / WAREHOUSE) — `preparedBy` (processing staff)
+ *   2. SUPPLIER DRIVER'S SIGNATURE
+ *   3. RELEASING STAFF'S SIGNATURE
  */
 export function buildPickupFormSignatureBoxes({
   isCustomerStream = false,
@@ -93576,30 +93953,27 @@ export function buildPickupFormSignatureBoxes({
   preparedDateTime = '',
   customerSigners = {}
 } = {}) {
-  const rawAe = String(customerSigners?.accountExecutive || '').trim();
-  const cleanAe = rawAe && rawAe.toLowerCase() !== 'n/a' ? rawAe : '';
-
   if (isCustomerStream) {
     return [
       {
         title: 'FINANCE HEAD',
-        name: String(customerSigners?.financeHead || 'Analiza B. Benoza').trim() || 'Analiza B. Benoza',
+        name: String(customerSigners?.financeHead ?? '').trim(),
         footer: 'Finance Head Approval',
         subFooter: '',
         preparedDateTime: preparedDateTime || ''
       },
       {
-        title: 'ACCOUNT EXECUTIVE',
-        name: cleanAe,
-        footer: 'Customer Coordination',
+        title: 'WAREHOUSE HEAD',
+        name: String(customerSigners?.warehouseHead ?? '').trim(),
+        footer: 'Warehouse Head Approval',
         subFooter: '',
         preparedDateTime: ''
       },
       {
-        title: 'RECEIVED & ACKNOWLEDGED',
+        title: 'CUSTOMER / STORE REPRESENTATIVE',
         name: '',
-        footer: 'Signature Over Printed Name & Date',
-        subFooter: 'Customer Authorized Rep',
+        footer: 'Received & Acknowledged',
+        subFooter: 'Signature Over Printed Name & Date',
         preparedDateTime: ''
       }
     ];
@@ -93635,7 +94009,6 @@ export function buildPickupFormSignatureBoxes({
 --- START FILE: src/utils/pickupFormPdf.js ---
 import {
   formatPeso,
-  formatFourChoiceOutcome,
   formatDateTimeYmdHm,
   formatSaveFileTimestamp,
   isTestRecord,
@@ -93643,6 +94016,13 @@ import {
   getPickupPhotosSummary
 } from './rmaHelpers.js';
 import { resolveCompanyProfile } from './companyProfiles.js';
+import { getSignatorySettings } from './signatorySettings.js';
+import {
+  resolvePickupFormDescriptor,
+  buildPickupFormSignatureBoxes
+} from './pickupFormDescriptors.js';
+
+export { resolvePickupFormDescriptor, buildPickupFormSignatureBoxes };
 
 const PAGE_W = 1700; // 8.5 in * 200 dpi
 const PAGE_H = 2200; // 11.0 in * 200 dpi
@@ -93651,6 +94031,10 @@ const PDF_H = 792;   // 11.0 in * 72 pt
 
 const MARGIN_X = 76;
 const CONTENT_W = PAGE_W - MARGIN_X * 2; // 1548 px
+
+// Safe Base64 cap per PDF (~1.8 MB binary) to stay well within Vercel 4.5 MB JSON body & SMTP limits
+export const MAX_PDF_BASE64_CHARS = 2_400_000;
+const ADAPTIVE_JPEG_QUALITIES = [0.82, 0.72, 0.62];
 
 const isPlaceholderSupplier = (val) => {
   const s = String(val || '').trim().toLowerCase();
@@ -93691,7 +94075,8 @@ export function buildPickupFormCopiesList({
       total: totalCopies,
       kind: 'ours',
       title: `COPY ${seq} OF ${totalCopies} — ${roleLabel}`,
-      shortTitle: i === 0 ? 'OUR COMPANY COPY' : 'OUR COMPANY COPY (DUPLICATE)'
+      shortTitle: i === 0 ? 'OUR COMPANY COPY' : 'OUR COMPANY COPY (DUPLICATE)',
+      fileSlug: `Copy-${seq}-Company`
     });
   }
 
@@ -93711,7 +94096,8 @@ export function buildPickupFormCopiesList({
       title: `COPY ${seq} OF ${totalCopies} — ${roleLabel}`,
       shortTitle: j === 0
         ? (isCustomerStream ? 'CUSTOMER COPY' : "SUPPLIER DRIVER'S COPY")
-        : (isCustomerStream ? 'CUSTOMER COPY (DUPLICATE)' : 'SUPPLIER COPY (DUPLICATE)')
+        : (isCustomerStream ? 'CUSTOMER COPY (DUPLICATE)' : 'SUPPLIER COPY (DUPLICATE)'),
+      fileSlug: `Copy-${seq}-${isCustomerStream ? 'Customer' : 'Supplier'}`
     });
   }
 
@@ -93832,6 +94218,86 @@ export function buildPdfFromJpegPages(jpegBytePages = [], widthPx = PAGE_W, heig
   return out;
 }
 
+/**
+ * Pure chunk planner for splitting oversized multi-page PDF attachments into clean
+ * per-copy or per-part chunks when a single PDF exceeds `maxBase64Chars`.
+ * Exported for deterministic Node unit testing.
+ */
+export function planPdfAttachmentChunks(copyGroups = [], encodePagesFn, maxBase64Chars = MAX_PDF_BASE64_CHARS) {
+  const allPages = copyGroups.flatMap((g) => g.pages || []);
+  if (allPages.length === 0) return [];
+
+  const tryEncodeAdaptive = (pages) => {
+    let best = null;
+    for (const q of ADAPTIVE_JPEG_QUALITIES) {
+      const content = encodePagesFn(pages, q);
+      best = { content, quality: q };
+      if (content.length <= maxBase64Chars) {
+        return { ...best, fits: true };
+      }
+    }
+    return { ...(best || { content: '', quality: ADAPTIVE_JPEG_QUALITIES[ADAPTIVE_JPEG_QUALITIES.length - 1] }), fits: false };
+  };
+
+  // 1. Default: single multi-page PDF containing all copies
+  const singleAttempt = tryEncodeAdaptive(allPages);
+  if (singleAttempt.fits || (copyGroups.length === 1 && allPages.length === 1)) {
+    return [
+      {
+        suffix: '',
+        content: singleAttempt.content,
+        pageCount: allPages.length
+      }
+    ];
+  }
+
+  // 2. Overflow fallback: split per copy first, then by page chunks if an individual copy still overflows
+  const chunks = [];
+  copyGroups.forEach((group, groupIdx) => {
+    const pages = Array.isArray(group.pages) ? group.pages : [];
+    if (pages.length === 0) return;
+    const copySlug = group.fileSlug || `Copy-${groupIdx + 1}`;
+    const copyAttempt = tryEncodeAdaptive(pages);
+    if (copyAttempt.fits || pages.length === 1) {
+      chunks.push({
+        suffix: `-${copySlug}`,
+        content: copyAttempt.content,
+        pageCount: pages.length
+      });
+      return;
+    }
+
+    // Sub-split a single large copy into balanced page parts that fit within maxBase64Chars
+    const subParts = [];
+    let cursor = 0;
+    while (cursor < pages.length) {
+      let end = pages.length;
+      let chosen = null;
+      while (end > cursor) {
+        const slice = pages.slice(cursor, end);
+        const attempt = tryEncodeAdaptive(slice);
+        if (attempt.fits || slice.length === 1) {
+          chosen = { content: attempt.content, pageCount: slice.length };
+          break;
+        }
+        end = cursor + Math.max(1, Math.floor((end - cursor) / 2));
+      }
+      subParts.push(chosen);
+      cursor = end;
+    }
+
+    subParts.forEach((part, partIdx) => {
+      chunks.push({
+        suffix: `-${copySlug}-Part-${partIdx + 1}-of-${subParts.length}`,
+        content: part.content,
+        pageCount: part.pageCount
+      });
+    });
+  });
+
+  return chunks;
+}
+
 function wrapTextLines(ctx, text, maxWidth) {
   const str = String(text ?? '');
   if (!str) return [''];
@@ -93854,7 +94320,6 @@ function wrapTextLines(ctx, text, maxWidth) {
         if (ctx.measureText(word).width <= maxWidth) {
           current = word;
         } else {
-          // Break very long token (e.g. email string without spaces)
           let chunk = '';
           for (const ch of word) {
             if (ctx.measureText(chunk + ch).width > maxWidth && chunk) {
@@ -93882,10 +94347,22 @@ function createBlankPageCanvas() {
   ctx.fillRect(0, 0, PAGE_W, PAGE_H);
   ctx.strokeStyle = '#000000';
   ctx.fillStyle = '#000000';
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
   return { canvas, ctx };
 }
 
-function drawBadge(ctx, x, y, text, fontSize = 17, compact = false) {
+function measureBadgeWidth(ctx, text, fontSize = 15, compact = false) {
+  ctx.save();
+  ctx.font = `900 ${fontSize}px Arial, Helvetica, sans-serif`;
+  const padX = compact ? 10 : 12;
+  const w = Math.ceil(ctx.measureText(text).width) + padX * 2;
+  ctx.restore();
+  return w;
+}
+
+function drawBadge(ctx, x, y, text, fontSize = 15, compact = false) {
+  ctx.save();
   ctx.font = `900 ${fontSize}px Arial, Helvetica, sans-serif`;
   const padX = compact ? 10 : 12;
   const h = compact ? 26 : 30;
@@ -93898,42 +94375,199 @@ function drawBadge(ctx, x, y, text, fontSize = 17, compact = false) {
   ctx.fillStyle = '#000000';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + padX, y + h / 2 + 1);
-  return w;
+  ctx.fillText(text, x + padX, y + h / 2 + 0.5);
+  ctx.restore();
+  return { w, h };
 }
 
-function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, compact = false) {
-  let y = startY;
+/**
+ * Computes exact layout geometry for the Header + Party/Meta block so both drawing and
+ * compact-vs-full-page overflow detection share one exact source of truth.
+ */
+function measureHeaderAndMetaLayout(ctx, width, copyTitle, info, compact = false) {
   const pad = compact ? 18 : 24;
-  const innerX = startX + pad;
   const innerW = width - pad * 2;
   const leftMaxW = innerW * 0.62;
+  const colHalf = innerW / 2;
 
-  // Company Name & Address at very top-left (always dynamically resolved from editable settings)
   const fallbackProfile = resolveCompanyProfile(info.ourCompanyName);
   const companyName = info.ourCompanyName || fallbackProfile.name;
   const companyAddress = info.ourCompanyAddress || fallbackProfile.address;
+
+  ctx.save();
+  ctx.font = `600 ${compact ? 12 : 13.5}px Arial, Helvetica, sans-serif`;
+  const addressLines = wrapTextLines(ctx, companyAddress, leftMaxW).slice(0, 2);
+  const addressLineH = compact ? 15 : 17;
+  const companyBlockH = (compact ? 21 : 25) + addressLines.length * addressLineH;
+
+  const badgeFontSize = compact ? 13.5 : 15;
+  const badgeH = compact ? 26 : 30;
+  const badgeGapX = 8;
+  const badgeGapY = 6;
+  const badgeTexts = [copyTitle.toUpperCase()];
+  if (info.batchCount > 1) badgeTexts.push(`BATCH (${info.batchCount} RMAs)`);
+  if (info.isTest) badgeTexts.push('[TEST MODE RECORD]');
+
+  const badgePlacements = [];
+  let bx = 0;
+  let by = 0;
+  for (const text of badgeTexts) {
+    const bw = measureBadgeWidth(ctx, text, badgeFontSize, compact);
+    if (bx > 0 && bx + bw > leftMaxW) {
+      bx = 0;
+      by += badgeH + badgeGapY;
+    }
+    badgePlacements.push({ text, xOffset: bx, yOffset: by, w: bw, h: badgeH });
+    bx += bw + badgeGapX;
+  }
+  const badgesTotalH = by + badgeH;
+
+  ctx.font = `900 ${compact ? 20 : 25}px Arial, Helvetica, sans-serif`;
+  const titleLines = wrapTextLines(ctx, info.formHeaderTitle, leftMaxW);
+  const titleLineH = compact ? 24 : 30;
+  const titleBlockH = titleLines.length * titleLineH;
+
+  ctx.font = `700 ${compact ? 14.5 : 16.5}px Arial, Helvetica, sans-serif`;
+  const purposeLines = wrapTextLines(ctx, `Purpose: ${info.claimPurposeLabel}`, leftMaxW).slice(0, 2);
+  const purposeLineH = compact ? 18 : 21;
+  const purposeBlockH = purposeLines.length * purposeLineH;
+
+  const leftHeaderH =
+    companyBlockH +
+    (compact ? 8 : 10) +
+    badgesTotalH +
+    (compact ? 10 : 12) +
+    titleBlockH +
+    (compact ? 4 : 6) +
+    purposeBlockH;
+  const rightHeaderH = compact ? 70 : 84;
+  const headerH = Math.max(leftHeaderH, rightHeaderH) + (compact ? 10 : 12);
+
+  // Meta box measurements
+  const emailSummary = [
+    info.supplierEmailTo ? `To: ${info.supplierEmailTo}` : '',
+    info.supplierEmailCc ? `CC: ${info.supplierEmailCc}` : ''
+  ].filter(Boolean).join(' • ');
+
+  ctx.font = `900 ${compact ? 18 : 21}px Arial, Helvetica, sans-serif`;
+  const partyNameLines = wrapTextLines(ctx, info.supplierName, colHalf - 24).slice(0, 2);
+  const partyLineH = compact ? 21 : 25;
+
+  ctx.font = `600 ${compact ? 12.5 : 13.5}px "Courier New", Courier, monospace`;
+  const emailLines = emailSummary ? wrapTextLines(ctx, emailSummary, colHalf - 24).slice(0, 2) : [];
+  const emailLineH = compact ? 15 : 17;
+
+  ctx.font = `700 ${compact ? 15.5 : 17.5}px Arial, Helvetica, sans-serif`;
+  const addrLines = info.isCustomerStream
+    ? wrapTextLines(ctx, info.customerAddress || '________________________', colHalf - 24).slice(0, 2)
+    : [];
+  const addrLineH = compact ? 19 : 22;
+
+  const leftRow1ContentH = 26 + partyNameLines.length * partyLineH + (emailLines.length > 0 ? 4 + emailLines.length * emailLineH : 0) + 8;
+  const rightRow1ContentH = info.isCustomerStream
+    ? (26 + addrLines.length * addrLineH + 8)
+    : (compact ? 54 : 62);
+  const row1H = Math.max(compact ? 56 : 66, leftRow1ContentH, rightRow1ContentH);
+  const row2H = compact ? 44 : 52;
+  const row3H = compact ? 52 : 62;
+  const metaBoxH = info.isCustomerStream ? (row1H + row3H) : (row1H + row2H + row3H);
+  const afterDividerGap = compact ? 10 : 14;
+  const afterMetaGap = compact ? 10 : 14;
+  ctx.restore();
+
+  return {
+    pad,
+    innerW,
+    leftMaxW,
+    colHalf,
+    companyName,
+    addressLines,
+    addressLineH,
+    companyBlockH,
+    badgeFontSize,
+    badgePlacements,
+    badgesTotalH,
+    titleLines,
+    titleLineH,
+    purposeLines,
+    purposeLineH,
+    headerH,
+    partyNameLines,
+    partyLineH,
+    emailLines,
+    emailLineH,
+    addrLines,
+    addrLineH,
+    row1H,
+    row2H,
+    row3H,
+    metaBoxH,
+    afterDividerGap,
+    afterMetaGap,
+    totalHeight: headerH + afterDividerGap + metaBoxH + afterMetaGap
+  };
+}
+
+function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, compact = false) {
+  const layout = measureHeaderAndMetaLayout(ctx, width, copyTitle, info, compact);
+  const {
+    pad,
+    innerW,
+    leftMaxW,
+    colHalf,
+    companyName,
+    addressLines,
+    addressLineH,
+    companyBlockH,
+    badgeFontSize,
+    badgePlacements,
+    badgesTotalH,
+    titleLines,
+    titleLineH,
+    purposeLines,
+    purposeLineH,
+    headerH,
+    partyNameLines,
+    partyLineH,
+    emailLines,
+    emailLineH,
+    addrLines,
+    addrLineH,
+    row1H,
+    row2H,
+    metaBoxH,
+    afterDividerGap,
+    afterMetaGap
+  } = layout;
+
+  const innerX = startX + pad;
+  let y = startY;
+
+  // Company Name & Address at top-left
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#000000';
   ctx.textBaseline = 'top';
+  ctx.fillStyle = '#000000';
   ctx.font = `900 ${compact ? 17 : 20}px Arial, Helvetica, sans-serif`;
   ctx.fillText(companyName.toUpperCase(), innerX, y, leftMaxW);
   ctx.font = `600 ${compact ? 12 : 13.5}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(companyAddress, innerX, y + (compact ? 20 : 24), leftMaxW);
+  addressLines.forEach((line, idx) => {
+    ctx.fillText(line, innerX, y + (compact ? 21 : 25) + idx * addressLineH, leftMaxW);
+  });
 
   // Right column info (aligned with top-right)
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#000000';
-  ctx.font = `900 ${compact ? 17 : 19}px "Courier New", Courier, monospace`;
   ctx.textBaseline = 'top';
-  ctx.fillText(info.refLineLabel, innerX + innerW, y);
-  ctx.font = `900 ${compact ? 20 : 24}px "Courier New", Courier, monospace`;
+  ctx.fillStyle = '#000000';
+  ctx.font = `900 ${compact ? 16.5 : 19}px "Courier New", Courier, monospace`;
+  ctx.fillText(info.refLineLabel, innerX + innerW, y, innerW * 0.36);
+  ctx.font = `900 ${compact ? 19.5 : 23}px "Courier New", Courier, monospace`;
   ctx.fillText(
     info.batchCount > 1 ? `BATCH: ${info.batchCount} RMAs` : `RMA #: ${info.rmaNumber}`,
     innerX + innerW,
-    y + (compact ? 22 : 26)
+    y + (compact ? 22 : 26),
+    innerW * 0.36
   );
-  ctx.font = `600 ${compact ? 14 : 15}px Arial, Helvetica, sans-serif`;
+  ctx.font = `600 ${compact ? 13.5 : 15}px Arial, Helvetica, sans-serif`;
   const slotCount = info.photoSlotCount ?? info.photoCount ?? 0;
   const totalPhotos = info.photoTotalCount ?? slotCount;
   const photoSummaryLabel = totalPhotos > 0 && totalPhotos !== slotCount
@@ -93942,97 +94576,89 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   const statusLine = info.isCustomerStream
     ? (info.formattedTime || info.preparedDateTime || '')
     : `${info.formattedTime ? `${info.formattedTime} • ` : ''}${photoSummaryLabel}`;
-  ctx.fillText(statusLine, innerX + innerW, y + (compact ? 47 : 54), innerW * 0.42);
+  ctx.fillText(statusLine, innerX + innerW, y + (compact ? 47 : 54), innerW * 0.36);
 
-  // Badges row below Company letterhead
-  y += compact ? 37 : 44;
-  let badgeX = innerX;
-  const bw1 = drawBadge(ctx, badgeX, y, copyTitle.toUpperCase(), compact ? 14 : 15, compact);
-  badgeX += bw1 + 10;
-  if (info.batchCount > 1) {
-    const bwBatch = drawBadge(ctx, badgeX, y, `BATCH (${info.batchCount} RMAs)`, compact ? 14 : 15, compact);
-    badgeX += bwBatch + 10;
-  }
-  if (info.isTest) {
-    drawBadge(ctx, badgeX, y, '[TEST MODE RECORD]', compact ? 14 : 15, compact);
-  }
+  // Badges row below company letterhead (auto-wraps within leftMaxW; drawBadge restores canvas state)
+  const badgesStartY = y + companyBlockH + (compact ? 8 : 10);
+  badgePlacements.forEach((bp) => {
+    drawBadge(ctx, innerX + bp.xOffset, badgesStartY + bp.yOffset, bp.text, badgeFontSize, compact);
+  });
 
-  // Title on left
+  // Form Title & Purpose strictly below badges with explicit textBaseline = 'top'
   ctx.textAlign = 'left';
-  y += compact ? 28 : 34;
-  ctx.font = `900 ${compact ? 21 : 26}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(info.formHeaderTitle, innerX, y, leftMaxW);
-  y += compact ? 25 : 31;
-  ctx.font = `700 ${compact ? 15 : 17}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(`Purpose: ${info.claimPurposeLabel}`, innerX, y, leftMaxW);
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#000000';
+  let titleY = badgesStartY + badgesTotalH + (compact ? 10 : 12);
+  ctx.font = `900 ${compact ? 20 : 25}px Arial, Helvetica, sans-serif`;
+  titleLines.forEach((line, idx) => {
+    ctx.fillText(line, innerX, titleY + idx * titleLineH, leftMaxW);
+  });
+  let purposeY = titleY + titleLines.length * titleLineH + (compact ? 4 : 6);
+  ctx.font = `700 ${compact ? 14.5 : 16.5}px Arial, Helvetica, sans-serif`;
+  purposeLines.forEach((line, idx) => {
+    ctx.fillText(line, innerX, purposeY + idx * purposeLineH, leftMaxW);
+  });
 
-  y = Math.max(y + (compact ? 22 : 26), startY + (compact ? 112 : 132));
+  // Horizontal header divider
+  const dividerY = startY + headerH;
   ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#000000';
   ctx.beginPath();
-  ctx.moveTo(innerX, y);
-  ctx.lineTo(innerX + innerW, y);
+  ctx.moveTo(innerX, dividerY);
+  ctx.lineTo(innerX + innerW, dividerY);
   ctx.stroke();
 
-  y += compact ? 10 : 14;
-
-  // Supplier, Driver, Handwritten box
+  // Party & Logistics Meta Box
   const boxX = innerX;
+  const boxY = dividerY + afterDividerGap;
   const boxW = innerW;
-  const colHalf = boxW / 2;
-
-  ctx.font = `700 ${compact ? 14 : 15}px Arial, Helvetica, sans-serif`;
-  const emailSummary = [
-    info.supplierEmailTo ? `To: ${info.supplierEmailTo}` : '',
-    info.supplierEmailCc ? `CC: ${info.supplierEmailCc}` : ''
-  ].filter(Boolean).join(' • ');
-  ctx.font = `600 ${compact ? 14 : 15}px "Courier New", Courier, monospace`;
-  const emailLines = emailSummary ? wrapTextLines(ctx, emailSummary, colHalf - 24).slice(0, 2) : [];
-
-  const row1H = compact ? (52 + emailLines.length * 16) : (62 + emailLines.length * 18);
-  const row2H = compact ? 44 : 52;
-  const row3H = compact ? 52 : 62;
-  const metaBoxH = info.isCustomerStream ? (row1H + row3H) : (row1H + row2H + row3H);
 
   ctx.lineWidth = 1.6;
-  ctx.strokeRect(boxX, y, boxW, metaBoxH);
+  ctx.strokeRect(boxX, boxY, boxW, metaBoxH);
 
   // Row 1: Party Name | Customer Address / Branch (Customer Hub) OR Truck Plate # (Supplier RTV)
   ctx.fillStyle = '#000000';
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
+  ctx.font = `700 ${compact ? 12.5 : 14}px Arial, Helvetica, sans-serif`;
   ctx.fillText(
     info.partyFieldLabel || (info.isCustomerStream ? 'CUSTOMER / STORE / ORGANIZATION NAME' : 'SUPPLIER COMPANY NAME'),
     boxX + 12,
-    y + 8
+    boxY + 8
   );
   ctx.fillText(
     info.isCustomerStream ? 'CUSTOMER ADDRESS / BRANCH' : 'TRUCK PLATE #',
     boxX + colHalf + 12,
-    y + 8
+    boxY + 8
   );
 
-  ctx.font = `900 ${compact ? 19 : 22}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(info.supplierName, boxX + 12, y + 26, colHalf - 24);
+  ctx.font = `900 ${compact ? 18 : 21}px Arial, Helvetica, sans-serif`;
+  partyNameLines.forEach((line, idx) => {
+    ctx.fillText(line, boxX + 12, boxY + 26 + idx * partyLineH, colHalf - 24);
+  });
   if (emailLines.length > 0) {
-    ctx.font = `600 ${compact ? 13 : 14}px "Courier New", Courier, monospace`;
+    const emailStartY = boxY + 26 + partyNameLines.length * partyLineH + 4;
+    ctx.font = `600 ${compact ? 12.5 : 13.5}px "Courier New", Courier, monospace`;
     emailLines.forEach((line, idx) => {
-      ctx.fillText(line, boxX + 12, y + (compact ? 48 : 54) + idx * (compact ? 16 : 18), colHalf - 24);
+      ctx.fillText(line, boxX + 12, emailStartY + idx * emailLineH, colHalf - 24);
     });
   }
 
   if (info.isCustomerStream) {
-    ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
-    ctx.fillText(info.customerAddress || '________________________', boxX + colHalf + 12, y + 27, colHalf - 24);
+    ctx.font = `700 ${compact ? 15.5 : 17.5}px Arial, Helvetica, sans-serif`;
+    addrLines.forEach((line, idx) => {
+      ctx.fillText(line, boxX + colHalf + 12, boxY + 26 + idx * addrLineH, colHalf - 24);
+    });
 
-    // Customer Stream Row 2: Date & Time | Processed By (no Driver/Plate/ID/Contact rows)
-    const custR2Y = y + row1H;
+    // Customer Stream Row 2: Date & Time | Processed By (Staff)
+    const custR2Y = boxY + row1H;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(boxX, custR2Y);
     ctx.lineTo(boxX + boxW, custR2Y);
     ctx.stroke();
 
-    ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
+    ctx.font = `700 ${compact ? 12.5 : 14}px Arial, Helvetica, sans-serif`;
     ctx.fillText('DATE & TIME (YYYY-MM-DD HH:mm)', boxX + 12, custR2Y + 7);
     ctx.fillText('PROCESSED BY', boxX + colHalf + 12, custR2Y + 7);
 
@@ -94042,15 +94668,15 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
     ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
     ctx.fillText(info.preparedBy || '________________________', boxX + colHalf + 12, custR2Y + (compact ? 26 : 31), colHalf - 24);
 
-    return y + metaBoxH + (compact ? 10 : 14);
+    return boxY + metaBoxH + afterMetaGap;
   }
 
   ctx.font = `700 ${compact ? 18 : 20}px "Courier New", Courier, monospace`;
-  ctx.fillText(info.truckPlate || '________________________', boxX + colHalf + 12, y + 27, colHalf - 24);
+  ctx.fillText(info.truckPlate || '________________________', boxX + colHalf + 12, boxY + 27, colHalf - 24);
 
   // Row 2: Driver / Representative Name | Valid Gov't ID (Supplier RTV)
-  const r2Y = y + row1H;
-  ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
+  const r2Y = boxY + row1H;
+  ctx.font = `700 ${compact ? 12.5 : 14}px Arial, Helvetica, sans-serif`;
   ctx.fillText('DRIVER / REPRESENTATIVE NAME', boxX + 12, r2Y + 4);
   ctx.fillText("VALID PH GOV'T / LEGAL ID #", boxX + colHalf + 12, r2Y + 4);
   ctx.font = `700 ${compact ? 17 : 19}px Arial, Helvetica, sans-serif`;
@@ -94069,7 +94695,7 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   ctx.lineTo(boxX + boxW, r3Y);
   ctx.stroke();
 
-  ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
+  ctx.font = `700 ${compact ? 12.5 : 14}px Arial, Helvetica, sans-serif`;
   ctx.fillText('PICKUP DATE & TIME (YYYY-MM-DD HH:mm) (DRIVER WRITES)', boxX + 12, r3Y + 7);
   ctx.fillText('DRIVER CONTACT # (DRIVER WRITES)', boxX + colHalf + 12, r3Y + 7);
 
@@ -94081,32 +94707,33 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   ctx.lineTo(boxX + boxW - 12, r3Y + metaBoxH - row1H - row2H - 10);
   ctx.stroke();
 
-  return y + metaBoxH + (compact ? 10 : 14);
+  return boxY + metaBoxH + afterMetaGap;
 }
 
 function getTableColumns(width) {
-  // Proportions sum to 1.0: #, Desc/SKU, Expiry, Qty, Unit Price, Line Total
   const w0 = 48;
   const w2 = 225;
   const w3 = 270;
-  const w4 = 165;
-  const w5 = 175;
+  const w4 = 175;
+  const w5 = 185;
   const w1 = width - (w0 + w2 + w3 + w4 + w5);
   return [
     { x: 0, w: w0, label: '#', align: 'center' },
     { x: w0, w: w1, label: 'ITEM DESCRIPTION / SKU', align: 'left' },
     { x: w0 + w1, w: w2, label: 'EXPIRY DATE (YYYY-MM-DD)', align: 'center' },
     { x: w0 + w1 + w2, w: w3, label: 'QTY (CONVERTED TO PCS)', align: 'right' },
-    { x: w0 + w1 + w2 + w3, w: w4, label: 'UNIT PRICE (W/ VAT)', align: 'right' },
-    { x: w0 + w1 + w2 + w3 + w4, w: w5, label: 'LINE TOTAL (W/ VAT)', align: 'right' }
+    { x: w0 + w1 + w2 + w3, w: w4, label: 'UNIT PRICE (W/ 12% VAT)', align: 'right' },
+    { x: w0 + w1 + w2 + w3 + w4, w: w5, label: 'LINE TOTAL (W/ 12% VAT)', align: 'right' }
   ];
 }
 
 function drawTableHeader(ctx, tableX, y, tableW, cols, compact = false) {
   const h = compact ? 32 : 38;
+  ctx.save();
   ctx.lineWidth = 1.8;
+  ctx.strokeStyle = '#000000';
   ctx.strokeRect(tableX, y, tableW, h);
-  ctx.font = `900 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
+  ctx.font = `900 ${compact ? 12.5 : 13.5}px Arial, Helvetica, sans-serif`;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#000000';
 
@@ -94122,11 +94749,13 @@ function drawTableHeader(ctx, tableX, y, tableW, cols, compact = false) {
     const textX = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 8 : cx + 8);
     ctx.fillText(c.label, textX, y + h / 2 + 1, c.w - 14);
   });
+  ctx.restore();
 
   return y + h;
 }
 
 function measureItemRowHeight(ctx, it, cols, compact = false, showRmaLine = false) {
+  ctx.save();
   ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
   const nameLines = wrapTextLines(ctx, it.name, cols[1].w - 16);
   const lineH = compact ? 20 : 23;
@@ -94136,11 +94765,14 @@ function measureItemRowHeight(ctx, it, cols, compact = false, showRmaLine = fals
     const rmaLines = wrapTextLines(ctx, `RMAs: ${it.rmaNumbers.join(', ')}`, cols[1].w - 16);
     extraRmaH = rmaLines.length * (compact ? 15 : 17);
   }
+  ctx.restore();
   return Math.max(compact ? 42 : 48, 12 + nameLines.length * lineH + (compact ? 16 : 19) + extraRmaH);
 }
 
 function drawItemRow(ctx, tableX, y, tableW, cols, it, rowH, compact = false, showRmaLine = false) {
+  ctx.save();
   ctx.lineWidth = 1.4;
+  ctx.strokeStyle = '#000000';
   ctx.strokeRect(tableX, y, tableW, rowH);
   ctx.fillStyle = '#000000';
   ctx.textBaseline = 'top';
@@ -94201,12 +94833,21 @@ function drawItemRow(ctx, tableX, y, tableW, cols, it, rowH, compact = false, sh
   ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
   ctx.fillText(formatPeso(it.lineTotal), tableX + cols[5].x + cols[5].w - 8, y + 8, cols[5].w - 14);
 
+  ctx.restore();
   return y + rowH;
+}
+
+function getTotalBlockHeight(isCustomerStream, compact = false) {
+  const mainH = compact ? 36 : 42;
+  const vatSubH = isCustomerStream ? (compact ? 26 : 30) : 0;
+  return mainH + vatSubH;
 }
 
 function drawTotalRow(ctx, tableX, y, tableW, cols, info, compact = false) {
   const h = compact ? 36 : 42;
+  ctx.save();
   ctx.lineWidth = 2.0;
+  ctx.strokeStyle = '#000000';
   ctx.strokeRect(tableX, y, tableW, h);
   ctx.fillStyle = '#000000';
   ctx.textBaseline = 'middle';
@@ -94233,8 +94874,8 @@ function drawTotalRow(ctx, tableX, y, tableW, cols, info, compact = false) {
   ctx.font = `900 ${compact ? 16 : 18}px "Courier New", Courier, monospace`;
   ctx.fillText(`${info.grandTotalPieces.toLocaleString()} pcs`, col4X - 8, y + h / 2 + 1, cols[3].w - 14);
 
-  ctx.font = `700 ${compact ? 14 : 15}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(info.isCustomerStream ? 'Grand Total (w/ VAT):' : 'Total Value:', col5X - 8, y + h / 2 + 1, cols[4].w - 14);
+  ctx.font = `700 ${compact ? 13.5 : 14.5}px Arial, Helvetica, sans-serif`;
+  ctx.fillText(info.isCustomerStream ? 'Grand Total (w/ 12% VAT):' : 'Total Value:', col5X - 8, y + h / 2 + 1, cols[4].w - 14);
 
   ctx.font = `900 ${compact ? 17 : 19}px "Courier New", Courier, monospace`;
   ctx.fillText(formatPeso(info.grandTotalValue), tableX + tableW - 8, y + h / 2 + 1, cols[5].w - 14);
@@ -94257,125 +94898,8 @@ function drawTotalRow(ctx, tableX, y, tableW, cols, info, compact = false) {
     nextY += vatSubH;
   }
 
+  ctx.restore();
   return nextY;
-}
-
-export function resolvePickupFormDescriptor({
-  primaryReport = {},
-  forceStream = null,
-  claimNumberOverride = ''
-} = {}) {
-  const meta = primaryReport?.ai_document_metadata || {};
-  const pickup = meta.supplier_pickup || {};
-  const outcome = formatFourChoiceOutcome(primaryReport || {});
-  const rmaNumber = primaryReport?.rma_number || primaryReport?.rmaNumber || primaryReport?.id || 'N/A';
-
-  const normalizedForceStream = String(forceStream || '').trim().toLowerCase();
-  const isCustomerStream = normalizedForceStream === 'customer'
-    ? true
-    : normalizedForceStream === 'supplier'
-      ? false
-      : primaryReport?.rma_type !== 'supplier_outbound';
-
-  const dispositionCode = String(pickup.disposition || meta.simple_rtv_disposition || primaryReport?.disposition || '').toLowerCase();
-  const claimNumber = claimNumberOverride || outcome.claimNumber || pickup.claim_number || '';
-  const isReplacementForm =
-    dispositionCode === 'supplier_exchange' ||
-    dispositionCode === 'customer_exchange' ||
-    dispositionCode === 'replacement' ||
-    String(claimNumber || '').toUpperCase().startsWith('REP-') ||
-    outcome.choiceKey === 'replacement';
-
-  const formHeaderTitle = isCustomerStream
-    ? (isReplacementForm
-      ? 'CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM'
-      : 'CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM')
-    : (isReplacementForm
-      ? 'SUPPLIER REPLACEMENT / EXCHANGE & PICKUP FORM'
-      : 'SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM');
-
-  const claimPurposeLabel = isCustomerStream
-    ? (isReplacementForm
-      ? '1-to-1 Replacement / Good Stock Exchange with Customer'
-      : 'Customer Return Accepted for Credit Memo / Account Deduction')
-    : (isReplacementForm
-      ? 'Return to Supplier for Replacement / Exchange'
-      : 'Return to Supplier for Debit Claim / AP Deduction');
-
-  const refLineLabel = isCustomerStream
-    ? (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`)
-    : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`);
-
-  return {
-    isCustomerStream,
-    isReplacementForm,
-    claimNumber,
-    rmaNumber,
-    formHeaderTitle,
-    claimPurposeLabel,
-    refLineLabel,
-    outcome
-  };
-}
-
-export function buildPickupFormSignatureBoxes({
-  isCustomerStream = false,
-  preparedBy = '',
-  preparedDateTime = '',
-  customerSigners = {}
-} = {}) {
-  const rawAe = String(customerSigners?.accountExecutive || '').trim();
-  const cleanAe = rawAe && rawAe.toLowerCase() !== 'n/a' ? rawAe : '';
-
-  if (isCustomerStream) {
-    return [
-      {
-        title: 'FINANCE HEAD',
-        name: String(customerSigners?.financeHead || 'Analiza B. Benoza').trim() || 'Analiza B. Benoza',
-        footer: 'Finance Head Approval',
-        subFooter: '',
-        preparedDateTime: preparedDateTime || ''
-      },
-      {
-        title: 'WAREHOUSE HEAD',
-        name: String(preparedBy || '').trim(),
-        footer: 'Head of Warehouse / Processed By',
-        subFooter: '',
-        preparedDateTime: ''
-      },
-      {
-        title: 'CUSTOMER / STORE REPRESENTATIVE',
-        name: '',
-        footer: 'Received & Acknowledged',
-        subFooter: 'Signature Over Printed Name & Date',
-        preparedDateTime: ''
-      }
-    ];
-  }
-
-  return [
-    {
-      title: 'PREPARED BY (LOGISTICS / WAREHOUSE)',
-      name: preparedBy,
-      footer: 'Printed Name & Date',
-      subFooter: '',
-      preparedDateTime: preparedDateTime || ''
-    },
-    {
-      title: "SUPPLIER DRIVER'S SIGNATURE",
-      name: '',
-      footer: 'Signature Over Printed Name & Date',
-      subFooter: '',
-      preparedDateTime: ''
-    },
-    {
-      title: "RELEASING STAFF'S SIGNATURE",
-      name: '',
-      footer: 'Verified & Released (Sign & Date)',
-      subFooter: '',
-      preparedDateTime: ''
-    }
-  ];
 }
 
 function drawSignatures(ctx, innerX, y, innerW, preparedBy, compact = false, isCustomerStream = false, preparedDateTime = '', customerSigners = {}) {
@@ -94390,9 +94914,11 @@ function drawSignatures(ctx, innerX, y, innerW, preparedBy, compact = false, isC
     customerSigners
   });
 
+  ctx.save();
   boxes.forEach((b, idx) => {
     const bx = innerX + idx * (boxW + gap);
     ctx.lineWidth = 1.6;
+    ctx.strokeStyle = '#000000';
     ctx.strokeRect(bx, y, boxW, boxH);
 
     ctx.fillStyle = '#000000';
@@ -94425,8 +94951,36 @@ function drawSignatures(ctx, innerX, y, innerW, preparedBy, compact = false, isC
       ctx.fillText(b.subFooter, bx + boxW / 2, lineY + (compact ? 20 : 23), boxW - 14);
     }
   });
+  ctx.restore();
 
   return y + boxH;
+}
+
+function canFitCompactDualCopy(ctx, info, copiesList = []) {
+  if (copiesList.length !== 2) return false;
+  const boxH = 950;
+  const pad = 18;
+  const innerW = CONTENT_W - pad * 2;
+  const cols = getTableColumns(innerW);
+  const showRmaSub = info.batchCount > 1;
+  const sigH = 112;
+  const sigGap = 14;
+  const tableHeaderH = 32;
+  const totalBlockH = getTotalBlockHeight(info.isCustomerStream, true);
+
+  let itemsH = 0;
+  for (const it of info.normalizedItems) {
+    itemsH += measureItemRowHeight(ctx, it, cols, true, showRmaSub || (it.rmaNumbers?.length > 1));
+  }
+
+  for (const cp of copiesList) {
+    const headerMeta = measureHeaderAndMetaLayout(ctx, CONTENT_W, cp.title, info, true);
+    const totalNeeded = pad * 2 + headerMeta.totalHeight + tableHeaderH + itemsH + totalBlockH + sigGap + sigH;
+    if (totalNeeded > boxH - 4) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function renderCompactDualCopyPage(info, copiesList = []) {
@@ -94466,7 +95020,7 @@ function renderCompactDualCopyPage(info, copiesList = []) {
 
     drawSignatures(ctx, innerX, y + boxH - pad - 112, innerW, info.preparedBy, true, info.isCustomerStream, info.preparedDateTime, {
       financeHead: info.financeHead,
-      accountExecutive: info.accountExecutive
+      warehouseHead: info.warehouseHead
     });
   });
 
@@ -94482,6 +95036,7 @@ function renderCompactDualCopyPage(info, copiesList = []) {
   ctx.stroke();
   ctx.restore();
 
+  ctx.save();
   ctx.font = `900 17px Arial, Helvetica, sans-serif`;
   const cutLabel = '  CUT HERE (50% US LETTER)  ';
   const tw = ctx.measureText(cutLabel).width;
@@ -94491,84 +95046,124 @@ function renderCompactDualCopyPage(info, copiesList = []) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(cutLabel, PAGE_W / 2, cutY);
+  ctx.restore();
 
   return [canvas];
 }
 
+function drawPageNumberFooter(ctx, boxY, boxH, pageNum, totalPages, copyTitle) {
+  if (totalPages <= 1) return;
+  ctx.save();
+  ctx.fillStyle = '#000000';
+  ctx.font = `700 13px "Courier New", Courier, monospace`;
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  ctx.fillText(copyTitle, MARGIN_X + 24, boxY + boxH - 26, CONTENT_W - 220);
+  ctx.textAlign = 'right';
+  ctx.fillText(`Page ${pageNum} of ${totalPages}`, MARGIN_X + CONTENT_W - 24, boxY + boxH - 26);
+  ctx.restore();
+}
+
 function renderFullPageCopy(info, copyTitle) {
-  const canvases = [];
+  const pages = [];
   const boxY = 70;
   const boxH = PAGE_H - 140;
-  const bottomLimit = boxY + boxH - 26;
   const pad = 24;
+  const footerReserve = 34;
+  const bottomLimit = boxY + boxH - pad - footerReserve;
   const innerX = MARGIN_X + pad;
   const innerW = CONTENT_W - pad * 2;
   const cols = getTableColumns(innerW);
 
-  let pageObj = createBlankPageCanvas();
-  let { canvas, ctx } = pageObj;
-  canvases.push(canvas);
-
-  const drawFrame = () => {
+  const startNewPage = (isContinuation = false) => {
+    const pageObj = createBlankPageCanvas();
+    pages.push(pageObj);
+    const { ctx } = pageObj;
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#000000';
     ctx.strokeRect(MARGIN_X, boxY, CONTENT_W, boxH);
-  };
-  drawFrame();
 
-  let curY = drawCopyHeaderAndMeta(ctx, MARGIN_X, boxY + pad, CONTENT_W, copyTitle, info, false);
-  curY = drawTableHeader(ctx, innerX, curY, innerW, cols, false);
+    if (!isContinuation) {
+      let curY = drawCopyHeaderAndMeta(ctx, MARGIN_X, boxY + pad, CONTENT_W, copyTitle, info, false);
+      curY = drawTableHeader(ctx, innerX, curY, innerW, cols, false);
+      return { pageObj, curY };
+    }
+
+    ctx.save();
+    ctx.font = `900 17px Arial, Helvetica, sans-serif`;
+    ctx.fillStyle = '#000000';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(
+      `${copyTitle} (Continued) — ${info.formHeaderTitle} • ${info.batchCount > 1 ? `Credit Memo #: ${info.claimNumber || info.rmaNumber}` : `RMA #: ${info.rmaNumber}`}`,
+      innerX,
+      boxY + pad,
+      innerW
+    );
+    ctx.restore();
+    let curY = boxY + pad + 32;
+    curY = drawTableHeader(ctx, innerX, curY, innerW, cols, false);
+    return { pageObj, curY };
+  };
+
+  let { pageObj, curY } = startNewPage(false);
+  let { ctx } = pageObj;
   const showRmaSub = info.batchCount > 1;
+  const totalBlockH = getTotalBlockHeight(info.isCustomerStream, false);
+  const sigGap = 18;
+  const sigBoxH = 134;
 
   for (let i = 0; i < info.normalizedItems.length; i++) {
     const it = info.normalizedItems[i];
     const showRowRma = showRmaSub || (it.rmaNumbers?.length > 1);
     const rowH = measureItemRowHeight(ctx, it, cols, false, showRowRma);
-    const isLast = i === info.normalizedItems.length - 1;
-    const reserveAfter = isLast ? (42 + 16 + 134) : 0;
 
-    if (curY + rowH + reserveAfter > bottomLimit) {
-      pageObj = createBlankPageCanvas();
-      canvas = pageObj.canvas;
+    if (curY + rowH > bottomLimit) {
+      const next = startNewPage(true);
+      pageObj = next.pageObj;
       ctx = pageObj.ctx;
-      canvases.push(canvas);
-      drawFrame();
-
-      ctx.font = `900 18px Arial, Helvetica, sans-serif`;
-      ctx.fillStyle = '#000000';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText(
-        `${copyTitle} (Continued) — ${info.formHeaderTitle} • ${info.batchCount > 1 ? `Credit Memo #: ${info.claimNumber || info.rmaNumber}` : `RMA #: ${info.rmaNumber}`}`,
-        innerX,
-        boxY + pad
-      );
-      curY = boxY + pad + 32;
-      curY = drawTableHeader(ctx, innerX, curY, innerW, cols, false);
+      curY = next.curY;
     }
 
     curY = drawItemRow(ctx, innerX, curY, innerW, cols, it, rowH, false, showRowRma);
   }
 
+  // Ensure Totals + Signatures never clip outside the outer frame
+  if (curY + totalBlockH + sigGap + sigBoxH > bottomLimit) {
+    const next = startNewPage(true);
+    pageObj = next.pageObj;
+    ctx = pageObj.ctx;
+    curY = next.curY;
+  }
+
   curY = drawTotalRow(ctx, innerX, curY, innerW, cols, info, false);
-  drawSignatures(ctx, innerX, curY + 18, innerW, info.preparedBy, false, info.isCustomerStream, info.preparedDateTime, {
+  drawSignatures(ctx, innerX, curY + sigGap, innerW, info.preparedBy, false, info.isCustomerStream, info.preparedDateTime, {
     financeHead: info.financeHead,
-    accountExecutive: info.accountExecutive
+    warehouseHead: info.warehouseHead
   });
 
-  return canvases;
+  pages.forEach((p, idx) => {
+    drawPageNumberFooter(p.ctx, boxY, boxH, idx + 1, pages.length, copyTitle);
+  });
+
+  return pages.map((p) => p.canvas);
 }
 
 /**
- * Generates a Base64-encoded Letter-size Plain B&W PDF attachment matching SupplierPickupFormModal.
- * Returns null gracefully if running outside a Canvas-capable browser.
+ * Generates one or more Base64-encoded US Letter Plain B&W PDF attachments matching SupplierPickupFormModal.
+ * - Default: returns a single multi-page PDF containing all copies and continuation pages.
+ * - Automatic Overflow Split: if a large batch exceeds `MAX_PDF_BASE64_CHARS` even at adaptive quality,
+ *   splits cleanly by copy (and by page parts if needed) so email attachments never fail size limits.
  */
-export function generatePickupFormPdfAttachment({
+export function generatePickupFormPdfAttachments({
   report = null,
   reports = [],
   allReports = [],
   catalogProducts = [],
   preparedByOverride = null,
+  financeHeadOverride = null,
+  warehouseHeadOverride = null,
+  isTestMode = null,
   ourCompanyName = null,
   combineIdentical = true,
   ourCopyCount = 1,
@@ -94577,12 +95172,12 @@ export function generatePickupFormPdfAttachment({
   forceStream = null,
   claimNumberOverride = '',
   supplierNameOverride = ''
-}) {
+} = {}) {
   const effectiveReports = Array.isArray(reports) && reports.length > 0
     ? reports
     : (report ? [report] : []);
   const primaryReport = effectiveReports[0];
-  if (!primaryReport || typeof document === 'undefined') return null;
+  if (!primaryReport || typeof document === 'undefined') return [];
 
   try {
     const meta = primaryReport.ai_document_metadata || {};
@@ -94607,13 +95202,9 @@ export function generatePickupFormPdfAttachment({
     const rmaNumbersList = Array.from(new Set(
       effectiveReports.map((r) => r.rma_number || r.rmaNumber || String(r.id || '')).filter(Boolean)
     ));
-    const isTest = effectiveReports.some((r) => isTestRecord(r));
-    const bc = String(primaryReport.barcode || '').trim();
-    const skuCode = String(primaryReport.code || primaryReport.sku || '').trim();
-    const matchedCatalogProd = (catalogProducts || []).find((p) =>
-      (bc && p.barcode && String(p.barcode).trim() === bc) ||
-      (skuCode && (String(p.code || '').trim() === skuCode || String(p.sku || '').trim() === skuCode))
-    );
+    const isTest = isTestMode !== null && isTestMode !== undefined
+      ? Boolean(isTestMode)
+      : effectiveReports.some((r) => isTestRecord(r));
 
     const partyCandidates = isCustomerStream
       ? [
@@ -94634,6 +95225,7 @@ export function generatePickupFormPdfAttachment({
       || (isCustomerStream ? 'Wholesale Customer' : 'Pending Assignment');
 
     const companyProfile = resolveCompanyProfile(ourCompanyName || pickup.our_company_name || meta.our_company_name);
+    const settingsSignatories = getSignatorySettings({ isTestMode: isTest });
 
     const { items: normalizedItems } = getConsolidatedPickupItems({
       report: primaryReport,
@@ -94656,6 +95248,13 @@ export function generatePickupFormPdfAttachment({
     );
 
     const pickupPhotosStats = getPickupPhotosSummary(pickup.photos);
+
+    const resolvedFinanceHead = String(
+      financeHeadOverride ?? settingsSignatories.financeHead ?? pickup.finance_head ?? ''
+    ).trim();
+    const resolvedWarehouseHead = String(
+      warehouseHeadOverride ?? settingsSignatories.warehouseHead ?? pickup.warehouse_head ?? ''
+    ).trim();
 
     const info = {
       rmaNumber,
@@ -94686,11 +95285,8 @@ export function generatePickupFormPdfAttachment({
       customerAddress: customerPickup.destination_address || pickup.customer_address || (primaryReport.store_branch && primaryReport.store_branch !== supplierName ? primaryReport.store_branch : ''),
       customerContact: customerPickup.destination_contact_phone || pickup.contact_phone || primaryReport.customer_phone || '',
       handoverDateTime: pickup.picked_up_at ? formatDateTimeYmdHm(pickup.picked_up_at) : '',
-      financeHead: pickup.finance_head || 'Analiza B. Benoza',
-      accountExecutive: (() => {
-        const rawAe = String(primaryReport.ae_name || primaryReport.customer_ae_name || '').trim();
-        return rawAe && rawAe.toLowerCase() !== 'n/a' ? rawAe : '';
-      })(),
+      financeHead: resolvedFinanceHead,
+      warehouseHead: resolvedWarehouseHead,
       truckPlate: pickup.truck_plate || customerPickup.truck_plate || '',
       driverName: pickup.driver_name || customerPickup.driver_name || primaryReport.driver_name || '',
       driverIdType: pickup.driver_id_type || '',
@@ -94705,22 +95301,27 @@ export function generatePickupFormPdfAttachment({
     const copiesList = buildPickupFormCopiesList({
       ourCopyCount,
       otherCopyCount,
-      isCustomerStream
+      isCustomerStream,
+      companyShortLabel: companyProfile.shortLabel
     });
-    if (copiesList.length === 0) return null;
+    if (copiesList.length === 0) return [];
 
-    const canUseCombinedOnePage =
+    // Measure exact height before allowing compact dual-copy mode so nothing ever clips or overlaps
+    const measureCanvas = createBlankPageCanvas();
+    const useCompactDualCopy =
       layoutMode !== 'separated' &&
       layoutMode !== 'full_page' &&
-      normalizedItems.length < 4 &&
-      copiesList.length === 2;
+      canFitCompactDualCopy(measureCanvas.ctx, info, copiesList);
 
-    const canvases = canUseCombinedOnePage
-      ? renderCompactDualCopyPage(info, copiesList)
-      : copiesList.flatMap((cp) => renderFullPageCopy(info, cp.title));
+    const copyGroups = useCompactDualCopy
+      ? [{ fileSlug: 'Dual-Copy', pages: renderCompactDualCopyPage(info, copiesList) }]
+      : copiesList.map((cp) => ({
+          fileSlug: cp.fileSlug,
+          pages: renderFullPageCopy(info, cp.title)
+        }));
 
-    const encodeAtQuality = (quality) => {
-      const jpegPages = canvases.map((c) => {
+    const encodePages = (pages, quality) => {
+      const jpegPages = pages.map((c) => {
         const dataUrl = c.toDataURL('image/jpeg', quality);
         const b64 = dataUrl.split(',')[1] || '';
         return base64ToUint8(b64);
@@ -94729,32 +95330,37 @@ export function generatePickupFormPdfAttachment({
       return uint8ToBase64(pdfBytes);
     };
 
-    let base64Pdf = encodeAtQuality(0.82);
-    if (base64Pdf.length > 2_400_000) {
-      base64Pdf = encodeAtQuality(0.65);
-    }
+    const plannedChunks = planPdfAttachmentChunks(copyGroups, encodePages, MAX_PDF_BASE64_CHARS);
 
     const safeRef = sanitizeFilenamePart(claimNumber || rmaNumber);
     const saveTs = formatSaveFileTimestamp(new Date());
-    const filename = isCustomerStream
+    const basePrefix = isCustomerStream
       ? (isReplacementForm
-        ? `Customer-Buffer-Replacement-Form-${safeRef} ${saveTs}.pdf`
-        : `Customer-Credit-Handover-Form-${safeRef} ${saveTs}.pdf`)
+        ? `Customer-Buffer-Replacement-Form-${safeRef}`
+        : `Customer-Credit-Handover-Form-${safeRef}`)
       : (isReplacementForm
-        ? `Replacement-Form-${safeRef} ${saveTs}.pdf`
-        : `Debit-Claim-Form-${safeRef} ${saveTs}.pdf`);
+        ? `Replacement-Form-${safeRef}`
+        : `Debit-Claim-Form-${safeRef}`);
 
-    return {
-      filename,
-      content: base64Pdf,
+    return plannedChunks.map((chunk) => ({
+      filename: `${basePrefix}${chunk.suffix} ${saveTs}.pdf`,
+      content: chunk.content,
       encoding: 'base64',
       contentType: 'application/pdf',
-      pageCount: canvases.length
-    };
+      pageCount: chunk.pageCount
+    }));
   } catch (err) {
-    console.warn('Could not generate pickup PDF attachment:', err);
-    return null;
+    console.warn('Could not generate pickup PDF attachment(s):', err);
+    return [];
   }
+}
+
+/**
+ * Backward-compatible single-attachment wrapper returning the first generated PDF attachment.
+ */
+export function generatePickupFormPdfAttachment(options = {}) {
+  const list = generatePickupFormPdfAttachments(options);
+  return list[0] || null;
 }
 
 --- END FILE: src/utils/pickupFormPdf.js ---
@@ -98963,6 +99569,151 @@ export function generateExcelReportRefNumber({
 
 
 --- END FILE: src/utils/rmaHelpers.js ---
+
+--- START FILE: src/utils/signatorySettings.js ---
+import { supabase } from '../supabaseClient.js';
+
+/**
+ * Official Form Signatories (`Finance Head` & `Warehouse Head`) managed exclusively in Admin Settings.
+ * - Strictly separated between Live Production (`form_signatories_store`) and Test Mode (`test_form_signatories_store`).
+ * - Operational modals, printable forms, PDFs, and emails display these as read-only values,
+ *   distinct from each RMA's `Processed By` (processing staff member).
+ */
+
+export const FORM_SIGNATORIES_SETTINGS_KEY = 'form_signatories_store';
+export const TEST_FORM_SIGNATORIES_SETTINGS_KEY = 'test_form_signatories_store';
+
+export const FORM_SIGNATORIES_STORAGE_KEY = 'rma_portal_form_signatories_store';
+export const TEST_FORM_SIGNATORIES_STORAGE_KEY = 'rma_portal_test_form_signatories_store';
+
+export const DEFAULT_FORM_SIGNATORIES = Object.freeze({
+  financeHead: 'Analiza B. Benoza',
+  warehouseHead: ''
+});
+
+function getSettingsKey(isTestMode = false) {
+  return isTestMode ? TEST_FORM_SIGNATORIES_SETTINGS_KEY : FORM_SIGNATORIES_SETTINGS_KEY;
+}
+
+function getStorageKey(isTestMode = false) {
+  return isTestMode ? TEST_FORM_SIGNATORIES_STORAGE_KEY : FORM_SIGNATORIES_STORAGE_KEY;
+}
+
+export function normalizeSignatorySettings(raw) {
+  const obj = raw && typeof raw === 'object' ? raw : {};
+  const hasFinanceField = Object.prototype.hasOwnProperty.call(obj, 'financeHead') || Object.prototype.hasOwnProperty.call(obj, 'finance_head');
+  const rawFinance = hasFinanceField ? (obj.financeHead ?? obj.finance_head ?? '') : DEFAULT_FORM_SIGNATORIES.financeHead;
+  const rawWarehouse = obj.warehouseHead ?? obj.warehouse_head ?? DEFAULT_FORM_SIGNATORIES.warehouseHead;
+  return {
+    financeHead: String(rawFinance ?? '').trim(),
+    warehouseHead: String(rawWarehouse ?? '').trim()
+  };
+}
+
+function readCachedSignatories(isTestMode = false) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return { ...DEFAULT_FORM_SIGNATORIES };
+    }
+    const raw = window.localStorage.getItem(getStorageKey(isTestMode));
+    if (!raw) return { ...DEFAULT_FORM_SIGNATORIES };
+    return normalizeSignatorySettings(JSON.parse(raw));
+  } catch {
+    return { ...DEFAULT_FORM_SIGNATORIES };
+  }
+}
+
+function writeCachedSignatories(signatories, isTestMode = false) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(getStorageKey(isTestMode), JSON.stringify(signatories));
+      window.dispatchEvent(
+        new CustomEvent('rma-signatories-changed', {
+          detail: { signatories, isTestMode: Boolean(isTestMode) }
+        })
+      );
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+/**
+ * Synchronously returns cached signatory settings for the requested scope (Live or Test).
+ * Strictly isolated: Test Mode never reads Live Mode values and vice versa.
+ */
+export function getSignatorySettings({ isTestMode = false } = {}) {
+  return readCachedSignatories(Boolean(isTestMode));
+}
+
+/**
+ * Loads saved signatory settings from Supabase `rma_settings` for the requested scope
+ * and refreshes the local cache.
+ */
+export async function loadSignatorySettings({ isTestMode = false } = {}) {
+  const testFlag = Boolean(isTestMode);
+  try {
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('rma_settings')
+        .select('value')
+        .eq('key', getSettingsKey(testFlag))
+        .maybeSingle();
+
+      if (!error && data?.value) {
+        const normalized = normalizeSignatorySettings(data.value);
+        writeCachedSignatories(normalized, testFlag);
+        return normalized;
+      }
+    }
+  } catch (err) {
+    console.warn('Could not load signatory settings from Supabase:', err?.message || err);
+  }
+  return getSignatorySettings({ isTestMode: testFlag });
+}
+
+/**
+ * Persists edited Finance Head & Warehouse Head to Supabase `rma_settings` and localStorage
+ * for the requested scope (Live or Test, strictly isolated).
+ */
+export async function saveSignatorySettings(input, { isTestMode = false } = {}) {
+  const testFlag = Boolean(isTestMode);
+  const normalized = normalizeSignatorySettings(input);
+  writeCachedSignatories(normalized, testFlag);
+
+  if (supabase) {
+    const nowIso = new Date().toISOString();
+    const { error } = await supabase
+      .from('rma_settings')
+      .upsert(
+        {
+          key: getSettingsKey(testFlag),
+          value: {
+            financeHead: normalized.financeHead,
+            warehouseHead: normalized.warehouseHead,
+            finance_head: normalized.financeHead,
+            warehouse_head: normalized.warehouseHead,
+            updated_at: nowIso
+          },
+          updated_at: nowIso
+        },
+        { onConflict: 'key' }
+      );
+    if (error) {
+      throw new Error(error.message || 'Failed to save signatory settings to Supabase.');
+    }
+  }
+  return normalized;
+}
+
+/**
+ * Resets Finance Head & Warehouse Head for the requested scope back to factory defaults.
+ */
+export async function resetSignatorySettings({ isTestMode = false } = {}) {
+  return saveSignatorySettings({ ...DEFAULT_FORM_SIGNATORIES }, { isTestMode });
+}
+
+--- END FILE: src/utils/signatorySettings.js ---
 
 --- START FILE: src/utils/supplierDirectoryHelpers.js ---
 export const SUPPLIER_DIRECTORY_SETTINGS_KEY = 'supplier_directory_store';

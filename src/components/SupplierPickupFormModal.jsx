@@ -3,6 +3,7 @@ import { X, Printer, Scissors, CheckCircle2, FileCheck2, FolderOpen, Layers, Ale
 import { printIsolatedElement } from '../utils/printIsolatedElement';
 import { buildPickupFormCopiesList } from '../utils/pickupFormPdf';
 import { COMPANY_PROFILES, resolveCompanyProfile } from '../utils/companyProfiles';
+import { getSignatorySettings } from '../utils/signatorySettings';
 import {
   formatPeso,
   getConsolidatedPickupItems,
@@ -127,11 +128,12 @@ function normalizeCreditMemosToReports(creditMemos = [], allReports = []) {
             disposition: resolvedDisposition,
             claim_number: memo.credit_memo_number || linkedPickup.claim_number || '',
             customer_name: linkedPickup.customer_name || customerLabel,
-            finance_head: memo.credit_issued_by || linkedPickup.finance_head || 'Analiza B. Benoza',
+            finance_head: memo.credit_issued_by || linkedPickup.finance_head || getSignatorySettings({ isTestMode: Boolean(isTestRecord(memo) || isTestRecord(linked)) }).financeHead,
+            warehouse_head: linkedPickup.warehouse_head ?? getSignatorySettings({ isTestMode: Boolean(isTestRecord(memo) || isTestRecord(linked)) }).warehouseHead,
             pull_out_ref: memo.pull_out_ref || linkedPickup.pull_out_ref || '',
             updated_at: issuedAt,
             picked_up_at: issuedAt,
-            processed_by: memo.credit_issued_by || linkedPickup.processed_by || 'Finance'
+            processed_by: linkedPickup.processed_by || memo.processed_by || ''
           }
         }
       });
@@ -186,7 +188,7 @@ export default function SupplierPickupFormModal({
   const [ourCopyCount, setOurCopyCount] = useState(1);
   const [otherCopyCount, setOtherCopyCount] = useState(1);
   const [preparedBy, setPreparedBy] = useState('');
-  const [financeHeadName, setFinanceHeadName] = useState('Analiza B. Benoza');
+  const [settingsSignatories, setSettingsSignatories] = useState(() => getSignatorySettings({ isTestMode: false }));
   const [ourCompanyName, setOurCompanyName] = useState(COMPANY_PROFILES[0].name);
 
   const {
@@ -220,13 +222,24 @@ export default function SupplierPickupFormModal({
     }).items;
     setLayoutMode(initialItems.length >= 4 ? 'separated' : 'combined');
     const pickupMeta = primaryReport?.ai_document_metadata?.supplier_pickup || {};
+    const recordIsTest = effectiveReports.some((r) => isTestRecord(r));
     const initialPrepared = String(pickupMeta.processed_by || '')
       .replace(/\s*\([^)]*\)/g, '')
       .trim();
     setPreparedBy(initialPrepared);
-    setFinanceHeadName(String(pickupMeta.finance_head || 'Analiza B. Benoza').trim() || 'Analiza B. Benoza');
+    setSettingsSignatories(getSignatorySettings({ isTestMode: recordIsTest }));
     setOurCompanyName(resolveCompanyProfile(pickupMeta.our_company_name || primaryReport?.ai_document_metadata?.our_company_name).name);
   }, [isOpen, primaryReport?.id, primaryReport?.rma_number, effectiveReports.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onSignatoriesChanged = () => {
+      const recordIsTest = effectiveReports.some((r) => isTestRecord(r));
+      setSettingsSignatories(getSignatorySettings({ isTestMode: recordIsTest }));
+    };
+    window.addEventListener('rma-signatories-changed', onSignatoriesChanged);
+    return () => window.removeEventListener('rma-signatories-changed', onSignatoriesChanged);
+  }, [effectiveReports]);
 
   const activeCompanyProfile = useMemo(() => resolveCompanyProfile(ourCompanyName), [ourCompanyName]);
 
@@ -742,24 +755,22 @@ export default function SupplierPickupFormModal({
         </table>
       </div>
 
-      {/* Signatures Block — Pure B&W (Customer Hub 3-Column Finance/Warehouse/Customer vs. Supplier RTV Logistics/Driver/Releasing) */}
+      {/* Signatures Block — Pure B&W (Customer Hub 3-Column Read-Only Settings Signatories vs. Supplier RTV Logistics/Driver/Releasing) */}
       {isCustomerStream ? (
         <div className="pickup-signatures-block grid grid-cols-3 gap-2.5 pt-0.5 text-center bg-white text-black" data-testid="customer-form-signatures">
           <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
             <div className="text-[8px] font-bold uppercase text-black">
               FINANCE HEAD
             </div>
-            <input
-              type="text"
-              aria-label="Finance Head Name"
-              value={financeHeadName}
-              onChange={(e) => setFinanceHeadName(e.target.value)}
-              placeholder="Analiza B. Benoza"
-              className={`w-full text-center font-bold text-black bg-transparent border-0 border-b border-black focus:outline-none print:placeholder-transparent text-[10px] ${
+            <div
+              data-testid="form-finance-head-readonly"
+              title="Managed in Settings"
+              className={`w-full text-center font-bold text-black border-b border-black text-[10px] min-h-[1.15rem] ${
                 isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'
               }`}
-              title="Click to edit Finance Head name"
-            />
+            >
+              {String(settingsSignatories.financeHead || pickup.finance_head || '').trim() || '\u00A0'}
+            </div>
             <div className="text-[7.5px] text-black mt-1">Finance Head Approval</div>
             <div className="text-[7.5px] font-mono font-bold text-black whitespace-nowrap">
               Prepared: {preparedDateTime}
@@ -770,18 +781,16 @@ export default function SupplierPickupFormModal({
             <div className="text-[8px] font-bold uppercase text-black">
               WAREHOUSE HEAD
             </div>
-            <input
-              type="text"
-              aria-label="Warehouse Head / Processed By Name"
-              value={preparedBy}
-              onChange={(e) => setPreparedBy(e.target.value)}
-              placeholder="Warehouse Head / Processed By"
-              className={`w-full text-center font-bold text-black bg-transparent border-0 border-b border-black focus:outline-none print:placeholder-transparent text-[10px] ${
+            <div
+              data-testid="form-warehouse-head-readonly"
+              title="Managed in Settings"
+              className={`w-full text-center font-bold text-black border-b border-black text-[10px] min-h-[1.15rem] ${
                 isCompactMode ? 'mt-3 pb-0.5' : 'mt-5 pb-1'
               }`}
-              title="Click to edit Warehouse Head / Processed By name"
-            />
-            <div className="text-[7.5px] text-black mt-1 leading-tight">Head of Warehouse / Processed By</div>
+            >
+              {String(settingsSignatories.warehouseHead || pickup.warehouse_head || '').trim() || '\u00A0'}
+            </div>
+            <div className="text-[7.5px] text-black mt-1 leading-tight">Warehouse Head Approval</div>
           </div>
 
           <div className={`border border-black bg-white ${isCompactMode ? 'p-1.5' : 'p-2'}`}>
@@ -1033,6 +1042,37 @@ export default function SupplierPickupFormModal({
                 : `Total Output: ${totalCopiesCount} Paper${totalCopiesCount === 1 ? '' : 's'} (${totalCopiesCount} Cop${totalCopiesCount === 1 ? 'y' : 'ies'})`}
             </span>
           </div>
+
+          {isCustomerStream && (
+            <div
+              data-testid="pickup-form-signatories-banner"
+              className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300"
+            >
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span>
+                  <strong>Finance Head:</strong>{' '}
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {String(settingsSignatories.financeHead || pickup.finance_head || '').trim() || 'Not set'}
+                  </span>
+                </span>
+                <span>
+                  <strong>Warehouse Head:</strong>{' '}
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {String(settingsSignatories.warehouseHead || pickup.warehouse_head || '').trim() || 'Not set'}
+                  </span>
+                </span>
+                <span>
+                  <strong>Processed By (Staff):</strong>{' '}
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {preparedBy || 'Not specified'}
+                  </span>
+                </span>
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-bold">
+                Signatories managed in Settings
+              </span>
+            </div>
+          )}
 
           {showCombinedOverflowWarning && (
             <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[11px] font-bold flex items-center justify-between gap-2">

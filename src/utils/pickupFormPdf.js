@@ -1,6 +1,5 @@
 import {
   formatPeso,
-  formatFourChoiceOutcome,
   formatDateTimeYmdHm,
   formatSaveFileTimestamp,
   isTestRecord,
@@ -8,6 +7,13 @@ import {
   getPickupPhotosSummary
 } from './rmaHelpers.js';
 import { resolveCompanyProfile } from './companyProfiles.js';
+import { getSignatorySettings } from './signatorySettings.js';
+import {
+  resolvePickupFormDescriptor,
+  buildPickupFormSignatureBoxes
+} from './pickupFormDescriptors.js';
+
+export { resolvePickupFormDescriptor, buildPickupFormSignatureBoxes };
 
 const PAGE_W = 1700; // 8.5 in * 200 dpi
 const PAGE_H = 2200; // 11.0 in * 200 dpi
@@ -16,6 +22,10 @@ const PDF_H = 792;   // 11.0 in * 72 pt
 
 const MARGIN_X = 76;
 const CONTENT_W = PAGE_W - MARGIN_X * 2; // 1548 px
+
+// Safe Base64 cap per PDF (~1.8 MB binary) to stay well within Vercel 4.5 MB JSON body & SMTP limits
+export const MAX_PDF_BASE64_CHARS = 2_400_000;
+const ADAPTIVE_JPEG_QUALITIES = [0.82, 0.72, 0.62];
 
 const isPlaceholderSupplier = (val) => {
   const s = String(val || '').trim().toLowerCase();
@@ -56,7 +66,8 @@ export function buildPickupFormCopiesList({
       total: totalCopies,
       kind: 'ours',
       title: `COPY ${seq} OF ${totalCopies} — ${roleLabel}`,
-      shortTitle: i === 0 ? 'OUR COMPANY COPY' : 'OUR COMPANY COPY (DUPLICATE)'
+      shortTitle: i === 0 ? 'OUR COMPANY COPY' : 'OUR COMPANY COPY (DUPLICATE)',
+      fileSlug: `Copy-${seq}-Company`
     });
   }
 
@@ -76,7 +87,8 @@ export function buildPickupFormCopiesList({
       title: `COPY ${seq} OF ${totalCopies} — ${roleLabel}`,
       shortTitle: j === 0
         ? (isCustomerStream ? 'CUSTOMER COPY' : "SUPPLIER DRIVER'S COPY")
-        : (isCustomerStream ? 'CUSTOMER COPY (DUPLICATE)' : 'SUPPLIER COPY (DUPLICATE)')
+        : (isCustomerStream ? 'CUSTOMER COPY (DUPLICATE)' : 'SUPPLIER COPY (DUPLICATE)'),
+      fileSlug: `Copy-${seq}-${isCustomerStream ? 'Customer' : 'Supplier'}`
     });
   }
 
@@ -197,6 +209,86 @@ export function buildPdfFromJpegPages(jpegBytePages = [], widthPx = PAGE_W, heig
   return out;
 }
 
+/**
+ * Pure chunk planner for splitting oversized multi-page PDF attachments into clean
+ * per-copy or per-part chunks when a single PDF exceeds `maxBase64Chars`.
+ * Exported for deterministic Node unit testing.
+ */
+export function planPdfAttachmentChunks(copyGroups = [], encodePagesFn, maxBase64Chars = MAX_PDF_BASE64_CHARS) {
+  const allPages = copyGroups.flatMap((g) => g.pages || []);
+  if (allPages.length === 0) return [];
+
+  const tryEncodeAdaptive = (pages) => {
+    let best = null;
+    for (const q of ADAPTIVE_JPEG_QUALITIES) {
+      const content = encodePagesFn(pages, q);
+      best = { content, quality: q };
+      if (content.length <= maxBase64Chars) {
+        return { ...best, fits: true };
+      }
+    }
+    return { ...(best || { content: '', quality: ADAPTIVE_JPEG_QUALITIES[ADAPTIVE_JPEG_QUALITIES.length - 1] }), fits: false };
+  };
+
+  // 1. Default: single multi-page PDF containing all copies
+  const singleAttempt = tryEncodeAdaptive(allPages);
+  if (singleAttempt.fits || (copyGroups.length === 1 && allPages.length === 1)) {
+    return [
+      {
+        suffix: '',
+        content: singleAttempt.content,
+        pageCount: allPages.length
+      }
+    ];
+  }
+
+  // 2. Overflow fallback: split per copy first, then by page chunks if an individual copy still overflows
+  const chunks = [];
+  copyGroups.forEach((group, groupIdx) => {
+    const pages = Array.isArray(group.pages) ? group.pages : [];
+    if (pages.length === 0) return;
+    const copySlug = group.fileSlug || `Copy-${groupIdx + 1}`;
+    const copyAttempt = tryEncodeAdaptive(pages);
+    if (copyAttempt.fits || pages.length === 1) {
+      chunks.push({
+        suffix: `-${copySlug}`,
+        content: copyAttempt.content,
+        pageCount: pages.length
+      });
+      return;
+    }
+
+    // Sub-split a single large copy into balanced page parts that fit within maxBase64Chars
+    const subParts = [];
+    let cursor = 0;
+    while (cursor < pages.length) {
+      let end = pages.length;
+      let chosen = null;
+      while (end > cursor) {
+        const slice = pages.slice(cursor, end);
+        const attempt = tryEncodeAdaptive(slice);
+        if (attempt.fits || slice.length === 1) {
+          chosen = { content: attempt.content, pageCount: slice.length };
+          break;
+        }
+        end = cursor + Math.max(1, Math.floor((end - cursor) / 2));
+      }
+      subParts.push(chosen);
+      cursor = end;
+    }
+
+    subParts.forEach((part, partIdx) => {
+      chunks.push({
+        suffix: `-${copySlug}-Part-${partIdx + 1}-of-${subParts.length}`,
+        content: part.content,
+        pageCount: part.pageCount
+      });
+    });
+  });
+
+  return chunks;
+}
+
 function wrapTextLines(ctx, text, maxWidth) {
   const str = String(text ?? '');
   if (!str) return [''];
@@ -219,7 +311,6 @@ function wrapTextLines(ctx, text, maxWidth) {
         if (ctx.measureText(word).width <= maxWidth) {
           current = word;
         } else {
-          // Break very long token (e.g. email string without spaces)
           let chunk = '';
           for (const ch of word) {
             if (ctx.measureText(chunk + ch).width > maxWidth && chunk) {
@@ -247,10 +338,22 @@ function createBlankPageCanvas() {
   ctx.fillRect(0, 0, PAGE_W, PAGE_H);
   ctx.strokeStyle = '#000000';
   ctx.fillStyle = '#000000';
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
   return { canvas, ctx };
 }
 
-function drawBadge(ctx, x, y, text, fontSize = 17, compact = false) {
+function measureBadgeWidth(ctx, text, fontSize = 15, compact = false) {
+  ctx.save();
+  ctx.font = `900 ${fontSize}px Arial, Helvetica, sans-serif`;
+  const padX = compact ? 10 : 12;
+  const w = Math.ceil(ctx.measureText(text).width) + padX * 2;
+  ctx.restore();
+  return w;
+}
+
+function drawBadge(ctx, x, y, text, fontSize = 15, compact = false) {
+  ctx.save();
   ctx.font = `900 ${fontSize}px Arial, Helvetica, sans-serif`;
   const padX = compact ? 10 : 12;
   const h = compact ? 26 : 30;
@@ -263,42 +366,199 @@ function drawBadge(ctx, x, y, text, fontSize = 17, compact = false) {
   ctx.fillStyle = '#000000';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + padX, y + h / 2 + 1);
-  return w;
+  ctx.fillText(text, x + padX, y + h / 2 + 0.5);
+  ctx.restore();
+  return { w, h };
 }
 
-function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, compact = false) {
-  let y = startY;
+/**
+ * Computes exact layout geometry for the Header + Party/Meta block so both drawing and
+ * compact-vs-full-page overflow detection share one exact source of truth.
+ */
+function measureHeaderAndMetaLayout(ctx, width, copyTitle, info, compact = false) {
   const pad = compact ? 18 : 24;
-  const innerX = startX + pad;
   const innerW = width - pad * 2;
   const leftMaxW = innerW * 0.62;
+  const colHalf = innerW / 2;
 
-  // Company Name & Address at very top-left (always dynamically resolved from editable settings)
   const fallbackProfile = resolveCompanyProfile(info.ourCompanyName);
   const companyName = info.ourCompanyName || fallbackProfile.name;
   const companyAddress = info.ourCompanyAddress || fallbackProfile.address;
+
+  ctx.save();
+  ctx.font = `600 ${compact ? 12 : 13.5}px Arial, Helvetica, sans-serif`;
+  const addressLines = wrapTextLines(ctx, companyAddress, leftMaxW).slice(0, 2);
+  const addressLineH = compact ? 15 : 17;
+  const companyBlockH = (compact ? 21 : 25) + addressLines.length * addressLineH;
+
+  const badgeFontSize = compact ? 13.5 : 15;
+  const badgeH = compact ? 26 : 30;
+  const badgeGapX = 8;
+  const badgeGapY = 6;
+  const badgeTexts = [copyTitle.toUpperCase()];
+  if (info.batchCount > 1) badgeTexts.push(`BATCH (${info.batchCount} RMAs)`);
+  if (info.isTest) badgeTexts.push('[TEST MODE RECORD]');
+
+  const badgePlacements = [];
+  let bx = 0;
+  let by = 0;
+  for (const text of badgeTexts) {
+    const bw = measureBadgeWidth(ctx, text, badgeFontSize, compact);
+    if (bx > 0 && bx + bw > leftMaxW) {
+      bx = 0;
+      by += badgeH + badgeGapY;
+    }
+    badgePlacements.push({ text, xOffset: bx, yOffset: by, w: bw, h: badgeH });
+    bx += bw + badgeGapX;
+  }
+  const badgesTotalH = by + badgeH;
+
+  ctx.font = `900 ${compact ? 20 : 25}px Arial, Helvetica, sans-serif`;
+  const titleLines = wrapTextLines(ctx, info.formHeaderTitle, leftMaxW);
+  const titleLineH = compact ? 24 : 30;
+  const titleBlockH = titleLines.length * titleLineH;
+
+  ctx.font = `700 ${compact ? 14.5 : 16.5}px Arial, Helvetica, sans-serif`;
+  const purposeLines = wrapTextLines(ctx, `Purpose: ${info.claimPurposeLabel}`, leftMaxW).slice(0, 2);
+  const purposeLineH = compact ? 18 : 21;
+  const purposeBlockH = purposeLines.length * purposeLineH;
+
+  const leftHeaderH =
+    companyBlockH +
+    (compact ? 8 : 10) +
+    badgesTotalH +
+    (compact ? 10 : 12) +
+    titleBlockH +
+    (compact ? 4 : 6) +
+    purposeBlockH;
+  const rightHeaderH = compact ? 70 : 84;
+  const headerH = Math.max(leftHeaderH, rightHeaderH) + (compact ? 10 : 12);
+
+  // Meta box measurements
+  const emailSummary = [
+    info.supplierEmailTo ? `To: ${info.supplierEmailTo}` : '',
+    info.supplierEmailCc ? `CC: ${info.supplierEmailCc}` : ''
+  ].filter(Boolean).join(' • ');
+
+  ctx.font = `900 ${compact ? 18 : 21}px Arial, Helvetica, sans-serif`;
+  const partyNameLines = wrapTextLines(ctx, info.supplierName, colHalf - 24).slice(0, 2);
+  const partyLineH = compact ? 21 : 25;
+
+  ctx.font = `600 ${compact ? 12.5 : 13.5}px "Courier New", Courier, monospace`;
+  const emailLines = emailSummary ? wrapTextLines(ctx, emailSummary, colHalf - 24).slice(0, 2) : [];
+  const emailLineH = compact ? 15 : 17;
+
+  ctx.font = `700 ${compact ? 15.5 : 17.5}px Arial, Helvetica, sans-serif`;
+  const addrLines = info.isCustomerStream
+    ? wrapTextLines(ctx, info.customerAddress || '________________________', colHalf - 24).slice(0, 2)
+    : [];
+  const addrLineH = compact ? 19 : 22;
+
+  const leftRow1ContentH = 26 + partyNameLines.length * partyLineH + (emailLines.length > 0 ? 4 + emailLines.length * emailLineH : 0) + 8;
+  const rightRow1ContentH = info.isCustomerStream
+    ? (26 + addrLines.length * addrLineH + 8)
+    : (compact ? 54 : 62);
+  const row1H = Math.max(compact ? 56 : 66, leftRow1ContentH, rightRow1ContentH);
+  const row2H = compact ? 44 : 52;
+  const row3H = compact ? 52 : 62;
+  const metaBoxH = info.isCustomerStream ? (row1H + row3H) : (row1H + row2H + row3H);
+  const afterDividerGap = compact ? 10 : 14;
+  const afterMetaGap = compact ? 10 : 14;
+  ctx.restore();
+
+  return {
+    pad,
+    innerW,
+    leftMaxW,
+    colHalf,
+    companyName,
+    addressLines,
+    addressLineH,
+    companyBlockH,
+    badgeFontSize,
+    badgePlacements,
+    badgesTotalH,
+    titleLines,
+    titleLineH,
+    purposeLines,
+    purposeLineH,
+    headerH,
+    partyNameLines,
+    partyLineH,
+    emailLines,
+    emailLineH,
+    addrLines,
+    addrLineH,
+    row1H,
+    row2H,
+    row3H,
+    metaBoxH,
+    afterDividerGap,
+    afterMetaGap,
+    totalHeight: headerH + afterDividerGap + metaBoxH + afterMetaGap
+  };
+}
+
+function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, compact = false) {
+  const layout = measureHeaderAndMetaLayout(ctx, width, copyTitle, info, compact);
+  const {
+    pad,
+    innerW,
+    leftMaxW,
+    colHalf,
+    companyName,
+    addressLines,
+    addressLineH,
+    companyBlockH,
+    badgeFontSize,
+    badgePlacements,
+    badgesTotalH,
+    titleLines,
+    titleLineH,
+    purposeLines,
+    purposeLineH,
+    headerH,
+    partyNameLines,
+    partyLineH,
+    emailLines,
+    emailLineH,
+    addrLines,
+    addrLineH,
+    row1H,
+    row2H,
+    metaBoxH,
+    afterDividerGap,
+    afterMetaGap
+  } = layout;
+
+  const innerX = startX + pad;
+  let y = startY;
+
+  // Company Name & Address at top-left
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#000000';
   ctx.textBaseline = 'top';
+  ctx.fillStyle = '#000000';
   ctx.font = `900 ${compact ? 17 : 20}px Arial, Helvetica, sans-serif`;
   ctx.fillText(companyName.toUpperCase(), innerX, y, leftMaxW);
   ctx.font = `600 ${compact ? 12 : 13.5}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(companyAddress, innerX, y + (compact ? 20 : 24), leftMaxW);
+  addressLines.forEach((line, idx) => {
+    ctx.fillText(line, innerX, y + (compact ? 21 : 25) + idx * addressLineH, leftMaxW);
+  });
 
   // Right column info (aligned with top-right)
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#000000';
-  ctx.font = `900 ${compact ? 17 : 19}px "Courier New", Courier, monospace`;
   ctx.textBaseline = 'top';
-  ctx.fillText(info.refLineLabel, innerX + innerW, y);
-  ctx.font = `900 ${compact ? 20 : 24}px "Courier New", Courier, monospace`;
+  ctx.fillStyle = '#000000';
+  ctx.font = `900 ${compact ? 16.5 : 19}px "Courier New", Courier, monospace`;
+  ctx.fillText(info.refLineLabel, innerX + innerW, y, innerW * 0.36);
+  ctx.font = `900 ${compact ? 19.5 : 23}px "Courier New", Courier, monospace`;
   ctx.fillText(
     info.batchCount > 1 ? `BATCH: ${info.batchCount} RMAs` : `RMA #: ${info.rmaNumber}`,
     innerX + innerW,
-    y + (compact ? 22 : 26)
+    y + (compact ? 22 : 26),
+    innerW * 0.36
   );
-  ctx.font = `600 ${compact ? 14 : 15}px Arial, Helvetica, sans-serif`;
+  ctx.font = `600 ${compact ? 13.5 : 15}px Arial, Helvetica, sans-serif`;
   const slotCount = info.photoSlotCount ?? info.photoCount ?? 0;
   const totalPhotos = info.photoTotalCount ?? slotCount;
   const photoSummaryLabel = totalPhotos > 0 && totalPhotos !== slotCount
@@ -307,97 +567,89 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   const statusLine = info.isCustomerStream
     ? (info.formattedTime || info.preparedDateTime || '')
     : `${info.formattedTime ? `${info.formattedTime} • ` : ''}${photoSummaryLabel}`;
-  ctx.fillText(statusLine, innerX + innerW, y + (compact ? 47 : 54), innerW * 0.42);
+  ctx.fillText(statusLine, innerX + innerW, y + (compact ? 47 : 54), innerW * 0.36);
 
-  // Badges row below Company letterhead
-  y += compact ? 37 : 44;
-  let badgeX = innerX;
-  const bw1 = drawBadge(ctx, badgeX, y, copyTitle.toUpperCase(), compact ? 14 : 15, compact);
-  badgeX += bw1 + 10;
-  if (info.batchCount > 1) {
-    const bwBatch = drawBadge(ctx, badgeX, y, `BATCH (${info.batchCount} RMAs)`, compact ? 14 : 15, compact);
-    badgeX += bwBatch + 10;
-  }
-  if (info.isTest) {
-    drawBadge(ctx, badgeX, y, '[TEST MODE RECORD]', compact ? 14 : 15, compact);
-  }
+  // Badges row below company letterhead (auto-wraps within leftMaxW; drawBadge restores canvas state)
+  const badgesStartY = y + companyBlockH + (compact ? 8 : 10);
+  badgePlacements.forEach((bp) => {
+    drawBadge(ctx, innerX + bp.xOffset, badgesStartY + bp.yOffset, bp.text, badgeFontSize, compact);
+  });
 
-  // Title on left
+  // Form Title & Purpose strictly below badges with explicit textBaseline = 'top'
   ctx.textAlign = 'left';
-  y += compact ? 28 : 34;
-  ctx.font = `900 ${compact ? 21 : 26}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(info.formHeaderTitle, innerX, y, leftMaxW);
-  y += compact ? 25 : 31;
-  ctx.font = `700 ${compact ? 15 : 17}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(`Purpose: ${info.claimPurposeLabel}`, innerX, y, leftMaxW);
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#000000';
+  let titleY = badgesStartY + badgesTotalH + (compact ? 10 : 12);
+  ctx.font = `900 ${compact ? 20 : 25}px Arial, Helvetica, sans-serif`;
+  titleLines.forEach((line, idx) => {
+    ctx.fillText(line, innerX, titleY + idx * titleLineH, leftMaxW);
+  });
+  let purposeY = titleY + titleLines.length * titleLineH + (compact ? 4 : 6);
+  ctx.font = `700 ${compact ? 14.5 : 16.5}px Arial, Helvetica, sans-serif`;
+  purposeLines.forEach((line, idx) => {
+    ctx.fillText(line, innerX, purposeY + idx * purposeLineH, leftMaxW);
+  });
 
-  y = Math.max(y + (compact ? 22 : 26), startY + (compact ? 112 : 132));
+  // Horizontal header divider
+  const dividerY = startY + headerH;
   ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#000000';
   ctx.beginPath();
-  ctx.moveTo(innerX, y);
-  ctx.lineTo(innerX + innerW, y);
+  ctx.moveTo(innerX, dividerY);
+  ctx.lineTo(innerX + innerW, dividerY);
   ctx.stroke();
 
-  y += compact ? 10 : 14;
-
-  // Supplier, Driver, Handwritten box
+  // Party & Logistics Meta Box
   const boxX = innerX;
+  const boxY = dividerY + afterDividerGap;
   const boxW = innerW;
-  const colHalf = boxW / 2;
-
-  ctx.font = `700 ${compact ? 14 : 15}px Arial, Helvetica, sans-serif`;
-  const emailSummary = [
-    info.supplierEmailTo ? `To: ${info.supplierEmailTo}` : '',
-    info.supplierEmailCc ? `CC: ${info.supplierEmailCc}` : ''
-  ].filter(Boolean).join(' • ');
-  ctx.font = `600 ${compact ? 14 : 15}px "Courier New", Courier, monospace`;
-  const emailLines = emailSummary ? wrapTextLines(ctx, emailSummary, colHalf - 24).slice(0, 2) : [];
-
-  const row1H = compact ? (52 + emailLines.length * 16) : (62 + emailLines.length * 18);
-  const row2H = compact ? 44 : 52;
-  const row3H = compact ? 52 : 62;
-  const metaBoxH = info.isCustomerStream ? (row1H + row3H) : (row1H + row2H + row3H);
 
   ctx.lineWidth = 1.6;
-  ctx.strokeRect(boxX, y, boxW, metaBoxH);
+  ctx.strokeRect(boxX, boxY, boxW, metaBoxH);
 
   // Row 1: Party Name | Customer Address / Branch (Customer Hub) OR Truck Plate # (Supplier RTV)
   ctx.fillStyle = '#000000';
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
+  ctx.font = `700 ${compact ? 12.5 : 14}px Arial, Helvetica, sans-serif`;
   ctx.fillText(
     info.partyFieldLabel || (info.isCustomerStream ? 'CUSTOMER / STORE / ORGANIZATION NAME' : 'SUPPLIER COMPANY NAME'),
     boxX + 12,
-    y + 8
+    boxY + 8
   );
   ctx.fillText(
     info.isCustomerStream ? 'CUSTOMER ADDRESS / BRANCH' : 'TRUCK PLATE #',
     boxX + colHalf + 12,
-    y + 8
+    boxY + 8
   );
 
-  ctx.font = `900 ${compact ? 19 : 22}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(info.supplierName, boxX + 12, y + 26, colHalf - 24);
+  ctx.font = `900 ${compact ? 18 : 21}px Arial, Helvetica, sans-serif`;
+  partyNameLines.forEach((line, idx) => {
+    ctx.fillText(line, boxX + 12, boxY + 26 + idx * partyLineH, colHalf - 24);
+  });
   if (emailLines.length > 0) {
-    ctx.font = `600 ${compact ? 13 : 14}px "Courier New", Courier, monospace`;
+    const emailStartY = boxY + 26 + partyNameLines.length * partyLineH + 4;
+    ctx.font = `600 ${compact ? 12.5 : 13.5}px "Courier New", Courier, monospace`;
     emailLines.forEach((line, idx) => {
-      ctx.fillText(line, boxX + 12, y + (compact ? 48 : 54) + idx * (compact ? 16 : 18), colHalf - 24);
+      ctx.fillText(line, boxX + 12, emailStartY + idx * emailLineH, colHalf - 24);
     });
   }
 
   if (info.isCustomerStream) {
-    ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
-    ctx.fillText(info.customerAddress || '________________________', boxX + colHalf + 12, y + 27, colHalf - 24);
+    ctx.font = `700 ${compact ? 15.5 : 17.5}px Arial, Helvetica, sans-serif`;
+    addrLines.forEach((line, idx) => {
+      ctx.fillText(line, boxX + colHalf + 12, boxY + 26 + idx * addrLineH, colHalf - 24);
+    });
 
-    // Customer Stream Row 2: Date & Time | Processed By (no Driver/Plate/ID/Contact rows)
-    const custR2Y = y + row1H;
+    // Customer Stream Row 2: Date & Time | Processed By (Staff)
+    const custR2Y = boxY + row1H;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(boxX, custR2Y);
     ctx.lineTo(boxX + boxW, custR2Y);
     ctx.stroke();
 
-    ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
+    ctx.font = `700 ${compact ? 12.5 : 14}px Arial, Helvetica, sans-serif`;
     ctx.fillText('DATE & TIME (YYYY-MM-DD HH:mm)', boxX + 12, custR2Y + 7);
     ctx.fillText('PROCESSED BY', boxX + colHalf + 12, custR2Y + 7);
 
@@ -407,15 +659,15 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
     ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
     ctx.fillText(info.preparedBy || '________________________', boxX + colHalf + 12, custR2Y + (compact ? 26 : 31), colHalf - 24);
 
-    return y + metaBoxH + (compact ? 10 : 14);
+    return boxY + metaBoxH + afterMetaGap;
   }
 
   ctx.font = `700 ${compact ? 18 : 20}px "Courier New", Courier, monospace`;
-  ctx.fillText(info.truckPlate || '________________________', boxX + colHalf + 12, y + 27, colHalf - 24);
+  ctx.fillText(info.truckPlate || '________________________', boxX + colHalf + 12, boxY + 27, colHalf - 24);
 
   // Row 2: Driver / Representative Name | Valid Gov't ID (Supplier RTV)
-  const r2Y = y + row1H;
-  ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
+  const r2Y = boxY + row1H;
+  ctx.font = `700 ${compact ? 12.5 : 14}px Arial, Helvetica, sans-serif`;
   ctx.fillText('DRIVER / REPRESENTATIVE NAME', boxX + 12, r2Y + 4);
   ctx.fillText("VALID PH GOV'T / LEGAL ID #", boxX + colHalf + 12, r2Y + 4);
   ctx.font = `700 ${compact ? 17 : 19}px Arial, Helvetica, sans-serif`;
@@ -434,7 +686,7 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   ctx.lineTo(boxX + boxW, r3Y);
   ctx.stroke();
 
-  ctx.font = `700 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
+  ctx.font = `700 ${compact ? 12.5 : 14}px Arial, Helvetica, sans-serif`;
   ctx.fillText('PICKUP DATE & TIME (YYYY-MM-DD HH:mm) (DRIVER WRITES)', boxX + 12, r3Y + 7);
   ctx.fillText('DRIVER CONTACT # (DRIVER WRITES)', boxX + colHalf + 12, r3Y + 7);
 
@@ -446,32 +698,33 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   ctx.lineTo(boxX + boxW - 12, r3Y + metaBoxH - row1H - row2H - 10);
   ctx.stroke();
 
-  return y + metaBoxH + (compact ? 10 : 14);
+  return boxY + metaBoxH + afterMetaGap;
 }
 
 function getTableColumns(width) {
-  // Proportions sum to 1.0: #, Desc/SKU, Expiry, Qty, Unit Price, Line Total
   const w0 = 48;
   const w2 = 225;
   const w3 = 270;
-  const w4 = 165;
-  const w5 = 175;
+  const w4 = 175;
+  const w5 = 185;
   const w1 = width - (w0 + w2 + w3 + w4 + w5);
   return [
     { x: 0, w: w0, label: '#', align: 'center' },
     { x: w0, w: w1, label: 'ITEM DESCRIPTION / SKU', align: 'left' },
     { x: w0 + w1, w: w2, label: 'EXPIRY DATE (YYYY-MM-DD)', align: 'center' },
     { x: w0 + w1 + w2, w: w3, label: 'QTY (CONVERTED TO PCS)', align: 'right' },
-    { x: w0 + w1 + w2 + w3, w: w4, label: 'UNIT PRICE (W/ VAT)', align: 'right' },
-    { x: w0 + w1 + w2 + w3 + w4, w: w5, label: 'LINE TOTAL (W/ VAT)', align: 'right' }
+    { x: w0 + w1 + w2 + w3, w: w4, label: 'UNIT PRICE (W/ 12% VAT)', align: 'right' },
+    { x: w0 + w1 + w2 + w3 + w4, w: w5, label: 'LINE TOTAL (W/ 12% VAT)', align: 'right' }
   ];
 }
 
 function drawTableHeader(ctx, tableX, y, tableW, cols, compact = false) {
   const h = compact ? 32 : 38;
+  ctx.save();
   ctx.lineWidth = 1.8;
+  ctx.strokeStyle = '#000000';
   ctx.strokeRect(tableX, y, tableW, h);
-  ctx.font = `900 ${compact ? 13 : 14}px Arial, Helvetica, sans-serif`;
+  ctx.font = `900 ${compact ? 12.5 : 13.5}px Arial, Helvetica, sans-serif`;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#000000';
 
@@ -487,11 +740,13 @@ function drawTableHeader(ctx, tableX, y, tableW, cols, compact = false) {
     const textX = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 8 : cx + 8);
     ctx.fillText(c.label, textX, y + h / 2 + 1, c.w - 14);
   });
+  ctx.restore();
 
   return y + h;
 }
 
 function measureItemRowHeight(ctx, it, cols, compact = false, showRmaLine = false) {
+  ctx.save();
   ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
   const nameLines = wrapTextLines(ctx, it.name, cols[1].w - 16);
   const lineH = compact ? 20 : 23;
@@ -501,11 +756,14 @@ function measureItemRowHeight(ctx, it, cols, compact = false, showRmaLine = fals
     const rmaLines = wrapTextLines(ctx, `RMAs: ${it.rmaNumbers.join(', ')}`, cols[1].w - 16);
     extraRmaH = rmaLines.length * (compact ? 15 : 17);
   }
+  ctx.restore();
   return Math.max(compact ? 42 : 48, 12 + nameLines.length * lineH + (compact ? 16 : 19) + extraRmaH);
 }
 
 function drawItemRow(ctx, tableX, y, tableW, cols, it, rowH, compact = false, showRmaLine = false) {
+  ctx.save();
   ctx.lineWidth = 1.4;
+  ctx.strokeStyle = '#000000';
   ctx.strokeRect(tableX, y, tableW, rowH);
   ctx.fillStyle = '#000000';
   ctx.textBaseline = 'top';
@@ -566,12 +824,21 @@ function drawItemRow(ctx, tableX, y, tableW, cols, it, rowH, compact = false, sh
   ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
   ctx.fillText(formatPeso(it.lineTotal), tableX + cols[5].x + cols[5].w - 8, y + 8, cols[5].w - 14);
 
+  ctx.restore();
   return y + rowH;
+}
+
+function getTotalBlockHeight(isCustomerStream, compact = false) {
+  const mainH = compact ? 36 : 42;
+  const vatSubH = isCustomerStream ? (compact ? 26 : 30) : 0;
+  return mainH + vatSubH;
 }
 
 function drawTotalRow(ctx, tableX, y, tableW, cols, info, compact = false) {
   const h = compact ? 36 : 42;
+  ctx.save();
   ctx.lineWidth = 2.0;
+  ctx.strokeStyle = '#000000';
   ctx.strokeRect(tableX, y, tableW, h);
   ctx.fillStyle = '#000000';
   ctx.textBaseline = 'middle';
@@ -598,8 +865,8 @@ function drawTotalRow(ctx, tableX, y, tableW, cols, info, compact = false) {
   ctx.font = `900 ${compact ? 16 : 18}px "Courier New", Courier, monospace`;
   ctx.fillText(`${info.grandTotalPieces.toLocaleString()} pcs`, col4X - 8, y + h / 2 + 1, cols[3].w - 14);
 
-  ctx.font = `700 ${compact ? 14 : 15}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(info.isCustomerStream ? 'Grand Total (w/ VAT):' : 'Total Value:', col5X - 8, y + h / 2 + 1, cols[4].w - 14);
+  ctx.font = `700 ${compact ? 13.5 : 14.5}px Arial, Helvetica, sans-serif`;
+  ctx.fillText(info.isCustomerStream ? 'Grand Total (w/ 12% VAT):' : 'Total Value:', col5X - 8, y + h / 2 + 1, cols[4].w - 14);
 
   ctx.font = `900 ${compact ? 17 : 19}px "Courier New", Courier, monospace`;
   ctx.fillText(formatPeso(info.grandTotalValue), tableX + tableW - 8, y + h / 2 + 1, cols[5].w - 14);
@@ -622,125 +889,8 @@ function drawTotalRow(ctx, tableX, y, tableW, cols, info, compact = false) {
     nextY += vatSubH;
   }
 
+  ctx.restore();
   return nextY;
-}
-
-export function resolvePickupFormDescriptor({
-  primaryReport = {},
-  forceStream = null,
-  claimNumberOverride = ''
-} = {}) {
-  const meta = primaryReport?.ai_document_metadata || {};
-  const pickup = meta.supplier_pickup || {};
-  const outcome = formatFourChoiceOutcome(primaryReport || {});
-  const rmaNumber = primaryReport?.rma_number || primaryReport?.rmaNumber || primaryReport?.id || 'N/A';
-
-  const normalizedForceStream = String(forceStream || '').trim().toLowerCase();
-  const isCustomerStream = normalizedForceStream === 'customer'
-    ? true
-    : normalizedForceStream === 'supplier'
-      ? false
-      : primaryReport?.rma_type !== 'supplier_outbound';
-
-  const dispositionCode = String(pickup.disposition || meta.simple_rtv_disposition || primaryReport?.disposition || '').toLowerCase();
-  const claimNumber = claimNumberOverride || outcome.claimNumber || pickup.claim_number || '';
-  const isReplacementForm =
-    dispositionCode === 'supplier_exchange' ||
-    dispositionCode === 'customer_exchange' ||
-    dispositionCode === 'replacement' ||
-    String(claimNumber || '').toUpperCase().startsWith('REP-') ||
-    outcome.choiceKey === 'replacement';
-
-  const formHeaderTitle = isCustomerStream
-    ? (isReplacementForm
-      ? 'CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM'
-      : 'CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM')
-    : (isReplacementForm
-      ? 'SUPPLIER REPLACEMENT / EXCHANGE & PICKUP FORM'
-      : 'SUPPLIER DEBIT CLAIM & PICKUP VALIDATION FORM');
-
-  const claimPurposeLabel = isCustomerStream
-    ? (isReplacementForm
-      ? '1-to-1 Replacement / Good Stock Exchange with Customer'
-      : 'Customer Return Accepted for Credit Memo / Account Deduction')
-    : (isReplacementForm
-      ? 'Return to Supplier for Replacement / Exchange'
-      : 'Return to Supplier for Debit Claim / AP Deduction');
-
-  const refLineLabel = isCustomerStream
-    ? (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`)
-    : (isReplacementForm ? `Replacement Ref #: ${claimNumber || rmaNumber}` : `Credit Memo #: ${claimNumber || rmaNumber}`);
-
-  return {
-    isCustomerStream,
-    isReplacementForm,
-    claimNumber,
-    rmaNumber,
-    formHeaderTitle,
-    claimPurposeLabel,
-    refLineLabel,
-    outcome
-  };
-}
-
-export function buildPickupFormSignatureBoxes({
-  isCustomerStream = false,
-  preparedBy = '',
-  preparedDateTime = '',
-  customerSigners = {}
-} = {}) {
-  const rawAe = String(customerSigners?.accountExecutive || '').trim();
-  const cleanAe = rawAe && rawAe.toLowerCase() !== 'n/a' ? rawAe : '';
-
-  if (isCustomerStream) {
-    return [
-      {
-        title: 'FINANCE HEAD',
-        name: String(customerSigners?.financeHead || 'Analiza B. Benoza').trim() || 'Analiza B. Benoza',
-        footer: 'Finance Head Approval',
-        subFooter: '',
-        preparedDateTime: preparedDateTime || ''
-      },
-      {
-        title: 'WAREHOUSE HEAD',
-        name: String(preparedBy || '').trim(),
-        footer: 'Head of Warehouse / Processed By',
-        subFooter: '',
-        preparedDateTime: ''
-      },
-      {
-        title: 'CUSTOMER / STORE REPRESENTATIVE',
-        name: '',
-        footer: 'Received & Acknowledged',
-        subFooter: 'Signature Over Printed Name & Date',
-        preparedDateTime: ''
-      }
-    ];
-  }
-
-  return [
-    {
-      title: 'PREPARED BY (LOGISTICS / WAREHOUSE)',
-      name: preparedBy,
-      footer: 'Printed Name & Date',
-      subFooter: '',
-      preparedDateTime: preparedDateTime || ''
-    },
-    {
-      title: "SUPPLIER DRIVER'S SIGNATURE",
-      name: '',
-      footer: 'Signature Over Printed Name & Date',
-      subFooter: '',
-      preparedDateTime: ''
-    },
-    {
-      title: "RELEASING STAFF'S SIGNATURE",
-      name: '',
-      footer: 'Verified & Released (Sign & Date)',
-      subFooter: '',
-      preparedDateTime: ''
-    }
-  ];
 }
 
 function drawSignatures(ctx, innerX, y, innerW, preparedBy, compact = false, isCustomerStream = false, preparedDateTime = '', customerSigners = {}) {
@@ -755,9 +905,11 @@ function drawSignatures(ctx, innerX, y, innerW, preparedBy, compact = false, isC
     customerSigners
   });
 
+  ctx.save();
   boxes.forEach((b, idx) => {
     const bx = innerX + idx * (boxW + gap);
     ctx.lineWidth = 1.6;
+    ctx.strokeStyle = '#000000';
     ctx.strokeRect(bx, y, boxW, boxH);
 
     ctx.fillStyle = '#000000';
@@ -790,8 +942,36 @@ function drawSignatures(ctx, innerX, y, innerW, preparedBy, compact = false, isC
       ctx.fillText(b.subFooter, bx + boxW / 2, lineY + (compact ? 20 : 23), boxW - 14);
     }
   });
+  ctx.restore();
 
   return y + boxH;
+}
+
+function canFitCompactDualCopy(ctx, info, copiesList = []) {
+  if (copiesList.length !== 2) return false;
+  const boxH = 950;
+  const pad = 18;
+  const innerW = CONTENT_W - pad * 2;
+  const cols = getTableColumns(innerW);
+  const showRmaSub = info.batchCount > 1;
+  const sigH = 112;
+  const sigGap = 14;
+  const tableHeaderH = 32;
+  const totalBlockH = getTotalBlockHeight(info.isCustomerStream, true);
+
+  let itemsH = 0;
+  for (const it of info.normalizedItems) {
+    itemsH += measureItemRowHeight(ctx, it, cols, true, showRmaSub || (it.rmaNumbers?.length > 1));
+  }
+
+  for (const cp of copiesList) {
+    const headerMeta = measureHeaderAndMetaLayout(ctx, CONTENT_W, cp.title, info, true);
+    const totalNeeded = pad * 2 + headerMeta.totalHeight + tableHeaderH + itemsH + totalBlockH + sigGap + sigH;
+    if (totalNeeded > boxH - 4) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function renderCompactDualCopyPage(info, copiesList = []) {
@@ -831,7 +1011,7 @@ function renderCompactDualCopyPage(info, copiesList = []) {
 
     drawSignatures(ctx, innerX, y + boxH - pad - 112, innerW, info.preparedBy, true, info.isCustomerStream, info.preparedDateTime, {
       financeHead: info.financeHead,
-      accountExecutive: info.accountExecutive
+      warehouseHead: info.warehouseHead
     });
   });
 
@@ -847,6 +1027,7 @@ function renderCompactDualCopyPage(info, copiesList = []) {
   ctx.stroke();
   ctx.restore();
 
+  ctx.save();
   ctx.font = `900 17px Arial, Helvetica, sans-serif`;
   const cutLabel = '  CUT HERE (50% US LETTER)  ';
   const tw = ctx.measureText(cutLabel).width;
@@ -856,84 +1037,124 @@ function renderCompactDualCopyPage(info, copiesList = []) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(cutLabel, PAGE_W / 2, cutY);
+  ctx.restore();
 
   return [canvas];
 }
 
+function drawPageNumberFooter(ctx, boxY, boxH, pageNum, totalPages, copyTitle) {
+  if (totalPages <= 1) return;
+  ctx.save();
+  ctx.fillStyle = '#000000';
+  ctx.font = `700 13px "Courier New", Courier, monospace`;
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  ctx.fillText(copyTitle, MARGIN_X + 24, boxY + boxH - 26, CONTENT_W - 220);
+  ctx.textAlign = 'right';
+  ctx.fillText(`Page ${pageNum} of ${totalPages}`, MARGIN_X + CONTENT_W - 24, boxY + boxH - 26);
+  ctx.restore();
+}
+
 function renderFullPageCopy(info, copyTitle) {
-  const canvases = [];
+  const pages = [];
   const boxY = 70;
   const boxH = PAGE_H - 140;
-  const bottomLimit = boxY + boxH - 26;
   const pad = 24;
+  const footerReserve = 34;
+  const bottomLimit = boxY + boxH - pad - footerReserve;
   const innerX = MARGIN_X + pad;
   const innerW = CONTENT_W - pad * 2;
   const cols = getTableColumns(innerW);
 
-  let pageObj = createBlankPageCanvas();
-  let { canvas, ctx } = pageObj;
-  canvases.push(canvas);
-
-  const drawFrame = () => {
+  const startNewPage = (isContinuation = false) => {
+    const pageObj = createBlankPageCanvas();
+    pages.push(pageObj);
+    const { ctx } = pageObj;
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#000000';
     ctx.strokeRect(MARGIN_X, boxY, CONTENT_W, boxH);
-  };
-  drawFrame();
 
-  let curY = drawCopyHeaderAndMeta(ctx, MARGIN_X, boxY + pad, CONTENT_W, copyTitle, info, false);
-  curY = drawTableHeader(ctx, innerX, curY, innerW, cols, false);
+    if (!isContinuation) {
+      let curY = drawCopyHeaderAndMeta(ctx, MARGIN_X, boxY + pad, CONTENT_W, copyTitle, info, false);
+      curY = drawTableHeader(ctx, innerX, curY, innerW, cols, false);
+      return { pageObj, curY };
+    }
+
+    ctx.save();
+    ctx.font = `900 17px Arial, Helvetica, sans-serif`;
+    ctx.fillStyle = '#000000';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(
+      `${copyTitle} (Continued) — ${info.formHeaderTitle} • ${info.batchCount > 1 ? `Credit Memo #: ${info.claimNumber || info.rmaNumber}` : `RMA #: ${info.rmaNumber}`}`,
+      innerX,
+      boxY + pad,
+      innerW
+    );
+    ctx.restore();
+    let curY = boxY + pad + 32;
+    curY = drawTableHeader(ctx, innerX, curY, innerW, cols, false);
+    return { pageObj, curY };
+  };
+
+  let { pageObj, curY } = startNewPage(false);
+  let { ctx } = pageObj;
   const showRmaSub = info.batchCount > 1;
+  const totalBlockH = getTotalBlockHeight(info.isCustomerStream, false);
+  const sigGap = 18;
+  const sigBoxH = 134;
 
   for (let i = 0; i < info.normalizedItems.length; i++) {
     const it = info.normalizedItems[i];
     const showRowRma = showRmaSub || (it.rmaNumbers?.length > 1);
     const rowH = measureItemRowHeight(ctx, it, cols, false, showRowRma);
-    const isLast = i === info.normalizedItems.length - 1;
-    const reserveAfter = isLast ? (42 + 16 + 134) : 0;
 
-    if (curY + rowH + reserveAfter > bottomLimit) {
-      pageObj = createBlankPageCanvas();
-      canvas = pageObj.canvas;
+    if (curY + rowH > bottomLimit) {
+      const next = startNewPage(true);
+      pageObj = next.pageObj;
       ctx = pageObj.ctx;
-      canvases.push(canvas);
-      drawFrame();
-
-      ctx.font = `900 18px Arial, Helvetica, sans-serif`;
-      ctx.fillStyle = '#000000';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText(
-        `${copyTitle} (Continued) — ${info.formHeaderTitle} • ${info.batchCount > 1 ? `Credit Memo #: ${info.claimNumber || info.rmaNumber}` : `RMA #: ${info.rmaNumber}`}`,
-        innerX,
-        boxY + pad
-      );
-      curY = boxY + pad + 32;
-      curY = drawTableHeader(ctx, innerX, curY, innerW, cols, false);
+      curY = next.curY;
     }
 
     curY = drawItemRow(ctx, innerX, curY, innerW, cols, it, rowH, false, showRowRma);
   }
 
+  // Ensure Totals + Signatures never clip outside the outer frame
+  if (curY + totalBlockH + sigGap + sigBoxH > bottomLimit) {
+    const next = startNewPage(true);
+    pageObj = next.pageObj;
+    ctx = pageObj.ctx;
+    curY = next.curY;
+  }
+
   curY = drawTotalRow(ctx, innerX, curY, innerW, cols, info, false);
-  drawSignatures(ctx, innerX, curY + 18, innerW, info.preparedBy, false, info.isCustomerStream, info.preparedDateTime, {
+  drawSignatures(ctx, innerX, curY + sigGap, innerW, info.preparedBy, false, info.isCustomerStream, info.preparedDateTime, {
     financeHead: info.financeHead,
-    accountExecutive: info.accountExecutive
+    warehouseHead: info.warehouseHead
   });
 
-  return canvases;
+  pages.forEach((p, idx) => {
+    drawPageNumberFooter(p.ctx, boxY, boxH, idx + 1, pages.length, copyTitle);
+  });
+
+  return pages.map((p) => p.canvas);
 }
 
 /**
- * Generates a Base64-encoded Letter-size Plain B&W PDF attachment matching SupplierPickupFormModal.
- * Returns null gracefully if running outside a Canvas-capable browser.
+ * Generates one or more Base64-encoded US Letter Plain B&W PDF attachments matching SupplierPickupFormModal.
+ * - Default: returns a single multi-page PDF containing all copies and continuation pages.
+ * - Automatic Overflow Split: if a large batch exceeds `MAX_PDF_BASE64_CHARS` even at adaptive quality,
+ *   splits cleanly by copy (and by page parts if needed) so email attachments never fail size limits.
  */
-export function generatePickupFormPdfAttachment({
+export function generatePickupFormPdfAttachments({
   report = null,
   reports = [],
   allReports = [],
   catalogProducts = [],
   preparedByOverride = null,
+  financeHeadOverride = null,
+  warehouseHeadOverride = null,
+  isTestMode = null,
   ourCompanyName = null,
   combineIdentical = true,
   ourCopyCount = 1,
@@ -942,12 +1163,12 @@ export function generatePickupFormPdfAttachment({
   forceStream = null,
   claimNumberOverride = '',
   supplierNameOverride = ''
-}) {
+} = {}) {
   const effectiveReports = Array.isArray(reports) && reports.length > 0
     ? reports
     : (report ? [report] : []);
   const primaryReport = effectiveReports[0];
-  if (!primaryReport || typeof document === 'undefined') return null;
+  if (!primaryReport || typeof document === 'undefined') return [];
 
   try {
     const meta = primaryReport.ai_document_metadata || {};
@@ -972,13 +1193,9 @@ export function generatePickupFormPdfAttachment({
     const rmaNumbersList = Array.from(new Set(
       effectiveReports.map((r) => r.rma_number || r.rmaNumber || String(r.id || '')).filter(Boolean)
     ));
-    const isTest = effectiveReports.some((r) => isTestRecord(r));
-    const bc = String(primaryReport.barcode || '').trim();
-    const skuCode = String(primaryReport.code || primaryReport.sku || '').trim();
-    const matchedCatalogProd = (catalogProducts || []).find((p) =>
-      (bc && p.barcode && String(p.barcode).trim() === bc) ||
-      (skuCode && (String(p.code || '').trim() === skuCode || String(p.sku || '').trim() === skuCode))
-    );
+    const isTest = isTestMode !== null && isTestMode !== undefined
+      ? Boolean(isTestMode)
+      : effectiveReports.some((r) => isTestRecord(r));
 
     const partyCandidates = isCustomerStream
       ? [
@@ -999,6 +1216,7 @@ export function generatePickupFormPdfAttachment({
       || (isCustomerStream ? 'Wholesale Customer' : 'Pending Assignment');
 
     const companyProfile = resolveCompanyProfile(ourCompanyName || pickup.our_company_name || meta.our_company_name);
+    const settingsSignatories = getSignatorySettings({ isTestMode: isTest });
 
     const { items: normalizedItems } = getConsolidatedPickupItems({
       report: primaryReport,
@@ -1021,6 +1239,13 @@ export function generatePickupFormPdfAttachment({
     );
 
     const pickupPhotosStats = getPickupPhotosSummary(pickup.photos);
+
+    const resolvedFinanceHead = String(
+      financeHeadOverride ?? settingsSignatories.financeHead ?? pickup.finance_head ?? ''
+    ).trim();
+    const resolvedWarehouseHead = String(
+      warehouseHeadOverride ?? settingsSignatories.warehouseHead ?? pickup.warehouse_head ?? ''
+    ).trim();
 
     const info = {
       rmaNumber,
@@ -1051,11 +1276,8 @@ export function generatePickupFormPdfAttachment({
       customerAddress: customerPickup.destination_address || pickup.customer_address || (primaryReport.store_branch && primaryReport.store_branch !== supplierName ? primaryReport.store_branch : ''),
       customerContact: customerPickup.destination_contact_phone || pickup.contact_phone || primaryReport.customer_phone || '',
       handoverDateTime: pickup.picked_up_at ? formatDateTimeYmdHm(pickup.picked_up_at) : '',
-      financeHead: pickup.finance_head || 'Analiza B. Benoza',
-      accountExecutive: (() => {
-        const rawAe = String(primaryReport.ae_name || primaryReport.customer_ae_name || '').trim();
-        return rawAe && rawAe.toLowerCase() !== 'n/a' ? rawAe : '';
-      })(),
+      financeHead: resolvedFinanceHead,
+      warehouseHead: resolvedWarehouseHead,
       truckPlate: pickup.truck_plate || customerPickup.truck_plate || '',
       driverName: pickup.driver_name || customerPickup.driver_name || primaryReport.driver_name || '',
       driverIdType: pickup.driver_id_type || '',
@@ -1070,22 +1292,27 @@ export function generatePickupFormPdfAttachment({
     const copiesList = buildPickupFormCopiesList({
       ourCopyCount,
       otherCopyCount,
-      isCustomerStream
+      isCustomerStream,
+      companyShortLabel: companyProfile.shortLabel
     });
-    if (copiesList.length === 0) return null;
+    if (copiesList.length === 0) return [];
 
-    const canUseCombinedOnePage =
+    // Measure exact height before allowing compact dual-copy mode so nothing ever clips or overlaps
+    const measureCanvas = createBlankPageCanvas();
+    const useCompactDualCopy =
       layoutMode !== 'separated' &&
       layoutMode !== 'full_page' &&
-      normalizedItems.length < 4 &&
-      copiesList.length === 2;
+      canFitCompactDualCopy(measureCanvas.ctx, info, copiesList);
 
-    const canvases = canUseCombinedOnePage
-      ? renderCompactDualCopyPage(info, copiesList)
-      : copiesList.flatMap((cp) => renderFullPageCopy(info, cp.title));
+    const copyGroups = useCompactDualCopy
+      ? [{ fileSlug: 'Dual-Copy', pages: renderCompactDualCopyPage(info, copiesList) }]
+      : copiesList.map((cp) => ({
+          fileSlug: cp.fileSlug,
+          pages: renderFullPageCopy(info, cp.title)
+        }));
 
-    const encodeAtQuality = (quality) => {
-      const jpegPages = canvases.map((c) => {
+    const encodePages = (pages, quality) => {
+      const jpegPages = pages.map((c) => {
         const dataUrl = c.toDataURL('image/jpeg', quality);
         const b64 = dataUrl.split(',')[1] || '';
         return base64ToUint8(b64);
@@ -1094,30 +1321,35 @@ export function generatePickupFormPdfAttachment({
       return uint8ToBase64(pdfBytes);
     };
 
-    let base64Pdf = encodeAtQuality(0.82);
-    if (base64Pdf.length > 2_400_000) {
-      base64Pdf = encodeAtQuality(0.65);
-    }
+    const plannedChunks = planPdfAttachmentChunks(copyGroups, encodePages, MAX_PDF_BASE64_CHARS);
 
     const safeRef = sanitizeFilenamePart(claimNumber || rmaNumber);
     const saveTs = formatSaveFileTimestamp(new Date());
-    const filename = isCustomerStream
+    const basePrefix = isCustomerStream
       ? (isReplacementForm
-        ? `Customer-Buffer-Replacement-Form-${safeRef} ${saveTs}.pdf`
-        : `Customer-Credit-Handover-Form-${safeRef} ${saveTs}.pdf`)
+        ? `Customer-Buffer-Replacement-Form-${safeRef}`
+        : `Customer-Credit-Handover-Form-${safeRef}`)
       : (isReplacementForm
-        ? `Replacement-Form-${safeRef} ${saveTs}.pdf`
-        : `Debit-Claim-Form-${safeRef} ${saveTs}.pdf`);
+        ? `Replacement-Form-${safeRef}`
+        : `Debit-Claim-Form-${safeRef}`);
 
-    return {
-      filename,
-      content: base64Pdf,
+    return plannedChunks.map((chunk) => ({
+      filename: `${basePrefix}${chunk.suffix} ${saveTs}.pdf`,
+      content: chunk.content,
       encoding: 'base64',
       contentType: 'application/pdf',
-      pageCount: canvases.length
-    };
+      pageCount: chunk.pageCount
+    }));
   } catch (err) {
-    console.warn('Could not generate pickup PDF attachment:', err);
-    return null;
+    console.warn('Could not generate pickup PDF attachment(s):', err);
+    return [];
   }
+}
+
+/**
+ * Backward-compatible single-attachment wrapper returning the first generated PDF attachment.
+ */
+export function generatePickupFormPdfAttachment(options = {}) {
+  const list = generatePickupFormPdfAttachments(options);
+  return list[0] || null;
 }

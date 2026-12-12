@@ -28,6 +28,7 @@ import {
 import TablePagination from './TablePagination';
 import LedgerStatusModal from './LedgerStatusModal';
 import { creditMemoService } from '../services/creditMemoService';
+import { getSignatorySettings } from '../utils/signatorySettings';
 import { notificationService } from '../services/notificationService';
 import { downloadLedgerReportXlsx } from '../utils/exportLedgerXlsx';
 import {
@@ -119,7 +120,9 @@ export default function CreditMemosTab({
           pull_out_ref: pu.pull_out_ref || 'Customer Hub Resolution',
           pull_out_date: formatDateYmd(pu.picked_up_at || meta.simple_rtv_updated_at || r.created_at) || '',
           credit_issued_at: pu.picked_up_at || meta.simple_rtv_updated_at || r.created_at,
-          credit_issued_by: pu.finance_head || pu.processed_by || 'Analiza B. Benoza',
+          credit_issued_by: pu.finance_head || getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(r)) }).financeHead,
+          warehouse_head: pu.warehouse_head ?? getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(r)) }).warehouseHead,
+          processed_by: pu.processed_by || '',
           customer_ae_name: r.ae_name || '',
           consolidated_rma_numbers: [],
           consolidated_items: [],

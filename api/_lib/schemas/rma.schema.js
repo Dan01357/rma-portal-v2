@@ -78,7 +78,9 @@ export const ReorderMetadataSchema = z.object({
 
 export const SupplierPickupMetadataSchema = z.object({
   disposition: FourChoiceOutcomeEnum.optional(),
-  processed_by: z.string().min(1).optional().openapi({ example: 'Juan Dela Cruz', description: 'Mandatory manually entered Pingcon staff full name (zero auto-fill on new records)' }),
+  processed_by: z.string().min(1).optional().openapi({ example: 'Juan Dela Cruz', description: 'Staff member full name who processed the RMA/pickup (distinct from Finance Head & Warehouse Head signatories)' }),
+  finance_head: z.string().optional().openapi({ example: 'Analiza B. Benoza', description: 'Read-only Finance Head signatory snapshot resolved from Admin Settings (Live/Test isolated)' }),
+  warehouse_head: z.string().optional().openapi({ example: '', description: 'Read-only Warehouse Head signatory snapshot resolved from Admin Settings (blank until configured; Live/Test isolated)' }),
   driver_name: z.string().optional().openapi({ example: 'Pedro Penduko' }),
   driver_id_type: z.string().optional().openapi({ example: 'PhilSys National ID (PhilID / ePhilID)' }),
   driver_license_no: z.string().optional().openapi({ example: 'PSN-4801-9988-7766' }),

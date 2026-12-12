@@ -11,6 +11,7 @@ import { creditMemoService } from '../services/creditMemoService';
 import { notificationService } from '../services/notificationService';
 import { supplierDirectoryService, SUPPLIER_DIRECTORY_EVENT } from '../services/supplierDirectoryService';
 import { customerDirectoryService, CUSTOMER_DIRECTORY_EVENT } from '../services/customerDirectoryService';
+import { getSignatorySettings } from '../utils/signatorySettings';
 import {
   extractGoogleDriveFolderId,
   formatQuantityWithPackSize,
@@ -1069,7 +1070,13 @@ export default function SimpleSupplierRtvWizardModal({
             ...(isConsolidatedBatch ? { consolidated_rma_numbers: batchRmaNumbers } : {}),
             picked_up_at: null,
             updated_at: nowIso,
-            processed_by: cleanProcessedBy
+            processed_by: cleanProcessedBy,
+            ...(isSupplierStream
+              ? {}
+              : {
+                  finance_head: getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(rep)) }).financeHead,
+                  warehouse_head: getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(rep)) }).warehouseHead
+                })
           }
           : undefined;
 
@@ -1389,7 +1396,13 @@ export default function SimpleSupplierRtvWizardModal({
           drive_folder_url: currentFolderUrl || null,
           picked_up_at: repPickup.picked_up_at || pickedUpAtIso,
           updated_at: nowIso,
-          processed_by: cleanProcessedBy
+          processed_by: cleanProcessedBy,
+          ...(isSupplierStream
+            ? {}
+            : {
+                finance_head: getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(rep)) }).financeHead,
+                warehouse_head: getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(rep)) }).warehouseHead
+              })
         };
 
         const nextLocation = isSupplierStream ? 'Supplier Return Area (RTV)' : 'Customer Return Area';
@@ -2578,10 +2591,49 @@ export default function SimpleSupplierRtvWizardModal({
                     />
                   </div>
 
+                  {!isSupplierStream && (() => {
+                    const activeSignatories = getSignatorySettings({ isTestMode: Boolean(isTestMode || activeBatch.some((r) => isTestRecord(r))) });
+                    return (
+                      <div
+                        data-testid="wizard-signatories-readonly"
+                        className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                            Official Form Signatories (Read-Only)
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">
+                            Managed in Settings
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div>
+                            <div className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Finance Head</div>
+                            <div
+                              data-testid="wizard-finance-head-readonly"
+                              className="mt-0.5 px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100"
+                            >
+                              {activeSignatories.financeHead || 'Not set in Settings'}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Warehouse Head</div>
+                            <div
+                              data-testid="wizard-warehouse-head-readonly"
+                              className="mt-0.5 px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100"
+                            >
+                              {activeSignatories.warehouseHead || 'Not set in Settings (blank on form)'}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     {isSupplierStream
                       ? "Note: Pickup Date & Time, Driver Contact #, Driver Signature, and Releasing Staff's Signature stay blank on the printed Letter sheet so both parties can sign & fill physically at handover."
-                      : 'Note: Processed By pre-fills the Warehouse Head approval line on the printed Letter form alongside Finance Head and Customer / Store Representative signature lines.'}
+                      : 'Note: Processed By records the staff member who processed this RMA (shown in emails and the form Processed By field). Finance Head and Warehouse Head approval lines are filled automatically from Settings.'}
                   </p>
                 </div>
 

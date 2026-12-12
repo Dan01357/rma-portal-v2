@@ -301,7 +301,7 @@ All 4 separated ledgers provide **Download Excel (.xlsx)**, **Email Report Now**
 | **F** | `Credit Amount` | Currency | Total credited amount (PHP). |
 | **G** | `Status` | Text | 3-status lifecycle: `Generated`, `Settled`, or `Cancelled`. |
 | **H** | `Deduction SI #(s)` | Text | Optional 0, 1, or multiple Sales Invoice #(s) deducted against. |
-| **I** | `Issued By` | Text | Finance officer / staff who issued the Credit Memo. |
+| **I** | `Finance Head / Issued By` | Text | Authorized Finance Head signatory (managed in Settings, strictly isolated between Live & Test; distinct from `Processed By (Staff)`). |
 
 ### 4. Customer Replacements Report (`Customer_Replacements_Report_*.xlsx`)
 | Col | Column Header | Type | Description |

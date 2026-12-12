@@ -63,30 +63,31 @@ test('Supplier Replacement form still renders Replacement Ref # and Replacement 
 });
 
 // 2. Customer Credit Memo & Replacement Signature Blanks Fix
-test('Customer signatures have zero "N/A" and zero "(Customer Signature)" text', () => {
+test('Customer signatures separate Finance Head, Warehouse Head, and Customer Rep with zero placeholders', () => {
   const boxes = buildPickupFormSignatureBoxes({
     isCustomerStream: true,
+    preparedBy: 'Staff Member',
     preparedDateTime: '2026-12-10 13:30',
     customerSigners: {
       financeHead: 'Analiza B. Benoza',
-      accountExecutive: 'N/A'
+      warehouseHead: ''
     }
   });
   assert.equal(boxes.length, 3);
-  const [fin, ae, recv] = boxes;
+  const [fin, wh, recv] = boxes;
   assert.equal(fin.title, 'FINANCE HEAD');
   assert.equal(fin.name, 'Analiza B. Benoza');
   assert.equal(fin.preparedDateTime, '2026-12-10 13:30');
 
-  assert.equal(ae.title, 'ACCOUNT EXECUTIVE');
-  assert.equal(ae.name, '');
-  assert.notEqual(ae.name, 'N/A');
+  assert.equal(wh.title, 'WAREHOUSE HEAD');
+  assert.equal(wh.name, '');
+  assert.equal(wh.footer, 'Warehouse Head Approval');
 
-  assert.equal(recv.title, 'RECEIVED & ACKNOWLEDGED');
+  assert.equal(recv.title, 'CUSTOMER / STORE REPRESENTATIVE');
   assert.equal(recv.name, '');
   assert.ok(!recv.name.includes('(Customer Signature)'));
-  assert.equal(recv.footer, 'Signature Over Printed Name & Date');
-  assert.equal(recv.subFooter, 'Customer Authorized Rep');
+  assert.equal(recv.footer, 'Received & Acknowledged');
+  assert.equal(recv.subFooter, 'Signature Over Printed Name & Date');
 });
 
 // 3. Simplified 3-Status Lifecycle + Optional 0 / 1 / Multiple Deduction SI #(s)

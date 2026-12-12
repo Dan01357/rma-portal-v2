@@ -148,7 +148,8 @@ async function loadLedgerRecords(ledgerType, isTestMode) {
       'supplier_claims_store',
       'voided_supplier_claims_store',
       'consolidated_cm_items_store',
-      'replacement_ledger_meta_store'
+      'replacement_ledger_meta_store',
+      isTestMode ? 'test_form_signatories_store' : 'form_signatories_store'
     ])
   ]);
 
@@ -210,12 +211,15 @@ async function loadLedgerRecords(ledgerType, isTestMode) {
   if (ledgerType === 'customer_credit_memos') {
     const { data: dbMemos } = await supabase.from('credit_memos').select('*').order('credit_issued_at', { ascending: false });
     const cmStore = parseJsonSetting(settingsMap.get('consolidated_cm_items_store'), {});
+    const sigRaw = parseJsonSetting(settingsMap.get(isTestMode ? 'test_form_signatories_store' : 'form_signatories_store'), {});
+    const configuredFinanceHead = String(sigRaw?.financeHead ?? sigRaw?.finance_head ?? 'Analiza B. Benoza').trim();
     const filtered = (dbMemos || [])
       .filter((m) => Boolean(isTestRecord(m)) === Boolean(isTestMode))
       .map((m) => {
         const entry = cmStore?.[m.credit_memo_number] || {};
         return {
           ...m,
+          credit_issued_by: m.credit_issued_by || configuredFinanceHead,
           status: normalizeLedgerStatus(entry.status ?? m.status),
           deduction_si_numbers: normalizeDeductionSiNumbers(entry.deduction_si_numbers ?? m.deduction_si_numbers),
           consolidated_rma_numbers: Array.isArray(entry.rma_numbers) ? entry.rma_numbers : undefined

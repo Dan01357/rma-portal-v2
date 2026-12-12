@@ -104,7 +104,7 @@ export const LEDGER_REPORT_DEFINITIONS = {
       { header: 'Credit Amount', width: 18, type: 'currency' },
       { header: 'Status', width: 14, type: 'text' },
       { header: 'Deduction SI #(s)', width: 26, type: 'text' },
-      { header: 'Issued By', width: 22, type: 'text' }
+      { header: 'Finance Head / Issued By', width: 24, type: 'text' }
     ]
   },
   customer_replacements: {
@@ -167,7 +167,7 @@ function mapRowsForLedger(ledgerType, records = []) {
       Number(Number(m.credit_amount ?? m.amount ?? 0).toFixed(2)),
       formatLedgerStatusLabel(m.status),
       formatDeductionSiDisplay(m.deduction_si_numbers),
-      String(m.credit_issued_by || 'Analiza B. Benoza').trim()
+      String(m.credit_issued_by || m.finance_head || 'Analiza B. Benoza').trim()
     ]);
   }
   // customer_replacements

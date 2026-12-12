@@ -11,6 +11,7 @@ import {
   normalizeLedgerStatus,
   normalizeDeductionSiNumbers
 } from '../utils/ledgerHelpers';
+import { getSignatorySettings } from '../utils/signatorySettings';
 
 const CREDIT_MEMOS_STORAGE_KEY = 'rma_portal_credit_memos_v2';
 const CONSOLIDATED_CM_SETTINGS_KEY = 'consolidated_cm_items_store';
@@ -367,7 +368,7 @@ export const creditMemoService = {
       credit_amount: creditAmount,
       pull_out_ref: pullOutRef,
       pull_out_date: pullOutDate,
-      credit_issued_by: memoData.credit_issued_by || 'Analiza B. Benoza',
+      credit_issued_by: memoData.credit_issued_by || getSignatorySettings({ isTestMode: Boolean(memoData?.is_test_mode) }).financeHead,
       credit_issued_by_email: memoData.credit_issued_by_email || 'analiza@savemore.com',
       credit_issued_at: new Date().toISOString(),
       notes: packedNotes,

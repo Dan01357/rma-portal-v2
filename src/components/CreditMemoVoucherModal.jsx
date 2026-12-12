@@ -3,6 +3,7 @@ import { X, Printer, Receipt, AlertTriangle } from 'lucide-react';
 import { printIsolatedElement } from '../utils/printIsolatedElement';
 import { buildPickupFormCopiesList } from '../utils/pickupFormPdf';
 import { COMPANY_PROFILES, resolveCompanyProfile } from '../utils/companyProfiles';
+import { getSignatorySettings } from '../utils/signatorySettings';
 import {
   formatDateYmd,
   formatDateTimeYmdHm,
@@ -474,12 +475,13 @@ export default function CreditMemoVoucherModal({ isOpen, onClose, creditMemo, cr
                     {/* Signatures & Certification Grid */}
                     <div className="voucher-signatures pt-6 sm:pt-7 border-t border-black grid grid-cols-3 gap-3 text-center text-xs bg-white text-black">
                       <div className="space-y-1">
-                        <input
-                          type="text"
-                          defaultValue={memo.credit_issued_by || 'Analiza B. Benoza'}
-                          className="border-b border-black pb-1 font-bold text-black text-xs text-center w-full bg-transparent border-t-0 border-l-0 border-r-0 focus:outline-none print:border-b print:border-black"
-                          title="Click to edit Finance Head name if needed"
-                        />
+                        <div
+                          data-testid="voucher-finance-head-readonly"
+                          title="Managed in Settings"
+                          className="border-b border-black pb-1 font-bold text-black text-xs text-center w-full min-h-[1.25rem]"
+                        >
+                          {memo.credit_issued_by || getSignatorySettings({ isTestMode: Boolean(memo?.is_test_mode) }).financeHead || '\u00A0'}
+                        </div>
                         <span className="text-[10px] uppercase font-bold text-black block">
                           Finance Head
                         </span>

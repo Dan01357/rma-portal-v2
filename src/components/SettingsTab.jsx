@@ -54,6 +54,12 @@ import {
   saveCompanyProfiles,
   resetCompanyProfiles
 } from '../utils/companyProfiles';
+import {
+  getSignatorySettings,
+  loadSignatorySettings,
+  saveSignatorySettings,
+  resetSignatorySettings
+} from '../utils/signatorySettings';
 import EmailChipInput from './EmailChipInput';
 import { purchaseOrdersApi } from '../services/purchaseOrdersApi';
 import ApiKeysManagementSection from './ApiKeysManagementSection';
@@ -131,6 +137,58 @@ export default function SettingsTab({
   const [companyProfiles, setCompanyProfiles] = useState(() => getCompanyProfiles());
   const [isSavingCompanyProfiles, setIsSavingCompanyProfiles] = useState(false);
   const [companyProfilesFeedback, setCompanyProfilesFeedback] = useState(null);
+
+  // Editable Official Form Signatories (Finance Head & Warehouse Head) — Strictly Separated Live vs Test
+  const [signatories, setSignatories] = useState(() => getSignatorySettings({ isTestMode: Boolean(isTestMode) }));
+  const [isSavingSignatories, setIsSavingSignatories] = useState(false);
+  const [signatoriesFeedback, setSignatoriesFeedback] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    const scopeTest = Boolean(isTestMode);
+    setSignatories(getSignatorySettings({ isTestMode: scopeTest }));
+    setSignatoriesFeedback(null);
+    loadSignatorySettings({ isTestMode: scopeTest }).then((loaded) => {
+      if (active && loaded) {
+        setSignatories(loaded);
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [isTestMode]);
+
+  const handleSaveSignatories = async () => {
+    setIsSavingSignatories(true);
+    setSignatoriesFeedback(null);
+    try {
+      const saved = await saveSignatorySettings(signatories, { isTestMode: Boolean(isTestMode) });
+      setSignatories(saved);
+      setSignatoriesFeedback({
+        type: 'success',
+        message: `${isTestMode ? '[Test Mode] ' : '[Live] '}Official form signatories saved and synced (read-only across operational modals, forms, PDFs & emails).`
+      });
+    } catch (err) {
+      setSignatoriesFeedback({ type: 'error', message: err?.message || 'Failed to save signatory settings.' });
+    } finally {
+      setIsSavingSignatories(false);
+    }
+  };
+
+  const handleResetSignatories = async () => {
+    setIsSavingSignatories(true);
+    setSignatoriesFeedback(null);
+    try {
+      const defaults = await resetSignatorySettings({ isTestMode: Boolean(isTestMode) });
+      setSignatories(defaults);
+      setSignatoriesFeedback({
+        type: 'success',
+        message: `${isTestMode ? '[Test Mode] ' : '[Live] '}Signatories restored to defaults (Finance Head: Analiza B. Benoza, Warehouse Head: blank).`
+      });
+    } catch (err) {
+      setSignatoriesFeedback({ type: 'error', message: err?.message || 'Failed to reset signatories.' });
+    } finally {
+      setIsSavingSignatories(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -1357,6 +1415,133 @@ export default function SettingsTab({
                       : 'Product Account Executive (AE) email is also CC’d automatically when applicable.'
           }
         />
+      </div>
+
+      {/* CARD 2: OFFICIAL FORM SIGNATORIES (FINANCE HEAD & WAREHOUSE HEAD — STRICTLY SEPARATED LIVE VS TEST) */}
+      <div
+        data-testid="form-signatories-settings-card"
+        className={`bg-white dark:bg-slate-900 border rounded-3xl p-4 sm:p-7 shadow-sm space-y-5 w-full min-w-0 box-border ${
+          isTestMode
+            ? 'border-amber-300 dark:border-amber-700/80'
+            : 'border-slate-200 dark:border-slate-800'
+        }`}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+          <div className="flex items-center space-x-3 min-w-0">
+            <div className={`p-2.5 rounded-2xl border shrink-0 ${
+              isTestMode
+                ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800'
+                : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
+            }`}>
+              <Shield className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  Official Form Signatories (Finance Head &amp; Warehouse Head)
+                </h2>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border shrink-0 ${
+                  isTestMode
+                    ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300 border-amber-300 dark:border-amber-700'
+                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                }`}>
+                  {isTestMode ? 'Test Mode Sandbox' : 'Live Production'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Displayed as <strong>read-only</strong> signatories on Customer Credit Memo / Replacement forms, attached PDFs, and notification emails. Separate from each RMA&apos;s <strong>Processed By (Staff)</strong>. Live and Test Mode signatories are stored separately.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleResetSignatories}
+              disabled={isSavingSignatories}
+              data-testid="reset-signatories-btn"
+              className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Reset Defaults</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveSignatories}
+              disabled={isSavingSignatories}
+              data-testid="save-signatories-btn"
+              className={`px-4 py-2 rounded-xl text-white text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 ${
+                isTestMode
+                  ? 'bg-amber-600 hover:bg-amber-700'
+                  : 'bg-emerald-600 hover:bg-emerald-700'
+              }`}
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{isSavingSignatories ? 'Saving...' : 'Save Signatories'}</span>
+            </button>
+          </div>
+        </div>
+
+        {signatoriesFeedback && (
+          <div
+            data-testid="signatories-feedback"
+            className={`p-3 rounded-2xl text-xs font-bold flex items-center gap-2 ${
+              signatoriesFeedback.type === 'success'
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+            }`}
+          >
+            {signatoriesFeedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{signatoriesFeedback.message}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">
+            <label
+              htmlFor="settings-finance-head-input"
+              className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200"
+            >
+              Finance Head
+            </label>
+            <input
+              id="settings-finance-head-input"
+              data-testid="settings-finance-head-input"
+              type="text"
+              value={signatories.financeHead}
+              onChange={(e) => setSignatories((prev) => ({ ...prev, financeHead: e.target.value }))}
+              placeholder="e.g. Analiza B. Benoza"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
+            />
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Appears on the <strong>FINANCE HEAD</strong> approval signature block on Customer Credit Memo &amp; Replacement forms and PDFs.
+            </p>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">
+            <label
+              htmlFor="settings-warehouse-head-input"
+              className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200"
+            >
+              Warehouse Head
+            </label>
+            <input
+              id="settings-warehouse-head-input"
+              data-testid="settings-warehouse-head-input"
+              type="text"
+              value={signatories.warehouseHead}
+              onChange={(e) => setSignatories((prev) => ({ ...prev, warehouseHead: e.target.value }))}
+              placeholder="Leave blank until assigned (e.g. Juan Dela Cruz)"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
+            />
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Appears on the <strong>WAREHOUSE HEAD</strong> approval signature block (blank until configured here). Distinct from <strong>Processed By (Staff)</strong>.
+            </p>
+          </div>
+        </div>
       </div>
       </>
       )}

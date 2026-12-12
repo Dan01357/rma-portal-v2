@@ -54,7 +54,8 @@ import {
   parseSupplierDirectoryValue,
   normalizeSupplierDirectoryKey
 } from '../utils/supplierDirectoryHelpers';
-import { generatePickupFormPdfAttachment } from '../utils/pickupFormPdf';
+import { generatePickupFormPdfAttachments } from '../utils/pickupFormPdf';
+import { getSignatorySettings } from '../utils/signatorySettings';
 import { buildRmaAlertXlsxAttachment } from '../utils/rmaAlertXlsx';
 
 const splitEmailList = (raw) => {
@@ -1969,6 +1970,9 @@ export const notificationService = {
       ? meta.supplier_pickup
       : {};
     const effectiveActor = String(actorName || pickup.processed_by || meta.simple_rtv_updated_by || '').trim();
+    const emailSignatories = getSignatorySettings({ isTestMode: Boolean(isTestMode) });
+    const resolvedFinanceHead = String(emailSignatories.financeHead || pickup.finance_head || '').trim();
+    const resolvedWarehouseHead = String(emailSignatories.warehouseHead || pickup.warehouse_head || '').trim();
     const claimNo = pickup.claim_number || (String(primaryReport.notes || '').match(/\[(?:RTV|BUF):\s*([^\]]+)\]/i)?.[1]?.trim()) || '';
     const refHeadline = isBatch
       ? `${effectiveReports.length} Consolidated RMAs (${claimNo || rmaNumber})`
@@ -2155,9 +2159,18 @@ export const notificationService = {
                   <div class="col-val" style="font-family: monospace;">${escapeEmailHtml(eventTimeMdyHm)} PHT${eventDateIso ? ` <span style="color:#64748b;font-weight:600;">(ISO: ${escapeEmailHtml(eventDateIso)})</span>` : ''}</div>
                 </div>
                 <div class="row">
-                  <div class="col-label">Processed By:</div>
+                  <div class="col-label">Processed By (Staff):</div>
                   <div class="col-val">${escapeEmailHtml(effectiveActor || 'Not specified')}</div>
                 </div>
+                ${(isCustomerStream && isPickupEvent) ? `
+                <div class="row">
+                  <div class="col-label">Warehouse Head:</div>
+                  <div class="col-val">${escapeEmailHtml(resolvedWarehouseHead || 'Not set in Settings')}</div>
+                </div>
+                <div class="row">
+                  <div class="col-label">Finance Head:</div>
+                  <div class="col-val">${escapeEmailHtml(resolvedFinanceHead || 'Not set in Settings')}</div>
+                </div>` : ''}
                 ${aeSummary ? `
                 <div class="row">
                   <div class="col-label">Customer AE:</div>
@@ -2484,23 +2497,31 @@ export const notificationService = {
 
       const attachments = [];
       let pdfAttachedFilename = null;
+      const emailSignatories = getSignatorySettings({ isTestMode: testActive });
+      const resolvedFinanceHead = String(emailSignatories.financeHead || pickup.finance_head || '').trim();
+      const resolvedWarehouseHead = String(emailSignatories.warehouseHead || pickup.warehouse_head || '').trim();
       if (isPickupEvent) {
-        const pdfAttachment = generatePickupFormPdfAttachment({
+        const pdfAttachments = generatePickupFormPdfAttachments({
           report: primaryReport,
           reports: effectiveReports,
           allReports,
           catalogProducts,
           preparedByOverride: pickup.processed_by || effectiveActor || '',
+          financeHeadOverride: resolvedFinanceHead,
+          warehouseHeadOverride: resolvedWarehouseHead,
+          isTestMode: testActive,
           combineIdentical: true
         });
-        if (pdfAttachment) {
-          attachments.push({
-            filename: pdfAttachment.filename,
-            content: pdfAttachment.content,
-            encoding: 'base64',
-            contentType: 'application/pdf'
+        if (Array.isArray(pdfAttachments) && pdfAttachments.length > 0) {
+          pdfAttachments.forEach((pdfAttachment) => {
+            attachments.push({
+              filename: pdfAttachment.filename,
+              content: pdfAttachment.content,
+              encoding: 'base64',
+              contentType: 'application/pdf'
+            });
           });
-          pdfAttachedFilename = pdfAttachment.filename;
+          pdfAttachedFilename = pdfAttachments.map((a) => a.filename).join(', ');
         }
       }
 
@@ -2612,7 +2633,13 @@ export const notificationService = {
             ]
           : []),
         ...(allIntakePhotos.length > 0 ? [`Damaged / Intake Photos: ${allIntakePhotos.length} photo(s) included`] : []),
-        `Processed By: ${effectiveActor || 'Not specified'}`,
+        `Processed By (Staff): ${effectiveActor || 'Not specified'}`,
+        ...(isCustomerStream && isPickupEvent
+          ? [
+              `Warehouse Head: ${resolvedWarehouseHead || 'Not set in Settings'}`,
+              `Finance Head: ${resolvedFinanceHead || 'Not set in Settings'}`
+            ]
+          : []),
         `Event Time (YYYY-MM-DD HH:mm): ${eventTimeStr}`
       ];
 
@@ -3705,7 +3732,7 @@ export const notificationService = {
           <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:14px;font-size:12px;">
             <strong>Pickup Team &amp; Receiving Details:</strong><br/>
             Driver / Staff: <strong>${dispatchInfo.driver_name || 'N/A'}</strong> • Vehicle Plate: <strong>${dispatchInfo.truck_plate || 'N/A'}</strong><br/>
-            Received &amp; Verified By: <strong>${dispatchInfo.received_by || 'Warehouse Staff'}</strong>
+            Received &amp; Verified By (Staff): <strong>${dispatchInfo.received_by || 'Warehouse Staff'}</strong>
             ${dispatchInfo.receipt_notes ? `<br/>Notes: ${dispatchInfo.receipt_notes}` : ''}
           </div>
           <table style="width:100%;border-collapse:collapse;font-size:12px;">

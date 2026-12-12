@@ -769,3 +769,23 @@
   3. **Display-Only Multiple Suppliers per Item (From Existing Records):**
      - For an item whose barcode or SKU appears under 2+ distinct real suppliers across existing catalog/RMA records (excluding `Pending Assignment` / placeholders), assert all real suppliers render as badges in `SavedProductsTab` (Table View & Grid Cards), are searchable/filterable in the Supplier dropdown, and appear under `All Suppliers Seen in Existing Records` in `ProductEditModal`.
      - Confirm emailing and `Pending Assignment` rules remain completely unchanged.
+
+---
+
+## ⏳ PENDING VERIFICATION — Batch 2026-12-12 (Settings-Managed Signatories, Role Separation & Attached PDF Layout/Overflow)
+- **Status:** ⏳ Pending Playwright Verification
+- **Files Changed:** `src/utils/signatorySettings.js`, `src/components/SettingsTab.jsx`, `src/App.jsx`, `src/utils/pickupFormDescriptors.js`, `src/utils/pickupFormPdf.js`, `src/components/SupplierPickupFormModal.jsx`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/components/CreditMemosTab.jsx`, `src/components/CreditMemoModal.jsx`, `src/components/CreditMemoVoucherModal.jsx`, `src/components/FinanceCreditMemoTab.jsx`, `src/services/creditMemoService.js`, `src/services/notificationService.js`, `src/utils/exportLedgerXlsx.js`, `api/_lib/ledgerReportEmailHandler.js`, `api/_lib/schemas/rma.schema.js`, `api/_lib/openapiRegistry.js`
+- **What to Verify with Playwright:**
+  1. **Settings-Managed `Finance Head` & `Warehouse Head` (Strict Live vs. Test Isolation):**
+     - Open **Admin → Settings → Email & Recipients** and locate `[data-testid="form-signatories-settings-card"]`.
+     - Verify `Finance Head` defaults to `Analiza B. Benoza` and `Warehouse Head` defaults to blank (`""`).
+     - In **Test Mode**, edit `Finance Head` and `Warehouse Head` (`[data-testid="settings-finance-head-input"]`, `[data-testid="settings-warehouse-head-input"]`), click **Save Signatories** (`[data-testid="save-signatories-btn"]`), reload, and assert both persist in Test Mode while **Live Mode** signatories remain completely untouched.
+  2. **Read-Only Signatories in Operational Modals & Printables:**
+     - Open a Customer Credit Memo / Replacement resolution in `SimpleSupplierRtvWizardModal` (Step 2) → assert `[data-testid="wizard-signatories-readonly"]` displays read-only `Finance Head` & `Warehouse Head` with `"Managed in Settings"` badge, completely separate from the editable `Processed By (Staff Full Name) *` field.
+     - Open `SupplierPickupFormModal` for a Customer Credit Memo → assert `[data-testid="form-finance-head-readonly"]` and `[data-testid="form-warehouse-head-readonly"]` are read-only `<div>`s (no `<input>` editing for Finance Head / Warehouse Head), `[data-testid="pickup-form-signatories-banner"]` shows `"Signatories managed in Settings"`, and the `WAREHOUSE HEAD` footer reads `Warehouse Head Approval` (zero `"Head of Warehouse / Processed By"` text).
+  3. **Clear 3-Role Separation (`Processed By (Staff)` vs. `Warehouse Head` vs. `Finance Head`):**
+     - Confirm `Processed By` in the Customer form meta box displays the staff name who processed the RMA, while `WAREHOUSE HEAD` displays the Settings-managed Warehouse Head (or clean blank if unset) and `FINANCE HEAD` displays the Settings-managed Finance Head.
+     - Confirm generated Customer lifecycle emails show distinct rows for `Processed By (Staff):`, `Warehouse Head:`, and `Finance Head:`.
+  4. **Attached PDF Layout & Automatic Multi-Page / Multi-PDF Overflow:**
+     - Generate a Customer Credit Memo PDF in Test Mode (`[TEST MODE RECORD]` badge active) and visually inspect the rendered canvas/PDF → assert **zero overlap** between `COPY 1 OF 2` / `[TEST MODE RECORD]` badges and `CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM`.
+     - Generate a consolidated batch PDF with 8+ line items (or long multi-line product names) → assert automatic promotion out of compact dual-copy mode into full-page Letter pagination with `Page X of Y` footers and zero clipped rows/signatures.
