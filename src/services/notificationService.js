@@ -901,7 +901,7 @@ export const notificationService = {
         ? (saved?.customerFollowUpDefaultEnabled !== undefined ? Boolean(saved.customerFollowUpDefaultEnabled) : true)
         : true,
       testStepIntervalSeconds: normalizeTestStepIntervalSeconds(saved?.testStepIntervalSeconds ?? DEFAULT_FOLLOWUP_CONFIG.testStepIntervalSeconds),
-      testAutoCronEnabled: Boolean(saved?.testAutoCronEnabled)
+      testAutoCronEnabled: saved?.testAutoCronEnabled === true
     };
   },
 
@@ -918,8 +918,8 @@ export const notificationService = {
         cfg.testStepIntervalSeconds !== undefined ? cfg.testStepIntervalSeconds : prev.testStepIntervalSeconds
       ),
       testAutoCronEnabled: cfg.testAutoCronEnabled !== undefined
-        ? Boolean(cfg.testAutoCronEnabled)
-        : Boolean(prev.testAutoCronEnabled),
+        ? cfg.testAutoCronEnabled === true
+        : prev.testAutoCronEnabled === true,
       updatedAt: new Date().toISOString()
     };
     if (typeof window !== 'undefined') {

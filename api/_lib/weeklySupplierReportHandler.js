@@ -313,17 +313,33 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
     nowDate
   });
 
-  // Load RMAs, catalog products, supplier claims, and replacement ledger
+  // Load RMAs, catalog products, supplier claims, and replacement ledger (explicit lightweight columns only)
+  const WEEKLY_RMA_REPORT_COLUMNS =
+    'id, rma_number, rma_type, barcode, code, name, quantity, supplier_name, price, price_with_vat, unit_name, status, reason, explanation, si_number, dr_number, po_number, invoice_dr_number, store_branch, expiry_date, batch_lot_number, ai_document_metadata, notes, disposition, warehouse_location, inspected_by, inspected_at, ae_name, ae_email, company, audit_trail, created_at';
+  const WEEKLY_SUPPLIER_CLAIM_COLUMNS =
+    'id, claim_number, supplier_name, generated_by, total_quantity, total_claim_amount, items, status, notes, created_at, updated_at';
+  const WEEKLY_REPLACEMENT_COLUMNS =
+    'id, rma_number, replacement_ref, status, supplier_name, created_at, updated_at';
+
   let rmaRows = [];
   let catalogProducts = [];
   let supplierClaims = [];
   let replacementLedger = [];
 
   try {
-    const { data, error } = await db
+    let q = db
       .from('rma_reports')
-      .select('*')
-      .eq('rma_type', 'supplier_outbound')
+      .select(WEEKLY_RMA_REPORT_COLUMNS)
+      .eq('rma_type', 'supplier_outbound');
+    if (typeof q.not === 'function') {
+      q = q.not('status', 'eq', 'deleted');
+    }
+    if (isTestMode && typeof q.or === 'function') {
+      q = q.or(
+        'rma_number.ilike.RMA-TEST-%,notes.ilike.%[TEST_MODE]%,ai_document_metadata->>is_test.eq.true,ai_document_metadata->>test_mode.eq.true'
+      );
+    }
+    const { data, error } = await q
       .order('created_at', { ascending: false })
       .limit(2000);
     if (error) throw error;
@@ -336,17 +352,17 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
   }
 
   try {
-    const { data } = await db.from('products').select('id, barcode, code, name, supplier_name').limit(3000);
+    const { data } = await db.from('products').select('id, barcode, code, name, supplier_name, price, price_with_vat, unit_name').limit(3000);
     if (Array.isArray(data)) catalogProducts = data;
   } catch {}
 
   try {
-    const { data } = await db.from('supplier_claims').select('*').limit(1500);
+    const { data } = await db.from('supplier_claims').select(WEEKLY_SUPPLIER_CLAIM_COLUMNS).limit(1500);
     if (Array.isArray(data)) supplierClaims = data;
   } catch {}
 
   try {
-    const { data } = await db.from('replacement_ledger').select('*').limit(1500);
+    const { data } = await db.from('replacement_ledger').select(WEEKLY_REPLACEMENT_COLUMNS).limit(1500);
     if (Array.isArray(data)) replacementLedger = data;
   } catch {}
 

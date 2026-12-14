@@ -31,6 +31,62 @@ function enqueueLifecycleOp(task) {
   return next;
 }
 
+// Explicit lightweight PostgREST column lists (avoids heavy select('*') egress spikes)
+const PRODUCTS_LIGHT_SELECT_COLUMNS =
+  'id, barcode, code, name, price, price_with_vat, supplier_name, brand_name, unit_name, image_url, is_verified, ae_name, ae_email, company, sku_versions, default_version_id, barcode_role, replaces_barcode, replaced_by_barcode, created_at, updated_at';
+
+const PRODUCTS_BASE_SELECT_COLUMNS =
+  'id, barcode, code, name, price, price_with_vat, supplier_name, brand_name, unit_name, image_url, is_verified, ae_name, ae_email, company, created_at, updated_at';
+
+// Omits unused legacy blobs (`items`, `condition_grade`) and heavy per-row blobs (`audit_trail`, `paperwork_photos`)
+// from bulk list fetches; `audit_trail` & `paperwork_photos` are lazy-loaded per-row when opening a single RMA detail/audit modal.
+const RMA_REPORTS_LIST_SELECT_COLUMNS =
+  'id, rma_number, rma_type, barcode, code, name, quantity, supplier_name, price, price_with_vat, unit_name, status, location, reason, explanation, photos, si_number, dr_number, po_number, invoice_dr_number, store_branch, expiry_date, batch_lot_number, ai_document_metadata, google_drive_folder_url, google_drive_folder_id, gps_latitude, gps_longitude, gps_accuracy, gps_timestamp, reporter_name, reporter_contact, reported_by, notes, disposition, warehouse_location, inspected_by, inspected_at, ae_name, ae_email, company, parent_rma_id, is_parent, created_at';
+
+const isInlineBase64DataUrl = (val) =>
+  typeof val === 'string' && /^\s*data:image\/[a-z0-9.+-]+;base64,/i.test(val);
+
+const sanitizeRemoteImageUrl = (val) => {
+  if (typeof val !== 'string') return null;
+  const trimmed = val.trim();
+  if (!trimmed || isInlineBase64DataUrl(trimmed)) return null;
+  return trimmed;
+};
+
+const sanitizeRemotePhotoList = (list) => {
+  if (!Array.isArray(list)) return [];
+  return Array.from(
+    new Set(
+      list
+        .map((item) => (typeof item === 'string' ? sanitizeRemoteImageUrl(item) : null))
+        .filter(Boolean)
+    )
+  );
+};
+
+const stripInlineBase64FromMetadata = (value) => {
+  if (value === null || value === undefined) return value;
+  if (typeof value === 'string') {
+    return isInlineBase64DataUrl(value) ? null : value;
+  }
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => stripInlineBase64FromMetadata(item))
+      .filter((item) => item !== null && item !== undefined);
+  }
+  if (typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      const cleaned = stripInlineBase64FromMetadata(v);
+      if (cleaned !== null) {
+        out[k] = cleaned;
+      }
+    }
+    return out;
+  }
+  return value;
+};
+
 /**
  * Safe test mode resolution:
  * Accessible to authorized staff (Super Admin, Admin, Inventory Staff)
@@ -81,7 +137,9 @@ export const catalogService = {
     if (
       !type ||
       type === 'data-updated' ||
+      type === 'product-created' ||
       type === 'product-deleted' ||
+      type === 'products-bulk-deleted' ||
       type === 'barcode-verified' ||
       type === 'product-saved' ||
       type === 'product-updated' ||
@@ -218,9 +276,9 @@ export const catalogService = {
   /**
    * Smart Hybrid Photo Upload:
    * 1. Aggressively compresses photo to WebP (max 1280px, quality 0.7, ~80-180KB).
-   * 2. Primary: Uploads to Company Google Workspace Drive (/api/upload-photo) in dedicated folder.
-   * 3. Fallback: If Google Drive credentials are not yet set or offline, uploads to Supabase Storage ('rma-photos').
-   * 4. Tertiary Fallback: Offline Base64 Data URL so user never loses their submission.
+   * 2. Primary: Uploads to Company Google Workspace Drive (/api/upload-photo) with automatic retry.
+   * 3. Fallback: If Google Drive is unavailable, uploads to Supabase Storage ('rma-photos').
+   * 4. Never falls back to raw base64 data URLs in Postgres (throws error so user can retry safely).
    */
   async uploadPhoto(file, rmaNumber = 'GENERAL', category = 'damaged_items', extraMeta = {}) {
     const details = await this.uploadPhotoWithDetails(file, rmaNumber, category, extraMeta);
@@ -228,7 +286,8 @@ export const catalogService = {
   },
 
   /**
-   * Upload photo and return full details including Google Drive folder URLs
+   * Upload photo and return full details including Google Drive folder URLs.
+   * Rejects instead of returning raw `data:image/...` base64 strings to eliminate Postgres egress bloat.
    */
   async uploadPhotoWithDetails(file, rmaNumber = 'GENERAL', category = 'damaged_items', extraMeta = {}) {
     if (!file) return null;
@@ -237,85 +296,96 @@ export const catalogService = {
       const compressed = await this.compressImage(file, 1280, 0.7);
       const base64Data = await this.fileToBase64(compressed);
 
-      // 2. Primary: Attempt Google Workspace Drive upload via serverless integration
-      try {
-        const gdriveRes = await fetch('/api/upload-photo', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            fileData: base64Data,
-            fileName: compressed.name || `RMA_${rmaNumber}_${category}_${Date.now()}.webp`,
-            mimeType: compressed.type || 'image/webp',
-            rmaNumber,
-            category,
-            targetFolderId: extraMeta.targetFolderId || null,
-            sku: extraMeta.sku || extraMeta.code || null,
-            productName: extraMeta.name || extraMeta.productName || null,
-            rmaType: extraMeta.rmaType || extraMeta.rma_type || 'customer_inbound',
-            customerName: extraMeta.customerName || extraMeta.storeBranch || extraMeta.store_branch || null,
-            storeBranch: extraMeta.storeBranch || extraMeta.store_branch || null,
-            supplierName: extraMeta.supplierName || extraMeta.supplier_name || null
-          })
-        });
+      // 2. Primary: Attempt Google Workspace Drive upload via serverless integration (with 1 automatic retry)
+      let lastErrorMessage = '';
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          const gdriveRes = await fetch('/api/upload-photo', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fileData: base64Data,
+              fileName: compressed.name || `RMA_${rmaNumber}_${category}_${Date.now()}.webp`,
+              mimeType: compressed.type || 'image/webp',
+              rmaNumber,
+              category,
+              targetFolderId: extraMeta.targetFolderId || null,
+              sku: extraMeta.sku || extraMeta.code || null,
+              productName: extraMeta.name || extraMeta.productName || null,
+              rmaType: extraMeta.rmaType || extraMeta.rma_type || 'customer_inbound',
+              customerName: extraMeta.customerName || extraMeta.storeBranch || extraMeta.store_branch || null,
+              storeBranch: extraMeta.storeBranch || extraMeta.store_branch || null,
+              supplierName: extraMeta.supplierName || extraMeta.supplier_name || null
+            })
+          });
 
-        if (gdriveRes.ok) {
-          const gdriveJson = await gdriveRes.json();
-          if (gdriveJson.success && (gdriveJson.url || gdriveJson.previewUrl)) {
+          if (gdriveRes.ok) {
+            const gdriveJson = await gdriveRes.json();
+            const safeUrl = sanitizeRemoteImageUrl(gdriveJson.url || gdriveJson.previewUrl);
+            const safePreview = sanitizeRemoteImageUrl(gdriveJson.previewUrl || gdriveJson.url);
+            if (gdriveJson.success && (safeUrl || safePreview)) {
+              return {
+                url: safeUrl || safePreview,
+                previewUrl: safePreview || safeUrl,
+                rmaFolderUrl: gdriveJson.rmaFolderUrl || null,
+                rmaFolderId: gdriveJson.rmaFolderId || null,
+                fileId: gdriveJson.fileId || null,
+                provider: 'google_drive'
+              };
+            }
+            lastErrorMessage = gdriveJson?.error || gdriveJson?.message || 'Google Drive upload returned no remote URL';
+          } else {
+            lastErrorMessage = `Google Drive upload HTTP ${gdriveRes.status}`;
+          }
+        } catch (gdriveErr) {
+          lastErrorMessage = gdriveErr?.message || 'Google Drive upload network error';
+          console.warn(`Google Drive photo upload attempt ${attempt} failed:`, lastErrorMessage);
+        }
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 600));
+        }
+      }
+
+      // 3. Secondary Fallback: Supabase Storage ('rma-photos' bucket) — remote URL only, never base64
+      if (supabase) {
+        const cleanName = compressed.name ? compressed.name.replace(/[^a-zA-Z0-9._-]/g, '_') : 'photo.webp';
+        const folderPrefix = category === 'official_paperwork' ? 'paperwork' : 'reports';
+        const filePath = `${folderPrefix}/${Date.now()}-${Math.floor(Math.random() * 1000)}_${cleanName}`;
+
+        const { error } = await supabase.storage
+          .from('rma-photos')
+          .upload(filePath, compressed, {
+            cacheControl: '3600',
+            upsert: true,
+            contentType: compressed.type || 'image/webp'
+          });
+
+        if (!error) {
+          const { data: publicUrlData } = supabase.storage
+            .from('rma-photos')
+            .getPublicUrl(filePath);
+
+          const safePublicUrl = sanitizeRemoteImageUrl(publicUrlData?.publicUrl);
+          if (safePublicUrl) {
             return {
-              url: gdriveJson.url || gdriveJson.previewUrl,
-              previewUrl: gdriveJson.previewUrl || gdriveJson.url,
-              rmaFolderUrl: gdriveJson.rmaFolderUrl || null,
-              rmaFolderId: gdriveJson.rmaFolderId || null,
-              fileId: gdriveJson.fileId || null,
-              provider: 'google_drive'
+              url: safePublicUrl,
+              previewUrl: safePublicUrl,
+              provider: 'supabase'
             };
           }
-        }
-      } catch (gdriveErr) {
-        console.warn('Google Drive photo upload notice (falling back to Supabase):', gdriveErr.message);
-      }
-
-      // 3. Secondary Fallback: Supabase Storage ('rma-photos' bucket)
-      const cleanName = compressed.name ? compressed.name.replace(/[^a-zA-Z0-9._-]/g, '_') : 'photo.webp';
-      const folderPrefix = category === 'official_paperwork' ? 'paperwork' : 'reports';
-      const filePath = `${folderPrefix}/${Date.now()}-${Math.floor(Math.random() * 1000)}_${cleanName}`;
-      
-      const { data, error } = await supabase.storage
-        .from('rma-photos')
-        .upload(filePath, compressed, {
-          cacheControl: '3600',
-          upsert: true,
-          contentType: compressed.type || 'image/webp'
-        });
-
-      if (!error) {
-        const { data: publicUrlData } = supabase.storage
-          .from('rma-photos')
-          .getPublicUrl(filePath);
-
-        if (publicUrlData?.publicUrl) {
-          return {
-            url: publicUrlData.publicUrl,
-            previewUrl: publicUrlData.publicUrl,
-            provider: 'supabase'
-          };
+        } else {
+          lastErrorMessage = error.message || lastErrorMessage;
         }
       }
 
-      // 4. Tertiary Fallback: Base64 Data URL
-      return {
-        url: base64Data,
-        previewUrl: base64Data,
-        provider: 'local_base64'
-      };
+      throw new Error(
+        `Photo upload failed (${lastErrorMessage || 'Google Drive and cloud storage unavailable'}). Please retry uploading this photo.`
+      );
     } catch (err) {
-      console.warn('Photo upload exception (falling back to data URL):', err.message);
-      const b64 = await this.fileToBase64(file);
-      return {
-        url: b64,
-        previewUrl: b64,
-        provider: 'local_base64'
-      };
+      console.error('Photo upload failed (refusing to store raw base64 in Postgres):', err?.message || err);
+      throw err instanceof Error
+        ? err
+        : new Error('Photo upload failed. Please retry uploading this photo.');
     }
   },
 
@@ -681,7 +751,7 @@ export const catalogService = {
     if (existingId !== null && existingId !== undefined && /^\d+$/.test(String(existingId).trim())) {
       const { data: byId } = await supabase
         .from('products')
-        .select('*')
+        .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
         .eq('id', Number(existingId))
         .limit(1);
       if (byId && byId.length > 0) matchedRow = byId[0];
@@ -690,7 +760,7 @@ export const catalogService = {
     if (!matchedRow) {
       const { data: byBarcode } = await supabase
         .from('products')
-        .select('*')
+        .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
         .eq('barcode', cleanBarcode)
         .limit(1);
       if (byBarcode && byBarcode.length > 0) matchedRow = byBarcode[0];
@@ -894,7 +964,7 @@ export const catalogService = {
     try {
       const { data: supaRows, error: errSupa } = await supabase
         .from('products')
-        .select('*')
+        .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
         .or(`barcode.eq.${clean},code.ilike.${clean}`)
         .limit(50);
 
@@ -996,7 +1066,7 @@ export const catalogService = {
     try {
       const { data: supaItems, error } = await supabase
         .from('products')
-        .select('*')
+        .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
         .or(`name.ilike.%${clean}%,barcode.ilike.%${clean}%,code.ilike.%${clean}%`)
         .order('is_verified', { ascending: false })
         .limit(limit);
@@ -1035,21 +1105,34 @@ export const catalogService = {
   },
 
   /**
-   * FETCH ALL VERIFIED SAVED PRODUCTS FROM SUPABASE DATABASE
+   * FETCH VERIFIED SAVED PRODUCTS FROM SUPABASE DATABASE (lightweight explicit columns + bounded limit/pagination)
    */
   async getSavedProducts(options = {}) {
     const forceRefresh = Boolean(options?.forceRefresh);
+    const limit = Math.min(Math.max(Number(options?.limit) || 2500, 1), 5000);
+    const offset = Math.max(Number(options?.offset) || 0, 0);
+    const useCache = offset === 0 && !options?.limit;
     const now = Date.now();
-    if (!forceRefresh && Array.isArray(this._savedProductsCache) && now - (this._savedProductsCacheAt || 0) < 300_000) {
+    if (useCache && !forceRefresh && Array.isArray(this._savedProductsCache) && now - (this._savedProductsCacheAt || 0) < 300_000) {
       return this._savedProductsCache;
     }
     try {
-      const { data, error } = await supabase
-        .from('products')
-        .select('*')
-        .eq('is_verified', true)
-        .not('name', 'like', '[DELETED]%')
-        .order('updated_at', { ascending: false });
+      const runQuery = (columns) => {
+        let q = supabase
+          .from('products')
+          .select(columns)
+          .eq('is_verified', true)
+          .not('name', 'like', '[DELETED]%')
+          .order('updated_at', { ascending: false });
+        return offset > 0 ? q.range(offset, offset + limit - 1) : q.limit(limit);
+      };
+
+      let { data, error } = await runQuery(PRODUCTS_LIGHT_SELECT_COLUMNS);
+      if (error && /column|does not exist/i.test(String(error.message || ''))) {
+        const retry = await runQuery(PRODUCTS_BASE_SELECT_COLUMNS);
+        data = retry.data;
+        error = retry.error;
+      }
 
       if (error) {
         console.warn('Error fetching saved products from Supabase:', error.message);
@@ -1063,13 +1146,16 @@ export const catalogService = {
         const cleanBrand = brand.replace(/\[Pcs\/Cs:\d+\]/gi, '').trim() || null;
         return {
           ...p,
+          image_url: sanitizeRemoteImageUrl(p.image_url),
           pieces_per_case: pieces,
           piecesPerCase: pieces,
           brand_name: cleanBrand
         };
       });
-      this._savedProductsCache = mapped;
-      this._savedProductsCacheAt = Date.now();
+      if (useCache) {
+        this._savedProductsCache = mapped;
+        this._savedProductsCacheAt = Date.now();
+      }
       return mapped;
     } catch (e) {
       console.warn('Saved products fetch exception:', e);
@@ -1147,7 +1233,7 @@ export const catalogService = {
       price_with_vat: Number(priceWithVat || price || 0),
       brand_name: resolvedBrand,
       unit_name: unitName ? unitName.trim() : 'pc',
-      image_url: imageUrl ? imageUrl.trim() : null,
+      image_url: sanitizeRemoteImageUrl(imageUrl),
       ae_name: aeName ? aeName.trim() : null,
       ae_email: aeEmail ? aeEmail.trim() : null,
       company: company ? company.trim() : null,
@@ -1247,7 +1333,7 @@ export const catalogService = {
     // Fetch existing row so we can safely preserve previous SKU/info versions on the same row
     let existingRow = null;
     try {
-      let existingQ = supabase.from('products').select('*').limit(1);
+      let existingQ = supabase.from('products').select(PRODUCTS_LIGHT_SELECT_COLUMNS).limit(1);
       if (isNumericId) existingQ = existingQ.eq('id', Number(id));
       else if (cleanBarcode) existingQ = existingQ.eq('barcode', cleanBarcode);
       const { data: existingRows } = await existingQ;
@@ -1263,7 +1349,7 @@ export const catalogService = {
       brand_name: resolvedBrand !== undefined ? resolvedBrand : existingRow?.brand_name,
       unit_name: unitName ? unitName.trim() : existingRow?.unit_name,
       pieces_per_case: resolvedPcs !== undefined ? (resolvedPcs ? Number(resolvedPcs) : null) : undefined,
-      image_url: imageUrl !== undefined ? (imageUrl ? imageUrl.trim() : null) : existingRow?.image_url,
+      image_url: imageUrl !== undefined ? sanitizeRemoteImageUrl(imageUrl) : sanitizeRemoteImageUrl(existingRow?.image_url),
       ae_name: aeName !== undefined ? (aeName ? aeName.trim() : null) : existingRow?.ae_name,
       ae_email: aeEmail !== undefined ? (aeEmail ? aeEmail.trim() : null) : existingRow?.ae_email,
       company: company !== undefined ? (company ? company.trim() : null) : existingRow?.company
@@ -1873,8 +1959,8 @@ export const catalogService = {
       status: 'pending',
       reason: reason || '1- Damaged Box / Damaged Packaging',
       explanation: explanation || null,
-      photos: allPhotos,
-      paperwork_photos: Array.isArray(paperwork_photos) ? paperwork_photos : (paperwork_photos ? [paperwork_photos] : []),
+      photos: sanitizeRemotePhotoList(allPhotos),
+      paperwork_photos: sanitizeRemotePhotoList(Array.isArray(paperwork_photos) ? paperwork_photos : (paperwork_photos ? [paperwork_photos] : [])),
       si_number: si_number ? String(si_number).trim() : null,
       dr_number: dr_number ? String(dr_number).trim() : null,
       po_number: po_number ? String(po_number).trim() : null,
@@ -1882,7 +1968,7 @@ export const catalogService = {
       store_branch: store_branch || null,
       expiry_date: expiry_date || null,
       batch_lot_number: batch_lot_number ? String(batch_lot_number).trim() : null,
-      ai_document_metadata: Object.keys(mergedMetadata).length > 0 ? mergedMetadata : null,
+      ai_document_metadata: Object.keys(mergedMetadata).length > 0 ? stripInlineBase64FromMetadata(mergedMetadata) : null,
       google_drive_folder_url: google_drive_folder_url || null,
       google_drive_folder_id: google_drive_folder_id || null,
       gps_latitude: isAccurateGps ? Number(gps.latitude) : null,
@@ -2751,7 +2837,7 @@ export const catalogService = {
       price_with_vat: Number(priceWithVat || price || 0),
       brand_name: resolvedBrand,
       unit_name: unitName ? unitName.trim() : 'pc',
-      image_url: imageUrl ? imageUrl.trim() : null,
+      image_url: sanitizeRemoteImageUrl(imageUrl),
       ae_name: aeName ? aeName.trim() : null,
       ae_email: aeEmail ? aeEmail.trim() : null,
       company: company ? company.trim() : null,
@@ -2774,7 +2860,7 @@ export const catalogService = {
     try {
       const { data: matchedReports } = await supabase
         .from('rma_reports')
-        .select('*')
+        .select(RMA_REPORTS_LIST_SELECT_COLUMNS)
         .eq('barcode', cleanBarcode)
         .or('status.eq.pending_admin_details,name.ilike.%unidentified%');
       if (matchedReports && matchedReports.length > 0) {
@@ -2852,26 +2938,107 @@ export const catalogService = {
   },
 
   /**
-   * Get all RMA reports (excluding deleted ones)
+   * Get recent RMA reports (excluding deleted ones) using explicit lightweight columns + bounded pagination/limit.
    */
-  async getRecentReports(limit = 500) {
+  async getRecentReports(limitOrOptions = 200) {
+    const isObj = limitOrOptions && typeof limitOrOptions === 'object';
+    const rawLimit = isObj ? limitOrOptions.limit : limitOrOptions;
+    const limit = Math.min(Math.max(Number(rawLimit) || 200, 1), 1500);
+    const offset = isObj ? Math.max(Number(limitOrOptions.offset) || 0, 0) : 0;
+
     try {
-      const { data, error } = await supabase
-        .from('rma_reports')
-        .select('*')
-        .not('status', 'eq', 'deleted')
-        .order('created_at', { ascending: false })
-        .limit(limit);
+      const buildQuery = (columns) => {
+        let q = supabase
+          .from('rma_reports')
+          .select(columns)
+          .not('status', 'eq', 'deleted')
+          .order('created_at', { ascending: false });
+        return offset > 0 ? q.range(offset, offset + limit - 1) : q.limit(limit);
+      };
+
+      let cols = RMA_REPORTS_LIST_SELECT_COLUMNS;
+      let { data, error } = await buildQuery(cols);
+
+      // Graceful fallback if an optional migration column isn't present yet on the target DB
+      for (let attempt = 0; attempt < 4 && error && /column|does not exist/i.test(String(error.message || '')); attempt++) {
+        const colMatch =
+          String(error.message || '').match(/column rma_reports\.([a-zA-Z0-9_]+) does not exist/i) ||
+          String(error.message || '').match(/Could not find the '([^']+)' column/i);
+        if (colMatch && colMatch[1]) {
+          cols = cols
+            .split(',')
+            .map((c) => c.trim())
+            .filter((c) => c && c !== colMatch[1])
+            .join(', ');
+          const retry = await buildQuery(cols);
+          data = retry.data;
+          error = retry.error;
+        } else {
+          break;
+        }
+      }
 
       if (error) {
         console.warn('Error fetching reports from Supabase:', error.message);
         return [];
       }
-      return data || [];
+      return (data || []).map((row) => ({
+        ...row,
+        photos: Array.isArray(row.photos) ? sanitizeRemotePhotoList(row.photos) : row.photos,
+        ...(Array.isArray(row.paperwork_photos)
+          ? { paperwork_photos: sanitizeRemotePhotoList(row.paperwork_photos) }
+          : {})
+      }));
     } catch (e) {
       console.warn('Error fetching reports:', e.message);
       return [];
     }
+  },
+
+  /**
+   * Lazy-load heavy per-row columns (`audit_trail`, `paperwork_photos`) for a single RMA report by ID.
+   * Deduplicates concurrent in-flight requests for the same ID so QuickRMAActionModal & RMATimelineAudit share one query.
+   */
+  async getReportHeavyDetails(reportId) {
+    if (!reportId) return null;
+    const key = String(reportId);
+    if (!this._heavyDetailsInFlight) {
+      this._heavyDetailsInFlight = new Map();
+    }
+    if (this._heavyDetailsInFlight.has(key)) {
+      return this._heavyDetailsInFlight.get(key);
+    }
+
+    const req = (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('rma_reports')
+          .select('id, audit_trail, paperwork_photos')
+          .eq('id', reportId)
+          .maybeSingle();
+
+        if (error) {
+          console.warn('Error lazy-loading RMA heavy details:', error.message);
+          return null;
+        }
+        if (!data) return null;
+        return {
+          id: data.id,
+          audit_trail: Array.isArray(data.audit_trail) ? data.audit_trail : [],
+          paperwork_photos: Array.isArray(data.paperwork_photos)
+            ? sanitizeRemotePhotoList(data.paperwork_photos)
+            : []
+        };
+      } catch (e) {
+        console.warn('Error lazy-loading RMA heavy details:', e?.message || e);
+        return null;
+      } finally {
+        this._heavyDetailsInFlight?.delete(key);
+      }
+    })();
+
+    this._heavyDetailsInFlight.set(key, req);
+    return req;
   },
 
   /**
@@ -3312,7 +3479,7 @@ export const catalogService = {
     const cleanList = (val) => {
       if (val === undefined) return undefined;
       const arr = Array.isArray(val) ? val : (val ? [val] : []);
-      return Array.from(new Set(arr.map((u) => String(u || '').trim()).filter(Boolean)));
+      return sanitizeRemotePhotoList(arr);
     };
 
     const nextPhotos = cleanList(photos);
@@ -3324,10 +3491,10 @@ export const catalogService = {
     if (google_drive_folder_id) basePayload.google_drive_folder_id = String(google_drive_folder_id).trim();
     if (Array.isArray(audit_trail)) basePayload.audit_trail = audit_trail;
     if (clearMediaPending && existingMetadata && typeof existingMetadata === 'object') {
-      basePayload.ai_document_metadata = {
+      basePayload.ai_document_metadata = stripInlineBase64FromMetadata({
         ...existingMetadata,
         media_upload_pending: false
-      };
+      });
     }
 
     if (Object.keys(basePayload).length === 0) {
@@ -3423,9 +3590,7 @@ export const catalogService = {
     if (!report || (!report.id && !report.rma_number)) {
       throw new Error('Cannot attach photos: missing RMA report identifier.');
     }
-    const cleanNewUrls = (Array.isArray(newPhotoUrls) ? newPhotoUrls : [newPhotoUrls])
-      .map((u) => String(u || '').trim())
-      .filter(Boolean);
+    const cleanNewUrls = sanitizeRemotePhotoList(Array.isArray(newPhotoUrls) ? newPhotoUrls : [newPhotoUrls]);
     if (cleanNewUrls.length === 0) {
       return report;
     }
@@ -3433,7 +3598,7 @@ export const catalogService = {
     const existingPhotos = Array.isArray(report.photos)
       ? report.photos
       : (Array.isArray(report.photo_urls) ? report.photo_urls : (report.photo_url ? [report.photo_url] : []));
-    const mergedPhotos = Array.from(new Set([...existingPhotos.map((u) => String(u || '').trim()).filter(Boolean), ...cleanNewUrls]));
+    const mergedPhotos = sanitizeRemotePhotoList([...existingPhotos, ...cleanNewUrls]);
     const mergedDriveFolder = report.google_drive_folder_url || googleDriveFolderUrl || null;
     const mergedDriveFolderId = report.google_drive_folder_id || googleDriveFolderId || null;
 
@@ -3761,10 +3926,13 @@ export const catalogService = {
       updates.google_drive_folder_id = payload.google_drive_folder_id;
     }
 
-    // Append any newly uploaded pickup photos cleanly onto the report's photos array too
+    // Append any newly uploaded pickup photos cleanly onto the report's photos array too (remote URLs only)
     if (Array.isArray(payload.appendPhotoUrls) && payload.appendPhotoUrls.length > 0) {
       const prevPhotos = Array.isArray(existing?.photos) ? existing.photos : [];
-      updates.photos = [...new Set([...prevPhotos, ...payload.appendPhotoUrls.filter(Boolean)])];
+      updates.photos = sanitizeRemotePhotoList([...prevPhotos, ...payload.appendPhotoUrls]);
+    }
+    if (updates.ai_document_metadata && typeof updates.ai_document_metadata === 'object') {
+      updates.ai_document_metadata = stripInlineBase64FromMetadata(updates.ai_document_metadata);
     }
 
     const existingAudit = Array.isArray(existing?.audit_trail) ? existing.audit_trail : [];
@@ -4181,7 +4349,7 @@ export const catalogService = {
 
       const updates = {
         status: 'pickup_dispatched',
-        ai_document_metadata: nextMeta,
+        ai_document_metadata: stripInlineBase64FromMetadata(nextMeta),
         audit_trail: nextAudit
       };
 
@@ -4303,7 +4471,7 @@ export const catalogService = {
       const updates = {
         status: nextStatus,
         warehouse_location: 'Receiving Area',
-        ai_document_metadata: nextMeta,
+        ai_document_metadata: stripInlineBase64FromMetadata(nextMeta),
         audit_trail: nextAudit,
         ...(finalizeShortage && receivedQty > 0 && shortageQty > 0
           ? { quantity: receivedQty, total_quantity: receivedQty }
@@ -4378,7 +4546,7 @@ export const catalogService = {
       const updates = {
         status: 'rejected',
         disposition: '8- Rejected',
-        ai_document_metadata: nextMeta,
+        ai_document_metadata: stripInlineBase64FromMetadata(nextMeta),
         audit_trail: [...(Array.isArray(rep.audit_trail) ? rep.audit_trail : []), auditEntry]
       };
       const { data, error } = await supabase.from('rma_reports').update(updates).eq('id', rep.id).select();

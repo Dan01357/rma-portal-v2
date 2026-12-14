@@ -488,6 +488,16 @@ export default function QuickRMAActionModal({
       const reportIsTest = isTestRecord(report);
       const isSupplier = report.rma_type === 'supplier_outbound';
 
+      let resolvedPaperworkPhotos = report.paperwork_photos;
+      let resolvedAuditTrail = report.audit_trail;
+      if (report.id && (resolvedPaperworkPhotos === undefined || resolvedAuditTrail === undefined)) {
+        const heavy = await catalogService.getReportHeavyDetails(report.id);
+        if (heavy) {
+          if (resolvedPaperworkPhotos === undefined) resolvedPaperworkPhotos = heavy.paperwork_photos;
+          if (resolvedAuditTrail === undefined) resolvedAuditTrail = heavy.audit_trail;
+        }
+      }
+
       const candidateSuffixes = ['B', 'C', 'D', 'E'].map((s) => `${report.rma_number}-${s}`);
       const { data: existingChildren } = await supabase
         .from('rma_reports')
@@ -529,7 +539,7 @@ export default function QuickRMAActionModal({
         items: [],
         total_items: 1,
         photos: getRealPhotos(report.photos),
-        paperwork_photos: report.paperwork_photos || [],
+        paperwork_photos: resolvedPaperworkPhotos || [],
         store_branch: report.store_branch,
         si_number: report.si_number,
         dr_number: report.dr_number,
@@ -565,7 +575,7 @@ export default function QuickRMAActionModal({
 
       if (childError) throw childError;
 
-      const existingAudit = Array.isArray(report.audit_trail) ? [...report.audit_trail] : [];
+      const existingAudit = Array.isArray(resolvedAuditTrail) ? [...resolvedAuditTrail] : [];
       const parentUpdates = {
         quantity: p1Qty,
         total_quantity: p1Qty,
@@ -796,12 +806,50 @@ export default function QuickRMAActionModal({
           prev.updated_at !== match.updated_at ||
           JSON.stringify(prev.ai_document_metadata) !== JSON.stringify(match.ai_document_metadata)
         ) {
-          return match;
+          return {
+            ...match,
+            ...(match.audit_trail === undefined && prev.audit_trail !== undefined ? { audit_trail: prev.audit_trail } : {}),
+            ...(match.paperwork_photos === undefined && prev.paperwork_photos !== undefined ? { paperwork_photos: prev.paperwork_photos } : {})
+          };
         }
         return prev;
       });
     }
   }, [isOpen, rmaNumber, recentReportsList]);
+
+  // 3. Lazy-load heavy per-row columns (`audit_trail`, `paperwork_photos`) only when this modal opens
+  const heavyLoadedIdRef = useRef(null);
+  useEffect(() => {
+    if (!isOpen || !report?.id) {
+      if (!isOpen) heavyLoadedIdRef.current = null;
+      return;
+    }
+    if (report.audit_trail !== undefined && report.paperwork_photos !== undefined) {
+      return;
+    }
+    const targetId = report.id;
+    if (String(heavyLoadedIdRef.current) === String(targetId)) {
+      return;
+    }
+    heavyLoadedIdRef.current = targetId;
+
+    let cancelled = false;
+    catalogService.getReportHeavyDetails(targetId).then((details) => {
+      if (cancelled || !details) return;
+      setReport((prev) => {
+        if (!prev || String(prev.id) !== String(targetId)) return prev;
+        return {
+          ...prev,
+          audit_trail: details.audit_trail,
+          paperwork_photos: details.paperwork_photos
+        };
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, report?.id, report?.audit_trail, report?.paperwork_photos]);
 
   // Extract unique known suppliers for suggestion autocomplete (strictly isolated by Live vs Test mode)
   const knownSuppliers = useMemo(() => {

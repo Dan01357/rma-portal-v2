@@ -391,7 +391,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const liveCustomerDirRaw = parseSupplierDirectoryValue(settingsMap.get(CUSTOMER_DIRECTORY_SETTINGS_KEY));
   const testCustomerDirRaw = parseSupplierDirectoryValue(settingsMap.get(TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY));
 
-  const rawFollowUpCfg = settingsMap.get(DAILY_FOLLOWUP_CONFIG_KEY);
+  const rawFollowUpCfg = parseSettingJson(settingsMap.get(DAILY_FOLLOWUP_CONFIG_KEY), {});
   const followUpConfig = {
     ...DEFAULT_FOLLOWUP_CONFIG,
     ...(rawFollowUpCfg && typeof rawFollowUpCfg === 'object' ? rawFollowUpCfg : {})
@@ -404,7 +404,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const testStepIntervalSeconds = normalizeTestStepIntervalSeconds(
     followUpConfig.testStepIntervalSeconds ?? DEFAULT_FOLLOWUP_CONFIG.testStepIntervalSeconds
   );
-  const testAutoCronEnabled = Boolean(followUpConfig.testAutoCronEnabled) && testStepIntervalSeconds > 0;
+  const testAutoCronEnabled = followUpConfig.testAutoCronEnabled === true && testStepIntervalSeconds > 0;
 
   let replySyncSummary = null;
   if (alsoSyncReplies && !dryRun) {
@@ -593,21 +593,69 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   }
 
   // 4. Fetch reports (targeted single-RMA lookup when rmaNumber/reportId is specified) + catalog products
+  // Explicit column list omits heavy unused blobs (audit_trail, paperwork_photos, items, condition_grade, gps_*)
+  const FOLLOWUP_REPORT_COLUMNS =
+    'id, rma_number, rma_type, barcode, code, name, quantity, supplier_name, price, price_with_vat, unit_name, status, reason, explanation, photos, si_number, dr_number, po_number, invoice_dr_number, store_branch, expiry_date, batch_lot_number, ai_document_metadata, google_drive_folder_url, google_drive_folder_id, reporter_name, reporter_contact, reported_by, notes, disposition, warehouse_location, inspected_by, inspected_at, ae_name, ae_email, company, created_at';
+  const CLOSED_OR_DELETED_STATUSES_IN =
+    '(deleted,resolved,closed,scrapped,disposed,restocked,rejected,picked_up,picked_up_by_supplier,buffer_replacement_dispatched,buffer_dispatched,trashed,archived)';
+
+  const fetchExistingAuditTrail = async (report) => {
+    if (Array.isArray(report?.audit_trail)) {
+      return report.audit_trail;
+    }
+    try {
+      const sel = db.from('rma_reports').select('audit_trail');
+      if (sel && typeof sel.eq === 'function' && report?.id !== undefined && report?.id !== null) {
+        const q = sel.eq('id', report.id);
+        const res = typeof q.maybeSingle === 'function'
+          ? await q.maybeSingle()
+          : (typeof q.single === 'function' ? await q.single() : await q);
+        const row = Array.isArray(res?.data) ? res.data[0] : res?.data;
+        if (Array.isArray(row?.audit_trail)) {
+          return row.audit_trail;
+        }
+      }
+    } catch (err) {
+      console.warn('[dailyFollowUpHandler] Failed reading audit_trail for row mutation:', err?.message || err);
+    }
+    return [];
+  };
+
   const targetReportId = body?.reportId || body?.report_id || req.query?.reportId || null;
   const targetRmaType = String(body?.rmaType || body?.rma_type || req.query?.rmaType || '').trim() || null;
   const buildReportsQuery = () => {
-    let q = db.from('rma_reports').select('*').not('status', 'eq', 'deleted');
+    let q = db.from('rma_reports').select(FOLLOWUP_REPORT_COLUMNS);
     if (targetReportId && /^\d+$/.test(String(targetReportId))) {
+      if (typeof q.not === 'function') q = q.not('status', 'eq', 'deleted');
       return q.eq('id', Number(targetReportId));
     }
     if (targetRmaNumber) {
+      if (typeof q.not === 'function') q = q.not('status', 'eq', 'deleted');
       q = q.ilike('rma_number', targetRmaNumber);
-      if (targetRmaType) {
+      if (targetRmaType && typeof q.eq === 'function') {
         q = q.eq('rma_type', targetRmaType);
       }
       return q;
     }
-    return q.order('created_at', { ascending: false });
+    // Exclude already closed, resolved, scrapped, picked-up, trashed, archived & deleted rows in SQL
+    if (typeof q.not === 'function') {
+      q = q.not('status', 'in', CLOSED_OR_DELETED_STATUSES_IN);
+    }
+    // 10-day pickup follow-ups are Supplier RTV only — exclude customer_inbound rows in SQL
+    if (typeof q.or === 'function') {
+      q = q.or('rma_type.is.null,rma_type.eq.supplier_outbound');
+    }
+    // When ONLY Test Mode lane is active (not Live lane), filter at DB level so Live rma_reports are NEVER downloaded
+    if (runTestLane && !runLiveLane && typeof q.or === 'function') {
+      q = q.or(
+        'rma_number.ilike.RMA-TEST-%,notes.ilike.%[TEST_MODE]%,ai_document_metadata->>is_test.eq.true,ai_document_metadata->>test_mode.eq.true'
+      );
+    }
+    q = q.order('created_at', { ascending: false });
+    if (typeof q.limit === 'function') {
+      q = q.limit(1000);
+    }
+    return q;
   };
 
   const [reportsRes, productsRes] = await Promise.all([
@@ -698,17 +746,13 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         const simDisposeSuffix = wf.isAcceleratedTestSla
           ? ` [Simulated >10 Days @ ${wf.testStepIntervalSeconds}s/day]`
           : '';
-        const existingAudit = Array.isArray(report.audit_trail) ? report.audit_trail : [];
-        const nextAudit = [
-          ...existingAudit,
-          {
-            timestamp: nowIso,
-            action: 'AUTO_DISPOSED_AFTER_10_DAYS',
-            stage: 'RESOLVED',
-            actor: auth.actor || '10-Day SLA Auto-Dispose',
-            note: `Auto-disposed on ${todayManila} after >${FOLLOW_UP_MAX_DAYS} ${wf.isAcceleratedTestSla ? 'simulated ' : 'calendar '}days (${wf.calendarDay} days elapsed without pickup)${simDisposeSuffix}`
-          }
-        ];
+        const autoDisposeAuditEntry = {
+          timestamp: nowIso,
+          action: 'AUTO_DISPOSED_AFTER_10_DAYS',
+          stage: 'RESOLVED',
+          actor: auth.actor || '10-Day SLA Auto-Dispose',
+          note: `Auto-disposed on ${todayManila} after >${FOLLOW_UP_MAX_DAYS} ${wf.isAcceleratedTestSla ? 'simulated ' : 'calendar '}days (${wf.calendarDay} days elapsed without pickup)${simDisposeSuffix}`
+        };
 
         const updatedReportPreview = {
           ...report,
@@ -716,8 +760,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           disposition: '5- Scrap / Dispose',
           warehouse_location: 'Disposal / Scrap Area',
           ai_document_metadata: nextMeta,
-          updated_at: nowIso,
-          audit_trail: nextAudit
+          updated_at: nowIso
         };
 
         // Strictly internal employee recipients ONLY — never send Auto-Dispose / Scrap notices to external suppliers
@@ -800,6 +843,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
 
         try {
           if (!dryRun) {
+            const existingAudit = await fetchExistingAuditTrail(report);
+            const nextAudit = [...existingAudit, autoDisposeAuditEntry];
             await safeUpdateRmaReport(report.id, {
               status: 'resolved',
               disposition: '5- Scrap / Dispose',
@@ -890,7 +935,6 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
       const prevFollowUp = (existingMeta.follow_up && typeof existingMeta.follow_up === 'object')
         ? existingMeta.follow_up
         : {};
-      const existingAudit = Array.isArray(report.audit_trail) ? report.audit_trail : [];
 
       const supplierName = wf.party?.hasValidSupplier
         ? wf.party.supplierName
@@ -1150,6 +1194,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           const simNoteTag = wf.isAcceleratedTestSla
             ? ` [Simulated @ ${wf.testStepIntervalSeconds}s/day]`
             : '';
+          const existingAudit = await fetchExistingAuditTrail(report);
           const nextAudit = [
             ...existingAudit,
             {

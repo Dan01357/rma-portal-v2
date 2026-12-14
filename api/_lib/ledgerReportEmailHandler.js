@@ -141,9 +141,32 @@ function resolveLedgerRecipients(settingsMap, profileId, isTestMode) {
 }
 
 async function loadLedgerRecords(ledgerType, isTestMode) {
+  const LEDGER_RMA_COLUMNS =
+    'id, rma_number, rma_type, barcode, code, name, quantity, supplier_name, price, price_with_vat, unit_name, status, reason, si_number, dr_number, po_number, invoice_dr_number, store_branch, expiry_date, batch_lot_number, ai_document_metadata, reporter_name, notes, disposition, warehouse_location, inspected_by, inspected_at, ae_name, ae_email, company, created_at';
+  const LEDGER_PRODUCT_COLUMNS =
+    'id, barcode, code, name, supplier_name, price, price_with_vat, unit_name, brand_name';
+  const LEDGER_SUPPLIER_CLAIM_COLUMNS =
+    'id, claim_number, supplier_name, generated_by, total_quantity, total_claim_amount, items, status, notes, created_at, updated_at';
+  const LEDGER_CREDIT_MEMO_COLUMNS =
+    'id, credit_memo_number, rma_number, report_id, barcode, product_name, sku, supplier_name, company, customer_ae_name, customer_ae_email, quantity, unit_name, unit_price, amount, pull_out_ref, pull_out_date, credit_amount, credit_issued_by, credit_issued_by_email, credit_issued_at, notes, status, created_at, updated_at';
+
+  const isSupplierLedger =
+    ledgerType === 'supplier_debit_claims' || ledgerType === 'supplier_replacements';
+  let reportsQuery = supabase
+    .from('rma_reports')
+    .select(LEDGER_RMA_COLUMNS)
+    .not('status', 'eq', 'deleted')
+    .eq('rma_type', isSupplierLedger ? 'supplier_outbound' : 'customer_inbound');
+  if (isTestMode) {
+    reportsQuery = reportsQuery.or(
+      'rma_number.ilike.RMA-TEST-%,notes.ilike.%[TEST_MODE]%,ai_document_metadata->>is_test.eq.true,ai_document_metadata->>test_mode.eq.true'
+    );
+  }
+  reportsQuery = reportsQuery.order('created_at', { ascending: false }).limit(3000);
+
   const [reportsRes, productsRes, settingsMap] = await Promise.all([
-    supabase.from('rma_reports').select('*').not('status', 'eq', 'deleted').order('created_at', { ascending: false }),
-    supabase.from('products').select('*'),
+    reportsQuery,
+    supabase.from('products').select(LEDGER_PRODUCT_COLUMNS).limit(3000),
     fetchSettingsMap([
       'supplier_claims_store',
       'voided_supplier_claims_store',
@@ -157,7 +180,11 @@ async function loadLedgerRecords(ledgerType, isTestMode) {
   const savedProducts = productsRes?.data || [];
 
   if (ledgerType === 'supplier_debit_claims') {
-    const { data: dbClaims } = await supabase.from('supplier_claims').select('*').order('created_at', { ascending: false });
+    const { data: dbClaims } = await supabase
+      .from('supplier_claims')
+      .select(LEDGER_SUPPLIER_CLAIM_COLUMNS)
+      .order('created_at', { ascending: false })
+      .limit(2000);
     const storeClaims = parseJsonSetting(settingsMap.get('supplier_claims_store'), []);
     const voidedSet = new Set(
       (parseJsonSetting(settingsMap.get('voided_supplier_claims_store'), []) || [])
@@ -209,7 +236,11 @@ async function loadLedgerRecords(ledgerType, isTestMode) {
   }
 
   if (ledgerType === 'customer_credit_memos') {
-    const { data: dbMemos } = await supabase.from('credit_memos').select('*').order('credit_issued_at', { ascending: false });
+    const { data: dbMemos } = await supabase
+      .from('credit_memos')
+      .select(LEDGER_CREDIT_MEMO_COLUMNS)
+      .order('credit_issued_at', { ascending: false })
+      .limit(2000);
     const cmStore = parseJsonSetting(settingsMap.get('consolidated_cm_items_store'), {});
     const sigRaw = parseJsonSetting(settingsMap.get(isTestMode ? 'test_form_signatories_store' : 'form_signatories_store'), {});
     const configuredFinanceHead = String(sigRaw?.financeHead ?? sigRaw?.finance_head ?? 'Analiza B. Benoza').trim();

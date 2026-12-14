@@ -532,10 +532,36 @@ async function loadReportRuntimeContext(req, body, lastSentKey, reportType = 'ma
     };
   }
 
+  const MATRIX_REPORT_COLUMNS =
+    'id, rma_number, rma_type, barcode, code, name, quantity, supplier_name, price, price_with_vat, unit_name, status, reason, explanation, si_number, dr_number, po_number, invoice_dr_number, store_branch, expiry_date, batch_lot_number, ai_document_metadata, reporter_name, reporter_contact, reported_by, notes, disposition, warehouse_location, inspected_by, inspected_at, ae_name, ae_email, company, created_at';
+
+  const CREDIT_MEMO_COLUMNS =
+    'id, credit_memo_number, rma_number, report_id, barcode, product_name, sku, supplier_name, company, customer_ae_name, customer_ae_email, quantity, unit_name, unit_price, amount, pull_out_ref, pull_out_date, credit_amount, credit_issued_by, credit_issued_by_email, credit_issued_at, notes, status, created_at, updated_at';
+
+  let reportsQuery = supabase
+    .from('rma_reports')
+    .select(MATRIX_REPORT_COLUMNS)
+    .not('status', 'eq', 'deleted');
+  if (requestedTestMode) {
+    reportsQuery = reportsQuery.or(
+      'rma_number.ilike.RMA-TEST-%,notes.ilike.%[TEST_MODE]%,ai_document_metadata->>is_test.eq.true,ai_document_metadata->>test_mode.eq.true'
+    );
+  }
+  reportsQuery = reportsQuery.order('created_at', { ascending: false }).limit(5000);
+
+  const productsQuery = supabase
+    .from('products')
+    .select('id, barcode, code, name, supplier_name, price, price_with_vat, unit_name, brand_name, is_verified')
+    .limit(5000);
+
+  const memosQuery = reportType === 'matrix'
+    ? supabase.from('credit_memos').select(CREDIT_MEMO_COLUMNS).limit(3000)
+    : Promise.resolve({ data: [], error: null });
+
   const [reportsRes, productsRes, memosRes] = await Promise.all([
-    supabase.from('rma_reports').select('*').not('status', 'eq', 'deleted').order('created_at', { ascending: false }),
-    supabase.from('products').select('id, barcode, code, name, supplier_name, price, price_with_vat, unit_name, brand_name, is_verified'),
-    supabase.from('credit_memos').select('*')
+    reportsQuery,
+    productsQuery,
+    memosQuery
   ]);
 
   if (reportsRes.error) {

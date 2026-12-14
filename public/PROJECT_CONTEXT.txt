@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-12T08:24:35.871Z
+Generated At: 2026-12-14T05:02:20.433Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -101,6 +101,8 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 01d4f7767f2bf432bf34506e5ff5e6d82d79949d2b130c0fefce2b023e85cd1e.json
 │   │   │   │   │   │           ├── 074b8894989d8723b7cbb1e02c0da3cffda33e2cc3ae59622dfbb6581466cab8.json
 │   │   │   │   │   │           ├── 0cffa121ad78c6b1b517fbcf20eca9b7ccfe24fea06746895bc5403f833d71ef.json
+│   │   │   │   │   │           ├── 157349525b5c8508c70a751f24ae573def50b644197ce34774e339b6445b369a.json
+│   │   │   │   │   │           ├── 27075ce1378be2aac03210dd216e5789121e1a72086a13275df210cfff2ec384.json
 │   │   │   │   │   │           ├── 2bdc99db7a823cbdf1d4ffd7d5e9965f928f6a92f4e24f12043c5628c343a72a.json
 │   │   │   │   │   │           ├── 343edba45815c2cdfab2cb7d325171fbebfb0fdb8834107f5560bfdcc39db4af.json
 │   │   │   │   │   │           ├── 4052954c965239165a92b890e4dc2ec52a60eb25d342ceb03fd209747fa0f854.json
@@ -114,6 +116,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 55176c22f60e2e384ee385d83d28adcbd863a97053d5074d0f8f76beba57b498.json
 │   │   │   │   │   │           ├── 6786978bd837b89453502bff3562cfab0e92d37e542049367b9ba2acd4a16813.json
 │   │   │   │   │   │           ├── 67dec1826565474f3fa0f13097030921d9760a7ca4d05a9fb2ebedf5cbaa3878.json
+│   │   │   │   │   │           ├── 6996eca1b35b0a38baac65e4f82f7ccfe62a26d751c005a5c2152ac1d36dc1d3.json
 │   │   │   │   │   │           ├── 7fcebc7bceb7a6e2d368d87aa5f14429b57b45eac874f0ec449dab490e2e1b21.json
 │   │   │   │   │   │           ├── 8517dc75cbe232c018dda5bd060a9feaf070b1d4d27b325ca4fd61a476b4dc19.json
 │   │   │   │   │   │           ├── 86bc40a7fea971ce6a6eecd0263bfd1774abc0b5fc9697c098bea2ead39c3486.json
@@ -129,6 +132,8 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── de5f215a4b7905cb539d7e4d7ec20133104a1f9852b7674dc09139a507f75694.json
 │   │   │   │   │   │           ├── df49224805b1d7158f4638af787d8e586972bad791dfb5436957ecd25e956366.json
 │   │   │   │   │   │           ├── ec058eb30c748e462035f46b8522ae81a606ccfd6cf325fc18528857d3ab4938.json
+│   │   │   │   │   │           ├── edd4c6772d7bc7ea0429c26cd6eb7d75b016e9dc4945b3b3176000dc584f8179.json
+│   │   │   │   │   │           ├── f733aeddffa8dc7048bc2fea0b78f6231b6e6a460be055475aed1c328fe38643.json
 │   │   │   │   │   │           └── f9ce87397c1c7560949169da3b333d29499abe67f0ed01378820870ebcd95422.json
 │   │   │   │   ├── .gfy-replace-bak-mkrvet80.tmp
 │   │   │   │   ├── last_query_stamp
@@ -312,6 +317,7 @@ rma-portal-v2/
 │   │   ├── 17-batch-2026-12-10-verification.spec.js
 │   │   ├── 18-batch-2026-12-11-verification.spec.js
 │   │   ├── 19-product-versioning-and-suppliers.spec.js
+│   │   ├── 20-batch-2026-12-12-verification.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -5591,10 +5597,12 @@ Each test scenario defines:
 > - **Items #60–#63 (2026-12-10 Batch 1):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed) & unit tests (`customerDirectoryAndDispatch.test.mjs`, 6/6 passed), including fix for the async Live/Test scope-switch race in `src/components/CustomerDirectoryModal.jsx`.
 > - **Items #64–#66 (2026-12-10 Batch 2), Customer Hub Visual UX Audit Batch & Ledger Upgrades Batch (2026-12-10):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed), unit tests (`unifiedCustomerCreditMemo.test.mjs` & `tests/unit-ledger-upgrades.mjs`, 20/20 total unit assertions passed), and `npm run lint:undef` (0/132 errors), including fix for the React Error #310 hooks-order crash in `src/components/SupplierFollowUpModal.jsx` when opening **Edit Customer & Email** on Customer Hub RMAs.
 > - **Items #67–#69 (2026-12-11), Batch 2026-12-10 (Debit Claims Ledger Overhaul), & Batch 2026-12-11 (Customer RMA Lifecycle 6 Items):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/18-batch-2026-12-11-verification.spec.js`, 3/3 passed), unit tests (`tests/unit/dailyFollowUpHandler.test.mjs`, 9/9 passed), and `npm run lint:undef` (0/132 errors), including fixes for `ReferenceError: payload is not defined` in `api/_lib/dailyFollowUpHandler.js` (L571–L572) and the duplicate `linked-customer-rma-badge` rendered in the Actions column of `src/components/SupplierClaimsTab.jsx`.
+> - **Item #70 (2026-12-12), Batch 2026-12-11B, Batch 2026-12-12, & Batch 2026-12-12B:** **✅ FINISHED / COMPLETED** — Verified with zero-egress stateful Playwright mocks (`tests/20-batch-2026-12-12-verification.spec.js`, 4/4 passed, 0 MB live Supabase egress, no live Supabase Auth session required) & unit tests (`tests/unit/auditMatrixUpgrade.test.mjs`, 3/3 passed), including fix for stale `_savedProductsCache` invalidation on `'product-created'` and `'products-bulk-deleted'` in `src/services/catalogService.js`.
 
 ---
 
-## ⏳ PENDING VERIFICATION — 2026-12-12 (Item #70)
+## ✅ COMPLETED / FINISHED — 2026-12-12 (Item #70 — SKIP)
+- **Status:** ✅ Verified via Playwright (`tests/20-batch-2026-12-12-verification.spec.js`, test 1/4 passed) & Unit Tests (`tests/unit/auditMatrixUpgrade.test.mjs`, 3/3 passed)
 
 ### 70. 3-Tab Audit Matrix Upgrade & Auto-Scrap vs. Manual Scrap Accounting Fix
 - **Files Changed:** `src/utils/rmaHelpers.js`, `src/utils/exportXlsx.js`, `src/utils/exportAuditMatrixXlsx.js`, `src/utils/exportMatrixXlsx.js`, `src/utils/exportSummaryXlsx.js`, `api/_lib/dailyMatrixEmailHandler.js`, `tests/unit/auditMatrixUpgrade.test.mjs`
@@ -6347,8 +6355,8 @@ Each test scenario defines:
 
 ---
 
-## ⏳ PENDING VERIFICATION — Batch 2026-12-11B (Catalog Unique Barcode / Multi-Barcode SKU Fix & Display-Only Multiple Suppliers)
-- **Status:** ⏳ Pending Playwright Verification
+## ✅ VERIFIED — Batch 2026-12-11B (Catalog Unique Barcode / Multi-Barcode SKU Fix & Display-Only Multiple Suppliers)
+- **Status:** ✅ Verified via Playwright (`tests/20-batch-2026-12-12-verification.spec.js`, test 2/4 passed — zero-egress stateful mocks; fixed `_savedProductsCache` invalidation on `'product-created'` and `'products-bulk-deleted'` in `src/services/catalogService.js`)
 - **Files Changed:** `src/services/catalogService.js`, `src/utils/rmaHelpers.js`, `src/components/ProductEditModal.jsx`, `src/components/SavedProductsTab.jsx`, `src/components/HowItWorksModal.jsx`, `src/App.jsx`, `api/_lib/lookupHandler.js`, `api/v1/products/index.js`, `api/v1/products/[id].js`, `api/_lib/schemas/products.schema.js`, `api/_lib/openapiRegistry.js`
 - **What to Verify with Playwright:**
   1. **Zero `400` / `409` Errors & Unique Barcode (1 Barcode = 1 Row):**
@@ -6365,8 +6373,8 @@ Each test scenario defines:
 
 ---
 
-## ⏳ PENDING VERIFICATION — Batch 2026-12-12 (Settings-Managed Signatories, Role Separation & Attached PDF Layout/Overflow)
-- **Status:** ⏳ Pending Playwright Verification
+## ✅ VERIFIED — Batch 2026-12-12 (Settings-Managed Signatories, Role Separation & Attached PDF Layout/Overflow)
+- **Status:** ✅ Verified via Playwright (`tests/20-batch-2026-12-12-verification.spec.js`, test 3/4 passed — zero-egress stateful mocks & visual JPEG inspection of generated single/multi-page PDFs)
 - **Files Changed:** `src/utils/signatorySettings.js`, `src/components/SettingsTab.jsx`, `src/App.jsx`, `src/utils/pickupFormDescriptors.js`, `src/utils/pickupFormPdf.js`, `src/components/SupplierPickupFormModal.jsx`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/components/CreditMemosTab.jsx`, `src/components/CreditMemoModal.jsx`, `src/components/CreditMemoVoucherModal.jsx`, `src/components/FinanceCreditMemoTab.jsx`, `src/services/creditMemoService.js`, `src/services/notificationService.js`, `src/utils/exportLedgerXlsx.js`, `api/_lib/ledgerReportEmailHandler.js`, `api/_lib/schemas/rma.schema.js`, `api/_lib/openapiRegistry.js`
 - **What to Verify with Playwright:**
   1. **Settings-Managed `Finance Head` & `Warehouse Head` (Strict Live vs. Test Isolation):**
@@ -6386,8 +6394,8 @@ Each test scenario defines:
 
 ---
 
-## ⏳ PENDING VERIFICATION — Batch 2026-12-12B (External Email Delivery Controls & Scheduled Weekly Consolidated Supplier RMA Report)
-- **Status:** ⏳ Pending Playwright Verification
+## ✅ VERIFIED — Batch 2026-12-12B (External Email Delivery Controls & Scheduled Weekly Consolidated Supplier RMA Report)
+- **Status:** ✅ Verified via Playwright (`tests/20-batch-2026-12-12-verification.spec.js`, test 4/4 passed — zero-egress stateful mocks)
 - **Files Changed:** `src/utils/externalEmailPolicy.js`, `src/utils/weeklySupplierReport.js`, `src/components/ExternalEmailDeliveryCard.jsx`, `src/components/WeeklySupplierReportCard.jsx`, `src/components/SettingsTab.jsx`, `src/services/supplierDirectoryService.js`, `src/services/customerDirectoryService.js`, `src/components/SupplierDirectoryModal.jsx`, `src/components/CustomerDirectoryModal.jsx`, `src/services/notificationService.js`, `src/services/inviteService.js`, `api/send-email.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/weeklySupplierReportHandler.js`, `.github/workflows/rma-scheduler.yml`, `api/_lib/schemas/rma.schema.js`, `api/_lib/openapiRegistry.js`
 - **What to Verify with Playwright:**
   1. **Global External Supplier & Customer Email Toggles (Live vs. Test Isolation):**
@@ -10367,11 +10375,94 @@ export default async function handler(req, res) {
 
       const numLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200);
       const numOffset = Math.max(parseInt(offset, 10) || 0, 0);
+      const queryLimit = Math.min(Math.max(numOffset + numLimit, 1000), 2000);
 
-      const [{ data: rawReports, error }, { data: catalogProducts }] = await Promise.all([
-        supabase.from('rma_reports').select('*').order('created_at', { ascending: false }),
-        supabase.from('products').select('barcode, code, name, supplier_name, price, price_with_vat, pieces_per_case')
-      ]);
+      // Explicit column list containing only fields needed by serializeRmaListRows
+      // (excludes audit_trail, paperwork_photos, items, condition_grade, and unused blobs)
+      const RMA_LIST_COLUMNS = [
+        'id',
+        'rma_number',
+        'rma_type',
+        'parent_rma_id',
+        'store_branch',
+        'barcode',
+        'code',
+        'name',
+        'quantity',
+        'unit_name',
+        'price',
+        'price_with_vat',
+        'po_number',
+        'si_number',
+        'dr_number',
+        'invoice_dr_number',
+        'expiry_date',
+        'batch_lot_number',
+        'reason',
+        'explanation',
+        'supplier_name',
+        'disposition',
+        'warehouse_location',
+        'status',
+        ...(isPoItemsView ? [] : ['photos', 'gps_latitude', 'gps_longitude']),
+        'reporter_name',
+        'reporter_contact',
+        'reported_by',
+        'ae_name',
+        'ae_email',
+        'notes',
+        'ai_document_metadata',
+        'created_at'
+      ].join(', ');
+
+      let reportsQuery = supabase
+        .from('rma_reports')
+        .select(RMA_LIST_COLUMNS)
+        .not('status', 'eq', 'deleted');
+
+      if (rma_type) {
+        const cleanRmaType = String(rma_type).trim();
+        if (cleanRmaType === 'customer_inbound') {
+          reportsQuery = reportsQuery.or('rma_type.eq.customer_inbound,rma_type.is.null');
+        } else {
+          reportsQuery = reportsQuery.eq('rma_type', cleanRmaType);
+        }
+      }
+
+      if (barcode) {
+        reportsQuery = reportsQuery.eq('barcode', String(barcode).trim());
+      }
+
+      if (status) {
+        const cleanStatus = String(status).trim().toLowerCase();
+        if (cleanStatus === 'pending' || cleanStatus === 'open') {
+          reportsQuery = reportsQuery.or(
+            'status.is.null,status.not.in.(restocked,closed,resolved,scrapped,disposed,rejected,deleted)'
+          );
+        } else if (cleanStatus === 'restocked') {
+          reportsQuery = reportsQuery.in('status', ['restocked', 'closed', 'resolved']);
+        } else if (cleanStatus === 'scrapped' || cleanStatus === 'disposed') {
+          reportsQuery = reportsQuery.in('status', ['scrapped', 'disposed']);
+        } else {
+          reportsQuery = reportsQuery.eq('status', cleanStatus);
+        }
+      }
+
+      if (isTestModeRequested) {
+        reportsQuery = reportsQuery.or(
+          'rma_number.ilike.%-TEST-%,notes.ilike.%[TEST_MODE]%,ai_document_metadata->>is_test.eq.true,ai_document_metadata->>test_mode.eq.true'
+        );
+      } else {
+        reportsQuery = reportsQuery
+          .or('rma_number.is.null,rma_number.not.ilike.%-TEST-%')
+          .or('notes.is.null,notes.not.ilike.%[TEST_MODE]%')
+          .or('ai_document_metadata.is.null,ai_document_metadata->>is_test.is.null,ai_document_metadata->>is_test.neq.true')
+          .or('ai_document_metadata.is.null,ai_document_metadata->>test_mode.is.null,ai_document_metadata->>test_mode.neq.true');
+      }
+
+      reportsQuery = reportsQuery.order('created_at', { ascending: false }).limit(queryLimit);
+
+      const { data: rawReports, error } = await reportsQuery;
 
       if (error) {
         console.error('[API v1 RMA GET] Query error:', error);
@@ -10382,46 +10473,44 @@ export default async function handler(req, res) {
         });
       }
 
-      const productByBarcode = new Map();
-      (catalogProducts || []).forEach((p) => {
-        if (p && p.barcode) {
-          productByBarcode.set(String(p.barcode).trim(), p);
-        }
-      });
-
-      const allRows = Array.isArray(rawReports) ? rawReports : [];
+      const allRows = Array.isArray(rawReports)
+        ? rawReports.filter((r) => Boolean(r && typeof r === 'object'))
+        : [];
       // For po_items/compact, serialize as flat first so all live/test/trash/queue/search filters
-      // evaluate accurately, then project each paginated record with buildPoItemRecord().
+      // evaluate accurately, then fetch products only for the paginated page barcodes.
       const serializedList = serializeRmaListRows(allRows, {
         view: 'flat',
-        productByBarcode,
+        productByBarcode: new Map(),
         queue
       });
 
       const FINALIZED_RESTOCK = new Set(['restocked', 'closed', 'resolved', 'scrapped', 'disposed', 'rejected', 'deleted']);
       const FINALIZED_SCRAP = new Set(['scrapped', 'disposed', 'closed', 'resolved', 'restocked', 'rejected', 'deleted']);
 
-      const filtered = serializedList.filter((item) => {
+      const filteredPairs = [];
+      for (let idx = 0; idx < serializedList.length; idx++) {
+        const item = serializedList[idx];
+        const rawRow = allRows[idx];
         // Scope filter: Live Production vs Sandbox Test Mode
         const itemIsTest = isTestRecord(item);
-        if (isTestModeRequested && !itemIsTest) return false;
-        if (!isTestModeRequested && itemIsTest) return false;
+        if (isTestModeRequested && !itemIsTest) continue;
+        if (!isTestModeRequested && itemIsTest) continue;
 
         // Lifecycle filter: active vs archived vs trashed
         const itemIsTrashed = isTrashedRecord(item);
         const itemIsArchived = isArchivedRecord(item);
         if (lifecycle === 'trashed') {
-          if (!itemIsTrashed) return false;
+          if (!itemIsTrashed) continue;
         } else if (lifecycle === 'archived') {
-          if (!itemIsArchived) return false;
+          if (!itemIsArchived) continue;
         } else {
-          if (itemIsTrashed || itemIsArchived) return false;
+          if (itemIsTrashed || itemIsArchived) continue;
         }
 
-        if (rma_type && item.rma_type !== rma_type) return false;
+        if (rma_type && item.rma_type !== rma_type) continue;
         if (barcode) {
           const wantBc = String(barcode).trim();
-          if (String(item.barcode || '').trim() !== wantBc) return false;
+          if (String(item.barcode || '').trim() !== wantBc) continue;
         }
 
         const itemDisp = String(item.disposition || '').toLowerCase();
@@ -10432,8 +10521,8 @@ export default async function handler(req, res) {
 
         if (req.query?.reorder_status) {
           const wantReorder = String(req.query.reorder_status).trim().toLowerCase();
-          if (wantReorder === 'reordered' && !reorderInfo.isReordered) return false;
-          if ((wantReorder === 'pending' || wantReorder === 'pending_reorder') && reorderInfo.isReordered) return false;
+          if (wantReorder === 'reordered' && !reorderInfo.isReordered) continue;
+          if ((wantReorder === 'pending' || wantReorder === 'pending_reorder') && reorderInfo.isReordered) continue;
         }
 
         if (queue) {
@@ -10442,8 +10531,8 @@ export default async function handler(req, res) {
 
           if (cleanQueue === 'restock') {
             const isRestockDisp = itemDisp.includes('restock') || itemDisp.includes('replacement stock received');
-            if (!isRestockDisp) return false;
-            if (FINALIZED_RESTOCK.has(itemStatus) || isOutcomeFinalized) return false;
+            if (!isRestockDisp) continue;
+            if (FINALIZED_RESTOCK.has(itemStatus) || isOutcomeFinalized) continue;
           } else if (cleanQueue === 'reorder') {
             // Every newly reported RMA automatically needs reordering until marked reordered (matches Admin UI "Reorder: Pending")
             const isExcludedFromReorder =
@@ -10454,73 +10543,73 @@ export default async function handler(req, res) {
               itemStatus === 'rejected' ||
               itemStatus === 'deleted' ||
               itemDisp.includes('8- rejected');
-            if (isExcludedFromReorder) return false;
-            if (needsReorderFlag === false) return false;
-            if (reorderInfo.isReordered) return false;
+            if (isExcludedFromReorder) continue;
+            if (needsReorderFlag === false) continue;
+            if (reorderInfo.isReordered) continue;
           } else if (cleanQueue === 'scrap' || cleanQueue === 'scrapped') {
             const isLossDisp = itemDisp.includes('scrap') || itemDisp.includes('dispose') || itemDisp.includes('reorder') || itemDisp.includes('rtv') || itemDisp.includes('vendor') || itemDisp.includes('buffer') || itemDisp.includes('claim rejected by vendor') || itemDisp.includes('pending vendor pickup');
             const isExcluded = itemDisp.includes('restock') || itemDisp.includes('replacement stock received') || itemDisp.includes('quarantine') || itemDisp.includes('hold') || itemStatus === 'rejected' || itemDisp.includes('8- rejected');
-            if (!isLossDisp || isExcluded) return false;
-            if (needsReorderFlag === false) return false;
-            if (reorderInfo.isReordered || FINALIZED_SCRAP.has(itemStatus) || isOutcomeFinalized) return false;
+            if (!isLossDisp || isExcluded) continue;
+            if (needsReorderFlag === false) continue;
+            if (reorderInfo.isReordered || FINALIZED_SCRAP.has(itemStatus) || isOutcomeFinalized) continue;
           } else if (cleanQueue === 'scrap_no_reorder') {
             const isLossDisp = itemDisp.includes('scrap') || itemDisp.includes('dispose') || itemDisp.includes('reorder') || itemDisp.includes('rtv') || itemDisp.includes('vendor') || itemDisp.includes('buffer') || itemDisp.includes('claim rejected by vendor') || itemDisp.includes('pending vendor pickup');
             const isExcluded = itemDisp.includes('restock') || itemDisp.includes('replacement stock received') || itemDisp.includes('quarantine') || itemDisp.includes('hold') || itemStatus === 'rejected' || itemDisp.includes('8- rejected');
-            if (!isLossDisp || isExcluded) return false;
-            if (needsReorderFlag !== false) return false;
-            if (FINALIZED_SCRAP.has(itemStatus) || isOutcomeFinalized) return false;
+            if (!isLossDisp || isExcluded) continue;
+            if (needsReorderFlag !== false) continue;
+            if (FINALIZED_SCRAP.has(itemStatus) || isOutcomeFinalized) continue;
           } else if (cleanQueue === 'rtv_debit' || cleanQueue === 'rtv') {
             const isRtv = itemDisp.includes('rtv') || itemDisp.includes('return to vendor') || itemDisp.includes('vendor') || item.rma_type === 'supplier_outbound';
-            if (!isRtv) return false;
-            if (['closed', 'resolved', 'rejected', 'deleted', 'restocked', 'scrapped', 'disposed'].includes(itemStatus)) return false;
+            if (!isRtv) continue;
+            if (['closed', 'resolved', 'rejected', 'deleted', 'restocked', 'scrapped', 'disposed'].includes(itemStatus)) continue;
           } else if (cleanQueue === 'quarantine' || cleanQueue === 'hold') {
             const isHold = itemDisp.includes('quarantine') || itemDisp.includes('hold') || itemStatus === 'quarantine' || itemStatus === 'hold';
-            if (!isHold) return false;
-            if (['closed', 'resolved', 'rejected', 'deleted'].includes(itemStatus)) return false;
+            if (!isHold) continue;
+            if (['closed', 'resolved', 'rejected', 'deleted'].includes(itemStatus)) continue;
           } else if (cleanQueue === 'rejected') {
             const isRejected = itemStatus === 'rejected' || itemDisp.includes('rejected') || itemDisp.includes('claim rejected by vendor');
-            if (!isRejected) return false;
-            if (['closed', 'resolved', 'deleted'].includes(itemStatus)) return false;
+            if (!isRejected) continue;
+            if (['closed', 'resolved', 'deleted'].includes(itemStatus)) continue;
           }
         }
 
         if (status) {
           const cleanStatus = String(status).trim().toLowerCase();
           if (cleanStatus === 'pending' || cleanStatus === 'open') {
-            if (FINALIZED_RESTOCK.has(itemStatus)) return false;
+            if (FINALIZED_RESTOCK.has(itemStatus)) continue;
           } else if (cleanStatus === 'restocked') {
-            if (!['restocked', 'closed', 'resolved'].includes(itemStatus)) return false;
+            if (!['restocked', 'closed', 'resolved'].includes(itemStatus)) continue;
           } else if (cleanStatus === 'scrapped' || cleanStatus === 'disposed') {
-            if (!['scrapped', 'disposed'].includes(itemStatus)) return false;
+            if (!['scrapped', 'disposed'].includes(itemStatus)) continue;
           } else if (itemStatus !== cleanStatus) {
-            return false;
+            continue;
           }
         }
 
         if (disposition) {
           const cleanDisp = String(disposition).trim().toLowerCase();
           if (cleanDisp.includes('restock')) {
-            if (!itemDisp.includes('restock')) return false;
-            if (!status && !queue && FINALIZED_RESTOCK.has(itemStatus)) return false;
+            if (!itemDisp.includes('restock')) continue;
+            if (!status && !queue && FINALIZED_RESTOCK.has(itemStatus)) continue;
           } else if (cleanDisp.includes('scrap') || cleanDisp.includes('dispose')) {
-            if (!itemDisp.includes('scrap') && !itemDisp.includes('dispose')) return false;
-            if (!status && !queue && FINALIZED_SCRAP.has(itemStatus)) return false;
+            if (!itemDisp.includes('scrap') && !itemDisp.includes('dispose')) continue;
+            if (!status && !queue && FINALIZED_SCRAP.has(itemStatus)) continue;
           } else if (cleanDisp.includes('rtv') || cleanDisp.includes('return to vendor')) {
-            if (!itemDisp.includes('rtv') && !itemDisp.includes('return to vendor') && !itemDisp.includes('vendor')) return false;
+            if (!itemDisp.includes('rtv') && !itemDisp.includes('return to vendor') && !itemDisp.includes('vendor')) continue;
           } else if (!itemDisp.includes(cleanDisp)) {
-            return false;
+            continue;
           }
         }
 
         if (condition_grade) {
           if (!String(item.condition_grade || '').toLowerCase().includes(String(condition_grade).trim().toLowerCase())) {
-            return false;
+            continue;
           }
         }
 
         if (warehouse_location) {
           if (!String(item.warehouse_location || '').toLowerCase().includes(String(warehouse_location).trim().toLowerCase())) {
-            return false;
+            continue;
           }
         }
 
@@ -10535,23 +10624,53 @@ export default async function handler(req, res) {
             String(item.reporter_name || '').toLowerCase().includes(q) ||
             String(item.warehouse_location || '').toLowerCase().includes(q)
           );
-          if (!matches) return false;
+          if (!matches) continue;
         }
 
-        return true;
-      });
+        filteredPairs.push({ raw: rawRow, flat: item });
+      }
 
-      const paginatedData = filtered.slice(numOffset, numOffset + numLimit);
-      const responseData = isPoItemsView
-        ? paginatedData.map((item) => buildPoItemRecord(item))
-        : paginatedData;
+      const paginatedPairs = filteredPairs.slice(numOffset, numOffset + numLimit);
+      const pageBarcodes = Array.from(
+        new Set(
+          paginatedPairs
+            .map((p) => String(p.raw?.barcode || '').trim())
+            .filter(Boolean)
+        )
+      );
+
+      const productByBarcode = new Map();
+      if (pageBarcodes.length > 0) {
+        const { data: catalogProducts, error: prodError } = await supabase
+          .from('products')
+          .select('barcode, code, name, supplier_name, price, price_with_vat, pieces_per_case')
+          .in('barcode', pageBarcodes);
+        if (prodError) {
+          console.warn('[API v1 RMA GET] Products lookup notice:', prodError.message);
+        } else {
+          (catalogProducts || []).forEach((p) => {
+            if (p && p.barcode) {
+              productByBarcode.set(String(p.barcode).trim(), p);
+            }
+          });
+        }
+      }
+
+      const responseData = serializeRmaListRows(
+        paginatedPairs.map((p) => p.raw),
+        {
+          view: resolvedView,
+          productByBarcode,
+          queue
+        }
+      );
 
       return sendJson(res, 200, {
         success: true,
         client: client.name,
         view: resolvedView,
         queue: queue || null,
-        total: filtered.length,
+        total: filteredPairs.length,
         limit: numLimit,
         offset: numOffset,
         data: responseData
@@ -11920,7 +12039,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const liveCustomerDirRaw = parseSupplierDirectoryValue(settingsMap.get(CUSTOMER_DIRECTORY_SETTINGS_KEY));
   const testCustomerDirRaw = parseSupplierDirectoryValue(settingsMap.get(TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY));
 
-  const rawFollowUpCfg = settingsMap.get(DAILY_FOLLOWUP_CONFIG_KEY);
+  const rawFollowUpCfg = parseSettingJson(settingsMap.get(DAILY_FOLLOWUP_CONFIG_KEY), {});
   const followUpConfig = {
     ...DEFAULT_FOLLOWUP_CONFIG,
     ...(rawFollowUpCfg && typeof rawFollowUpCfg === 'object' ? rawFollowUpCfg : {})
@@ -11933,7 +12052,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const testStepIntervalSeconds = normalizeTestStepIntervalSeconds(
     followUpConfig.testStepIntervalSeconds ?? DEFAULT_FOLLOWUP_CONFIG.testStepIntervalSeconds
   );
-  const testAutoCronEnabled = Boolean(followUpConfig.testAutoCronEnabled) && testStepIntervalSeconds > 0;
+  const testAutoCronEnabled = followUpConfig.testAutoCronEnabled === true && testStepIntervalSeconds > 0;
 
   let replySyncSummary = null;
   if (alsoSyncReplies && !dryRun) {
@@ -12122,21 +12241,69 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   }
 
   // 4. Fetch reports (targeted single-RMA lookup when rmaNumber/reportId is specified) + catalog products
+  // Explicit column list omits heavy unused blobs (audit_trail, paperwork_photos, items, condition_grade, gps_*)
+  const FOLLOWUP_REPORT_COLUMNS =
+    'id, rma_number, rma_type, barcode, code, name, quantity, supplier_name, price, price_with_vat, unit_name, status, reason, explanation, photos, si_number, dr_number, po_number, invoice_dr_number, store_branch, expiry_date, batch_lot_number, ai_document_metadata, google_drive_folder_url, google_drive_folder_id, reporter_name, reporter_contact, reported_by, notes, disposition, warehouse_location, inspected_by, inspected_at, ae_name, ae_email, company, created_at';
+  const CLOSED_OR_DELETED_STATUSES_IN =
+    '(deleted,resolved,closed,scrapped,disposed,restocked,rejected,picked_up,picked_up_by_supplier,buffer_replacement_dispatched,buffer_dispatched,trashed,archived)';
+
+  const fetchExistingAuditTrail = async (report) => {
+    if (Array.isArray(report?.audit_trail)) {
+      return report.audit_trail;
+    }
+    try {
+      const sel = db.from('rma_reports').select('audit_trail');
+      if (sel && typeof sel.eq === 'function' && report?.id !== undefined && report?.id !== null) {
+        const q = sel.eq('id', report.id);
+        const res = typeof q.maybeSingle === 'function'
+          ? await q.maybeSingle()
+          : (typeof q.single === 'function' ? await q.single() : await q);
+        const row = Array.isArray(res?.data) ? res.data[0] : res?.data;
+        if (Array.isArray(row?.audit_trail)) {
+          return row.audit_trail;
+        }
+      }
+    } catch (err) {
+      console.warn('[dailyFollowUpHandler] Failed reading audit_trail for row mutation:', err?.message || err);
+    }
+    return [];
+  };
+
   const targetReportId = body?.reportId || body?.report_id || req.query?.reportId || null;
   const targetRmaType = String(body?.rmaType || body?.rma_type || req.query?.rmaType || '').trim() || null;
   const buildReportsQuery = () => {
-    let q = db.from('rma_reports').select('*').not('status', 'eq', 'deleted');
+    let q = db.from('rma_reports').select(FOLLOWUP_REPORT_COLUMNS);
     if (targetReportId && /^\d+$/.test(String(targetReportId))) {
+      if (typeof q.not === 'function') q = q.not('status', 'eq', 'deleted');
       return q.eq('id', Number(targetReportId));
     }
     if (targetRmaNumber) {
+      if (typeof q.not === 'function') q = q.not('status', 'eq', 'deleted');
       q = q.ilike('rma_number', targetRmaNumber);
-      if (targetRmaType) {
+      if (targetRmaType && typeof q.eq === 'function') {
         q = q.eq('rma_type', targetRmaType);
       }
       return q;
     }
-    return q.order('created_at', { ascending: false });
+    // Exclude already closed, resolved, scrapped, picked-up, trashed, archived & deleted rows in SQL
+    if (typeof q.not === 'function') {
+      q = q.not('status', 'in', CLOSED_OR_DELETED_STATUSES_IN);
+    }
+    // 10-day pickup follow-ups are Supplier RTV only — exclude customer_inbound rows in SQL
+    if (typeof q.or === 'function') {
+      q = q.or('rma_type.is.null,rma_type.eq.supplier_outbound');
+    }
+    // When ONLY Test Mode lane is active (not Live lane), filter at DB level so Live rma_reports are NEVER downloaded
+    if (runTestLane && !runLiveLane && typeof q.or === 'function') {
+      q = q.or(
+        'rma_number.ilike.RMA-TEST-%,notes.ilike.%[TEST_MODE]%,ai_document_metadata->>is_test.eq.true,ai_document_metadata->>test_mode.eq.true'
+      );
+    }
+    q = q.order('created_at', { ascending: false });
+    if (typeof q.limit === 'function') {
+      q = q.limit(1000);
+    }
+    return q;
   };
 
   const [reportsRes, productsRes] = await Promise.all([
@@ -12227,17 +12394,13 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         const simDisposeSuffix = wf.isAcceleratedTestSla
           ? ` [Simulated >10 Days @ ${wf.testStepIntervalSeconds}s/day]`
           : '';
-        const existingAudit = Array.isArray(report.audit_trail) ? report.audit_trail : [];
-        const nextAudit = [
-          ...existingAudit,
-          {
-            timestamp: nowIso,
-            action: 'AUTO_DISPOSED_AFTER_10_DAYS',
-            stage: 'RESOLVED',
-            actor: auth.actor || '10-Day SLA Auto-Dispose',
-            note: `Auto-disposed on ${todayManila} after >${FOLLOW_UP_MAX_DAYS} ${wf.isAcceleratedTestSla ? 'simulated ' : 'calendar '}days (${wf.calendarDay} days elapsed without pickup)${simDisposeSuffix}`
-          }
-        ];
+        const autoDisposeAuditEntry = {
+          timestamp: nowIso,
+          action: 'AUTO_DISPOSED_AFTER_10_DAYS',
+          stage: 'RESOLVED',
+          actor: auth.actor || '10-Day SLA Auto-Dispose',
+          note: `Auto-disposed on ${todayManila} after >${FOLLOW_UP_MAX_DAYS} ${wf.isAcceleratedTestSla ? 'simulated ' : 'calendar '}days (${wf.calendarDay} days elapsed without pickup)${simDisposeSuffix}`
+        };
 
         const updatedReportPreview = {
           ...report,
@@ -12245,8 +12408,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           disposition: '5- Scrap / Dispose',
           warehouse_location: 'Disposal / Scrap Area',
           ai_document_metadata: nextMeta,
-          updated_at: nowIso,
-          audit_trail: nextAudit
+          updated_at: nowIso
         };
 
         // Strictly internal employee recipients ONLY — never send Auto-Dispose / Scrap notices to external suppliers
@@ -12329,6 +12491,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
 
         try {
           if (!dryRun) {
+            const existingAudit = await fetchExistingAuditTrail(report);
+            const nextAudit = [...existingAudit, autoDisposeAuditEntry];
             await safeUpdateRmaReport(report.id, {
               status: 'resolved',
               disposition: '5- Scrap / Dispose',
@@ -12419,7 +12583,6 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
       const prevFollowUp = (existingMeta.follow_up && typeof existingMeta.follow_up === 'object')
         ? existingMeta.follow_up
         : {};
-      const existingAudit = Array.isArray(report.audit_trail) ? report.audit_trail : [];
 
       const supplierName = wf.party?.hasValidSupplier
         ? wf.party.supplierName
@@ -12679,6 +12842,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           const simNoteTag = wf.isAcceleratedTestSla
             ? ` [Simulated @ ${wf.testStepIntervalSeconds}s/day]`
             : '';
+          const existingAudit = await fetchExistingAuditTrail(report);
           const nextAudit = [
             ...existingAudit,
             {
@@ -13342,10 +13506,36 @@ async function loadReportRuntimeContext(req, body, lastSentKey, reportType = 'ma
     };
   }
 
+  const MATRIX_REPORT_COLUMNS =
+    'id, rma_number, rma_type, barcode, code, name, quantity, supplier_name, price, price_with_vat, unit_name, status, reason, explanation, si_number, dr_number, po_number, invoice_dr_number, store_branch, expiry_date, batch_lot_number, ai_document_metadata, reporter_name, reporter_contact, reported_by, notes, disposition, warehouse_location, inspected_by, inspected_at, ae_name, ae_email, company, created_at';
+
+  const CREDIT_MEMO_COLUMNS =
+    'id, credit_memo_number, rma_number, report_id, barcode, product_name, sku, supplier_name, company, customer_ae_name, customer_ae_email, quantity, unit_name, unit_price, amount, pull_out_ref, pull_out_date, credit_amount, credit_issued_by, credit_issued_by_email, credit_issued_at, notes, status, created_at, updated_at';
+
+  let reportsQuery = supabase
+    .from('rma_reports')
+    .select(MATRIX_REPORT_COLUMNS)
+    .not('status', 'eq', 'deleted');
+  if (requestedTestMode) {
+    reportsQuery = reportsQuery.or(
+      'rma_number.ilike.RMA-TEST-%,notes.ilike.%[TEST_MODE]%,ai_document_metadata->>is_test.eq.true,ai_document_metadata->>test_mode.eq.true'
+    );
+  }
+  reportsQuery = reportsQuery.order('created_at', { ascending: false }).limit(5000);
+
+  const productsQuery = supabase
+    .from('products')
+    .select('id, barcode, code, name, supplier_name, price, price_with_vat, unit_name, brand_name, is_verified')
+    .limit(5000);
+
+  const memosQuery = reportType === 'matrix'
+    ? supabase.from('credit_memos').select(CREDIT_MEMO_COLUMNS).limit(3000)
+    : Promise.resolve({ data: [], error: null });
+
   const [reportsRes, productsRes, memosRes] = await Promise.all([
-    supabase.from('rma_reports').select('*').not('status', 'eq', 'deleted').order('created_at', { ascending: false }),
-    supabase.from('products').select('id, barcode, code, name, supplier_name, price, price_with_vat, unit_name, brand_name, is_verified'),
-    supabase.from('credit_memos').select('*')
+    reportsQuery,
+    productsQuery,
+    memosQuery
   ]);
 
   if (reportsRes.error) {
@@ -16656,9 +16846,32 @@ function resolveLedgerRecipients(settingsMap, profileId, isTestMode) {
 }
 
 async function loadLedgerRecords(ledgerType, isTestMode) {
+  const LEDGER_RMA_COLUMNS =
+    'id, rma_number, rma_type, barcode, code, name, quantity, supplier_name, price, price_with_vat, unit_name, status, reason, si_number, dr_number, po_number, invoice_dr_number, store_branch, expiry_date, batch_lot_number, ai_document_metadata, reporter_name, notes, disposition, warehouse_location, inspected_by, inspected_at, ae_name, ae_email, company, created_at';
+  const LEDGER_PRODUCT_COLUMNS =
+    'id, barcode, code, name, supplier_name, price, price_with_vat, unit_name, brand_name';
+  const LEDGER_SUPPLIER_CLAIM_COLUMNS =
+    'id, claim_number, supplier_name, generated_by, total_quantity, total_claim_amount, items, status, notes, created_at, updated_at';
+  const LEDGER_CREDIT_MEMO_COLUMNS =
+    'id, credit_memo_number, rma_number, report_id, barcode, product_name, sku, supplier_name, company, customer_ae_name, customer_ae_email, quantity, unit_name, unit_price, amount, pull_out_ref, pull_out_date, credit_amount, credit_issued_by, credit_issued_by_email, credit_issued_at, notes, status, created_at, updated_at';
+
+  const isSupplierLedger =
+    ledgerType === 'supplier_debit_claims' || ledgerType === 'supplier_replacements';
+  let reportsQuery = supabase
+    .from('rma_reports')
+    .select(LEDGER_RMA_COLUMNS)
+    .not('status', 'eq', 'deleted')
+    .eq('rma_type', isSupplierLedger ? 'supplier_outbound' : 'customer_inbound');
+  if (isTestMode) {
+    reportsQuery = reportsQuery.or(
+      'rma_number.ilike.RMA-TEST-%,notes.ilike.%[TEST_MODE]%,ai_document_metadata->>is_test.eq.true,ai_document_metadata->>test_mode.eq.true'
+    );
+  }
+  reportsQuery = reportsQuery.order('created_at', { ascending: false }).limit(3000);
+
   const [reportsRes, productsRes, settingsMap] = await Promise.all([
-    supabase.from('rma_reports').select('*').not('status', 'eq', 'deleted').order('created_at', { ascending: false }),
-    supabase.from('products').select('*'),
+    reportsQuery,
+    supabase.from('products').select(LEDGER_PRODUCT_COLUMNS).limit(3000),
     fetchSettingsMap([
       'supplier_claims_store',
       'voided_supplier_claims_store',
@@ -16672,7 +16885,11 @@ async function loadLedgerRecords(ledgerType, isTestMode) {
   const savedProducts = productsRes?.data || [];
 
   if (ledgerType === 'supplier_debit_claims') {
-    const { data: dbClaims } = await supabase.from('supplier_claims').select('*').order('created_at', { ascending: false });
+    const { data: dbClaims } = await supabase
+      .from('supplier_claims')
+      .select(LEDGER_SUPPLIER_CLAIM_COLUMNS)
+      .order('created_at', { ascending: false })
+      .limit(2000);
     const storeClaims = parseJsonSetting(settingsMap.get('supplier_claims_store'), []);
     const voidedSet = new Set(
       (parseJsonSetting(settingsMap.get('voided_supplier_claims_store'), []) || [])
@@ -16724,7 +16941,11 @@ async function loadLedgerRecords(ledgerType, isTestMode) {
   }
 
   if (ledgerType === 'customer_credit_memos') {
-    const { data: dbMemos } = await supabase.from('credit_memos').select('*').order('credit_issued_at', { ascending: false });
+    const { data: dbMemos } = await supabase
+      .from('credit_memos')
+      .select(LEDGER_CREDIT_MEMO_COLUMNS)
+      .order('credit_issued_at', { ascending: false })
+      .limit(2000);
     const cmStore = parseJsonSetting(settingsMap.get('consolidated_cm_items_store'), {});
     const sigRaw = parseJsonSetting(settingsMap.get(isTestMode ? 'test_form_signatories_store' : 'form_signatories_store'), {});
     const configuredFinanceHead = String(sigRaw?.financeHead ?? sigRaw?.finance_head ?? 'Analiza B. Benoza').trim();
@@ -20716,9 +20937,6 @@ export function createSmtpTransport() {
 --- START FILE: api/_lib/supabase.js ---
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || 'https://lschluviltzsknptwgrz.supabase.co';
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || 'sb_publishable_Jrv9ZNgGXJ4PZoNWCJSHxQ_7hZtQqd3';
-
 // Dummy WebSocket class to avoid Node.js Realtime WebSocket instantiation error in serverless environments
 class NoopWebSocketTransport {}
 
@@ -20728,10 +20946,27 @@ class NoopWebSocketTransport {}
  * Caching on globalThis reuses TCP/TLS connections and HTTP keep-alive agents across warm Vercel invocations,
  * preventing connection spikes against Supabase's free-tier pool.
  * Note: If using direct PostgreSQL connections (e.g. pg / prisma), use Supavisor Transaction Pooler port 6543.
+ *
+ * Requires SUPABASE_URL / VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY / SUPABASE_ANON_KEY / VITE_SUPABASE_ANON_KEY
+ * from environment variables — zero hardcoded project URL or key fallbacks.
  */
 function getSupabaseClient() {
   if (globalThis._supabaseServerlessClient) {
     return globalThis._supabaseServerlessClient;
+  }
+
+  const supabaseUrl = String(process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '').trim();
+  const supabaseKey = String(
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    ''
+  ).trim();
+
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error(
+      'Missing required Supabase environment variables (SUPABASE_URL / VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY / SUPABASE_ANON_KEY).'
+    );
   }
 
   const client = createClient(supabaseUrl, supabaseKey, {
@@ -20748,7 +20983,17 @@ function getSupabaseClient() {
   return client;
 }
 
-export const supabase = getSupabaseClient();
+export const supabase = new Proxy(
+  {},
+  {
+    get(_target, prop) {
+      const client = getSupabaseClient();
+      const value = client[prop];
+      return typeof value === 'function' ? value.bind(client) : value;
+    },
+  }
+);
+
 
 
 --- END FILE: api/_lib/supabase.js ---
@@ -21436,17 +21681,33 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
     nowDate
   });
 
-  // Load RMAs, catalog products, supplier claims, and replacement ledger
+  // Load RMAs, catalog products, supplier claims, and replacement ledger (explicit lightweight columns only)
+  const WEEKLY_RMA_REPORT_COLUMNS =
+    'id, rma_number, rma_type, barcode, code, name, quantity, supplier_name, price, price_with_vat, unit_name, status, reason, explanation, si_number, dr_number, po_number, invoice_dr_number, store_branch, expiry_date, batch_lot_number, ai_document_metadata, notes, disposition, warehouse_location, inspected_by, inspected_at, ae_name, ae_email, company, audit_trail, created_at';
+  const WEEKLY_SUPPLIER_CLAIM_COLUMNS =
+    'id, claim_number, supplier_name, generated_by, total_quantity, total_claim_amount, items, status, notes, created_at, updated_at';
+  const WEEKLY_REPLACEMENT_COLUMNS =
+    'id, rma_number, replacement_ref, status, supplier_name, created_at, updated_at';
+
   let rmaRows = [];
   let catalogProducts = [];
   let supplierClaims = [];
   let replacementLedger = [];
 
   try {
-    const { data, error } = await db
+    let q = db
       .from('rma_reports')
-      .select('*')
-      .eq('rma_type', 'supplier_outbound')
+      .select(WEEKLY_RMA_REPORT_COLUMNS)
+      .eq('rma_type', 'supplier_outbound');
+    if (typeof q.not === 'function') {
+      q = q.not('status', 'eq', 'deleted');
+    }
+    if (isTestMode && typeof q.or === 'function') {
+      q = q.or(
+        'rma_number.ilike.RMA-TEST-%,notes.ilike.%[TEST_MODE]%,ai_document_metadata->>is_test.eq.true,ai_document_metadata->>test_mode.eq.true'
+      );
+    }
+    const { data, error } = await q
       .order('created_at', { ascending: false })
       .limit(2000);
     if (error) throw error;
@@ -21459,17 +21720,17 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
   }
 
   try {
-    const { data } = await db.from('products').select('id, barcode, code, name, supplier_name').limit(3000);
+    const { data } = await db.from('products').select('id, barcode, code, name, supplier_name, price, price_with_vat, unit_name').limit(3000);
     if (Array.isArray(data)) catalogProducts = data;
   } catch {}
 
   try {
-    const { data } = await db.from('supplier_claims').select('*').limit(1500);
+    const { data } = await db.from('supplier_claims').select(WEEKLY_SUPPLIER_CLAIM_COLUMNS).limit(1500);
     if (Array.isArray(data)) supplierClaims = data;
   } catch {}
 
   try {
-    const { data } = await db.from('replacement_ledger').select('*').limit(1500);
+    const { data } = await db.from('replacement_ledger').select(WEEKLY_REPLACEMENT_COLUMNS).limit(1500);
     if (Array.isArray(data)) replacementLedger = data;
   } catch {}
 
@@ -24467,7 +24728,6 @@ export default function App() {
 
   // Real-time synchronization & initial load
   useEffect(() => {
-    refreshAllData();
     checkApiConnections();
     captureAccurateGps();
 
@@ -24483,7 +24743,9 @@ export default function App() {
             : r
         )));
       }
-      scheduleBackgroundRefresh();
+      if (isAdminViewRef.current) {
+        scheduleBackgroundRefresh();
+      }
 
       if (evt.type === 'report-submitted') {
         const rep = evt.payload?.report;
@@ -24612,12 +24874,12 @@ export default function App() {
     });
 
     // 4. Realtime-aware throttled refresh when returning to tab/window
-    //    When Realtime WebSocket is connected, live patches already arrive in-place — avoid re-downloading
-    //    the entire table on every alt-tab (5 min cooldown when connected, 60s when offline/fallback).
+    //    When Realtime WebSocket is connected, live patches already arrive in-place — skip redundant
+    //    full-table re-fetches on tab focus/visibility. Only run 60s-throttled catch-up when offline/fallback.
     const triggerVisibilityRefresh = () => {
       if (!isAdminViewRef.current) return;
-      const minCooldownMs = realtimeConnectedRef.current ? 300_000 : 60_000;
-      if (Date.now() - lastRefreshAtRef.current < minCooldownMs) return;
+      if (realtimeConnectedRef.current) return;
+      if (Date.now() - lastRefreshAtRef.current < 60_000) return;
       scheduleBackgroundRefresh();
     };
     const handleVisibility = () => {
@@ -24629,13 +24891,13 @@ export default function App() {
     window.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('focus', handleFocus);
 
-    // 5. Ultra-low-Egress fallback heartbeat (visible Admin tabs only):
-    //    10 minutes when Realtime is SUBSCRIBED, 3 minutes if Realtime WebSocket is unavailable.
+    // 5. Ultra-low-Egress fallback heartbeat (visible Admin tabs only, strictly when Realtime is NOT connected):
+    //    3-minute polling fallback if Realtime WebSocket is unavailable.
     const pollInterval = setInterval(() => {
       if (!isAdminViewRef.current) return;
+      if (realtimeConnectedRef.current) return;
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      const minIntervalMs = realtimeConnectedRef.current ? 600_000 : 180_000;
-      if (Date.now() - lastRefreshAtRef.current < minIntervalMs) return;
+      if (Date.now() - lastRefreshAtRef.current < 180_000) return;
       refreshAllData();
     }, 180000);
 
@@ -24663,7 +24925,7 @@ export default function App() {
       realtimeChannel = supabase
         .channel('rma_realtime_stream')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'rma_reports' }, (payload) => {
-          // Patch React state in-place from the Realtime payload (0 KB extra Egress instead of re-fetching all 500 rows)
+          // Patch React state in-place from the Realtime payload (0 KB extra Egress instead of re-fetching all 200 rows)
           if (payload?.eventType === 'INSERT' && payload.new) {
             const rep = payload.new;
             if (rep.status !== 'deleted') {
@@ -24739,6 +25001,7 @@ export default function App() {
     }
 
     return () => {
+      realtimeConnectedRef.current = false;
       if (realtimeChannel) {
         try {
           supabase.removeChannel(realtimeChannel);
@@ -24919,16 +25182,9 @@ export default function App() {
     lastRefreshAtRef.current = Date.now();
     let sawStaleMutation = false;
 
-    // Public Intake view only needs the cached product catalog for barcode/name lookup;
-    // skip all Admin-only ledger, claims, credit memo, and 500-row report fetches.
+    // Public Intake view uses targeted `/api/v1/products/lookup?barcode=...` & search;
+    // do NOT download the full products catalog (up to 2,500 rows) or Admin datasets on public page loads.
     if (!isAdminViewRef.current) {
-      await catalogService.getSavedProducts().then(saved => {
-        if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
-        setSavedProductsList(saved || []);
-      }).catch(() => { });
-      if (sawStaleMutation) {
-        refreshQueuedRef.current = true;
-      }
       return;
     }
 
@@ -24938,7 +25194,7 @@ export default function App() {
     let fetchedProducts = [];
 
     await Promise.allSettled([
-      catalogService.getRecentReports(500).then(reports => {
+      catalogService.getRecentReports(200).then(reports => {
         fetchedReports = reports || [];
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
         setRecentReportsList(fetchedReports);
@@ -53133,6 +53389,16 @@ export default function QuickRMAActionModal({
       const reportIsTest = isTestRecord(report);
       const isSupplier = report.rma_type === 'supplier_outbound';
 
+      let resolvedPaperworkPhotos = report.paperwork_photos;
+      let resolvedAuditTrail = report.audit_trail;
+      if (report.id && (resolvedPaperworkPhotos === undefined || resolvedAuditTrail === undefined)) {
+        const heavy = await catalogService.getReportHeavyDetails(report.id);
+        if (heavy) {
+          if (resolvedPaperworkPhotos === undefined) resolvedPaperworkPhotos = heavy.paperwork_photos;
+          if (resolvedAuditTrail === undefined) resolvedAuditTrail = heavy.audit_trail;
+        }
+      }
+
       const candidateSuffixes = ['B', 'C', 'D', 'E'].map((s) => `${report.rma_number}-${s}`);
       const { data: existingChildren } = await supabase
         .from('rma_reports')
@@ -53174,7 +53440,7 @@ export default function QuickRMAActionModal({
         items: [],
         total_items: 1,
         photos: getRealPhotos(report.photos),
-        paperwork_photos: report.paperwork_photos || [],
+        paperwork_photos: resolvedPaperworkPhotos || [],
         store_branch: report.store_branch,
         si_number: report.si_number,
         dr_number: report.dr_number,
@@ -53210,7 +53476,7 @@ export default function QuickRMAActionModal({
 
       if (childError) throw childError;
 
-      const existingAudit = Array.isArray(report.audit_trail) ? [...report.audit_trail] : [];
+      const existingAudit = Array.isArray(resolvedAuditTrail) ? [...resolvedAuditTrail] : [];
       const parentUpdates = {
         quantity: p1Qty,
         total_quantity: p1Qty,
@@ -53441,12 +53707,50 @@ export default function QuickRMAActionModal({
           prev.updated_at !== match.updated_at ||
           JSON.stringify(prev.ai_document_metadata) !== JSON.stringify(match.ai_document_metadata)
         ) {
-          return match;
+          return {
+            ...match,
+            ...(match.audit_trail === undefined && prev.audit_trail !== undefined ? { audit_trail: prev.audit_trail } : {}),
+            ...(match.paperwork_photos === undefined && prev.paperwork_photos !== undefined ? { paperwork_photos: prev.paperwork_photos } : {})
+          };
         }
         return prev;
       });
     }
   }, [isOpen, rmaNumber, recentReportsList]);
+
+  // 3. Lazy-load heavy per-row columns (`audit_trail`, `paperwork_photos`) only when this modal opens
+  const heavyLoadedIdRef = useRef(null);
+  useEffect(() => {
+    if (!isOpen || !report?.id) {
+      if (!isOpen) heavyLoadedIdRef.current = null;
+      return;
+    }
+    if (report.audit_trail !== undefined && report.paperwork_photos !== undefined) {
+      return;
+    }
+    const targetId = report.id;
+    if (String(heavyLoadedIdRef.current) === String(targetId)) {
+      return;
+    }
+    heavyLoadedIdRef.current = targetId;
+
+    let cancelled = false;
+    catalogService.getReportHeavyDetails(targetId).then((details) => {
+      if (cancelled || !details) return;
+      setReport((prev) => {
+        if (!prev || String(prev.id) !== String(targetId)) return prev;
+        return {
+          ...prev,
+          audit_trail: details.audit_trail,
+          paperwork_photos: details.paperwork_photos
+        };
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, report?.id, report?.audit_trail, report?.paperwork_photos]);
 
   // Extract unique known suppliers for suggestion autocomplete (strictly isolated by Live vs Test mode)
   const knownSuppliers = useMemo(() => {
@@ -59198,7 +59502,7 @@ export default function RMAMatrixExportModal({
 --- END FILE: src/components/RMAMatrixExportModal.jsx ---
 
 --- START FILE: src/components/RMATimelineAudit.jsx ---
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Clock, 
   Tag, 
@@ -59212,11 +59516,29 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import { formatFourChoiceOutcome, formatDateTimeYmdHm, doesCreditMemoLinkReport, resolveReorderStatus } from '../utils/rmaHelpers';
+import { catalogService } from '../services/catalogService';
 
 export default function RMATimelineAudit({ 
   report, 
   creditMemosList = [] 
 }) {
+  const [lazyAuditTrail, setLazyAuditTrail] = useState(null);
+
+  useEffect(() => {
+    setLazyAuditTrail(null);
+    if (!report?.id || report.audit_trail !== undefined) return;
+
+    let cancelled = false;
+    catalogService.getReportHeavyDetails(report.id).then((details) => {
+      if (!cancelled && details && Array.isArray(details.audit_trail)) {
+        setLazyAuditTrail(details.audit_trail);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [report?.id, report?.audit_trail]);
+
   if (!report) return null;
 
   const outcome = formatFourChoiceOutcome(report);
@@ -59307,7 +59629,10 @@ export default function RMATimelineAudit({
   }
 
   // Follow-up & Closure Audit Trail Milestones (10-Day SLA reminders, IMAP edits, auto-dispose, manual close)
-  const auditEntries = Array.isArray(report.audit_trail) ? report.audit_trail : [];
+  const resolvedAuditTrail = Array.isArray(report.audit_trail)
+    ? report.audit_trail
+    : (Array.isArray(lazyAuditTrail) ? lazyAuditTrail : []);
+  const auditEntries = resolvedAuditTrail;
   auditEntries.forEach((entry, idx) => {
     if (!entry || typeof entry !== 'object') return;
     const action = String(entry.action || '').toUpperCase();
@@ -61391,8 +61716,8 @@ export default function SettingsTab({
   const [isLocationsModalOpen, setIsLocationsModalOpen] = useState(false);
   const [locationsList, setLocationsList] = useState(() => getWarehouseLocations());
 
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://lschluviltzsknptwgrz.supabase.co';
-  const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_Jrv9ZNgGXJ4PZoNWCJSHxQ_7hZtQqd3';
+  const supabaseUrl = String(import.meta.env.VITE_SUPABASE_URL || '').trim();
+  const supabaseKey = String(import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
 
   useEffect(() => {
     const handleLocs = () => setLocationsList(getWarehouseLocations());
@@ -62936,13 +63261,13 @@ export default function SettingsTab({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 pt-1 text-xs font-mono">
             <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
               <span className="text-slate-400 text-[10px] block font-sans">ENDPOINT (VITE_SUPABASE_URL)</span>
-              <span className="text-slate-800 dark:text-slate-200 break-all block mt-0.5">{supabaseUrl}</span>
+              <span className="text-slate-800 dark:text-slate-200 break-all block mt-0.5">{supabaseUrl || 'Not configured (VITE_SUPABASE_URL missing)'}</span>
             </div>
 
             <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
               <span className="text-slate-400 text-[10px] block font-sans">ANON KEY (VITE_SUPABASE_ANON_KEY)</span>
               <span className="text-slate-800 dark:text-slate-200 truncate block mt-0.5">
-                {supabaseKey.slice(0, 14)}...{supabaseKey.slice(-6)}
+                {supabaseKey ? `${supabaseKey.slice(0, 14)}...${supabaseKey.slice(-6)}` : 'Not configured (VITE_SUPABASE_ANON_KEY missing)'}
               </span>
             </div>
           </div>
@@ -66308,8 +66633,8 @@ export default function SimpleSupplierRtvWizardModal({
             ...(isSupplierStream
               ? {}
               : {
-                  finance_head: getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(rep)) }).financeHead,
-                  warehouse_head: getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(rep)) }).warehouseHead
+                  finance_head: getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || isTestRecord(rep)) }).financeHead,
+                  warehouse_head: getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || isTestRecord(rep)) }).warehouseHead
                 })
           }
           : undefined;
@@ -66634,8 +66959,8 @@ export default function SimpleSupplierRtvWizardModal({
           ...(isSupplierStream
             ? {}
             : {
-                finance_head: getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(rep)) }).financeHead,
-                warehouse_head: getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(rep)) }).warehouseHead
+                finance_head: getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || isTestRecord(rep)) }).financeHead,
+                warehouse_head: getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || isTestRecord(rep)) }).warehouseHead
               })
         };
 
@@ -67826,7 +68151,7 @@ export default function SimpleSupplierRtvWizardModal({
                   </div>
 
                   {!isSupplierStream && (() => {
-                    const activeSignatories = getSignatorySettings({ isTestMode: Boolean(isTestMode || activeBatch.some((r) => isTestRecord(r))) });
+                    const activeSignatories = getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || workingBatchReports.some((r) => isTestRecord(r))) });
                     return (
                       <div
                         data-testid="wizard-signatories-readonly"
@@ -78252,6 +78577,62 @@ function enqueueLifecycleOp(task) {
   return next;
 }
 
+// Explicit lightweight PostgREST column lists (avoids heavy select('*') egress spikes)
+const PRODUCTS_LIGHT_SELECT_COLUMNS =
+  'id, barcode, code, name, price, price_with_vat, supplier_name, brand_name, unit_name, image_url, is_verified, ae_name, ae_email, company, sku_versions, default_version_id, barcode_role, replaces_barcode, replaced_by_barcode, created_at, updated_at';
+
+const PRODUCTS_BASE_SELECT_COLUMNS =
+  'id, barcode, code, name, price, price_with_vat, supplier_name, brand_name, unit_name, image_url, is_verified, ae_name, ae_email, company, created_at, updated_at';
+
+// Omits unused legacy blobs (`items`, `condition_grade`) and heavy per-row blobs (`audit_trail`, `paperwork_photos`)
+// from bulk list fetches; `audit_trail` & `paperwork_photos` are lazy-loaded per-row when opening a single RMA detail/audit modal.
+const RMA_REPORTS_LIST_SELECT_COLUMNS =
+  'id, rma_number, rma_type, barcode, code, name, quantity, supplier_name, price, price_with_vat, unit_name, status, location, reason, explanation, photos, si_number, dr_number, po_number, invoice_dr_number, store_branch, expiry_date, batch_lot_number, ai_document_metadata, google_drive_folder_url, google_drive_folder_id, gps_latitude, gps_longitude, gps_accuracy, gps_timestamp, reporter_name, reporter_contact, reported_by, notes, disposition, warehouse_location, inspected_by, inspected_at, ae_name, ae_email, company, parent_rma_id, is_parent, created_at';
+
+const isInlineBase64DataUrl = (val) =>
+  typeof val === 'string' && /^\s*data:image\/[a-z0-9.+-]+;base64,/i.test(val);
+
+const sanitizeRemoteImageUrl = (val) => {
+  if (typeof val !== 'string') return null;
+  const trimmed = val.trim();
+  if (!trimmed || isInlineBase64DataUrl(trimmed)) return null;
+  return trimmed;
+};
+
+const sanitizeRemotePhotoList = (list) => {
+  if (!Array.isArray(list)) return [];
+  return Array.from(
+    new Set(
+      list
+        .map((item) => (typeof item === 'string' ? sanitizeRemoteImageUrl(item) : null))
+        .filter(Boolean)
+    )
+  );
+};
+
+const stripInlineBase64FromMetadata = (value) => {
+  if (value === null || value === undefined) return value;
+  if (typeof value === 'string') {
+    return isInlineBase64DataUrl(value) ? null : value;
+  }
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => stripInlineBase64FromMetadata(item))
+      .filter((item) => item !== null && item !== undefined);
+  }
+  if (typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      const cleaned = stripInlineBase64FromMetadata(v);
+      if (cleaned !== null) {
+        out[k] = cleaned;
+      }
+    }
+    return out;
+  }
+  return value;
+};
+
 /**
  * Safe test mode resolution:
  * Accessible to authorized staff (Super Admin, Admin, Inventory Staff)
@@ -78302,7 +78683,9 @@ export const catalogService = {
     if (
       !type ||
       type === 'data-updated' ||
+      type === 'product-created' ||
       type === 'product-deleted' ||
+      type === 'products-bulk-deleted' ||
       type === 'barcode-verified' ||
       type === 'product-saved' ||
       type === 'product-updated' ||
@@ -78439,9 +78822,9 @@ export const catalogService = {
   /**
    * Smart Hybrid Photo Upload:
    * 1. Aggressively compresses photo to WebP (max 1280px, quality 0.7, ~80-180KB).
-   * 2. Primary: Uploads to Company Google Workspace Drive (/api/upload-photo) in dedicated folder.
-   * 3. Fallback: If Google Drive credentials are not yet set or offline, uploads to Supabase Storage ('rma-photos').
-   * 4. Tertiary Fallback: Offline Base64 Data URL so user never loses their submission.
+   * 2. Primary: Uploads to Company Google Workspace Drive (/api/upload-photo) with automatic retry.
+   * 3. Fallback: If Google Drive is unavailable, uploads to Supabase Storage ('rma-photos').
+   * 4. Never falls back to raw base64 data URLs in Postgres (throws error so user can retry safely).
    */
   async uploadPhoto(file, rmaNumber = 'GENERAL', category = 'damaged_items', extraMeta = {}) {
     const details = await this.uploadPhotoWithDetails(file, rmaNumber, category, extraMeta);
@@ -78449,7 +78832,8 @@ export const catalogService = {
   },
 
   /**
-   * Upload photo and return full details including Google Drive folder URLs
+   * Upload photo and return full details including Google Drive folder URLs.
+   * Rejects instead of returning raw `data:image/...` base64 strings to eliminate Postgres egress bloat.
    */
   async uploadPhotoWithDetails(file, rmaNumber = 'GENERAL', category = 'damaged_items', extraMeta = {}) {
     if (!file) return null;
@@ -78458,85 +78842,96 @@ export const catalogService = {
       const compressed = await this.compressImage(file, 1280, 0.7);
       const base64Data = await this.fileToBase64(compressed);
 
-      // 2. Primary: Attempt Google Workspace Drive upload via serverless integration
-      try {
-        const gdriveRes = await fetch('/api/upload-photo', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            fileData: base64Data,
-            fileName: compressed.name || `RMA_${rmaNumber}_${category}_${Date.now()}.webp`,
-            mimeType: compressed.type || 'image/webp',
-            rmaNumber,
-            category,
-            targetFolderId: extraMeta.targetFolderId || null,
-            sku: extraMeta.sku || extraMeta.code || null,
-            productName: extraMeta.name || extraMeta.productName || null,
-            rmaType: extraMeta.rmaType || extraMeta.rma_type || 'customer_inbound',
-            customerName: extraMeta.customerName || extraMeta.storeBranch || extraMeta.store_branch || null,
-            storeBranch: extraMeta.storeBranch || extraMeta.store_branch || null,
-            supplierName: extraMeta.supplierName || extraMeta.supplier_name || null
-          })
-        });
+      // 2. Primary: Attempt Google Workspace Drive upload via serverless integration (with 1 automatic retry)
+      let lastErrorMessage = '';
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          const gdriveRes = await fetch('/api/upload-photo', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fileData: base64Data,
+              fileName: compressed.name || `RMA_${rmaNumber}_${category}_${Date.now()}.webp`,
+              mimeType: compressed.type || 'image/webp',
+              rmaNumber,
+              category,
+              targetFolderId: extraMeta.targetFolderId || null,
+              sku: extraMeta.sku || extraMeta.code || null,
+              productName: extraMeta.name || extraMeta.productName || null,
+              rmaType: extraMeta.rmaType || extraMeta.rma_type || 'customer_inbound',
+              customerName: extraMeta.customerName || extraMeta.storeBranch || extraMeta.store_branch || null,
+              storeBranch: extraMeta.storeBranch || extraMeta.store_branch || null,
+              supplierName: extraMeta.supplierName || extraMeta.supplier_name || null
+            })
+          });
 
-        if (gdriveRes.ok) {
-          const gdriveJson = await gdriveRes.json();
-          if (gdriveJson.success && (gdriveJson.url || gdriveJson.previewUrl)) {
+          if (gdriveRes.ok) {
+            const gdriveJson = await gdriveRes.json();
+            const safeUrl = sanitizeRemoteImageUrl(gdriveJson.url || gdriveJson.previewUrl);
+            const safePreview = sanitizeRemoteImageUrl(gdriveJson.previewUrl || gdriveJson.url);
+            if (gdriveJson.success && (safeUrl || safePreview)) {
+              return {
+                url: safeUrl || safePreview,
+                previewUrl: safePreview || safeUrl,
+                rmaFolderUrl: gdriveJson.rmaFolderUrl || null,
+                rmaFolderId: gdriveJson.rmaFolderId || null,
+                fileId: gdriveJson.fileId || null,
+                provider: 'google_drive'
+              };
+            }
+            lastErrorMessage = gdriveJson?.error || gdriveJson?.message || 'Google Drive upload returned no remote URL';
+          } else {
+            lastErrorMessage = `Google Drive upload HTTP ${gdriveRes.status}`;
+          }
+        } catch (gdriveErr) {
+          lastErrorMessage = gdriveErr?.message || 'Google Drive upload network error';
+          console.warn(`Google Drive photo upload attempt ${attempt} failed:`, lastErrorMessage);
+        }
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 600));
+        }
+      }
+
+      // 3. Secondary Fallback: Supabase Storage ('rma-photos' bucket) — remote URL only, never base64
+      if (supabase) {
+        const cleanName = compressed.name ? compressed.name.replace(/[^a-zA-Z0-9._-]/g, '_') : 'photo.webp';
+        const folderPrefix = category === 'official_paperwork' ? 'paperwork' : 'reports';
+        const filePath = `${folderPrefix}/${Date.now()}-${Math.floor(Math.random() * 1000)}_${cleanName}`;
+
+        const { error } = await supabase.storage
+          .from('rma-photos')
+          .upload(filePath, compressed, {
+            cacheControl: '3600',
+            upsert: true,
+            contentType: compressed.type || 'image/webp'
+          });
+
+        if (!error) {
+          const { data: publicUrlData } = supabase.storage
+            .from('rma-photos')
+            .getPublicUrl(filePath);
+
+          const safePublicUrl = sanitizeRemoteImageUrl(publicUrlData?.publicUrl);
+          if (safePublicUrl) {
             return {
-              url: gdriveJson.url || gdriveJson.previewUrl,
-              previewUrl: gdriveJson.previewUrl || gdriveJson.url,
-              rmaFolderUrl: gdriveJson.rmaFolderUrl || null,
-              rmaFolderId: gdriveJson.rmaFolderId || null,
-              fileId: gdriveJson.fileId || null,
-              provider: 'google_drive'
+              url: safePublicUrl,
+              previewUrl: safePublicUrl,
+              provider: 'supabase'
             };
           }
-        }
-      } catch (gdriveErr) {
-        console.warn('Google Drive photo upload notice (falling back to Supabase):', gdriveErr.message);
-      }
-
-      // 3. Secondary Fallback: Supabase Storage ('rma-photos' bucket)
-      const cleanName = compressed.name ? compressed.name.replace(/[^a-zA-Z0-9._-]/g, '_') : 'photo.webp';
-      const folderPrefix = category === 'official_paperwork' ? 'paperwork' : 'reports';
-      const filePath = `${folderPrefix}/${Date.now()}-${Math.floor(Math.random() * 1000)}_${cleanName}`;
-      
-      const { data, error } = await supabase.storage
-        .from('rma-photos')
-        .upload(filePath, compressed, {
-          cacheControl: '3600',
-          upsert: true,
-          contentType: compressed.type || 'image/webp'
-        });
-
-      if (!error) {
-        const { data: publicUrlData } = supabase.storage
-          .from('rma-photos')
-          .getPublicUrl(filePath);
-
-        if (publicUrlData?.publicUrl) {
-          return {
-            url: publicUrlData.publicUrl,
-            previewUrl: publicUrlData.publicUrl,
-            provider: 'supabase'
-          };
+        } else {
+          lastErrorMessage = error.message || lastErrorMessage;
         }
       }
 
-      // 4. Tertiary Fallback: Base64 Data URL
-      return {
-        url: base64Data,
-        previewUrl: base64Data,
-        provider: 'local_base64'
-      };
+      throw new Error(
+        `Photo upload failed (${lastErrorMessage || 'Google Drive and cloud storage unavailable'}). Please retry uploading this photo.`
+      );
     } catch (err) {
-      console.warn('Photo upload exception (falling back to data URL):', err.message);
-      const b64 = await this.fileToBase64(file);
-      return {
-        url: b64,
-        previewUrl: b64,
-        provider: 'local_base64'
-      };
+      console.error('Photo upload failed (refusing to store raw base64 in Postgres):', err?.message || err);
+      throw err instanceof Error
+        ? err
+        : new Error('Photo upload failed. Please retry uploading this photo.');
     }
   },
 
@@ -78902,7 +79297,7 @@ export const catalogService = {
     if (existingId !== null && existingId !== undefined && /^\d+$/.test(String(existingId).trim())) {
       const { data: byId } = await supabase
         .from('products')
-        .select('*')
+        .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
         .eq('id', Number(existingId))
         .limit(1);
       if (byId && byId.length > 0) matchedRow = byId[0];
@@ -78911,7 +79306,7 @@ export const catalogService = {
     if (!matchedRow) {
       const { data: byBarcode } = await supabase
         .from('products')
-        .select('*')
+        .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
         .eq('barcode', cleanBarcode)
         .limit(1);
       if (byBarcode && byBarcode.length > 0) matchedRow = byBarcode[0];
@@ -79115,7 +79510,7 @@ export const catalogService = {
     try {
       const { data: supaRows, error: errSupa } = await supabase
         .from('products')
-        .select('*')
+        .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
         .or(`barcode.eq.${clean},code.ilike.${clean}`)
         .limit(50);
 
@@ -79217,7 +79612,7 @@ export const catalogService = {
     try {
       const { data: supaItems, error } = await supabase
         .from('products')
-        .select('*')
+        .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
         .or(`name.ilike.%${clean}%,barcode.ilike.%${clean}%,code.ilike.%${clean}%`)
         .order('is_verified', { ascending: false })
         .limit(limit);
@@ -79256,21 +79651,34 @@ export const catalogService = {
   },
 
   /**
-   * FETCH ALL VERIFIED SAVED PRODUCTS FROM SUPABASE DATABASE
+   * FETCH VERIFIED SAVED PRODUCTS FROM SUPABASE DATABASE (lightweight explicit columns + bounded limit/pagination)
    */
   async getSavedProducts(options = {}) {
     const forceRefresh = Boolean(options?.forceRefresh);
+    const limit = Math.min(Math.max(Number(options?.limit) || 2500, 1), 5000);
+    const offset = Math.max(Number(options?.offset) || 0, 0);
+    const useCache = offset === 0 && !options?.limit;
     const now = Date.now();
-    if (!forceRefresh && Array.isArray(this._savedProductsCache) && now - (this._savedProductsCacheAt || 0) < 300_000) {
+    if (useCache && !forceRefresh && Array.isArray(this._savedProductsCache) && now - (this._savedProductsCacheAt || 0) < 300_000) {
       return this._savedProductsCache;
     }
     try {
-      const { data, error } = await supabase
-        .from('products')
-        .select('*')
-        .eq('is_verified', true)
-        .not('name', 'like', '[DELETED]%')
-        .order('updated_at', { ascending: false });
+      const runQuery = (columns) => {
+        let q = supabase
+          .from('products')
+          .select(columns)
+          .eq('is_verified', true)
+          .not('name', 'like', '[DELETED]%')
+          .order('updated_at', { ascending: false });
+        return offset > 0 ? q.range(offset, offset + limit - 1) : q.limit(limit);
+      };
+
+      let { data, error } = await runQuery(PRODUCTS_LIGHT_SELECT_COLUMNS);
+      if (error && /column|does not exist/i.test(String(error.message || ''))) {
+        const retry = await runQuery(PRODUCTS_BASE_SELECT_COLUMNS);
+        data = retry.data;
+        error = retry.error;
+      }
 
       if (error) {
         console.warn('Error fetching saved products from Supabase:', error.message);
@@ -79284,13 +79692,16 @@ export const catalogService = {
         const cleanBrand = brand.replace(/\[Pcs\/Cs:\d+\]/gi, '').trim() || null;
         return {
           ...p,
+          image_url: sanitizeRemoteImageUrl(p.image_url),
           pieces_per_case: pieces,
           piecesPerCase: pieces,
           brand_name: cleanBrand
         };
       });
-      this._savedProductsCache = mapped;
-      this._savedProductsCacheAt = Date.now();
+      if (useCache) {
+        this._savedProductsCache = mapped;
+        this._savedProductsCacheAt = Date.now();
+      }
       return mapped;
     } catch (e) {
       console.warn('Saved products fetch exception:', e);
@@ -79368,7 +79779,7 @@ export const catalogService = {
       price_with_vat: Number(priceWithVat || price || 0),
       brand_name: resolvedBrand,
       unit_name: unitName ? unitName.trim() : 'pc',
-      image_url: imageUrl ? imageUrl.trim() : null,
+      image_url: sanitizeRemoteImageUrl(imageUrl),
       ae_name: aeName ? aeName.trim() : null,
       ae_email: aeEmail ? aeEmail.trim() : null,
       company: company ? company.trim() : null,
@@ -79468,7 +79879,7 @@ export const catalogService = {
     // Fetch existing row so we can safely preserve previous SKU/info versions on the same row
     let existingRow = null;
     try {
-      let existingQ = supabase.from('products').select('*').limit(1);
+      let existingQ = supabase.from('products').select(PRODUCTS_LIGHT_SELECT_COLUMNS).limit(1);
       if (isNumericId) existingQ = existingQ.eq('id', Number(id));
       else if (cleanBarcode) existingQ = existingQ.eq('barcode', cleanBarcode);
       const { data: existingRows } = await existingQ;
@@ -79484,7 +79895,7 @@ export const catalogService = {
       brand_name: resolvedBrand !== undefined ? resolvedBrand : existingRow?.brand_name,
       unit_name: unitName ? unitName.trim() : existingRow?.unit_name,
       pieces_per_case: resolvedPcs !== undefined ? (resolvedPcs ? Number(resolvedPcs) : null) : undefined,
-      image_url: imageUrl !== undefined ? (imageUrl ? imageUrl.trim() : null) : existingRow?.image_url,
+      image_url: imageUrl !== undefined ? sanitizeRemoteImageUrl(imageUrl) : sanitizeRemoteImageUrl(existingRow?.image_url),
       ae_name: aeName !== undefined ? (aeName ? aeName.trim() : null) : existingRow?.ae_name,
       ae_email: aeEmail !== undefined ? (aeEmail ? aeEmail.trim() : null) : existingRow?.ae_email,
       company: company !== undefined ? (company ? company.trim() : null) : existingRow?.company
@@ -80094,8 +80505,8 @@ export const catalogService = {
       status: 'pending',
       reason: reason || '1- Damaged Box / Damaged Packaging',
       explanation: explanation || null,
-      photos: allPhotos,
-      paperwork_photos: Array.isArray(paperwork_photos) ? paperwork_photos : (paperwork_photos ? [paperwork_photos] : []),
+      photos: sanitizeRemotePhotoList(allPhotos),
+      paperwork_photos: sanitizeRemotePhotoList(Array.isArray(paperwork_photos) ? paperwork_photos : (paperwork_photos ? [paperwork_photos] : [])),
       si_number: si_number ? String(si_number).trim() : null,
       dr_number: dr_number ? String(dr_number).trim() : null,
       po_number: po_number ? String(po_number).trim() : null,
@@ -80103,7 +80514,7 @@ export const catalogService = {
       store_branch: store_branch || null,
       expiry_date: expiry_date || null,
       batch_lot_number: batch_lot_number ? String(batch_lot_number).trim() : null,
-      ai_document_metadata: Object.keys(mergedMetadata).length > 0 ? mergedMetadata : null,
+      ai_document_metadata: Object.keys(mergedMetadata).length > 0 ? stripInlineBase64FromMetadata(mergedMetadata) : null,
       google_drive_folder_url: google_drive_folder_url || null,
       google_drive_folder_id: google_drive_folder_id || null,
       gps_latitude: isAccurateGps ? Number(gps.latitude) : null,
@@ -80972,7 +81383,7 @@ export const catalogService = {
       price_with_vat: Number(priceWithVat || price || 0),
       brand_name: resolvedBrand,
       unit_name: unitName ? unitName.trim() : 'pc',
-      image_url: imageUrl ? imageUrl.trim() : null,
+      image_url: sanitizeRemoteImageUrl(imageUrl),
       ae_name: aeName ? aeName.trim() : null,
       ae_email: aeEmail ? aeEmail.trim() : null,
       company: company ? company.trim() : null,
@@ -80995,7 +81406,7 @@ export const catalogService = {
     try {
       const { data: matchedReports } = await supabase
         .from('rma_reports')
-        .select('*')
+        .select(RMA_REPORTS_LIST_SELECT_COLUMNS)
         .eq('barcode', cleanBarcode)
         .or('status.eq.pending_admin_details,name.ilike.%unidentified%');
       if (matchedReports && matchedReports.length > 0) {
@@ -81073,26 +81484,107 @@ export const catalogService = {
   },
 
   /**
-   * Get all RMA reports (excluding deleted ones)
+   * Get recent RMA reports (excluding deleted ones) using explicit lightweight columns + bounded pagination/limit.
    */
-  async getRecentReports(limit = 500) {
+  async getRecentReports(limitOrOptions = 200) {
+    const isObj = limitOrOptions && typeof limitOrOptions === 'object';
+    const rawLimit = isObj ? limitOrOptions.limit : limitOrOptions;
+    const limit = Math.min(Math.max(Number(rawLimit) || 200, 1), 1500);
+    const offset = isObj ? Math.max(Number(limitOrOptions.offset) || 0, 0) : 0;
+
     try {
-      const { data, error } = await supabase
-        .from('rma_reports')
-        .select('*')
-        .not('status', 'eq', 'deleted')
-        .order('created_at', { ascending: false })
-        .limit(limit);
+      const buildQuery = (columns) => {
+        let q = supabase
+          .from('rma_reports')
+          .select(columns)
+          .not('status', 'eq', 'deleted')
+          .order('created_at', { ascending: false });
+        return offset > 0 ? q.range(offset, offset + limit - 1) : q.limit(limit);
+      };
+
+      let cols = RMA_REPORTS_LIST_SELECT_COLUMNS;
+      let { data, error } = await buildQuery(cols);
+
+      // Graceful fallback if an optional migration column isn't present yet on the target DB
+      for (let attempt = 0; attempt < 4 && error && /column|does not exist/i.test(String(error.message || '')); attempt++) {
+        const colMatch =
+          String(error.message || '').match(/column rma_reports\.([a-zA-Z0-9_]+) does not exist/i) ||
+          String(error.message || '').match(/Could not find the '([^']+)' column/i);
+        if (colMatch && colMatch[1]) {
+          cols = cols
+            .split(',')
+            .map((c) => c.trim())
+            .filter((c) => c && c !== colMatch[1])
+            .join(', ');
+          const retry = await buildQuery(cols);
+          data = retry.data;
+          error = retry.error;
+        } else {
+          break;
+        }
+      }
 
       if (error) {
         console.warn('Error fetching reports from Supabase:', error.message);
         return [];
       }
-      return data || [];
+      return (data || []).map((row) => ({
+        ...row,
+        photos: Array.isArray(row.photos) ? sanitizeRemotePhotoList(row.photos) : row.photos,
+        ...(Array.isArray(row.paperwork_photos)
+          ? { paperwork_photos: sanitizeRemotePhotoList(row.paperwork_photos) }
+          : {})
+      }));
     } catch (e) {
       console.warn('Error fetching reports:', e.message);
       return [];
     }
+  },
+
+  /**
+   * Lazy-load heavy per-row columns (`audit_trail`, `paperwork_photos`) for a single RMA report by ID.
+   * Deduplicates concurrent in-flight requests for the same ID so QuickRMAActionModal & RMATimelineAudit share one query.
+   */
+  async getReportHeavyDetails(reportId) {
+    if (!reportId) return null;
+    const key = String(reportId);
+    if (!this._heavyDetailsInFlight) {
+      this._heavyDetailsInFlight = new Map();
+    }
+    if (this._heavyDetailsInFlight.has(key)) {
+      return this._heavyDetailsInFlight.get(key);
+    }
+
+    const req = (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('rma_reports')
+          .select('id, audit_trail, paperwork_photos')
+          .eq('id', reportId)
+          .maybeSingle();
+
+        if (error) {
+          console.warn('Error lazy-loading RMA heavy details:', error.message);
+          return null;
+        }
+        if (!data) return null;
+        return {
+          id: data.id,
+          audit_trail: Array.isArray(data.audit_trail) ? data.audit_trail : [],
+          paperwork_photos: Array.isArray(data.paperwork_photos)
+            ? sanitizeRemotePhotoList(data.paperwork_photos)
+            : []
+        };
+      } catch (e) {
+        console.warn('Error lazy-loading RMA heavy details:', e?.message || e);
+        return null;
+      } finally {
+        this._heavyDetailsInFlight?.delete(key);
+      }
+    })();
+
+    this._heavyDetailsInFlight.set(key, req);
+    return req;
   },
 
   /**
@@ -81533,7 +82025,7 @@ export const catalogService = {
     const cleanList = (val) => {
       if (val === undefined) return undefined;
       const arr = Array.isArray(val) ? val : (val ? [val] : []);
-      return Array.from(new Set(arr.map((u) => String(u || '').trim()).filter(Boolean)));
+      return sanitizeRemotePhotoList(arr);
     };
 
     const nextPhotos = cleanList(photos);
@@ -81545,10 +82037,10 @@ export const catalogService = {
     if (google_drive_folder_id) basePayload.google_drive_folder_id = String(google_drive_folder_id).trim();
     if (Array.isArray(audit_trail)) basePayload.audit_trail = audit_trail;
     if (clearMediaPending && existingMetadata && typeof existingMetadata === 'object') {
-      basePayload.ai_document_metadata = {
+      basePayload.ai_document_metadata = stripInlineBase64FromMetadata({
         ...existingMetadata,
         media_upload_pending: false
-      };
+      });
     }
 
     if (Object.keys(basePayload).length === 0) {
@@ -81644,9 +82136,7 @@ export const catalogService = {
     if (!report || (!report.id && !report.rma_number)) {
       throw new Error('Cannot attach photos: missing RMA report identifier.');
     }
-    const cleanNewUrls = (Array.isArray(newPhotoUrls) ? newPhotoUrls : [newPhotoUrls])
-      .map((u) => String(u || '').trim())
-      .filter(Boolean);
+    const cleanNewUrls = sanitizeRemotePhotoList(Array.isArray(newPhotoUrls) ? newPhotoUrls : [newPhotoUrls]);
     if (cleanNewUrls.length === 0) {
       return report;
     }
@@ -81654,7 +82144,7 @@ export const catalogService = {
     const existingPhotos = Array.isArray(report.photos)
       ? report.photos
       : (Array.isArray(report.photo_urls) ? report.photo_urls : (report.photo_url ? [report.photo_url] : []));
-    const mergedPhotos = Array.from(new Set([...existingPhotos.map((u) => String(u || '').trim()).filter(Boolean), ...cleanNewUrls]));
+    const mergedPhotos = sanitizeRemotePhotoList([...existingPhotos, ...cleanNewUrls]);
     const mergedDriveFolder = report.google_drive_folder_url || googleDriveFolderUrl || null;
     const mergedDriveFolderId = report.google_drive_folder_id || googleDriveFolderId || null;
 
@@ -81982,10 +82472,13 @@ export const catalogService = {
       updates.google_drive_folder_id = payload.google_drive_folder_id;
     }
 
-    // Append any newly uploaded pickup photos cleanly onto the report's photos array too
+    // Append any newly uploaded pickup photos cleanly onto the report's photos array too (remote URLs only)
     if (Array.isArray(payload.appendPhotoUrls) && payload.appendPhotoUrls.length > 0) {
       const prevPhotos = Array.isArray(existing?.photos) ? existing.photos : [];
-      updates.photos = [...new Set([...prevPhotos, ...payload.appendPhotoUrls.filter(Boolean)])];
+      updates.photos = sanitizeRemotePhotoList([...prevPhotos, ...payload.appendPhotoUrls]);
+    }
+    if (updates.ai_document_metadata && typeof updates.ai_document_metadata === 'object') {
+      updates.ai_document_metadata = stripInlineBase64FromMetadata(updates.ai_document_metadata);
     }
 
     const existingAudit = Array.isArray(existing?.audit_trail) ? existing.audit_trail : [];
@@ -82402,7 +82895,7 @@ export const catalogService = {
 
       const updates = {
         status: 'pickup_dispatched',
-        ai_document_metadata: nextMeta,
+        ai_document_metadata: stripInlineBase64FromMetadata(nextMeta),
         audit_trail: nextAudit
       };
 
@@ -82524,7 +83017,7 @@ export const catalogService = {
       const updates = {
         status: nextStatus,
         warehouse_location: 'Receiving Area',
-        ai_document_metadata: nextMeta,
+        ai_document_metadata: stripInlineBase64FromMetadata(nextMeta),
         audit_trail: nextAudit,
         ...(finalizeShortage && receivedQty > 0 && shortageQty > 0
           ? { quantity: receivedQty, total_quantity: receivedQty }
@@ -82599,7 +83092,7 @@ export const catalogService = {
       const updates = {
         status: 'rejected',
         disposition: '8- Rejected',
-        ai_document_metadata: nextMeta,
+        ai_document_metadata: stripInlineBase64FromMetadata(nextMeta),
         audit_trail: [...(Array.isArray(rep.audit_trail) ? rep.audit_trail : []), auditEntry]
       };
       const { data, error } = await supabase.from('rma_reports').update(updates).eq('id', rep.id).select();
@@ -86027,7 +86520,7 @@ export const notificationService = {
         ? (saved?.customerFollowUpDefaultEnabled !== undefined ? Boolean(saved.customerFollowUpDefaultEnabled) : true)
         : true,
       testStepIntervalSeconds: normalizeTestStepIntervalSeconds(saved?.testStepIntervalSeconds ?? DEFAULT_FOLLOWUP_CONFIG.testStepIntervalSeconds),
-      testAutoCronEnabled: Boolean(saved?.testAutoCronEnabled)
+      testAutoCronEnabled: saved?.testAutoCronEnabled === true
     };
   },
 
@@ -86044,8 +86537,8 @@ export const notificationService = {
         cfg.testStepIntervalSeconds !== undefined ? cfg.testStepIntervalSeconds : prev.testStepIntervalSeconds
       ),
       testAutoCronEnabled: cfg.testAutoCronEnabled !== undefined
-        ? Boolean(cfg.testAutoCronEnabled)
-        : Boolean(prev.testAutoCronEnabled),
+        ? cfg.testAutoCronEnabled === true
+        : prev.testAutoCronEnabled === true,
       updatedAt: new Date().toISOString()
     };
     if (typeof window !== 'undefined') {
@@ -91655,8 +92148,8 @@ export const supplierDirectoryService = {
 import { createClient } from '@supabase/supabase-js';
 import { INITIAL_PRODUCTS, INITIAL_TICKETS } from './data/mockData';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://lschluviltzsknptwgrz.supabase.co';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_Jrv9ZNgGXJ4PZoNWCJSHxQ_7hZtQqd3';
+const supabaseUrl = String(import.meta.env?.VITE_SUPABASE_URL || '').trim();
+const supabaseAnonKey = String(import.meta.env?.VITE_SUPABASE_ANON_KEY || '').trim();
 
 export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
@@ -91664,13 +92157,176 @@ export const isSupabaseConfigured = Boolean(
   supabaseUrl !== 'https://your-project.supabase.co'
 );
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true
+const SUPABASE_CONFIG_ERROR_MSG =
+  '[Supabase] Missing required VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY environment variables.';
+
+let hasLoggedMissingConfig = false;
+const logMissingSupabaseConfig = () => {
+  if (hasLoggedMissingConfig) return;
+  hasLoggedMissingConfig = true;
+  if (typeof console !== 'undefined' && typeof console.error === 'function') {
+    console.error(SUPABASE_CONFIG_ERROR_MSG);
   }
+};
+
+const createMissingConfigError = () => ({
+  message: SUPABASE_CONFIG_ERROR_MSG,
+  code: 'SUPABASE_NOT_CONFIGURED',
+  status: 503
 });
+
+const createUnconfiguredQueryBuilder = () => {
+  const result = {
+    data: null,
+    error: createMissingConfigError(),
+    count: 0,
+    status: 503,
+    statusText: 'Service Unavailable'
+  };
+
+  const proxy = new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        if (typeof prop === 'symbol') return undefined;
+        if (prop === 'then') {
+          return (onFulfilled, onRejected) => Promise.resolve(result).then(onFulfilled, onRejected);
+        }
+        if (prop === 'catch') {
+          return (onRejected) => Promise.resolve(result).catch(onRejected);
+        }
+        if (prop === 'finally') {
+          return (onFinally) => Promise.resolve(result).finally(onFinally);
+        }
+        return () => proxy;
+      }
+    }
+  );
+
+  return proxy;
+};
+
+const createUnconfiguredChannel = () => {
+  const channelStub = {
+    on() {
+      return channelStub;
+    },
+    subscribe(callback) {
+      if (typeof callback === 'function') {
+        const err = createMissingConfigError();
+        if (typeof queueMicrotask === 'function') {
+          queueMicrotask(() => callback('CHANNEL_ERROR', err));
+        } else {
+          Promise.resolve().then(() => callback('CHANNEL_ERROR', err));
+        }
+      }
+      return channelStub;
+    },
+    unsubscribe: async () => 'ok',
+    send: async () => 'error',
+    track: async () => 'error',
+    untrack: async () => 'error'
+  };
+  return channelStub;
+};
+
+const createUnconfiguredSupabaseClient = () => {
+  const authBase = {
+    async getSession() {
+      logMissingSupabaseConfig();
+      return { data: { session: null }, error: createMissingConfigError() };
+    },
+    async getUser() {
+      logMissingSupabaseConfig();
+      return { data: { user: null }, error: createMissingConfigError() };
+    },
+    onAuthStateChange() {
+      logMissingSupabaseConfig();
+      return { data: { subscription: { unsubscribe: () => {} } } };
+    },
+    async signOut() {
+      return { error: null };
+    }
+  };
+
+  const authProxy = new Proxy(authBase, {
+    get(target, prop) {
+      if (prop in target) return target[prop];
+      if (typeof prop === 'symbol') return undefined;
+      return async () => {
+        logMissingSupabaseConfig();
+        return { data: { user: null, session: null }, error: createMissingConfigError() };
+      };
+    }
+  });
+
+  const storageBucketStub = () => ({
+    upload: async () => ({ data: null, error: createMissingConfigError() }),
+    update: async () => ({ data: null, error: createMissingConfigError() }),
+    remove: async () => ({ data: null, error: createMissingConfigError() }),
+    list: async () => ({ data: [], error: createMissingConfigError() }),
+    download: async () => ({ data: null, error: createMissingConfigError() }),
+    createSignedUrl: async () => ({ data: null, error: createMissingConfigError() }),
+    createSignedUrls: async () => ({ data: [], error: createMissingConfigError() }),
+    getPublicUrl: () => ({ data: { publicUrl: '' } })
+  });
+
+  return {
+    isStub: true,
+    from() {
+      logMissingSupabaseConfig();
+      return createUnconfiguredQueryBuilder();
+    },
+    rpc() {
+      logMissingSupabaseConfig();
+      return createUnconfiguredQueryBuilder();
+    },
+    schema() {
+      logMissingSupabaseConfig();
+      return {
+        from: () => createUnconfiguredQueryBuilder(),
+        rpc: () => createUnconfiguredQueryBuilder()
+      };
+    },
+    channel() {
+      logMissingSupabaseConfig();
+      return createUnconfiguredChannel();
+    },
+    removeChannel: async () => 'ok',
+    removeAllChannels: async () => [],
+    getChannels: () => [],
+    auth: authProxy,
+    storage: {
+      from() {
+        logMissingSupabaseConfig();
+        return storageBucketStub();
+      }
+    },
+    functions: {
+      async invoke() {
+        logMissingSupabaseConfig();
+        return { data: null, error: createMissingConfigError() };
+      }
+    }
+  };
+};
+
+if (!isSupabaseConfigured && typeof window !== 'undefined') {
+  logMissingSupabaseConfig();
+}
+
+const PRODUCT_LIGHT_COLUMNS =
+  'id, barcode, code, name, price, price_with_vat, supplier_name, brand_name, unit_name, image_url, is_verified, ae_name, ae_email, company, sku_versions, default_version_id, barcode_role, replaces_barcode, replaced_by_barcode, created_at, updated_at';
+
+export const supabase = isSupabaseConfigured
+  ? createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      }
+    })
+  : createUnconfiguredSupabaseClient();
 
 // Local Storage Fallback Helpers
 const STORAGE_KEYS = {
@@ -91742,10 +92398,14 @@ export const rmaApi = {
     }
   },
 
-  async getProducts() {
-    if (isSupabaseConfigured) {
+  async getProducts(limit = 2000) {
+    if (isSupabaseConfigured && supabase) {
       try {
-        const { data, error } = await supabase.from('products').select('*');
+        const { data, error } = await supabase
+          .from('products')
+          .select(PRODUCT_LIGHT_COLUMNS)
+          .order('updated_at', { ascending: false })
+          .limit(limit);
         if (!error && data && data.length > 0) {
           return data;
         }
@@ -91779,11 +92439,11 @@ export const rmaApi = {
     } catch (e) {}
 
     // 2. Direct Supabase lookup fallback
-    if (isSupabaseConfigured) {
+    if (isSupabaseConfigured && supabase) {
       try {
         const { data, error } = await supabase
           .from('products')
-          .select('*')
+          .select(PRODUCT_LIGHT_COLUMNS)
           .eq('barcode', cleanBarcode)
           .maybeSingle();
 
@@ -91805,11 +92465,11 @@ export const rmaApi = {
 
   async searchLiveProducts(query, limit = 15) {
     if (!query) return [];
-    if (isSupabaseConfigured) {
+    if (isSupabaseConfigured && supabase) {
       try {
         const { data, error } = await supabase
           .from('products')
-          .select('*')
+          .select(PRODUCT_LIGHT_COLUMNS)
           .or(`name.ilike.%${query}%,barcode.ilike.%${query}%`)
           .limit(limit);
         if (!error && data) return data;
@@ -91953,49 +92613,68 @@ export const rmaApi = {
       const compressed = await compress(file);
       const base64Data = await toBase64(compressed);
 
-      // 1. Primary: Google Drive serverless upload
-      try {
-        const gdriveRes = await fetch('/api/upload-photo', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            fileData: base64Data,
-            fileName: compressed.name || `photo_${Date.now()}.webp`,
-            mimeType: compressed.type || 'image/webp',
-            rmaNumber
-          })
-        });
-        if (gdriveRes.ok) {
-          const json = await gdriveRes.json();
-          if (json.success && (json.url || json.previewUrl)) {
-            return json.url || json.previewUrl;
+      // 1. Primary: Google Drive serverless upload (with 1 automatic retry)
+      let lastErrorMessage = '';
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          const gdriveRes = await fetch('/api/upload-photo', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fileData: base64Data,
+              fileName: compressed.name || `photo_${Date.now()}.webp`,
+              mimeType: compressed.type || 'image/webp',
+              rmaNumber
+            })
+          });
+          if (gdriveRes.ok) {
+            const json = await gdriveRes.json();
+            const uploadedUrl = json.url || json.previewUrl;
+            if (json.success && uploadedUrl && !/^data:image\//i.test(String(uploadedUrl))) {
+              return uploadedUrl;
+            }
+          } else {
+            lastErrorMessage = `Google Drive upload HTTP ${gdriveRes.status}`;
           }
+        } catch (gdriveErr) {
+          lastErrorMessage = gdriveErr?.message || 'Google Drive upload failed';
+          console.warn(`Google Drive upload attempt ${attempt} failed:`, lastErrorMessage);
         }
-      } catch (gdriveErr) {
-        console.warn('Google Drive notice, falling back to Supabase:', gdriveErr.message);
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 600));
+        }
       }
 
-      // 2. Secondary: Supabase Storage
-      if (isSupabaseConfigured) {
+      // 2. Secondary: Supabase Storage (never raw base64 into Postgres)
+      if (isSupabaseConfigured && supabase) {
         try {
           const filename = `reports/${Date.now()}-${compressed.name ? compressed.name.replace(/[^a-zA-Z0-9.-]/g, '_') : 'photo.webp'}`;
-          const { data, error } = await supabase.storage
+          const { error } = await supabase.storage
             .from('rma-photos')
             .upload(filename, compressed, { cacheControl: '3600', upsert: true, contentType: compressed.type || 'image/webp' });
 
           if (!error) {
             const { data: publicData } = supabase.storage.from('rma-photos').getPublicUrl(filename);
-            return publicData.publicUrl;
+            if (publicData?.publicUrl && !/^data:image\//i.test(String(publicData.publicUrl))) {
+              return publicData.publicUrl;
+            }
+          } else {
+            lastErrorMessage = error.message || lastErrorMessage;
           }
         } catch (e) {
-          console.warn('Supabase photo upload notice:', e.message);
+          lastErrorMessage = e?.message || lastErrorMessage;
+          console.warn('Supabase photo upload notice:', lastErrorMessage);
         }
       }
 
-      // 3. Tertiary: Base64 data URL
-      return base64Data;
+      // Never fall back to raw base64 data URLs (prevents Postgres egress bloat)
+      throw new Error(
+        `Photo upload failed (${lastErrorMessage || 'Google Drive and cloud storage unavailable'}). Please retry.`
+      );
     } catch (err) {
-      return toBase64(file);
+      throw err instanceof Error
+        ? err
+        : new Error('Photo upload failed. Please retry.');
     }
   }
 };

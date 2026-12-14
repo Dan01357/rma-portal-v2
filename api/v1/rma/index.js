@@ -57,11 +57,94 @@ export default async function handler(req, res) {
 
       const numLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200);
       const numOffset = Math.max(parseInt(offset, 10) || 0, 0);
+      const queryLimit = Math.min(Math.max(numOffset + numLimit, 1000), 2000);
 
-      const [{ data: rawReports, error }, { data: catalogProducts }] = await Promise.all([
-        supabase.from('rma_reports').select('*').order('created_at', { ascending: false }),
-        supabase.from('products').select('barcode, code, name, supplier_name, price, price_with_vat, pieces_per_case')
-      ]);
+      // Explicit column list containing only fields needed by serializeRmaListRows
+      // (excludes audit_trail, paperwork_photos, items, condition_grade, and unused blobs)
+      const RMA_LIST_COLUMNS = [
+        'id',
+        'rma_number',
+        'rma_type',
+        'parent_rma_id',
+        'store_branch',
+        'barcode',
+        'code',
+        'name',
+        'quantity',
+        'unit_name',
+        'price',
+        'price_with_vat',
+        'po_number',
+        'si_number',
+        'dr_number',
+        'invoice_dr_number',
+        'expiry_date',
+        'batch_lot_number',
+        'reason',
+        'explanation',
+        'supplier_name',
+        'disposition',
+        'warehouse_location',
+        'status',
+        ...(isPoItemsView ? [] : ['photos', 'gps_latitude', 'gps_longitude']),
+        'reporter_name',
+        'reporter_contact',
+        'reported_by',
+        'ae_name',
+        'ae_email',
+        'notes',
+        'ai_document_metadata',
+        'created_at'
+      ].join(', ');
+
+      let reportsQuery = supabase
+        .from('rma_reports')
+        .select(RMA_LIST_COLUMNS)
+        .not('status', 'eq', 'deleted');
+
+      if (rma_type) {
+        const cleanRmaType = String(rma_type).trim();
+        if (cleanRmaType === 'customer_inbound') {
+          reportsQuery = reportsQuery.or('rma_type.eq.customer_inbound,rma_type.is.null');
+        } else {
+          reportsQuery = reportsQuery.eq('rma_type', cleanRmaType);
+        }
+      }
+
+      if (barcode) {
+        reportsQuery = reportsQuery.eq('barcode', String(barcode).trim());
+      }
+
+      if (status) {
+        const cleanStatus = String(status).trim().toLowerCase();
+        if (cleanStatus === 'pending' || cleanStatus === 'open') {
+          reportsQuery = reportsQuery.or(
+            'status.is.null,status.not.in.(restocked,closed,resolved,scrapped,disposed,rejected,deleted)'
+          );
+        } else if (cleanStatus === 'restocked') {
+          reportsQuery = reportsQuery.in('status', ['restocked', 'closed', 'resolved']);
+        } else if (cleanStatus === 'scrapped' || cleanStatus === 'disposed') {
+          reportsQuery = reportsQuery.in('status', ['scrapped', 'disposed']);
+        } else {
+          reportsQuery = reportsQuery.eq('status', cleanStatus);
+        }
+      }
+
+      if (isTestModeRequested) {
+        reportsQuery = reportsQuery.or(
+          'rma_number.ilike.%-TEST-%,notes.ilike.%[TEST_MODE]%,ai_document_metadata->>is_test.eq.true,ai_document_metadata->>test_mode.eq.true'
+        );
+      } else {
+        reportsQuery = reportsQuery
+          .or('rma_number.is.null,rma_number.not.ilike.%-TEST-%')
+          .or('notes.is.null,notes.not.ilike.%[TEST_MODE]%')
+          .or('ai_document_metadata.is.null,ai_document_metadata->>is_test.is.null,ai_document_metadata->>is_test.neq.true')
+          .or('ai_document_metadata.is.null,ai_document_metadata->>test_mode.is.null,ai_document_metadata->>test_mode.neq.true');
+      }
+
+      reportsQuery = reportsQuery.order('created_at', { ascending: false }).limit(queryLimit);
+
+      const { data: rawReports, error } = await reportsQuery;
 
       if (error) {
         console.error('[API v1 RMA GET] Query error:', error);
@@ -72,46 +155,44 @@ export default async function handler(req, res) {
         });
       }
 
-      const productByBarcode = new Map();
-      (catalogProducts || []).forEach((p) => {
-        if (p && p.barcode) {
-          productByBarcode.set(String(p.barcode).trim(), p);
-        }
-      });
-
-      const allRows = Array.isArray(rawReports) ? rawReports : [];
+      const allRows = Array.isArray(rawReports)
+        ? rawReports.filter((r) => Boolean(r && typeof r === 'object'))
+        : [];
       // For po_items/compact, serialize as flat first so all live/test/trash/queue/search filters
-      // evaluate accurately, then project each paginated record with buildPoItemRecord().
+      // evaluate accurately, then fetch products only for the paginated page barcodes.
       const serializedList = serializeRmaListRows(allRows, {
         view: 'flat',
-        productByBarcode,
+        productByBarcode: new Map(),
         queue
       });
 
       const FINALIZED_RESTOCK = new Set(['restocked', 'closed', 'resolved', 'scrapped', 'disposed', 'rejected', 'deleted']);
       const FINALIZED_SCRAP = new Set(['scrapped', 'disposed', 'closed', 'resolved', 'restocked', 'rejected', 'deleted']);
 
-      const filtered = serializedList.filter((item) => {
+      const filteredPairs = [];
+      for (let idx = 0; idx < serializedList.length; idx++) {
+        const item = serializedList[idx];
+        const rawRow = allRows[idx];
         // Scope filter: Live Production vs Sandbox Test Mode
         const itemIsTest = isTestRecord(item);
-        if (isTestModeRequested && !itemIsTest) return false;
-        if (!isTestModeRequested && itemIsTest) return false;
+        if (isTestModeRequested && !itemIsTest) continue;
+        if (!isTestModeRequested && itemIsTest) continue;
 
         // Lifecycle filter: active vs archived vs trashed
         const itemIsTrashed = isTrashedRecord(item);
         const itemIsArchived = isArchivedRecord(item);
         if (lifecycle === 'trashed') {
-          if (!itemIsTrashed) return false;
+          if (!itemIsTrashed) continue;
         } else if (lifecycle === 'archived') {
-          if (!itemIsArchived) return false;
+          if (!itemIsArchived) continue;
         } else {
-          if (itemIsTrashed || itemIsArchived) return false;
+          if (itemIsTrashed || itemIsArchived) continue;
         }
 
-        if (rma_type && item.rma_type !== rma_type) return false;
+        if (rma_type && item.rma_type !== rma_type) continue;
         if (barcode) {
           const wantBc = String(barcode).trim();
-          if (String(item.barcode || '').trim() !== wantBc) return false;
+          if (String(item.barcode || '').trim() !== wantBc) continue;
         }
 
         const itemDisp = String(item.disposition || '').toLowerCase();
@@ -122,8 +203,8 @@ export default async function handler(req, res) {
 
         if (req.query?.reorder_status) {
           const wantReorder = String(req.query.reorder_status).trim().toLowerCase();
-          if (wantReorder === 'reordered' && !reorderInfo.isReordered) return false;
-          if ((wantReorder === 'pending' || wantReorder === 'pending_reorder') && reorderInfo.isReordered) return false;
+          if (wantReorder === 'reordered' && !reorderInfo.isReordered) continue;
+          if ((wantReorder === 'pending' || wantReorder === 'pending_reorder') && reorderInfo.isReordered) continue;
         }
 
         if (queue) {
@@ -132,8 +213,8 @@ export default async function handler(req, res) {
 
           if (cleanQueue === 'restock') {
             const isRestockDisp = itemDisp.includes('restock') || itemDisp.includes('replacement stock received');
-            if (!isRestockDisp) return false;
-            if (FINALIZED_RESTOCK.has(itemStatus) || isOutcomeFinalized) return false;
+            if (!isRestockDisp) continue;
+            if (FINALIZED_RESTOCK.has(itemStatus) || isOutcomeFinalized) continue;
           } else if (cleanQueue === 'reorder') {
             // Every newly reported RMA automatically needs reordering until marked reordered (matches Admin UI "Reorder: Pending")
             const isExcludedFromReorder =
@@ -144,73 +225,73 @@ export default async function handler(req, res) {
               itemStatus === 'rejected' ||
               itemStatus === 'deleted' ||
               itemDisp.includes('8- rejected');
-            if (isExcludedFromReorder) return false;
-            if (needsReorderFlag === false) return false;
-            if (reorderInfo.isReordered) return false;
+            if (isExcludedFromReorder) continue;
+            if (needsReorderFlag === false) continue;
+            if (reorderInfo.isReordered) continue;
           } else if (cleanQueue === 'scrap' || cleanQueue === 'scrapped') {
             const isLossDisp = itemDisp.includes('scrap') || itemDisp.includes('dispose') || itemDisp.includes('reorder') || itemDisp.includes('rtv') || itemDisp.includes('vendor') || itemDisp.includes('buffer') || itemDisp.includes('claim rejected by vendor') || itemDisp.includes('pending vendor pickup');
             const isExcluded = itemDisp.includes('restock') || itemDisp.includes('replacement stock received') || itemDisp.includes('quarantine') || itemDisp.includes('hold') || itemStatus === 'rejected' || itemDisp.includes('8- rejected');
-            if (!isLossDisp || isExcluded) return false;
-            if (needsReorderFlag === false) return false;
-            if (reorderInfo.isReordered || FINALIZED_SCRAP.has(itemStatus) || isOutcomeFinalized) return false;
+            if (!isLossDisp || isExcluded) continue;
+            if (needsReorderFlag === false) continue;
+            if (reorderInfo.isReordered || FINALIZED_SCRAP.has(itemStatus) || isOutcomeFinalized) continue;
           } else if (cleanQueue === 'scrap_no_reorder') {
             const isLossDisp = itemDisp.includes('scrap') || itemDisp.includes('dispose') || itemDisp.includes('reorder') || itemDisp.includes('rtv') || itemDisp.includes('vendor') || itemDisp.includes('buffer') || itemDisp.includes('claim rejected by vendor') || itemDisp.includes('pending vendor pickup');
             const isExcluded = itemDisp.includes('restock') || itemDisp.includes('replacement stock received') || itemDisp.includes('quarantine') || itemDisp.includes('hold') || itemStatus === 'rejected' || itemDisp.includes('8- rejected');
-            if (!isLossDisp || isExcluded) return false;
-            if (needsReorderFlag !== false) return false;
-            if (FINALIZED_SCRAP.has(itemStatus) || isOutcomeFinalized) return false;
+            if (!isLossDisp || isExcluded) continue;
+            if (needsReorderFlag !== false) continue;
+            if (FINALIZED_SCRAP.has(itemStatus) || isOutcomeFinalized) continue;
           } else if (cleanQueue === 'rtv_debit' || cleanQueue === 'rtv') {
             const isRtv = itemDisp.includes('rtv') || itemDisp.includes('return to vendor') || itemDisp.includes('vendor') || item.rma_type === 'supplier_outbound';
-            if (!isRtv) return false;
-            if (['closed', 'resolved', 'rejected', 'deleted', 'restocked', 'scrapped', 'disposed'].includes(itemStatus)) return false;
+            if (!isRtv) continue;
+            if (['closed', 'resolved', 'rejected', 'deleted', 'restocked', 'scrapped', 'disposed'].includes(itemStatus)) continue;
           } else if (cleanQueue === 'quarantine' || cleanQueue === 'hold') {
             const isHold = itemDisp.includes('quarantine') || itemDisp.includes('hold') || itemStatus === 'quarantine' || itemStatus === 'hold';
-            if (!isHold) return false;
-            if (['closed', 'resolved', 'rejected', 'deleted'].includes(itemStatus)) return false;
+            if (!isHold) continue;
+            if (['closed', 'resolved', 'rejected', 'deleted'].includes(itemStatus)) continue;
           } else if (cleanQueue === 'rejected') {
             const isRejected = itemStatus === 'rejected' || itemDisp.includes('rejected') || itemDisp.includes('claim rejected by vendor');
-            if (!isRejected) return false;
-            if (['closed', 'resolved', 'deleted'].includes(itemStatus)) return false;
+            if (!isRejected) continue;
+            if (['closed', 'resolved', 'deleted'].includes(itemStatus)) continue;
           }
         }
 
         if (status) {
           const cleanStatus = String(status).trim().toLowerCase();
           if (cleanStatus === 'pending' || cleanStatus === 'open') {
-            if (FINALIZED_RESTOCK.has(itemStatus)) return false;
+            if (FINALIZED_RESTOCK.has(itemStatus)) continue;
           } else if (cleanStatus === 'restocked') {
-            if (!['restocked', 'closed', 'resolved'].includes(itemStatus)) return false;
+            if (!['restocked', 'closed', 'resolved'].includes(itemStatus)) continue;
           } else if (cleanStatus === 'scrapped' || cleanStatus === 'disposed') {
-            if (!['scrapped', 'disposed'].includes(itemStatus)) return false;
+            if (!['scrapped', 'disposed'].includes(itemStatus)) continue;
           } else if (itemStatus !== cleanStatus) {
-            return false;
+            continue;
           }
         }
 
         if (disposition) {
           const cleanDisp = String(disposition).trim().toLowerCase();
           if (cleanDisp.includes('restock')) {
-            if (!itemDisp.includes('restock')) return false;
-            if (!status && !queue && FINALIZED_RESTOCK.has(itemStatus)) return false;
+            if (!itemDisp.includes('restock')) continue;
+            if (!status && !queue && FINALIZED_RESTOCK.has(itemStatus)) continue;
           } else if (cleanDisp.includes('scrap') || cleanDisp.includes('dispose')) {
-            if (!itemDisp.includes('scrap') && !itemDisp.includes('dispose')) return false;
-            if (!status && !queue && FINALIZED_SCRAP.has(itemStatus)) return false;
+            if (!itemDisp.includes('scrap') && !itemDisp.includes('dispose')) continue;
+            if (!status && !queue && FINALIZED_SCRAP.has(itemStatus)) continue;
           } else if (cleanDisp.includes('rtv') || cleanDisp.includes('return to vendor')) {
-            if (!itemDisp.includes('rtv') && !itemDisp.includes('return to vendor') && !itemDisp.includes('vendor')) return false;
+            if (!itemDisp.includes('rtv') && !itemDisp.includes('return to vendor') && !itemDisp.includes('vendor')) continue;
           } else if (!itemDisp.includes(cleanDisp)) {
-            return false;
+            continue;
           }
         }
 
         if (condition_grade) {
           if (!String(item.condition_grade || '').toLowerCase().includes(String(condition_grade).trim().toLowerCase())) {
-            return false;
+            continue;
           }
         }
 
         if (warehouse_location) {
           if (!String(item.warehouse_location || '').toLowerCase().includes(String(warehouse_location).trim().toLowerCase())) {
-            return false;
+            continue;
           }
         }
 
@@ -225,23 +306,53 @@ export default async function handler(req, res) {
             String(item.reporter_name || '').toLowerCase().includes(q) ||
             String(item.warehouse_location || '').toLowerCase().includes(q)
           );
-          if (!matches) return false;
+          if (!matches) continue;
         }
 
-        return true;
-      });
+        filteredPairs.push({ raw: rawRow, flat: item });
+      }
 
-      const paginatedData = filtered.slice(numOffset, numOffset + numLimit);
-      const responseData = isPoItemsView
-        ? paginatedData.map((item) => buildPoItemRecord(item))
-        : paginatedData;
+      const paginatedPairs = filteredPairs.slice(numOffset, numOffset + numLimit);
+      const pageBarcodes = Array.from(
+        new Set(
+          paginatedPairs
+            .map((p) => String(p.raw?.barcode || '').trim())
+            .filter(Boolean)
+        )
+      );
+
+      const productByBarcode = new Map();
+      if (pageBarcodes.length > 0) {
+        const { data: catalogProducts, error: prodError } = await supabase
+          .from('products')
+          .select('barcode, code, name, supplier_name, price, price_with_vat, pieces_per_case')
+          .in('barcode', pageBarcodes);
+        if (prodError) {
+          console.warn('[API v1 RMA GET] Products lookup notice:', prodError.message);
+        } else {
+          (catalogProducts || []).forEach((p) => {
+            if (p && p.barcode) {
+              productByBarcode.set(String(p.barcode).trim(), p);
+            }
+          });
+        }
+      }
+
+      const responseData = serializeRmaListRows(
+        paginatedPairs.map((p) => p.raw),
+        {
+          view: resolvedView,
+          productByBarcode,
+          queue
+        }
+      );
 
       return sendJson(res, 200, {
         success: true,
         client: client.name,
         view: resolvedView,
         queue: queue || null,
-        total: filtered.length,
+        total: filteredPairs.length,
         limit: numLimit,
         offset: numOffset,
         data: responseData

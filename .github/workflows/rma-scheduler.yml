@@ -2,8 +2,8 @@ name: RMA Automated Matrix & 10-Day Follow-Up Scheduler
 
 on:
   schedule:
-    # Runs every 15 minutes UTC; backend enforces exact configured Asia/Manila HH:mm schedule
-    - cron: '*/15 * * * *'
+    # Runs hourly from 00:00–10:00 UTC (8:00 AM–6:00 PM PHT, 11 runs/day); backend enforces exact configured Asia/Manila HH:mm schedule
+    - cron: '0 0-10 * * *'
   workflow_dispatch:
     inputs:
       force_matrix:

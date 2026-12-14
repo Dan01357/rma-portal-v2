@@ -11,10 +11,12 @@
 > - **Items #60–#63 (2026-12-10 Batch 1):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed) & unit tests (`customerDirectoryAndDispatch.test.mjs`, 6/6 passed), including fix for the async Live/Test scope-switch race in `src/components/CustomerDirectoryModal.jsx`.
 > - **Items #64–#66 (2026-12-10 Batch 2), Customer Hub Visual UX Audit Batch & Ledger Upgrades Batch (2026-12-10):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed), unit tests (`unifiedCustomerCreditMemo.test.mjs` & `tests/unit-ledger-upgrades.mjs`, 20/20 total unit assertions passed), and `npm run lint:undef` (0/132 errors), including fix for the React Error #310 hooks-order crash in `src/components/SupplierFollowUpModal.jsx` when opening **Edit Customer & Email** on Customer Hub RMAs.
 > - **Items #67–#69 (2026-12-11), Batch 2026-12-10 (Debit Claims Ledger Overhaul), & Batch 2026-12-11 (Customer RMA Lifecycle 6 Items):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/18-batch-2026-12-11-verification.spec.js`, 3/3 passed), unit tests (`tests/unit/dailyFollowUpHandler.test.mjs`, 9/9 passed), and `npm run lint:undef` (0/132 errors), including fixes for `ReferenceError: payload is not defined` in `api/_lib/dailyFollowUpHandler.js` (L571–L572) and the duplicate `linked-customer-rma-badge` rendered in the Actions column of `src/components/SupplierClaimsTab.jsx`.
+> - **Item #70 (2026-12-12), Batch 2026-12-11B, Batch 2026-12-12, & Batch 2026-12-12B:** **✅ FINISHED / COMPLETED** — Verified with zero-egress stateful Playwright mocks (`tests/20-batch-2026-12-12-verification.spec.js`, 4/4 passed, 0 MB live Supabase egress, no live Supabase Auth session required) & unit tests (`tests/unit/auditMatrixUpgrade.test.mjs`, 3/3 passed), including fix for stale `_savedProductsCache` invalidation on `'product-created'` and `'products-bulk-deleted'` in `src/services/catalogService.js`.
 
 ---
 
-## ⏳ PENDING VERIFICATION — 2026-12-12 (Item #70)
+## ✅ COMPLETED / FINISHED — 2026-12-12 (Item #70 — SKIP)
+- **Status:** ✅ Verified via Playwright (`tests/20-batch-2026-12-12-verification.spec.js`, test 1/4 passed) & Unit Tests (`tests/unit/auditMatrixUpgrade.test.mjs`, 3/3 passed)
 
 ### 70. 3-Tab Audit Matrix Upgrade & Auto-Scrap vs. Manual Scrap Accounting Fix
 - **Files Changed:** `src/utils/rmaHelpers.js`, `src/utils/exportXlsx.js`, `src/utils/exportAuditMatrixXlsx.js`, `src/utils/exportMatrixXlsx.js`, `src/utils/exportSummaryXlsx.js`, `api/_lib/dailyMatrixEmailHandler.js`, `tests/unit/auditMatrixUpgrade.test.mjs`
@@ -767,8 +769,8 @@
 
 ---
 
-## ⏳ PENDING VERIFICATION — Batch 2026-12-11B (Catalog Unique Barcode / Multi-Barcode SKU Fix & Display-Only Multiple Suppliers)
-- **Status:** ⏳ Pending Playwright Verification
+## ✅ VERIFIED — Batch 2026-12-11B (Catalog Unique Barcode / Multi-Barcode SKU Fix & Display-Only Multiple Suppliers)
+- **Status:** ✅ Verified via Playwright (`tests/20-batch-2026-12-12-verification.spec.js`, test 2/4 passed — zero-egress stateful mocks; fixed `_savedProductsCache` invalidation on `'product-created'` and `'products-bulk-deleted'` in `src/services/catalogService.js`)
 - **Files Changed:** `src/services/catalogService.js`, `src/utils/rmaHelpers.js`, `src/components/ProductEditModal.jsx`, `src/components/SavedProductsTab.jsx`, `src/components/HowItWorksModal.jsx`, `src/App.jsx`, `api/_lib/lookupHandler.js`, `api/v1/products/index.js`, `api/v1/products/[id].js`, `api/_lib/schemas/products.schema.js`, `api/_lib/openapiRegistry.js`
 - **What to Verify with Playwright:**
   1. **Zero `400` / `409` Errors & Unique Barcode (1 Barcode = 1 Row):**
@@ -785,8 +787,8 @@
 
 ---
 
-## ⏳ PENDING VERIFICATION — Batch 2026-12-12 (Settings-Managed Signatories, Role Separation & Attached PDF Layout/Overflow)
-- **Status:** ⏳ Pending Playwright Verification
+## ✅ VERIFIED — Batch 2026-12-12 (Settings-Managed Signatories, Role Separation & Attached PDF Layout/Overflow)
+- **Status:** ✅ Verified via Playwright (`tests/20-batch-2026-12-12-verification.spec.js`, test 3/4 passed — zero-egress stateful mocks & visual JPEG inspection of generated single/multi-page PDFs)
 - **Files Changed:** `src/utils/signatorySettings.js`, `src/components/SettingsTab.jsx`, `src/App.jsx`, `src/utils/pickupFormDescriptors.js`, `src/utils/pickupFormPdf.js`, `src/components/SupplierPickupFormModal.jsx`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/components/CreditMemosTab.jsx`, `src/components/CreditMemoModal.jsx`, `src/components/CreditMemoVoucherModal.jsx`, `src/components/FinanceCreditMemoTab.jsx`, `src/services/creditMemoService.js`, `src/services/notificationService.js`, `src/utils/exportLedgerXlsx.js`, `api/_lib/ledgerReportEmailHandler.js`, `api/_lib/schemas/rma.schema.js`, `api/_lib/openapiRegistry.js`
 - **What to Verify with Playwright:**
   1. **Settings-Managed `Finance Head` & `Warehouse Head` (Strict Live vs. Test Isolation):**
@@ -806,8 +808,8 @@
 
 ---
 
-## ⏳ PENDING VERIFICATION — Batch 2026-12-12B (External Email Delivery Controls & Scheduled Weekly Consolidated Supplier RMA Report)
-- **Status:** ⏳ Pending Playwright Verification
+## ✅ VERIFIED — Batch 2026-12-12B (External Email Delivery Controls & Scheduled Weekly Consolidated Supplier RMA Report)
+- **Status:** ✅ Verified via Playwright (`tests/20-batch-2026-12-12-verification.spec.js`, test 4/4 passed — zero-egress stateful mocks)
 - **Files Changed:** `src/utils/externalEmailPolicy.js`, `src/utils/weeklySupplierReport.js`, `src/components/ExternalEmailDeliveryCard.jsx`, `src/components/WeeklySupplierReportCard.jsx`, `src/components/SettingsTab.jsx`, `src/services/supplierDirectoryService.js`, `src/services/customerDirectoryService.js`, `src/components/SupplierDirectoryModal.jsx`, `src/components/CustomerDirectoryModal.jsx`, `src/services/notificationService.js`, `src/services/inviteService.js`, `api/send-email.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/weeklySupplierReportHandler.js`, `.github/workflows/rma-scheduler.yml`, `api/_lib/schemas/rma.schema.js`, `api/_lib/openapiRegistry.js`
 - **What to Verify with Playwright:**
   1. **Global External Supplier & Customer Email Toggles (Live vs. Test Isolation):**

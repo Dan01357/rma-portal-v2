@@ -1074,8 +1074,8 @@ export default function SimpleSupplierRtvWizardModal({
             ...(isSupplierStream
               ? {}
               : {
-                  finance_head: getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(rep)) }).financeHead,
-                  warehouse_head: getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(rep)) }).warehouseHead
+                  finance_head: getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || isTestRecord(rep)) }).financeHead,
+                  warehouse_head: getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || isTestRecord(rep)) }).warehouseHead
                 })
           }
           : undefined;
@@ -1400,8 +1400,8 @@ export default function SimpleSupplierRtvWizardModal({
           ...(isSupplierStream
             ? {}
             : {
-                finance_head: getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(rep)) }).financeHead,
-                warehouse_head: getSignatorySettings({ isTestMode: Boolean(isTestMode || isTestRecord(rep)) }).warehouseHead
+                finance_head: getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || isTestRecord(rep)) }).financeHead,
+                warehouse_head: getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || isTestRecord(rep)) }).warehouseHead
               })
         };
 
@@ -2592,7 +2592,7 @@ export default function SimpleSupplierRtvWizardModal({
                   </div>
 
                   {!isSupplierStream && (() => {
-                    const activeSignatories = getSignatorySettings({ isTestMode: Boolean(isTestMode || activeBatch.some((r) => isTestRecord(r))) });
+                    const activeSignatories = getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || workingBatchReports.some((r) => isTestRecord(r))) });
                     return (
                       <div
                         data-testid="wizard-signatories-readonly"

@@ -25,8 +25,8 @@ export default function SettingsTab({
     message: ''
   });
 
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://lschluviltzsknptwgrz.supabase.co';
-  const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_Jrv9ZNgGXJ4PZoNWCJSHxQ_7hZtQqd3';
+  const supabaseUrl = String(import.meta.env.VITE_SUPABASE_URL || '').trim();
+  const supabaseKey = String(import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
 
   useEffect(() => {
     handleCheckConnection();

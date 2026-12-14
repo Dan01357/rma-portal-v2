@@ -2523,7 +2523,6 @@ export default function App() {
 
   // Real-time synchronization & initial load
   useEffect(() => {
-    refreshAllData();
     checkApiConnections();
     captureAccurateGps();
 
@@ -2539,7 +2538,9 @@ export default function App() {
             : r
         )));
       }
-      scheduleBackgroundRefresh();
+      if (isAdminViewRef.current) {
+        scheduleBackgroundRefresh();
+      }
 
       if (evt.type === 'report-submitted') {
         const rep = evt.payload?.report;
@@ -2668,12 +2669,12 @@ export default function App() {
     });
 
     // 4. Realtime-aware throttled refresh when returning to tab/window
-    //    When Realtime WebSocket is connected, live patches already arrive in-place — avoid re-downloading
-    //    the entire table on every alt-tab (5 min cooldown when connected, 60s when offline/fallback).
+    //    When Realtime WebSocket is connected, live patches already arrive in-place — skip redundant
+    //    full-table re-fetches on tab focus/visibility. Only run 60s-throttled catch-up when offline/fallback.
     const triggerVisibilityRefresh = () => {
       if (!isAdminViewRef.current) return;
-      const minCooldownMs = realtimeConnectedRef.current ? 300_000 : 60_000;
-      if (Date.now() - lastRefreshAtRef.current < minCooldownMs) return;
+      if (realtimeConnectedRef.current) return;
+      if (Date.now() - lastRefreshAtRef.current < 60_000) return;
       scheduleBackgroundRefresh();
     };
     const handleVisibility = () => {
@@ -2685,13 +2686,13 @@ export default function App() {
     window.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('focus', handleFocus);
 
-    // 5. Ultra-low-Egress fallback heartbeat (visible Admin tabs only):
-    //    10 minutes when Realtime is SUBSCRIBED, 3 minutes if Realtime WebSocket is unavailable.
+    // 5. Ultra-low-Egress fallback heartbeat (visible Admin tabs only, strictly when Realtime is NOT connected):
+    //    3-minute polling fallback if Realtime WebSocket is unavailable.
     const pollInterval = setInterval(() => {
       if (!isAdminViewRef.current) return;
+      if (realtimeConnectedRef.current) return;
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      const minIntervalMs = realtimeConnectedRef.current ? 600_000 : 180_000;
-      if (Date.now() - lastRefreshAtRef.current < minIntervalMs) return;
+      if (Date.now() - lastRefreshAtRef.current < 180_000) return;
       refreshAllData();
     }, 180000);
 
@@ -2719,7 +2720,7 @@ export default function App() {
       realtimeChannel = supabase
         .channel('rma_realtime_stream')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'rma_reports' }, (payload) => {
-          // Patch React state in-place from the Realtime payload (0 KB extra Egress instead of re-fetching all 500 rows)
+          // Patch React state in-place from the Realtime payload (0 KB extra Egress instead of re-fetching all 200 rows)
           if (payload?.eventType === 'INSERT' && payload.new) {
             const rep = payload.new;
             if (rep.status !== 'deleted') {
@@ -2795,6 +2796,7 @@ export default function App() {
     }
 
     return () => {
+      realtimeConnectedRef.current = false;
       if (realtimeChannel) {
         try {
           supabase.removeChannel(realtimeChannel);
@@ -2975,16 +2977,9 @@ export default function App() {
     lastRefreshAtRef.current = Date.now();
     let sawStaleMutation = false;
 
-    // Public Intake view only needs the cached product catalog for barcode/name lookup;
-    // skip all Admin-only ledger, claims, credit memo, and 500-row report fetches.
+    // Public Intake view uses targeted `/api/v1/products/lookup?barcode=...` & search;
+    // do NOT download the full products catalog (up to 2,500 rows) or Admin datasets on public page loads.
     if (!isAdminViewRef.current) {
-      await catalogService.getSavedProducts().then(saved => {
-        if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
-        setSavedProductsList(saved || []);
-      }).catch(() => { });
-      if (sawStaleMutation) {
-        refreshQueuedRef.current = true;
-      }
       return;
     }
 
@@ -2994,7 +2989,7 @@ export default function App() {
     let fetchedProducts = [];
 
     await Promise.allSettled([
-      catalogService.getRecentReports(500).then(reports => {
+      catalogService.getRecentReports(200).then(reports => {
         fetchedReports = reports || [];
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
         setRecentReportsList(fetchedReports);

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Clock, 
   Tag, 
@@ -12,11 +12,29 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import { formatFourChoiceOutcome, formatDateTimeYmdHm, doesCreditMemoLinkReport, resolveReorderStatus } from '../utils/rmaHelpers';
+import { catalogService } from '../services/catalogService';
 
 export default function RMATimelineAudit({ 
   report, 
   creditMemosList = [] 
 }) {
+  const [lazyAuditTrail, setLazyAuditTrail] = useState(null);
+
+  useEffect(() => {
+    setLazyAuditTrail(null);
+    if (!report?.id || report.audit_trail !== undefined) return;
+
+    let cancelled = false;
+    catalogService.getReportHeavyDetails(report.id).then((details) => {
+      if (!cancelled && details && Array.isArray(details.audit_trail)) {
+        setLazyAuditTrail(details.audit_trail);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [report?.id, report?.audit_trail]);
+
   if (!report) return null;
 
   const outcome = formatFourChoiceOutcome(report);
@@ -107,7 +125,10 @@ export default function RMATimelineAudit({
   }
 
   // Follow-up & Closure Audit Trail Milestones (10-Day SLA reminders, IMAP edits, auto-dispose, manual close)
-  const auditEntries = Array.isArray(report.audit_trail) ? report.audit_trail : [];
+  const resolvedAuditTrail = Array.isArray(report.audit_trail)
+    ? report.audit_trail
+    : (Array.isArray(lazyAuditTrail) ? lazyAuditTrail : []);
+  const auditEntries = resolvedAuditTrail;
   auditEntries.forEach((entry, idx) => {
     if (!entry || typeof entry !== 'object') return;
     const action = String(entry.action || '').toUpperCase();

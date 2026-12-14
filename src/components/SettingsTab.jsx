@@ -306,8 +306,8 @@ export default function SettingsTab({
   const [isLocationsModalOpen, setIsLocationsModalOpen] = useState(false);
   const [locationsList, setLocationsList] = useState(() => getWarehouseLocations());
 
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://lschluviltzsknptwgrz.supabase.co';
-  const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_Jrv9ZNgGXJ4PZoNWCJSHxQ_7hZtQqd3';
+  const supabaseUrl = String(import.meta.env.VITE_SUPABASE_URL || '').trim();
+  const supabaseKey = String(import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
 
   useEffect(() => {
     const handleLocs = () => setLocationsList(getWarehouseLocations());
@@ -1851,13 +1851,13 @@ export default function SettingsTab({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 pt-1 text-xs font-mono">
             <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
               <span className="text-slate-400 text-[10px] block font-sans">ENDPOINT (VITE_SUPABASE_URL)</span>
-              <span className="text-slate-800 dark:text-slate-200 break-all block mt-0.5">{supabaseUrl}</span>
+              <span className="text-slate-800 dark:text-slate-200 break-all block mt-0.5">{supabaseUrl || 'Not configured (VITE_SUPABASE_URL missing)'}</span>
             </div>
 
             <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
               <span className="text-slate-400 text-[10px] block font-sans">ANON KEY (VITE_SUPABASE_ANON_KEY)</span>
               <span className="text-slate-800 dark:text-slate-200 truncate block mt-0.5">
-                {supabaseKey.slice(0, 14)}...{supabaseKey.slice(-6)}
+                {supabaseKey ? `${supabaseKey.slice(0, 14)}...${supabaseKey.slice(-6)}` : 'Not configured (VITE_SUPABASE_ANON_KEY missing)'}
               </span>
             </div>
           </div>
