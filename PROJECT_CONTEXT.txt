@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-14T05:02:20.433Z
+Generated At: 2026-12-14T07:43:40.085Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -292,6 +292,7 @@ rma-portal-v2/
 │   │   │   │   ├── dailyFollowUpHandler.test.mjs
 │   │   │   │   ├── externalEmailPolicy.test.mjs
 │   │   │   │   ├── productVersioning.test.mjs
+│   │   │   │   ├── resendInitialRmaEmail.test.mjs
 │   │   │   │   ├── rmaFixes20261205.test.mjs
 │   │   │   │   ├── rmaFixes20261209.test.mjs
 │   │   │   │   ├── signatoryAndPdfLayout.test.mjs
@@ -318,6 +319,7 @@ rma-portal-v2/
 │   │   ├── 18-batch-2026-12-11-verification.spec.js
 │   │   ├── 19-product-versioning-and-suppliers.spec.js
 │   │   ├── 20-batch-2026-12-12-verification.spec.js
+│   │   ├── 21-resend-initial-rma-email.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -928,8 +930,9 @@ CREATE INDEX IF NOT EXISTS idx_pin_requests_status ON public.pin_requests(status
 CREATE INDEX IF NOT EXISTS idx_pin_requests_access_slug ON public.pin_requests(access_slug);
 CREATE INDEX IF NOT EXISTS idx_pin_requests_created_at ON public.pin_requests(created_at DESC);
 
--- Enable Row Level Security (RLS)
+-- Enable Row Level Security (RLS) & grant privileges
 ALTER TABLE public.pin_requests ENABLE ROW LEVEL SECURITY;
+GRANT ALL PRIVILEGES ON TABLE public.pin_requests TO anon, authenticated, service_role;
 
 -- Allow public anonymous reporters to submit PIN requests
 DROP POLICY IF EXISTS "Allow public insert to pin_requests" ON public.pin_requests;
@@ -2275,6 +2278,9 @@ Open `http://localhost:5173` in your browser.
 - **External Email Delivery Controls & Scheduled Weekly Consolidated Supplier RMA Report (2026-12-12):**
   - Added separate global **Enable External Supplier Emails** and **Enable External Customer Emails** switches in **Settings → Email & Recipients** (strictly Live vs. Test Mode isolated, both defaulting to **OFF**) plus per-contact `email_enabled` toggles in **Supplier Directory** and **Customer Directory**. When disabled, external addresses are excluded from SMTP `To`/`Cc` while internal recipients still receive every email with an **`Intended External Recipients (Not Sent)`** banner inside the email body.
   - Added the **Weekly Consolidated Supplier RMA Report** (`POST /api/send-email?action=weekly-supplier-report`, scheduled via `.github/workflows/rma-scheduler.yml`, default **every Tuesday at 1:00 PM PHT**, past 7 days + open awaiting-pickup RMAs) sending one consolidated lifecycle email + unencrypted `.xlsx` per supplier with dedicated Section C wording for Auto-Scrapped (>10-day) items still physically held at the warehouse, plus Test Mode Dry-Run HTML preview and manual dispatch.
+- **Manual Resend Initial RMA Alert Email (2026-12-14):**
+  - Added a dedicated **Initial RMA Alert Email** card inside `QuickRMAActionModal` (with status pill, last-sent timestamp, inline recipient & Test/Live mode confirmation preview, double-send lock, and success/error feedback) plus `⋯ More → Resend Initial RMA Email` shortcuts on both **Customer Hub** and **Supplier RTV** tables.
+  - Reuses the exact `notificationService.sendRMANotification` initial alert payload (inline/CID proof photos, `.xlsx` mirror workbook, editor link, and strict Live vs. Test Mode routing), guards malformed legacy `photos` fields, aligns Test Mode staff role parity (`super_admin` / `admin` / `inventory_staff`), and logs every auto-send and manual resend (`sent` / `failed`) to `audit_trail` and `ai_document_metadata.initial_rma_email`.
 
 --- END FILE: README.md ---
 
@@ -3401,6 +3407,21 @@ Each test scenario defines:
   * **Expected Behavior**:
     1. All real suppliers associated with the item render as clean badges in the Supplier column (Table View), Grid Cards, and as a read-only `All Suppliers Seen in Existing Records` pill list in `ProductEditModal`.
     2. Emailing logic, `Pending Assignment` rules, and saved product payloads remain completely unchanged.
+
+### 1.0C Manual Resend Initial RMA Alert Email (Individual RMAs)
+- [ ] **TC-RESEND-01 (Manual Resend Initial RMA Email — Live vs. Test Mode Isolation & Recipient Preview)**
+  * **Location**: Customer Returns Hub (`CustomerHubTab`) or Supplier Claims (`SupplierClaimsTab`) → Row `⋯ More` menu → **Resend Initial RMA Email** (or inside `QuickRMAActionModal` → **Initial RMA Alert Email** card)
+  * **Action**: Click **Resend Initial RMA Email** on both a Test Mode RMA and a Live RMA. Inspect the inline **Confirm Resend Details** panel (Subject, `To`, `CC`, Attachments summary, and Environment Badge), then click **Confirm & Send Email**.
+  * **Expected Behavior**:
+    1. Test RMAs / active Test Mode strictly display `🧪 Test Mode Sandbox` and route ONLY to configured Test Mode / Sandbox recipients (never live suppliers, customers, or Account Executives).
+    2. Live RMAs display `Live Production` and route to the configured `new_rma` profile recipients plus Customer AE CC (matching initial submission).
+    3. Button disables (`Sending Email...`) during dispatch to prevent double-sends, sends the exact initial RMA report payload (`emailType: 'new_rma'`, inline/CID proof photos, `.xlsx` mirror workbook, and Google Identity-locked editor link), updates the status pill to `Resent YYYY-MM-DD HH:mm`, and appends `INITIAL_RMA_EMAIL_RESENT` to `audit_trail` and `ai_document_metadata.initial_rma_email`.
+- [ ] **TC-RESEND-02 (Delivery Failure Feedback & Legacy RMA Resilience)**
+  * **Location**: `QuickRMAActionModal` → **Initial RMA Alert Email** card
+  * **Action**: Trigger a resend on an older RMA missing optional fields (no photos, no SKU/expiry) or when SMTP delivery returns an error.
+  * **Expected Behavior**:
+    1. Missing optional fields never crash HTML or `.xlsx` mirror generation.
+    2. SMTP or network failures display a clear rose error banner with the failure reason, update the status pill to `Last Send Failed`, and append `INITIAL_RMA_EMAIL_RESEND_FAILED` to `audit_trail`.
 
 ### 1.0 Google Identity Lock & Station Authentication
 - [ ] **TC-GATE-01 (Direct Public URL Access Blocking)**
@@ -5598,6 +5619,21 @@ Each test scenario defines:
 > - **Items #64–#66 (2026-12-10 Batch 2), Customer Hub Visual UX Audit Batch & Ledger Upgrades Batch (2026-12-10):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed), unit tests (`unifiedCustomerCreditMemo.test.mjs` & `tests/unit-ledger-upgrades.mjs`, 20/20 total unit assertions passed), and `npm run lint:undef` (0/132 errors), including fix for the React Error #310 hooks-order crash in `src/components/SupplierFollowUpModal.jsx` when opening **Edit Customer & Email** on Customer Hub RMAs.
 > - **Items #67–#69 (2026-12-11), Batch 2026-12-10 (Debit Claims Ledger Overhaul), & Batch 2026-12-11 (Customer RMA Lifecycle 6 Items):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/18-batch-2026-12-11-verification.spec.js`, 3/3 passed), unit tests (`tests/unit/dailyFollowUpHandler.test.mjs`, 9/9 passed), and `npm run lint:undef` (0/132 errors), including fixes for `ReferenceError: payload is not defined` in `api/_lib/dailyFollowUpHandler.js` (L571–L572) and the duplicate `linked-customer-rma-badge` rendered in the Actions column of `src/components/SupplierClaimsTab.jsx`.
 > - **Item #70 (2026-12-12), Batch 2026-12-11B, Batch 2026-12-12, & Batch 2026-12-12B:** **✅ FINISHED / COMPLETED** — Verified with zero-egress stateful Playwright mocks (`tests/20-batch-2026-12-12-verification.spec.js`, 4/4 passed, 0 MB live Supabase egress, no live Supabase Auth session required) & unit tests (`tests/unit/auditMatrixUpgrade.test.mjs`, 3/3 passed), including fix for stale `_savedProductsCache` invalidation on `'product-created'` and `'products-bulk-deleted'` in `src/services/catalogService.js`.
+> - **Item #71 (2026-12-14):** **✅ FINISHED / COMPLETED** — Manual Resend Initial RMA Alert Email verified with zero-egress Playwright (`tests/21-resend-initial-rma-email.spec.js`, 1/1 passed, strict console/network guards clean) & unit tests (`tests/unit/resendInitialRmaEmail.test.mjs`, 3/3 passed), plus `npm run lint:undef` (0/141 errors).
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-14 (Item #71 — SKIP)
+- **Status:** ✅ Verified via Playwright (`tests/21-resend-initial-rma-email.spec.js`, 1/1 passed) & Unit Tests (`tests/unit/resendInitialRmaEmail.test.mjs`, 3/3 passed)
+
+### 71. Manual Resend Initial RMA Alert Email (Live vs. Test Mode Isolation & Audit Trail)
+- **Files Changed:** `src/services/notificationService.js`, `src/services/catalogService.js`, `src/components/QuickRMAActionModal.jsx`, `src/components/RMATimelineAudit.jsx`, `src/components/SupplierClaimsTab.jsx`, `src/components/CustomerHubTab.jsx`, `src/App.jsx`, `tests/unit/resendInitialRmaEmail.test.mjs`, `tests/21-resend-initial-rma-email.spec.js`
+- **Unit Verification:** `node --test tests/unit/resendInitialRmaEmail.test.mjs` (3/3 passed).
+- **What to Verify with Playwright:**
+  1. **Test Mode Customer Hub & Supplier RTV**: Click row `⋯ More` → **Resend Initial RMA Email** → verify `QuickRMAActionModal` opens straight to `[data-testid="resend-initial-rma-confirm-panel"]` showing `🧪 Test Mode Sandbox` badge and strictly sandbox recipients (zero live AE/supplier/customer emails).
+  2. Click **Confirm & Send Email** → intercept `POST /api/send-email` and assert `emailType: 'new_rma'`, `isTestMode: true`, `.xlsx` mirror workbook + proof photo attachment(s), status pill updates to `Resent ...`, success banner renders, and `INITIAL_RMA_EMAIL_RESENT` is logged in `audit_trail` & `ai_document_metadata.initial_rma_email`.
+  3. **Failure Handling**: Mock `{ success: false, error: 'SMTP 535 Authentication Failed' }` → assert rose error banner displays the exact error, status pill updates to `Last Send Failed`, and `INITIAL_RMA_EMAIL_RESEND_FAILED` is recorded in `audit_trail`.
+  4. **Live Mode Routing**: Open a Live RMA → verify `Live Production` badge, Live `new_rma` profile To/CC + Customer AE CC preview, and intercepted `POST /api/send-email` with `isTestMode: false`.
 
 ---
 
@@ -6482,6 +6518,7 @@ The Admin Workspace provides 4 crystal-clear, segregated operational hubs:
 3. **Supplier Hub (RTV Claims)** (`adminActiveTab === 'supplier_claims'`): Unified vendor reverse logistics for warehouse floor defects (`rma_type: 'supplier_outbound'`), 10-Calendar-Day Pickup Follow-Up SLA tracking, and 4-Choice RTV dispositions (`SupplierClaimsTab.jsx`), supporting single and batch vendor debit notes with sequential RTV IDs (`RTV-` / `RTV-TEST-`).
 4. **Directory & Locations** (`customer_directory`, `supplier_directory`, `warehouse_locations`): Persistent **Customer Directory** (`customer_directory_store` / `test_customer_directory_store`) storing customer/store names, exact pickup addresses, site contacts, and To/CC emails alongside **Supplier Directory** (`supplier_directory_store` / `test_supplier_directory_store`) and **Warehouse Locations & GPS** — all with strict Live vs. Test Mode storage isolation.
 5. **Settings & SMTP** (`adminActiveTab === 'settings'`, Super Admin Only): API key vault, Per-Email Recipient Profiles (`email_recipients_by_type`), strict Live vs. Test Directory isolation, server-side Test Mode SMTP protection (blocks real Live Supplier/Customer Directory emails and unroutable `.local`/`.test`/`.invalid`/`.example` domains from Gmail SMTP delivery while displaying them in the Test Isolation Audit banner), editable `HH:mm Asia/Manila` schedules, Google SMTP notification configuration, and system diagnostics.
+6. **Manual Resend Initial RMA Alert Email** (`QuickRMAActionModal` + `⋯ More` row shortcuts on both Customer Hub & Supplier RTV): Enables authorized admins to re-trigger the exact initial RMA alert email (`new_rma` profile + `.xlsx` mirror workbook + inline/CID proof photos + Google Identity-locked editor link) for any RMA whose initial auto-send failed or was missed, with an inline recipient/mode confirmation preview, double-send lock, clear delivery status pill (`Sent` / `Resent` / `Last Send Failed` / `Not Recorded`), and full `audit_trail` + `ai_document_metadata.initial_rma_email` logging.
 
 ---
 
@@ -22688,6 +22725,7 @@ export default function App() {
 
   // Quick RMA Action Modal State (triggered by Box QR scan or ?rma= URL parameter)
   const [isQuickRmaModalOpen, setIsQuickRmaModalOpen] = useState(false);
+  const [quickRmaFocusSection, setQuickRmaFocusSection] = useState(null);
   const [quickRmaNumber, setQuickRmaNumber] = useState(null);
   const [pendingQuickRmaNumber, setPendingQuickRmaNumber] = useState(null);
   const [isCustomerInvitesModalOpen, setIsCustomerInvitesModalOpen] = useState(false);
@@ -22876,6 +22914,7 @@ export default function App() {
   const handleCloseQuickRma = () => {
     setIsQuickRmaModalOpen(false);
     setQuickRmaNumber(null);
+    setQuickRmaFocusSection(null);
     setPendingQuickRmaNumber(null);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
@@ -24009,9 +24048,10 @@ export default function App() {
   };
 
   // Physical Triage & Inspection Handler
-  const handleInspectTriageForReport = (report) => {
+  const handleInspectTriageForReport = (report, options = {}) => {
     if (!report) return;
     setQuickRmaNumber(report.rma_number);
+    setQuickRmaFocusSection(options?.focusSection || null);
     setIsQuickRmaModalOpen(true);
   };
 
@@ -28008,8 +28048,9 @@ export default function App() {
                       onBulkArchiveReports={handleBulkArchiveReports}
                       onAssignSku={(report) => handleEditProductFromReport(report)}
                       onEditProductFromReport={handleEditProductFromReport}
-                      onOpenQuickAction={(rmaNumber) => {
+                      onOpenQuickAction={(rmaNumber, options = {}) => {
                         setQuickRmaNumber(rmaNumber);
+                        setQuickRmaFocusSection(options?.focusSection || null);
                         setIsQuickRmaModalOpen(true);
                       }}
                       onViewQR={(reportOrList) => openQrModal(reportOrList)}
@@ -28229,8 +28270,9 @@ export default function App() {
                       onViewCreditMemoVoucher={handleViewCreditMemoVoucher}
                       onRequestDeleteCreditMemo={requestDeleteCreditMemo}
                       onRequestBulkDeleteCreditMemos={requestBulkDeleteCreditMemos}
-                      onOpenQuickAction={(rmaNumber) => {
+                      onOpenQuickAction={(rmaNumber, options = {}) => {
                         setQuickRmaNumber(rmaNumber);
+                        setQuickRmaFocusSection(options?.focusSection || null);
                         setIsQuickRmaModalOpen(true);
                       }}
                       onViewExplanation={(info) => setViewingExplanationModal(info)}
@@ -28579,6 +28621,7 @@ export default function App() {
         isOpen={isQuickRmaModalOpen}
         onClose={handleCloseQuickRma}
         rmaNumber={quickRmaNumber}
+        initialFocusSection={quickRmaFocusSection}
         currentUser={currentUser}
         gateSession={gateSession}
         isTestMode={isTestMode}
@@ -35481,7 +35524,8 @@ import {
   Truck,
   PackageCheck,
   XCircle,
-  ArrowRightLeft
+  ArrowRightLeft,
+  Mail
 } from 'lucide-react';
 import TablePagination from './TablePagination';
 import TableRowActionsMenu from './TableRowActionsMenu';
@@ -36452,6 +36496,13 @@ export default function CustomerHubTab({
           : `View details, documents, or audit trail for ${item.rma_number}`,
         icon: Number(item.quantity) > 1 ? <Scissors className="w-3.5 h-3.5 text-slate-500" /> : <FileText className="w-3.5 h-3.5 text-slate-500" />,
         onClick: () => onInspectTriage(item)
+      },
+      canOperateWorkflow && {
+        key: 'resend_initial_email',
+        label: 'Resend Initial RMA Email',
+        title: `Preview recipients and resend the initial RMA alert email for ${item.rma_number}`,
+        icon: <Mail className="w-3.5 h-3.5 text-indigo-600" />,
+        onClick: () => onInspectTriage(item, { focusSection: 'resend_email' })
       },
       unifiedFormMenuItem,
       canOperateWorkflow && stage === 'complete_received' && {
@@ -53054,6 +53105,7 @@ export default function QuickRMAActionModal({
   onRefresh,
   gateSession = null,
   isTestMode = false,
+  initialFocusSection = null,
   onOpenSimpleSupplierWizard,
   onOpenSupplierPickupForm
 }) {
@@ -53121,6 +53173,71 @@ export default function QuickRMAActionModal({
   const [isUploadingExtraPhotos, setIsUploadingExtraPhotos] = useState(false);
   const [extraPhotoFeedback, setExtraPhotoFeedback] = useState(null);
   const extraPhotoInputRef = useRef(null);
+
+  // Manual Resend Initial RMA Alert Email State
+  const [isResendConfirmOpen, setIsResendConfirmOpen] = useState(false);
+  const [isResendingInitialEmail, setIsResendingInitialEmail] = useState(false);
+  const [resendEmailFeedback, setResendEmailFeedback] = useState(null);
+  const resendEmailCardRef = useRef(null);
+
+  useEffect(() => {
+    setResendEmailFeedback(null);
+    setIsResendConfirmOpen(Boolean(isOpen && initialFocusSection === 'resend_email'));
+  }, [report?.id, rmaNumber, isOpen, initialFocusSection]);
+
+  useEffect(() => {
+    if (isOpen && report && initialFocusSection === 'resend_email' && resendEmailCardRef.current) {
+      const timer = setTimeout(() => {
+        try {
+          resendEmailCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch {}
+      }, 120);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen, report?.id, initialFocusSection]);
+
+  const handleConfirmResendInitialEmail = async () => {
+    if (!report || isResendingInitialEmail) return;
+    setIsResendingInitialEmail(true);
+    setResendEmailFeedback(null);
+    try {
+      const effectiveTestMode = Boolean(isTestMode || isTestRecord(report));
+      const actorName = verifiedAdmin?.name || currentUser?.name || currentUser?.email || 'Admin';
+      const res = await catalogService.resendInitialRmaEmail(report, {
+        isTestMode: effectiveTestMode,
+        actorName
+      });
+      if (res?.updatedReport) {
+        setReport(res.updatedReport);
+        onReportUpdated?.(res.updatedReport);
+        onRefresh?.(res.updatedReport);
+      }
+      if (res?.success) {
+        const deliveredTo = res.dispatchResult?.deliveredTo || (res.dispatchResult?.resolvedToList || []).join(', ');
+        const deliveredCc = Array.isArray(res.dispatchResult?.deliveredCc)
+          ? res.dispatchResult.deliveredCc
+          : (res.dispatchResult?.resolvedCcList || []);
+        const modeLabel = res.dispatchResult?.testMode ? 'Test Mode Sandbox' : 'Live Production';
+        setIsResendConfirmOpen(false);
+        setResendEmailFeedback({
+          type: 'success',
+          text: `Initial RMA alert email resent (${modeLabel}) to ${deliveredTo || 'configured recipients'}${deliveredCc.length > 0 ? ` (CC: ${deliveredCc.join(', ')})` : ''}.`
+        });
+      } else {
+        setResendEmailFeedback({
+          type: 'error',
+          text: res?.error || 'Failed to resend initial RMA alert email.'
+        });
+      }
+    } catch (err) {
+      setResendEmailFeedback({
+        type: 'error',
+        text: err?.message || 'Unexpected error while resending initial RMA alert email.'
+      });
+    } finally {
+      setIsResendingInitialEmail(false);
+    }
+  };
 
   const handleUploadAdditionalPhotos = async (event) => {
     const files = Array.from(event?.target?.files || []);
@@ -55959,6 +56076,221 @@ export default function QuickRMAActionModal({
                   </button>
                 </div>
               )}
+
+              {/* (f2) Initial RMA Alert Email — Status & Manual Resend */}
+              {!isViewerRole && (() => {
+                const emailMeta = (aiMetadata?.initial_rma_email && typeof aiMetadata.initial_rma_email === 'object')
+                  ? aiMetadata.initial_rma_email
+                  : null;
+                const auditFallback = !emailMeta && Array.isArray(report?.audit_trail)
+                  ? [...report.audit_trail].reverse().find((e) =>
+                      ['INITIAL_RMA_EMAIL_SENT', 'INITIAL_RMA_EMAIL_RESENT', 'INITIAL_RMA_EMAIL_FAILED', 'INITIAL_RMA_EMAIL_RESEND_FAILED'].includes(
+                        String(e?.action || '').toUpperCase()
+                      )
+                    )
+                  : null;
+
+                const statusKey = emailMeta?.status
+                  || (auditFallback
+                    ? (String(auditFallback.action).includes('FAILED')
+                      ? 'failed'
+                      : (String(auditFallback.action).includes('RESENT') ? 'resent' : 'sent'))
+                    : 'unknown');
+                const lastSentAt = emailMeta?.last_sent_at
+                  || (auditFallback && !String(auditFallback.action).includes('FAILED') ? auditFallback.timestamp : null);
+                const lastAttemptAt = emailMeta?.last_attempt_at || auditFallback?.timestamp || null;
+                const lastActor = emailMeta?.last_actor || auditFallback?.actor || '';
+                const lastError = emailMeta?.last_error || auditFallback?.error || '';
+                const resendCount = Number(emailMeta?.resend_count) || 0;
+
+                const preview = notificationService.previewInitialRmaEmailRecipients(
+                  report,
+                  Boolean(isTestMode || isTestRecord(report))
+                );
+
+                const statusPill = statusKey === 'resent'
+                  ? {
+                      label: `Resent ${lastSentAt ? formatDateTimeYmdHm(lastSentAt) : ''}${resendCount > 1 ? ` (${resendCount}×)` : ''}`.trim(),
+                      cls: 'bg-indigo-100 text-indigo-800 border-indigo-300 dark:bg-indigo-950/70 dark:text-indigo-200 dark:border-indigo-700'
+                    }
+                  : statusKey === 'sent'
+                    ? {
+                        label: `Sent ${lastSentAt ? formatDateTimeYmdHm(lastSentAt) : ''}`.trim(),
+                        cls: 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-700'
+                      }
+                    : statusKey === 'failed'
+                      ? {
+                          label: `Last Send Failed${lastAttemptAt ? ` (${formatDateTimeYmdHm(lastAttemptAt)})` : ''}`,
+                          cls: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-700'
+                        }
+                      : {
+                          label: 'Not Recorded',
+                          cls: 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                        };
+
+                return (
+                  <div
+                    ref={resendEmailCardRef}
+                    data-testid="initial-rma-email-card"
+                    className="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-xs space-y-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex items-start gap-2 min-w-0 flex-1">
+                        <div className="p-2 rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 shrink-0">
+                          <Mail className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h5 className="text-xs font-black text-slate-900 dark:text-white">
+                              Initial RMA Alert Email
+                            </h5>
+                            <span
+                              data-testid="initial-rma-email-status-pill"
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${statusPill.cls}`}
+                            >
+                              {statusPill.label}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                            Re-triggers the exact initial RMA report alert with proof photos, .xlsx mirror attachment, and edit link.
+                            {lastActor ? ` Last triggered by ${lastActor}.` : ''}
+                          </p>
+                          {statusKey === 'failed' && lastError && (
+                            <p className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold mt-1 break-words">
+                              Last error: {lastError}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        data-testid="resend-initial-rma-email-btn"
+                        disabled={isResendingInitialEmail}
+                        onClick={() => {
+                          setResendEmailFeedback(null);
+                          setIsResendConfirmOpen((prev) => !prev);
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${
+                          isResendConfirmOpen
+                            ? 'bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200'
+                            : 'bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:hover:bg-indigo-900/70 text-indigo-700 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800'
+                        }`}
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>{isResendConfirmOpen ? 'Hide Preview' : 'Resend Initial RMA Email'}</span>
+                      </button>
+                    </div>
+
+                    {isResendConfirmOpen && (
+                      <div
+                        data-testid="resend-initial-rma-confirm-panel"
+                        className={`p-3.5 rounded-xl border-2 space-y-2.5 text-xs ${
+                          preview.testActive
+                            ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700'
+                            : 'bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-800'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-black text-slate-900 dark:text-white">
+                            Confirm Resend Details
+                          </span>
+                          <span
+                            data-testid="resend-initial-rma-mode-badge"
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                              preview.testActive
+                                ? 'bg-amber-400 text-slate-950'
+                                : 'bg-blue-600 text-white'
+                            }`}
+                          >
+                            {preview.testActive ? '🧪 Test Mode Sandbox' : 'Live Production'}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1 text-[11px] text-slate-700 dark:text-slate-300 bg-white/80 dark:bg-slate-900/70 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/80">
+                          <div className="break-words">
+                            <span className="font-bold text-slate-500 dark:text-slate-400">Subject:</span>{' '}
+                            <span className="font-mono font-bold text-slate-900 dark:text-white">{preview.subject}</span>
+                          </div>
+                          <div className="break-words">
+                            <span className="font-bold text-slate-500 dark:text-slate-400">To:</span>{' '}
+                            <span className="font-mono text-slate-900 dark:text-white" data-testid="resend-preview-to">
+                              {preview.toList.join(', ')}
+                            </span>
+                          </div>
+                          {preview.ccList.length > 0 && (
+                            <div className="break-words">
+                              <span className="font-bold text-slate-500 dark:text-slate-400">CC:</span>{' '}
+                              <span className="font-mono text-slate-700 dark:text-slate-300" data-testid="resend-preview-cc">
+                                {preview.ccList.join(', ')}
+                              </span>
+                            </div>
+                          )}
+                          <div className="text-[10.5px] text-slate-500 dark:text-slate-400 pt-0.5">
+                            Attachments: <strong>.xlsx mirror workbook</strong> +{' '}
+                            <strong>{preview.photoCount} proof photo{preview.photoCount === 1 ? '' : 's'}</strong>
+                          </div>
+                        </div>
+
+                        {preview.testActive && (
+                          <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                            Test Mode isolation active — live suppliers, customers, and Account Executives will NOT be emailed.
+                          </p>
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={isResendingInitialEmail}
+                            onClick={() => setIsResendConfirmOpen(false)}
+                            className="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="confirm-resend-initial-rma-email-btn"
+                            disabled={isResendingInitialEmail}
+                            onClick={handleConfirmResendInitialEmail}
+                            className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            {isResendingInitialEmail
+                              ? <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              : <Send className="w-3.5 h-3.5" />}
+                            <span>{isResendingInitialEmail ? 'Sending Email...' : 'Confirm & Send Email'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {resendEmailFeedback && (
+                      <div
+                        data-testid="resend-initial-rma-feedback"
+                        className={`p-2.5 rounded-xl border text-[11px] font-bold flex items-start justify-between gap-2 ${
+                          resendEmailFeedback.type === 'success'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
+                            : 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-700 text-rose-900 dark:text-rose-200'
+                        }`}
+                      >
+                        <div className="flex items-start gap-1.5 min-w-0 flex-1 break-words">
+                          {resendEmailFeedback.type === 'success'
+                            ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                            : <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />}
+                          <span>{resendEmailFeedback.text}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setResendEmailFeedback(null)}
+                          className="p-0.5 opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+                          aria-label="Dismiss feedback"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* (g) RMA Audit Trail */}
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
@@ -59667,6 +59999,32 @@ export default function RMATimelineAudit({
         icon: CheckCircle2,
         color: 'bg-emerald-600 text-white',
         details: entry.note || 'Follow-up SLA closed',
+        badge: action
+      });
+    } else if (action === 'INITIAL_RMA_EMAIL_SENT' || action === 'INITIAL_RMA_EMAIL_RESENT') {
+      events.push({
+        id: `init_email_${idx}_${entry.timestamp || ''}`,
+        title: action === 'INITIAL_RMA_EMAIL_RESENT'
+          ? 'Initial RMA Alert Email Manually Resent'
+          : 'Initial RMA Alert Email Sent',
+        timestamp: entry.timestamp || report.updated_at,
+        actor: entry.actor || (action === 'INITIAL_RMA_EMAIL_RESENT' ? 'Admin' : 'Automated New RMA Alert'),
+        icon: Mail,
+        color: action === 'INITIAL_RMA_EMAIL_RESENT' ? 'bg-indigo-600 text-white' : 'bg-blue-600 text-white',
+        details: entry.note || entry.notes || 'Initial RMA alert email dispatched',
+        badge: action
+      });
+    } else if (action === 'INITIAL_RMA_EMAIL_FAILED' || action === 'INITIAL_RMA_EMAIL_RESEND_FAILED') {
+      events.push({
+        id: `init_email_fail_${idx}_${entry.timestamp || ''}`,
+        title: action === 'INITIAL_RMA_EMAIL_RESEND_FAILED'
+          ? 'Manual Initial RMA Email Resend Failed'
+          : 'Initial RMA Alert Email Delivery Failed',
+        timestamp: entry.timestamp || report.updated_at,
+        actor: entry.actor || (action === 'INITIAL_RMA_EMAIL_RESEND_FAILED' ? 'Admin' : 'Automated New RMA Alert'),
+        icon: AlertTriangle,
+        color: 'bg-rose-600 text-white',
+        details: entry.note || entry.notes || entry.error || 'Initial RMA alert email delivery failed',
         badge: action
       });
     }
@@ -69356,7 +69714,8 @@ import {
   FileText,
   Scissors,
   Zap,
-  Edit3
+  Edit3,
+  Mail
 } from 'lucide-react';
 import { exportSupplierOutboundClaimsToXlsx } from '../utils/exportCsv';
 import { catalogService } from '../services/catalogService';
@@ -70832,6 +71191,13 @@ export default function SupplierClaimsTab({
                                   : `View details, documents, or audit trail for ${r.rma_number}`,
                                 icon: Number(res.qty) > 1 ? <Scissors className="w-3.5 h-3.5 text-slate-500" /> : <FileText className="w-3.5 h-3.5 text-slate-500" />,
                                 onClick: () => onOpenQuickAction(r.rma_number)
+                              },
+                              canOperateWorkflow && onOpenQuickAction && {
+                                key: 'resend_initial_email',
+                                label: 'Resend Initial RMA Email',
+                                title: `Preview recipients and resend the initial RMA alert email for ${r.rma_number}`,
+                                icon: <Mail className="w-3.5 h-3.5 text-indigo-600" />,
+                                onClick: () => onOpenQuickAction(r.rma_number, { focusSection: 'resend_email' })
                               },
                               canOperateWorkflow && !wf.isClosed && {
                                 key: 'case_close',
@@ -80621,8 +80987,17 @@ export const catalogService = {
     if (!deferEmail) {
       notificationService.sendRMANotification(finalReport, isTestActive, {
         customRecipients: customRecipients || null
+      }).then((dispatchResult) => {
+        if (finalReport?.id || finalReport?.rma_number) {
+          return this.recordInitialRmaEmailEvent(finalReport, {
+            ...dispatchResult,
+            isManualResend: false,
+            actorName: 'Automated New RMA Alert'
+          });
+        }
+        return null;
       }).catch(err => {
-        console.warn('Background RMA report notification notice:', err.message);
+        console.warn('Background RMA report notification notice:', err?.message || err);
       });
     }
 
@@ -81471,8 +81846,17 @@ export const catalogService = {
             company: updates.company,
             status: 'pending'
           };
-          notificationService.sendRMANotification(enrichedReport, isTestActive).catch(err => {
-            console.warn('Background RMA report notification notice on SKU assignment:', err.message);
+          notificationService.sendRMANotification(enrichedReport, isTestActive).then((dispatchResult) => {
+            if (enrichedReport?.id || enrichedReport?.rma_number) {
+              return this.recordInitialRmaEmailEvent(enrichedReport, {
+                ...dispatchResult,
+                isManualResend: false,
+                actorName: 'Automated New RMA Alert'
+              });
+            }
+            return null;
+          }).catch(err => {
+            console.warn('Background RMA report notification notice on SKU assignment:', err?.message || err);
           });
         }
       } catch (e) {
@@ -82180,6 +82564,178 @@ export const catalogService = {
     };
     this.notifyChange('report-updated', { id: updated.id, rmaNumber: updated.rma_number, report: updated });
     return updated;
+  },
+
+  /**
+   * Persist initial RMA alert email dispatch / manual resend result to both
+   * `audit_trail` and `ai_document_metadata.initial_rma_email` without overwriting
+   * existing lazy-loaded audit trail history.
+   */
+  async recordInitialRmaEmailEvent(report, eventDetails = {}) {
+    if (!report || (!report.id && !report.rma_number)) {
+      return report || null;
+    }
+
+    const nowIso = new Date().toISOString();
+    const isManualResend = Boolean(eventDetails.isManualResend);
+    const success = Boolean(eventDetails.success);
+    const testMode = Boolean(eventDetails.testMode);
+    const actorName = String(eventDetails.actorName || (isManualResend ? 'Admin' : 'Automated New RMA Alert')).trim();
+    const errorMessage = success
+      ? null
+      : String(eventDetails.error || eventDetails.message || 'Email delivery failed').trim();
+
+    const normalizeRecipientList = (raw) => {
+      if (!raw) return [];
+      const items = Array.isArray(raw) ? raw : String(raw).split(/[,;\s]+/);
+      return Array.from(new Set(
+        items.map((e) => String(e || '').trim().toLowerCase()).filter((e) => e.includes('@'))
+      ));
+    };
+
+    const deliveredToList = normalizeRecipientList(eventDetails.deliveredTo ?? eventDetails.resolvedToList);
+    const deliveredCcList = normalizeRecipientList(eventDetails.deliveredCc ?? eventDetails.resolvedCcList)
+      .filter((e) => !deliveredToList.includes(e));
+
+    const modeTag = testMode ? 'Test Mode Sandbox' : 'Live Production';
+    const recipientSummary = [
+      deliveredToList.length > 0 ? `To: ${deliveredToList.join(', ')}` : '',
+      deliveredCcList.length > 0 ? `CC: ${deliveredCcList.join(', ')}` : ''
+    ].filter(Boolean).join(' • ') || 'No recipients resolved';
+
+    const action = isManualResend
+      ? (success ? 'INITIAL_RMA_EMAIL_RESENT' : 'INITIAL_RMA_EMAIL_RESEND_FAILED')
+      : (success ? 'INITIAL_RMA_EMAIL_SENT' : 'INITIAL_RMA_EMAIL_FAILED');
+
+    const summaryNote = success
+      ? `${isManualResend ? 'Manually resent' : 'Auto-sent'} initial RMA alert (${modeTag}) • ${recipientSummary}${eventDetails.hasXlsxMirror ? ' • .xlsx mirror attached' : ''}`
+      : `${isManualResend ? 'Manual resend' : 'Auto-send'} failed (${modeTag}) • ${recipientSummary} • Error: ${errorMessage}`;
+
+    const auditEntry = {
+      timestamp: nowIso,
+      action,
+      stage: report.status || 'pending',
+      actor: actorName,
+      result: success ? 'sent' : 'failed',
+      mode: testMode ? 'test' : 'live',
+      recipients: {
+        to: deliveredToList,
+        cc: deliveredCcList
+      },
+      message_id: eventDetails.messageId || null,
+      error: errorMessage,
+      note: summaryNote,
+      notes: summaryNote
+    };
+
+    // Fetch latest row so we never clobber lazy-loaded audit_trail or concurrent ai_document_metadata updates
+    let existingRow = null;
+    try {
+      let query = supabase
+        .from('rma_reports')
+        .select('id, rma_number, ai_document_metadata, audit_trail');
+      if (report.id) {
+        query = query.eq('id', report.id);
+      } else {
+        query = query.eq('rma_number', report.rma_number);
+      }
+      const { data } = await query.maybeSingle();
+      if (data) existingRow = data;
+    } catch {}
+
+    const baseMeta = (existingRow?.ai_document_metadata && typeof existingRow.ai_document_metadata === 'object')
+      ? { ...existingRow.ai_document_metadata }
+      : ((report.ai_document_metadata && typeof report.ai_document_metadata === 'object') ? { ...report.ai_document_metadata } : {});
+
+    const prevEmailMeta = (baseMeta.initial_rma_email && typeof baseMeta.initial_rma_email === 'object')
+      ? baseMeta.initial_rma_email
+      : {};
+
+    baseMeta.initial_rma_email = {
+      status: success ? (isManualResend ? 'resent' : 'sent') : 'failed',
+      last_sent_at: success ? nowIso : (prevEmailMeta.last_sent_at || null),
+      last_attempt_at: nowIso,
+      last_actor: actorName,
+      last_trigger: isManualResend ? 'manual_resend' : 'auto_initial',
+      last_mode: testMode ? 'test' : 'live',
+      last_recipients_to: deliveredToList,
+      last_recipients_cc: deliveredCcList,
+      last_message_id: eventDetails.messageId || prevEmailMeta.last_message_id || null,
+      last_error: errorMessage,
+      resend_count: (Number(prevEmailMeta.resend_count) || 0) + (isManualResend && success ? 1 : 0)
+    };
+
+    const existingAudit = Array.isArray(existingRow?.audit_trail)
+      ? existingRow.audit_trail
+      : (Array.isArray(report.audit_trail) ? report.audit_trail : []);
+    const nextAudit = [...existingAudit, auditEntry];
+
+    const targetId = existingRow?.id || report.id;
+    let persistedRow = null;
+    try {
+      let updateQuery = supabase
+        .from('rma_reports')
+        .update({
+          ai_document_metadata: baseMeta,
+          audit_trail: nextAudit
+        });
+      updateQuery = targetId ? updateQuery.eq('id', targetId) : updateQuery.eq('rma_number', report.rma_number);
+      const { data, error } = await updateQuery.select().maybeSingle();
+      if (error && String(error.message || '').toLowerCase().includes('audit_trail')) {
+        let fbQuery = supabase
+          .from('rma_reports')
+          .update({ ai_document_metadata: baseMeta });
+        fbQuery = targetId ? fbQuery.eq('id', targetId) : fbQuery.eq('rma_number', report.rma_number);
+        const fbRes = await fbQuery.select().maybeSingle();
+        if (!fbRes.error && fbRes.data) persistedRow = fbRes.data;
+      } else if (!error && data) {
+        persistedRow = data;
+      }
+    } catch (persistErr) {
+      console.warn('Notice persisting initial RMA email audit log:', persistErr?.message || persistErr);
+    }
+
+    const updated = {
+      ...report,
+      ...(persistedRow || {}),
+      ai_document_metadata: persistedRow?.ai_document_metadata || baseMeta,
+      audit_trail: Array.isArray(persistedRow?.audit_trail) ? persistedRow.audit_trail : nextAudit
+    };
+
+    this.notifyChange('report-updated', {
+      id: updated.id,
+      rmaNumber: updated.rma_number,
+      report: updated
+    });
+    return updated;
+  },
+
+  /**
+   * Manually re-trigger the exact initial RMA alert email for an individual RMA
+   * and persist the delivery outcome into `audit_trail` & `ai_document_metadata`.
+   */
+  async resendInitialRmaEmail(report, { isTestMode = false, actorName = 'Admin' } = {}) {
+    if (!report || (!report.id && !report.rma_number)) {
+      return { success: false, error: 'Missing RMA report record.', updatedReport: report || null };
+    }
+
+    const dispatchResult = await notificationService.sendRMANotification(report, isTestMode, {
+      isManualResend: true,
+      actorName
+    });
+
+    const updatedReport = await this.recordInitialRmaEmailEvent(report, {
+      ...dispatchResult,
+      isManualResend: true,
+      actorName
+    });
+
+    return {
+      success: Boolean(dispatchResult?.success),
+      error: dispatchResult?.success ? null : (dispatchResult?.error || dispatchResult?.message || 'Failed to resend initial RMA email.'),
+      dispatchResult,
+      updatedReport
+    };
   },
 
   /**
@@ -87131,7 +87687,9 @@ export const notificationService = {
    */
   resolveTestModeActive(record, explicitIsTestMode = false) {
     const currentUser = typeof window !== 'undefined' ? authService.getCurrentUser() : null;
-    const isSuperAdmin = currentUser?.role === 'super_admin';
+    const isTestModeEligibleStaff = Boolean(
+      currentUser && ['super_admin', 'admin', 'inventory_staff'].includes(currentUser.role)
+    );
     let hasActiveTestInvite = false;
     try {
       const rawGate = typeof window !== 'undefined' ? localStorage.getItem('rma_portal_gate_session') : null;
@@ -87146,11 +87704,95 @@ export const notificationService = {
     return Boolean(
       isTestRecord(record) ||
       hasActiveTestInvite ||
-      (isSuperAdmin && (
+      (isTestModeEligibleStaff && (
         explicitIsTestMode ||
         (typeof window !== 'undefined' && localStorage.getItem('rma_portal_test_mode') === 'true')
       ))
     );
+  },
+
+  /**
+   * Safely extract real proof photo URLs from an RMA report (tolerates legacy/malformed string fields)
+   */
+  _extractSafeReportPhotos(report) {
+    if (!report || typeof report !== 'object') return [];
+    const isValidPhotoSrc = (s) => /^(https?:\/\/|data:image\/)/i.test(String(s || '').trim());
+    let raw = report.photos;
+    if (typeof raw === 'string') {
+      const trimmed = raw.trim();
+      if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          raw = Array.isArray(parsed) ? parsed : [];
+        } catch {
+          raw = [];
+        }
+      } else if (isValidPhotoSrc(trimmed)) {
+        raw = [trimmed];
+      } else {
+        raw = [];
+      }
+    }
+    if (!Array.isArray(raw) || raw.length === 0) {
+      if (Array.isArray(report.photo_urls) && report.photo_urls.length > 0) {
+        raw = report.photo_urls;
+      } else if (typeof report.photo_url === 'string' && isValidPhotoSrc(report.photo_url)) {
+        raw = [report.photo_url.trim()];
+      } else {
+        raw = [];
+      }
+    }
+    return getRealPhotos(raw).filter(isValidPhotoSrc);
+  },
+
+  /**
+   * Pure synchronous preview of the exact target recipients, mode, subject, and attachments
+   * used by `sendRMANotification(report, isTestMode, options)`.
+   */
+  previewInitialRmaEmailRecipients(report, isTestMode = false, options = {}) {
+    const safeReport = report && typeof report === 'object' ? report : {};
+    const testActive = this.resolveTestModeActive(safeReport, isTestMode);
+    const config = this.resolveCompanyConfig(safeReport, 'new_rma', testActive);
+    const customRecipients = options?.customRecipients || safeReport?.customRecipients || null;
+    const sandboxEmail = this.getTestSandboxEmail();
+
+    const resolvedToList = customRecipients && (Array.isArray(customRecipients.toList) || customRecipients.toEmail)
+      ? splitEmailList(customRecipients.toList ?? customRecipients.toEmail)
+      : config.toList;
+    const toList = resolvedToList.length > 0
+      ? resolvedToList
+      : (testActive ? [sandboxEmail] : [...DEFAULT_RECIPIENTS.toList]);
+    const toEmail = toList.join(', ');
+
+    const resolvedBaseCc = customRecipients && Array.isArray(customRecipients.ccList)
+      ? splitEmailList(customRecipients.ccList)
+      : config.baseCcList;
+
+    // Assemble CC list: NEVER merge Live Customer AE email into Test Mode recipients!
+    const toSet = new Set(toList);
+    const ccSet = new Set(resolvedBaseCc.filter((e) => !toSet.has(e)));
+    if (!testActive && safeReport.ae_email && String(safeReport.ae_email).includes('@')) {
+      const cleanAe = String(safeReport.ae_email).trim().toLowerCase();
+      if (!toSet.has(cleanAe)) ccSet.add(cleanAe);
+    }
+    const ccList = Array.from(ccSet);
+
+    const rawSubject = `${safeReport.rma_number || 'RMA-PENDING'}`;
+    const subject = formatTestEmailSubject(rawSubject, testActive);
+    const photos = this._extractSafeReportPhotos(safeReport);
+
+    return {
+      testActive,
+      config,
+      sandboxEmail,
+      toList,
+      toEmail,
+      ccList,
+      subject,
+      photos,
+      photoCount: photos.length,
+      hasXlsxMirror: true
+    };
   },
 
   /**
@@ -87177,9 +87819,7 @@ export const notificationService = {
     const reporter = report.reporter_name || report.reported_by || 'Warehouse Staff';
     const contact = report.reporter_contact || 'N/A';
     const expiryInfo = this.formatExpiryForEmail(report);
-    const photos = Array.isArray(report.photos)
-      ? report.photos
-      : (typeof report.photos === 'string' ? JSON.parse(report.photos || '[]') : []);
+    const photos = this._extractSafeReportPhotos(report);
     const followUpCfg = this.getDailyFollowUpConfig();
     const wf = computeFourStepWorkflow(report, [], {
       customerFollowUpDefaultEnabled: followUpCfg.customerFollowUpDefaultEnabled,
@@ -87378,59 +88018,24 @@ export const notificationService = {
   },
 
   /**
-   * Dispatch email notification for a newly submitted RMA report
+   * Dispatch email notification for a newly submitted RMA report (or manual admin resend)
    */
   async sendRMANotification(report, isTestMode = false, options = {}) {
     if (!report) return { success: false, error: 'No report data provided' };
 
-    const currentUser = typeof window !== 'undefined' ? authService.getCurrentUser() : null;
-    const isSuperAdmin = currentUser?.role === 'super_admin';
-    let hasActiveTestInvite = false;
-    try {
-      const rawGate = typeof window !== 'undefined' ? localStorage.getItem('rma_portal_gate_session') : null;
-      if (rawGate) {
-        const parsedGate = JSON.parse(rawGate);
-        if (parsedGate?.is_test === true && (!parsedGate.expires_at || new Date(parsedGate.expires_at) > new Date())) {
-          hasActiveTestInvite = true;
-        }
-      }
-    } catch {}
-
-    const testActive = Boolean(
-      isTestRecord(report) ||
-      hasActiveTestInvite ||
-      (isSuperAdmin && (
-        isTestMode ||
-        (typeof window !== 'undefined' && localStorage.getItem('rma_portal_test_mode') === 'true')
-      ))
-    );
+    const preview = this.previewInitialRmaEmailRecipients(report, isTestMode, options);
+    const {
+      testActive,
+      config,
+      sandboxEmail,
+      toList,
+      toEmail,
+      ccList: finalCcList,
+      subject,
+      photos
+    } = preview;
 
     try {
-      const config = this.resolveCompanyConfig(report, 'new_rma', testActive);
-      const customRecipients = options?.customRecipients || report?.customRecipients || null;
-      const sandboxEmail = this.getTestSandboxEmail();
-
-      const resolvedToList = customRecipients && (Array.isArray(customRecipients.toList) || customRecipients.toEmail)
-        ? splitEmailList(customRecipients.toList ?? customRecipients.toEmail)
-        : config.toList;
-      const toList = resolvedToList.length > 0
-        ? resolvedToList
-        : (testActive ? [sandboxEmail] : [...DEFAULT_RECIPIENTS.toList]);
-      const toEmail = toList.join(', ');
-
-      const resolvedBaseCc = customRecipients && Array.isArray(customRecipients.ccList)
-        ? splitEmailList(customRecipients.ccList)
-        : config.baseCcList;
-
-      // Assemble CC list: NEVER merge Live Customer AE email into Test Mode recipients!
-      const toSet = new Set(toList);
-      const ccSet = new Set(resolvedBaseCc.filter((e) => !toSet.has(e)));
-      if (!testActive && report.ae_email && report.ae_email.includes('@')) {
-        const cleanAe = report.ae_email.trim().toLowerCase();
-        if (!toSet.has(cleanAe)) ccSet.add(cleanAe);
-      }
-      const finalCcList = Array.from(ccSet);
-
       const editorAuthorizedEmails = Array.from(new Set(
         [...toList, ...finalCcList]
           .map((e) => String(e || '').trim().toLowerCase())
@@ -87453,7 +88058,7 @@ export const notificationService = {
             entityName: report.rma_number,
             noExpiry: true,
             durationUnit: 'permanent',
-            createdBy: 'Automated New RMA Alert',
+            createdBy: options?.isManualResend ? (options?.actorName || 'Manual RMA Alert Resend') : 'Automated New RMA Alert',
             isTest: testActive
           });
           if (editorInvite?.token) {
@@ -87464,14 +88069,7 @@ export const notificationService = {
         }
       }
 
-      const rawSubject = `${report.rma_number || 'RMA-PENDING'}`;
-      const subject = formatTestEmailSubject(rawSubject, testActive);
-
       const htmlBody = this.generateEmailHtml(report, config, testActive, { editUrl, editorAuthorizedEmail, editorAuthorizedEmails });
-
-      const photos = Array.isArray(report.photos) 
-        ? report.photos 
-        : (typeof report.photos === 'string' ? JSON.parse(report.photos || '[]') : []);
 
       // Attach mirror .xlsx worksheet + proof images so recipients can inspect or reply with edits
       const photoAttachments = photos.map((p, idx) => ({
@@ -87527,22 +88125,50 @@ export const notificationService = {
           emailType: 'new_rma',
           sandboxEmail,
           attachments,
-          text: `${testActive ? '[TEST] ' : ''}New RMA Return: ${report.rma_number} for ${report.name || report.barcode}. Reason: ${report.reason}. Expiry Date (YYYY-MM-DD): ${expiryInfo.text}. Reported by: ${report.reporter_name || report.reported_by}. Customer AE: ${report.ae_name || 'N/A'}${editUrl ? `\n\nEdit RMA Details & Documents (${editorAuthorizedEmails.join(', ')} • No Expiry): ${editUrl}` : ''}`
+          text: `${testActive ? '[TEST] ' : ''}New RMA Return: ${report.rma_number || 'RMA-PENDING'} for ${report.name || report.barcode || 'Item'}. Reason: ${report.reason || 'Damaged / Defective'}. Expiry Date (YYYY-MM-DD): ${expiryInfo.text}. Reported by: ${report.reporter_name || report.reported_by || 'Warehouse Staff'}. Customer AE: ${report.ae_name || 'N/A'}${editUrl ? `\n\nEdit RMA Details & Documents (${editorAuthorizedEmails.join(', ')} • No Expiry): ${editUrl}` : ''}`
         })
       });
+
+      const baseMeta = {
+        resolvedToList: toList,
+        resolvedCcList: finalCcList,
+        testMode: testActive,
+        subject,
+        photoCount: photoAttachments.length,
+        hasXlsxMirror: Boolean(xlsxMirrorAttachment)
+      };
 
       if (!res.ok) {
         const errorText = await res.text();
         console.warn('send-email response was not ok:', res.status, errorText);
-        return { success: false, error: errorText };
+        return {
+          ...baseMeta,
+          success: false,
+          error: errorText || `HTTP ${res.status}`
+        };
       }
 
       const result = await res.json();
       console.log('Email notification dispatch result:', result);
-      return result;
+      const isOk = Boolean(result?.success);
+      return {
+        ...baseMeta,
+        ...result,
+        success: isOk,
+        error: isOk ? null : (result?.error || result?.message || 'Email delivery failed')
+      };
     } catch (err) {
       console.warn('Non-blocking error dispatching RMA email notification:', err.message);
-      return { success: false, error: err.message };
+      return {
+        resolvedToList: toList,
+        resolvedCcList: finalCcList,
+        testMode: testActive,
+        subject,
+        photoCount: photos.length,
+        hasXlsxMirror: false,
+        success: false,
+        error: err?.message || 'Email dispatch failed'
+      };
     }
   },
 

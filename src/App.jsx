@@ -483,6 +483,7 @@ export default function App() {
 
   // Quick RMA Action Modal State (triggered by Box QR scan or ?rma= URL parameter)
   const [isQuickRmaModalOpen, setIsQuickRmaModalOpen] = useState(false);
+  const [quickRmaFocusSection, setQuickRmaFocusSection] = useState(null);
   const [quickRmaNumber, setQuickRmaNumber] = useState(null);
   const [pendingQuickRmaNumber, setPendingQuickRmaNumber] = useState(null);
   const [isCustomerInvitesModalOpen, setIsCustomerInvitesModalOpen] = useState(false);
@@ -671,6 +672,7 @@ export default function App() {
   const handleCloseQuickRma = () => {
     setIsQuickRmaModalOpen(false);
     setQuickRmaNumber(null);
+    setQuickRmaFocusSection(null);
     setPendingQuickRmaNumber(null);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
@@ -1804,9 +1806,10 @@ export default function App() {
   };
 
   // Physical Triage & Inspection Handler
-  const handleInspectTriageForReport = (report) => {
+  const handleInspectTriageForReport = (report, options = {}) => {
     if (!report) return;
     setQuickRmaNumber(report.rma_number);
+    setQuickRmaFocusSection(options?.focusSection || null);
     setIsQuickRmaModalOpen(true);
   };
 
@@ -5803,8 +5806,9 @@ export default function App() {
                       onBulkArchiveReports={handleBulkArchiveReports}
                       onAssignSku={(report) => handleEditProductFromReport(report)}
                       onEditProductFromReport={handleEditProductFromReport}
-                      onOpenQuickAction={(rmaNumber) => {
+                      onOpenQuickAction={(rmaNumber, options = {}) => {
                         setQuickRmaNumber(rmaNumber);
+                        setQuickRmaFocusSection(options?.focusSection || null);
                         setIsQuickRmaModalOpen(true);
                       }}
                       onViewQR={(reportOrList) => openQrModal(reportOrList)}
@@ -6024,8 +6028,9 @@ export default function App() {
                       onViewCreditMemoVoucher={handleViewCreditMemoVoucher}
                       onRequestDeleteCreditMemo={requestDeleteCreditMemo}
                       onRequestBulkDeleteCreditMemos={requestBulkDeleteCreditMemos}
-                      onOpenQuickAction={(rmaNumber) => {
+                      onOpenQuickAction={(rmaNumber, options = {}) => {
                         setQuickRmaNumber(rmaNumber);
+                        setQuickRmaFocusSection(options?.focusSection || null);
                         setIsQuickRmaModalOpen(true);
                       }}
                       onViewExplanation={(info) => setViewingExplanationModal(info)}
@@ -6374,6 +6379,7 @@ export default function App() {
         isOpen={isQuickRmaModalOpen}
         onClose={handleCloseQuickRma}
         rmaNumber={quickRmaNumber}
+        initialFocusSection={quickRmaFocusSection}
         currentUser={currentUser}
         gateSession={gateSession}
         isTestMode={isTestMode}

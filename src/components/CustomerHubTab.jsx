@@ -30,7 +30,8 @@ import {
   Truck,
   PackageCheck,
   XCircle,
-  ArrowRightLeft
+  ArrowRightLeft,
+  Mail
 } from 'lucide-react';
 import TablePagination from './TablePagination';
 import TableRowActionsMenu from './TableRowActionsMenu';
@@ -1001,6 +1002,13 @@ export default function CustomerHubTab({
           : `View details, documents, or audit trail for ${item.rma_number}`,
         icon: Number(item.quantity) > 1 ? <Scissors className="w-3.5 h-3.5 text-slate-500" /> : <FileText className="w-3.5 h-3.5 text-slate-500" />,
         onClick: () => onInspectTriage(item)
+      },
+      canOperateWorkflow && {
+        key: 'resend_initial_email',
+        label: 'Resend Initial RMA Email',
+        title: `Preview recipients and resend the initial RMA alert email for ${item.rma_number}`,
+        icon: <Mail className="w-3.5 h-3.5 text-indigo-600" />,
+        onClick: () => onInspectTriage(item, { focusSection: 'resend_email' })
       },
       unifiedFormMenuItem,
       canOperateWorkflow && stage === 'complete_received' && {

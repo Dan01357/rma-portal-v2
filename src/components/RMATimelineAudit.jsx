@@ -165,6 +165,32 @@ export default function RMATimelineAudit({
         details: entry.note || 'Follow-up SLA closed',
         badge: action
       });
+    } else if (action === 'INITIAL_RMA_EMAIL_SENT' || action === 'INITIAL_RMA_EMAIL_RESENT') {
+      events.push({
+        id: `init_email_${idx}_${entry.timestamp || ''}`,
+        title: action === 'INITIAL_RMA_EMAIL_RESENT'
+          ? 'Initial RMA Alert Email Manually Resent'
+          : 'Initial RMA Alert Email Sent',
+        timestamp: entry.timestamp || report.updated_at,
+        actor: entry.actor || (action === 'INITIAL_RMA_EMAIL_RESENT' ? 'Admin' : 'Automated New RMA Alert'),
+        icon: Mail,
+        color: action === 'INITIAL_RMA_EMAIL_RESENT' ? 'bg-indigo-600 text-white' : 'bg-blue-600 text-white',
+        details: entry.note || entry.notes || 'Initial RMA alert email dispatched',
+        badge: action
+      });
+    } else if (action === 'INITIAL_RMA_EMAIL_FAILED' || action === 'INITIAL_RMA_EMAIL_RESEND_FAILED') {
+      events.push({
+        id: `init_email_fail_${idx}_${entry.timestamp || ''}`,
+        title: action === 'INITIAL_RMA_EMAIL_RESEND_FAILED'
+          ? 'Manual Initial RMA Email Resend Failed'
+          : 'Initial RMA Alert Email Delivery Failed',
+        timestamp: entry.timestamp || report.updated_at,
+        actor: entry.actor || (action === 'INITIAL_RMA_EMAIL_RESEND_FAILED' ? 'Admin' : 'Automated New RMA Alert'),
+        icon: AlertTriangle,
+        color: 'bg-rose-600 text-white',
+        details: entry.note || entry.notes || entry.error || 'Initial RMA alert email delivery failed',
+        badge: action
+      });
     }
   });
 

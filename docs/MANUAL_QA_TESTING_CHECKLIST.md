@@ -62,6 +62,21 @@ Each test scenario defines:
     1. All real suppliers associated with the item render as clean badges in the Supplier column (Table View), Grid Cards, and as a read-only `All Suppliers Seen in Existing Records` pill list in `ProductEditModal`.
     2. Emailing logic, `Pending Assignment` rules, and saved product payloads remain completely unchanged.
 
+### 1.0C Manual Resend Initial RMA Alert Email (Individual RMAs)
+- [ ] **TC-RESEND-01 (Manual Resend Initial RMA Email — Live vs. Test Mode Isolation & Recipient Preview)**
+  * **Location**: Customer Returns Hub (`CustomerHubTab`) or Supplier Claims (`SupplierClaimsTab`) → Row `⋯ More` menu → **Resend Initial RMA Email** (or inside `QuickRMAActionModal` → **Initial RMA Alert Email** card)
+  * **Action**: Click **Resend Initial RMA Email** on both a Test Mode RMA and a Live RMA. Inspect the inline **Confirm Resend Details** panel (Subject, `To`, `CC`, Attachments summary, and Environment Badge), then click **Confirm & Send Email**.
+  * **Expected Behavior**:
+    1. Test RMAs / active Test Mode strictly display `🧪 Test Mode Sandbox` and route ONLY to configured Test Mode / Sandbox recipients (never live suppliers, customers, or Account Executives).
+    2. Live RMAs display `Live Production` and route to the configured `new_rma` profile recipients plus Customer AE CC (matching initial submission).
+    3. Button disables (`Sending Email...`) during dispatch to prevent double-sends, sends the exact initial RMA report payload (`emailType: 'new_rma'`, inline/CID proof photos, `.xlsx` mirror workbook, and Google Identity-locked editor link), updates the status pill to `Resent YYYY-MM-DD HH:mm`, and appends `INITIAL_RMA_EMAIL_RESENT` to `audit_trail` and `ai_document_metadata.initial_rma_email`.
+- [ ] **TC-RESEND-02 (Delivery Failure Feedback & Legacy RMA Resilience)**
+  * **Location**: `QuickRMAActionModal` → **Initial RMA Alert Email** card
+  * **Action**: Trigger a resend on an older RMA missing optional fields (no photos, no SKU/expiry) or when SMTP delivery returns an error.
+  * **Expected Behavior**:
+    1. Missing optional fields never crash HTML or `.xlsx` mirror generation.
+    2. SMTP or network failures display a clear rose error banner with the failure reason, update the status pill to `Last Send Failed`, and append `INITIAL_RMA_EMAIL_RESEND_FAILED` to `audit_trail`.
+
 ### 1.0 Google Identity Lock & Station Authentication
 - [ ] **TC-GATE-01 (Direct Public URL Access Blocking)**
   * **Location**: Public Root (`/`)

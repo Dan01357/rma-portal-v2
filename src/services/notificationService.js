@@ -1512,7 +1512,9 @@ export const notificationService = {
    */
   resolveTestModeActive(record, explicitIsTestMode = false) {
     const currentUser = typeof window !== 'undefined' ? authService.getCurrentUser() : null;
-    const isSuperAdmin = currentUser?.role === 'super_admin';
+    const isTestModeEligibleStaff = Boolean(
+      currentUser && ['super_admin', 'admin', 'inventory_staff'].includes(currentUser.role)
+    );
     let hasActiveTestInvite = false;
     try {
       const rawGate = typeof window !== 'undefined' ? localStorage.getItem('rma_portal_gate_session') : null;
@@ -1527,11 +1529,95 @@ export const notificationService = {
     return Boolean(
       isTestRecord(record) ||
       hasActiveTestInvite ||
-      (isSuperAdmin && (
+      (isTestModeEligibleStaff && (
         explicitIsTestMode ||
         (typeof window !== 'undefined' && localStorage.getItem('rma_portal_test_mode') === 'true')
       ))
     );
+  },
+
+  /**
+   * Safely extract real proof photo URLs from an RMA report (tolerates legacy/malformed string fields)
+   */
+  _extractSafeReportPhotos(report) {
+    if (!report || typeof report !== 'object') return [];
+    const isValidPhotoSrc = (s) => /^(https?:\/\/|data:image\/)/i.test(String(s || '').trim());
+    let raw = report.photos;
+    if (typeof raw === 'string') {
+      const trimmed = raw.trim();
+      if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          raw = Array.isArray(parsed) ? parsed : [];
+        } catch {
+          raw = [];
+        }
+      } else if (isValidPhotoSrc(trimmed)) {
+        raw = [trimmed];
+      } else {
+        raw = [];
+      }
+    }
+    if (!Array.isArray(raw) || raw.length === 0) {
+      if (Array.isArray(report.photo_urls) && report.photo_urls.length > 0) {
+        raw = report.photo_urls;
+      } else if (typeof report.photo_url === 'string' && isValidPhotoSrc(report.photo_url)) {
+        raw = [report.photo_url.trim()];
+      } else {
+        raw = [];
+      }
+    }
+    return getRealPhotos(raw).filter(isValidPhotoSrc);
+  },
+
+  /**
+   * Pure synchronous preview of the exact target recipients, mode, subject, and attachments
+   * used by `sendRMANotification(report, isTestMode, options)`.
+   */
+  previewInitialRmaEmailRecipients(report, isTestMode = false, options = {}) {
+    const safeReport = report && typeof report === 'object' ? report : {};
+    const testActive = this.resolveTestModeActive(safeReport, isTestMode);
+    const config = this.resolveCompanyConfig(safeReport, 'new_rma', testActive);
+    const customRecipients = options?.customRecipients || safeReport?.customRecipients || null;
+    const sandboxEmail = this.getTestSandboxEmail();
+
+    const resolvedToList = customRecipients && (Array.isArray(customRecipients.toList) || customRecipients.toEmail)
+      ? splitEmailList(customRecipients.toList ?? customRecipients.toEmail)
+      : config.toList;
+    const toList = resolvedToList.length > 0
+      ? resolvedToList
+      : (testActive ? [sandboxEmail] : [...DEFAULT_RECIPIENTS.toList]);
+    const toEmail = toList.join(', ');
+
+    const resolvedBaseCc = customRecipients && Array.isArray(customRecipients.ccList)
+      ? splitEmailList(customRecipients.ccList)
+      : config.baseCcList;
+
+    // Assemble CC list: NEVER merge Live Customer AE email into Test Mode recipients!
+    const toSet = new Set(toList);
+    const ccSet = new Set(resolvedBaseCc.filter((e) => !toSet.has(e)));
+    if (!testActive && safeReport.ae_email && String(safeReport.ae_email).includes('@')) {
+      const cleanAe = String(safeReport.ae_email).trim().toLowerCase();
+      if (!toSet.has(cleanAe)) ccSet.add(cleanAe);
+    }
+    const ccList = Array.from(ccSet);
+
+    const rawSubject = `${safeReport.rma_number || 'RMA-PENDING'}`;
+    const subject = formatTestEmailSubject(rawSubject, testActive);
+    const photos = this._extractSafeReportPhotos(safeReport);
+
+    return {
+      testActive,
+      config,
+      sandboxEmail,
+      toList,
+      toEmail,
+      ccList,
+      subject,
+      photos,
+      photoCount: photos.length,
+      hasXlsxMirror: true
+    };
   },
 
   /**
@@ -1558,9 +1644,7 @@ export const notificationService = {
     const reporter = report.reporter_name || report.reported_by || 'Warehouse Staff';
     const contact = report.reporter_contact || 'N/A';
     const expiryInfo = this.formatExpiryForEmail(report);
-    const photos = Array.isArray(report.photos)
-      ? report.photos
-      : (typeof report.photos === 'string' ? JSON.parse(report.photos || '[]') : []);
+    const photos = this._extractSafeReportPhotos(report);
     const followUpCfg = this.getDailyFollowUpConfig();
     const wf = computeFourStepWorkflow(report, [], {
       customerFollowUpDefaultEnabled: followUpCfg.customerFollowUpDefaultEnabled,
@@ -1759,59 +1843,24 @@ export const notificationService = {
   },
 
   /**
-   * Dispatch email notification for a newly submitted RMA report
+   * Dispatch email notification for a newly submitted RMA report (or manual admin resend)
    */
   async sendRMANotification(report, isTestMode = false, options = {}) {
     if (!report) return { success: false, error: 'No report data provided' };
 
-    const currentUser = typeof window !== 'undefined' ? authService.getCurrentUser() : null;
-    const isSuperAdmin = currentUser?.role === 'super_admin';
-    let hasActiveTestInvite = false;
-    try {
-      const rawGate = typeof window !== 'undefined' ? localStorage.getItem('rma_portal_gate_session') : null;
-      if (rawGate) {
-        const parsedGate = JSON.parse(rawGate);
-        if (parsedGate?.is_test === true && (!parsedGate.expires_at || new Date(parsedGate.expires_at) > new Date())) {
-          hasActiveTestInvite = true;
-        }
-      }
-    } catch {}
-
-    const testActive = Boolean(
-      isTestRecord(report) ||
-      hasActiveTestInvite ||
-      (isSuperAdmin && (
-        isTestMode ||
-        (typeof window !== 'undefined' && localStorage.getItem('rma_portal_test_mode') === 'true')
-      ))
-    );
+    const preview = this.previewInitialRmaEmailRecipients(report, isTestMode, options);
+    const {
+      testActive,
+      config,
+      sandboxEmail,
+      toList,
+      toEmail,
+      ccList: finalCcList,
+      subject,
+      photos
+    } = preview;
 
     try {
-      const config = this.resolveCompanyConfig(report, 'new_rma', testActive);
-      const customRecipients = options?.customRecipients || report?.customRecipients || null;
-      const sandboxEmail = this.getTestSandboxEmail();
-
-      const resolvedToList = customRecipients && (Array.isArray(customRecipients.toList) || customRecipients.toEmail)
-        ? splitEmailList(customRecipients.toList ?? customRecipients.toEmail)
-        : config.toList;
-      const toList = resolvedToList.length > 0
-        ? resolvedToList
-        : (testActive ? [sandboxEmail] : [...DEFAULT_RECIPIENTS.toList]);
-      const toEmail = toList.join(', ');
-
-      const resolvedBaseCc = customRecipients && Array.isArray(customRecipients.ccList)
-        ? splitEmailList(customRecipients.ccList)
-        : config.baseCcList;
-
-      // Assemble CC list: NEVER merge Live Customer AE email into Test Mode recipients!
-      const toSet = new Set(toList);
-      const ccSet = new Set(resolvedBaseCc.filter((e) => !toSet.has(e)));
-      if (!testActive && report.ae_email && report.ae_email.includes('@')) {
-        const cleanAe = report.ae_email.trim().toLowerCase();
-        if (!toSet.has(cleanAe)) ccSet.add(cleanAe);
-      }
-      const finalCcList = Array.from(ccSet);
-
       const editorAuthorizedEmails = Array.from(new Set(
         [...toList, ...finalCcList]
           .map((e) => String(e || '').trim().toLowerCase())
@@ -1834,7 +1883,7 @@ export const notificationService = {
             entityName: report.rma_number,
             noExpiry: true,
             durationUnit: 'permanent',
-            createdBy: 'Automated New RMA Alert',
+            createdBy: options?.isManualResend ? (options?.actorName || 'Manual RMA Alert Resend') : 'Automated New RMA Alert',
             isTest: testActive
           });
           if (editorInvite?.token) {
@@ -1845,14 +1894,7 @@ export const notificationService = {
         }
       }
 
-      const rawSubject = `${report.rma_number || 'RMA-PENDING'}`;
-      const subject = formatTestEmailSubject(rawSubject, testActive);
-
       const htmlBody = this.generateEmailHtml(report, config, testActive, { editUrl, editorAuthorizedEmail, editorAuthorizedEmails });
-
-      const photos = Array.isArray(report.photos) 
-        ? report.photos 
-        : (typeof report.photos === 'string' ? JSON.parse(report.photos || '[]') : []);
 
       // Attach mirror .xlsx worksheet + proof images so recipients can inspect or reply with edits
       const photoAttachments = photos.map((p, idx) => ({
@@ -1908,22 +1950,50 @@ export const notificationService = {
           emailType: 'new_rma',
           sandboxEmail,
           attachments,
-          text: `${testActive ? '[TEST] ' : ''}New RMA Return: ${report.rma_number} for ${report.name || report.barcode}. Reason: ${report.reason}. Expiry Date (YYYY-MM-DD): ${expiryInfo.text}. Reported by: ${report.reporter_name || report.reported_by}. Customer AE: ${report.ae_name || 'N/A'}${editUrl ? `\n\nEdit RMA Details & Documents (${editorAuthorizedEmails.join(', ')} • No Expiry): ${editUrl}` : ''}`
+          text: `${testActive ? '[TEST] ' : ''}New RMA Return: ${report.rma_number || 'RMA-PENDING'} for ${report.name || report.barcode || 'Item'}. Reason: ${report.reason || 'Damaged / Defective'}. Expiry Date (YYYY-MM-DD): ${expiryInfo.text}. Reported by: ${report.reporter_name || report.reported_by || 'Warehouse Staff'}. Customer AE: ${report.ae_name || 'N/A'}${editUrl ? `\n\nEdit RMA Details & Documents (${editorAuthorizedEmails.join(', ')} • No Expiry): ${editUrl}` : ''}`
         })
       });
+
+      const baseMeta = {
+        resolvedToList: toList,
+        resolvedCcList: finalCcList,
+        testMode: testActive,
+        subject,
+        photoCount: photoAttachments.length,
+        hasXlsxMirror: Boolean(xlsxMirrorAttachment)
+      };
 
       if (!res.ok) {
         const errorText = await res.text();
         console.warn('send-email response was not ok:', res.status, errorText);
-        return { success: false, error: errorText };
+        return {
+          ...baseMeta,
+          success: false,
+          error: errorText || `HTTP ${res.status}`
+        };
       }
 
       const result = await res.json();
       console.log('Email notification dispatch result:', result);
-      return result;
+      const isOk = Boolean(result?.success);
+      return {
+        ...baseMeta,
+        ...result,
+        success: isOk,
+        error: isOk ? null : (result?.error || result?.message || 'Email delivery failed')
+      };
     } catch (err) {
       console.warn('Non-blocking error dispatching RMA email notification:', err.message);
-      return { success: false, error: err.message };
+      return {
+        resolvedToList: toList,
+        resolvedCcList: finalCcList,
+        testMode: testActive,
+        subject,
+        photoCount: photos.length,
+        hasXlsxMirror: false,
+        success: false,
+        error: err?.message || 'Email dispatch failed'
+      };
     }
   },
 

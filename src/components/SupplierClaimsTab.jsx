@@ -25,7 +25,8 @@ import {
   FileText,
   Scissors,
   Zap,
-  Edit3
+  Edit3,
+  Mail
 } from 'lucide-react';
 import { exportSupplierOutboundClaimsToXlsx } from '../utils/exportCsv';
 import { catalogService } from '../services/catalogService';
@@ -1501,6 +1502,13 @@ export default function SupplierClaimsTab({
                                   : `View details, documents, or audit trail for ${r.rma_number}`,
                                 icon: Number(res.qty) > 1 ? <Scissors className="w-3.5 h-3.5 text-slate-500" /> : <FileText className="w-3.5 h-3.5 text-slate-500" />,
                                 onClick: () => onOpenQuickAction(r.rma_number)
+                              },
+                              canOperateWorkflow && onOpenQuickAction && {
+                                key: 'resend_initial_email',
+                                label: 'Resend Initial RMA Email',
+                                title: `Preview recipients and resend the initial RMA alert email for ${r.rma_number}`,
+                                icon: <Mail className="w-3.5 h-3.5 text-indigo-600" />,
+                                onClick: () => onOpenQuickAction(r.rma_number, { focusSection: 'resend_email' })
                               },
                               canOperateWorkflow && !wf.isClosed && {
                                 key: 'case_close',

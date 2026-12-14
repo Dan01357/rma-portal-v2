@@ -153,6 +153,7 @@ export default function QuickRMAActionModal({
   onRefresh,
   gateSession = null,
   isTestMode = false,
+  initialFocusSection = null,
   onOpenSimpleSupplierWizard,
   onOpenSupplierPickupForm
 }) {
@@ -220,6 +221,71 @@ export default function QuickRMAActionModal({
   const [isUploadingExtraPhotos, setIsUploadingExtraPhotos] = useState(false);
   const [extraPhotoFeedback, setExtraPhotoFeedback] = useState(null);
   const extraPhotoInputRef = useRef(null);
+
+  // Manual Resend Initial RMA Alert Email State
+  const [isResendConfirmOpen, setIsResendConfirmOpen] = useState(false);
+  const [isResendingInitialEmail, setIsResendingInitialEmail] = useState(false);
+  const [resendEmailFeedback, setResendEmailFeedback] = useState(null);
+  const resendEmailCardRef = useRef(null);
+
+  useEffect(() => {
+    setResendEmailFeedback(null);
+    setIsResendConfirmOpen(Boolean(isOpen && initialFocusSection === 'resend_email'));
+  }, [report?.id, rmaNumber, isOpen, initialFocusSection]);
+
+  useEffect(() => {
+    if (isOpen && report && initialFocusSection === 'resend_email' && resendEmailCardRef.current) {
+      const timer = setTimeout(() => {
+        try {
+          resendEmailCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch {}
+      }, 120);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen, report?.id, initialFocusSection]);
+
+  const handleConfirmResendInitialEmail = async () => {
+    if (!report || isResendingInitialEmail) return;
+    setIsResendingInitialEmail(true);
+    setResendEmailFeedback(null);
+    try {
+      const effectiveTestMode = Boolean(isTestMode || isTestRecord(report));
+      const actorName = verifiedAdmin?.name || currentUser?.name || currentUser?.email || 'Admin';
+      const res = await catalogService.resendInitialRmaEmail(report, {
+        isTestMode: effectiveTestMode,
+        actorName
+      });
+      if (res?.updatedReport) {
+        setReport(res.updatedReport);
+        onReportUpdated?.(res.updatedReport);
+        onRefresh?.(res.updatedReport);
+      }
+      if (res?.success) {
+        const deliveredTo = res.dispatchResult?.deliveredTo || (res.dispatchResult?.resolvedToList || []).join(', ');
+        const deliveredCc = Array.isArray(res.dispatchResult?.deliveredCc)
+          ? res.dispatchResult.deliveredCc
+          : (res.dispatchResult?.resolvedCcList || []);
+        const modeLabel = res.dispatchResult?.testMode ? 'Test Mode Sandbox' : 'Live Production';
+        setIsResendConfirmOpen(false);
+        setResendEmailFeedback({
+          type: 'success',
+          text: `Initial RMA alert email resent (${modeLabel}) to ${deliveredTo || 'configured recipients'}${deliveredCc.length > 0 ? ` (CC: ${deliveredCc.join(', ')})` : ''}.`
+        });
+      } else {
+        setResendEmailFeedback({
+          type: 'error',
+          text: res?.error || 'Failed to resend initial RMA alert email.'
+        });
+      }
+    } catch (err) {
+      setResendEmailFeedback({
+        type: 'error',
+        text: err?.message || 'Unexpected error while resending initial RMA alert email.'
+      });
+    } finally {
+      setIsResendingInitialEmail(false);
+    }
+  };
 
   const handleUploadAdditionalPhotos = async (event) => {
     const files = Array.from(event?.target?.files || []);
@@ -3058,6 +3124,221 @@ export default function QuickRMAActionModal({
                   </button>
                 </div>
               )}
+
+              {/* (f2) Initial RMA Alert Email — Status & Manual Resend */}
+              {!isViewerRole && (() => {
+                const emailMeta = (aiMetadata?.initial_rma_email && typeof aiMetadata.initial_rma_email === 'object')
+                  ? aiMetadata.initial_rma_email
+                  : null;
+                const auditFallback = !emailMeta && Array.isArray(report?.audit_trail)
+                  ? [...report.audit_trail].reverse().find((e) =>
+                      ['INITIAL_RMA_EMAIL_SENT', 'INITIAL_RMA_EMAIL_RESENT', 'INITIAL_RMA_EMAIL_FAILED', 'INITIAL_RMA_EMAIL_RESEND_FAILED'].includes(
+                        String(e?.action || '').toUpperCase()
+                      )
+                    )
+                  : null;
+
+                const statusKey = emailMeta?.status
+                  || (auditFallback
+                    ? (String(auditFallback.action).includes('FAILED')
+                      ? 'failed'
+                      : (String(auditFallback.action).includes('RESENT') ? 'resent' : 'sent'))
+                    : 'unknown');
+                const lastSentAt = emailMeta?.last_sent_at
+                  || (auditFallback && !String(auditFallback.action).includes('FAILED') ? auditFallback.timestamp : null);
+                const lastAttemptAt = emailMeta?.last_attempt_at || auditFallback?.timestamp || null;
+                const lastActor = emailMeta?.last_actor || auditFallback?.actor || '';
+                const lastError = emailMeta?.last_error || auditFallback?.error || '';
+                const resendCount = Number(emailMeta?.resend_count) || 0;
+
+                const preview = notificationService.previewInitialRmaEmailRecipients(
+                  report,
+                  Boolean(isTestMode || isTestRecord(report))
+                );
+
+                const statusPill = statusKey === 'resent'
+                  ? {
+                      label: `Resent ${lastSentAt ? formatDateTimeYmdHm(lastSentAt) : ''}${resendCount > 1 ? ` (${resendCount}×)` : ''}`.trim(),
+                      cls: 'bg-indigo-100 text-indigo-800 border-indigo-300 dark:bg-indigo-950/70 dark:text-indigo-200 dark:border-indigo-700'
+                    }
+                  : statusKey === 'sent'
+                    ? {
+                        label: `Sent ${lastSentAt ? formatDateTimeYmdHm(lastSentAt) : ''}`.trim(),
+                        cls: 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-700'
+                      }
+                    : statusKey === 'failed'
+                      ? {
+                          label: `Last Send Failed${lastAttemptAt ? ` (${formatDateTimeYmdHm(lastAttemptAt)})` : ''}`,
+                          cls: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-700'
+                        }
+                      : {
+                          label: 'Not Recorded',
+                          cls: 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                        };
+
+                return (
+                  <div
+                    ref={resendEmailCardRef}
+                    data-testid="initial-rma-email-card"
+                    className="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-xs space-y-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex items-start gap-2 min-w-0 flex-1">
+                        <div className="p-2 rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 shrink-0">
+                          <Mail className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h5 className="text-xs font-black text-slate-900 dark:text-white">
+                              Initial RMA Alert Email
+                            </h5>
+                            <span
+                              data-testid="initial-rma-email-status-pill"
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${statusPill.cls}`}
+                            >
+                              {statusPill.label}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                            Re-triggers the exact initial RMA report alert with proof photos, .xlsx mirror attachment, and edit link.
+                            {lastActor ? ` Last triggered by ${lastActor}.` : ''}
+                          </p>
+                          {statusKey === 'failed' && lastError && (
+                            <p className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold mt-1 break-words">
+                              Last error: {lastError}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        data-testid="resend-initial-rma-email-btn"
+                        disabled={isResendingInitialEmail}
+                        onClick={() => {
+                          setResendEmailFeedback(null);
+                          setIsResendConfirmOpen((prev) => !prev);
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${
+                          isResendConfirmOpen
+                            ? 'bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200'
+                            : 'bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:hover:bg-indigo-900/70 text-indigo-700 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800'
+                        }`}
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>{isResendConfirmOpen ? 'Hide Preview' : 'Resend Initial RMA Email'}</span>
+                      </button>
+                    </div>
+
+                    {isResendConfirmOpen && (
+                      <div
+                        data-testid="resend-initial-rma-confirm-panel"
+                        className={`p-3.5 rounded-xl border-2 space-y-2.5 text-xs ${
+                          preview.testActive
+                            ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700'
+                            : 'bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-800'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-black text-slate-900 dark:text-white">
+                            Confirm Resend Details
+                          </span>
+                          <span
+                            data-testid="resend-initial-rma-mode-badge"
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                              preview.testActive
+                                ? 'bg-amber-400 text-slate-950'
+                                : 'bg-blue-600 text-white'
+                            }`}
+                          >
+                            {preview.testActive ? '🧪 Test Mode Sandbox' : 'Live Production'}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1 text-[11px] text-slate-700 dark:text-slate-300 bg-white/80 dark:bg-slate-900/70 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/80">
+                          <div className="break-words">
+                            <span className="font-bold text-slate-500 dark:text-slate-400">Subject:</span>{' '}
+                            <span className="font-mono font-bold text-slate-900 dark:text-white">{preview.subject}</span>
+                          </div>
+                          <div className="break-words">
+                            <span className="font-bold text-slate-500 dark:text-slate-400">To:</span>{' '}
+                            <span className="font-mono text-slate-900 dark:text-white" data-testid="resend-preview-to">
+                              {preview.toList.join(', ')}
+                            </span>
+                          </div>
+                          {preview.ccList.length > 0 && (
+                            <div className="break-words">
+                              <span className="font-bold text-slate-500 dark:text-slate-400">CC:</span>{' '}
+                              <span className="font-mono text-slate-700 dark:text-slate-300" data-testid="resend-preview-cc">
+                                {preview.ccList.join(', ')}
+                              </span>
+                            </div>
+                          )}
+                          <div className="text-[10.5px] text-slate-500 dark:text-slate-400 pt-0.5">
+                            Attachments: <strong>.xlsx mirror workbook</strong> +{' '}
+                            <strong>{preview.photoCount} proof photo{preview.photoCount === 1 ? '' : 's'}</strong>
+                          </div>
+                        </div>
+
+                        {preview.testActive && (
+                          <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                            Test Mode isolation active — live suppliers, customers, and Account Executives will NOT be emailed.
+                          </p>
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={isResendingInitialEmail}
+                            onClick={() => setIsResendConfirmOpen(false)}
+                            className="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="confirm-resend-initial-rma-email-btn"
+                            disabled={isResendingInitialEmail}
+                            onClick={handleConfirmResendInitialEmail}
+                            className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            {isResendingInitialEmail
+                              ? <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              : <Send className="w-3.5 h-3.5" />}
+                            <span>{isResendingInitialEmail ? 'Sending Email...' : 'Confirm & Send Email'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {resendEmailFeedback && (
+                      <div
+                        data-testid="resend-initial-rma-feedback"
+                        className={`p-2.5 rounded-xl border text-[11px] font-bold flex items-start justify-between gap-2 ${
+                          resendEmailFeedback.type === 'success'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
+                            : 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-700 text-rose-900 dark:text-rose-200'
+                        }`}
+                      >
+                        <div className="flex items-start gap-1.5 min-w-0 flex-1 break-words">
+                          {resendEmailFeedback.type === 'success'
+                            ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                            : <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />}
+                          <span>{resendEmailFeedback.text}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setResendEmailFeedback(null)}
+                          className="p-0.5 opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+                          aria-label="Dismiss feedback"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* (g) RMA Audit Trail */}
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800">

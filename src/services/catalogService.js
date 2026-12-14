@@ -2075,8 +2075,17 @@ export const catalogService = {
     if (!deferEmail) {
       notificationService.sendRMANotification(finalReport, isTestActive, {
         customRecipients: customRecipients || null
+      }).then((dispatchResult) => {
+        if (finalReport?.id || finalReport?.rma_number) {
+          return this.recordInitialRmaEmailEvent(finalReport, {
+            ...dispatchResult,
+            isManualResend: false,
+            actorName: 'Automated New RMA Alert'
+          });
+        }
+        return null;
       }).catch(err => {
-        console.warn('Background RMA report notification notice:', err.message);
+        console.warn('Background RMA report notification notice:', err?.message || err);
       });
     }
 
@@ -2925,8 +2934,17 @@ export const catalogService = {
             company: updates.company,
             status: 'pending'
           };
-          notificationService.sendRMANotification(enrichedReport, isTestActive).catch(err => {
-            console.warn('Background RMA report notification notice on SKU assignment:', err.message);
+          notificationService.sendRMANotification(enrichedReport, isTestActive).then((dispatchResult) => {
+            if (enrichedReport?.id || enrichedReport?.rma_number) {
+              return this.recordInitialRmaEmailEvent(enrichedReport, {
+                ...dispatchResult,
+                isManualResend: false,
+                actorName: 'Automated New RMA Alert'
+              });
+            }
+            return null;
+          }).catch(err => {
+            console.warn('Background RMA report notification notice on SKU assignment:', err?.message || err);
           });
         }
       } catch (e) {
@@ -3634,6 +3652,178 @@ export const catalogService = {
     };
     this.notifyChange('report-updated', { id: updated.id, rmaNumber: updated.rma_number, report: updated });
     return updated;
+  },
+
+  /**
+   * Persist initial RMA alert email dispatch / manual resend result to both
+   * `audit_trail` and `ai_document_metadata.initial_rma_email` without overwriting
+   * existing lazy-loaded audit trail history.
+   */
+  async recordInitialRmaEmailEvent(report, eventDetails = {}) {
+    if (!report || (!report.id && !report.rma_number)) {
+      return report || null;
+    }
+
+    const nowIso = new Date().toISOString();
+    const isManualResend = Boolean(eventDetails.isManualResend);
+    const success = Boolean(eventDetails.success);
+    const testMode = Boolean(eventDetails.testMode);
+    const actorName = String(eventDetails.actorName || (isManualResend ? 'Admin' : 'Automated New RMA Alert')).trim();
+    const errorMessage = success
+      ? null
+      : String(eventDetails.error || eventDetails.message || 'Email delivery failed').trim();
+
+    const normalizeRecipientList = (raw) => {
+      if (!raw) return [];
+      const items = Array.isArray(raw) ? raw : String(raw).split(/[,;\s]+/);
+      return Array.from(new Set(
+        items.map((e) => String(e || '').trim().toLowerCase()).filter((e) => e.includes('@'))
+      ));
+    };
+
+    const deliveredToList = normalizeRecipientList(eventDetails.deliveredTo ?? eventDetails.resolvedToList);
+    const deliveredCcList = normalizeRecipientList(eventDetails.deliveredCc ?? eventDetails.resolvedCcList)
+      .filter((e) => !deliveredToList.includes(e));
+
+    const modeTag = testMode ? 'Test Mode Sandbox' : 'Live Production';
+    const recipientSummary = [
+      deliveredToList.length > 0 ? `To: ${deliveredToList.join(', ')}` : '',
+      deliveredCcList.length > 0 ? `CC: ${deliveredCcList.join(', ')}` : ''
+    ].filter(Boolean).join(' • ') || 'No recipients resolved';
+
+    const action = isManualResend
+      ? (success ? 'INITIAL_RMA_EMAIL_RESENT' : 'INITIAL_RMA_EMAIL_RESEND_FAILED')
+      : (success ? 'INITIAL_RMA_EMAIL_SENT' : 'INITIAL_RMA_EMAIL_FAILED');
+
+    const summaryNote = success
+      ? `${isManualResend ? 'Manually resent' : 'Auto-sent'} initial RMA alert (${modeTag}) • ${recipientSummary}${eventDetails.hasXlsxMirror ? ' • .xlsx mirror attached' : ''}`
+      : `${isManualResend ? 'Manual resend' : 'Auto-send'} failed (${modeTag}) • ${recipientSummary} • Error: ${errorMessage}`;
+
+    const auditEntry = {
+      timestamp: nowIso,
+      action,
+      stage: report.status || 'pending',
+      actor: actorName,
+      result: success ? 'sent' : 'failed',
+      mode: testMode ? 'test' : 'live',
+      recipients: {
+        to: deliveredToList,
+        cc: deliveredCcList
+      },
+      message_id: eventDetails.messageId || null,
+      error: errorMessage,
+      note: summaryNote,
+      notes: summaryNote
+    };
+
+    // Fetch latest row so we never clobber lazy-loaded audit_trail or concurrent ai_document_metadata updates
+    let existingRow = null;
+    try {
+      let query = supabase
+        .from('rma_reports')
+        .select('id, rma_number, ai_document_metadata, audit_trail');
+      if (report.id) {
+        query = query.eq('id', report.id);
+      } else {
+        query = query.eq('rma_number', report.rma_number);
+      }
+      const { data } = await query.maybeSingle();
+      if (data) existingRow = data;
+    } catch {}
+
+    const baseMeta = (existingRow?.ai_document_metadata && typeof existingRow.ai_document_metadata === 'object')
+      ? { ...existingRow.ai_document_metadata }
+      : ((report.ai_document_metadata && typeof report.ai_document_metadata === 'object') ? { ...report.ai_document_metadata } : {});
+
+    const prevEmailMeta = (baseMeta.initial_rma_email && typeof baseMeta.initial_rma_email === 'object')
+      ? baseMeta.initial_rma_email
+      : {};
+
+    baseMeta.initial_rma_email = {
+      status: success ? (isManualResend ? 'resent' : 'sent') : 'failed',
+      last_sent_at: success ? nowIso : (prevEmailMeta.last_sent_at || null),
+      last_attempt_at: nowIso,
+      last_actor: actorName,
+      last_trigger: isManualResend ? 'manual_resend' : 'auto_initial',
+      last_mode: testMode ? 'test' : 'live',
+      last_recipients_to: deliveredToList,
+      last_recipients_cc: deliveredCcList,
+      last_message_id: eventDetails.messageId || prevEmailMeta.last_message_id || null,
+      last_error: errorMessage,
+      resend_count: (Number(prevEmailMeta.resend_count) || 0) + (isManualResend && success ? 1 : 0)
+    };
+
+    const existingAudit = Array.isArray(existingRow?.audit_trail)
+      ? existingRow.audit_trail
+      : (Array.isArray(report.audit_trail) ? report.audit_trail : []);
+    const nextAudit = [...existingAudit, auditEntry];
+
+    const targetId = existingRow?.id || report.id;
+    let persistedRow = null;
+    try {
+      let updateQuery = supabase
+        .from('rma_reports')
+        .update({
+          ai_document_metadata: baseMeta,
+          audit_trail: nextAudit
+        });
+      updateQuery = targetId ? updateQuery.eq('id', targetId) : updateQuery.eq('rma_number', report.rma_number);
+      const { data, error } = await updateQuery.select().maybeSingle();
+      if (error && String(error.message || '').toLowerCase().includes('audit_trail')) {
+        let fbQuery = supabase
+          .from('rma_reports')
+          .update({ ai_document_metadata: baseMeta });
+        fbQuery = targetId ? fbQuery.eq('id', targetId) : fbQuery.eq('rma_number', report.rma_number);
+        const fbRes = await fbQuery.select().maybeSingle();
+        if (!fbRes.error && fbRes.data) persistedRow = fbRes.data;
+      } else if (!error && data) {
+        persistedRow = data;
+      }
+    } catch (persistErr) {
+      console.warn('Notice persisting initial RMA email audit log:', persistErr?.message || persistErr);
+    }
+
+    const updated = {
+      ...report,
+      ...(persistedRow || {}),
+      ai_document_metadata: persistedRow?.ai_document_metadata || baseMeta,
+      audit_trail: Array.isArray(persistedRow?.audit_trail) ? persistedRow.audit_trail : nextAudit
+    };
+
+    this.notifyChange('report-updated', {
+      id: updated.id,
+      rmaNumber: updated.rma_number,
+      report: updated
+    });
+    return updated;
+  },
+
+  /**
+   * Manually re-trigger the exact initial RMA alert email for an individual RMA
+   * and persist the delivery outcome into `audit_trail` & `ai_document_metadata`.
+   */
+  async resendInitialRmaEmail(report, { isTestMode = false, actorName = 'Admin' } = {}) {
+    if (!report || (!report.id && !report.rma_number)) {
+      return { success: false, error: 'Missing RMA report record.', updatedReport: report || null };
+    }
+
+    const dispatchResult = await notificationService.sendRMANotification(report, isTestMode, {
+      isManualResend: true,
+      actorName
+    });
+
+    const updatedReport = await this.recordInitialRmaEmailEvent(report, {
+      ...dispatchResult,
+      isManualResend: true,
+      actorName
+    });
+
+    return {
+      success: Boolean(dispatchResult?.success),
+      error: dispatchResult?.success ? null : (dispatchResult?.error || dispatchResult?.message || 'Failed to resend initial RMA email.'),
+      dispatchResult,
+      updatedReport
+    };
   },
 
   /**

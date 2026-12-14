@@ -12,6 +12,21 @@
 > - **Items #64–#66 (2026-12-10 Batch 2), Customer Hub Visual UX Audit Batch & Ledger Upgrades Batch (2026-12-10):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/17-batch-2026-12-10-verification.spec.js`, 2/2 passed), unit tests (`unifiedCustomerCreditMemo.test.mjs` & `tests/unit-ledger-upgrades.mjs`, 20/20 total unit assertions passed), and `npm run lint:undef` (0/132 errors), including fix for the React Error #310 hooks-order crash in `src/components/SupplierFollowUpModal.jsx` when opening **Edit Customer & Email** on Customer Hub RMAs.
 > - **Items #67–#69 (2026-12-11), Batch 2026-12-10 (Debit Claims Ledger Overhaul), & Batch 2026-12-11 (Customer RMA Lifecycle 6 Items):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/18-batch-2026-12-11-verification.spec.js`, 3/3 passed), unit tests (`tests/unit/dailyFollowUpHandler.test.mjs`, 9/9 passed), and `npm run lint:undef` (0/132 errors), including fixes for `ReferenceError: payload is not defined` in `api/_lib/dailyFollowUpHandler.js` (L571–L572) and the duplicate `linked-customer-rma-badge` rendered in the Actions column of `src/components/SupplierClaimsTab.jsx`.
 > - **Item #70 (2026-12-12), Batch 2026-12-11B, Batch 2026-12-12, & Batch 2026-12-12B:** **✅ FINISHED / COMPLETED** — Verified with zero-egress stateful Playwright mocks (`tests/20-batch-2026-12-12-verification.spec.js`, 4/4 passed, 0 MB live Supabase egress, no live Supabase Auth session required) & unit tests (`tests/unit/auditMatrixUpgrade.test.mjs`, 3/3 passed), including fix for stale `_savedProductsCache` invalidation on `'product-created'` and `'products-bulk-deleted'` in `src/services/catalogService.js`.
+> - **Item #71 (2026-12-14):** **✅ FINISHED / COMPLETED** — Manual Resend Initial RMA Alert Email verified with zero-egress Playwright (`tests/21-resend-initial-rma-email.spec.js`, 1/1 passed, strict console/network guards clean) & unit tests (`tests/unit/resendInitialRmaEmail.test.mjs`, 3/3 passed), plus `npm run lint:undef` (0/141 errors).
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-14 (Item #71 — SKIP)
+- **Status:** ✅ Verified via Playwright (`tests/21-resend-initial-rma-email.spec.js`, 1/1 passed) & Unit Tests (`tests/unit/resendInitialRmaEmail.test.mjs`, 3/3 passed)
+
+### 71. Manual Resend Initial RMA Alert Email (Live vs. Test Mode Isolation & Audit Trail)
+- **Files Changed:** `src/services/notificationService.js`, `src/services/catalogService.js`, `src/components/QuickRMAActionModal.jsx`, `src/components/RMATimelineAudit.jsx`, `src/components/SupplierClaimsTab.jsx`, `src/components/CustomerHubTab.jsx`, `src/App.jsx`, `tests/unit/resendInitialRmaEmail.test.mjs`, `tests/21-resend-initial-rma-email.spec.js`
+- **Unit Verification:** `node --test tests/unit/resendInitialRmaEmail.test.mjs` (3/3 passed).
+- **What to Verify with Playwright:**
+  1. **Test Mode Customer Hub & Supplier RTV**: Click row `⋯ More` → **Resend Initial RMA Email** → verify `QuickRMAActionModal` opens straight to `[data-testid="resend-initial-rma-confirm-panel"]` showing `🧪 Test Mode Sandbox` badge and strictly sandbox recipients (zero live AE/supplier/customer emails).
+  2. Click **Confirm & Send Email** → intercept `POST /api/send-email` and assert `emailType: 'new_rma'`, `isTestMode: true`, `.xlsx` mirror workbook + proof photo attachment(s), status pill updates to `Resent ...`, success banner renders, and `INITIAL_RMA_EMAIL_RESENT` is logged in `audit_trail` & `ai_document_metadata.initial_rma_email`.
+  3. **Failure Handling**: Mock `{ success: false, error: 'SMTP 535 Authentication Failed' }` → assert rose error banner displays the exact error, status pill updates to `Last Send Failed`, and `INITIAL_RMA_EMAIL_RESEND_FAILED` is recorded in `audit_trail`.
+  4. **Live Mode Routing**: Open a Live RMA → verify `Live Production` badge, Live `new_rma` profile To/CC + Customer AE CC preview, and intercepted `POST /api/send-email` with `isTestMode: false`.
 
 ---
 
