@@ -23,8 +23,9 @@ CREATE INDEX IF NOT EXISTS idx_pin_requests_status ON public.pin_requests(status
 CREATE INDEX IF NOT EXISTS idx_pin_requests_access_slug ON public.pin_requests(access_slug);
 CREATE INDEX IF NOT EXISTS idx_pin_requests_created_at ON public.pin_requests(created_at DESC);
 
--- Enable Row Level Security (RLS)
+-- Enable Row Level Security (RLS) & grant privileges
 ALTER TABLE public.pin_requests ENABLE ROW LEVEL SECURITY;
+GRANT ALL PRIVILEGES ON TABLE public.pin_requests TO anon, authenticated, service_role;
 
 -- Allow public anonymous reporters to submit PIN requests
 DROP POLICY IF EXISTS "Allow public insert to pin_requests" ON public.pin_requests;
