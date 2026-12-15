@@ -27,6 +27,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { notificationService, SETTINGS_SYNC_EVENT } from '../services/notificationService';
+import { isExternalEmailTypeEnabled } from '../utils/externalEmailPolicy';
 import {
   supplierDirectoryService,
   SUPPLIER_DIRECTORY_EVENT
@@ -255,7 +256,17 @@ export default function SupplierReportsTab({
 
   const globalExternalPaused = useMemo(() => {
     if (!extEmailConfig) return true;
-    return extEmailConfig.supplierExternalEmailsEnabled !== true;
+    return !isExternalEmailTypeEnabled(extEmailConfig, 'supplier', 'weekly_supplier_report');
+  }, [extEmailConfig]);
+
+  const weeklyPausedReason = useMemo(() => {
+    if (!extEmailConfig || extEmailConfig.supplierExternalEmailsEnabled !== true) {
+      return 'External Supplier Emails are paused';
+    }
+    if (extEmailConfig.supplierEmailTypes?.weekly_supplier_report === false) {
+      return 'Weekly Consolidated Supplier RMA Report external delivery is turned OFF';
+    }
+    return '';
   }, [extEmailConfig]);
 
   const enrichedReplacementLedger = useMemo(() => {
@@ -784,7 +795,7 @@ export default function SupplierReportsTab({
       batchWarnings.push(`Price Warning: ${totalUnpricedBatch} item${totalUnpricedBatch === 1 ? '' : 's'} across eligible suppliers have missing unit prices (₱0.00).`);
     }
     if (globalExternalPaused) {
-      batchWarnings.push('Global external supplier email delivery is currently paused — reports will route to internal recipients only.');
+      batchWarnings.push(`${weeklyPausedReason || 'External supplier email delivery is currently paused'} in System Settings — reports will route to internal recipients only.`);
     }
     setConfirmSendModal({
       title: 'Send Weekly Batch Now (Live Production)?',
@@ -933,7 +944,7 @@ export default function SupplierReportsTab({
           >
             <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
             <div>
-              <strong>External Supplier Emails Paused (Safe Internal Review Mode):</strong> Reports will route to your internal RMA team with an audit banner listing the intended supplier recipients until External Supplier Emails are enabled in <strong>System Settings</strong>.
+              <strong>External Supplier Delivery Paused (Safe Internal Review Mode):</strong> {weeklyPausedReason ? `${weeklyPausedReason} — reports` : 'Reports'} will route to your internal RMA team with an audit banner listing the intended supplier recipients until enabled in <strong>System Settings → External Email Delivery Controls</strong>.
             </div>
           </div>
         )}

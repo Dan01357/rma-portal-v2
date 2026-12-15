@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Shield, ToggleLeft, ToggleRight, CheckCircle2, AlertCircle, BookOpen, Building2 } from 'lucide-react';
 import { notificationService, SETTINGS_SYNC_EVENT } from '../services/notificationService';
+import {
+  SUPPLIER_EXTERNAL_EMAIL_TYPES,
+  CUSTOMER_EXTERNAL_EMAIL_TYPES
+} from '../utils/externalEmailPolicy';
 
 /**
  * Global External Email Delivery Controls Card (Settings -> Email & Recipients).
@@ -39,23 +43,16 @@ export default function ExternalEmailDeliveryCard({
     };
   }, [scopeIsTest]);
 
-  const handleToggle = async (field) => {
-    const nextConfig = {
-      ...config,
-      [field]: !config[field]
-    };
+  const persistConfig = async (nextConfig, successMessage) => {
     setConfig(nextConfig);
     setSaving(true);
     setFeedback(null);
     try {
       const saved = await notificationService.saveExternalEmailConfig(nextConfig, scopeIsTest);
       setConfig(saved);
-      const label = field === 'supplierExternalEmailsEnabled'
-        ? 'External Supplier Emails'
-        : 'External Customer Emails';
       setFeedback({
         type: 'success',
-        message: `${label} ${saved[field] ? 'ENABLED' : 'SUPPRESSED (Internal Only)'} for ${scopeIsTest ? 'Test Mode Sandbox' : 'Live Production'}.`
+        message: typeof successMessage === 'function' ? successMessage(saved) : successMessage
       });
     } catch (err) {
       setFeedback({
@@ -65,6 +62,170 @@ export default function ExternalEmailDeliveryCard({
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleToggle = async (field) => {
+    const nextConfig = {
+      ...config,
+      [field]: !config[field]
+    };
+    const label = field === 'supplierExternalEmailsEnabled'
+      ? 'External Supplier Emails'
+      : 'External Customer Emails';
+    await persistConfig(
+      nextConfig,
+      (saved) => `${label} ${saved[field] ? 'ENABLED' : 'SUPPRESSED (Internal Only)'} for ${scopeIsTest ? 'Test Mode Sandbox' : 'Live Production'}.`
+    );
+  };
+
+  const handleToggleEmailType = async (partyKind, typeDef) => {
+    const mapField = partyKind === 'supplier' ? 'supplierEmailTypes' : 'customerEmailTypes';
+    const masterField = partyKind === 'supplier' ? 'supplierExternalEmailsEnabled' : 'customerExternalEmailsEnabled';
+    const currentMap = config[mapField] || {};
+    const nextVal = currentMap[typeDef.id] === false;
+    const nextConfig = {
+      ...config,
+      [mapField]: {
+        ...currentMap,
+        [typeDef.id]: nextVal
+      }
+    };
+    const scopeLabel = scopeIsTest ? 'Test Mode Sandbox' : 'Live Production';
+    const masterLabel = partyKind === 'supplier' ? 'Enable External Supplier Emails' : 'Enable External Customer Emails';
+    await persistConfig(
+      nextConfig,
+      (saved) => {
+        const isEnabled = saved[mapField]?.[typeDef.id] !== false;
+        const masterOn = Boolean(saved[masterField]);
+        if (isEnabled && !masterOn) {
+          return `"${typeDef.label}" set to Enabled for ${scopeLabel}. Turn ON "${masterLabel}" above to activate external delivery.`;
+        }
+        return `"${typeDef.label}" ${isEnabled ? 'ENABLED for external delivery' : 'SUPPRESSED (Internal Only)'} in ${scopeLabel}.`;
+      }
+    );
+  };
+
+  const handleBulkToggleTypes = async (partyKind, enableAll) => {
+    const mapField = partyKind === 'supplier' ? 'supplierEmailTypes' : 'customerEmailTypes';
+    const typeDefs = partyKind === 'supplier' ? SUPPLIER_EXTERNAL_EMAIL_TYPES : CUSTOMER_EXTERNAL_EMAIL_TYPES;
+    const nextMap = {};
+    for (const def of typeDefs) {
+      nextMap[def.id] = Boolean(enableAll);
+    }
+    const nextConfig = {
+      ...config,
+      [mapField]: nextMap
+    };
+    const partyLabel = partyKind === 'supplier' ? 'supplier' : 'customer';
+    const scopeLabel = scopeIsTest ? 'Test Mode Sandbox' : 'Live Production';
+    await persistConfig(
+      nextConfig,
+      `All ${partyLabel} email types set to ${enableAll ? 'ENABLED' : 'INTERNAL ONLY'} in ${scopeLabel}.`
+    );
+  };
+
+  const supplierTypesMap = config.supplierEmailTypes || {};
+  const customerTypesMap = config.customerEmailTypes || {};
+  const enabledSupplierTypeCount = SUPPLIER_EXTERNAL_EMAIL_TYPES.filter((t) => supplierTypesMap[t.id] !== false).length;
+  const enabledCustomerTypeCount = CUSTOMER_EXTERNAL_EMAIL_TYPES.filter((t) => customerTypesMap[t.id] !== false).length;
+
+  const renderTypeRows = (partyKind, typeDefs, typeMap, masterEnabled) => {
+    const enabledCount = partyKind === 'supplier' ? enabledSupplierTypeCount : enabledCustomerTypeCount;
+    return (
+      <div className="pt-3 border-t border-slate-200/80 dark:border-slate-700/80 space-y-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-[11px] font-black uppercase tracking-wide text-slate-700 dark:text-slate-300">
+            Per-Email Type Controls ({enabledCount}/{typeDefs.length} ON)
+          </span>
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={saving || enabledCount === typeDefs.length}
+              data-testid={`bulk-enable-${partyKind}-email-types`}
+              onClick={() => handleBulkToggleTypes(partyKind, true)}
+              className="px-2 py-0.5 rounded-md text-[10px] font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+            >
+              All ON
+            </button>
+            <button
+              type="button"
+              disabled={saving || enabledCount === 0}
+              data-testid={`bulk-disable-${partyKind}-email-types`}
+              onClick={() => handleBulkToggleTypes(partyKind, false)}
+              className="px-2 py-0.5 rounded-md text-[10px] font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+            >
+              All OFF
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          {typeDefs.map((typeDef) => {
+            const typeOn = typeMap[typeDef.id] !== false;
+            const effectiveActive = masterEnabled && typeOn;
+            const badgeText = effectiveActive
+              ? 'Enabled'
+              : (typeOn && !masterEnabled ? 'Ready (Master OFF)' : 'Internal Only');
+            const badgeClass = effectiveActive
+              ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
+              : (typeOn && !masterEnabled
+                  ? 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'
+                  : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700');
+
+            return (
+              <div
+                key={typeDef.id}
+                className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2.5 transition-colors ${
+                  effectiveActive
+                    ? 'bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-700'
+                    : 'bg-white/60 dark:bg-slate-900/50 border-slate-200/70 dark:border-slate-800'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[11px] font-bold text-slate-900 dark:text-slate-100">
+                      {typeDef.label}
+                    </span>
+                    <span
+                      data-testid={`status-${partyKind}-email-type-${typeDef.id}`}
+                      className={`px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase border ${badgeClass}`}
+                    >
+                      {badgeText}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                    {typeDef.description}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(typeOn)}
+                  aria-label={`Toggle ${typeDef.label}`}
+                  data-testid={`toggle-${partyKind}-email-type-${typeDef.id}`}
+                  disabled={saving}
+                  onClick={() => handleToggleEmailType(partyKind, typeDef)}
+                  className={`shrink-0 p-0.5 rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
+                    typeOn
+                      ? (masterEnabled
+                          ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                          : 'text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700')
+                      : 'text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                  }`}
+                  title={`Toggle ${typeDef.label}`}
+                >
+                  {typeOn ? (
+                    <ToggleRight className="w-7 h-7" />
+                  ) : (
+                    <ToggleLeft className="w-7 h-7" />
+                  )}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -146,56 +307,65 @@ export default function ExternalEmailDeliveryCard({
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Global Supplier External Emails Toggle */}
         <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col justify-between gap-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-black text-slate-900 dark:text-white">
-                  Enable External Supplier Emails
-                </span>
-                <span
-                  data-testid="status-external-supplier-emails"
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${
-                    config.supplierExternalEmailsEnabled
-                      ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
-                      : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
-                  }`}
-                >
-                  {config.supplierExternalEmailsEnabled ? 'Enabled' : 'Suppressed — Internal Only'}
-                </span>
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-black text-slate-900 dark:text-white">
+                    Enable External Supplier Emails
+                  </span>
+                  <span
+                    data-testid="status-external-supplier-emails"
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${
+                      config.supplierExternalEmailsEnabled
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
+                        : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
+                    }`}
+                  >
+                    {config.supplierExternalEmailsEnabled ? 'Enabled' : 'Suppressed — Internal Only'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                  Master switch for external supplier delivery. Turn ON and choose individual email types below to control exactly which emails go to suppliers vs. internal only.
+                </p>
               </div>
-              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-                Controls Driver Pickup (Debit Claim / Replacement), Daily 10-Day Pickup Follow-Ups, Case Closed notices, Supplier Portal Invites, and the Weekly Consolidated Supplier RMA Report.
-              </p>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(config.supplierExternalEmailsEnabled)}
+                data-testid="toggle-external-supplier-emails"
+                disabled={saving}
+                onClick={() => handleToggle('supplierExternalEmailsEnabled')}
+                className={`shrink-0 p-1 rounded-xl transition-colors cursor-pointer disabled:opacity-50 ${
+                  config.supplierExternalEmailsEnabled
+                    ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                    : 'text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                }`}
+                title="Toggle External Supplier Emails"
+              >
+                {config.supplierExternalEmailsEnabled ? (
+                  <ToggleRight className="w-9 h-9" />
+                ) : (
+                  <ToggleLeft className="w-9 h-9" />
+                )}
+              </button>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={Boolean(config.supplierExternalEmailsEnabled)}
-              data-testid="toggle-external-supplier-emails"
-              disabled={saving}
-              onClick={() => handleToggle('supplierExternalEmailsEnabled')}
-              className={`shrink-0 p-1 rounded-xl transition-colors cursor-pointer disabled:opacity-50 ${
-                config.supplierExternalEmailsEnabled
-                  ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
-                  : 'text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700'
-              }`}
-              title="Toggle External Supplier Emails"
-            >
-              {config.supplierExternalEmailsEnabled ? (
-                <ToggleRight className="w-9 h-9" />
-              ) : (
-                <ToggleLeft className="w-9 h-9" />
-              )}
-            </button>
+
+            {renderTypeRows(
+              'supplier',
+              SUPPLIER_EXTERNAL_EMAIL_TYPES,
+              supplierTypesMap,
+              Boolean(config.supplierExternalEmailsEnabled)
+            )}
           </div>
           {onNavigateTab && (
             <button
               type="button"
               onClick={() => onNavigateTab('supplier_directory')}
-              className="self-start inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+              className="self-start inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer pt-1"
             >
               <BookOpen className="w-3.5 h-3.5" />
               <span>Manage per-supplier overrides in Supplier Directory →</span>
@@ -205,53 +375,62 @@ export default function ExternalEmailDeliveryCard({
 
         {/* Global Customer External Emails Toggle */}
         <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col justify-between gap-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-black text-slate-900 dark:text-white">
-                  Enable External Customer Emails
-                </span>
-                <span
-                  data-testid="status-external-customer-emails"
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${
-                    config.customerExternalEmailsEnabled
-                      ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
-                      : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
-                  }`}
-                >
-                  {config.customerExternalEmailsEnabled ? 'Enabled' : 'Suppressed — Internal Only'}
-                </span>
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-black text-slate-900 dark:text-white">
+                    Enable External Customer Emails
+                  </span>
+                  <span
+                    data-testid="status-external-customer-emails"
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${
+                      config.customerExternalEmailsEnabled
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
+                        : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
+                    }`}
+                  >
+                    {config.customerExternalEmailsEnabled ? 'Enabled' : 'Suppressed — Internal Only'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                  Master switch for external customer delivery. Turn ON and choose individual email types below to control exactly which emails go to customers vs. internal only.
+                </p>
               </div>
-              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-                Controls Customer Pickup Team Dispatched, Warehouse Arrival, Credit Memo / Replacement resolutions, Claim Rejected notices, and Customer Portal Invites.
-              </p>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(config.customerExternalEmailsEnabled)}
+                data-testid="toggle-external-customer-emails"
+                disabled={saving}
+                onClick={() => handleToggle('customerExternalEmailsEnabled')}
+                className={`shrink-0 p-1 rounded-xl transition-colors cursor-pointer disabled:opacity-50 ${
+                  config.customerExternalEmailsEnabled
+                    ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                    : 'text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                }`}
+                title="Toggle External Customer Emails"
+              >
+                {config.customerExternalEmailsEnabled ? (
+                  <ToggleRight className="w-9 h-9" />
+                ) : (
+                  <ToggleLeft className="w-9 h-9" />
+                )}
+              </button>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={Boolean(config.customerExternalEmailsEnabled)}
-              data-testid="toggle-external-customer-emails"
-              disabled={saving}
-              onClick={() => handleToggle('customerExternalEmailsEnabled')}
-              className={`shrink-0 p-1 rounded-xl transition-colors cursor-pointer disabled:opacity-50 ${
-                config.customerExternalEmailsEnabled
-                  ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
-                  : 'text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700'
-              }`}
-              title="Toggle External Customer Emails"
-            >
-              {config.customerExternalEmailsEnabled ? (
-                <ToggleRight className="w-9 h-9" />
-              ) : (
-                <ToggleLeft className="w-9 h-9" />
-              )}
-            </button>
+
+            {renderTypeRows(
+              'customer',
+              CUSTOMER_EXTERNAL_EMAIL_TYPES,
+              customerTypesMap,
+              Boolean(config.customerExternalEmailsEnabled)
+            )}
           </div>
           {onNavigateTab && (
             <button
               type="button"
               onClick={() => onNavigateTab('customer_directory')}
-              className="self-start inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+              className="self-start inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer pt-1"
             >
               <Building2 className="w-3.5 h-3.5" />
               <span>Manage per-customer overrides in Customer Directory →</span>

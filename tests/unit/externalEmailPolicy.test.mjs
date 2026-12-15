@@ -2,7 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_EXTERNAL_EMAIL_CONFIG,
+  SUPPLIER_EXTERNAL_EMAIL_TYPES,
+  CUSTOMER_EXTERNAL_EMAIL_TYPES,
   parseExternalEmailConfig,
+  normalizeExternalEmailTypeKey,
+  isExternalEmailTypeEnabled,
   classifyAndFilterExternalRecipients,
   buildSuppressedExternalRecipientsBannerHtml,
   buildSuppressedExternalRecipientsBannerText,
@@ -122,4 +126,118 @@ test('renders idempotent Intended External Recipients banner in HTML and plain t
   const second = injectSuppressedExternalBanner(first.html, first.text, policy);
   assert.equal(first.html, second.html);
   assert.equal(first.text, second.text);
+});
+
+test('per-type supplier toggles allow enabling ONLY Weekly Consolidated Supplier Report while suppressing follow-ups & pickups', () => {
+  const cfg = parseExternalEmailConfig({
+    supplierExternalEmailsEnabled: true,
+    customerExternalEmailsEnabled: false,
+    supplierEmailTypes: {
+      weekly_supplier_report: true,
+      supplier_followup: false,
+      pickup_debit_claim: false,
+      pickup_replacement: false,
+      followup_closed: false,
+      supplier_invite: false
+    }
+  });
+
+  assert.equal(isExternalEmailTypeEnabled(cfg, 'supplier', 'weekly_supplier_report'), true);
+  assert.equal(isExternalEmailTypeEnabled(cfg, 'supplier', 'supplier_followup'), false);
+  assert.equal(isExternalEmailTypeEnabled(cfg, 'supplier', 'pickup_debit_claim'), false);
+
+  const weekly = classifyAndFilterExternalRecipients({
+    toList: ['rtv@vendor.com'],
+    ccList: ['mgan@pingconmarketing.com'],
+    emailType: 'weekly_supplier_report',
+    partyType: 'supplier',
+    partyName: 'Vendor Corp',
+    explicitExternalTo: ['rtv@vendor.com'],
+    globalConfig: cfg,
+    internalFallbackTo: ['azgodev@gmail.com']
+  });
+  assert.equal(weekly.hasSuppressedExternal, false);
+  assert.deepEqual(weekly.finalTo, ['rtv@vendor.com']);
+
+  const followUp = classifyAndFilterExternalRecipients({
+    toList: ['rtv@vendor.com'],
+    ccList: ['mgan@pingconmarketing.com'],
+    emailType: 'supplier_followup',
+    partyType: 'supplier',
+    partyName: 'Vendor Corp',
+    explicitExternalTo: ['rtv@vendor.com'],
+    globalConfig: cfg,
+    internalFallbackTo: ['azgodev@gmail.com']
+  });
+  assert.equal(followUp.hasSuppressedExternal, true);
+  assert.deepEqual(followUp.suppressedSupplierTo, ['rtv@vendor.com']);
+  assert.deepEqual(followUp.finalTo, ['azgodev@gmail.com']);
+  assert.ok(followUp.suppressionReasons.some((r) => r.includes('Daily 10-Day Pickup Follow-Ups')));
+});
+
+test('master toggle OFF overrides individual per-type toggles for both suppliers and customers', () => {
+  const cfg = parseExternalEmailConfig({
+    supplierExternalEmailsEnabled: false,
+    customerExternalEmailsEnabled: false,
+    supplierEmailTypes: { weekly_supplier_report: true },
+    customerEmailTypes: { customer_credit_memo: true }
+  });
+  assert.equal(isExternalEmailTypeEnabled(cfg, 'supplier', 'weekly_supplier_report'), false);
+  assert.equal(isExternalEmailTypeEnabled(cfg, 'customer', 'customer_credit_memo'), false);
+});
+
+test('normalizes customer resolution aliases (pickup_debit_claim -> customer_credit_memo, pickup_replacement -> customer_replacement) and invite_email by party', () => {
+  assert.equal(normalizeExternalEmailTypeKey('pickup_debit_claim', 'customer'), 'customer_credit_memo');
+  assert.equal(normalizeExternalEmailTypeKey('pickup_replacement', 'customer'), 'customer_replacement');
+  assert.equal(normalizeExternalEmailTypeKey('invite_email', 'supplier'), 'supplier_invite');
+  assert.equal(normalizeExternalEmailTypeKey('invite_email', 'customer'), 'customer_invite');
+  assert.equal(SUPPLIER_EXTERNAL_EMAIL_TYPES.length, 6);
+  assert.equal(CUSTOMER_EXTERNAL_EMAIL_TYPES.length, 6);
+
+  const cfg = parseExternalEmailConfig({
+    supplierExternalEmailsEnabled: true,
+    customerExternalEmailsEnabled: true,
+    supplierEmailTypes: { supplier_invite: false },
+    customerEmailTypes: { customer_credit_memo: false, customer_invite: true }
+  });
+
+  const custCm = classifyAndFilterExternalRecipients({
+    toList: ['buyer@store.com'],
+    ccList: ['mgan@pingconmarketing.com'],
+    emailType: 'pickup_debit_claim',
+    partyType: 'customer',
+    partyName: 'Store Branch',
+    explicitExternalTo: ['buyer@store.com'],
+    globalConfig: cfg,
+    internalFallbackTo: ['azgodev@gmail.com']
+  });
+  assert.equal(custCm.hasSuppressedExternal, true);
+  assert.deepEqual(custCm.suppressedCustomerTo, ['buyer@store.com']);
+  assert.ok(custCm.suppressionReasons.some((r) => r.includes('Credit Memo Resolution')));
+
+  const supInvite = classifyAndFilterExternalRecipients({
+    toList: ['vendor-user@supplier.com'],
+    ccList: ['mgan@pingconmarketing.com'],
+    emailType: 'invite_email',
+    partyType: 'supplier',
+    partyName: 'Supplier Inc',
+    explicitExternalTo: ['vendor-user@supplier.com'],
+    globalConfig: cfg,
+    internalFallbackTo: ['azgodev@gmail.com']
+  });
+  assert.equal(supInvite.hasSuppressedExternal, true);
+  assert.ok(supInvite.suppressionReasons.some((r) => r.includes('Supplier Portal Invites')));
+
+  const custInvite = classifyAndFilterExternalRecipients({
+    toList: ['buyer@store.com'],
+    ccList: ['mgan@pingconmarketing.com'],
+    emailType: 'invite_email',
+    partyType: 'customer',
+    partyName: 'Store Branch',
+    explicitExternalTo: ['buyer@store.com'],
+    globalConfig: cfg,
+    internalFallbackTo: ['azgodev@gmail.com']
+  });
+  assert.equal(custInvite.hasSuppressedExternal, false);
+  assert.deepEqual(custInvite.finalTo, ['buyer@store.com']);
 });

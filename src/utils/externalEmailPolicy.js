@@ -24,9 +24,88 @@ export const TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY = 'test_external_email_deli
 export const EXTERNAL_EMAIL_CONFIG_STORAGE_KEY = 'rma_portal_external_email_delivery_config';
 export const TEST_EXTERNAL_EMAIL_CONFIG_STORAGE_KEY = 'rma_portal_test_external_email_delivery_config';
 
+export const SUPPLIER_EXTERNAL_EMAIL_TYPES = [
+  {
+    id: 'weekly_supplier_report',
+    label: 'Weekly Consolidated Supplier RMA Report',
+    description: 'Scheduled and manual weekly consolidated Excel summary sent to suppliers.'
+  },
+  {
+    id: 'supplier_followup',
+    label: 'Daily 10-Day Pickup Follow-Ups',
+    description: 'Automated and manual daily pickup reminders (Day 1–Day 10 SLA).'
+  },
+  {
+    id: 'pickup_debit_claim',
+    label: 'Driver Pickup — Debit Claim',
+    description: 'Vendor pickup confirmation with signed Debit Claim PDF & photos.'
+  },
+  {
+    id: 'pickup_replacement',
+    label: 'Driver Pickup — Replacement',
+    description: 'Vendor exchange confirmation with signed Replacement Form PDF & photos.'
+  },
+  {
+    id: 'followup_closed',
+    label: 'Case Closed / Thank You Notices',
+    description: 'Closure confirmation sent when a supplier RMA pickup or claim is completed.'
+  },
+  {
+    id: 'supplier_invite',
+    label: 'Supplier Portal Invites',
+    description: 'Portal access invite links emailed to external supplier contacts.'
+  }
+];
+
+export const CUSTOMER_EXTERNAL_EMAIL_TYPES = [
+  {
+    id: 'customer_pickup_dispatch',
+    label: 'Customer Pickup Team Dispatched',
+    description: 'Notice sent to the customer store/branch when a pickup team is dispatched.'
+  },
+  {
+    id: 'customer_warehouse_arrival',
+    label: 'Warehouse Arrival Confirmation',
+    description: 'Confirmation sent when returned goods arrive at the Pingcon warehouse.'
+  },
+  {
+    id: 'customer_credit_memo',
+    label: 'Credit Memo Resolution',
+    description: 'Resolution email with Credit Memo PDF & details sent to the customer.'
+  },
+  {
+    id: 'customer_replacement',
+    label: 'Buffer / Stock Replacement Resolution',
+    description: 'Resolution email when replacement stock is dispatched to the customer.'
+  },
+  {
+    id: 'customer_claim_rejected',
+    label: 'Claim Rejected Notices',
+    description: 'Notice sent when a customer return claim is rejected.'
+  },
+  {
+    id: 'customer_invite',
+    label: 'Customer Portal Invites',
+    description: 'Portal access invite links emailed to external customer contacts.'
+  }
+];
+
+const SUPPLIER_TYPE_LABEL_MAP = new Map(SUPPLIER_EXTERNAL_EMAIL_TYPES.map((t) => [t.id, t.label]));
+const CUSTOMER_TYPE_LABEL_MAP = new Map(CUSTOMER_EXTERNAL_EMAIL_TYPES.map((t) => [t.id, t.label]));
+
+export const DEFAULT_SUPPLIER_EMAIL_TYPES = Object.freeze(
+  Object.fromEntries(SUPPLIER_EXTERNAL_EMAIL_TYPES.map((t) => [t.id, true]))
+);
+
+export const DEFAULT_CUSTOMER_EMAIL_TYPES = Object.freeze(
+  Object.fromEntries(CUSTOMER_EXTERNAL_EMAIL_TYPES.map((t) => [t.id, true]))
+);
+
 export const DEFAULT_EXTERNAL_EMAIL_CONFIG = {
   supplierExternalEmailsEnabled: false,
   customerExternalEmailsEnabled: false,
+  supplierEmailTypes: { ...DEFAULT_SUPPLIER_EMAIL_TYPES },
+  customerEmailTypes: { ...DEFAULT_CUSTOMER_EMAIL_TYPES },
   updatedAt: null
 };
 
@@ -69,23 +148,98 @@ export function getExternalEmailConfigStorageKey(isTestMode = false) {
   return isTestMode ? TEST_EXTERNAL_EMAIL_CONFIG_STORAGE_KEY : EXTERNAL_EMAIL_CONFIG_STORAGE_KEY;
 }
 
+function parseTypeToggleMap(rawMap, typeDefs) {
+  const src = rawMap && typeof rawMap === 'object' ? rawMap : {};
+  const out = {};
+  for (const def of typeDefs) {
+    out[def.id] = src[def.id] !== false;
+  }
+  return out;
+}
+
+export function normalizeExternalEmailTypeKey(emailType = '', partyKind = '') {
+  const clean = String(emailType || '').trim().toLowerCase();
+  const kind = String(partyKind || '').trim().toLowerCase();
+  if (!clean) return '';
+
+  if (kind === 'supplier') {
+    if (clean === 'pickup_debit_claim') return 'pickup_debit_claim';
+    if (clean === 'pickup_replacement') return 'pickup_replacement';
+    if (clean === 'supplier_followup' || clean === 'rma_status') return 'supplier_followup';
+    if (clean === 'followup_closed') return 'followup_closed';
+    if (clean === 'weekly_supplier_report') return 'weekly_supplier_report';
+    if (clean === 'invite_email' || clean === 'supplier_invite') return 'supplier_invite';
+    return '';
+  }
+
+  if (kind === 'customer') {
+    if (clean === 'customer_pickup_dispatch') return 'customer_pickup_dispatch';
+    if (clean === 'customer_warehouse_arrival') return 'customer_warehouse_arrival';
+    if (clean === 'customer_credit_memo' || clean === 'pickup_debit_claim') return 'customer_credit_memo';
+    if (clean === 'customer_replacement' || clean === 'pickup_replacement') return 'customer_replacement';
+    if (clean === 'customer_claim_rejected') return 'customer_claim_rejected';
+    if (clean === 'invite_email' || clean === 'customer_invite') return 'customer_invite';
+    return '';
+  }
+
+  return '';
+}
+
+export function isExternalEmailTypeEnabled(rawConfig, partyKind = 'supplier', emailType = '') {
+  const cfg = parseExternalEmailConfig(rawConfig);
+  const kind = String(partyKind || '').trim().toLowerCase();
+  if (kind === 'supplier') {
+    if (!cfg.supplierExternalEmailsEnabled) return false;
+    const key = normalizeExternalEmailTypeKey(emailType, 'supplier');
+    if (key && Object.prototype.hasOwnProperty.call(cfg.supplierEmailTypes, key)) {
+      return cfg.supplierEmailTypes[key] !== false;
+    }
+    return true;
+  }
+  if (kind === 'customer') {
+    if (!cfg.customerExternalEmailsEnabled) return false;
+    const key = normalizeExternalEmailTypeKey(emailType, 'customer');
+    if (key && Object.prototype.hasOwnProperty.call(cfg.customerEmailTypes, key)) {
+      return cfg.customerEmailTypes[key] !== false;
+    }
+    return true;
+  }
+  return false;
+}
+
 export function parseExternalEmailConfig(raw) {
   let obj = raw;
   if (typeof raw === 'string') {
     const trimmed = raw.trim();
-    if (!trimmed) return { ...DEFAULT_EXTERNAL_EMAIL_CONFIG };
+    if (!trimmed) {
+      return {
+        ...DEFAULT_EXTERNAL_EMAIL_CONFIG,
+        supplierEmailTypes: { ...DEFAULT_SUPPLIER_EMAIL_TYPES },
+        customerEmailTypes: { ...DEFAULT_CUSTOMER_EMAIL_TYPES }
+      };
+    }
     try {
       obj = JSON.parse(trimmed);
     } catch {
-      return { ...DEFAULT_EXTERNAL_EMAIL_CONFIG };
+      return {
+        ...DEFAULT_EXTERNAL_EMAIL_CONFIG,
+        supplierEmailTypes: { ...DEFAULT_SUPPLIER_EMAIL_TYPES },
+        customerEmailTypes: { ...DEFAULT_CUSTOMER_EMAIL_TYPES }
+      };
     }
   }
   if (!obj || typeof obj !== 'object') {
-    return { ...DEFAULT_EXTERNAL_EMAIL_CONFIG };
+    return {
+      ...DEFAULT_EXTERNAL_EMAIL_CONFIG,
+      supplierEmailTypes: { ...DEFAULT_SUPPLIER_EMAIL_TYPES },
+      customerEmailTypes: { ...DEFAULT_CUSTOMER_EMAIL_TYPES }
+    };
   }
   return {
     supplierExternalEmailsEnabled: Boolean(obj.supplierExternalEmailsEnabled === true),
     customerExternalEmailsEnabled: Boolean(obj.customerExternalEmailsEnabled === true),
+    supplierEmailTypes: parseTypeToggleMap(obj.supplierEmailTypes, SUPPLIER_EXTERNAL_EMAIL_TYPES),
+    customerEmailTypes: parseTypeToggleMap(obj.customerEmailTypes, CUSTOMER_EXTERNAL_EMAIL_TYPES),
     updatedAt: obj.updatedAt || null
   };
 }
@@ -243,6 +397,15 @@ export function classifyAndFilterExternalRecipients({
           reason: 'Global External Supplier Emails is disabled in Settings'
         };
       }
+      const canonicalSupplierType = normalizeExternalEmailTypeKey(cleanType, 'supplier');
+      if (canonicalSupplierType && cfg.supplierEmailTypes[canonicalSupplierType] === false) {
+        const typeLabel = SUPPLIER_TYPE_LABEL_MAP.get(canonicalSupplierType) || canonicalSupplierType;
+        return {
+          suppressed: true,
+          kind: 'supplier',
+          reason: `External Supplier Emails disabled for "${typeLabel}" in Settings`
+        };
+      }
       const contactDisabled =
         (supMatch && supMatch.emailEnabled === false) ||
         (namedSupplierRec && namedSupplierRec.emailEnabled === false);
@@ -263,6 +426,15 @@ export function classifyAndFilterExternalRecipients({
           suppressed: true,
           kind: 'customer',
           reason: 'Global External Customer Emails is disabled in Settings'
+        };
+      }
+      const canonicalCustomerType = normalizeExternalEmailTypeKey(cleanType, 'customer');
+      if (canonicalCustomerType && cfg.customerEmailTypes[canonicalCustomerType] === false) {
+        const typeLabel = CUSTOMER_TYPE_LABEL_MAP.get(canonicalCustomerType) || canonicalCustomerType;
+        return {
+          suppressed: true,
+          kind: 'customer',
+          reason: `External Customer Emails disabled for "${typeLabel}" in Settings`
         };
       }
       const contactDisabled =
