@@ -71,6 +71,12 @@ import {
   getWeeklySupplierReportConfigStorageKey,
   parseWeeklySupplierReportConfig
 } from '../utils/weeklySupplierReport';
+import {
+  fetchWithTimeout,
+  withTimeout,
+  isTransientNetworkError,
+  retryWithBackoff
+} from '../utils/networkRetry';
 
 const splitEmailList = (raw) => {
   if (!raw) return [];
@@ -1537,11 +1543,13 @@ export const notificationService = {
   },
 
   /**
-   * Safely extract real proof photo URLs from an RMA report (tolerates legacy/malformed string fields)
+   * Safely extract real remote proof photo URLs from an RMA report (tolerates legacy/malformed string fields).
+   * Strictly rejects raw `data:image/...` base64 strings so email JSON payloads never bloat past
+   * Vercel's 4.5 MB limit and emails never show photos that failed to persist to the Admin database.
    */
   _extractSafeReportPhotos(report) {
     if (!report || typeof report !== 'object') return [];
-    const isValidPhotoSrc = (s) => /^(https?:\/\/|data:image\/)/i.test(String(s || '').trim());
+    const isValidPhotoSrc = (s) => /^https?:\/\//i.test(String(s || '').trim());
     let raw = report.photos;
     if (typeof raw === 'string') {
       const trimmed = raw.trim();
@@ -1875,17 +1883,21 @@ export const notificationService = {
       if (report.rma_number && editorAuthorizedEmails.length > 0) {
         try {
           const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://rma-portal-pingconmarketing.vercel.app';
-          const editorInvite = await inviteService.createInvite({
-            streamType: 'rma_editor',
-            authorizedEmail: editorAuthorizedEmail,
-            authorizedEmails: editorAuthorizedEmails,
-            rmaNumber: report.rma_number,
-            entityName: report.rma_number,
-            noExpiry: true,
-            durationUnit: 'permanent',
-            createdBy: options?.isManualResend ? (options?.actorName || 'Manual RMA Alert Resend') : 'Automated New RMA Alert',
-            isTest: testActive
-          });
+          const editorInvite = await withTimeout(
+            inviteService.createInvite({
+              streamType: 'rma_editor',
+              authorizedEmail: editorAuthorizedEmail,
+              authorizedEmails: editorAuthorizedEmails,
+              rmaNumber: report.rma_number,
+              entityName: report.rma_number,
+              noExpiry: true,
+              durationUnit: 'permanent',
+              createdBy: options?.isManualResend ? (options?.actorName || 'Manual RMA Alert Resend') : 'Automated New RMA Alert',
+              isTest: testActive
+            }),
+            4000,
+            'Editor invite generation'
+          );
           if (editorInvite?.token) {
             editUrl = `${baseUrl}/intake?token=${encodeURIComponent(editorInvite.token)}&editRma=${encodeURIComponent(report.rma_number)}${testActive ? '&mode=test' : ''}`;
           }
@@ -1905,7 +1917,11 @@ export const notificationService = {
       try {
         let activeSupplierDirectory = [];
         try {
-          activeSupplierDirectory = await supplierDirectoryService.loadDirectory({ isTestMode: Boolean(testActive) });
+          activeSupplierDirectory = await withTimeout(
+            supplierDirectoryService.loadDirectory({ isTestMode: Boolean(testActive) }),
+            3000,
+            'Supplier directory load'
+          );
         } catch {
           activeSupplierDirectory = supplierDirectoryService.getCachedDirectory({ isTestMode: Boolean(testActive) }) || [];
         }
@@ -1926,32 +1942,26 @@ export const notificationService = {
 
       const expiryInfo = this.formatExpiryForEmail(report);
 
-      const res = await fetch('/api/send-email', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          from: config.senderEmail,
-          replyTo: config.senderEmail,
-          fromName: testActive ? `[TEST] ${config.senderName}` : config.senderName,
-          to: toEmail,
-          cc: finalCcList,
-          subject,
-          html: htmlBody,
-          isTestMode: testActive,
-          isTestModeExplicitRecipients: testActive,
-          ...(testActive ? {
-            liveRecipientsPreview: this.resolveLiveRecipientsPreview({
-              emailType: 'new_rma',
-              report
-            })
-          } : {}),
-          emailType: 'new_rma',
-          sandboxEmail,
-          attachments,
-          text: `${testActive ? '[TEST] ' : ''}New RMA Return: ${report.rma_number || 'RMA-PENDING'} for ${report.name || report.barcode || 'Item'}. Reason: ${report.reason || 'Damaged / Defective'}. Expiry Date (YYYY-MM-DD): ${expiryInfo.text}. Reported by: ${report.reporter_name || report.reported_by || 'Warehouse Staff'}. Customer AE: ${report.ae_name || 'N/A'}${editUrl ? `\n\nEdit RMA Details & Documents (${editorAuthorizedEmails.join(', ')} • No Expiry): ${editUrl}` : ''}`
-        })
+      const emailPayloadJson = JSON.stringify({
+        from: config.senderEmail,
+        replyTo: config.senderEmail,
+        fromName: testActive ? `[TEST] ${config.senderName}` : config.senderName,
+        to: toEmail,
+        cc: finalCcList,
+        subject,
+        html: htmlBody,
+        isTestMode: testActive,
+        isTestModeExplicitRecipients: testActive,
+        ...(testActive ? {
+          liveRecipientsPreview: this.resolveLiveRecipientsPreview({
+            emailType: 'new_rma',
+            report
+          })
+        } : {}),
+        emailType: 'new_rma',
+        sandboxEmail,
+        attachments,
+        text: `${testActive ? '[TEST] ' : ''}New RMA Return: ${report.rma_number || 'RMA-PENDING'} for ${report.name || report.barcode || 'Item'}. Reason: ${report.reason || 'Damaged / Defective'}. Expiry Date (YYYY-MM-DD): ${expiryInfo.text}. Reported by: ${report.reporter_name || report.reported_by || 'Warehouse Staff'}. Customer AE: ${report.ae_name || 'N/A'}${editUrl ? `\n\nEdit RMA Details & Documents (${editorAuthorizedEmails.join(', ')} • No Expiry): ${editUrl}` : ''}`
       });
 
       const baseMeta = {
@@ -1963,25 +1973,60 @@ export const notificationService = {
         hasXlsxMirror: Boolean(xlsxMirrorAttachment)
       };
 
-      if (!res.ok) {
-        const errorText = await res.text();
-        console.warn('send-email response was not ok:', res.status, errorText);
-        return {
-          ...baseMeta,
-          success: false,
-          error: errorText || `HTTP ${res.status}`
-        };
-      }
+      const maxEmailAttempts = options?.disableRetry ? 1 : 3;
+      const sendResult = await retryWithBackoff(
+        async () => {
+          const res = await fetchWithTimeout(
+            '/api/send-email',
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },
+              body: emailPayloadJson
+            },
+            25000,
+            'RMA alert email dispatch'
+          );
 
-      const result = await res.json();
-      console.log('Email notification dispatch result:', result);
-      const isOk = Boolean(result?.success);
-      return {
-        ...baseMeta,
-        ...result,
-        success: isOk,
-        error: isOk ? null : (result?.error || result?.message || 'Email delivery failed')
-      };
+          if (!res.ok) {
+            const errorText = await res.text().catch(() => '');
+            const httpErr = new Error(errorText || `HTTP ${res.status}`);
+            httpErr.status = res.status;
+            if (isTransientNetworkError(httpErr, res.status)) {
+              throw httpErr;
+            }
+            return {
+              ...baseMeta,
+              success: false,
+              error: errorText || `HTTP ${res.status}`
+            };
+          }
+
+          const result = await res.json();
+          console.log('Email notification dispatch result:', result);
+          const isOk = Boolean(result?.success);
+          if (!isOk && isTransientNetworkError({ message: result?.error || result?.message })) {
+            const transientErr = new Error(result?.error || result?.message || 'Transient SMTP delivery error');
+            transientErr.retryable = true;
+            throw transientErr;
+          }
+          return {
+            ...baseMeta,
+            ...result,
+            success: isOk,
+            error: isOk ? null : (result?.error || result?.message || 'Email delivery failed')
+          };
+        },
+        {
+          maxAttempts: maxEmailAttempts,
+          baseDelayMs: 1000,
+          maxDelayMs: 4000,
+          shouldRetry: (err) => isTransientNetworkError(err)
+        }
+      );
+
+      return sendResult;
     } catch (err) {
       console.warn('Non-blocking error dispatching RMA email notification:', err.message);
       return {

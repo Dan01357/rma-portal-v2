@@ -2142,8 +2142,18 @@ export default function App() {
   const mutationEpochRef = useRef(0);
   const [bgSyncJobs, setBgSyncJobs] = useState([]);
   const bgSyncJobsRef = useRef([]);
-  bgSyncJobsRef.current = bgSyncJobs;
   const bgSyncWorkerRunningRef = useRef(false);
+  const bgSyncWorkerStartedAtRef = useRef(0);
+  const fastLaneInFlightRef = useRef(new Set());
+  const autoResumeHandlerRef = useRef(null);
+
+  const mutateBgSyncJobs = (updater) => {
+    const prev = bgSyncJobsRef.current;
+    const next = typeof updater === 'function' ? updater(prev) : updater;
+    bgSyncJobsRef.current = next;
+    setBgSyncJobs(next);
+    return next;
+  };
 
   // Warn before closing/reloading browser tab if background RMA uploads/emails are active or failed
   useEffect(() => {
@@ -2160,13 +2170,38 @@ export default function App() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [bgSyncJobs]);
 
+  // Automatically resume failed/pending background sync jobs when connection returns or app returns to foreground
+  useEffect(() => {
+    let lastAutoResumeAt = 0;
+    const triggerAutoResume = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      const now = Date.now();
+      if (now - lastAutoResumeAt < 1500) return;
+      lastAutoResumeAt = now;
+      if (typeof autoResumeHandlerRef.current === 'function') {
+        autoResumeHandlerRef.current();
+      }
+    };
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        triggerAutoResume();
+      }
+    };
+    window.addEventListener('online', triggerAutoResume);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('online', triggerAutoResume);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
+
   // Auto-clear completed sync jobs after 10 seconds once all queued/failed items are resolved
   useEffect(() => {
     if (bgSyncJobs.length === 0) return undefined;
     const allDone = bgSyncJobs.every((j) => j.status === 'done');
     if (!allDone) return undefined;
     const timer = setTimeout(() => {
-      setBgSyncJobs((prev) => prev.filter((j) => j.status !== 'done'));
+      mutateBgSyncJobs((prev) => prev.filter((j) => j.status !== 'done'));
     }, 10000);
     return () => clearTimeout(timer);
   }, [bgSyncJobs]);
@@ -3641,46 +3676,95 @@ export default function App() {
       payload: coreSubmitPayload,
       savedReport: null,
       pendingMedia: pendingMediaBundle,
+      partialUploadedMedia: null,
       uploadedMedia: null,
       isTestMode: effectiveIsTestMode
     });
   };
 
   const updateBgSyncJob = (jobId, patch) => {
-    setBgSyncJobs((prev) => {
-      const next = prev.map((j) => (j.id === jobId ? { ...j, ...(typeof patch === 'function' ? patch(j) : patch) } : j));
-      bgSyncJobsRef.current = next;
-      return next;
-    });
+    mutateBgSyncJobs((prev) =>
+      prev.map((j) => (j.id === jobId ? { ...j, ...(typeof patch === 'function' ? patch(j) : patch) } : j))
+    );
   };
 
+  /**
+   * FAST LANE: Persist the core RMA row to Supabase immediately (never blocked behind
+   * previous RMAs' slow Google Drive uploads or SMTP emails).
+   * Idempotent via catalogService.submitReport (lookup-before-retry + 3x backoff).
+   */
+  const runFastLaneDbSave = async (jobId) => {
+    if (fastLaneInFlightRef.current.has(jobId)) return;
+    const job = bgSyncJobsRef.current.find((j) => j.id === jobId);
+    if (!job || job.dbSaved) {
+      drainBgSyncQueue();
+      return;
+    }
+
+    fastLaneInFlightRef.current.add(jobId);
+    const rmaNumber = job.rmaNumber;
+    updateBgSyncJob(jobId, { status: 'syncing', phase: 'saving', error: null });
+
+    try {
+      const res = await catalogService.submitReport(job.payload);
+      const savedReport = res?.report || job.payload;
+      const nextPhase = job.hasPhotos ? 'queued_media' : 'queued_email';
+      updateBgSyncJob(jobId, {
+        dbSaved: true,
+        savedReport,
+        status: 'queued',
+        phase: nextPhase,
+        error: null
+      });
+      setSubmitSyncStatus((prev) =>
+        prev?.rmaNumber === rmaNumber
+          ? { rmaNumber, status: 'saved', error: null, retryPayload: null, pendingMedia: null }
+          : prev
+      );
+      if (res?.report) {
+        recordSessionSubmittedQr(res.report);
+        setRecentReportsList((prev) => [res.report, ...prev.filter((r) => r.rma_number !== rmaNumber)]);
+      }
+      // Hand off immediately to Slow Lane for photo upload + alert email
+      drainBgSyncQueue();
+    } catch (err) {
+      const errMsg = err?.message || 'Database save failed';
+      console.error(`Fast-lane DB save failed for ${rmaNumber}:`, err);
+      updateBgSyncJob(jobId, { status: 'failed', phase: 'failed', error: errMsg });
+      setSubmitSyncStatus((prev) =>
+        prev?.rmaNumber === rmaNumber
+          ? { rmaNumber, status: 'failed', error: errMsg, retryPayload: job.payload, pendingMedia: job.pendingMedia }
+          : prev
+      );
+      showToast(`${rmaNumber}: ${errMsg}. Open the sync pill in the bottom-right to Retry.`, 'error');
+    } finally {
+      fastLaneInFlightRef.current.delete(jobId);
+    }
+  };
+
+  /**
+   * SLOW LANE: Upload remote photos (Google Drive -> Supabase Storage fallback, ZERO base64),
+   * confirm DB persistence via syncReportMedia, and send the New RMA Alert email.
+   */
   const runSingleBgSyncJob = async (jobId) => {
     let job = bgSyncJobsRef.current.find((j) => j.id === jobId);
     if (!job) return;
 
+    // Ensure Fast Lane has saved the DB row first (in case Retry was triggered on a job without dbSaved)
+    if (!job.dbSaved) {
+      await runFastLaneDbSave(jobId);
+      job = bgSyncJobsRef.current.find((j) => j.id === jobId);
+      if (!job || !job.dbSaved) return;
+    }
+
     const rmaNumber = job.rmaNumber;
+    bgSyncWorkerStartedAtRef.current = Date.now();
     updateBgSyncJob(jobId, { status: 'syncing', error: null });
 
     try {
-      // Step A: Save core RMA row to Supabase (idempotent — skipped on retry if already saved)
       let savedReport = job.savedReport;
-      if (!job.dbSaved) {
-        updateBgSyncJob(jobId, { phase: 'saving' });
-        const res = await catalogService.submitReport(job.payload);
-        savedReport = res?.report || job.payload;
-        updateBgSyncJob(jobId, { dbSaved: true, savedReport });
-        setSubmitSyncStatus((prev) =>
-          prev?.rmaNumber === rmaNumber
-            ? { rmaNumber, status: 'saved', error: null, retryPayload: null, pendingMedia: null }
-            : prev
-        );
-        if (res?.report) {
-          recordSessionSubmittedQr(res.report);
-          setRecentReportsList((prev) => [res.report, ...prev.filter((r) => r.rma_number !== rmaNumber)]);
-        }
-      }
 
-      // Step B: Upload & sync photos to Google Drive + rma_reports (skipped on retry if already synced)
+      // Step B: Upload remote photos & verify persistence on rma_reports (skipped if already synced)
       let uploadedMedia = job.uploadedMedia || {
         photos: [],
         paperwork_photos: [],
@@ -3690,24 +3774,64 @@ export default function App() {
       };
       if (job.pendingMedia && !job.photosSynced) {
         updateBgSyncJob(jobId, { phase: 'uploading_photos' });
-        const mediaResult = await uploadAndSyncSubmissionMedia(savedReport || job.payload, rmaNumber, job.pendingMedia, {
-          skipEmailDispatch: true
-        });
-        if (!mediaResult?.ok) {
+        bgSyncWorkerStartedAtRef.current = Date.now();
+        let mediaResult = await uploadAndSyncSubmissionMedia(
+          savedReport || job.payload,
+          rmaNumber,
+          job.pendingMedia,
+          {
+            skipEmailDispatch: true,
+            partialUploadedMedia: job.partialUploadedMedia || null
+          }
+        );
+
+        // Preserve any partial uploaded URLs so a transient blip on photo #2 never re-uploads photo #1
+        if (!mediaResult?.ok && mediaResult?.partialUploadedMedia) {
+          updateBgSyncJob(jobId, { partialUploadedMedia: mediaResult.partialUploadedMedia });
+        }
+
+        // One outer automatic retry with backoff if media upload/sync failed transiently
+        if (!mediaResult?.ok || !mediaResult?.verifiedInDb) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          const latestJob = bgSyncJobsRef.current.find((j) => j.id === jobId);
+          bgSyncWorkerStartedAtRef.current = Date.now();
+          mediaResult = await uploadAndSyncSubmissionMedia(
+            savedReport || job.payload,
+            rmaNumber,
+            job.pendingMedia,
+            {
+              skipEmailDispatch: true,
+              partialUploadedMedia: mediaResult?.partialUploadedMedia || latestJob?.partialUploadedMedia || null
+            }
+          );
+          if (!mediaResult?.ok && mediaResult?.partialUploadedMedia) {
+            updateBgSyncJob(jobId, { partialUploadedMedia: mediaResult.partialUploadedMedia });
+          }
+        }
+
+        if (!mediaResult?.ok || !mediaResult?.verifiedInDb) {
           throw new Error(mediaResult?.error || 'Photo upload or database media sync failed');
         }
         uploadedMedia = mediaResult;
         savedReport = mediaResult.syncedDbReport || savedReport;
-        updateBgSyncJob(jobId, { photosSynced: true, uploadedMedia, savedReport });
+        updateBgSyncJob(jobId, {
+          photosSynced: true,
+          uploadedMedia,
+          partialUploadedMedia: null,
+          savedReport
+        });
       }
 
-      // Step C: Dispatch New RMA Alert email (verified + 1 automatic retry on transient error)
+      // Step C: Dispatch New RMA Alert email (uses verified remote URLs only; 25s timeout + 3x backoff inside sendRMANotification)
       if (!job.emailSent) {
         updateBgSyncJob(jobId, { phase: 'sending_email' });
+        bgSyncWorkerStartedAtRef.current = Date.now();
         const enrichedReportForEmail = {
           ...(uploadedMedia?.syncedDbReport || savedReport || job.payload || {}),
-          photos: uploadedMedia?.photos || savedReport?.photos || [],
-          paperwork_photos: uploadedMedia?.paperwork_photos || savedReport?.paperwork_photos || [],
+          photos: uploadedMedia?.photos?.length ? uploadedMedia.photos : (savedReport?.photos || []),
+          paperwork_photos: uploadedMedia?.paperwork_photos?.length
+            ? uploadedMedia.paperwork_photos
+            : (savedReport?.paperwork_photos || []),
           ...(uploadedMedia?.google_drive_folder_url ? { google_drive_folder_url: uploadedMedia.google_drive_folder_url } : {}),
           ...(uploadedMedia?.google_drive_folder_id ? { google_drive_folder_id: uploadedMedia.google_drive_folder_id } : {})
         };
@@ -3716,15 +3840,9 @@ export default function App() {
           setRecentReportsList((prev) => [enrichedReportForEmail, ...prev.filter((r) => r.rma_number !== rmaNumber)]);
         }
 
-        let emailRes = await notificationService.sendRMANotification(enrichedReportForEmail, Boolean(job.isTestMode), {
+        const emailRes = await notificationService.sendRMANotification(enrichedReportForEmail, Boolean(job.isTestMode), {
           customRecipients: null
         });
-        if (!emailRes || emailRes.success === false) {
-          await new Promise((resolve) => setTimeout(resolve, 1500));
-          emailRes = await notificationService.sendRMANotification(enrichedReportForEmail, Boolean(job.isTestMode), {
-            customRecipients: null
-          });
-        }
         if (!emailRes || emailRes.success === false) {
           const errDetail = emailRes?.error || 'Email service did not confirm delivery';
           throw new Error(`Email failed: ${String(errDetail).slice(0, 140)}`);
@@ -3737,76 +3855,108 @@ export default function App() {
       const errMsg = err?.message || 'Background sync failed';
       console.error(`Background sync failed for ${rmaNumber}:`, err);
       updateBgSyncJob(jobId, { status: 'failed', phase: 'failed', error: errMsg });
-      setSubmitSyncStatus((prev) =>
-        prev?.rmaNumber === rmaNumber && !job.dbSaved
-          ? { rmaNumber, status: 'failed', error: errMsg, retryPayload: job.payload, pendingMedia: job.pendingMedia }
-          : prev
-      );
       showToast(`${rmaNumber}: ${errMsg}. Open the sync pill in the bottom-right to Retry.`, 'error');
     }
   };
 
   const drainBgSyncQueue = async () => {
-    if (bgSyncWorkerRunningRef.current) return;
+    // Watchdog guard: if a worker flag were ever stuck beyond 2 minutes without progress, recover cleanly
+    if (bgSyncWorkerRunningRef.current) {
+      const elapsed = Date.now() - (bgSyncWorkerStartedAtRef.current || 0);
+      if (elapsed < 120000) return;
+      console.warn('Recovering stalled background sync worker flag after watchdog timeout.');
+    }
     bgSyncWorkerRunningRef.current = true;
+    bgSyncWorkerStartedAtRef.current = Date.now();
     try {
       while (true) {
-        const nextJob = bgSyncJobsRef.current.find((j) => j.status === 'queued');
+        const nextJob = bgSyncJobsRef.current.find((j) => j.status === 'queued' && j.dbSaved);
         if (!nextJob) break;
         await runSingleBgSyncJob(nextJob.id);
       }
     } finally {
       bgSyncWorkerRunningRef.current = false;
+      bgSyncWorkerStartedAtRef.current = 0;
+    }
+    // Re-check once in case a Fast-Lane save completed right before finally ran
+    if (bgSyncJobsRef.current.some((j) => j.status === 'queued' && j.dbSaved)) {
+      setTimeout(() => drainBgSyncQueue(), 0);
     }
   };
 
   const enqueueBackgroundSyncJob = (newJob) => {
-    setBgSyncJobs((prev) => {
-      const next = [newJob, ...prev.slice(0, 24)];
-      bgSyncJobsRef.current = next;
-      return next;
+    mutateBgSyncJobs((prev) => [newJob, ...prev.slice(0, 24)]);
+    // Fire Fast-Lane DB save immediately (never blocked by previous jobs' slow photo uploads/emails)
+    Promise.resolve().then(() => {
+      runFastLaneDbSave(newJob.id);
     });
-    setTimeout(() => {
-      drainBgSyncQueue();
-    }, 0);
   };
 
   const handleRetryBgSyncJob = (jobId) => {
-    updateBgSyncJob(jobId, { status: 'queued', error: null });
-    setTimeout(() => {
-      drainBgSyncQueue();
-    }, 0);
+    const target = bgSyncJobsRef.current.find((j) => j.id === jobId);
+    if (!target) return;
+    const nextPhase = !target.dbSaved
+      ? 'saving'
+      : (!target.photosSynced ? 'uploading_photos' : 'sending_email');
+    updateBgSyncJob(jobId, { status: 'queued', phase: nextPhase, error: null });
+    if (!target.dbSaved) {
+      Promise.resolve().then(() => runFastLaneDbSave(jobId));
+    } else {
+      Promise.resolve().then(() => drainBgSyncQueue());
+    }
   };
 
-  const handleRetryAllFailedBgSyncJobs = () => {
-    setBgSyncJobs((prev) => {
-      const next = prev.map((j) => (j.status === 'failed' ? { ...j, status: 'queued', error: null } : j));
-      bgSyncJobsRef.current = next;
-      return next;
+  const handleRetryAllFailedBgSyncJobs = ({ autoResumed = false } = {}) => {
+    const failedIdsNeedingDb = [];
+    let failedCount = 0;
+    mutateBgSyncJobs((prev) =>
+      prev.map((j) => {
+        if (j.status !== 'failed') return j;
+        failedCount += 1;
+        if (!j.dbSaved) failedIdsNeedingDb.push(j.id);
+        const nextPhase = !j.dbSaved
+          ? 'saving'
+          : (!j.photosSynced ? 'uploading_photos' : 'sending_email');
+        return { ...j, status: 'queued', phase: nextPhase, error: null };
+      })
+    );
+    if (failedCount === 0) {
+      // Also kick drain if any dbSaved jobs are sitting queued
+      if (bgSyncJobsRef.current.some((j) => j.status === 'queued' && j.dbSaved)) {
+        Promise.resolve().then(() => drainBgSyncQueue());
+      }
+      return;
+    }
+    if (autoResumed) {
+      showToast(`Connection restored — automatically resuming ${failedCount} pending RMA sync${failedCount === 1 ? '' : 's'}...`, 'info');
+    }
+    failedIdsNeedingDb.forEach((id) => {
+      Promise.resolve().then(() => runFastLaneDbSave(id));
     });
-    setTimeout(() => {
+    Promise.resolve().then(() => drainBgSyncQueue());
+  };
+
+  autoResumeHandlerRef.current = () => {
+    const hasFailed = bgSyncJobsRef.current.some((j) => j.status === 'failed');
+    const hasQueuedReady = bgSyncJobsRef.current.some((j) => j.status === 'queued' && j.dbSaved);
+    if (hasFailed) {
+      handleRetryAllFailedBgSyncJobs({ autoResumed: true });
+    } else if (hasQueuedReady && !bgSyncWorkerRunningRef.current) {
       drainBgSyncQueue();
-    }, 0);
+    }
   };
 
   const handleDismissCompletedBgSyncJobs = () => {
-    setBgSyncJobs((prev) => {
-      const next = prev.filter((j) => j.status !== 'done');
-      bgSyncJobsRef.current = next;
-      return next;
-    });
+    mutateBgSyncJobs((prev) => prev.filter((j) => j.status !== 'done'));
   };
 
   const handleDismissBgSyncJob = (jobId) => {
-    setBgSyncJobs((prev) => {
-      const next = prev.filter((j) => j.id !== jobId);
-      bgSyncJobsRef.current = next;
-      return next;
-    });
+    mutateBgSyncJobs((prev) => prev.filter((j) => j.id !== jobId));
   };
 
   const uploadAndSyncSubmissionMedia = async (savedReport, targetRmaNumber, mediaBundle, options = {}) => {
     const skipEmailDispatch = Boolean(options?.skipEmailDispatch);
+    const partial = options?.partialUploadedMedia || {};
     const {
       photoFiles: bundlePhotoFiles = [],
       paperworkPhotos: bundlePaperworkPhotos = [],
@@ -3814,115 +3964,172 @@ export default function App() {
       effectiveIsTestMode: bundleIsTestMode = false
     } = mediaBundle || {};
 
-    if (bundlePhotoFiles.length === 0 && bundlePaperworkPhotos.length === 0) {
-      return { ok: true, photos: [], paperwork_photos: [], google_drive_folder_url: null, google_drive_folder_id: null, syncedDbReport: savedReport || null };
+    const validDamagedFiles = bundlePhotoFiles.filter((p) => Boolean(p?.file));
+    const validPaperworkFiles = bundlePaperworkPhotos.filter((item) => Boolean(item?.file));
+
+    if (validDamagedFiles.length === 0 && validPaperworkFiles.length === 0) {
+      return {
+        ok: true,
+        verifiedInDb: true,
+        photos: [],
+        paperwork_photos: [],
+        google_drive_folder_url: null,
+        google_drive_folder_id: null,
+        syncedDbReport: savedReport || null
+      };
     }
 
-    const compressFallbackBase64 = async (rawFile) => {
+    const isRemoteHttpUrl = (u) => typeof u === 'string' && /^https?:\/\//i.test(u.trim());
+
+    // Preserve already-uploaded remote URLs by index across retries so partial successes are never re-uploaded
+    const damagedByIndex = { ...(partial.damagedByIndex || {}) };
+    const paperworkByIndex = { ...(partial.paperworkByIndex || {}) };
+    let rmaDamagedFolderId = partial.rmaDamagedFolderId || null;
+    let rmaDamagedFolderUrl = partial.rmaDamagedFolderUrl || null;
+    let rmaPaperworkFolderId = partial.rmaPaperworkFolderId || null;
+    let rmaPaperworkFolderUrl = partial.rmaPaperworkFolderUrl || null;
+
+    const uploadErrors = [];
+
+    for (let idx = 0; idx < validDamagedFiles.length; idx++) {
+      if (isRemoteHttpUrl(damagedByIndex[idx])) continue;
+      const p = validDamagedFiles[idx];
+      const meta = { ...photoMeta, targetFolderId: rmaDamagedFolderId };
       try {
-        const compressed = await catalogService.compressImage(rawFile, 1280, 0.7);
-        return await catalogService.fileToBase64(compressed);
-      } catch {
-        return await catalogService.fileToBase64(rawFile);
+        const upRes = await catalogService.uploadPhotoWithDetails(p.file, targetRmaNumber, 'damaged_items', meta);
+        if (upRes?.url && isRemoteHttpUrl(upRes.url)) {
+          damagedByIndex[idx] = upRes.url.trim();
+          if (upRes.rmaFolderId && !rmaDamagedFolderId) {
+            rmaDamagedFolderId = upRes.rmaFolderId;
+            rmaDamagedFolderUrl = upRes.rmaFolderUrl;
+          }
+        } else {
+          uploadErrors.push(`Photo ${idx + 1} did not return a remote URL`);
+        }
+      } catch (upErr) {
+        console.warn(`Damaged photo ${idx + 1} upload failed (no base64 fallback):`, upErr?.message || upErr);
+        uploadErrors.push(upErr?.message || `Photo ${idx + 1} upload failed`);
       }
+    }
+
+    for (let idx = 0; idx < validPaperworkFiles.length; idx++) {
+      if (isRemoteHttpUrl(paperworkByIndex[idx])) continue;
+      const item = validPaperworkFiles[idx];
+      const meta = { ...photoMeta, targetFolderId: rmaPaperworkFolderId };
+      try {
+        const upRes = await catalogService.uploadPhotoWithDetails(item.file, targetRmaNumber, 'official_paperwork', meta);
+        if (upRes?.url && isRemoteHttpUrl(upRes.url)) {
+          paperworkByIndex[idx] = upRes.url.trim();
+          if (upRes.rmaFolderId && !rmaPaperworkFolderId) {
+            rmaPaperworkFolderId = upRes.rmaFolderId;
+            rmaPaperworkFolderUrl = upRes.rmaFolderUrl;
+          }
+        } else {
+          uploadErrors.push(`Paperwork photo ${idx + 1} did not return a remote URL`);
+        }
+      } catch (upErr) {
+        console.warn(`Paperwork photo ${idx + 1} upload failed (no base64 fallback):`, upErr?.message || upErr);
+        uploadErrors.push(upErr?.message || `Paperwork photo ${idx + 1} upload failed`);
+      }
+    }
+
+    const allUploadedDamagedUrls = Object.keys(damagedByIndex)
+      .sort((a, b) => Number(a) - Number(b))
+      .map((k) => damagedByIndex[k])
+      .filter(isRemoteHttpUrl);
+    const uploadedPaperworkUrls = Object.keys(paperworkByIndex)
+      .sort((a, b) => Number(a) - Number(b))
+      .map((k) => paperworkByIndex[k])
+      .filter(isRemoteHttpUrl);
+
+    const gdriveFolderUrl = rmaDamagedFolderUrl || rmaPaperworkFolderUrl || null;
+    const gdriveFolderId = rmaDamagedFolderId || rmaPaperworkFolderId || null;
+
+    const nextPartialUploadedMedia = {
+      damagedByIndex,
+      paperworkByIndex,
+      rmaDamagedFolderId,
+      rmaDamagedFolderUrl,
+      rmaPaperworkFolderId,
+      rmaPaperworkFolderUrl
     };
 
-    const allUploadedDamagedUrls = [];
-    let rmaDamagedFolderId = null;
-    let rmaDamagedFolderUrl = null;
-
-    for (const p of bundlePhotoFiles) {
-      if (!p?.file) continue;
-      const meta = { ...photoMeta, targetFolderId: rmaDamagedFolderId };
-      let upRes = null;
-      try {
-        upRes = await catalogService.uploadPhotoWithDetails(p.file, targetRmaNumber, 'damaged_items', meta);
-      } catch (upErr) {
-        console.warn('Drive upload error, falling back to compressed base64:', upErr);
-      }
-      if (upRes?.url) {
-        allUploadedDamagedUrls.push(upRes.url);
-      } else {
-        try {
-          const b64 = await compressFallbackBase64(p.file);
-          if (b64) allUploadedDamagedUrls.push(b64);
-        } catch (b64Err) {
-          console.warn('Base64 fallback error:', b64Err);
-        }
-      }
-      if (upRes?.rmaFolderId && !rmaDamagedFolderId) {
-        rmaDamagedFolderId = upRes.rmaFolderId;
-        rmaDamagedFolderUrl = upRes.rmaFolderUrl;
-      }
+    // Strict integrity: if ANY submitted photo failed to upload to Drive + Supabase Storage,
+    // fail honestly so the job retries without silently losing photos or emailing base64.
+    if (
+      uploadErrors.length > 0 ||
+      allUploadedDamagedUrls.length < validDamagedFiles.length ||
+      uploadedPaperworkUrls.length < validPaperworkFiles.length
+    ) {
+      return {
+        ok: false,
+        verifiedInDb: false,
+        error: uploadErrors[0] || 'Photo upload failed — will retry automatically',
+        photos: allUploadedDamagedUrls,
+        paperwork_photos: uploadedPaperworkUrls,
+        google_drive_folder_url: gdriveFolderUrl,
+        google_drive_folder_id: gdriveFolderId,
+        syncedDbReport: null,
+        partialUploadedMedia: nextPartialUploadedMedia
+      };
     }
-
-    const paperworkResults = [];
-    let rmaPaperworkFolderId = null;
-    let rmaPaperworkFolderUrl = null;
-
-    for (const item of bundlePaperworkPhotos) {
-      if (!item?.file) continue;
-      const meta = { ...photoMeta, targetFolderId: rmaPaperworkFolderId };
-      let upRes = null;
-      try {
-        upRes = await catalogService.uploadPhotoWithDetails(item.file, targetRmaNumber, 'official_paperwork', meta);
-      } catch (upErr) {
-        console.warn('Paperwork upload error, falling back to compressed base64:', upErr);
-      }
-      if (upRes?.url) {
-        paperworkResults.push(upRes);
-      } else {
-        try {
-          const b64 = await compressFallbackBase64(item.file);
-          if (b64) paperworkResults.push({ url: b64 });
-        } catch (b64Err) {
-          console.warn('Paperwork base64 fallback error:', b64Err);
-        }
-      }
-      if (upRes?.rmaFolderId && !rmaPaperworkFolderId) {
-        rmaPaperworkFolderId = upRes.rmaFolderId;
-        rmaPaperworkFolderUrl = upRes.rmaFolderUrl;
-      }
-    }
-
-    const uploadedPaperworkUrls = paperworkResults.map(r => r?.url).filter(Boolean);
-    const gdriveFolderUrl = rmaDamagedFolderUrl || rmaPaperworkFolderUrl || paperworkResults[0]?.rmaFolderUrl || null;
-    const gdriveFolderId = rmaDamagedFolderId || rmaPaperworkFolderId || paperworkResults[0]?.rmaFolderId || null;
 
     let syncedDbReport = null;
-    if (allUploadedDamagedUrls.length > 0 || uploadedPaperworkUrls.length > 0 || gdriveFolderUrl) {
-      try {
-        syncedDbReport = await catalogService.syncReportMedia(
-          { id: savedReport?.id, rmaNumber: targetRmaNumber },
-          {
-            photos: allUploadedDamagedUrls,
-            paperwork_photos: uploadedPaperworkUrls,
-            google_drive_folder_url: gdriveFolderUrl,
-            google_drive_folder_id: gdriveFolderId,
-            clearMediaPending: true,
-            existingMetadata: savedReport?.ai_document_metadata || null,
-            mergeExisting: true
-          }
-        );
-      } catch (syncErr) {
-        console.error(`Failed to persist uploaded photos for ${targetRmaNumber}:`, syncErr);
-        return {
-          ok: false,
-          error: `Photo sync failed (${syncErr?.message || 'network timeout'})`,
+    try {
+      syncedDbReport = await catalogService.syncReportMedia(
+        { id: savedReport?.id, rmaNumber: targetRmaNumber },
+        {
           photos: allUploadedDamagedUrls,
           paperwork_photos: uploadedPaperworkUrls,
           google_drive_folder_url: gdriveFolderUrl,
           google_drive_folder_id: gdriveFolderId,
-          syncedDbReport: null
-        };
-      }
+          clearMediaPending: true,
+          existingMetadata: savedReport?.ai_document_metadata || null,
+          mergeExisting: true
+        }
+      );
+    } catch (syncErr) {
+      console.error(`Failed to persist uploaded photos for ${targetRmaNumber}:`, syncErr);
+      return {
+        ok: false,
+        verifiedInDb: false,
+        error: `Photo sync failed (${syncErr?.message || 'network timeout'})`,
+        photos: allUploadedDamagedUrls,
+        paperwork_photos: uploadedPaperworkUrls,
+        google_drive_folder_url: gdriveFolderUrl,
+        google_drive_folder_id: gdriveFolderId,
+        syncedDbReport: null,
+        partialUploadedMedia: nextPartialUploadedMedia
+      };
+    }
+
+    // Confirm remote photo URLs are actually persisted on the returned DB row before marking photosSynced: true
+    const dbPhotos = Array.isArray(syncedDbReport?.photos) ? syncedDbReport.photos.filter(isRemoteHttpUrl) : [];
+    const dbPaperwork = Array.isArray(syncedDbReport?.paperwork_photos)
+      ? syncedDbReport.paperwork_photos.filter(isRemoteHttpUrl)
+      : [];
+    const damagedConfirmed = validDamagedFiles.length === 0 || dbPhotos.length > 0;
+    const paperworkConfirmed = validPaperworkFiles.length === 0 || dbPaperwork.length > 0;
+
+    if (!syncedDbReport || !damagedConfirmed || !paperworkConfirmed) {
+      return {
+        ok: false,
+        verifiedInDb: false,
+        error: 'Database did not confirm saved photo URLs — retrying photo sync',
+        photos: allUploadedDamagedUrls,
+        paperwork_photos: uploadedPaperworkUrls,
+        google_drive_folder_url: gdriveFolderUrl,
+        google_drive_folder_id: gdriveFolderId,
+        syncedDbReport: null,
+        partialUploadedMedia: nextPartialUploadedMedia
+      };
     }
 
     if (!skipEmailDispatch) {
       const enrichedReportForEmail = {
         ...(syncedDbReport || savedReport || {}),
-        photos: allUploadedDamagedUrls,
-        paperwork_photos: uploadedPaperworkUrls,
+        photos: dbPhotos.length > 0 ? dbPhotos : allUploadedDamagedUrls,
+        paperwork_photos: dbPaperwork.length > 0 ? dbPaperwork : uploadedPaperworkUrls,
         ...(gdriveFolderUrl ? { google_drive_folder_url: gdriveFolderUrl } : {}),
         ...(gdriveFolderId ? { google_drive_folder_id: gdriveFolderId } : {})
       };
@@ -3939,19 +4146,30 @@ export default function App() {
 
     return {
       ok: true,
-      photos: allUploadedDamagedUrls,
-      paperwork_photos: uploadedPaperworkUrls,
+      verifiedInDb: true,
+      photos: dbPhotos.length > 0 ? dbPhotos : allUploadedDamagedUrls,
+      paperwork_photos: dbPaperwork.length > 0 ? dbPaperwork : uploadedPaperworkUrls,
       google_drive_folder_url: gdriveFolderUrl,
       google_drive_folder_id: gdriveFolderId,
-      syncedDbReport: syncedDbReport || savedReport || null
+      syncedDbReport
     };
   };
 
   const handleRetryFailedSubmit = async () => {
+    const targetRma = submitSyncStatus?.rmaNumber;
+    if (!targetRma) return;
+    // Delegate to the unified background sync queue if the job is present (prevents duplicate parallel submitReport calls)
+    const matchingJob = bgSyncJobsRef.current.find((j) => j.rmaNumber === targetRma);
+    if (matchingJob) {
+      setSubmitSyncStatus((prev) =>
+        prev?.rmaNumber === targetRma ? { ...prev, status: 'saving', error: null } : prev
+      );
+      handleRetryBgSyncJob(matchingJob.id);
+      return;
+    }
     if (!submitSyncStatus?.retryPayload) return;
     const pendingMedia = submitSyncStatus?.pendingMedia || null;
     const payload = { ...submitSyncStatus.retryPayload, deferEmail: Boolean(pendingMedia) };
-    const targetRma = submitSyncStatus.rmaNumber;
     setSubmitSyncStatus({ rmaNumber: targetRma, status: 'saving', error: null, retryPayload: payload, pendingMedia });
     try {
       const res = await catalogService.submitReport(payload);

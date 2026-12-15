@@ -3,10 +3,10 @@ import { INITIAL_PRODUCTS } from '../data/mockData';
 import { notificationService } from './notificationService';
 import { purchaseOrdersApi } from './purchaseOrdersApi';
 import { authService } from './authService';
-import { 
-  mapReasonToConditionGrade, 
-  isUnlabeledBarcode, 
-  isTrashedRecord, 
+import {
+  mapReasonToConditionGrade,
+  isUnlabeledBarcode,
+  isTrashedRecord,
   isArchivedRecord,
   isTestRecord,
   getTrashDaysRemaining,
@@ -21,13 +21,19 @@ import {
   switchDefaultProductVersion,
   deleteProductVersionFromList
 } from '../utils/productVersioning';
+import {
+  fetchWithTimeout,
+  withTimeout,
+  isTransientNetworkError,
+  retryWithBackoff
+} from '../utils/networkRetry';
 
 // Serialize Trash / Archive / Restore / Hard-Delete DB read-modify-write operations in FIFO order
 // so rapid consecutive clicks (e.g., Archive -> Restore) never overwrite newer state on Postgres.
 const _lifecycleQueue = { promise: Promise.resolve() };
 function enqueueLifecycleOp(task) {
   const next = _lifecycleQueue.promise.then(task, task);
-  _lifecycleQueue.promise = next.catch(() => {});
+  _lifecycleQueue.promise = next.catch(() => { });
   return next;
 }
 
@@ -115,8 +121,8 @@ function isSuperAdminTestModeActive() {
 }
 
 // Cross-tab broadcast channel for instant multi-device / multi-tab reactivity
-const syncChannel = typeof window !== 'undefined' && window.BroadcastChannel 
-  ? new BroadcastChannel('rma_portal_sync_bus') 
+const syncChannel = typeof window !== 'undefined' && window.BroadcastChannel
+  ? new BroadcastChannel('rma_portal_sync_bus')
   : null;
 
 /**
@@ -163,7 +169,7 @@ export const catalogService = {
    * Subscribe to real-time events across windows / tabs
    */
   onDataChange(callback) {
-    if (typeof window === 'undefined') return () => {};
+    if (typeof window === 'undefined') return () => { };
 
     const handleCustom = (e) => callback(e.detail);
     const handleBroadcast = (e) => callback(e.data);
@@ -296,28 +302,35 @@ export const catalogService = {
       const compressed = await this.compressImage(file, 1280, 0.7);
       const base64Data = await this.fileToBase64(compressed);
 
-      // 2. Primary: Attempt Google Workspace Drive upload via serverless integration (with 1 automatic retry)
+      // 2. Primary: Attempt Google Workspace Drive upload via serverless integration
+      //    with bounded 20s timeout and up to 3 attempts (exponential backoff).
       let lastErrorMessage = '';
-      for (let attempt = 1; attempt <= 2; attempt++) {
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        let shouldRetryDrive = false;
         try {
-          const gdriveRes = await fetch('/api/upload-photo', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              fileData: base64Data,
-              fileName: compressed.name || `RMA_${rmaNumber}_${category}_${Date.now()}.webp`,
-              mimeType: compressed.type || 'image/webp',
-              rmaNumber,
-              category,
-              targetFolderId: extraMeta.targetFolderId || null,
-              sku: extraMeta.sku || extraMeta.code || null,
-              productName: extraMeta.name || extraMeta.productName || null,
-              rmaType: extraMeta.rmaType || extraMeta.rma_type || 'customer_inbound',
-              customerName: extraMeta.customerName || extraMeta.storeBranch || extraMeta.store_branch || null,
-              storeBranch: extraMeta.storeBranch || extraMeta.store_branch || null,
-              supplierName: extraMeta.supplierName || extraMeta.supplier_name || null
-            })
-          });
+          const gdriveRes = await fetchWithTimeout(
+            '/api/upload-photo',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                fileData: base64Data,
+                fileName: compressed.name || `RMA_${rmaNumber}_${category}_${Date.now()}.webp`,
+                mimeType: compressed.type || 'image/webp',
+                rmaNumber,
+                category,
+                targetFolderId: extraMeta.targetFolderId || null,
+                sku: extraMeta.sku || extraMeta.code || null,
+                productName: extraMeta.name || extraMeta.productName || null,
+                rmaType: extraMeta.rmaType || extraMeta.rma_type || 'customer_inbound',
+                customerName: extraMeta.customerName || extraMeta.storeBranch || extraMeta.store_branch || null,
+                storeBranch: extraMeta.storeBranch || extraMeta.store_branch || null,
+                supplierName: extraMeta.supplierName || extraMeta.supplier_name || null
+              })
+            },
+            20000,
+            'Google Drive photo upload'
+          );
 
           if (gdriveRes.ok) {
             const gdriveJson = await gdriveRes.json();
@@ -334,47 +347,67 @@ export const catalogService = {
               };
             }
             lastErrorMessage = gdriveJson?.error || gdriveJson?.message || 'Google Drive upload returned no remote URL';
+            shouldRetryDrive = isTransientNetworkError({ message: lastErrorMessage });
           } else {
             lastErrorMessage = `Google Drive upload HTTP ${gdriveRes.status}`;
+            shouldRetryDrive = isTransientNetworkError(null, gdriveRes.status);
           }
         } catch (gdriveErr) {
           lastErrorMessage = gdriveErr?.message || 'Google Drive upload network error';
+          shouldRetryDrive = isTransientNetworkError(gdriveErr);
           console.warn(`Google Drive photo upload attempt ${attempt} failed:`, lastErrorMessage);
         }
-        if (attempt < 2) {
-          await new Promise((r) => setTimeout(r, 600));
+        if (attempt < 3 && shouldRetryDrive) {
+          await new Promise((r) => setTimeout(r, 800 * Math.pow(2, attempt - 1)));
+        } else if (!shouldRetryDrive) {
+          break;
         }
       }
 
-      // 3. Secondary Fallback: Supabase Storage ('rma-photos' bucket) — remote URL only, never base64
+      // 3. Secondary Fallback: Supabase Storage ('rma-photos' bucket) — 2 attempts with 15s timeout, remote URL only
       if (supabase) {
         const cleanName = compressed.name ? compressed.name.replace(/[^a-zA-Z0-9._-]/g, '_') : 'photo.webp';
         const folderPrefix = category === 'official_paperwork' ? 'paperwork' : 'reports';
-        const filePath = `${folderPrefix}/${Date.now()}-${Math.floor(Math.random() * 1000)}_${cleanName}`;
 
-        const { error } = await supabase.storage
-          .from('rma-photos')
-          .upload(filePath, compressed, {
-            cacheControl: '3600',
-            upsert: true,
-            contentType: compressed.type || 'image/webp'
-          });
+        for (let sbAttempt = 1; sbAttempt <= 2; sbAttempt++) {
+          const filePath = `${folderPrefix}/${Date.now()}-${Math.floor(Math.random() * 1000)}_${cleanName}`;
+          try {
+            const { error } = await withTimeout(
+              supabase.storage
+                .from('rma-photos')
+                .upload(filePath, compressed, {
+                  cacheControl: '3600',
+                  upsert: true,
+                  contentType: compressed.type || 'image/webp'
+                }),
+              15000,
+              'Supabase Storage photo upload'
+            );
 
-        if (!error) {
-          const { data: publicUrlData } = supabase.storage
-            .from('rma-photos')
-            .getPublicUrl(filePath);
+            if (!error) {
+              const { data: publicUrlData } = supabase.storage
+                .from('rma-photos')
+                .getPublicUrl(filePath);
 
-          const safePublicUrl = sanitizeRemoteImageUrl(publicUrlData?.publicUrl);
-          if (safePublicUrl) {
-            return {
-              url: safePublicUrl,
-              previewUrl: safePublicUrl,
-              provider: 'supabase'
-            };
+              const safePublicUrl = sanitizeRemoteImageUrl(publicUrlData?.publicUrl);
+              if (safePublicUrl) {
+                return {
+                  url: safePublicUrl,
+                  previewUrl: safePublicUrl,
+                  provider: 'supabase'
+                };
+              }
+              lastErrorMessage = 'Supabase Storage returned no public URL';
+            } else {
+              lastErrorMessage = error.message || lastErrorMessage;
+            }
+          } catch (sbErr) {
+            lastErrorMessage = sbErr?.message || lastErrorMessage;
+            console.warn(`Supabase Storage photo upload attempt ${sbAttempt} failed:`, lastErrorMessage);
           }
-        } else {
-          lastErrorMessage = error.message || lastErrorMessage;
+          if (sbAttempt < 2) {
+            await new Promise((r) => setTimeout(r, 900));
+          }
         }
       }
 
@@ -504,10 +537,10 @@ export const catalogService = {
     if (!imageUrl || typeof imageUrl !== 'string') return;
     try {
       // 1. Google Drive deletion (via serverless API endpoint)
-      const isGdrive = imageUrl.includes('drive.google.com') || 
-                       imageUrl.includes('googleusercontent.com') ||
-                       imageUrl.startsWith('RMA_') ||
-                       imageUrl.endsWith('.webp');
+      const isGdrive = imageUrl.includes('drive.google.com') ||
+        imageUrl.includes('googleusercontent.com') ||
+        imageUrl.startsWith('RMA_') ||
+        imageUrl.endsWith('.webp');
 
       if (isGdrive) {
         const res = await fetch(`/api/upload-photo?fileUrl=${encodeURIComponent(imageUrl)}`, {
@@ -1015,7 +1048,7 @@ export const catalogService = {
           try {
             const errJson = await res.json();
             bodyMsg = errJson?.message || errJson?.error || '';
-          } catch {}
+          } catch { }
           lastProxyError = bodyMsg || `Catalog lookup HTTP ${status}`;
           const isRetryableStatus = status === 429 || status >= 500 || status === 0;
           if (!isRetryableStatus) {
@@ -1154,8 +1187,8 @@ export const catalogService = {
             brand_name: erplyRes.product.brand_name,
             unit_name: erplyRes.product.unit_name,
             is_verified: true
-          }).catch(() => {});
-        } catch (cErr) {}
+          }).catch(() => { });
+        } catch (cErr) { }
       }
       return { status: 'found', product: erplyRes.product, source: 'erply_api' };
     }
@@ -1525,7 +1558,7 @@ export const catalogService = {
       else if (cleanBarcode) existingQ = existingQ.eq('barcode', cleanBarcode);
       const { data: existingRows } = await existingQ;
       if (existingRows && existingRows.length > 0) existingRow = existingRows[0];
-    } catch (e) {}
+    } catch (e) { }
 
     const incomingFields = {
       name: name ? name.trim() : existingRow?.name,
@@ -1773,7 +1806,7 @@ export const catalogService = {
         else q = q.eq('barcode', barcode);
         const { data: found } = await q;
         if (found && found[0]?.image_url) imageToDelete = found[0].image_url;
-      } catch (e) {}
+      } catch (e) { }
     }
 
     let deleteError = null;
@@ -1813,7 +1846,7 @@ export const catalogService = {
    */
   async deleteMultipleProducts(productsList) {
     if (!Array.isArray(productsList) || productsList.length === 0) return { success: true, count: 0 };
-    
+
     const ids = productsList.map(p => p.id).filter(id => id !== undefined && id !== null);
     const barcodeOnly = productsList
       .filter(p => (p.id === undefined || p.id === null) && p.barcode)
@@ -1924,7 +1957,7 @@ export const catalogService = {
             });
           }
         }
-      } catch {}
+      } catch { }
     }
 
     // 3. Isolated persistent local counters (Test Mode counter vs Live Mode counter)
@@ -1934,12 +1967,12 @@ export const catalogService = {
       if (!isNaN(stored) && stored > maxSeq) {
         maxSeq = stored;
       }
-    } catch {}
+    } catch { }
 
     const nextSeq = maxSeq + 1;
     try {
       localStorage.setItem(storageKey, String(nextSeq));
-    } catch {}
+    } catch { }
 
     const seqStr = String(nextSeq).padStart(5, '0');
     const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -1959,15 +1992,15 @@ export const catalogService = {
    * - Reporter Name & Contact are REQUIRED
    * - Accurate GPS ONLY: Filters out inaccurate desktop IP geolocation (> 150m accuracy is left blank)
    */
-  async submitReport({ 
+  async submitReport({
     rmaNumber: explicitRmaNumber = null,
     rma_type = 'customer_inbound',
     rmaType = null,
-    barcode, 
+    barcode,
     name = null,
     productName = null,
-    product, 
-    quantity = 1, 
+    product,
+    quantity = 1,
     reporterName,
     reporterContact,
     reason = '1- Damaged Box / Damaged Packaging',
@@ -2023,7 +2056,8 @@ export const catalogService = {
       rmaNumber = this.generateRMANumber(null, isTestSubmission);
     }
 
-    // Auto-resolve product from database / Live Catalog API if not passed in (skip synthetic RMA- / NO-LABEL- keys)
+    // Auto-resolve product from database / Live Catalog API ONLY when not already resolved
+    // and caller did not already provide a real item name (never stall fast DB saves with slow ERPLY lookups).
     let resolvedProduct = product;
     const isSyntheticKey = /^(RMA-|NO-?LABEL-)/i.test(cleanBarcode);
     const wasKnownOnEntry = Boolean(
@@ -2033,16 +2067,29 @@ export const catalogService = {
       resolvedProduct.name &&
       !resolvedProduct.name.startsWith('Unidentified Item')
     );
+    const initialUserProvidedName = (name || productName || '').trim();
+    const hasCallerResolvedName = Boolean(
+      initialUserProvidedName && !/^Unidentified Item\b/i.test(initialUserProvidedName)
+    );
     let autoResolvedFromCatalog = false;
-    if (!isSyntheticKey && (!resolvedProduct || !resolvedProduct.name || resolvedProduct.name.startsWith('Unidentified Item'))) {
+    if (
+      !isSyntheticKey &&
+      !wasKnownOnEntry &&
+      !hasCallerResolvedName &&
+      (!resolvedProduct || !resolvedProduct.name || resolvedProduct.name.startsWith('Unidentified Item'))
+    ) {
       try {
-        const found = await this.findProduct(cleanBarcode);
+        const found = await withTimeout(
+          this.findProduct(cleanBarcode),
+          2500,
+          'Product catalog auto-resolve'
+        );
         if (found) {
           resolvedProduct = found;
           autoResolvedFromCatalog = true;
         }
       } catch (e) {
-        console.warn('Could not auto-resolve product during submitReport:', e);
+        console.warn('Could not auto-resolve product during submitReport:', e?.message || e);
       }
     }
 
@@ -2102,7 +2149,11 @@ export const catalogService = {
             test_mode: ai_document_metadata?.test_mode,
             ai_document_metadata
           });
-          await supplierDirectoryService.loadDirectory({ isTestMode: submissionIsTest }).catch(() => {});
+          await withTimeout(
+            supplierDirectoryService.loadDirectory({ isTestMode: submissionIsTest }),
+            2000,
+            'Supplier directory load'
+          ).catch(() => { });
           const match = supplierDirectoryService.findBySupplierName(resolvedSupplierName, { isTestMode: submissionIsTest });
           if (match?.email_to) {
             existingFollowUpMeta.supplier_email_to = String(match.email_to).trim();
@@ -2110,7 +2161,7 @@ export const catalogService = {
           if (match?.email_cc) {
             existingFollowUpMeta.supplier_email_cc = String(match.email_cc).trim();
           }
-        } catch {}
+        } catch { }
       }
     } else {
       existingFollowUpMeta.enabled = false;
@@ -2128,12 +2179,12 @@ export const catalogService = {
       ...(isUnlabeled ? { is_unlabeled: true, provisional_barcode: finalBarcode } : {}),
       ...(isAccurateGps && (gps?.address || gps?.addressParts)
         ? {
-            gps_address: {
-              formatted: String(gps.address || gps.addressParts?.formatted || '').trim(),
-              ...(gps.addressParts || {}),
-              lines: Array.isArray(gps.addressLines) ? gps.addressLines : (gps.addressParts?.lines || [])
-            }
+          gps_address: {
+            formatted: String(gps.address || gps.addressParts?.formatted || '').trim(),
+            ...(gps.addressParts || {}),
+            lines: Array.isArray(gps.addressLines) ? gps.addressLines : (gps.addressParts?.lines || [])
           }
+        }
         : {}),
       follow_up: existingFollowUpMeta
     };
@@ -2196,64 +2247,127 @@ export const catalogService = {
       total_quantity: qtyNum
     };
 
-    // 1. Insert standalone single-item row into rma_reports with graceful fallback if columns not yet migrated
+    // 1. Idempotent insert into rma_reports:
+    //    - Strictly separates missing-column schema fallback from transient network/5xx retries.
+    //    - Before any retry (or on 23505 unique conflict), checks for an existing row by rma_number
+    //      and returns it cleanly so duplicate RMA rows can never be created.
+    const extractMissingColumn = (errMsg) => {
+      const msg = String(errMsg || '');
+      const colMatch =
+        msg.match(/Could not find the '([^']+)' column/i) ||
+        msg.match(/column rma_reports\.([a-zA-Z0-9_]+) does not exist/i);
+      return colMatch && colMatch[1] ? colMatch[1] : null;
+    };
+    const isUniqueConstraintError = (err) => {
+      const code = String(err?.code || '');
+      const msg = String(err?.message || '');
+      return code === '23505' || /duplicate key value violates unique constraint/i.test(msg);
+    };
+
     let insertedReport = null;
-    let { data: insertedData, error: reportError } = await supabase
-      .from('rma_reports')
-      .insert([reportRow])
-      .select()
-      .single();
+    const activePayload = { ...reportRow };
+    let schemaFallbacksUsed = 0;
+    const maxSchemaFallbacks = 8;
+    const maxNetworkAttempts = 3;
+    let networkAttempt = 1;
+    let lastInsertError = null;
 
-    if (reportError) {
-      console.warn('Initial insert of rma_reports failed, attempting smart retry:', reportError.message);
-      const fallbackRow = { ...reportRow };
-      const errMsg = String(reportError.message || '');
-      const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) || errMsg.match(/column rma_reports\.([a-zA-Z0-9_]+) does not exist/i);
-      if (colMatch && colMatch[1] && colMatch[1] in fallbackRow) {
-        delete fallbackRow[colMatch[1]];
-      }
-      if (errMsg.includes('paperwork_photos')) delete fallbackRow.paperwork_photos;
-      if (errMsg.includes('invoice_dr_number')) delete fallbackRow.invoice_dr_number;
-      if (errMsg.includes('si_number')) delete fallbackRow.si_number;
-      if (errMsg.includes('dr_number')) delete fallbackRow.dr_number;
-      if (errMsg.includes('po_number')) delete fallbackRow.po_number;
-      if (errMsg.includes('store_branch')) delete fallbackRow.store_branch;
-      if (errMsg.includes('expiry_date')) delete fallbackRow.expiry_date;
-      if (errMsg.includes('batch_lot_number')) delete fallbackRow.batch_lot_number;
-      if (errMsg.includes('ai_document_metadata')) delete fallbackRow.ai_document_metadata;
-      if (errMsg.includes('google_drive_folder')) {
-        delete fallbackRow.google_drive_folder_url;
-        delete fallbackRow.google_drive_folder_id;
-      }
-      if (errMsg.includes('rma_type')) delete fallbackRow.rma_type;
-      if (errMsg.includes('items')) delete fallbackRow.items;
-      if (errMsg.includes('is_parent')) delete fallbackRow.is_parent;
-      if (errMsg.includes('parent_rma_id')) delete fallbackRow.parent_rma_id;
-      if (errMsg.includes('total_items')) delete fallbackRow.total_items;
-      if (errMsg.includes('total_quantity')) delete fallbackRow.total_quantity;
-      if (errMsg.includes('gps_address')) delete fallbackRow.gps_address;
-      if (errMsg.includes('pieces_per_case')) delete fallbackRow.pieces_per_case;
-
-      const retry = await supabase.from('rma_reports').insert([fallbackRow]).select().single();
-      if (!retry.error) {
-        insertedReport = retry.data;
-      } else {
-        const retryErrMsg = String(retry.error.message || '');
-        const retryColMatch = retryErrMsg.match(/Could not find the '([^']+)' column/i) || retryErrMsg.match(/column rma_reports\.([a-zA-Z0-9_]+) does not exist/i);
-        if (retryColMatch && retryColMatch[1] && retryColMatch[1] in fallbackRow) {
-          delete fallbackRow[retryColMatch[1]];
-          const retry2 = await supabase.from('rma_reports').insert([fallbackRow]).select().single();
-          if (!retry2.error) {
-            insertedReport = retry2.data;
-          } else {
-            throw new Error(`Database error saving return report: ${retry2.error.message}`);
-          }
-        } else {
-          throw new Error(`Database error saving return report: ${retry.error.message}`);
+    while (networkAttempt <= maxNetworkAttempts) {
+      // On any retry attempt, check if Postgres already committed the row before re-inserting
+      if (networkAttempt > 1) {
+        const existingRow = await this._findExistingReportByRmaNumber(rmaNumber);
+        if (existingRow) {
+          insertedReport = existingRow;
+          lastInsertError = null;
+          break;
         }
       }
-    } else {
-      insertedReport = insertedData;
+
+      try {
+        const { data: insertedData, error: reportError } = await withTimeout(
+          supabase
+            .from('rma_reports')
+            .insert([activePayload])
+            .select()
+            .single(),
+          15000,
+          `Save RMA ${rmaNumber}`
+        );
+
+        if (!reportError && insertedData) {
+          insertedReport = insertedData;
+          lastInsertError = null;
+          break;
+        }
+
+        lastInsertError = reportError || new Error('Insert returned empty result');
+
+        // Handle unique conflict (23505) idempotently by returning the existing row
+        if (isUniqueConstraintError(reportError)) {
+          const existingRow = await this._findExistingReportByRmaNumber(rmaNumber);
+          if (existingRow) {
+            insertedReport = existingRow;
+            lastInsertError = null;
+            break;
+          }
+        }
+
+        // Handle missing-column schema cache mismatch ONLY when Postgres/PostgREST explicitly reports it
+        const missingCol = extractMissingColumn(reportError?.message);
+        if (missingCol && schemaFallbacksUsed < maxSchemaFallbacks) {
+          let strippedAny = false;
+          if (missingCol in activePayload) {
+            delete activePayload[missingCol];
+            strippedAny = true;
+          }
+          if (missingCol.includes('google_drive_folder')) {
+            if ('google_drive_folder_url' in activePayload) {
+              delete activePayload.google_drive_folder_url;
+              strippedAny = true;
+            }
+            if ('google_drive_folder_id' in activePayload) {
+              delete activePayload.google_drive_folder_id;
+              strippedAny = true;
+            }
+          }
+          if (strippedAny) {
+            schemaFallbacksUsed += 1;
+            console.warn(`rma_reports missing column '${missingCol}', retrying insert without it (${schemaFallbacksUsed}/${maxSchemaFallbacks})`);
+            continue;
+          }
+        }
+
+        // Transient network / 5xx / timeout error: retry with exponential backoff (and idempotent lookup)
+        if (networkAttempt < maxNetworkAttempts && isTransientNetworkError(reportError)) {
+          const delayMs = 900 * Math.pow(2, networkAttempt - 1);
+          console.warn(`Transient DB error saving ${rmaNumber} (attempt ${networkAttempt}/${maxNetworkAttempts}), retrying in ${delayMs}ms:`, reportError?.message);
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+          networkAttempt += 1;
+          continue;
+        }
+
+        break;
+      } catch (thrownErr) {
+        lastInsertError = thrownErr;
+        if (networkAttempt < maxNetworkAttempts && isTransientNetworkError(thrownErr)) {
+          const delayMs = 900 * Math.pow(2, networkAttempt - 1);
+          console.warn(`Network/timeout error saving ${rmaNumber} (attempt ${networkAttempt}/${maxNetworkAttempts}), retrying in ${delayMs}ms:`, thrownErr?.message || thrownErr);
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+          networkAttempt += 1;
+          continue;
+        }
+        break;
+      }
+    }
+
+    if (!insertedReport) {
+      // Final idempotency check in case the last timed-out request actually committed on Postgres
+      const existingAfterFailure = await this._findExistingReportByRmaNumber(rmaNumber);
+      if (existingAfterFailure) {
+        insertedReport = existingAfterFailure;
+      } else {
+        throw new Error(`Database error saving return report: ${lastInsertError?.message || 'Network or server error'}`);
+      }
     }
 
     const finalReport = {
@@ -2326,6 +2440,33 @@ export const catalogService = {
       status: reportRow.status,
       report: finalReport
     };
+  },
+
+  /**
+   * Look up an existing rma_reports row by rma_number (canonical earliest id)
+   * to keep submitReport retries strictly idempotent with zero duplicate inserts.
+   */
+  async _findExistingReportByRmaNumber(rmaNumber) {
+    const cleanRma = String(rmaNumber || '').trim();
+    if (!cleanRma) return null;
+    try {
+      const { data, error } = await withTimeout(
+        supabase
+          .from('rma_reports')
+          .select('*')
+          .eq('rma_number', cleanRma)
+          .order('id', { ascending: true })
+          .limit(1),
+        10000,
+        `Lookup existing RMA ${cleanRma}`
+      );
+      if (!error && Array.isArray(data) && data.length > 0) {
+        return data[0];
+      }
+    } catch (err) {
+      console.warn(`Existing RMA lookup notice for ${cleanRma}:`, err?.message || err);
+    }
+    return null;
   },
 
   /**
@@ -2543,19 +2684,19 @@ export const catalogService = {
 
     const nextReorderMeta = isMarkingReordered
       ? {
-          status: 'reordered',
-          reordered_at: nowIso,
-          reordered_by: cleanActor,
-          po_number: cleanPo || prevReorder.po_number || '',
-          ...(cleanNotes ? { notes: cleanNotes } : (prevReorder.notes ? { notes: prevReorder.notes } : {}))
-        }
+        status: 'reordered',
+        reordered_at: nowIso,
+        reordered_by: cleanActor,
+        po_number: cleanPo || prevReorder.po_number || '',
+        ...(cleanNotes ? { notes: cleanNotes } : (prevReorder.notes ? { notes: prevReorder.notes } : {}))
+      }
       : {
-          status: 'pending',
-          reset_at: nowIso,
-          reset_by: cleanActor,
-          ...(cleanPo ? { po_number: cleanPo } : {}),
-          ...(cleanNotes ? { notes: cleanNotes } : {})
-        };
+        status: 'pending',
+        reset_at: nowIso,
+        reset_by: cleanActor,
+        ...(cleanPo ? { po_number: cleanPo } : {}),
+        ...(cleanNotes ? { notes: cleanNotes } : {})
+      };
 
     const updatedMeta = {
       ...prevMeta,
@@ -3401,7 +3542,7 @@ export const catalogService = {
             // Delete orphan unverified product
             await supabase.from('products').delete().eq('barcode', barcodeToCheck).eq('is_verified', false);
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
       // Permanently delete associated proof photos, paperwork photos, and Google Drive folders
@@ -3424,7 +3565,7 @@ export const catalogService = {
    */
   async deleteMultipleReports(reportsList) {
     if (!Array.isArray(reportsList) || reportsList.length === 0) return { success: true, count: 0 };
-    
+
     const rawIds = reportsList.map(r => r.id).filter(id => id !== undefined && id !== null);
     // Strictly filter numeric IDs to prevent Postgres bigint errors on synthetic composite IDs
     const numericIds = rawIds.filter(id => /^\d+$/.test(String(id)));
@@ -3703,8 +3844,19 @@ export const catalogService = {
       return sanitizeRemotePhotoList(arr);
     };
 
+    const rawPhotosCount = Array.isArray(photos) ? photos.filter(Boolean).length : (photos ? 1 : 0);
+    const rawPaperworkCount = Array.isArray(paperwork_photos) ? paperwork_photos.filter(Boolean).length : (paperwork_photos ? 1 : 0);
     const nextPhotos = cleanList(photos);
     const nextPaperwork = cleanList(paperwork_photos);
+
+    // Guard against silent data-loss: never strip base64 inputs into [] and report success
+    if (rawPhotosCount > 0 && (!Array.isArray(nextPhotos) || nextPhotos.length === 0)) {
+      throw new Error('Refusing to sync report photos: no valid remote photo URLs provided (base64 data URLs are not allowed).');
+    }
+    if (rawPaperworkCount > 0 && (!Array.isArray(nextPaperwork) || nextPaperwork.length === 0)) {
+      throw new Error('Refusing to sync paperwork photos: no valid remote photo URLs provided (base64 data URLs are not allowed).');
+    }
+
     const basePayload = {};
     if (nextPhotos !== undefined) basePayload.photos = nextPhotos;
     if (nextPaperwork !== undefined) basePayload.paperwork_photos = nextPaperwork;
@@ -3722,29 +3874,57 @@ export const catalogService = {
       return null;
     }
 
+    const verifyPersistedMedia = (row) => {
+      if (!row || typeof row !== 'object') return false;
+      if (Array.isArray(nextPhotos) && nextPhotos.length > 0) {
+        const persisted = sanitizeRemotePhotoList(row.photos);
+        if (persisted.length === 0) return false;
+      }
+      if (Array.isArray(nextPaperwork) && nextPaperwork.length > 0) {
+        const persistedPw = sanitizeRemotePhotoList(row.paperwork_photos);
+        if (persistedPw.length === 0) return false;
+      }
+      return true;
+    };
+
+    // Resolve canonical numeric row ID if only rma_number was provided (prevents maybeSingle failures on legacy dupes)
+    let resolvedRowId = cleanId;
+    if (!resolvedRowId && cleanRma) {
+      const existing = await this._findExistingReportByRmaNumber(cleanRma);
+      if (existing?.id) resolvedRowId = existing.id;
+    }
+
     let currentPayload = { ...basePayload };
     let lastError = null;
 
-    // 1. Direct Supabase PATCH with retry & missing-column stripping
+    // 1. Direct Supabase PATCH with bounded 12s timeout, retry & missing-column stripping
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         let query = supabase.from('rma_reports').update(currentPayload);
-        query = cleanId ? query.eq('id', cleanId) : query.eq('rma_number', cleanRma);
-        const { data, error } = await query.select('*').maybeSingle();
+        query = resolvedRowId ? query.eq('id', resolvedRowId) : query.eq('rma_number', cleanRma);
+        const { data, error } = await withTimeout(
+          query.select('*').maybeSingle(),
+          12000,
+          `Sync report media (${cleanRma || resolvedRowId})`
+        );
         if (!error) {
-          if (data) return data;
-          // If cleanId matched 0 rows and we also have cleanRma, try once by rma_number
-          if (cleanId && cleanRma) {
-            const { data: byRma, error: byRmaErr } = await supabase
-              .from('rma_reports')
-              .update(currentPayload)
-              .eq('rma_number', cleanRma)
-              .select('*')
-              .maybeSingle();
-            if (!byRmaErr && byRma) return byRma;
+          if (data && verifyPersistedMedia(data)) return data;
+          if (data && !verifyPersistedMedia(data)) {
+            lastError = new Error('Database update returned row without persisted remote photo URLs.');
+          } else if (resolvedRowId && cleanRma) {
+            const { data: byRma, error: byRmaErr } = await withTimeout(
+              supabase
+                .from('rma_reports')
+                .update(currentPayload)
+                .eq('rma_number', cleanRma)
+                .select('*')
+                .limit(1)
+                .maybeSingle(),
+              12000,
+              `Sync report media by RMA (${cleanRma})`
+            );
+            if (!byRmaErr && byRma && verifyPersistedMedia(byRma)) return byRma;
             if (byRmaErr) lastError = byRmaErr;
-          } else {
-            return null;
           }
         } else {
           lastError = error;
@@ -3762,34 +3942,41 @@ export const catalogService = {
       }
 
       if (attempt < 2) {
-        await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+        await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
       }
     }
 
-    // 2. Server-side fallback via Vercel /api/upload-photo (bypasses browser->Supabase timeouts)
+    // 2. Server-side fallback via Vercel /api/upload-photo (15s bounded timeout, bypasses browser->Supabase timeouts)
     try {
-      const apiRes = await fetch('/api/upload-photo', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'sync_report_photos',
-          reportId: cleanId,
-          rmaNumber: cleanRma,
-          photos: nextPhotos,
-          paperwork_photos: nextPaperwork,
-          google_drive_folder_url: google_drive_folder_url || null,
-          google_drive_folder_id: google_drive_folder_id || null,
-          audit_trail: Array.isArray(audit_trail) ? audit_trail : undefined,
-          clearMediaPending: Boolean(clearMediaPending),
-          mergeExisting
-        })
-      });
+      const apiRes = await fetchWithTimeout(
+        '/api/upload-photo',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'sync_report_photos',
+            reportId: resolvedRowId,
+            rmaNumber: cleanRma,
+            photos: nextPhotos,
+            paperwork_photos: nextPaperwork,
+            google_drive_folder_url: google_drive_folder_url || null,
+            google_drive_folder_id: google_drive_folder_id || null,
+            audit_trail: Array.isArray(audit_trail) ? audit_trail : undefined,
+            clearMediaPending: Boolean(clearMediaPending),
+            mergeExisting
+          })
+        },
+        15000,
+        'Server photo sync'
+      );
       if (apiRes.ok) {
         const apiJson = await apiRes.json();
-        if (apiJson?.success) {
-          return apiJson.report || null;
+        if (apiJson?.success && apiJson.report && verifyPersistedMedia(apiJson.report)) {
+          return apiJson.report;
         }
-        if (apiJson?.error) {
+        if (apiJson?.success && !verifyPersistedMedia(apiJson.report)) {
+          lastError = new Error('Server photo sync did not confirm persisted remote photo URLs.');
+        } else if (apiJson?.error) {
           lastError = new Error(apiJson.error);
         }
       } else {
@@ -3932,7 +4119,7 @@ export const catalogService = {
       }
       const { data } = await query.maybeSingle();
       if (data) existingRow = data;
-    } catch {}
+    } catch { }
 
     const baseMeta = (existingRow?.ai_document_metadata && typeof existingRow.ai_document_metadata === 'object')
       ? { ...existingRow.ai_document_metadata }
@@ -4281,8 +4468,8 @@ export const catalogService = {
     let baseNotes = String(existing?.notes || '').replace(/\s*\[REORDER:[^\]]*\]/gi, '').trim();
     const preservedNotes = recordIsTest
       ? (baseNotes.includes('[TEST_MODE]')
-          ? baseNotes
-          : `${baseNotes ? `${baseNotes} ` : ''}[TEST_MODE] Sandbox Return`)
+        ? baseNotes
+        : `${baseNotes ? `${baseNotes} ` : ''}[TEST_MODE] Sandbox Return`)
       : baseNotes;
 
     const updates = {
@@ -4383,9 +4570,9 @@ export const catalogService = {
             supplier_email_cc: ccForDir
           },
           { isTestMode: recordIsTest }
-        ).catch(() => {});
+        ).catch(() => { });
       }
-    } catch {}
+    } catch { }
 
     this.notifyChange('triage-updated', { id: resolvedId, rmaNumber, status: savedRow?.status || updates.status });
     return savedRow || { ...existing, ...updates, id: resolvedId };
@@ -4489,9 +4676,9 @@ export const catalogService = {
         supplierDirectoryService.upsertFromSubmission(
           { supplier_name: effectiveSup, supplier_email_to: toEmailStr, supplier_email_cc: ccEmailStr },
           { isTestMode: recordIsTest }
-        ).catch(() => {});
+        ).catch(() => { });
       }
-    } catch {}
+    } catch { }
     this.notifyChange('triage-updated', { id: resolvedId, rmaNumber, status: savedRow?.status || existing?.status });
     return savedRow || { ...existing, ...updates, id: resolvedId };
   },
@@ -5022,7 +5209,7 @@ export const catalogService = {
           if (isRealSupplierName(prodSup)) {
             resolvedRtvSupplier = prodSup.trim();
           }
-        } catch {}
+        } catch { }
       }
       const finalRtvSupplier = resolvedRtvSupplier || 'Pending Assignment';
 

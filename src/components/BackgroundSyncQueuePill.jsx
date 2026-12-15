@@ -31,6 +31,7 @@ export default function BackgroundSyncQueuePill({
   const activeJobs = jobs.filter((j) => j.status === 'queued' || j.status === 'syncing');
   const failedJobs = jobs.filter((j) => j.status === 'failed');
   const doneJobs = jobs.filter((j) => j.status === 'done');
+  const savingDbCount = activeJobs.filter((j) => !j.dbSaved).length;
 
   const hasFailed = failedJobs.length > 0;
   const hasActive = activeJobs.length > 0;
@@ -48,16 +49,20 @@ export default function BackgroundSyncQueuePill({
   } else if (hasActive) {
     pillClasses = 'bg-blue-600 hover:bg-blue-700 text-white border-blue-500/60';
     pillIcon = <Loader2 className="w-4 h-4 shrink-0 animate-spin" />;
-    pillLabel = `Syncing ${activeJobs.length} RMA${activeJobs.length === 1 ? '' : 's'} (photos & emails)...`;
+    pillLabel = savingDbCount > 0
+      ? `Saving ${savingDbCount} RMA${savingDbCount === 1 ? '' : 's'} to database...`
+      : `Saved — uploading photos & emails (${activeJobs.length})...`;
   }
 
   const getPhaseLabel = (job) => {
-    if (job.status === 'done') return 'Saved, photos & email sent';
-    if (job.status === 'queued') return 'Queued — waiting turn';
+    if (job.status === 'done') return 'Saved, photos confirmed & email sent';
     if (job.status === 'failed') return job.error || 'Sync failed — tap Retry';
-    if (job.phase === 'saving') return 'Saving RMA record...';
-    if (job.phase === 'uploading_photos') return 'Uploading photos...';
-    if (job.phase === 'sending_email') return 'Sending alert email...';
+    if (job.phase === 'saving') return 'Saving RMA record to database...';
+    if (job.phase === 'queued_media') return 'Saved to DB — waiting to upload photos';
+    if (job.phase === 'queued_email') return 'Saved to DB — waiting to send alert email';
+    if (job.phase === 'uploading_photos') return 'Saved to DB — uploading & confirming photos...';
+    if (job.phase === 'sending_email') return 'Saved to DB — sending alert email...';
+    if (job.status === 'queued') return job.dbSaved ? 'Saved to DB — queued for photos & email' : 'Saving RMA record...';
     return 'Syncing...';
   };
 
@@ -94,7 +99,7 @@ export default function BackgroundSyncQueuePill({
               const isJobDone = job.status === 'done';
               const isJobSyncing = job.status === 'syncing';
               return (
-                <div key={job.id} className="px-4 py-3 flex items-start justify-between gap-3">
+                <div key={job.id} data-testid={`bg-sync-job-${job.rmaNumber}`} className="px-4 py-3 flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       {isJobDone && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
@@ -166,6 +171,7 @@ export default function BackgroundSyncQueuePill({
               {hasFailed && onRetryAllFailed ? (
                 <button
                   type="button"
+                  data-testid="bg-sync-retry-all-btn"
                   onClick={onRetryAllFailed}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-colors"
                 >
@@ -193,6 +199,7 @@ export default function BackgroundSyncQueuePill({
 
       <button
         type="button"
+        data-testid="bg-sync-pill-toggle"
         onClick={() => setExpanded((prev) => !prev)}
         className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full border shadow-lg text-xs font-bold transition-all ${pillClasses}`}
       >

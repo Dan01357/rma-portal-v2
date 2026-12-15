@@ -14,6 +14,22 @@
 > - **Item #70 (2026-12-12), Batch 2026-12-11B, Batch 2026-12-12, & Batch 2026-12-12B:** **✅ FINISHED / COMPLETED** — Verified with zero-egress stateful Playwright mocks (`tests/20-batch-2026-12-12-verification.spec.js`, 4/4 passed, 0 MB live Supabase egress, no live Supabase Auth session required) & unit tests (`tests/unit/auditMatrixUpgrade.test.mjs`, 3/3 passed), including fix for stale `_savedProductsCache` invalidation on `'product-created'` and `'products-bulk-deleted'` in `src/services/catalogService.js`.
 > - **Item #71 (2026-12-14):** **✅ FINISHED / COMPLETED** — Manual Resend Initial RMA Alert Email verified with zero-egress Playwright (`tests/21-resend-initial-rma-email.spec.js`, 1/1 passed, strict console/network guards clean) & unit tests (`tests/unit/resendInitialRmaEmail.test.mjs`, 3/3 passed), plus `npm run lint:undef` (0/141 errors).
 > - **Item #72 (2026-12-15):** **✅ FINISHED / COMPLETED** — Fast, Consistent & Honest Barcode Lookup (Saved Products + Live Catalog API + Retry UX) verified with zero-egress Playwright (`tests/22-barcode-lookup-reliability.spec.js`, 1/1 passed, 0 unexpected console/pageerror logs) & unit tests (`tests/unit/barcodeLookupReliability.test.mjs`, 6/6 passed), plus `npm run lint:undef` (0/141 errors).
+> - **Item #73 (2026-12-15):** **✅ FINISHED / COMPLETED** — RMA Submission Reliability (Fast-Lane DB Save, Idempotent Zero-Duplicate Retry, Guaranteed Remote DB Photos & Thumbnails, Working Retry All, & `online` Auto-Resume) verified with zero-egress Playwright (`tests/23-rma-submission-reliability.spec.js`, 1/1 passed) & unit tests (`tests/unit/rmaSubmissionReliability.test.mjs`, 6/6 passed), plus `npm run lint:undef` (0/142 errors).
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-15 (Item #73 — SKIP)
+- **Status:** ✅ Verified via Playwright (`tests/23-rma-submission-reliability.spec.js`, 1/1 passed) & Unit Tests (`tests/unit/rmaSubmissionReliability.test.mjs`, 6/6 passed)
+
+### 73. RMA Submission Reliability (Two-Lane Fast DB Save, Zero Duplicates, Guaranteed DB Photos & Retry All)
+- **Files Changed:** `src/utils/networkRetry.js`, `src/services/catalogService.js`, `src/services/notificationService.js`, `src/App.jsx`, `src/components/BackgroundSyncQueuePill.jsx`, `api/upload-photo.js`, `migrate_unique_rma_number.sql`, `tests/unit/rmaSubmissionReliability.test.mjs`, `tests/23-rma-submission-reliability.spec.js`
+- **Unit Verification:** `node --test tests/unit/rmaSubmissionReliability.test.mjs` (6/6 passed).
+- **What to Verify with Playwright:**
+  1. **Instant Fast-Lane DB Save While Prior Photos/Emails Run**: Delay RMA #1's `/api/upload-photo` by 3s → submit RMA #2 immediately → assert RMA #2's `POST /rest/v1/rma_reports` completes before RMA #1's delayed Drive upload finishes.
+  2. **Idempotent `rma_number` Retry (Zero Duplicates)**: Simulate DB commit + HTTP `503` drop on attempt 1 → assert automatic retry looks up existing `rma_number` and total DB rows for both submitted RMAs is strictly `2` (zero duplicate rows).
+  3. **Drive Upload Failure → Supabase Storage Fallback & DB Photos/Thumbnails**: Return `503` for `/api/upload-photo` → mock Supabase Storage `rma-photos` upload success → assert `rma_reports.photos` stores the remote `/rma-photos/` URL and `POST /api/send-email` contains zero `data:image/` base64 strings.
+  4. **Total Upload Failure → Honest Failure State & Working Retry All**: Fail both Drive & Storage on 2 RMAs → assert both DB rows save immediately, neither is falsely marked `photosSynced` or emailed without DB photos, and clicking `[data-testid="bg-sync-retry-all-btn"]` (`Retry All (2)`) after restoring uploads completes both jobs cleanly.
+  5. **Automatic Backoff & `online` Auto-Resume**: Fail upload on a submitted RMA → restore uploads and dispatch `window.dispatchEvent(new Event('online'))` → assert the failed job automatically resumes, uploads & syncs DB photos, and dispatches the alert email without manual Retry.
 
 ---
 

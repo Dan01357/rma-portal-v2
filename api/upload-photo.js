@@ -423,14 +423,37 @@ export default async function handler(req, res) {
         return res.status(400).json({ success: false, error: 'Missing reportId or rmaNumber' });
       }
 
+      const isInlineBase64DataUrl = (u) => /^\s*data:image\/[a-z0-9.+-]+;base64,/i.test(String(u || ''));
       const toCleanUrlList = (val) => {
         if (!val) return [];
         const arr = Array.isArray(val) ? val : [val];
-        return arr.map((u) => String(u || '').trim()).filter(Boolean);
+        return arr
+          .map((u) => String(u || '').trim())
+          .filter((u) => Boolean(u) && !isInlineBase64DataUrl(u));
       };
+
+      const rawPhotoCount = Array.isArray(parsedBody?.photos)
+        ? parsedBody.photos.filter(Boolean).length
+        : (parsedBody?.photos ? 1 : 0);
+      const rawPaperworkCount = Array.isArray(parsedBody?.paperwork_photos)
+        ? parsedBody.paperwork_photos.filter(Boolean).length
+        : (parsedBody?.paperwork_photos ? 1 : 0);
 
       const incomingPhotos = parsedBody?.photos !== undefined ? toCleanUrlList(parsedBody.photos) : null;
       const incomingPaperwork = parsedBody?.paperwork_photos !== undefined ? toCleanUrlList(parsedBody.paperwork_photos) : null;
+
+      if (rawPhotoCount > 0 && (!incomingPhotos || incomingPhotos.length === 0)) {
+        return res.status(400).json({
+          success: false,
+          error: 'Only remote photo URLs can be synced to database (base64 data URLs are not allowed).'
+        });
+      }
+      if (rawPaperworkCount > 0 && (!incomingPaperwork || incomingPaperwork.length === 0)) {
+        return res.status(400).json({
+          success: false,
+          error: 'Only remote paperwork photo URLs can be synced to database (base64 data URLs are not allowed).'
+        });
+      }
       const incomingFolderUrl = parsedBody?.google_drive_folder_url ? String(parsedBody.google_drive_folder_url).trim() : null;
       const incomingFolderId = parsedBody?.google_drive_folder_id ? String(parsedBody.google_drive_folder_id).trim() : null;
       const incomingAuditTrail = Array.isArray(parsedBody?.audit_trail) ? parsedBody.audit_trail : null;
