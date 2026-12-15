@@ -925,3 +925,24 @@
      - Click **Add Product**, enter a **new barcode** with an **existing SKU**, verify the **Shared SKU (Barcode Transition)** panel pre-selects `New / Current Barcode` (`[data-testid="product-barcode-role-select"]`) replacing the existing sibling barcode (`[data-testid="product-replaces-barcode-select"]`), and save.
      - Assert a separate row is created for the new barcode, the new row displays `[data-testid="barcode-role-new"]` (`New Barcode` + `← Old: <oldBarcode>`), and the old row displays `[data-testid="barcode-role-old"]` (`Old Barcode` + `→ New: <newBarcode>`).
      - Scan the old barcode on the intake form and assert it still auto-fills cleanly while displaying the non-blocking `[data-testid="scanner-old-barcode-notice"]` pill.
+
+
+---
+
+## ✅ VERIFIED — Batch 2026-12-15 (Consolidated Supplier Reports: 2-Group Classification Fix, 2-Tab `.xlsx` with `SN` & Expiry/Driver/Pickup Columns, Missing Price Warnings & UX Audit)
+- **Status:** ✅ Verified via Playwright (`tests/21-supplier-reports-two-group-verification.spec.js` — 2/2 passed Desktop & Mobile + live ExcelJS `.xlsx` check) & Unit Tests (`tests/unit/weeklySupplierReport.test.mjs` — 9/9 passed); `npm run build` passed
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/utils/exportXlsx.js`, `src/utils/weeklySupplierReport.js`, `src/components/SupplierReportsTab.jsx`, `api/_lib/weeklySupplierReportHandler.js`, `tests/unit/weeklySupplierReport.test.mjs`, `docs/EXCEL_REPORTS_COLUMN_GUIDE.md`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`
+- **What to Verify with Playwright:**
+  1. **Accurate 2-Group Classification (Not Picked Up vs. Already Picked Up):**
+     - Open **Admin → Supplier RTV → Supplier Reports** and inspect a supplier with picked-up Debit Claims / Replacements (e.g., *Suy Sing Commercial Corp*).
+     - Assert picked-up `Debit Claim` items are counted under **`picked up`** (and rendered in **Group 2: `2. ALREADY PICKED UP — Resolved & Claimed`** inside Report Preview), NEVER under `Not Picked Up` (`Completed/Resolved: 0` bug fixed).
+     - Assert raw intake `disposition` scrap text does NOT misclassify active unpicked items as manually scrapped.
+  2. **Missing Price (`₱0.00`) Warnings Across Admin Table, Preview Modal & Email HTML:**
+     - Assert `[data-testid="supplier-filter-missing_price"]` (`Missing Prices`) filter pill appears with live count and filters to suppliers with unpriced items.
+     - Assert supplier rows with `₱0.00` items show `[data-testid="supplier-row-unpriced-badge"]` (`N unpriced`) on both Desktop and Mobile.
+     - Open **Report Preview** on a supplier with unpriced items and assert `[data-testid="preview-unpriced-warning-badge"]` renders in the modal header strip, the email HTML displays the **`Price Notice:`** warning banner, and unpriced rows show **`Price Pending (₱0.00)`**.
+  3. **Visual UX Fixes (Desktop `1440×900` & Mobile `390×844`):**
+     - Assert `Weekly Schedule & Default Report Scope` is collapsed by default so the Supplier Reports table is visible immediately.
+     - Open **Report Preview** on Desktop and Mobile → assert the `<iframe sandbox="allow-same-origin">` auto-sizes to full email height (no nested 520px double scrollbar), the `.xlsx` attachment filename wraps cleanly (`break-all`, zero horizontal overflow on 390px Mobile), and the 2-card KPI strip stacks cleanly without clipping.
+  4. **2-Tab `.xlsx` Workbook Download (`Not Picked Up` & `Already Picked Up`):**
+     - Click `.xlsx` download on a supplier row and verify the downloaded workbook contains 2 worksheets (`Not Picked Up` and `Already Picked Up`), both starting with Column A = `SN` (`1, 2, 3...`), `Expiration Date`, `Price Status`, and Tab 2 containing dedicated `Driver Name` and `Pickup Date & Time` columns.

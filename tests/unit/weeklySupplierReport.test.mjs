@@ -201,9 +201,9 @@ test('distinguishes Auto-Scrapped (Section C — Still Held at Warehouse) from M
   });
 
   assert.ok(email.subject.startsWith('[TEST] [Weekly RMA Summary] Mondelez'));
-  assert.ok(email.html.includes('Section A: Action Required'));
-  assert.ok(email.html.includes('Section B: Completed / Resolved RMAs'));
-  assert.ok(email.html.includes('Section C: Items Past the 10-Day Pickup Window (Still Held at Warehouse — Available for Pickup)'));
+  assert.ok(email.html.includes('1. NOT PICKED UP YET'));
+  assert.ok(email.html.includes('1B. Past the 10-Day Pickup Window'));
+  assert.ok(email.html.includes('2. ALREADY PICKED UP'));
   assert.ok(email.html.includes('these physical units are still safely held at our warehouse'));
   assert.ok(email.html.includes('No Longer Available for Pickup'));
 
@@ -604,92 +604,94 @@ test('generates genuine, parseable OOXML .xlsx with Non-VAT & 12% VAT prices, cl
     'xl/workbook.xml',
     'xl/_rels/workbook.xml.rels',
     'xl/styles.xml',
-    'xl/worksheets/sheet1.xml'
+    'xl/worksheets/sheet1.xml',
+    'xl/worksheets/sheet2.xml'
   ]) {
     assert.ok(entries.has(requiredPart), `Missing required OOXML part: ${requiredPart}`);
     assert.ok(entries.get(requiredPart).startsWith('<?xml version="1.0"'), `Invalid XML header in ${requiredPart}`);
   }
 
-  const sheetXml = entries.get('xl/worksheets/sheet1.xml');
-  assert.ok(sheetXml.includes('Unit Price (Non-VAT, PHP)'));
-  assert.ok(sheetXml.includes('Total Price (w/ 12% VAT, PHP)'));
-  assert.ok(sheetXml.includes('RTV-2026-0042-ABCD'));
-  assert.ok(sheetXml.includes('RTV-2026-0043-WXYZ'));
-  assert.ok(sheetXml.includes('RTV-2026-0099-REPL'));
-  assert.ok(sheetXml.includes('TOTAL'));
-  assert.ok(sheetXml.includes('<v>1344</v>'), 'Expected grand total VAT value 560+224+448+112 = 1344 in sheet1.xml');
+  const sheet1Xml = entries.get('xl/worksheets/sheet1.xml');
+  const sheet2Xml = entries.get('xl/worksheets/sheet2.xml');
+  assert.ok(sheet1Xml.includes('Unit Price (Non-VAT, PHP)'));
+  assert.ok(sheet2Xml.includes('Total Price (w/ 12% VAT, PHP)'));
+  assert.ok(sheet2Xml.includes('RTV-2026-0042-ABCD'));
+  assert.ok(sheet2Xml.includes('RTV-2026-0043-WXYZ'));
+  assert.ok(sheet2Xml.includes('RTV-2026-0099-REPL'));
+  assert.ok(sheet2Xml.includes('TOTAL'));
 
-  // Parse the actual .xlsx buffer using ExcelJS to prove Microsoft Excel opens it cleanly without corruption
+  // Parse the actual .xlsx buffer using ExcelJS to prove Microsoft Excel opens both tabs cleanly
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(Buffer.from(decodedFromBase64));
-  assert.ok(wb.worksheets.length >= 1, 'ExcelJS expected at least 1 worksheet');
-  const ws = wb.worksheets[0];
-  assert.ok(ws.rowCount >= 6, `Expected at least 6 rows (header + 4 RMAs + TOTAL), got ${ws.rowCount}`);
+  assert.equal(wb.worksheets.length, 2, 'ExcelJS expected 2 worksheets (Not Picked Up & Already Picked Up)');
+  assert.equal(wb.worksheets[0].name, 'Not Picked Up');
+  assert.equal(wb.worksheets[1].name, 'Already Picked Up');
 
-  // Locate header row and verify exact required headers
-  let headerRowIdx = -1;
-  let headers = [];
-  for (let r = 1; r <= Math.min(10, ws.rowCount); r++) {
-    const vals = ws.getRow(r).values.slice(1).map((v) => String(v ?? '').trim());
-    if (vals.includes('RMA #') && vals.includes('Unit Price (Non-VAT, PHP)')) {
-      headerRowIdx = r;
-      headers = vals;
-      break;
-    }
-  }
-  assert.ok(headerRowIdx >= 1, 'Could not find header row in ExcelJS parsed worksheet');
-  for (const expectedCol of [
-    'Section',
-    'RMA #',
-    'Product Name',
-    'Unit Price (Non-VAT, PHP)',
-    'Unit Price (w/ 12% VAT, PHP)',
-    'Total Price (Non-VAT, PHP)',
-    'Total Price (w/ 12% VAT, PHP)',
-    'Claim / Ledger Status',
-    'Reference #(s)',
-    'SI / DR #(s)'
-  ]) {
-    assert.ok(headers.includes(expectedCol), `Missing expected Excel header: ${expectedCol}`);
-  }
-
-  const colIdx = (name) => headers.indexOf(name) + 1;
   const rowsByRma = new Map();
-  let totalRowValues = null;
-  for (let r = headerRowIdx + 1; r <= ws.rowCount; r++) {
-    const row = ws.getRow(r);
-    const rmaVal = String(row.getCell(colIdx('RMA #')).value ?? '').trim();
-    const sectionVal = String(row.getCell(colIdx('Section')).value ?? '').trim();
-    if (rmaVal.startsWith('RMA-')) {
-      rowsByRma.set(rmaVal, {
-        unitNonVat: Number(row.getCell(colIdx('Unit Price (Non-VAT, PHP)')).value),
-        unitVat: Number(row.getCell(colIdx('Unit Price (w/ 12% VAT, PHP)')).value),
-        totalNonVat: Number(row.getCell(colIdx('Total Price (Non-VAT, PHP)')).value),
-        totalVat: Number(row.getCell(colIdx('Total Price (w/ 12% VAT, PHP)')).value),
-        ref: String(row.getCell(colIdx('Reference #(s)')).value ?? '').trim(),
-        siDr: String(row.getCell(colIdx('SI / DR #(s)')).value ?? '').trim(),
-        claimStatus: String(row.getCell(colIdx('Claim / Ledger Status')).value ?? '').trim()
-      });
-    } else if (sectionVal === 'TOTAL' || rmaVal === 'TOTAL') {
-      totalRowValues = {
-        totalNonVat: Number(row.getCell(colIdx('Total Price (Non-VAT, PHP)')).value),
-        totalVat: Number(row.getCell(colIdx('Total Price (w/ 12% VAT, PHP)')).value)
-      };
+  let combinedTotalNonVat = 0;
+  let combinedTotalVat = 0;
+
+  for (const ws of wb.worksheets) {
+    let headerRowIdx = -1;
+    let headers = [];
+    for (let r = 1; r <= Math.min(10, ws.rowCount); r++) {
+      const vals = ws.getRow(r).values.slice(1).map((v) => String(v ?? '').trim());
+      if (vals[0] === 'SN' && vals.includes('RMA #')) {
+        headerRowIdx = r;
+        headers = vals;
+        break;
+      }
+    }
+    assert.ok(headerRowIdx >= 1, `Could not find SN header row in worksheet ${ws.name}`);
+    assert.equal(headers[0], 'SN', `Column A must be SN in worksheet ${ws.name}`);
+    assert.ok(headers.includes('Expiration Date'), `Missing Expiration Date in ${ws.name}`);
+    assert.ok(headers.includes('Price Status'), `Missing Price Status in ${ws.name}`);
+    if (ws.name === 'Already Picked Up') {
+      assert.ok(headers.includes('Driver Name'), 'Missing Driver Name in Already Picked Up tab');
+      assert.ok(headers.includes('Pickup Date & Time'), 'Missing Pickup Date & Time in Already Picked Up tab');
+      assert.ok(headers.includes('Reference / Claim #'), 'Missing Reference / Claim # in Already Picked Up tab');
+    }
+
+    const colIdx = (name) => headers.indexOf(name) + 1;
+    let seqExpected = 1;
+    for (let r = headerRowIdx + 1; r <= ws.rowCount; r++) {
+      const row = ws.getRow(r);
+      const rmaVal = String(row.getCell(colIdx('RMA #')).value ?? '').trim();
+      const colBVal = String(row.getCell(2).value ?? '').trim();
+      if (rmaVal.startsWith('RMA-')) {
+        assert.equal(Number(row.getCell(1).value), seqExpected, `Expected sequential SN=${seqExpected} in ${ws.name}`);
+        seqExpected += 1;
+        rowsByRma.set(rmaVal, {
+          sheet: ws.name,
+          unitNonVat: Number(row.getCell(colIdx('Unit Price (Non-VAT, PHP)')).value),
+          unitVat: Number(row.getCell(colIdx('Unit Price (w/ 12% VAT, PHP)')).value),
+          totalNonVat: Number(row.getCell(colIdx('Total Price (Non-VAT, PHP)')).value),
+          totalVat: Number(row.getCell(colIdx('Total Price (w/ 12% VAT, PHP)')).value),
+          ref: headers.includes('Reference / Claim #') ? String(row.getCell(colIdx('Reference / Claim #')).value ?? '').trim() : '',
+          siDr: headers.includes('SI / DR #(s)') ? String(row.getCell(colIdx('SI / DR #(s)')).value ?? '').trim() : ''
+        });
+      } else if (colBVal === 'TOTAL') {
+        combinedTotalNonVat += Number(row.getCell(colIdx('Total Price (Non-VAT, PHP)')).value) || 0;
+        combinedTotalVat += Number(row.getCell(colIdx('Total Price (w/ 12% VAT, PHP)')).value) || 0;
+      }
     }
   }
 
-  assert.equal(rowsByRma.size, 4, 'Expected all 4 RMAs in ExcelJS parsed rows');
+  assert.equal(rowsByRma.size, 4, 'Expected all 4 RMAs across the 2 ExcelJS worksheets');
+  assert.equal(rowsByRma.get('RMA-2026-10001').sheet, 'Not Picked Up');
   assert.equal(rowsByRma.get('RMA-2026-10001').totalNonVat, 500);
   assert.equal(rowsByRma.get('RMA-2026-10001').totalVat, 560);
+  assert.equal(rowsByRma.get('RMA-2026-10002').sheet, 'Already Picked Up');
   assert.equal(rowsByRma.get('RMA-2026-10002').totalVat, 224);
   assert.ok(rowsByRma.get('RMA-2026-10002').ref.includes('RTV-2026-0042-ABCD'));
+  assert.equal(rowsByRma.get('RMA-2026-10003').sheet, 'Already Picked Up');
   assert.equal(rowsByRma.get('RMA-2026-10003').totalVat, 448);
   assert.ok(rowsByRma.get('RMA-2026-10003').ref.includes('RTV-2026-0043-WXYZ'));
+  assert.equal(rowsByRma.get('RMA-2026-10004').sheet, 'Already Picked Up');
   assert.equal(rowsByRma.get('RMA-2026-10004').totalVat, 112);
   assert.ok(rowsByRma.get('RMA-2026-10004').ref.includes('RTV-2026-0099-REPL'));
-  assert.ok(totalRowValues, 'Expected TOTAL summary row in ExcelJS parsed worksheet');
-  assert.equal(totalRowValues.totalNonVat, 1200);
-  assert.equal(totalRowValues.totalVat, 1344);
+  assert.equal(combinedTotalNonVat, 1200);
+  assert.equal(combinedTotalVat, 1344);
 });
 
 test('handleWeeklySupplierReport persists today PHT (not custom dateWindow.endDate) for cron idempotency and rejects invalid custom date ranges', async () => {
@@ -809,4 +811,148 @@ test('handleWeeklySupplierReport persists today PHT (not custom dateWindow.endDa
   const lastSentUpsert = upserts.find((u) => u.key === 'weekly_supplier_report_last_sent_pht_date');
   assert.ok(lastSentUpsert, 'Expected lastSentKey upsert on scheduled run');
   assert.equal(lastSentUpsert.value, '2026-12-15');
+});
+
+
+test('classifies picked-up Debit Claims under Already Picked Up (even when report.status is picked_up/pending), ignores raw intake scrap disposition, handles late pickup of auto-scrapped items, and flags Missing Prices (₱0.00)', async () => {
+  const nowDate = new Date('2026-12-15T05:00:00.000Z');
+  const catalogProducts = [
+    { barcode: '4800111', code: 'sku-case-match', name: 'CDO Karne Norte 150g', price: 24.69, price_with_vat: 27.65 }
+  ];
+  const reports = [
+    // 1. Picked-up Debit Claim where report.status is still 'picked_up' (previously misclassified as Waiting for Pickup!)
+    {
+      id: 'dc-1',
+      rma_number: 'RMA-2026-88001',
+      rma_type: 'supplier_outbound',
+      supplier_name: 'Suy Sing Commercial Corp',
+      name: 'CDO Karne Norte 150g',
+      code: 'SKU-CASE-MATCH', // Different case from catalog to test case-insensitive lookup!
+      barcode: '',
+      quantity: 2,
+      unit_name: 'pc',
+      expiry_date: '2027-03-15',
+      status: 'picked_up',
+      reason: '2- Crushed / Dented Can',
+      created_at: '2026-12-10T02:00:00.000Z',
+      ai_document_metadata: {
+        is_test: true,
+        supplier_pickup: {
+          disposition: 'supplier_credit',
+          claim_number: 'RTV-2026-8801',
+          driver_name: 'Juan Dela Cruz',
+          truck_plate: 'ABC-1234',
+          picked_up_at: '2026-12-12T06:30:00.000Z'
+        }
+      }
+    },
+    // 2. Open RMA with raw intake disposition '5- Scrap / Dispose' (MUST stay Not Picked Up, NOT Manually Scrapped!)
+    {
+      id: 'open-intake-scrap',
+      rma_number: 'RMA-2026-88002',
+      rma_type: 'supplier_outbound',
+      supplier_name: 'Suy Sing Commercial Corp',
+      name: 'Unpriced Sample Noodle Pack',
+      code: 'SKU-UNPRICED',
+      barcode: '480099999',
+      quantity: 5,
+      unit_name: 'pc',
+      expiry_date: '2026-12-30',
+      price: 0,
+      price_with_vat: 0,
+      status: 'pending',
+      disposition: '5- Scrap / Dispose', // Raw intake suggestion only!
+      reason: 'Leaking',
+      created_at: '2026-12-14T02:00:00.000Z',
+      ai_document_metadata: { is_test: true }
+    },
+    // 3. Previously auto-scrapped item that was LATER picked up by supplier driver (MUST move to Already Picked Up!)
+    {
+      id: 'late-pickup-1',
+      rma_number: 'RMA-2026-88003',
+      rma_type: 'supplier_outbound',
+      supplier_name: 'Suy Sing Commercial Corp',
+      name: 'Century Tuna 155g',
+      code: 'SKU-TUNA',
+      barcode: '4800222',
+      quantity: 3,
+      unit_name: 'pc',
+      price: 40,
+      price_with_vat: 44.8,
+      expiry_date: '2027-01-20',
+      status: 'resolved',
+      created_at: '2026-11-25T02:00:00.000Z',
+      ai_document_metadata: {
+        is_test: true,
+        follow_up: {
+          auto_disposed_at: '2026-12-06T05:00:00.000Z',
+          case_status: 'auto_disposed_after_10_days'
+        },
+        supplier_pickup: {
+          disposition: 'supplier_exchange',
+          claim_number: 'RTV-2026-8803',
+          driver_name: 'Pedro Santos',
+          truck_plate: 'XYZ-999',
+          picked_up_at: '2026-12-13T04:00:00.000Z'
+        }
+      }
+    }
+  ];
+
+  const supplierClaims = mergeSupplierDebitClaimsForReport({ rmaReports: reports, catalogProducts, isTestMode: true });
+  const replacementLedger = buildSupplierReplacementsForReport({ rmaReports: reports, catalogProducts, isTestMode: true });
+  const dateWindow = resolveWeeklyReportDateWindow({
+    config: { ...DEFAULT_WEEKLY_SUPPLIER_REPORT_CONFIG, rangeMode: 'all_time' },
+    nowDate
+  });
+  const { groups } = groupSupplierRmasForWeeklyReport({
+    reports,
+    catalogProducts,
+    supplierClaims,
+    replacementLedger,
+    config: { ...DEFAULT_WEEKLY_SUPPLIER_REPORT_CONFIG, rangeMode: 'all_time' },
+    dateWindow,
+    isTestMode: true,
+    nowDate
+  });
+
+  assert.equal(groups.length, 1);
+  const g = groups[0];
+  assert.equal(g.notPickedUp.length, 1, 'Only raw-intake open item should be in Not Picked Up');
+  assert.equal(g.notPickedUp[0].rmaNumber, 'RMA-2026-88002');
+  assert.equal(g.notPickedUp[0].isUnpriced, true);
+  assert.equal(g.notPickedUp[0].expiryDate, '2026-12-30');
+
+  assert.equal(g.alreadyPickedUp.length, 2, 'Picked-up Debit Claim & late-pickup Replacement must both be in Already Picked Up');
+  const dcRow = g.alreadyPickedUp.find((r) => r.rmaNumber === 'RMA-2026-88001');
+  assert.ok(dcRow);
+  assert.equal(dcRow.currentStatus, 'Debit Claim');
+  assert.equal(dcRow.unitPriceWithVat, 27.65, 'Case-insensitive SKU catalog lookup should resolve price');
+  assert.equal(dcRow.driverDisplay, 'Juan Dela Cruz (ABC-1234)');
+  assert.equal(dcRow.expiryDate, '2027-03-15');
+  assert.ok(dcRow.pickupDateTime.startsWith('2026-12-12'));
+
+  assert.equal(g.unpricedCount, 1);
+
+  const email = buildWeeklySupplierReportEmailContent({ group: g, dateWindow, isTestMode: true, nowDate });
+  assert.ok(email.html.includes('Price Notice:'), 'HTML email should include Missing Price warning banner');
+  assert.ok(email.html.includes('Price Pending (₱0.00)'), 'HTML email should include row-level Missing Price badge');
+  assert.ok(email.html.includes('Juan Dela Cruz (ABC-1234)'), 'HTML email should show dedicated Driver Name');
+  assert.ok(email.html.includes('2027-03-15'), 'HTML email should show Expiration Date');
+
+  const xlsxPkg = buildWeeklySupplierReportXlsxBytes({ group: g, dateWindow, isTestMode: true, nowDate });
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(Buffer.from(xlsxPkg.bytes));
+  const wsNotPicked = wb.getWorksheet('Not Picked Up');
+  const wsPicked = wb.getWorksheet('Already Picked Up');
+  assert.ok(wsNotPicked && wsPicked);
+  assert.ok(String(wsNotPicked.getRow(2).getCell(1).value).includes('WARNING: 1 unpriced item(s)'));
+  assert.equal(wsNotPicked.getRow(4).getCell(1).value, 1); // SN = 1
+  assert.equal(wsNotPicked.getRow(4).getCell(6).value, '2026-12-30'); // Expiration Date
+  assert.equal(wsNotPicked.getRow(4).getCell(16).value, 'MISSING PRICE (₱0.00)'); // Price Status
+
+  assert.equal(wsPicked.getRow(4).getCell(1).value, 1); // SN = 1
+  assert.equal(wsPicked.getRow(5).getCell(1).value, 2); // SN = 2
+  assert.equal(wsPicked.getRow(4).getCell(6).value, 'Juan Dela Cruz (ABC-1234)'); // Driver Name
+  assert.equal(wsPicked.getRow(4).getCell(11).value, '2027-03-15'); // Expiration Date
 });

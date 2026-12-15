@@ -135,21 +135,27 @@ export function buildTableStylesXml() {
     <numFmt numFmtId="164" formatCode="#,##0"/>
     <numFmt numFmtId="165" formatCode="#,##0.00"/>
   </numFmts>
-  <fonts count="6">
+  <fonts count="9">
     <font><sz val="10"/><color rgb="FF0F172A"/><name val="Arial"/></font>
     <font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
     <font><b/><sz val="13"/><color rgb="FF0F172A"/><name val="Arial"/></font>
     <font><i/><sz val="10"/><color rgb="FF334155"/><name val="Arial"/></font>
     <font><i/><sz val="9"/><color rgb="FF1E3A5F"/><name val="Arial"/></font>
     <font><b/><sz val="9"/><color rgb="FF1E3A5F"/><name val="Arial"/></font>
+    <font><b/><sz val="10"/><color rgb="FF0F172A"/><name val="Arial"/></font>
+    <font><b/><sz val="10"/><color rgb="FF991B1B"/><name val="Arial"/></font>
+    <font><b/><sz val="10"/><color rgb="FF92400E"/><name val="Arial"/></font>
   </fonts>
-  <fills count="6">
+  <fills count="9">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FF1E3A5F"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFFEF9C3"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFEFF6FF"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFE4E6"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/></patternFill></fill>
   </fills>
   <borders count="2">
     <border><left/><right/><top/><bottom/><diagonal/></border>
@@ -164,7 +170,7 @@ export function buildTableStylesXml() {
   <cellStyleXfs count="1">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
   </cellStyleXfs>
-  <cellXfs count="12">
+  <cellXfs count="21">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
@@ -177,17 +183,31 @@ export function buildTableStylesXml() {
     <xf numFmtId="0" fontId="3" fillId="4" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
     <xf numFmtId="0" fontId="4" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="5" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="8" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="8" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="165" fontId="8" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="7" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="7" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="165" fontId="7" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="6" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="6" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="165" fontId="6" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
   </cellXfs>
 </styleSheet>`;
 }
 
 /**
- * Build genuine .xlsx bytes from tabular columns & rows.
- * @param {{ sheetName?: string, title?: string, subtitle?: string, columns: Array<{header: string, width?: number, type?: 'text'|'number'|'currency'}>, rows: Array<Array<any>> }} params
+ * Build a single OOXML worksheet XML string from tabular columns & rows.
+ * Optional `rowTints` array entries: `'amber' | 'rose' | 'total' | ''`.
  */
-export function buildTableXlsxBytes({ sheetName = 'Export', title = '', subtitle = '', columns = [], rows = [] }) {
-  const safeSheetName = String(sheetName || 'Export').replace(/[\\/?*\[\]:]/g, ' ').trim().slice(0, 31) || 'Export';
-
+export function buildTableWorksheetXml({
+  title = '',
+  subtitle = '',
+  columns = [],
+  rows = [],
+  rowTints = [],
+  tabSelected = true
+} = {}) {
   const colWidths = columns.map((col, cIdx) => {
     if (col.width) return col.width;
     let maxLen = String(col.header || '').length;
@@ -237,10 +257,26 @@ export function buildTableXlsxBytes({ sheetName = 'Export', title = '', subtitle
 
   const firstDataRowNum = currentRow;
 
+  const resolveCellStyle = (colType, isAlt, tint) => {
+    if (tint === 'total') {
+      return colType === 'currency' ? 20 : (colType === 'number' ? 19 : 18);
+    }
+    if (tint === 'rose') {
+      return colType === 'currency' ? 17 : (colType === 'number' ? 16 : 15);
+    }
+    if (tint === 'amber') {
+      return colType === 'currency' ? 14 : (colType === 'number' ? 13 : 12);
+    }
+    if (colType === 'currency') return isAlt ? 7 : 6;
+    if (colType === 'number') return isAlt ? 5 : 4;
+    return isAlt ? 3 : 2;
+  };
+
   // Data Rows
   rows.forEach((row, rIdx) => {
     const rowNum = firstDataRowNum + rIdx;
     const isAlt = rIdx % 2 === 1;
+    const tint = Array.isArray(rowTints) ? (rowTints[rIdx] || '') : '';
     const cells = columns.map((col, cIdx) => {
       const ref = `${colToLetter(cIdx)}${rowNum}`;
       const rawVal = row[cIdx];
@@ -249,22 +285,23 @@ export function buildTableXlsxBytes({ sheetName = 'Export', title = '', subtitle
       if (colType === 'number' || colType === 'currency') {
         const num = Number(rawVal);
         if (rawVal !== '' && rawVal !== null && rawVal !== undefined && Number.isFinite(num)) {
-          const styleIdx = colType === 'currency' ? (isAlt ? 7 : 6) : (isAlt ? 5 : 4);
+          const styleIdx = resolveCellStyle(colType, isAlt, tint);
           return `<c r="${ref}" s="${styleIdx}"><v>${num}</v></c>`;
         }
       }
 
-      const textStyle = isAlt ? 3 : 2;
+      const textStyle = resolveCellStyle('text', isAlt, tint);
       const strVal = rawVal === null || rawVal === undefined ? '' : String(rawVal);
       return `<c r="${ref}" s="${textStyle}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(strVal)}</t></is></c>`;
     });
-    sheetRows.push(`<row r="${rowNum}" ht="19" customHeight="1">${cells.join('')}</row>`);
+    const rowHt = tint === 'total' ? 22 : 19;
+    sheetRows.push(`<row r="${rowNum}" ht="${rowHt}" customHeight="1">${cells.join('')}</row>`);
   });
 
-  const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <sheetViews>
-    <sheetView tabSelected="1" workbookViewId="0"/>
+    <sheetView${tabSelected ? ' tabSelected="1"' : ''} workbookViewId="0"/>
   </sheetViews>
   <sheetFormatPr defaultRowHeight="19"/>
   ${colsXml}
@@ -272,6 +309,15 @@ export function buildTableXlsxBytes({ sheetName = 'Export', title = '', subtitle
     ${sheetRows.join('\n    ')}
   </sheetData>
 </worksheet>`;
+}
+
+/**
+ * Build genuine .xlsx bytes from tabular columns & rows.
+ * @param {{ sheetName?: string, title?: string, subtitle?: string, columns: Array<{header: string, width?: number, type?: 'text'|'number'|'currency'}>, rows: Array<Array<any>>, rowTints?: Array<string> }} params
+ */
+export function buildTableXlsxBytes({ sheetName = 'Export', title = '', subtitle = '', columns = [], rows = [], rowTints = [] }) {
+  const safeSheetName = String(sheetName || 'Export').replace(/[\\/?*\[\]:]/g, ' ').trim().slice(0, 31) || 'Export';
+  const sheetXml = buildTableWorksheetXml({ title, subtitle, columns, rows, rowTints, tabSelected: true });
 
   return buildMultiSheetWorkbookBytes({
     sheets: [{ name: safeSheetName, sheetXml }],

@@ -144,7 +144,7 @@ export default function SupplierReportsTab({
   const [isBatchRunning, setIsBatchRunning] = useState(false);
   const [rowBusyKey, setRowBusyKey] = useState('');
   const [feedback, setFeedback] = useState(null);
-  const [scheduleExpanded, setScheduleExpanded] = useState(true);
+  const [scheduleExpanded, setScheduleExpanded] = useState(false);
   const [diagnosticsExpanded, setDiagnosticsExpanded] = useState(false);
 
   // Search, filter, pagination, selection
@@ -354,6 +354,9 @@ export default function SupplierReportsTab({
         const pendingCount = row.group?.pendingPickup?.length || 0;
         const resolvedCount = row.group?.completedResolved?.length || 0;
         const heldCount = row.group?.autoScrappedHeld?.length || 0;
+        const notPickedUpCount = row.group?.notPickedUp?.length ?? (pendingCount + heldCount);
+        const alreadyPickedUpCount = row.group?.alreadyPickedUp?.length ?? resolvedCount;
+        const unpricedCount = Number(row.group?.unpricedCount || 0);
         const totalInWindow = row.group?.allItems?.length || 0;
         const totalValueWithVat = Number(row.group?.totalValueWithVat || 0);
         const debitClaimsCount = Number(row.group?.debitClaimsCount || 0);
@@ -371,6 +374,9 @@ export default function SupplierReportsTab({
           pendingCount,
           resolvedCount,
           heldCount,
+          notPickedUpCount,
+          alreadyPickedUpCount,
+          unpricedCount,
           totalInWindow,
           totalValueWithVat,
           debitClaimsCount,
@@ -380,8 +386,8 @@ export default function SupplierReportsTab({
         };
       })
       .sort((a, b) => {
-        // Put suppliers with open RMAs first, then alphabetical
-        if (b.pendingCount !== a.pendingCount) return b.pendingCount - a.pendingCount;
+        // Put suppliers with unpicked RMAs first, then alphabetical
+        if (b.notPickedUpCount !== a.notPickedUpCount) return b.notPickedUpCount - a.notPickedUpCount;
         if (b.totalInWindow !== a.totalInWindow) return b.totalInWindow - a.totalInWindow;
         return a.supplierName.localeCompare(b.supplierName);
       });
@@ -390,12 +396,14 @@ export default function SupplierReportsTab({
   // Filter counts
   const filterCounts = useMemo(() => {
     let hasOpen = 0;
+    let missingPrice = 0;
     let enabled = 0;
     let excluded = 0;
     let missingEmail = 0;
     let paused = 0;
     for (const row of allSupplierRows) {
-      if (row.pendingCount > 0) hasOpen += 1;
+      if (row.notPickedUpCount > 0) hasOpen += 1;
+      if (row.unpricedCount > 0) missingPrice += 1;
       if (row.includedInWeekly) enabled += 1;
       else excluded += 1;
       if (!row.hasEmail) missingEmail += 1;
@@ -404,6 +412,7 @@ export default function SupplierReportsTab({
     return {
       all: allSupplierRows.length,
       has_open: hasOpen,
+      missing_price: missingPrice,
       enabled,
       excluded,
       missing_email: missingEmail,
@@ -415,7 +424,8 @@ export default function SupplierReportsTab({
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return allSupplierRows.filter((row) => {
-      if (activeFilter === 'has_open' && row.pendingCount === 0) return false;
+      if (activeFilter === 'has_open' && row.notPickedUpCount === 0) return false;
+      if (activeFilter === 'missing_price' && row.unpricedCount === 0) return false;
       if (activeFilter === 'enabled' && !row.includedInWeekly) return false;
       if (activeFilter === 'excluded' && row.includedInWeekly) return false;
       if (activeFilter === 'missing_email' && row.hasEmail) return false;
@@ -629,6 +639,9 @@ export default function SupplierReportsTab({
             pendingPickupCount: row.pendingCount,
             completedResolvedCount: row.resolvedCount,
             autoScrappedHeldCount: row.heldCount,
+            notPickedUpCount: row.notPickedUpCount,
+            alreadyPickedUpCount: row.alreadyPickedUpCount,
+            unpricedCount: row.unpricedCount,
             totalValueWithVat: row.totalValueWithVat,
             debitClaimsCount: row.debitClaimsCount,
             replacementsCount: row.replacementsCount,
@@ -711,15 +724,20 @@ export default function SupplierReportsTab({
       executeDispatch({ supplierNames: [row.supplierName], label: row.supplierName });
       return;
     }
+    const warnings = [];
+    if (row.unpricedCount > 0) {
+      warnings.push(`Price Warning: ${row.unpricedCount} item${row.unpricedCount === 1 ? '' : 's'} for ${row.supplierName} currently ${row.unpricedCount === 1 ? 'has' : 'have'} no unit price (₱0.00). Totals will exclude unpriced items until priced.`);
+    }
+    if (row.isEmailPaused) {
+      warnings.push('External supplier delivery is currently paused for this supplier; the email will route to internal review recipients only.');
+    }
     setConfirmSendModal({
       title: `Send Report to ${row.supplierName}?`,
       description: `This will immediately email the consolidated RMA report (.xlsx attached) for ${row.supplierName} (${row.totalInWindow} RMA item${row.totalInWindow === 1 ? '' : 's'}, ${row.rangeBadge.label}).`,
       recipientsSummary: row.hasEmail
         ? `To: ${row.emailToList.join(', ')}${row.emailCcList.length ? ` | CC: ${row.emailCcList.join(', ')}` : ''}`
         : 'No supplier email configured — will route to internal RMA fallback recipients.',
-      warning: row.isEmailPaused
-        ? 'External supplier delivery is currently paused for this supplier; the email will route to internal review recipients only.'
-        : null,
+      warning: warnings.length > 0 ? warnings.join(' ') : null,
       confirmLabel: 'Send Report Now',
       onConfirm: async () => {
         setConfirmSendModal(null);
@@ -733,6 +751,7 @@ export default function SupplierReportsTab({
     const selectedRows = allSupplierRows.filter((r) => selectedKeys.has(r.supplierKey));
     if (selectedRows.length === 0) return;
     const names = selectedRows.map((r) => r.supplierName);
+    const totalUnpricedSelected = selectedRows.reduce((sum, r) => sum + (r.unpricedCount || 0), 0);
     if (isTestMode) {
       executeDispatch({ supplierNames: names, label: `${names.length} selected supplier(s)` });
       return;
@@ -741,7 +760,9 @@ export default function SupplierReportsTab({
       title: `Send Reports to ${names.length} Selected Supplier${names.length === 1 ? '' : 's'}?`,
       description: `Each selected supplier with matching RMAs will receive one consolidated email with an attached .xlsx workbook. External Email Delivery Controls remain enforced.`,
       recipientsSummary: names.slice(0, 5).join(', ') + (names.length > 5 ? ` and ${names.length - 5} more` : ''),
-      warning: null,
+      warning: totalUnpricedSelected > 0
+        ? `Price Warning: ${totalUnpricedSelected} item${totalUnpricedSelected === 1 ? '' : 's'} across the selected suppliers currently have missing unit prices (₱0.00).`
+        : null,
       confirmLabel: `Send to ${names.length} Supplier${names.length === 1 ? '' : 's'}`,
       onConfirm: async () => {
         setConfirmSendModal(null);
@@ -751,18 +772,25 @@ export default function SupplierReportsTab({
   };
 
   const requestSendWeeklyBatch = () => {
-    const eligibleCount = allSupplierRows.filter((r) => r.includedInWeekly && r.totalInWindow > 0).length;
+    const eligibleRows = allSupplierRows.filter((r) => r.includedInWeekly && r.totalInWindow > 0);
+    const eligibleCount = eligibleRows.length;
+    const totalUnpricedBatch = eligibleRows.reduce((sum, r) => sum + (r.unpricedCount || 0), 0);
     if (isTestMode) {
       executeDispatch({ label: `Test Batch (${eligibleCount} eligible)` });
       return;
+    }
+    const batchWarnings = [];
+    if (totalUnpricedBatch > 0) {
+      batchWarnings.push(`Price Warning: ${totalUnpricedBatch} item${totalUnpricedBatch === 1 ? '' : 's'} across eligible suppliers have missing unit prices (₱0.00).`);
+    }
+    if (globalExternalPaused) {
+      batchWarnings.push('Global external supplier email delivery is currently paused — reports will route to internal recipients only.');
     }
     setConfirmSendModal({
       title: 'Send Weekly Batch Now (Live Production)?',
       description: `Dispatches consolidated RMA reports to ${eligibleCount} included supplier${eligibleCount === 1 ? '' : 's'} with matching RMAs. Excluded suppliers (${filterCounts.excluded}) will be skipped.`,
       recipientsSummary: `Default Window: ${globalDateWindowPreview.periodLabel} (per-supplier overrides honored)`,
-      warning: globalExternalPaused
-        ? 'Global external supplier email delivery is currently paused — reports will route to internal recipients only.'
-        : null,
+      warning: batchWarnings.length > 0 ? batchWarnings.join(' ') : null,
       confirmLabel: `Send Live Batch (${eligibleCount})`,
       onConfirm: async () => {
         setConfirmSendModal(null);
@@ -1269,7 +1297,8 @@ export default function SupplierReportsTab({
           <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: 'all', label: 'All Suppliers', count: filterCounts.all },
-              { id: 'has_open', label: 'Has Open RMAs', count: filterCounts.has_open },
+              { id: 'has_open', label: 'Not Picked Up', count: filterCounts.has_open },
+              { id: 'missing_price', label: 'Missing Prices', count: filterCounts.missing_price, isWarn: filterCounts.missing_price > 0 },
               { id: 'enabled', label: 'Auto-Send On', count: filterCounts.enabled },
               { id: 'excluded', label: 'Excluded', count: filterCounts.excluded },
               { id: 'missing_email', label: 'Missing Email', count: filterCounts.missing_email },
@@ -1283,7 +1312,9 @@ export default function SupplierReportsTab({
                 className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
                   activeFilter === pill.id
                     ? 'bg-indigo-600 text-white border-indigo-600'
-                    : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    : pill.isWarn
+                      ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800 hover:bg-rose-100'
+                      : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <span>{pill.label}</span>
@@ -1291,7 +1322,9 @@ export default function SupplierReportsTab({
                   className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
                     activeFilter === pill.id
                       ? 'bg-white/20 text-white'
-                      : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                      : pill.isWarn
+                        ? 'bg-rose-200 dark:bg-rose-900 text-rose-900 dark:text-rose-100'
+                        : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
                   }`}
                 >
                   {pill.count}
@@ -1430,29 +1463,43 @@ export default function SupplierReportsTab({
 
                         {/* RMAs in Window */}
                         <td className="py-3 px-3 align-top whitespace-nowrap">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span
                               className={`px-2 py-0.5 rounded-lg text-[11px] font-black ${
-                                row.pendingCount > 0
-                                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                                row.notPickedUpCount > 0
+                                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-800'
                                   : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                               }`}
                             >
-                              {row.pendingCount} open
+                              {row.notPickedUpCount} not picked up
                             </span>
-                            <span className="text-slate-500 dark:text-slate-400 font-semibold">
-                              / {row.totalInWindow} total
-                            </span>
+                            {row.alreadyPickedUpCount > 0 && (
+                              <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                {row.alreadyPickedUpCount} picked up
+                              </span>
+                            )}
                           </div>
                           {row.totalInWindow > 0 && (
-                            <div className="text-[11px] text-slate-600 dark:text-slate-300 font-bold mt-1">
-                              {formatPeso(row.totalValueWithVat)}
-                              {(row.debitClaimsCount > 0 || row.replacementsCount > 0) && (
-                                <span className="font-normal text-slate-400 ml-1">
-                                  • {[
-                                    row.debitClaimsCount > 0 ? `${row.debitClaimsCount} claim${row.debitClaimsCount === 1 ? '' : 's'}` : '',
-                                    row.replacementsCount > 0 ? `${row.replacementsCount} repl` : ''
-                                  ].filter(Boolean).join(', ')}
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                              <span className="text-[11px] text-slate-600 dark:text-slate-300 font-bold">
+                                {formatPeso(row.totalValueWithVat)}
+                                {(row.debitClaimsCount > 0 || row.replacementsCount > 0) && (
+                                  <span className="font-normal text-slate-400 ml-1">
+                                    • {[
+                                      row.debitClaimsCount > 0 ? `${row.debitClaimsCount} claim${row.debitClaimsCount === 1 ? '' : 's'}` : '',
+                                      row.replacementsCount > 0 ? `${row.replacementsCount} repl` : ''
+                                    ].filter(Boolean).join(', ')}
+                                  </span>
+                                )}
+                              </span>
+                              {row.unpricedCount > 0 && (
+                                <span
+                                  data-testid="supplier-row-unpriced-badge"
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200 border border-rose-300 dark:border-rose-800"
+                                  title="Some RMA items have ₱0.00 unit price and are excluded from totals until priced."
+                                >
+                                  <AlertTriangle className="w-3 h-3" />
+                                  {row.unpricedCount} unpriced
                                 </span>
                               )}
                             </div>
@@ -1606,13 +1653,24 @@ export default function SupplierReportsTab({
                           <div className="flex flex-wrap items-center gap-1.5 mt-1">
                             <span
                               className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
-                                row.pendingCount > 0
-                                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                                row.notPickedUpCount > 0
+                                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-800'
                                   : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                               }`}
                             >
-                              {row.pendingCount} open / {row.totalInWindow} total
+                              {row.notPickedUpCount} not picked up
                             </span>
+                            {row.alreadyPickedUpCount > 0 && (
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                {row.alreadyPickedUpCount} picked up
+                              </span>
+                            )}
+                            {row.unpricedCount > 0 && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200 border border-rose-300 dark:border-rose-800">
+                                <AlertTriangle className="w-3 h-3" />
+                                {row.unpricedCount} unpriced
+                              </span>
+                            )}
                             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                               {row.rangeBadge.label}
                             </span>
@@ -1918,26 +1976,56 @@ export default function SupplierReportsTab({
                         </>
                       )}
                     </div>
-                    <div className="text-slate-500 dark:text-slate-400">
-                      Waiting Pickup: <strong>{previewModal.data.pendingPickupCount}</strong> • Resolved:{' '}
-                      <strong>{previewModal.data.completedResolvedCount}</strong> • Past-10-Day Held:{' '}
-                      <strong>{previewModal.data.autoScrappedHeldCount}</strong> • Attachment:{' '}
-                      <span className="font-mono">{previewModal.data.attachmentFilename || 'None'}</span>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-500 dark:text-slate-400">
+                      <span>
+                        Not Picked Up:{' '}
+                        <strong className="text-amber-700 dark:text-amber-300">
+                          {previewModal.data.notPickedUpCount ?? ((previewModal.data.pendingPickupCount || 0) + (previewModal.data.autoScrappedHeldCount || 0))}
+                        </strong>
+                        {(previewModal.data.autoScrappedHeldCount || 0) > 0 && (
+                          <span> ({previewModal.data.autoScrappedHeldCount} &gt;10d held)</span>
+                        )}
+                      </span>
+                      <span>•</span>
+                      <span>
+                        Already Picked Up:{' '}
+                        <strong className="text-emerald-700 dark:text-emerald-300">
+                          {previewModal.data.alreadyPickedUpCount ?? previewModal.data.completedResolvedCount ?? 0}
+                        </strong>
+                      </span>
+                      {(previewModal.data.unpricedCount || 0) > 0 && (
+                        <span
+                          data-testid="preview-unpriced-warning-badge"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200 border border-rose-300 dark:border-rose-800"
+                        >
+                          <AlertTriangle className="w-3 h-3" />
+                          {previewModal.data.unpricedCount} unpriced (₱0.00)
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-slate-500 dark:text-slate-400 break-all">
+                      <strong className="text-slate-700 dark:text-slate-200">Attachment:</strong>{' '}
+                      <span className="font-mono break-all">{previewModal.data.attachmentFilename || 'None'}</span>
                     </div>
                   </div>
 
-                  {/* Rendered email HTML inside full-height container (no inner scroll trap) */}
+                  {/* Rendered email HTML inside auto-sized container (single modal scroll, zero nested scrollbars, scripts still blocked) */}
                   {previewModal.data.previewHtml && (
                     <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white overflow-hidden">
                       <iframe
                         title={`Report Preview for ${previewModal.supplierName}`}
                         srcDoc={previewModal.data.previewHtml}
-                        className="w-full min-h-[520px] bg-white"
-                        sandbox=""
+                        className="w-full min-h-[420px] bg-white block"
+                        sandbox="allow-same-origin"
+                        scrolling="no"
                         onLoad={(e) => {
                           try {
-                            const h = e.currentTarget.contentDocument?.documentElement?.scrollHeight;
-                            if (h && h > 400) e.currentTarget.style.height = `${Math.min(h + 24, 2400)}px`;
+                            const doc = e.currentTarget.contentDocument;
+                            const h = Math.max(
+                              doc?.body?.scrollHeight || 0,
+                              doc?.documentElement?.scrollHeight || 0
+                            );
+                            if (h > 0) e.currentTarget.style.height = `${h + 24}px`;
                           } catch {}
                         }}
                       />
@@ -1948,20 +2036,20 @@ export default function SupplierReportsTab({
             </div>
 
             {/* Sticky Footer */}
-            <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setPreviewModal(null)}
-                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer text-center"
               >
                 Close
               </button>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 w-full sm:w-auto">
                 <button
                   type="button"
                   disabled={!previewModal.row || previewModal.row.totalInWindow === 0}
                   onClick={() => handleDownloadSupplierXlsx(previewModal.row)}
-                  className="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-white text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                  className="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download .xlsx</span>
@@ -1974,7 +2062,7 @@ export default function SupplierReportsTab({
                     setPreviewModal(null);
                     requestSendSingle(r);
                   }}
-                  className={`px-4 py-2 rounded-xl text-white text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-40 ${
+                  className={`flex-1 sm:flex-none px-4 py-2 rounded-xl text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 ${
                     isTestMode ? 'bg-amber-600 hover:bg-amber-700' : 'bg-indigo-600 hover:bg-indigo-700'
                   }`}
                 >

@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-15T04:40:09.611Z
+Generated At: 2026-12-15T06:12:32.574Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -104,6 +104,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 157349525b5c8508c70a751f24ae573def50b644197ce34774e339b6445b369a.json
 │   │   │   │   │   │           ├── 15cf121c1c5b829d189b0a6122af69ec0278905fd5e6127d91bb78f1c2796638.json
 │   │   │   │   │   │           ├── 22f1c3e18807ac3538145dcef6e36c9fa120bbd6fe36207faac6740777c4d308.json
+│   │   │   │   │   │           ├── 24214e00f6916bbeb02ca16400646b492d3eb26915a0d155980eb0bfc4c02284.json
 │   │   │   │   │   │           ├── 245b6fe5c196d951d7f37befd424eb0b0d15dd161e7b9dfce15decfd3a3de7be.json
 │   │   │   │   │   │           ├── 27075ce1378be2aac03210dd216e5789121e1a72086a13275df210cfff2ec384.json
 │   │   │   │   │   │           ├── 2bdc99db7a823cbdf1d4ffd7d5e9965f928f6a92f4e24f12043c5628c343a72a.json
@@ -112,6 +113,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 4052954c965239165a92b890e4dc2ec52a60eb25d342ceb03fd209747fa0f854.json
 │   │   │   │   │   │           ├── 43c6759b7920b2a6b6e118ecdcd3c9c405b7d055afd2f86b8b2d84b72c1c1e3c.json
 │   │   │   │   │   │           ├── 492aa602942de3a046342d87e223512dd765258f4c2fc3a1558e202572099546.json
+│   │   │   │   │   │           ├── 4adf4c852b38718e162992cbb0eb92d771cb81da9fe5606a2f42b9312019b224.json
 │   │   │   │   │   │           ├── 4d4154add1956ecac5ab670f9964ce10b348479777c78f09b2da85b3f1116868.json
 │   │   │   │   │   │           ├── 50b5820f012f6c8a46705e42ec9416c6fdcae23664f18f6838ab6052a4eda2b3.json
 │   │   │   │   │   │           ├── 5358ed8ac9075265326c25d06c16fcdd43584b8565c613d605b666ec189bf32d.json
@@ -134,15 +136,19 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 92fe0ed44821c2de15ad7e6e25307d59bb8186e9585a6aceb2c820beb474425e.json
 │   │   │   │   │   │           ├── 9578d90cac0803b7343d6965349fbf22dc4d07c0f7617db261447e14a129a5f9.json
 │   │   │   │   │   │           ├── 97ea3cce4d9045d69d59aac9715987aff25549665a84b111203e07bce8efe533.json
+│   │   │   │   │   │           ├── a4486d6325955fdbb0d629fba482f3848a10fff01309a0220d62509bd08aa302.json
+│   │   │   │   │   │           ├── a53685edae1910439729a5cfcb4d4428b1905cd5356e1733289293e9e2ba85ea.json
 │   │   │   │   │   │           ├── a95339eb76ab1b7af5f7f4141b7753b2305c4386bd32443f974e350dedb58018.json
 │   │   │   │   │   │           ├── b8f18090406962acde763b0a21783b4b94c9b67e83b74ddadcefcef734162960.json
 │   │   │   │   │   │           ├── bb9231239a6ec3e4397c7dc5bc05314bfa4c2f6463b1eda3fb542d7b21d5ec3c.json
 │   │   │   │   │   │           ├── cb768bfe940e7e2494fa091f0ef1d409ad8172cf42548a59eab5717a0f86d8df.json
 │   │   │   │   │   │           ├── d11d30d8eb32afc4fc8215c706acef9cd5f769d2f64a672a9f926617969eeecd.json
+│   │   │   │   │   │           ├── d333d14355d60b12f8d2ab26f54f52933aa4ba4bb9cd55d7ae67cdf8d16ca0f1.json
 │   │   │   │   │   │           ├── d88cb003cc2dda07999acc336a3cd6cf6b20549cff3632a32a186ec7a31a65a4.json
 │   │   │   │   │   │           ├── d960d477cd485fa6f2b98bcb56ad199bf780a3926289f33bfcfeb6f5d329efa7.json
 │   │   │   │   │   │           ├── de5f215a4b7905cb539d7e4d7ec20133104a1f9852b7674dc09139a507f75694.json
 │   │   │   │   │   │           ├── df49224805b1d7158f4638af787d8e586972bad791dfb5436957ecd25e956366.json
+│   │   │   │   │   │           ├── e0217a77e8e30f40cced217042dc56e9857bbb15b15741e8f751000ba21cd8da.json
 │   │   │   │   │   │           ├── ebb55c0732b53c95b7d75446b5ef37d1f6ca978395e2801536ae0db1af5dc20d.json
 │   │   │   │   │   │           ├── ec058eb30c748e462035f46b8522ae81a606ccfd6cf325fc18528857d3ab4938.json
 │   │   │   │   │   │           ├── edd4c6772d7bc7ea0429c26cd6eb7d75b016e9dc4945b3b3176000dc584f8179.json
@@ -341,6 +347,7 @@ rma-portal-v2/
 │   │   ├── 19-product-versioning-and-suppliers.spec.js
 │   │   ├── 20-batch-2026-12-12-verification.spec.js
 │   │   ├── 21-resend-initial-rma-email.spec.js
+│   │   ├── 21-supplier-reports-two-group-verification.spec.js
 │   │   ├── 22-barcode-lookup-reliability.spec.js
 │   │   ├── 23-rma-submission-reliability.spec.js
 │   │   ├── 24-mobile-sku-search-and-catalog-sync.spec.js
@@ -3402,34 +3409,50 @@ All 4 separated ledgers provide **Download Excel (.xlsx)**, **Email Report Now**
 
 ## 9. Weekly Consolidated Supplier RMA Report (`Weekly_Supplier_RMA_Report_<Supplier>_<YYYY-MM-DD>.xlsx`)
 - **Workspace & Dispatch Cadence:** Managed in **Admin → Supplier RTV → Supplier Reports** (with a compact summary card & shortcut in **Settings → Schedules**), and scheduled via `.github/workflows/rma-scheduler.yml` → `POST /api/send-email?action=weekly-supplier-report&respectSchedule=true` (default **every Tuesday at 1:00 PM Asia/Manila (PHT)**). Supports **Rolling Days** (7d/14d/30d or custom 1–365d), **All Time (Start to Finish)** (from each supplier's earliest RMA on record to today PHT), and **Custom Date Range**, both globally and per supplier override.
-- **Consolidation & Format Rule:** Generates **one consolidated email + one genuine unencrypted `.xlsx` workbook per supplier** via `buildTableXlsxBytes` (unfrozen, unmerged, auto-fitted column widths, Title/Subtitle header rows, numeric `#,##0` & currency `#,##0.00` formatting, and a final `TOTAL` summary row; no password protection since it is supplier-facing). Also available for instant single-supplier `.xlsx` download directly from the Supplier Reports table and Preview Modal.
-- **Pricing & Ledger Alignment:** Uses canonical `computeItemPiecesAndValue` (`rma_reports.price` / `price_with_vat` → catalog `products` fallback → `supplier_claims.items` fallback) with exact 12% VAT pairing, and merges live Debit Claims (`public.supplier_claims` + `rma_settings.supplier_claims_store` minus `voided_supplier_claims_store` + legacy `supplier_pickup.claim_number`) and Supplier Replacements (`replacement_ledger_meta_store`) strictly isolated by Live vs. Test Mode.
-- **Columns (`Weekly RMA Report` sheet, 25 columns + `TOTAL` row):**
-  1. `Section` (`A - Waiting for Pickup` | `B - Completed / Resolved` | `C - Past 10-Day Window (Still Held at Warehouse)`)
-  2. `RMA #`
-  3. `Report Date` (`YYYY-MM-DD`, Asia/Manila)
-  4. `Resolved / Auto-Closed Date` (`YYYY-MM-DD`, Asia/Manila)
-  5. `Product Name`
-  6. `SKU`
-  7. `Barcode`
-  8. `Qty` (Numeric `#,##0`)
-  9. `Unit` (`pc` / `case` / `box` / `pack`)
-  10. `Total Pcs` (Numeric `#,##0`, accounting for `pieces_per_case`)
-  11. `Unit Price (Non-VAT, PHP)` (Currency `#,##0.00`)
-  12. `Unit Price (w/ 12% VAT, PHP)` (Currency `#,##0.00`)
-  13. `Total Price (Non-VAT, PHP)` (Currency `#,##0.00`, summed in `TOTAL` row)
-  14. `Total Price (w/ 12% VAT, PHP)` (Currency `#,##0.00`, summed in `TOTAL` row)
-  15. `Defect Reason`
-  16. `Current Status` (e.g., `Awaiting Supplier Pickup`, `Debit Claim`, `Replacement`, `Credit Memo`, `Restocked to Good Stock`, `Scrapped / Disposed (No Longer Available for Pickup)` for manually scrapped items, or `Past 10-Day Window (Auto-Closed — Still Held at Warehouse)` for >10-day auto-scrapped items)
-  17. `Step 1 (Filed)`
-  18. `Step 2 (Follow-Up)`
-  19. `Step 3 (Pickup)`
-  20. `Step 4 (Closure)`
-  21. `Claim / Ledger Status` (`Generated` | `Settled` | `Cancelled` | `Picked Up` | `Closed` | `Pending`)
-  22. `Reference #(s)` (`RTV-` / `BUF-` / `CM-` claim and replacement numbers)
-  23. `SI / DR #(s)` (Deduction SI #(s), Replacement DR/SI #(s), and original SI/DR #)
-  24. `Warehouse Location`
-  25. `Pickup / Warehouse Notes`
+- **2-Tab Consolidation & Format Rule:** Generates **one consolidated email + one genuine unencrypted 2-tab `.xlsx` workbook per supplier** via `buildTableWorksheetXml` + `buildMultiSheetWorkbookBytes` (unfrozen, unmerged, generous column widths, Title/Subtitle header rows, numeric `#,##0` & currency `#,##0.00` formatting, amber row highlight for past-10-day held items, soft rose row highlight for unpriced `₱0.00` items, and a bold `TOTAL` summary row on each tab; no password protection since it is supplier-facing). Also available for instant single-supplier `.xlsx` download directly from the Supplier Reports table and Preview Modal.
+- **Pricing, Strict Scrap & Classification Alignment:** Uses canonical `computeItemPiecesAndValue` (with case-insensitive SKU catalog lookup, `rma_reports.price`/`price_with_vat` → catalog `products` fallback → `supplier_claims.items` fallback) and exact 12% VAT pairing. Flags any unpriced (`₱0.00`) items in the Row 2 subtitle (`WARNING: N unpriced item(s) — totals exclude unpriced items until priced`) and in the dedicated `Price Status` column. Enforces the Strict Scrap Rule (raw intake `disposition` scrap text is never treated as manually disposed) and classifies picked-up Debit Claims, Replacements, Credit Memos, Restocked, and late pickups of past-10-day items cleanly into **Tab 2 (`Already Picked Up`)**.
+- **Tab 1 — `Not Picked Up` (Columns A–R, 18 columns + `TOTAL` row):**
+  - **A**: `SN` (Sequential `1, 2, 3...`)
+  - **B**: `Pickup Status` (`Waiting for Pickup (Day X of 10)` or `Past 10-Day Window — Still Held at Warehouse`)
+  - **C**: `RMA #`
+  - **D**: `Date Filed` (`YYYY-MM-DD`, Asia/Manila)
+  - **E**: `Product Name`
+  - **F**: `Expiration Date` (`YYYY-MM-DD` or `N/A`)
+  - **G**: `SKU`
+  - **H**: `Barcode`
+  - **I**: `Qty` (Numeric `#,##0`)
+  - **J**: `Unit` (`pc` / `case` / `box` / `pack`)
+  - **K**: `Total Pcs` (Numeric `#,##0`, accounting for `pieces_per_case`)
+  - **L**: `Unit Price (Non-VAT, PHP)` (Currency `#,##0.00`)
+  - **M**: `Unit Price (w/ 12% VAT, PHP)` (Currency `#,##0.00`)
+  - **N**: `Total Price (Non-VAT, PHP)` (Currency `#,##0.00`, summed in `TOTAL` row)
+  - **O**: `Total Price (w/ 12% VAT, PHP)` (Currency `#,##0.00`, summed in `TOTAL` row)
+  - **P**: `Price Status` (`Priced` or `MISSING PRICE (₱0.00)`)
+  - **Q**: `Defect / Return Reason`
+  - **R**: `Warehouse / Pickup Notes` (Plain operational collection guidance)
+- **Tab 2 — `Already Picked Up` (Columns A–V, 22 columns + `TOTAL` row):**
+  - **A**: `SN` (Sequential `1, 2, 3...`)
+  - **B**: `Resolution / Pickup Type` (`Debit Claim`, `Replacement`, `Credit Memo`, `Restocked to Good Stock`, `Scrapped / Disposed (No Longer Available for Pickup)`, `Picked Up by Supplier`)
+  - **C**: `RMA #`
+  - **D**: `Date Filed` (`YYYY-MM-DD`, Asia/Manila)
+  - **E**: `Pickup Date & Time` (`YYYY-MM-DD HH:mm` PHT or `—`)
+  - **F**: `Driver Name` (`Driver Name (Truck Plate)` or `—`)
+  - **G**: `Reference / Claim #` (`RTV-` / `BUF-` / `CM-`)
+  - **H**: `SI / DR #(s)` (Deduction SI #(s), Replacement DR/SI #(s), and original SI/DR #)
+  - **I**: `Claim Status` (`Generated` | `Settled` | `Cancelled` | `Picked Up` | `Closed`)
+  - **J**: `Product Name`
+  - **K**: `Expiration Date` (`YYYY-MM-DD` or `N/A`)
+  - **L**: `SKU`
+  - **M**: `Barcode`
+  - **N**: `Qty` (Numeric `#,##0`)
+  - **O**: `Unit`
+  - **P**: `Total Pcs` (Numeric `#,##0`)
+  - **Q**: `Unit Price (Non-VAT, PHP)` (Currency `#,##0.00`)
+  - **R**: `Unit Price (w/ 12% VAT, PHP)` (Currency `#,##0.00`)
+  - **S**: `Total Price (Non-VAT, PHP)` (Currency `#,##0.00`, summed in `TOTAL` row)
+  - **T**: `Total Price (w/ 12% VAT, PHP)` (Currency `#,##0.00`, summed in `TOTAL` row)
+  - **U**: `Price Status` (`Priced` or `MISSING PRICE (₱0.00)`)
+  - **V**: `Defect / Return Reason`
 - **External Email Delivery Controls:** Obeys Global **Enable External Supplier Emails** (`external_email_delivery_config.supplierExternalEmailsEnabled`) and per-supplier `email_enabled` toggles. When suppressed, the email + `.xlsx` are delivered to internal recipients only with an **`Intended External Recipients (Not Sent)`** banner inside the email body.
 
 --- END FILE: docs/EXCEL_REPORTS_COLUMN_GUIDE.md ---
@@ -5715,6 +5738,14 @@ Each test scenario defines:
 - [ ] **Settings → Schedules (`WeeklySupplierReportCard`):** Day of Week (default Tuesday), Send Time PHT (default 1:00 PM / `13:00`), Content Date Range (default Past 7 Days / Weekly), and inclusion checkboxes persist across reload.
 - [ ] **Weekly Report Preview & Test Mode Send:** **Preview (Dry Run)** groups 1 report per supplier with Sections A (Waiting Pickup), B (Completed / Resolved — including manually scrapped items as no longer available), and C (Auto-Scrapped >10-Day items noted as still physically held at the warehouse and available for pickup); **Send Test Consolidated Report Now** dispatches safely to Test Mode recipients with unencrypted `.xlsx` attachment and zero live supplier emails.
 
+
+## Batch 2026-12-15: Consolidated Supplier Reports (2-Group Separation, 2-Tab `.xlsx`, Missing Price Warnings & UX Audit)
+- [ ] **Accurate 2-Group Classification:** Open **Admin → Supplier RTV → Supplier Reports** and confirm picked-up `Debit Claim`, `Replacement`, `Credit Memo`, and `Restocked` items count under **`picked up`** (and appear in Group 2: **2. ALREADY PICKED UP — Resolved & Claimed** in Report Preview), never under `Not Picked Up`.
+- [ ] **Strict Scrap & Late Pickup Rules:** Confirm raw intake `disposition` scrap text does not mark an active unpicked item as manually disposed, and a previously auto-scrapped item that is later picked up by a driver moves cleanly to **Already Picked Up**.
+- [ ] **Missing Price (`₱0.00`) Warnings:** Confirm the **`Missing Prices`** filter pill, per-supplier **`N unpriced`** row badge (Desktop & Mobile), pre-send confirmation warning, email **`Price Notice`** banner + row-level **`Price Pending (₱0.00)`** badge, and `.xlsx` **`Price Status`** column + subtitle warning all appear when any item has a `₱0.00` price.
+- [ ] **2-Tab `.xlsx` Workbook (`Not Picked Up` & `Already Picked Up`):** Download `.xlsx` for a supplier and verify both tabs exist, both start with Column A = `SN` (`1, 2, 3...`), include `Expiration Date` and `Price Status`, and Tab 2 includes dedicated `Driver Name` and `Pickup Date & Time` columns.
+- [ ] **Desktop & Mobile UX Polish:** Confirm the Schedule panel is collapsed by default, `Report Preview` has a single smooth scroll container (no nested 520px iframe scrollbar), long `.xlsx` attachment names wrap cleanly on Mobile (`390×844`), and the 2-card email KPI strip stacks without horizontal clipping.
+
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
 --- START FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
@@ -6646,6 +6677,27 @@ Each test scenario defines:
      - Assert a separate row is created for the new barcode, the new row displays `[data-testid="barcode-role-new"]` (`New Barcode` + `← Old: <oldBarcode>`), and the old row displays `[data-testid="barcode-role-old"]` (`Old Barcode` + `→ New: <newBarcode>`).
      - Scan the old barcode on the intake form and assert it still auto-fills cleanly while displaying the non-blocking `[data-testid="scanner-old-barcode-notice"]` pill.
 
+
+---
+
+## ✅ VERIFIED — Batch 2026-12-15 (Consolidated Supplier Reports: 2-Group Classification Fix, 2-Tab `.xlsx` with `SN` & Expiry/Driver/Pickup Columns, Missing Price Warnings & UX Audit)
+- **Status:** ✅ Verified via Playwright (`tests/21-supplier-reports-two-group-verification.spec.js` — 2/2 passed Desktop & Mobile + live ExcelJS `.xlsx` check) & Unit Tests (`tests/unit/weeklySupplierReport.test.mjs` — 9/9 passed); `npm run build` passed
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/utils/exportXlsx.js`, `src/utils/weeklySupplierReport.js`, `src/components/SupplierReportsTab.jsx`, `api/_lib/weeklySupplierReportHandler.js`, `tests/unit/weeklySupplierReport.test.mjs`, `docs/EXCEL_REPORTS_COLUMN_GUIDE.md`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`
+- **What to Verify with Playwright:**
+  1. **Accurate 2-Group Classification (Not Picked Up vs. Already Picked Up):**
+     - Open **Admin → Supplier RTV → Supplier Reports** and inspect a supplier with picked-up Debit Claims / Replacements (e.g., *Suy Sing Commercial Corp*).
+     - Assert picked-up `Debit Claim` items are counted under **`picked up`** (and rendered in **Group 2: `2. ALREADY PICKED UP — Resolved & Claimed`** inside Report Preview), NEVER under `Not Picked Up` (`Completed/Resolved: 0` bug fixed).
+     - Assert raw intake `disposition` scrap text does NOT misclassify active unpicked items as manually scrapped.
+  2. **Missing Price (`₱0.00`) Warnings Across Admin Table, Preview Modal & Email HTML:**
+     - Assert `[data-testid="supplier-filter-missing_price"]` (`Missing Prices`) filter pill appears with live count and filters to suppliers with unpriced items.
+     - Assert supplier rows with `₱0.00` items show `[data-testid="supplier-row-unpriced-badge"]` (`N unpriced`) on both Desktop and Mobile.
+     - Open **Report Preview** on a supplier with unpriced items and assert `[data-testid="preview-unpriced-warning-badge"]` renders in the modal header strip, the email HTML displays the **`Price Notice:`** warning banner, and unpriced rows show **`Price Pending (₱0.00)`**.
+  3. **Visual UX Fixes (Desktop `1440×900` & Mobile `390×844`):**
+     - Assert `Weekly Schedule & Default Report Scope` is collapsed by default so the Supplier Reports table is visible immediately.
+     - Open **Report Preview** on Desktop and Mobile → assert the `<iframe sandbox="allow-same-origin">` auto-sizes to full email height (no nested 520px double scrollbar), the `.xlsx` attachment filename wraps cleanly (`break-all`, zero horizontal overflow on 390px Mobile), and the 2-card KPI strip stacks cleanly without clipping.
+  4. **2-Tab `.xlsx` Workbook Download (`Not Picked Up` & `Already Picked Up`):**
+     - Click `.xlsx` download on a supplier row and verify the downloaded workbook contains 2 worksheets (`Not Picked Up` and `Already Picked Up`), both starting with Column A = `SN` (`1, 2, 3...`), `Expiration Date`, `Price Status`, and Tab 2 containing dedicated `Driver Name` and `Pickup Date & Time` columns.
+
 --- END FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
 
 --- START FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
@@ -6699,9 +6751,9 @@ The Admin Workspace provides 4 crystal-clear, segregated operational hubs:
    - **Slow Lane (Bounded Timeouts, Backoff & `online` Auto-Resume):** Photo uploads (Google Drive with 3× retry → Supabase Storage `rma-photos` fallback with 2× retry), DB media sync, and alert email dispatch run with strict `AbortController` timeouts, exponential backoff, synchronous `bgSyncJobsRef` updates for reliable **Retry All**, and automatic resume when connectivity returns (`window` `online`) or the mobile browser returns to the foreground.
    - **Strict Remote-URL Photo Integrity (Zero Base64 Fallback):** Raw `data:image/...` base64 strings are never saved to Postgres or sent in `/api/send-email` JSON payloads. `photosSynced: true` is set only after `syncReportMedia` confirms remote `https://` URLs are persisted on the `rma_reports` row so Admin table thumbnails and Gmail alerts stay 100% consistent.
 8. **Weekly Consolidated Supplier RMA Reports Workspace** (`adminActiveTab === 'supplier_reports'` under **Supplier RTV → Supplier Reports**, with a compact schedule summary card in **Settings → Schedules**):
-   - **Scalable 1,000+ Supplier Operations:** Searchable, filterable (`All Suppliers`, `Has Open RMAs`, `Auto-Send On`, `Excluded`, `Missing Email`, `Email Paused`), and paginated (`25 / 50 / 100` per page) table with bulk selection (`Include in Weekly`, `Exclude from Weekly`, `Send Now to Selected`) and individual per-supplier controls (`Preview`, instant `.xlsx` download, `Send`, `Auto-Send` toggle, and per-supplier date range override modal).
-   - **Flexible Content Date Ranges:** Supports **Rolling Days** (`7d` / `14d` / `30d` or custom `1–365` days), **All Time (Start to Finish)** (earliest RMA on record through today PHT per supplier), and **Custom Date Range**, both globally and per supplier.
-   - **Verified `.xlsx` & Live Ledger Alignment:** Generates genuine unencrypted OOXML `.xlsx` workbooks (`buildTableXlsxBytes`, 25 columns with Non-VAT & 12% VAT unit/total prices + `TOTAL` row) aligned 100% with the live Debit Claims Ledger and Supplier Replacements Ledger, strictly isolated between **Live Production** and **Test Mode Sandbox**.
+   - **Scalable 1,000+ Supplier Operations:** Searchable, filterable (`All Suppliers`, `Not Picked Up`, `Missing Prices`, `Auto-Send On`, `Excluded`, `Missing Email`, `Email Paused`), and paginated (`25 / 50 / 100` per page) table with bulk selection (`Include in Weekly`, `Exclude from Weekly`, `Send Now to Selected`) and individual per-supplier controls (`Preview`, instant `.xlsx` download, `Send`, `Auto-Send` toggle, and per-supplier date range override modal). The schedule panel is collapsed by default so the Supplier Reports table is immediately visible.
+   - **Clear Two-Group Separation & Missing Price Warnings:** Both the HTML email/preview and the 2-tab `.xlsx` workbook separate **1. Not Picked Up Yet** (within 10-day window + past 10-day window still physically held at warehouse) from **2. Already Picked Up** (`Debit Claim`, `Replacement`, `Credit Memo`, `Restocked`, `Manually Disposed`, with dedicated `Driver Name` and `Pickup Date & Time`). Items with `₱0.00` price trigger a **`⚠ N unpriced`** badge in the Admin table, a pre-send confirmation warning, a **`Price Notice`** banner + row badge in the email/preview, and a **`Price Status`** column + subtitle warning in Excel.
+   - **Verified 2-Tab `.xlsx` & Live Ledger Alignment:** Generates genuine unencrypted 2-tab OOXML `.xlsx` workbooks (`Not Picked Up` A–R & `Already Picked Up` A–V, both starting with Column A = `SN`, plus `Expiration Date`, `Driver Name`, `Pickup Date & Time`, Non-VAT & 12% VAT unit/total prices, row highlighting, and bold `TOTAL` rows) aligned 100% with the live Debit Claims Ledger and Supplier Replacements Ledger, strictly isolated between **Live Production** and **Test Mode Sandbox**.
 
 ---
 
@@ -22036,6 +22088,9 @@ async function persistWeeklyReportRunOutcome({
         pendingPickup: s.pendingPickupCount,
         completedResolved: s.completedResolvedCount,
         autoScrappedHeld: s.autoScrappedHeldCount,
+        notPickedUp: s.notPickedUpCount,
+        alreadyPickedUp: s.alreadyPickedUpCount,
+        unpricedCount: s.unpricedCount,
         deliveredTo: (s.deliveredTo || []).join(', '),
         externalSuppressed: Boolean(s.externalSuppressed),
         status: s.status
@@ -22475,6 +22530,9 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
       pendingPickupCount: group.pendingPickup.length,
       completedResolvedCount: group.completedResolved.length,
       autoScrappedHeldCount: group.autoScrappedHeld.length,
+      notPickedUpCount: group.notPickedUp?.length ?? (group.pendingPickup.length + group.autoScrappedHeld.length),
+      alreadyPickedUpCount: group.alreadyPickedUp?.length ?? group.completedResolved.length,
+      unpricedCount: group.unpricedCount || 0,
       totalValueNonVat: group.totalValueNonVat || 0,
       totalValueWithVat: group.totalValueWithVat || 0,
       debitClaimsCount: group.debitClaimsCount || 0,
@@ -75625,7 +75683,7 @@ export default function SupplierReportsTab({
   const [isBatchRunning, setIsBatchRunning] = useState(false);
   const [rowBusyKey, setRowBusyKey] = useState('');
   const [feedback, setFeedback] = useState(null);
-  const [scheduleExpanded, setScheduleExpanded] = useState(true);
+  const [scheduleExpanded, setScheduleExpanded] = useState(false);
   const [diagnosticsExpanded, setDiagnosticsExpanded] = useState(false);
 
   // Search, filter, pagination, selection
@@ -75835,6 +75893,9 @@ export default function SupplierReportsTab({
         const pendingCount = row.group?.pendingPickup?.length || 0;
         const resolvedCount = row.group?.completedResolved?.length || 0;
         const heldCount = row.group?.autoScrappedHeld?.length || 0;
+        const notPickedUpCount = row.group?.notPickedUp?.length ?? (pendingCount + heldCount);
+        const alreadyPickedUpCount = row.group?.alreadyPickedUp?.length ?? resolvedCount;
+        const unpricedCount = Number(row.group?.unpricedCount || 0);
         const totalInWindow = row.group?.allItems?.length || 0;
         const totalValueWithVat = Number(row.group?.totalValueWithVat || 0);
         const debitClaimsCount = Number(row.group?.debitClaimsCount || 0);
@@ -75852,6 +75913,9 @@ export default function SupplierReportsTab({
           pendingCount,
           resolvedCount,
           heldCount,
+          notPickedUpCount,
+          alreadyPickedUpCount,
+          unpricedCount,
           totalInWindow,
           totalValueWithVat,
           debitClaimsCount,
@@ -75861,8 +75925,8 @@ export default function SupplierReportsTab({
         };
       })
       .sort((a, b) => {
-        // Put suppliers with open RMAs first, then alphabetical
-        if (b.pendingCount !== a.pendingCount) return b.pendingCount - a.pendingCount;
+        // Put suppliers with unpicked RMAs first, then alphabetical
+        if (b.notPickedUpCount !== a.notPickedUpCount) return b.notPickedUpCount - a.notPickedUpCount;
         if (b.totalInWindow !== a.totalInWindow) return b.totalInWindow - a.totalInWindow;
         return a.supplierName.localeCompare(b.supplierName);
       });
@@ -75871,12 +75935,14 @@ export default function SupplierReportsTab({
   // Filter counts
   const filterCounts = useMemo(() => {
     let hasOpen = 0;
+    let missingPrice = 0;
     let enabled = 0;
     let excluded = 0;
     let missingEmail = 0;
     let paused = 0;
     for (const row of allSupplierRows) {
-      if (row.pendingCount > 0) hasOpen += 1;
+      if (row.notPickedUpCount > 0) hasOpen += 1;
+      if (row.unpricedCount > 0) missingPrice += 1;
       if (row.includedInWeekly) enabled += 1;
       else excluded += 1;
       if (!row.hasEmail) missingEmail += 1;
@@ -75885,6 +75951,7 @@ export default function SupplierReportsTab({
     return {
       all: allSupplierRows.length,
       has_open: hasOpen,
+      missing_price: missingPrice,
       enabled,
       excluded,
       missing_email: missingEmail,
@@ -75896,7 +75963,8 @@ export default function SupplierReportsTab({
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return allSupplierRows.filter((row) => {
-      if (activeFilter === 'has_open' && row.pendingCount === 0) return false;
+      if (activeFilter === 'has_open' && row.notPickedUpCount === 0) return false;
+      if (activeFilter === 'missing_price' && row.unpricedCount === 0) return false;
       if (activeFilter === 'enabled' && !row.includedInWeekly) return false;
       if (activeFilter === 'excluded' && row.includedInWeekly) return false;
       if (activeFilter === 'missing_email' && row.hasEmail) return false;
@@ -76110,6 +76178,9 @@ export default function SupplierReportsTab({
             pendingPickupCount: row.pendingCount,
             completedResolvedCount: row.resolvedCount,
             autoScrappedHeldCount: row.heldCount,
+            notPickedUpCount: row.notPickedUpCount,
+            alreadyPickedUpCount: row.alreadyPickedUpCount,
+            unpricedCount: row.unpricedCount,
             totalValueWithVat: row.totalValueWithVat,
             debitClaimsCount: row.debitClaimsCount,
             replacementsCount: row.replacementsCount,
@@ -76192,15 +76263,20 @@ export default function SupplierReportsTab({
       executeDispatch({ supplierNames: [row.supplierName], label: row.supplierName });
       return;
     }
+    const warnings = [];
+    if (row.unpricedCount > 0) {
+      warnings.push(`Price Warning: ${row.unpricedCount} item${row.unpricedCount === 1 ? '' : 's'} for ${row.supplierName} currently ${row.unpricedCount === 1 ? 'has' : 'have'} no unit price (₱0.00). Totals will exclude unpriced items until priced.`);
+    }
+    if (row.isEmailPaused) {
+      warnings.push('External supplier delivery is currently paused for this supplier; the email will route to internal review recipients only.');
+    }
     setConfirmSendModal({
       title: `Send Report to ${row.supplierName}?`,
       description: `This will immediately email the consolidated RMA report (.xlsx attached) for ${row.supplierName} (${row.totalInWindow} RMA item${row.totalInWindow === 1 ? '' : 's'}, ${row.rangeBadge.label}).`,
       recipientsSummary: row.hasEmail
         ? `To: ${row.emailToList.join(', ')}${row.emailCcList.length ? ` | CC: ${row.emailCcList.join(', ')}` : ''}`
         : 'No supplier email configured — will route to internal RMA fallback recipients.',
-      warning: row.isEmailPaused
-        ? 'External supplier delivery is currently paused for this supplier; the email will route to internal review recipients only.'
-        : null,
+      warning: warnings.length > 0 ? warnings.join(' ') : null,
       confirmLabel: 'Send Report Now',
       onConfirm: async () => {
         setConfirmSendModal(null);
@@ -76214,6 +76290,7 @@ export default function SupplierReportsTab({
     const selectedRows = allSupplierRows.filter((r) => selectedKeys.has(r.supplierKey));
     if (selectedRows.length === 0) return;
     const names = selectedRows.map((r) => r.supplierName);
+    const totalUnpricedSelected = selectedRows.reduce((sum, r) => sum + (r.unpricedCount || 0), 0);
     if (isTestMode) {
       executeDispatch({ supplierNames: names, label: `${names.length} selected supplier(s)` });
       return;
@@ -76222,7 +76299,9 @@ export default function SupplierReportsTab({
       title: `Send Reports to ${names.length} Selected Supplier${names.length === 1 ? '' : 's'}?`,
       description: `Each selected supplier with matching RMAs will receive one consolidated email with an attached .xlsx workbook. External Email Delivery Controls remain enforced.`,
       recipientsSummary: names.slice(0, 5).join(', ') + (names.length > 5 ? ` and ${names.length - 5} more` : ''),
-      warning: null,
+      warning: totalUnpricedSelected > 0
+        ? `Price Warning: ${totalUnpricedSelected} item${totalUnpricedSelected === 1 ? '' : 's'} across the selected suppliers currently have missing unit prices (₱0.00).`
+        : null,
       confirmLabel: `Send to ${names.length} Supplier${names.length === 1 ? '' : 's'}`,
       onConfirm: async () => {
         setConfirmSendModal(null);
@@ -76232,18 +76311,25 @@ export default function SupplierReportsTab({
   };
 
   const requestSendWeeklyBatch = () => {
-    const eligibleCount = allSupplierRows.filter((r) => r.includedInWeekly && r.totalInWindow > 0).length;
+    const eligibleRows = allSupplierRows.filter((r) => r.includedInWeekly && r.totalInWindow > 0);
+    const eligibleCount = eligibleRows.length;
+    const totalUnpricedBatch = eligibleRows.reduce((sum, r) => sum + (r.unpricedCount || 0), 0);
     if (isTestMode) {
       executeDispatch({ label: `Test Batch (${eligibleCount} eligible)` });
       return;
+    }
+    const batchWarnings = [];
+    if (totalUnpricedBatch > 0) {
+      batchWarnings.push(`Price Warning: ${totalUnpricedBatch} item${totalUnpricedBatch === 1 ? '' : 's'} across eligible suppliers have missing unit prices (₱0.00).`);
+    }
+    if (globalExternalPaused) {
+      batchWarnings.push('Global external supplier email delivery is currently paused — reports will route to internal recipients only.');
     }
     setConfirmSendModal({
       title: 'Send Weekly Batch Now (Live Production)?',
       description: `Dispatches consolidated RMA reports to ${eligibleCount} included supplier${eligibleCount === 1 ? '' : 's'} with matching RMAs. Excluded suppliers (${filterCounts.excluded}) will be skipped.`,
       recipientsSummary: `Default Window: ${globalDateWindowPreview.periodLabel} (per-supplier overrides honored)`,
-      warning: globalExternalPaused
-        ? 'Global external supplier email delivery is currently paused — reports will route to internal recipients only.'
-        : null,
+      warning: batchWarnings.length > 0 ? batchWarnings.join(' ') : null,
       confirmLabel: `Send Live Batch (${eligibleCount})`,
       onConfirm: async () => {
         setConfirmSendModal(null);
@@ -76750,7 +76836,8 @@ export default function SupplierReportsTab({
           <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: 'all', label: 'All Suppliers', count: filterCounts.all },
-              { id: 'has_open', label: 'Has Open RMAs', count: filterCounts.has_open },
+              { id: 'has_open', label: 'Not Picked Up', count: filterCounts.has_open },
+              { id: 'missing_price', label: 'Missing Prices', count: filterCounts.missing_price, isWarn: filterCounts.missing_price > 0 },
               { id: 'enabled', label: 'Auto-Send On', count: filterCounts.enabled },
               { id: 'excluded', label: 'Excluded', count: filterCounts.excluded },
               { id: 'missing_email', label: 'Missing Email', count: filterCounts.missing_email },
@@ -76764,7 +76851,9 @@ export default function SupplierReportsTab({
                 className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
                   activeFilter === pill.id
                     ? 'bg-indigo-600 text-white border-indigo-600'
-                    : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    : pill.isWarn
+                      ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800 hover:bg-rose-100'
+                      : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <span>{pill.label}</span>
@@ -76772,7 +76861,9 @@ export default function SupplierReportsTab({
                   className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
                     activeFilter === pill.id
                       ? 'bg-white/20 text-white'
-                      : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                      : pill.isWarn
+                        ? 'bg-rose-200 dark:bg-rose-900 text-rose-900 dark:text-rose-100'
+                        : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
                   }`}
                 >
                   {pill.count}
@@ -76911,29 +77002,43 @@ export default function SupplierReportsTab({
 
                         {/* RMAs in Window */}
                         <td className="py-3 px-3 align-top whitespace-nowrap">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span
                               className={`px-2 py-0.5 rounded-lg text-[11px] font-black ${
-                                row.pendingCount > 0
-                                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                                row.notPickedUpCount > 0
+                                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-800'
                                   : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                               }`}
                             >
-                              {row.pendingCount} open
+                              {row.notPickedUpCount} not picked up
                             </span>
-                            <span className="text-slate-500 dark:text-slate-400 font-semibold">
-                              / {row.totalInWindow} total
-                            </span>
+                            {row.alreadyPickedUpCount > 0 && (
+                              <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                {row.alreadyPickedUpCount} picked up
+                              </span>
+                            )}
                           </div>
                           {row.totalInWindow > 0 && (
-                            <div className="text-[11px] text-slate-600 dark:text-slate-300 font-bold mt-1">
-                              {formatPeso(row.totalValueWithVat)}
-                              {(row.debitClaimsCount > 0 || row.replacementsCount > 0) && (
-                                <span className="font-normal text-slate-400 ml-1">
-                                  • {[
-                                    row.debitClaimsCount > 0 ? `${row.debitClaimsCount} claim${row.debitClaimsCount === 1 ? '' : 's'}` : '',
-                                    row.replacementsCount > 0 ? `${row.replacementsCount} repl` : ''
-                                  ].filter(Boolean).join(', ')}
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                              <span className="text-[11px] text-slate-600 dark:text-slate-300 font-bold">
+                                {formatPeso(row.totalValueWithVat)}
+                                {(row.debitClaimsCount > 0 || row.replacementsCount > 0) && (
+                                  <span className="font-normal text-slate-400 ml-1">
+                                    • {[
+                                      row.debitClaimsCount > 0 ? `${row.debitClaimsCount} claim${row.debitClaimsCount === 1 ? '' : 's'}` : '',
+                                      row.replacementsCount > 0 ? `${row.replacementsCount} repl` : ''
+                                    ].filter(Boolean).join(', ')}
+                                  </span>
+                                )}
+                              </span>
+                              {row.unpricedCount > 0 && (
+                                <span
+                                  data-testid="supplier-row-unpriced-badge"
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200 border border-rose-300 dark:border-rose-800"
+                                  title="Some RMA items have ₱0.00 unit price and are excluded from totals until priced."
+                                >
+                                  <AlertTriangle className="w-3 h-3" />
+                                  {row.unpricedCount} unpriced
                                 </span>
                               )}
                             </div>
@@ -77087,13 +77192,24 @@ export default function SupplierReportsTab({
                           <div className="flex flex-wrap items-center gap-1.5 mt-1">
                             <span
                               className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
-                                row.pendingCount > 0
-                                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                                row.notPickedUpCount > 0
+                                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-800'
                                   : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                               }`}
                             >
-                              {row.pendingCount} open / {row.totalInWindow} total
+                              {row.notPickedUpCount} not picked up
                             </span>
+                            {row.alreadyPickedUpCount > 0 && (
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                {row.alreadyPickedUpCount} picked up
+                              </span>
+                            )}
+                            {row.unpricedCount > 0 && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200 border border-rose-300 dark:border-rose-800">
+                                <AlertTriangle className="w-3 h-3" />
+                                {row.unpricedCount} unpriced
+                              </span>
+                            )}
                             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                               {row.rangeBadge.label}
                             </span>
@@ -77399,26 +77515,56 @@ export default function SupplierReportsTab({
                         </>
                       )}
                     </div>
-                    <div className="text-slate-500 dark:text-slate-400">
-                      Waiting Pickup: <strong>{previewModal.data.pendingPickupCount}</strong> • Resolved:{' '}
-                      <strong>{previewModal.data.completedResolvedCount}</strong> • Past-10-Day Held:{' '}
-                      <strong>{previewModal.data.autoScrappedHeldCount}</strong> • Attachment:{' '}
-                      <span className="font-mono">{previewModal.data.attachmentFilename || 'None'}</span>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-500 dark:text-slate-400">
+                      <span>
+                        Not Picked Up:{' '}
+                        <strong className="text-amber-700 dark:text-amber-300">
+                          {previewModal.data.notPickedUpCount ?? ((previewModal.data.pendingPickupCount || 0) + (previewModal.data.autoScrappedHeldCount || 0))}
+                        </strong>
+                        {(previewModal.data.autoScrappedHeldCount || 0) > 0 && (
+                          <span> ({previewModal.data.autoScrappedHeldCount} &gt;10d held)</span>
+                        )}
+                      </span>
+                      <span>•</span>
+                      <span>
+                        Already Picked Up:{' '}
+                        <strong className="text-emerald-700 dark:text-emerald-300">
+                          {previewModal.data.alreadyPickedUpCount ?? previewModal.data.completedResolvedCount ?? 0}
+                        </strong>
+                      </span>
+                      {(previewModal.data.unpricedCount || 0) > 0 && (
+                        <span
+                          data-testid="preview-unpriced-warning-badge"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200 border border-rose-300 dark:border-rose-800"
+                        >
+                          <AlertTriangle className="w-3 h-3" />
+                          {previewModal.data.unpricedCount} unpriced (₱0.00)
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-slate-500 dark:text-slate-400 break-all">
+                      <strong className="text-slate-700 dark:text-slate-200">Attachment:</strong>{' '}
+                      <span className="font-mono break-all">{previewModal.data.attachmentFilename || 'None'}</span>
                     </div>
                   </div>
 
-                  {/* Rendered email HTML inside full-height container (no inner scroll trap) */}
+                  {/* Rendered email HTML inside auto-sized container (single modal scroll, zero nested scrollbars, scripts still blocked) */}
                   {previewModal.data.previewHtml && (
                     <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white overflow-hidden">
                       <iframe
                         title={`Report Preview for ${previewModal.supplierName}`}
                         srcDoc={previewModal.data.previewHtml}
-                        className="w-full min-h-[520px] bg-white"
-                        sandbox=""
+                        className="w-full min-h-[420px] bg-white block"
+                        sandbox="allow-same-origin"
+                        scrolling="no"
                         onLoad={(e) => {
                           try {
-                            const h = e.currentTarget.contentDocument?.documentElement?.scrollHeight;
-                            if (h && h > 400) e.currentTarget.style.height = `${Math.min(h + 24, 2400)}px`;
+                            const doc = e.currentTarget.contentDocument;
+                            const h = Math.max(
+                              doc?.body?.scrollHeight || 0,
+                              doc?.documentElement?.scrollHeight || 0
+                            );
+                            if (h > 0) e.currentTarget.style.height = `${h + 24}px`;
                           } catch {}
                         }}
                       />
@@ -77429,20 +77575,20 @@ export default function SupplierReportsTab({
             </div>
 
             {/* Sticky Footer */}
-            <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setPreviewModal(null)}
-                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer text-center"
               >
                 Close
               </button>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 w-full sm:w-auto">
                 <button
                   type="button"
                   disabled={!previewModal.row || previewModal.row.totalInWindow === 0}
                   onClick={() => handleDownloadSupplierXlsx(previewModal.row)}
-                  className="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-white text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                  className="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download .xlsx</span>
@@ -77455,7 +77601,7 @@ export default function SupplierReportsTab({
                     setPreviewModal(null);
                     requestSendSingle(r);
                   }}
-                  className={`px-4 py-2 rounded-xl text-white text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-40 ${
+                  className={`flex-1 sm:flex-none px-4 py-2 rounded-xl text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 ${
                     isTestMode ? 'bg-amber-600 hover:bg-amber-700' : 'bg-indigo-600 hover:bg-indigo-700'
                   }`}
                 >
@@ -101123,21 +101269,27 @@ export function buildTableStylesXml() {
     <numFmt numFmtId="164" formatCode="#,##0"/>
     <numFmt numFmtId="165" formatCode="#,##0.00"/>
   </numFmts>
-  <fonts count="6">
+  <fonts count="9">
     <font><sz val="10"/><color rgb="FF0F172A"/><name val="Arial"/></font>
     <font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
     <font><b/><sz val="13"/><color rgb="FF0F172A"/><name val="Arial"/></font>
     <font><i/><sz val="10"/><color rgb="FF334155"/><name val="Arial"/></font>
     <font><i/><sz val="9"/><color rgb="FF1E3A5F"/><name val="Arial"/></font>
     <font><b/><sz val="9"/><color rgb="FF1E3A5F"/><name val="Arial"/></font>
+    <font><b/><sz val="10"/><color rgb="FF0F172A"/><name val="Arial"/></font>
+    <font><b/><sz val="10"/><color rgb="FF991B1B"/><name val="Arial"/></font>
+    <font><b/><sz val="10"/><color rgb="FF92400E"/><name val="Arial"/></font>
   </fonts>
-  <fills count="6">
+  <fills count="9">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FF1E3A5F"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFFEF9C3"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFEFF6FF"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFE4E6"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/></patternFill></fill>
   </fills>
   <borders count="2">
     <border><left/><right/><top/><bottom/><diagonal/></border>
@@ -101152,7 +101304,7 @@ export function buildTableStylesXml() {
   <cellStyleXfs count="1">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
   </cellStyleXfs>
-  <cellXfs count="12">
+  <cellXfs count="21">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
@@ -101165,17 +101317,31 @@ export function buildTableStylesXml() {
     <xf numFmtId="0" fontId="3" fillId="4" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
     <xf numFmtId="0" fontId="4" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="5" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="8" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="8" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="165" fontId="8" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="7" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="7" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="165" fontId="7" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="6" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="6" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="165" fontId="6" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
   </cellXfs>
 </styleSheet>`;
 }
 
 /**
- * Build genuine .xlsx bytes from tabular columns & rows.
- * @param {{ sheetName?: string, title?: string, subtitle?: string, columns: Array<{header: string, width?: number, type?: 'text'|'number'|'currency'}>, rows: Array<Array<any>> }} params
+ * Build a single OOXML worksheet XML string from tabular columns & rows.
+ * Optional `rowTints` array entries: `'amber' | 'rose' | 'total' | ''`.
  */
-export function buildTableXlsxBytes({ sheetName = 'Export', title = '', subtitle = '', columns = [], rows = [] }) {
-  const safeSheetName = String(sheetName || 'Export').replace(/[\\/?*\[\]:]/g, ' ').trim().slice(0, 31) || 'Export';
-
+export function buildTableWorksheetXml({
+  title = '',
+  subtitle = '',
+  columns = [],
+  rows = [],
+  rowTints = [],
+  tabSelected = true
+} = {}) {
   const colWidths = columns.map((col, cIdx) => {
     if (col.width) return col.width;
     let maxLen = String(col.header || '').length;
@@ -101225,10 +101391,26 @@ export function buildTableXlsxBytes({ sheetName = 'Export', title = '', subtitle
 
   const firstDataRowNum = currentRow;
 
+  const resolveCellStyle = (colType, isAlt, tint) => {
+    if (tint === 'total') {
+      return colType === 'currency' ? 20 : (colType === 'number' ? 19 : 18);
+    }
+    if (tint === 'rose') {
+      return colType === 'currency' ? 17 : (colType === 'number' ? 16 : 15);
+    }
+    if (tint === 'amber') {
+      return colType === 'currency' ? 14 : (colType === 'number' ? 13 : 12);
+    }
+    if (colType === 'currency') return isAlt ? 7 : 6;
+    if (colType === 'number') return isAlt ? 5 : 4;
+    return isAlt ? 3 : 2;
+  };
+
   // Data Rows
   rows.forEach((row, rIdx) => {
     const rowNum = firstDataRowNum + rIdx;
     const isAlt = rIdx % 2 === 1;
+    const tint = Array.isArray(rowTints) ? (rowTints[rIdx] || '') : '';
     const cells = columns.map((col, cIdx) => {
       const ref = `${colToLetter(cIdx)}${rowNum}`;
       const rawVal = row[cIdx];
@@ -101237,22 +101419,23 @@ export function buildTableXlsxBytes({ sheetName = 'Export', title = '', subtitle
       if (colType === 'number' || colType === 'currency') {
         const num = Number(rawVal);
         if (rawVal !== '' && rawVal !== null && rawVal !== undefined && Number.isFinite(num)) {
-          const styleIdx = colType === 'currency' ? (isAlt ? 7 : 6) : (isAlt ? 5 : 4);
+          const styleIdx = resolveCellStyle(colType, isAlt, tint);
           return `<c r="${ref}" s="${styleIdx}"><v>${num}</v></c>`;
         }
       }
 
-      const textStyle = isAlt ? 3 : 2;
+      const textStyle = resolveCellStyle('text', isAlt, tint);
       const strVal = rawVal === null || rawVal === undefined ? '' : String(rawVal);
       return `<c r="${ref}" s="${textStyle}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(strVal)}</t></is></c>`;
     });
-    sheetRows.push(`<row r="${rowNum}" ht="19" customHeight="1">${cells.join('')}</row>`);
+    const rowHt = tint === 'total' ? 22 : 19;
+    sheetRows.push(`<row r="${rowNum}" ht="${rowHt}" customHeight="1">${cells.join('')}</row>`);
   });
 
-  const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <sheetViews>
-    <sheetView tabSelected="1" workbookViewId="0"/>
+    <sheetView${tabSelected ? ' tabSelected="1"' : ''} workbookViewId="0"/>
   </sheetViews>
   <sheetFormatPr defaultRowHeight="19"/>
   ${colsXml}
@@ -101260,6 +101443,15 @@ export function buildTableXlsxBytes({ sheetName = 'Export', title = '', subtitle
     ${sheetRows.join('\n    ')}
   </sheetData>
 </worksheet>`;
+}
+
+/**
+ * Build genuine .xlsx bytes from tabular columns & rows.
+ * @param {{ sheetName?: string, title?: string, subtitle?: string, columns: Array<{header: string, width?: number, type?: 'text'|'number'|'currency'}>, rows: Array<Array<any>>, rowTints?: Array<string> }} params
+ */
+export function buildTableXlsxBytes({ sheetName = 'Export', title = '', subtitle = '', columns = [], rows = [], rowTints = [] }) {
+  const safeSheetName = String(sheetName || 'Export').replace(/[\\/?*\[\]:]/g, ' ').trim().slice(0, 31) || 'Export';
+  const sheetXml = buildTableWorksheetXml({ title, subtitle, columns, rows, rowTints, tabSelected: true });
 
   return buildMultiSheetWorkbookBytes({
     sheets: [{ name: safeSheetName, sheetXml }],
@@ -109471,10 +109663,10 @@ export function computeItemPiecesAndValue(item, catalogProducts = []) {
   let matchedProduct = null;
   if (Array.isArray(catalogProducts) && catalogProducts.length > 0) {
     const itemBc = String(item.barcode || '').trim();
-    const itemSku = String(item.code || item.sku || '').trim();
+    const itemSkuLower = String(item.code || item.sku || '').trim().toLowerCase();
     matchedProduct = catalogProducts.find((p) => (
       (itemBc && String(p.barcode || '').trim() === itemBc) ||
-      (itemSku && String(p.code || p.sku || '').trim() === itemSku)
+      (itemSkuLower && String(p.code || p.sku || '').trim().toLowerCase() === itemSkuLower)
     )) || null;
   }
 
@@ -110285,7 +110477,11 @@ export function isBlockedLiveDirectoryContact(supplierName, emailTo = '', emailC
  * - Manually Scrapped / Disposed: Treated as totally scrapped and no longer available for pickup,
  *   shown in Section B (Completed / Resolved) with explicit status "Scrapped / Disposed (No Longer Available for Pickup)".
  */
-import { buildTableXlsxBytes } from './exportXlsx.js';
+import {
+  buildTableWorksheetXml,
+  buildMultiSheetWorkbookBytes,
+  buildTableStylesXml
+} from './exportXlsx.js';
 import {
   formatDateYmd,
   formatDateTimeYmdHm,
@@ -110664,12 +110860,25 @@ export function isAutoScrappedReport(report) {
 export function isManuallyScrappedReport(report) {
   if (!report || typeof report !== 'object') return false;
   if (isAutoScrappedReport(report)) return false;
+  const statusLower = String(report.status || '').toLowerCase().trim();
   const meta = (report.ai_document_metadata && typeof report.ai_document_metadata === 'object')
     ? report.ai_document_metadata
     : {};
-  const disp = String(report.disposition || meta.simple_rtv_disposition || '').toLowerCase();
-  const res = String(meta.workflow_resolution || '').toLowerCase();
-  return disp.includes('scrap') || disp.includes('dispose') || res.startsWith('scrapped');
+  const simpleDisp = String(meta.simple_rtv_disposition || '').toLowerCase().trim();
+  const res = String(meta.workflow_resolution || '').toLowerCase().trim();
+  // Strict Scrap Rule: only explicit admin-assigned scrap counts as manually scrapped.
+  // Raw intake-suggested `report.disposition` scrap text is NEVER treated as manually disposed.
+  return (
+    statusLower === 'scrapped' ||
+    statusLower === 'disposed' ||
+    res === 'scrapped' ||
+    res === 'scrapped_no_reorder' ||
+    res === 'scrapped_reorder' ||
+    simpleDisp === 'scrap' ||
+    simpleDisp === 'scrapped' ||
+    simpleDisp === 'dispose' ||
+    simpleDisp === 'disposed'
+  );
 }
 
 function isReportInDateWindow(report, startDate, endDate, { matchedClaim = null, matchedReplacement = null } = {}) {
@@ -110962,36 +111171,72 @@ export function projectRmaForWeeklySupplierReport(report, {
   const totalValueWithVat = Number((qty * unitPriceWithVat).toFixed(2));
   const unitPrice = unitPriceWithVat;
   const totalValue = totalValueWithVat;
+  const isUnpriced = unitPriceNonVat <= 0 && unitPriceWithVat <= 0;
+  const priceStatus = isUnpriced ? 'MISSING PRICE (₱0.00)' : 'Priced';
 
-  const autoScrapped = isAutoScrappedReport(report);
-  const manuallyScrapped = isManuallyScrappedReport(report);
-  const isResolved = String(report?.status || '').toLowerCase() === 'resolved' ||
-    String(report?.status || '').toLowerCase() === 'closed' ||
-    Boolean(wf.step4?.isClosed);
+  // Canonical pickup & closure status (fixes wf.step4?.isClosed bug & intake-scrap false positive)
+  const statusLower = String(report?.status || '').toLowerCase().trim();
+  const workflowRes = String(meta.workflow_resolution || '').toLowerCase().trim();
+  const pickedUpAtIso =
+    pickup.picked_up_at ||
+    fu.picked_up_at ||
+    wf.step3?.dateIso ||
+    (['picked_up', 'picked_up_by_supplier', 'buffer_replacement_dispatched', 'buffer_dispatched'].includes(statusLower)
+      ? (pickup.updated_at || meta.simple_rtv_updated_at || report?.updated_at || '')
+      : '');
+  const isPickedUp = Boolean(
+    pickedUpAtIso ||
+    wf.isPickedUp ||
+    ['picked_up', 'picked_up_by_supplier', 'buffer_replacement_dispatched', 'buffer_dispatched'].includes(statusLower)
+  );
+
+  // If a previously auto-scrapped item was later picked up by the supplier, it belongs to Already Picked Up.
+  const autoScrapped = !isPickedUp && isAutoScrappedReport(report);
+  const manuallyScrapped = !isPickedUp && isManuallyScrappedReport(report);
+  const isRestocked = statusLower === 'restocked' || workflowRes === 'restocked';
+  const isCreditMemo = statusLower === 'credit_memo_issued' || Boolean(report?.credit_memo_number || report?.credit_memo_no);
+  const isRejected = statusLower === 'rejected';
+
+  // Guard wf.isClosed against raw intake `disposition` scrap false positives
+  const wfClosedSafe = Boolean(wf.isClosed || wf.step4?.done) && !(wf.isScrapped && !manuallyScrapped && !autoScrapped);
+  const isResolved =
+    isPickedUp ||
+    manuallyScrapped ||
+    isRestocked ||
+    isCreditMemo ||
+    isRejected ||
+    (!autoScrapped && (statusLower === 'resolved' || statusLower === 'closed' || wfClosedSafe));
+
+  const isPast10DaysHeld =
+    !isResolved &&
+    (autoScrapped || Boolean(wf.step2?.exceededAfter10) || (wf.isCountdownActive && Number(wf.calendarDay || 0) > Number(wf.maxDays || 10)));
 
   let section = 'pending_pickup';
-  if (autoScrapped) {
-    section = 'auto_scrapped_held';
-  } else if (isResolved || manuallyScrapped) {
+  if (isResolved) {
     section = 'completed_resolved';
+  } else if (isPast10DaysHeld) {
+    section = 'auto_scrapped_held';
   }
+  const pickupGroup = section === 'completed_resolved' ? 'already_picked_up' : 'not_picked_up';
 
   // Resolution / Claim / Replacement / Credit status & references
-  const workflowRes = String(meta.workflow_resolution || '').toLowerCase();
-  const disp = String(report?.disposition || pickup.disposition || meta.simple_rtv_disposition || '').trim();
+  const disp = String(pickup.disposition || meta.simple_rtv_disposition || report?.disposition || '').trim();
+  const dispLower = disp.toLowerCase();
   let resolutionType = 'Awaiting Supplier Pickup';
-  if (autoScrapped) {
-    resolutionType = 'Past 10-Day Window (Auto-Closed — Still Held at Warehouse)';
+  if (isPast10DaysHeld) {
+    resolutionType = 'Past 10-Day Window (Still Held at Warehouse)';
   } else if (manuallyScrapped) {
     resolutionType = 'Scrapped / Disposed (No Longer Available for Pickup)';
-  } else if (workflowRes.includes('debit') || disp.toLowerCase().includes('debit') || disp.toLowerCase() === 'supplier_credit' || matchedClaim) {
+  } else if (workflowRes.includes('debit') || dispLower.includes('debit') || dispLower === 'supplier_credit' || matchedClaim) {
     resolutionType = 'Debit Claim';
-  } else if (workflowRes.includes('replace') || disp.toLowerCase().includes('replace') || disp.toLowerCase() === 'supplier_exchange' || matchedReplacement) {
+  } else if (workflowRes.includes('replace') || dispLower.includes('replace') || dispLower === 'supplier_exchange' || matchedReplacement) {
     resolutionType = 'Replacement';
-  } else if (workflowRes.includes('credit') || disp.toLowerCase().includes('credit')) {
+  } else if (isCreditMemo || workflowRes.includes('credit') || dispLower.includes('credit')) {
     resolutionType = 'Credit Memo';
-  } else if (workflowRes.includes('restock') || disp.toLowerCase().includes('restock')) {
+  } else if (isRestocked || workflowRes.includes('restock') || dispLower.includes('restock')) {
     resolutionType = 'Restocked to Good Stock';
+  } else if (isPickedUp) {
+    resolutionType = 'Picked Up by Supplier';
   } else if (isResolved) {
     resolutionType = disp || 'Resolved / Closed';
   }
@@ -111013,7 +111258,9 @@ export function projectRmaForWeeklySupplierReport(report, {
     pickup.replacement_ref,
     meta.rtv_number,
     meta.debit_claim_ref,
-    meta.credit_memo_ref
+    meta.credit_memo_ref,
+    report?.credit_memo_number,
+    report?.credit_memo_no
   ].map((v) => String(v || '').trim()).filter(Boolean)));
 
   const siNumbers = Array.from(new Set([
@@ -111026,37 +111273,86 @@ export function projectRmaForWeeklySupplierReport(report, {
   ].map((v) => String(v || '').trim()).filter(Boolean)));
 
   const claimStatus = normalizeClaimStatusLabel(
-    matchedClaim?.status || matchedReplacement?.status || (pickup.picked_up_at ? 'Picked Up' : '')
+    matchedClaim?.status || matchedReplacement?.status || (isPickedUp ? 'Picked Up' : '')
   );
 
-  const warehouseLocation = autoScrapped
+  // Expiration Date (always required by suppliers)
+  const matchedClaimItem = matchedClaim ? findMatchedClaimItem(matchedClaim, report) : null;
+  const rawExpiry =
+    report?.expiry_date ||
+    meta?.expiry_date ||
+    meta?.expiration_date ||
+    matchedClaimItem?.expiry_date ||
+    '';
+  const expiryDate = formatDateYmd(rawExpiry) || 'N/A';
+
+  // Dedicated Driver Name & Pickup Date/Time
+  const driverName = String(
+    pickup.driver_name ||
+    matchedClaim?.driver_name ||
+    matchedReplacement?.driver_name ||
+    ''
+  ).trim();
+  const truckPlate = String(
+    pickup.truck_plate ||
+    matchedClaim?.truck_plate ||
+    matchedReplacement?.truck_plate ||
+    ''
+  ).trim();
+  const driverDisplay = driverName
+    ? (truckPlate ? `${driverName} (${truckPlate})` : driverName)
+    : (truckPlate ? `Plate: ${truckPlate}` : '—');
+  const pickupDateTime = pickedUpAtIso ? (formatDateTimeYmdHm(pickedUpAtIso) || formatDateYmd(pickedUpAtIso) || '—') : '—';
+
+  const calendarDayNum = Math.max(0, Number(wf.calendarDay ?? 0));
+  const maxDaysNum = Math.max(1, Number(wf.maxDays ?? 10));
+  const pickupStatusLabel = isPast10DaysHeld
+    ? 'Past 10-Day Window — Still Held at Warehouse'
+    : (pickupGroup === 'not_picked_up'
+        ? `Waiting for Pickup (Day ${Math.min(calendarDayNum, maxDaysNum)} of ${maxDaysNum})`
+        : resolutionType);
+
+  const warehouseLocation = isPast10DaysHeld
     ? `${report?.warehouse_location || 'Warehouse Holding Area'} (Still Physically Held — Available for Pickup)`
     : (manuallyScrapped
         ? 'Disposed / No Longer Held'
-        : (report?.warehouse_location || 'Receiving / Warehouse'));
+        : (report?.warehouse_location || 'Warehouse'));
+
+  const warehouseNote = isPast10DaysHeld
+    ? 'Past 10-day window — physical units still held at warehouse; please coordinate pickup'
+    : (pickupGroup === 'not_picked_up'
+        ? `Ready for supplier pickup (Day ${Math.min(calendarDayNum, maxDaysNum)} of ${maxDaysNum})`
+        : (manuallyScrapped
+            ? 'Manually disposed — no longer available for pickup'
+            : (isPickedUp
+                ? `Picked up ${pickupDateTime}${driverName ? ` by ${driverDisplay}` : ''}`
+                : resolutionType)));
 
   const pickupDetailsParts = [];
-  if (pickup.picked_up_at) {
-    pickupDetailsParts.push(`Picked up ${formatDateTimeYmdHm(pickup.picked_up_at)}`);
+  if (pickedUpAtIso) {
+    pickupDetailsParts.push(`Picked up ${pickupDateTime}`);
   }
-  if (pickup.driver_name) pickupDetailsParts.push(`Driver: ${pickup.driver_name}`);
-  if (pickup.truck_plate) pickupDetailsParts.push(`Plate: ${pickup.truck_plate}`);
-  if (!pickup.picked_up_at && !manuallyScrapped) {
-    pickupDetailsParts.push(autoScrapped
-      ? 'Past 10-day window — physically held at warehouse, coordinate pickup'
-      : `Ready for pickup (${wf.step2?.text || 'Waiting for Pickup'})`);
+  if (driverName) pickupDetailsParts.push(`Driver: ${driverName}`);
+  if (truckPlate) pickupDetailsParts.push(`Plate: ${truckPlate}`);
+  if (!pickedUpAtIso && !manuallyScrapped) {
+    pickupDetailsParts.push(warehouseNote);
   }
 
   return {
     id: report?.id || rmaNum,
     rmaNumber: rmaNum || 'N/A',
     section,
+    pickupGroup,
+    isPickedUp,
+    isPast10DaysHeld,
     autoScrapped,
     manuallyScrapped,
     isResolved,
+    isUnpriced,
+    priceStatus,
     reportDate: formatDateYmd(report?.created_at) || '—',
     resolvedDate: formatDateYmd(
-      pickup.picked_up_at ||
+      pickedUpAtIso ||
       meta.resolved_at ||
       fu.auto_disposed_at ||
       matchedClaim?.updated_at ||
@@ -111066,6 +111362,7 @@ export function projectRmaForWeeklySupplierReport(report, {
       (isResolved ? (report?.updated_at || report?.inspected_at) : '')
     ) || '—',
     productName: String(report?.name || 'Unnamed Product').trim(),
+    expiryDate,
     sku: String(report?.code || report?.sku || '—').trim(),
     barcode: String(report?.barcode || '—').trim(),
     qty,
@@ -111082,6 +111379,11 @@ export function projectRmaForWeeklySupplierReport(report, {
     reason: String(report?.reason || 'Damaged / Defective').trim(),
     explanation: cleanExplanationText(report?.explanation || meta?.explanation || ''),
     currentStatus: resolutionType,
+    pickupStatusLabel,
+    driverName: driverName || '—',
+    truckPlate,
+    driverDisplay,
+    pickupDateTime,
     step1Text: wf.step1?.dateDisplay || formatDateYmd(report?.created_at) || '—',
     step2Text: wf.step2?.text || '—',
     step3Text: wf.step3?.dateDisplay || 'Pending',
@@ -111090,6 +111392,7 @@ export function projectRmaForWeeklySupplierReport(report, {
     referenceNumbers: refNumbers.join(', ') || '—',
     siNumbers: siNumbers.join(', ') || '—',
     warehouseLocation,
+    warehouseNote,
     pickupDetails: pickupDetailsParts.join(' • ') || '—'
   };
 }
@@ -111238,12 +111541,17 @@ export function groupSupplierRmasForWeeklyReport({
 
   for (const { report, supplierName, supplierKey, effectiveSupCfg } of candidateRecords) {
     const supWindow = getSupplierWindow(supplierKey, effectiveSupCfg);
-    const autoScrapped = isAutoScrappedReport(report);
-    const isResolved = String(report.status || '').toLowerCase() === 'resolved' ||
-      String(report.status || '').toLowerCase() === 'closed';
     const rmaKey = String(report?.rma_number || '').trim().toUpperCase();
     const matchedClaim = supplierClaimsByRma.get(rmaKey) || null;
     const matchedReplacement = replacementsByRma.get(rmaKey) || null;
+
+    const projected = projectRmaForWeeklySupplierReport(report, {
+      catalogProducts,
+      supplierClaimsByRma,
+      replacementsByRma,
+      supplierDirectory,
+      nowDate
+    });
 
     const inWindow = supWindow.rangeMode === 'all_time'
       ? true
@@ -111255,27 +111563,19 @@ export function groupSupplierRmasForWeeklyReport({
     // Inclusion rules:
     // 1. Always include if activity falls inside the configured date window (or All Time)
     // 2. If includeAllActivePending is ON, include any still-open/awaiting-pickup RMA regardless of age
-    // 3. If includeAutoScrappedHeldSection is ON, include auto-scrapped items still physically held at warehouse
+    // 3. If includeAutoScrappedHeldSection is ON, include past-10-day held items still at warehouse
     if (!inWindow) {
-      if (cfg.includeAllActivePending && !isResolved && !autoScrapped) {
+      if (cfg.includeAllActivePending && projected.section === 'pending_pickup') {
         // include still-open awaiting pickup item
-      } else if (cfg.includeAutoScrappedHeldSection && autoScrapped) {
-        // include auto-scrapped item still physically held at warehouse
+      } else if (cfg.includeAutoScrappedHeldSection && projected.section === 'auto_scrapped_held') {
+        // include past-10-day item still physically held at warehouse
       } else {
         continue;
       }
     }
-    if (autoScrapped && !cfg.includeAutoScrappedHeldSection) {
+    if (projected.section === 'auto_scrapped_held' && !cfg.includeAutoScrappedHeldSection) {
       continue;
     }
-
-    const projected = projectRmaForWeeklySupplierReport(report, {
-      catalogProducts,
-      supplierClaimsByRma,
-      replacementsByRma,
-      supplierDirectory,
-      nowDate
-    });
 
     if (!groups.has(supplierKey)) {
       groups.set(supplierKey, {
@@ -111285,10 +111585,19 @@ export function groupSupplierRmasForWeeklyReport({
         pendingPickup: [],
         completedResolved: [],
         autoScrappedHeld: [],
+        notPickedUp: [],
+        alreadyPickedUp: [],
         allItems: [],
         sourceReports: [],
         totalValueNonVat: 0,
         totalValueWithVat: 0,
+        notPickedUpValueNonVat: 0,
+        notPickedUpValueWithVat: 0,
+        alreadyPickedUpValueNonVat: 0,
+        alreadyPickedUpValueWithVat: 0,
+        unpricedCount: 0,
+        notPickedUpUnpricedCount: 0,
+        alreadyPickedUpUnpricedCount: 0,
         debitClaimsCount: 0,
         replacementsCount: 0,
         _claimNums: new Set(),
@@ -111299,8 +111608,13 @@ export function groupSupplierRmasForWeeklyReport({
     const grp = groups.get(supplierKey);
     grp.allItems.push(projected);
     grp.sourceReports.push(report);
-    grp.totalValueNonVat = Number((grp.totalValueNonVat + (Number(projected.totalValueNonVat) || 0)).toFixed(2));
-    grp.totalValueWithVat = Number((grp.totalValueWithVat + (Number(projected.totalValueWithVat) || 0)).toFixed(2));
+    const valNonVat = Number(projected.totalValueNonVat) || 0;
+    const valWithVat = Number(projected.totalValueWithVat) || 0;
+    grp.totalValueNonVat = Number((grp.totalValueNonVat + valNonVat).toFixed(2));
+    grp.totalValueWithVat = Number((grp.totalValueWithVat + valWithVat).toFixed(2));
+    if (projected.isUnpriced) {
+      grp.unpricedCount += 1;
+    }
     if (projected.matchedClaimNumber) {
       grp._claimNums.add(projected.matchedClaimNumber);
       grp.debitClaimsCount = grp._claimNums.size;
@@ -111311,15 +111625,29 @@ export function groupSupplierRmasForWeeklyReport({
     }
     if (projected.section === 'pending_pickup') {
       grp.pendingPickup.push(projected);
+      grp.notPickedUpValueNonVat = Number((grp.notPickedUpValueNonVat + valNonVat).toFixed(2));
+      grp.notPickedUpValueWithVat = Number((grp.notPickedUpValueWithVat + valWithVat).toFixed(2));
+      if (projected.isUnpriced) grp.notPickedUpUnpricedCount += 1;
     } else if (projected.section === 'auto_scrapped_held') {
       grp.autoScrappedHeld.push(projected);
+      grp.notPickedUpValueNonVat = Number((grp.notPickedUpValueNonVat + valNonVat).toFixed(2));
+      grp.notPickedUpValueWithVat = Number((grp.notPickedUpValueWithVat + valWithVat).toFixed(2));
+      if (projected.isUnpriced) grp.notPickedUpUnpricedCount += 1;
     } else {
       grp.completedResolved.push(projected);
+      grp.alreadyPickedUp.push(projected);
+      grp.alreadyPickedUpValueNonVat = Number((grp.alreadyPickedUpValueNonVat + valNonVat).toFixed(2));
+      grp.alreadyPickedUpValueWithVat = Number((grp.alreadyPickedUpValueWithVat + valWithVat).toFixed(2));
+      if (projected.isUnpriced) grp.alreadyPickedUpUnpricedCount += 1;
     }
   }
 
   const sortedGroups = Array.from(groups.values())
-    .map(({ _claimNums, _replacementRefs, ...rest }) => rest)
+    .map(({ _claimNums, _replacementRefs, ...rest }) => ({
+      ...rest,
+      // Within-window items first, followed by past-10-day held items
+      notPickedUp: [...rest.pendingPickup, ...rest.autoScrappedHeld]
+    }))
     .sort((a, b) => a.supplierName.localeCompare(b.supplierName));
 
   return {
@@ -111338,53 +111666,127 @@ function escapeHtml(val) {
     .replace(/"/g, '&quot;');
 }
 
-function renderSectionTableHtml(items = [], { emptyLabel = 'None', accentBorder = '#cbd5e1', headerBg = '#f1f5f9' } = {}) {
+function renderPriceCellHtml(it) {
+  const pcsNote = it.totalPieces && it.totalPieces !== it.qty
+    ? `<div style="font-size:10px;color:#64748b;">(${it.totalPieces} pcs)</div>`
+    : '';
+  if (it.isUnpriced) {
+    return `
+      <div style="font-weight:700;color:#0f172a;">${it.qty} ${escapeHtml(it.unitName)}</div>
+      ${pcsNote}
+      <div style="display:inline-block;margin-top:3px;padding:2px 6px;border-radius:4px;background:#ffe4e6;border:1px solid #fda4af;color:#9f1239;font-size:10px;font-weight:700;">
+        &#9888; Price Pending (₱0.00)
+      </div>
+    `;
+  }
+  return `
+    <div style="font-weight:700;color:#0f172a;">${it.qty} ${escapeHtml(it.unitName)}</div>
+    ${pcsNote}
+    <div style="font-size:11px;color:#475569;">@${escapeHtml(formatPeso(it.unitPriceWithVat))}</div>
+    <div style="font-size:11px;font-weight:700;color:#0f172a;">${escapeHtml(formatPeso(it.totalValueWithVat))}</div>
+  `;
+}
+
+function renderNotPickedUpTableHtml(items = [], { emptyLabel = 'No items currently waiting for pickup.', accentBorder = '#93c5fd', headerBg = '#eff6ff', startSn = 1 } = {}) {
   if (!items.length) {
     return `<p style="font-size:12px;color:#64748b;font-style:italic;margin:6px 0 0 0;">${escapeHtml(emptyLabel)}</p>`;
   }
-  const rows = items.map((it) => `
-    <tr style="border-bottom:1px solid #e2e8f0;vertical-align:top;">
-      <td style="padding:8px 6px;font-family:monospace;font-weight:700;white-space:nowrap;color:#0f172a;">
-        ${escapeHtml(it.rmaNumber)}<br/>
-        <span style="font-size:10px;font-weight:400;color:#64748b;">Filed: ${escapeHtml(it.reportDate)}</span>
-      </td>
-      <td style="padding:8px 6px;color:#0f172a;">
-        <div style="font-weight:700;">${escapeHtml(it.productName)}</div>
-        <div style="font-size:11px;color:#475569;font-family:monospace;">SKU: ${escapeHtml(it.sku)} | Barcode: ${escapeHtml(it.barcode)}</div>
-        <div style="font-size:11px;color:#64748b;margin-top:2px;">Reason: ${escapeHtml(it.reason)}${it.explanation ? ` — ${escapeHtml(it.explanation)}` : ''}</div>
-      </td>
-      <td style="padding:8px 6px;text-align:right;white-space:nowrap;">
-        <div style="font-weight:700;">${it.qty} ${escapeHtml(it.unitName)}</div>
-        <div style="font-size:11px;color:#475569;">@${escapeHtml(formatPeso(it.unitPrice))}</div>
-        <div style="font-size:11px;font-weight:700;color:#0f172a;">${escapeHtml(formatPeso(it.totalValue))}</div>
-      </td>
-      <td style="padding:8px 6px;font-size:11px;color:#1e293b;">
-        <div style="font-weight:700;margin-bottom:3px;">${escapeHtml(it.currentStatus)}</div>
-        <div><strong>1.</strong> Filed: ${escapeHtml(it.step1Text)}</div>
-        <div><strong>2.</strong> Follow-Up: ${escapeHtml(it.step2Text)}</div>
-        <div><strong>3.</strong> Pickup: ${escapeHtml(it.step3Text)}</div>
-        <div><strong>4.</strong> Closure: ${escapeHtml(it.step4Text)}</div>
-      </td>
-      <td style="padding:8px 6px;font-size:11px;color:#334155;">
-        <div><strong>Claim/Ref:</strong> ${escapeHtml(it.referenceNumbers)}</div>
-        ${it.siNumbers && it.siNumbers !== '—' ? `<div><strong>SI/DR:</strong> ${escapeHtml(it.siNumbers)}</div>` : ''}
-        <div><strong>Ledger:</strong> ${escapeHtml(it.claimStatus)}</div>
-        <div style="margin-top:3px;"><strong>Location:</strong> ${escapeHtml(it.warehouseLocation)}</div>
-        <div style="color:#475569;">${escapeHtml(it.pickupDetails)}</div>
-      </td>
-    </tr>
-  `).join('');
+  const rows = items.map((it, idx) => {
+    const rowBg = it.isUnpriced ? '#fff1f2' : (it.isPast10DaysHeld ? '#fffbeb' : '#ffffff');
+    const statusBadgeBg = it.isPast10DaysHeld ? '#fef3c7' : '#dbeafe';
+    const statusBadgeColor = it.isPast10DaysHeld ? '#92400e' : '#1e40af';
+    const statusBadgeBorder = it.isPast10DaysHeld ? '#f59e0b' : '#93c5fd';
+    return `
+      <tr style="border-bottom:1px solid #e2e8f0;vertical-align:top;background:${rowBg};">
+        <td style="padding:8px 6px;font-weight:700;color:#475569;text-align:center;white-space:nowrap;">${startSn + idx}</td>
+        <td style="padding:8px 6px;font-family:monospace;font-weight:700;white-space:nowrap;color:#0f172a;">
+          ${escapeHtml(it.rmaNumber)}<br/>
+          <span style="font-size:10px;font-weight:400;color:#64748b;">Filed: ${escapeHtml(it.reportDate)}</span>
+        </td>
+        <td style="padding:8px 6px;color:#0f172a;">
+          <div style="font-weight:700;">${escapeHtml(it.productName)}</div>
+          <div style="font-size:11px;color:#475569;font-family:monospace;">SKU: ${escapeHtml(it.sku)} | Barcode: ${escapeHtml(it.barcode)}</div>
+          <div style="font-size:11px;color:#334155;margin-top:2px;"><strong>Exp:</strong> ${escapeHtml(it.expiryDate || 'N/A')} &nbsp;|&nbsp; <strong>Reason:</strong> ${escapeHtml(it.reason)}${it.explanation ? ` — ${escapeHtml(it.explanation)}` : ''}</div>
+        </td>
+        <td style="padding:8px 6px;text-align:right;white-space:nowrap;">
+          ${renderPriceCellHtml(it)}
+        </td>
+        <td style="padding:8px 6px;font-size:11px;color:#1e293b;">
+          <span style="display:inline-block;padding:2px 7px;border-radius:6px;background:${statusBadgeBg};border:1px solid ${statusBadgeBorder};color:${statusBadgeColor};font-weight:700;font-size:10px;">
+            ${escapeHtml(it.pickupStatusLabel)}
+          </span>
+          <div style="font-size:11px;color:#475569;margin-top:4px;">${escapeHtml(it.warehouseNote)}</div>
+        </td>
+      </tr>
+    `;
+  }).join('');
 
   return `
     <div style="overflow-x:auto;border:1px solid ${accentBorder};border-radius:10px;margin-top:8px;">
       <table style="width:100%;border-collapse:collapse;font-size:12px;">
         <thead>
           <tr style="background:${headerBg};text-align:left;color:#334155;font-size:11px;text-transform:uppercase;">
-            <th style="padding:8px 6px;">RMA # &amp; Date</th>
-            <th style="padding:8px 6px;">Product / SKU / Defect</th>
-            <th style="padding:8px 6px;text-align:right;">Qty &amp; Value</th>
-            <th style="padding:8px 6px;">Status &amp; Step 1–4</th>
-            <th style="padding:8px 6px;">Claim / Pickup / Warehouse</th>
+            <th style="padding:8px 6px;text-align:center;width:36px;">SN</th>
+            <th style="padding:8px 6px;">RMA # &amp; Filed</th>
+            <th style="padding:8px 6px;">Product / SKU / Expiry / Reason</th>
+            <th style="padding:8px 6px;text-align:right;">Qty &amp; Value (w/ VAT)</th>
+            <th style="padding:8px 6px;">Pickup Status</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderAlreadyPickedUpTableHtml(items = [], { emptyLabel = 'No items picked up or resolved in this reporting period.', accentBorder = '#a7f3d0', headerBg = '#ecfdf5' } = {}) {
+  if (!items.length) {
+    return `<p style="font-size:12px;color:#64748b;font-style:italic;margin:6px 0 0 0;">${escapeHtml(emptyLabel)}</p>`;
+  }
+  const rows = items.map((it, idx) => {
+    const rowBg = it.isUnpriced ? '#fff1f2' : '#ffffff';
+    return `
+      <tr style="border-bottom:1px solid #e2e8f0;vertical-align:top;background:${rowBg};">
+        <td style="padding:8px 6px;font-weight:700;color:#475569;text-align:center;white-space:nowrap;">${idx + 1}</td>
+        <td style="padding:8px 6px;font-family:monospace;font-weight:700;white-space:nowrap;color:#0f172a;">
+          ${escapeHtml(it.rmaNumber)}<br/>
+          <span style="font-size:10px;font-weight:400;color:#64748b;">Filed: ${escapeHtml(it.reportDate)}</span>
+        </td>
+        <td style="padding:8px 6px;color:#0f172a;">
+          <div style="font-weight:700;">${escapeHtml(it.productName)}</div>
+          <div style="font-size:11px;color:#475569;font-family:monospace;">SKU: ${escapeHtml(it.sku)} | Barcode: ${escapeHtml(it.barcode)}</div>
+          <div style="font-size:11px;color:#334155;margin-top:2px;"><strong>Exp:</strong> ${escapeHtml(it.expiryDate || 'N/A')} &nbsp;|&nbsp; <strong>Reason:</strong> ${escapeHtml(it.reason)}</div>
+        </td>
+        <td style="padding:8px 6px;text-align:right;white-space:nowrap;">
+          ${renderPriceCellHtml(it)}
+        </td>
+        <td style="padding:8px 6px;font-size:11px;color:#1e293b;">
+          <span style="display:inline-block;padding:2px 7px;border-radius:6px;background:#dcfce7;border:1px solid #86efac;color:#166534;font-weight:700;font-size:10px;">
+            ${escapeHtml(it.currentStatus)}
+          </span>
+          ${it.referenceNumbers && it.referenceNumbers !== '—' ? `<div style="margin-top:4px;"><strong>Ref #:</strong> <span style="font-family:monospace;">${escapeHtml(it.referenceNumbers)}</span></div>` : ''}
+          ${it.siNumbers && it.siNumbers !== '—' ? `<div><strong>SI/DR #:</strong> <span style="font-family:monospace;">${escapeHtml(it.siNumbers)}</span></div>` : ''}
+          ${it.claimStatus ? `<div style="color:#475569;"><strong>Status:</strong> ${escapeHtml(it.claimStatus)}</div>` : ''}
+        </td>
+        <td style="padding:8px 6px;font-size:11px;color:#334155;white-space:nowrap;">
+          <div><strong>Driver:</strong> ${escapeHtml(it.driverDisplay || '—')}</div>
+          <div style="margin-top:2px;"><strong>Picked Up:</strong> ${escapeHtml(it.pickupDateTime || '—')}</div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  return `
+    <div style="overflow-x:auto;border:1px solid ${accentBorder};border-radius:10px;margin-top:8px;">
+      <table style="width:100%;border-collapse:collapse;font-size:12px;">
+        <thead>
+          <tr style="background:${headerBg};text-align:left;color:#334155;font-size:11px;text-transform:uppercase;">
+            <th style="padding:8px 6px;text-align:center;width:36px;">SN</th>
+            <th style="padding:8px 6px;">RMA # &amp; Filed</th>
+            <th style="padding:8px 6px;">Product / SKU / Expiry / Reason</th>
+            <th style="padding:8px 6px;text-align:right;">Qty &amp; Value (w/ VAT)</th>
+            <th style="padding:8px 6px;">Resolution &amp; Ref / SI #</th>
+            <th style="padding:8px 6px;">Driver &amp; Pickup Date/Time</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -111402,29 +111804,34 @@ export function buildWeeklySupplierReportEmailContent({
 } = {}) {
   const supplierName = group?.supplierName || 'Supplier';
   const pending = group?.pendingPickup || [];
-  const completed = group?.completedResolved || [];
   const autoScrapped = group?.autoScrappedHeld || [];
+  const notPickedUp = Array.isArray(group?.notPickedUp) ? group.notPickedUp : [...pending, ...autoScrapped];
+  const alreadyPickedUp = Array.isArray(group?.alreadyPickedUp) ? group.alreadyPickedUp : (group?.completedResolved || []);
   const allItems = group?.allItems || [];
 
-  const sumValue = (arr) => arr.reduce((acc, it) => acc + (Number(it.totalValue) || 0), 0);
-  const sumQty = (arr) => arr.reduce((acc, it) => acc + (Number(it.qty) || 0), 0);
+  const sumValue = (arr) => arr.reduce((acc, it) => acc + (Number(it.totalValueWithVat ?? it.totalValue) || 0), 0);
+  const sumPieces = (arr) => arr.reduce((acc, it) => acc + (Number(it.totalPieces ?? it.qty) || 0), 0);
 
   const totalCount = allItems.length;
-  const totalValue = sumValue(allItems);
   const pendingCount = pending.length;
-  const pendingValue = sumValue(pending);
-  const completedCount = completed.length;
   const autoScrappedCount = autoScrapped.length;
+  const notPickedUpCount = notPickedUp.length;
+  const notPickedUpPieces = sumPieces(notPickedUp);
+  const notPickedUpValue = sumValue(notPickedUp);
+  const alreadyPickedUpCount = alreadyPickedUp.length;
+  const alreadyPickedUpPieces = sumPieces(alreadyPickedUp);
+  const alreadyPickedUpValue = sumValue(alreadyPickedUp);
+  const unpricedCount = allItems.filter((it) => it.isUnpriced).length;
 
   const generatedAtDisplay = `${formatDateTimeYmdHm(nowDate)} PHT`;
   const rawSubject = `[Weekly RMA Summary] ${supplierName} — ${totalCount} RMA${totalCount === 1 ? '' : 's'} (${dateWindow?.startDate || ''} to ${dateWindow?.endDate || ''})`;
   const subject = formatTestEmailSubject(rawSubject, isTestMode);
 
   const html = `
-    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:860px;margin:0 auto;color:#0f172a;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:900px;margin:0 auto;color:#0f172a;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
       <div style="background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#ffffff;padding:20px 24px;">
         <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.8px;opacity:0.85;font-weight:700;">
-          Pingcon Marketing Corp. • Consolidated Weekly Supplier RMA Report
+          Pingcon Marketing Corp. &bull; Consolidated Weekly Supplier RMA Report
         </div>
         <h2 style="margin:6px 0 4px 0;font-size:20px;font-weight:800;">${escapeHtml(supplierName)}</h2>
         <div style="font-size:12px;opacity:0.9;">
@@ -111432,88 +111839,114 @@ export function buildWeeklySupplierReportEmailContent({
         </div>
       </div>
 
-      <div style="padding:20px 24px;">
+      <div style="padding:20px 20px;">
         <p style="margin:0 0 14px 0;font-size:13px;line-height:1.55;color:#334155;">
           Good day <strong>${escapeHtml(supplierName)}</strong> team,<br/>
-          Below is your consolidated weekly Return Merchandise Authorization (RMA) status report summarizing all active items awaiting pickup, recently resolved claims/replacements, and any items past the 10-day window still physically held at our warehouse.
+          Below is your consolidated Return Merchandise Authorization (RMA) report, clearly organized into <strong>1. Not Picked Up Yet (Action Required)</strong> and <strong>2. Already Picked Up (Resolved &amp; Claimed)</strong>.
         </p>
 
-        <!-- KPI Strip -->
-        <table style="width:100%;border-collapse:separate;border-spacing:8px 0;margin:0 -8px 18px -8px;">
-          <tr>
-            <td style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;width:25%;">
-              <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#64748b;">Total RMAs</div>
-              <div style="font-size:18px;font-weight:800;color:#0f172a;">${totalCount}</div>
-              <div style="font-size:11px;color:#475569;">${sumQty(allItems)} pcs • ${escapeHtml(formatPeso(totalValue))}</div>
-            </td>
-            <td style="background:#eff6ff;border:1px solid #93c5fd;border-radius:10px;padding:10px 12px;width:25%;">
-              <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#1d4ed8;">Ready / Waiting Pickup</div>
-              <div style="font-size:18px;font-weight:800;color:#1e3a8a;">${pendingCount}</div>
-              <div style="font-size:11px;color:#1e40af;">${escapeHtml(formatPeso(pendingValue))}</div>
-            </td>
-            <td style="background:#ecfdf5;border:1px solid #6ee7b7;border-radius:10px;padding:10px 12px;width:25%;">
-              <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#047857;">Completed / Resolved</div>
-              <div style="font-size:18px;font-weight:800;color:#065f46;">${completedCount}</div>
-              <div style="font-size:11px;color:#047857;">Claims / Replacements / Closed</div>
-            </td>
-            <td style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:10px 12px;width:25%;">
-              <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#b45309;">Past 10-Day (Still Held)</div>
-              <div style="font-size:18px;font-weight:800;color:#92400e;">${autoScrappedCount}</div>
-              <div style="font-size:11px;color:#92400e;">Available at Warehouse</div>
-            </td>
-          </tr>
-        </table>
+        <!-- Responsive 2-Card Primary KPI Summary (Mobile-Safe: wraps cleanly on 390px viewports) -->
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+          <div style="flex:1 1 240px;background:#fff7ed;border:2px solid #f59e0b;border-radius:12px;padding:12px 14px;">
+            <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:#9a3412;letter-spacing:0.4px;">
+              1. Not Picked Up Yet (Action Required)
+            </div>
+            <div style="font-size:22px;font-weight:800;color:#7c2d12;margin-top:2px;">
+              ${notPickedUpCount} <span style="font-size:13px;font-weight:600;color:#9a3412;">RMA${notPickedUpCount === 1 ? '' : 's'}</span>
+            </div>
+            <div style="font-size:12px;color:#7c2d12;font-weight:700;margin-top:2px;">
+              ${notPickedUpPieces} pcs &bull; ${escapeHtml(formatPeso(notPickedUpValue))} (w/ VAT)
+            </div>
+            <div style="font-size:11px;color:#b45309;margin-top:4px;">
+              ${pendingCount} within 10-day window &bull; ${autoScrappedCount} past 10-day (still held at warehouse)
+            </div>
+          </div>
 
-        <!-- Section A -->
-        <div style="margin-bottom:20px;">
-          <h3 style="margin:0;font-size:14px;font-weight:800;color:#1e3a8a;border-left:4px solid #2563eb;padding-left:10px;">
-            Section A: Action Required — Items Ready / Waiting for Supplier Pickup (${pendingCount})
-          </h3>
-          ${renderSectionTableHtml(pending, {
-            emptyLabel: 'No pending items currently waiting for supplier pickup.',
-            accentBorder: '#bfdbfe',
-            headerBg: '#eff6ff'
-          })}
+          <div style="flex:1 1 240px;background:#ecfdf5;border:1px solid #6ee7b7;border-radius:12px;padding:12px 14px;">
+            <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:#047857;letter-spacing:0.4px;">
+              2. Already Picked Up (Resolved &amp; Claimed)
+            </div>
+            <div style="font-size:22px;font-weight:800;color:#065f46;margin-top:2px;">
+              ${alreadyPickedUpCount} <span style="font-size:13px;font-weight:600;color:#047857;">RMA${alreadyPickedUpCount === 1 ? '' : 's'}</span>
+            </div>
+            <div style="font-size:12px;color:#065f46;font-weight:700;margin-top:2px;">
+              ${alreadyPickedUpPieces} pcs &bull; ${escapeHtml(formatPeso(alreadyPickedUpValue))} (w/ VAT)
+            </div>
+            <div style="font-size:11px;color:#047857;margin-top:4px;">
+              Debit Claims, Replacements, Credit Memos &amp; Closed
+            </div>
+          </div>
         </div>
 
-        <!-- Section B -->
-        <div style="margin-bottom:20px;">
-          <h3 style="margin:0;font-size:14px;font-weight:800;color:#065f46;border-left:4px solid #10b981;padding-left:10px;">
-            Section B: Completed / Resolved RMAs — Debit Claim, Replacement, Credit &amp; Closed (${completedCount})
+        ${unpricedCount > 0 ? `
+          <!-- Missing Price Warning Banner -->
+          <div style="background:#fff1f2;border:1px solid #fda4af;border-left:4px solid #e11d48;border-radius:10px;padding:10px 14px;margin-bottom:18px;font-size:12px;color:#881337;line-height:1.5;">
+            <strong>&#9888; Price Notice:</strong> <strong>${unpricedCount}</strong> item${unpricedCount === 1 ? '' : 's'} in this report currently ${unpricedCount === 1 ? 'has' : 'have'} no unit price recorded (<strong>₱0.00</strong>). Totals shown exclude unpriced items until pricing is updated.
+          </div>
+        ` : ''}
+
+        <!-- GROUP 1: NOT PICKED UP YET (Prominently Highlighted) -->
+        <div style="margin-bottom:22px;background:#fffbeb;border:2px solid #f59e0b;border-radius:12px;padding:14px 16px;">
+          <h3 style="margin:0 0 6px 0;font-size:15px;font-weight:800;color:#92400e;">
+            1. NOT PICKED UP YET &mdash; Action Required (${notPickedUpCount})
           </h3>
-          ${renderSectionTableHtml(completed, {
-            emptyLabel: 'No completed or resolved RMAs in this reporting period.',
+          <p style="margin:0 0 10px 0;font-size:12px;line-height:1.5;color:#78350f;">
+            The items below are physically held at our warehouse and still need supplier driver collection.
+          </p>
+
+          ${pendingCount > 0 ? `
+            <div style="margin-bottom:${autoScrappedCount > 0 ? '14px' : '0'};">
+              <div style="font-size:12px;font-weight:800;color:#1e3a8a;border-left:4px solid #2563eb;padding-left:8px;margin-bottom:6px;">
+                1A. Ready for Pickup &mdash; Within 10-Day Window (${pendingCount})
+              </div>
+              ${renderNotPickedUpTableHtml(pending, {
+                accentBorder: '#93c5fd',
+                headerBg: '#eff6ff',
+                startSn: 1
+              })}
+            </div>
+          ` : (autoScrappedCount === 0 ? `
+            <p style="font-size:12px;color:#64748b;font-style:italic;margin:4px 0 0 0;">No pending items currently waiting for supplier pickup.</p>
+          ` : '')}
+
+          ${autoScrappedCount > 0 ? `
+            <div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:12px 14px;">
+              <div style="font-size:12px;font-weight:800;color:#92400e;margin-bottom:4px;">
+                1B. Past the 10-Day Pickup Window &mdash; Still Held at Warehouse, Available for Pickup (${autoScrappedCount})
+              </div>
+              <p style="margin:0 0 8px 0;font-size:11px;line-height:1.5;color:#78350f;">
+                These item(s) have exceeded our standard 10-calendar-day pickup window. However, <strong>these physical units are still safely held at our warehouse and remain available for your team to pick up</strong>. Please coordinate with our warehouse team to schedule collection at your earliest convenience.
+              </p>
+              ${renderNotPickedUpTableHtml(autoScrapped, {
+                accentBorder: '#f59e0b',
+                headerBg: '#fde68a',
+                startSn: pendingCount + 1
+              })}
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- GROUP 2: ALREADY PICKED UP (Resolved & Claimed) -->
+        <div style="margin-bottom:20px;">
+          <h3 style="margin:0;font-size:15px;font-weight:800;color:#065f46;border-left:4px solid #10b981;padding-left:10px;">
+            2. ALREADY PICKED UP &mdash; Resolved &amp; Claimed (${alreadyPickedUpCount})
+          </h3>
+          ${renderAlreadyPickedUpTableHtml(alreadyPickedUp, {
+            emptyLabel: 'No items picked up or resolved in this reporting period.',
             accentBorder: '#a7f3d0',
             headerBg: '#ecfdf5'
           })}
         </div>
 
-        <!-- Section C (Auto-Scrapped Only — Physically Held at Warehouse) -->
-        ${autoScrappedCount > 0 ? `
-          <div style="margin-bottom:20px;background:#fffbeb;border:1px solid #f59e0b;border-radius:12px;padding:14px 16px;">
-            <h3 style="margin:0 0 8px 0;font-size:14px;font-weight:800;color:#92400e;">
-              Section C: Items Past the 10-Day Pickup Window (Still Held at Warehouse — Available for Pickup) (${autoScrappedCount})
-            </h3>
-            <p style="margin:0 0 10px 0;font-size:12px;line-height:1.55;color:#78350f;">
-              The following RMA item(s) have exceeded our standard 10-calendar-day pickup window and were automatically closed in our system (status: <strong>Past Retention Window / Auto-Closed</strong>). However, <strong>these physical units are still safely held at our warehouse and remain available for your team to pick up</strong>. Please coordinate with our warehouse team to schedule collection at your earliest convenience so we can release them to your driver.
-            </p>
-            ${renderSectionTableHtml(autoScrapped, {
-              emptyLabel: '',
-              accentBorder: '#fcd34d',
-              headerBg: '#fef3c7'
-            })}
-          </div>
-        ` : ''}
-
         ${attachFilename ? `
           <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;font-size:12px;color:#475569;margin-top:12px;">
-            📎 <strong>Attached Excel Summary:</strong> <span style="font-family:monospace;">${escapeHtml(attachFilename)}</span> (unencrypted for convenient supplier reconciliation).
+            &#128206; <strong>Attached Excel Summary:</strong> <span style="font-family:monospace;">${escapeHtml(attachFilename)}</span> (2 tabs: <strong>Not Picked Up</strong> &amp; <strong>Already Picked Up</strong>, unencrypted for convenient supplier reconciliation).
           </div>
         ` : ''}
 
         <div style="margin-top:18px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;">
           For pickup scheduling or reconciliation inquiries, please reply directly to this email thread.<br/>
-          Pingcon Marketing Corp. — RMA &amp; Warehouse Operations
+          Pingcon Marketing Corp. &mdash; RMA &amp; Warehouse Operations
         </div>
       </div>
     </div>
@@ -111523,27 +111956,24 @@ export function buildWeeklySupplierReportEmailContent({
     subject,
     `Report Period: ${dateWindow?.periodLabel || ''}`,
     `Generated: ${generatedAtDisplay}`,
-    `Totals: ${totalCount} RMAs | Waiting Pickup: ${pendingCount} | Completed/Resolved: ${completedCount} | Past 10-Day (Still Held at Warehouse): ${autoScrappedCount}`,
+    `Summary: Total ${totalCount} RMAs | Not Picked Up Yet: ${notPickedUpCount} (${pendingCount} within 10d, ${autoScrappedCount} past 10d still held) | Already Picked Up: ${alreadyPickedUpCount}${unpricedCount > 0 ? ` | WARNING: ${unpricedCount} item(s) missing price (₱0.00)` : ''}`,
+    ...(unpricedCount > 0
+      ? ['', `PRICE NOTICE: ${unpricedCount} item(s) currently have no unit price recorded (₱0.00). Totals exclude unpriced items until pricing is updated.`]
+      : []),
     '',
-    `--- SECTION A: ACTION REQUIRED — READY / WAITING FOR PICKUP (${pendingCount}) ---`,
-    ...(pending.length > 0
-      ? pending.map((it) => `• ${it.rmaNumber} | ${it.productName} (SKU: ${it.sku}) | Qty: ${it.qty} ${it.unitName} (${formatPeso(it.totalValue)}) | ${it.step2Text} | Loc: ${it.warehouseLocation}`)
+    `--- 1. NOT PICKED UP YET — ACTION REQUIRED (${notPickedUpCount}) ---`,
+    ...(notPickedUp.length > 0
+      ? notPickedUp.map((it, idx) => `${idx + 1}. ${it.rmaNumber} | ${it.productName} (SKU: ${it.sku}, Exp: ${it.expiryDate}) | Qty: ${it.qty} ${it.unitName} (${it.isUnpriced ? 'PRICE PENDING ₱0.00' : formatPeso(it.totalValueWithVat)}) | ${it.pickupStatusLabel}`)
       : ['  None']),
+    ...(autoScrappedCount > 0
+      ? ['Note: Items past the 10-day window are still safely held at our warehouse and remain available for your team to pick up.']
+      : []),
     '',
-    `--- SECTION B: COMPLETED / RESOLVED RMAs (${completedCount}) ---`,
-    ...(completed.length > 0
-      ? completed.map((it) => `• ${it.rmaNumber} | ${it.productName} (SKU: ${it.sku}) | Qty: ${it.qty} ${it.unitName} (${formatPeso(it.totalValue)}) | ${it.currentStatus} | Ref: ${it.referenceNumbers} | Ledger: ${it.claimStatus}`)
+    `--- 2. ALREADY PICKED UP — RESOLVED & CLAIMED (${alreadyPickedUpCount}) ---`,
+    ...(alreadyPickedUp.length > 0
+      ? alreadyPickedUp.map((it, idx) => `${idx + 1}. ${it.rmaNumber} | ${it.productName} (SKU: ${it.sku}, Exp: ${it.expiryDate}) | Qty: ${it.qty} ${it.unitName} (${it.isUnpriced ? 'PRICE PENDING ₱0.00' : formatPeso(it.totalValueWithVat)}) | ${it.currentStatus} | Driver: ${it.driverDisplay} | Picked Up: ${it.pickupDateTime} | Ref: ${it.referenceNumbers}`)
       : ['  None'])
   ];
-
-  if (autoScrappedCount > 0) {
-    textLines.push(
-      '',
-      `--- SECTION C: ITEMS PAST 10-DAY PICKUP WINDOW (STILL HELD AT WAREHOUSE — AVAILABLE FOR PICKUP) (${autoScrappedCount}) ---`,
-      'Note: Although these items were auto-closed after 10 days, the physical units are still safely held at our warehouse and remain available for your team to pick up.',
-      ...autoScrapped.map((it) => `• ${it.rmaNumber} | ${it.productName} (SKU: ${it.sku}) | Qty: ${it.qty} ${it.unitName} (${formatPeso(it.totalValue)}) | Auto-Closed: ${it.resolvedDate} | Loc: ${it.warehouseLocation}`)
-    );
-  }
 
   return {
     subject,
@@ -111566,8 +111996,9 @@ function uint8ArrayToBase64(bytes) {
 }
 
 /**
- * Builds an unencrypted, unfrozen, unmerged `.xlsx` workbook as raw Uint8Array bytes
- * using the repo's verified zero-dependency OOXML builder (`buildTableXlsxBytes`).
+ * Builds an unencrypted, unfrozen, unmerged 2-tab `.xlsx` workbook as raw Uint8Array bytes:
+ * - Tab 1: `Not Picked Up` (Column A = SN, within-window + past-10-day held items)
+ * - Tab 2: `Already Picked Up` (Column A = SN, dedicated Driver Name & Pickup Date & Time)
  * Safe for direct browser Blob downloads and Node.js SMTP base64 attachment encoding.
  */
 export function buildWeeklySupplierReportXlsxBytes({
@@ -111581,64 +112012,66 @@ export function buildWeeklySupplierReportXlsxBytes({
   const endDate = dateWindow?.endDate || getManilaDateYmd(nowDate);
   const filename = `${isTestMode ? 'TEST_' : ''}Weekly_Supplier_RMA_Report_${safeSupplier}_${endDate}.xlsx`;
 
-  const columns = [
-    { header: 'Section', width: 32, type: 'text' },
+  const pending = Array.isArray(group?.pendingPickup) ? group.pendingPickup : [];
+  const autoScrapped = Array.isArray(group?.autoScrappedHeld) ? group.autoScrappedHeld : [];
+  const notPickedUpItems = Array.isArray(group?.notPickedUp) ? group.notPickedUp : [...pending, ...autoScrapped];
+  const alreadyPickedUpItems = Array.isArray(group?.alreadyPickedUp)
+    ? group.alreadyPickedUp
+    : (Array.isArray(group?.completedResolved) ? group.completedResolved : []);
+
+  const periodStr = dateWindow?.periodLabel || `${dateWindow?.startDate || ''} to ${endDate}`;
+  const generatedStr = `${formatDateTimeYmdHm(nowDate)} PHT`;
+
+  // TAB 1: Not Picked Up (Columns A-R)
+  const notPickedUpColumns = [
+    { header: 'SN', width: 7, type: 'number' },
+    { header: 'Pickup Status', width: 32, type: 'text' },
     { header: 'RMA #', width: 22, type: 'text' },
-    { header: 'Report Date', width: 14, type: 'text' },
-    { header: 'Resolved / Auto-Closed Date', width: 18, type: 'text' },
-    { header: 'Product Name', width: 34, type: 'text' },
+    { header: 'Date Filed', width: 14, type: 'text' },
+    { header: 'Product Name', width: 38, type: 'text' },
+    { header: 'Expiration Date', width: 16, type: 'text' },
     { header: 'SKU', width: 16, type: 'text' },
     { header: 'Barcode', width: 18, type: 'text' },
     { header: 'Qty', width: 10, type: 'number' },
     { header: 'Unit', width: 10, type: 'text' },
     { header: 'Total Pcs', width: 12, type: 'number' },
-    { header: 'Unit Price (Non-VAT, PHP)', width: 20, type: 'currency' },
-    { header: 'Unit Price (w/ 12% VAT, PHP)', width: 22, type: 'currency' },
+    { header: 'Unit Price (Non-VAT, PHP)', width: 22, type: 'currency' },
+    { header: 'Unit Price (w/ 12% VAT, PHP)', width: 24, type: 'currency' },
     { header: 'Total Price (Non-VAT, PHP)', width: 22, type: 'currency' },
     { header: 'Total Price (w/ 12% VAT, PHP)', width: 24, type: 'currency' },
-    { header: 'Defect Reason', width: 22, type: 'text' },
-    { header: 'Current Status', width: 32, type: 'text' },
-    { header: 'Step 1 (Filed)', width: 16, type: 'text' },
-    { header: 'Step 2 (Follow-Up)', width: 24, type: 'text' },
-    { header: 'Step 3 (Pickup)', width: 18, type: 'text' },
-    { header: 'Step 4 (Closure)', width: 18, type: 'text' },
-    { header: 'Claim / Ledger Status', width: 18, type: 'text' },
-    { header: 'Reference #(s)', width: 24, type: 'text' },
-    { header: 'SI / DR #(s)', width: 22, type: 'text' },
-    { header: 'Warehouse Location', width: 28, type: 'text' },
-    { header: 'Pickup / Warehouse Notes', width: 36, type: 'text' }
+    { header: 'Price Status', width: 24, type: 'text' },
+    { header: 'Defect / Return Reason', width: 26, type: 'text' },
+    { header: 'Warehouse / Pickup Notes', width: 40, type: 'text' }
   ];
 
-  const sectionLabelMap = {
-    pending_pickup: 'A - Waiting for Pickup',
-    completed_resolved: 'B - Completed / Resolved',
-    auto_scrapped_held: 'C - Past 10-Day Window (Still Held at Warehouse)'
-  };
+  let npQty = 0;
+  let npPcs = 0;
+  let npNonVat = 0;
+  let npWithVat = 0;
+  let npUnpriced = 0;
+  const npRows = [];
+  const npTints = [];
 
-  const items = Array.isArray(group?.allItems) ? group.allItems : [];
-  let sumQty = 0;
-  let sumPieces = 0;
-  let sumNonVat = 0;
-  let sumWithVat = 0;
-
-  const dataRows = items.map((it) => {
+  notPickedUpItems.forEach((it, idx) => {
     const qty = Number(it.qty) || 0;
     const totalPcs = Number(it.totalPieces ?? it.qty) || 0;
     const uNonVat = Number(it.unitPriceNonVat ?? 0) || 0;
     const uWithVat = Number(it.unitPriceWithVat ?? it.unitPrice ?? 0) || 0;
     const tNonVat = Number(it.totalValueNonVat ?? 0) || 0;
     const tWithVat = Number(it.totalValueWithVat ?? it.totalValue ?? 0) || 0;
-    sumQty += qty;
-    sumPieces += totalPcs;
-    sumNonVat += tNonVat;
-    sumWithVat += tWithVat;
+    npQty += qty;
+    npPcs += totalPcs;
+    npNonVat += tNonVat;
+    npWithVat += tWithVat;
+    if (it.isUnpriced) npUnpriced += 1;
 
-    return [
-      sectionLabelMap[it.section] || it.section,
+    npRows.push([
+      idx + 1,
+      it.pickupStatusLabel || it.currentStatus,
       it.rmaNumber,
       it.reportDate,
-      it.resolvedDate,
       it.productName,
+      it.expiryDate || 'N/A',
       it.sku,
       it.barcode,
       qty,
@@ -111648,60 +112081,173 @@ export function buildWeeklySupplierReportXlsxBytes({
       Number(uWithVat.toFixed(2)),
       Number(tNonVat.toFixed(2)),
       Number(tWithVat.toFixed(2)),
+      it.priceStatus || (it.isUnpriced ? 'MISSING PRICE (₱0.00)' : 'Priced'),
       it.reason,
-      it.currentStatus,
-      it.step1Text,
-      it.step2Text,
-      it.step3Text,
-      it.step4Text,
-      it.claimStatus,
-      it.referenceNumbers,
-      it.siNumbers,
-      it.warehouseLocation,
-      it.pickupDetails
-    ];
+      it.warehouseNote || it.pickupDetails
+    ]);
+    npTints.push(it.isUnpriced ? 'rose' : (it.isPast10DaysHeld ? 'amber' : ''));
   });
 
-  if (dataRows.length > 0) {
-    dataRows.push([
+  if (npRows.length > 0) {
+    npRows.push([
+      '',
       'TOTAL',
-      `${items.length} RMA(s)`,
+      `${notPickedUpItems.length} RMA(s)`,
       '',
       '',
       '',
       '',
       '',
-      sumQty,
+      npQty,
       '',
-      sumPieces,
-      '',
-      '',
-      Number(sumNonVat.toFixed(2)),
-      Number(sumWithVat.toFixed(2)),
+      npPcs,
       '',
       '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
+      Number(npNonVat.toFixed(2)),
+      Number(npWithVat.toFixed(2)),
+      npUnpriced > 0 ? `${npUnpriced} UNPRICED` : 'All Priced',
       '',
       ''
     ]);
+    npTints.push('total');
+  } else {
+    npRows.push(['', 'No items currently waiting for supplier pickup.', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
+    npTints.push('');
   }
 
-  const pendingCount = group?.pendingPickup?.length || 0;
-  const completedCount = group?.completedResolved?.length || 0;
-  const heldCount = group?.autoScrappedHeld?.length || 0;
+  const npSubtitle = `Period: ${periodStr} | Generated: ${generatedStr} | Not Picked Up: ${notPickedUpItems.length} (${pending.length} within 10d, ${autoScrapped.length} past 10d still held)${npUnpriced > 0 ? ` | WARNING: ${npUnpriced} unpriced item(s) — totals exclude unpriced items until priced` : ''}`;
 
-  const bytes = buildTableXlsxBytes({
-    sheetName: 'Weekly RMA Report',
-    title: `${isTestMode ? '[TEST] ' : ''}Weekly Consolidated Supplier RMA Report — ${supplierName}`,
-    subtitle: `Period: ${dateWindow?.periodLabel || `${dateWindow?.startDate || ''} to ${endDate}`} | Generated: ${formatDateTimeYmdHm(nowDate)} PHT | Waiting Pickup: ${pendingCount} | Completed/Resolved: ${completedCount} | Past 10-Day Held: ${heldCount}`,
-    columns,
-    rows: dataRows
+  const notPickedUpSheetXml = buildTableWorksheetXml({
+    title: `${isTestMode ? '[TEST] ' : ''}NOT PICKED UP YET — ${supplierName}`,
+    subtitle: npSubtitle,
+    columns: notPickedUpColumns,
+    rows: npRows,
+    rowTints: npTints,
+    tabSelected: true
+  });
+
+  // TAB 2: Already Picked Up (Columns A-V)
+  const alreadyPickedUpColumns = [
+    { header: 'SN', width: 7, type: 'number' },
+    { header: 'Resolution / Pickup Type', width: 28, type: 'text' },
+    { header: 'RMA #', width: 22, type: 'text' },
+    { header: 'Date Filed', width: 14, type: 'text' },
+    { header: 'Pickup Date & Time', width: 20, type: 'text' },
+    { header: 'Driver Name', width: 26, type: 'text' },
+    { header: 'Reference / Claim #', width: 24, type: 'text' },
+    { header: 'SI / DR #(s)', width: 22, type: 'text' },
+    { header: 'Claim Status', width: 16, type: 'text' },
+    { header: 'Product Name', width: 38, type: 'text' },
+    { header: 'Expiration Date', width: 16, type: 'text' },
+    { header: 'SKU', width: 16, type: 'text' },
+    { header: 'Barcode', width: 18, type: 'text' },
+    { header: 'Qty', width: 10, type: 'number' },
+    { header: 'Unit', width: 10, type: 'text' },
+    { header: 'Total Pcs', width: 12, type: 'number' },
+    { header: 'Unit Price (Non-VAT, PHP)', width: 22, type: 'currency' },
+    { header: 'Unit Price (w/ 12% VAT, PHP)', width: 24, type: 'currency' },
+    { header: 'Total Price (Non-VAT, PHP)', width: 22, type: 'currency' },
+    { header: 'Total Price (w/ 12% VAT, PHP)', width: 24, type: 'currency' },
+    { header: 'Price Status', width: 24, type: 'text' },
+    { header: 'Defect / Return Reason', width: 26, type: 'text' }
+  ];
+
+  let apQty = 0;
+  let apPcs = 0;
+  let apNonVat = 0;
+  let apWithVat = 0;
+  let apUnpriced = 0;
+  const apRows = [];
+  const apTints = [];
+
+  alreadyPickedUpItems.forEach((it, idx) => {
+    const qty = Number(it.qty) || 0;
+    const totalPcs = Number(it.totalPieces ?? it.qty) || 0;
+    const uNonVat = Number(it.unitPriceNonVat ?? 0) || 0;
+    const uWithVat = Number(it.unitPriceWithVat ?? it.unitPrice ?? 0) || 0;
+    const tNonVat = Number(it.totalValueNonVat ?? 0) || 0;
+    const tWithVat = Number(it.totalValueWithVat ?? it.totalValue ?? 0) || 0;
+    apQty += qty;
+    apPcs += totalPcs;
+    apNonVat += tNonVat;
+    apWithVat += tWithVat;
+    if (it.isUnpriced) apUnpriced += 1;
+
+    apRows.push([
+      idx + 1,
+      it.currentStatus,
+      it.rmaNumber,
+      it.reportDate,
+      it.pickupDateTime || '—',
+      it.driverDisplay || '—',
+      it.referenceNumbers || '—',
+      it.siNumbers || '—',
+      it.claimStatus || 'Closed',
+      it.productName,
+      it.expiryDate || 'N/A',
+      it.sku,
+      it.barcode,
+      qty,
+      it.unitName,
+      totalPcs,
+      Number(uNonVat.toFixed(2)),
+      Number(uWithVat.toFixed(2)),
+      Number(tNonVat.toFixed(2)),
+      Number(tWithVat.toFixed(2)),
+      it.priceStatus || (it.isUnpriced ? 'MISSING PRICE (₱0.00)' : 'Priced'),
+      it.reason
+    ]);
+    apTints.push(it.isUnpriced ? 'rose' : '');
+  });
+
+  if (apRows.length > 0) {
+    apRows.push([
+      '',
+      'TOTAL',
+      `${alreadyPickedUpItems.length} RMA(s)`,
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      apQty,
+      '',
+      apPcs,
+      '',
+      '',
+      Number(apNonVat.toFixed(2)),
+      Number(apWithVat.toFixed(2)),
+      apUnpriced > 0 ? `${apUnpriced} UNPRICED` : 'All Priced',
+      ''
+    ]);
+    apTints.push('total');
+  } else {
+    apRows.push(['', 'No items picked up or resolved in this reporting period.', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
+    apTints.push('');
+  }
+
+  const apSubtitle = `Period: ${periodStr} | Generated: ${generatedStr} | Already Picked Up / Resolved: ${alreadyPickedUpItems.length}${apUnpriced > 0 ? ` | WARNING: ${apUnpriced} unpriced item(s) — totals exclude unpriced items until priced` : ''}`;
+
+  const alreadyPickedUpSheetXml = buildTableWorksheetXml({
+    title: `${isTestMode ? '[TEST] ' : ''}ALREADY PICKED UP & RESOLVED — ${supplierName}`,
+    subtitle: apSubtitle,
+    columns: alreadyPickedUpColumns,
+    rows: apRows,
+    rowTints: apTints,
+    tabSelected: false
+  });
+
+  const bytes = buildMultiSheetWorkbookBytes({
+    sheets: [
+      { name: 'Not Picked Up', sheetXml: notPickedUpSheetXml },
+      { name: 'Already Picked Up', sheetXml: alreadyPickedUpSheetXml }
+    ],
+    stylesXml: buildTableStylesXml()
   });
 
   return {

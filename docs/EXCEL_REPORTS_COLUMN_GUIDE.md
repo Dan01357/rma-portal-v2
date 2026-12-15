@@ -333,32 +333,48 @@ All 4 separated ledgers provide **Download Excel (.xlsx)**, **Email Report Now**
 
 ## 9. Weekly Consolidated Supplier RMA Report (`Weekly_Supplier_RMA_Report_<Supplier>_<YYYY-MM-DD>.xlsx`)
 - **Workspace & Dispatch Cadence:** Managed in **Admin → Supplier RTV → Supplier Reports** (with a compact summary card & shortcut in **Settings → Schedules**), and scheduled via `.github/workflows/rma-scheduler.yml` → `POST /api/send-email?action=weekly-supplier-report&respectSchedule=true` (default **every Tuesday at 1:00 PM Asia/Manila (PHT)**). Supports **Rolling Days** (7d/14d/30d or custom 1–365d), **All Time (Start to Finish)** (from each supplier's earliest RMA on record to today PHT), and **Custom Date Range**, both globally and per supplier override.
-- **Consolidation & Format Rule:** Generates **one consolidated email + one genuine unencrypted `.xlsx` workbook per supplier** via `buildTableXlsxBytes` (unfrozen, unmerged, auto-fitted column widths, Title/Subtitle header rows, numeric `#,##0` & currency `#,##0.00` formatting, and a final `TOTAL` summary row; no password protection since it is supplier-facing). Also available for instant single-supplier `.xlsx` download directly from the Supplier Reports table and Preview Modal.
-- **Pricing & Ledger Alignment:** Uses canonical `computeItemPiecesAndValue` (`rma_reports.price` / `price_with_vat` → catalog `products` fallback → `supplier_claims.items` fallback) with exact 12% VAT pairing, and merges live Debit Claims (`public.supplier_claims` + `rma_settings.supplier_claims_store` minus `voided_supplier_claims_store` + legacy `supplier_pickup.claim_number`) and Supplier Replacements (`replacement_ledger_meta_store`) strictly isolated by Live vs. Test Mode.
-- **Columns (`Weekly RMA Report` sheet, 25 columns + `TOTAL` row):**
-  1. `Section` (`A - Waiting for Pickup` | `B - Completed / Resolved` | `C - Past 10-Day Window (Still Held at Warehouse)`)
-  2. `RMA #`
-  3. `Report Date` (`YYYY-MM-DD`, Asia/Manila)
-  4. `Resolved / Auto-Closed Date` (`YYYY-MM-DD`, Asia/Manila)
-  5. `Product Name`
-  6. `SKU`
-  7. `Barcode`
-  8. `Qty` (Numeric `#,##0`)
-  9. `Unit` (`pc` / `case` / `box` / `pack`)
-  10. `Total Pcs` (Numeric `#,##0`, accounting for `pieces_per_case`)
-  11. `Unit Price (Non-VAT, PHP)` (Currency `#,##0.00`)
-  12. `Unit Price (w/ 12% VAT, PHP)` (Currency `#,##0.00`)
-  13. `Total Price (Non-VAT, PHP)` (Currency `#,##0.00`, summed in `TOTAL` row)
-  14. `Total Price (w/ 12% VAT, PHP)` (Currency `#,##0.00`, summed in `TOTAL` row)
-  15. `Defect Reason`
-  16. `Current Status` (e.g., `Awaiting Supplier Pickup`, `Debit Claim`, `Replacement`, `Credit Memo`, `Restocked to Good Stock`, `Scrapped / Disposed (No Longer Available for Pickup)` for manually scrapped items, or `Past 10-Day Window (Auto-Closed — Still Held at Warehouse)` for >10-day auto-scrapped items)
-  17. `Step 1 (Filed)`
-  18. `Step 2 (Follow-Up)`
-  19. `Step 3 (Pickup)`
-  20. `Step 4 (Closure)`
-  21. `Claim / Ledger Status` (`Generated` | `Settled` | `Cancelled` | `Picked Up` | `Closed` | `Pending`)
-  22. `Reference #(s)` (`RTV-` / `BUF-` / `CM-` claim and replacement numbers)
-  23. `SI / DR #(s)` (Deduction SI #(s), Replacement DR/SI #(s), and original SI/DR #)
-  24. `Warehouse Location`
-  25. `Pickup / Warehouse Notes`
+- **2-Tab Consolidation & Format Rule:** Generates **one consolidated email + one genuine unencrypted 2-tab `.xlsx` workbook per supplier** via `buildTableWorksheetXml` + `buildMultiSheetWorkbookBytes` (unfrozen, unmerged, generous column widths, Title/Subtitle header rows, numeric `#,##0` & currency `#,##0.00` formatting, amber row highlight for past-10-day held items, soft rose row highlight for unpriced `₱0.00` items, and a bold `TOTAL` summary row on each tab; no password protection since it is supplier-facing). Also available for instant single-supplier `.xlsx` download directly from the Supplier Reports table and Preview Modal.
+- **Pricing, Strict Scrap & Classification Alignment:** Uses canonical `computeItemPiecesAndValue` (with case-insensitive SKU catalog lookup, `rma_reports.price`/`price_with_vat` → catalog `products` fallback → `supplier_claims.items` fallback) and exact 12% VAT pairing. Flags any unpriced (`₱0.00`) items in the Row 2 subtitle (`WARNING: N unpriced item(s) — totals exclude unpriced items until priced`) and in the dedicated `Price Status` column. Enforces the Strict Scrap Rule (raw intake `disposition` scrap text is never treated as manually disposed) and classifies picked-up Debit Claims, Replacements, Credit Memos, Restocked, and late pickups of past-10-day items cleanly into **Tab 2 (`Already Picked Up`)**.
+- **Tab 1 — `Not Picked Up` (Columns A–R, 18 columns + `TOTAL` row):**
+  - **A**: `SN` (Sequential `1, 2, 3...`)
+  - **B**: `Pickup Status` (`Waiting for Pickup (Day X of 10)` or `Past 10-Day Window — Still Held at Warehouse`)
+  - **C**: `RMA #`
+  - **D**: `Date Filed` (`YYYY-MM-DD`, Asia/Manila)
+  - **E**: `Product Name`
+  - **F**: `Expiration Date` (`YYYY-MM-DD` or `N/A`)
+  - **G**: `SKU`
+  - **H**: `Barcode`
+  - **I**: `Qty` (Numeric `#,##0`)
+  - **J**: `Unit` (`pc` / `case` / `box` / `pack`)
+  - **K**: `Total Pcs` (Numeric `#,##0`, accounting for `pieces_per_case`)
+  - **L**: `Unit Price (Non-VAT, PHP)` (Currency `#,##0.00`)
+  - **M**: `Unit Price (w/ 12% VAT, PHP)` (Currency `#,##0.00`)
+  - **N**: `Total Price (Non-VAT, PHP)` (Currency `#,##0.00`, summed in `TOTAL` row)
+  - **O**: `Total Price (w/ 12% VAT, PHP)` (Currency `#,##0.00`, summed in `TOTAL` row)
+  - **P**: `Price Status` (`Priced` or `MISSING PRICE (₱0.00)`)
+  - **Q**: `Defect / Return Reason`
+  - **R**: `Warehouse / Pickup Notes` (Plain operational collection guidance)
+- **Tab 2 — `Already Picked Up` (Columns A–V, 22 columns + `TOTAL` row):**
+  - **A**: `SN` (Sequential `1, 2, 3...`)
+  - **B**: `Resolution / Pickup Type` (`Debit Claim`, `Replacement`, `Credit Memo`, `Restocked to Good Stock`, `Scrapped / Disposed (No Longer Available for Pickup)`, `Picked Up by Supplier`)
+  - **C**: `RMA #`
+  - **D**: `Date Filed` (`YYYY-MM-DD`, Asia/Manila)
+  - **E**: `Pickup Date & Time` (`YYYY-MM-DD HH:mm` PHT or `—`)
+  - **F**: `Driver Name` (`Driver Name (Truck Plate)` or `—`)
+  - **G**: `Reference / Claim #` (`RTV-` / `BUF-` / `CM-`)
+  - **H**: `SI / DR #(s)` (Deduction SI #(s), Replacement DR/SI #(s), and original SI/DR #)
+  - **I**: `Claim Status` (`Generated` | `Settled` | `Cancelled` | `Picked Up` | `Closed`)
+  - **J**: `Product Name`
+  - **K**: `Expiration Date` (`YYYY-MM-DD` or `N/A`)
+  - **L**: `SKU`
+  - **M**: `Barcode`
+  - **N**: `Qty` (Numeric `#,##0`)
+  - **O**: `Unit`
+  - **P**: `Total Pcs` (Numeric `#,##0`)
+  - **Q**: `Unit Price (Non-VAT, PHP)` (Currency `#,##0.00`)
+  - **R**: `Unit Price (w/ 12% VAT, PHP)` (Currency `#,##0.00`)
+  - **S**: `Total Price (Non-VAT, PHP)` (Currency `#,##0.00`, summed in `TOTAL` row)
+  - **T**: `Total Price (w/ 12% VAT, PHP)` (Currency `#,##0.00`, summed in `TOTAL` row)
+  - **U**: `Price Status` (`Priced` or `MISSING PRICE (₱0.00)`)
+  - **V**: `Defect / Return Reason`
 - **External Email Delivery Controls:** Obeys Global **Enable External Supplier Emails** (`external_email_delivery_config.supplierExternalEmailsEnabled`) and per-supplier `email_enabled` toggles. When suppressed, the email + `.xlsx` are delivered to internal recipients only with an **`Intended External Recipients (Not Sent)`** banner inside the email body.

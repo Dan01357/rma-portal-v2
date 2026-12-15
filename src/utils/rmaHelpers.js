@@ -1902,10 +1902,10 @@ export function computeItemPiecesAndValue(item, catalogProducts = []) {
   let matchedProduct = null;
   if (Array.isArray(catalogProducts) && catalogProducts.length > 0) {
     const itemBc = String(item.barcode || '').trim();
-    const itemSku = String(item.code || item.sku || '').trim();
+    const itemSkuLower = String(item.code || item.sku || '').trim().toLowerCase();
     matchedProduct = catalogProducts.find((p) => (
       (itemBc && String(p.barcode || '').trim() === itemBc) ||
-      (itemSku && String(p.code || p.sku || '').trim() === itemSku)
+      (itemSkuLower && String(p.code || p.sku || '').trim().toLowerCase() === itemSkuLower)
     )) || null;
   }
 
