@@ -303,8 +303,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const body = (preParsedBody && typeof preParsedBody === 'object')
     ? preParsedBody
     : (typeof req.body === 'string'
-        ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })()
-        : (req.body || {}));
+      ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })()
+      : (req.body || {}));
 
   const operation = String(body.operation || req.query?.operation || 'run_all').trim().toLowerCase();
   const targetRmaNumber = String(body.rmaNumber || req.query?.rmaNumber || '').trim();
@@ -497,11 +497,15 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const liveDirectoryMap = buildDirectoryLookupMap(settingsMap.get(SUPPLIER_DIRECTORY_KEY));
   const testDirectoryMap = buildDirectoryLookupMap(settingsMap.get(TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY));
 
-  // Build set of all Live Directory emails so Test Mode SMTP can NEVER deliver to real Live suppliers
+  // Build set of all Live Directory emails (both Suppliers AND Customers) so Test Mode SMTP can NEVER deliver to real Live external parties
   const liveDirectoryEmailSet = new Set();
   liveDirectoryMap.forEach((dirHit) => {
     (dirHit.emailToList || []).forEach((e) => liveDirectoryEmailSet.add(e));
     (dirHit.emailCcList || []).forEach((e) => liveDirectoryEmailSet.add(e));
+  });
+  (liveCustomerDirRaw || []).forEach((entry) => {
+    splitEmailStringOrList(entry?.email_to || entry?.emailTo || '').forEach((e) => liveDirectoryEmailSet.add(e));
+    splitEmailStringOrList(entry?.email_cc || entry?.emailCc || '').forEach((e) => liveDirectoryEmailSet.add(e));
   });
 
   const sanitizeSmtpRecipients = (toArr = [], ccArr = [], isTest = false) => {
@@ -795,26 +799,26 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         const rawDisposeCc = effectiveTestRecord
           ? testDisposeRec.ccList
           : Array.from(new Set([
-              ...liveBaseDisposeCc,
-              ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
-            ]));
+            ...liveBaseDisposeCc,
+            ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
+          ]));
 
         const safeToFiltered = rawDisposeTo.filter((e) => !blockedSupplierEmails.has(e));
         const finalTo = safeToFiltered.length > 0
           ? safeToFiltered
           : (effectiveTestRecord
-              ? [sandboxEmail].filter((e) => !blockedSupplierEmails.has(e) || e === sandboxEmail)
-              : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
-                  ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
-                  : defaultTo.filter((e) => !blockedSupplierEmails.has(e))));
+            ? [sandboxEmail].filter((e) => !blockedSupplierEmails.has(e) || e === sandboxEmail)
+            : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
+              ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
+              : defaultTo.filter((e) => !blockedSupplierEmails.has(e))));
         const finalCc = rawDisposeCc.filter((e) => !blockedSupplierEmails.has(e) && !finalTo.includes(e));
 
         const liveDisposeTo = liveBaseDisposeTo.filter((e) => !blockedSupplierEmails.has(e));
         const liveDisposeToFinal = liveDisposeTo.length > 0
           ? liveDisposeTo
           : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
-              ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
-              : defaultTo.filter((e) => !blockedSupplierEmails.has(e)));
+            ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
+            : defaultTo.filter((e) => !blockedSupplierEmails.has(e)));
         const liveDisposeCcFinal = Array.from(new Set([
           ...liveBaseDisposeCc,
           ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
@@ -995,15 +999,15 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
       const supplierTo = isUnassigned
         ? []
         : Array.from(new Set([
-            ...(wf.party?.toEmails || []),
-            ...(dirContact?.emailToList || [])
-          ]));
+          ...(wf.party?.toEmails || []),
+          ...(dirContact?.emailToList || [])
+        ]));
       const supplierCc = isUnassigned
         ? []
         : Array.from(new Set([
-            ...(wf.party?.ccEmails || []),
-            ...(dirContact?.emailCcList || [])
-          ])).filter((e) => !supplierTo.includes(e));
+          ...(wf.party?.ccEmails || []),
+          ...(dirContact?.emailCcList || [])
+        ])).filter((e) => !supplierTo.includes(e));
 
       const baseInternalTo = effectiveTestRecord ? testInternalTo : liveInternalTo;
       const baseInternalCc = effectiveTestRecord ? testInternalCc : liveInternalCc;

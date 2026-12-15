@@ -251,7 +251,8 @@ export const supplierClaimService = {
     totalClaimAmount = 0,
     notes = '',
     isTest = null,
-    preserveReportFields = false
+    preserveReportFields = false,
+    clonedFromLive = null
   }) {
     const effectiveIsTest = Boolean(
       isTest === true ||
@@ -289,6 +290,8 @@ export const supplierClaimService = {
       deduction_si_numbers: [],
       settlement_notes: '',
       is_test: effectiveIsTest,
+      test_mode: effectiveIsTest,
+      ...(clonedFromLive ? { cloned_from_live: clonedFromLive } : {}),
       items: items.map(item => ({
         rma_number: item.rma_number,
         barcode: item.barcode,

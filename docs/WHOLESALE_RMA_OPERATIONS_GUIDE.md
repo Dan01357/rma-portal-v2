@@ -932,3 +932,15 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
    - Enforces the airtight 20-column (`A–T`) accounting identity **`Qty Returned (H) = Picked Up (I) + Not Returned (J) + Manually Scrapped (K) + Restocked (L)`** across all 3 tabs (`Result`, `Self`, `Second Party`) with live `=Self!<col><row>-'Second Party'!<col><row>` and `=SUM(...)` formulas.
    - Adds aligned **Driver Pickup Details** (`M–P`: `Picked Up by Driver?`, `Driver Pickup Date & Time (YYYY-MM-DD HH:mm)`, `Driver Name, ID & Truck Plate #`, `Pickup Ref / Claim # & Notes`) with consolidated batch pickup inheritance.
    - Adds a wrapped **Row 3 Formula & Positive/Negative Sign Guide** directly above **Row 4 Column Headers** (shifting data rows cleanly to Row 5+) while preserving zero merged cells, zero frozen panes, and strict Live vs. Test isolation across both portal downloads and scheduled email dispatches (`api/_lib/dailyMatrixEmailHandler.js`).
+
+---
+
+## 2026-12-15B Operational Updates: Clone Live Records to Test Mode Sandbox & Zero-Email Leak Defense
+1. **Super Admin One-Click Live-to-Sandbox Cloning (`cloneToTestMode.js`, `cloneToTestModeService.js`, `CloneFromLiveModal.jsx`):**
+   - Authorized `super_admin` operators can clone any Live **Customer RMA**, **Supplier RTV**, **Credit Memo**, **Debit Claim**, or **Customer/Supplier Replacement** into `Test Mode Sandbox` via either the Live row `⋯ More → Clone to Test Mode` menu or the **`Import from Live`** picker inside `TestModeSandboxTab`.
+   - Every cloned record is assigned a fresh isolated `-TEST-` reference (`RMA-TEST-...`, `CM-TEST-...`, `RTV-TEST-...`, `BUF-TEST-...`), tagged with `is_test: true`, `[TEST_MODE]`, and `cloned_from_live` metadata, and displays an amber **`Linked from Live: <sourceRef>`** badge across Desktop tables and Mobile cards.
+   - Live source records are **never modified**, and re-cloning a record that already exists in Sandbox triggers the **`Already Cloned in Test Mode`** confirmation dialog (`Open Existing Test Copy` / `Clone Another Copy` / `Cancel`).
+2. **Client + Server Zero-Email Leak Defense (`api/send-email.js`, `api/_lib/rmaApiSerializer.js`, `api/_lib/dailyFollowUpHandler.js`):**
+   - All live customer, supplier, AE, and issuer email addresses (including nested `ai_document_metadata` fields) and live Drive photo links are scrubbed before inserting cloned copies.
+   - `api/send-email.js` enforces server-side auto-escalation whenever any subject, reference number (`RMA-TEST-`, `CM-TEST-`, `RTV-TEST-`, `BUF-TEST-`), or `[TEST_MODE]` marker is detected, guaranteeing real suppliers and customers are never emailed even if a caller omits `isTestMode: true`.
+   - `api/_lib/dailyFollowUpHandler.js` blocks both Live Supplier Directory and Live Customer Directory addresses from receiving Test Mode cron dispatches.

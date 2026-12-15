@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-15T06:12:32.574Z
+Generated At: 2026-12-15T07:20:59.803Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -144,6 +144,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── cb768bfe940e7e2494fa091f0ef1d409ad8172cf42548a59eab5717a0f86d8df.json
 │   │   │   │   │   │           ├── d11d30d8eb32afc4fc8215c706acef9cd5f769d2f64a672a9f926617969eeecd.json
 │   │   │   │   │   │           ├── d333d14355d60b12f8d2ab26f54f52933aa4ba4bb9cd55d7ae67cdf8d16ca0f1.json
+│   │   │   │   │   │           ├── d7ae79707cd29d08cdd5c893ee0e2bc81dbf670713b9ba9116cbd6f2effa3b6e.json
 │   │   │   │   │   │           ├── d88cb003cc2dda07999acc336a3cd6cf6b20549cff3632a32a186ec7a31a65a4.json
 │   │   │   │   │   │           ├── d960d477cd485fa6f2b98bcb56ad199bf780a3926289f33bfcfeb6f5d329efa7.json
 │   │   │   │   │   │           ├── de5f215a4b7905cb539d7e4d7ec20133104a1f9852b7674dc09139a507f75694.json
@@ -197,6 +198,7 @@ rma-portal-v2/
 │   │   │   │   ├── ArchiveAndTrashTab.jsx
 │   │   │   │   ├── BackgroundSyncQueuePill.jsx
 │   │   │   │   ├── CameraCaptureModal.jsx
+│   │   │   │   ├── CloneFromLiveModal.jsx
 │   │   │   │   ├── CreditMemoModal.jsx
 │   │   │   │   ├── CreditMemosTab.jsx
 │   │   │   │   ├── CreditMemoVoucherModal.jsx
@@ -260,6 +262,7 @@ rma-portal-v2/
 │   │   │   │   ├── accessKeyService.js
 │   │   │   │   ├── authService.js
 │   │   │   │   ├── catalogService.js
+│   │   │   │   ├── cloneToTestModeService.js
 │   │   │   │   ├── creditMemoService.js
 │   │   │   │   ├── customerDirectoryService.js
 │   │   │   │   ├── inviteService.js
@@ -273,6 +276,7 @@ rma-portal-v2/
 │   │   │   │   ├── cameraWatermark.js
 │   │   │   │   ├── catalogRmaSync.js
 │   │   │   │   ├── clipboard.js
+│   │   │   │   ├── cloneToTestMode.js
 │   │   │   │   ├── companyProfiles.js
 │   │   │   │   ├── customerDirectoryHelpers.js
 │   │   │   │   ├── customStickerCanvas.js
@@ -311,6 +315,7 @@ rma-portal-v2/
 │   │   ├── unit/
 │   │   │   │   ├── auditMatrixUpgrade.test.mjs
 │   │   │   │   ├── barcodeLookupReliability.test.mjs
+│   │   │   │   ├── cloneToTestMode.test.mjs
 │   │   │   │   ├── customerDirectoryAndDispatch.test.mjs
 │   │   │   │   ├── customerHubStageOverhaul.test.mjs
 │   │   │   │   ├── customerSupplierSeparation.test.mjs
@@ -352,6 +357,7 @@ rma-portal-v2/
 │   │   ├── 23-rma-submission-reliability.spec.js
 │   │   ├── 24-mobile-sku-search-and-catalog-sync.spec.js
 │   │   ├── 25-weekly-supplier-reports.spec.js
+│   │   ├── 26-clone-live-to-test-mode.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -7947,6 +7953,15 @@ export default async function handler(req, res) {
     let finalHtml = html || text || '';
     let finalText = text || '';
 
+    // Server-side defense-in-depth auto-escalation:
+    // If ANY reference number in subject/payload/notes carries a Test Mode marker (-TEST- or [TEST_MODE]),
+    // force Test Mode sandbox isolation even if caller omitted `isTestMode: true`.
+    const hasTestRefInPayload =
+      /\b(?:RMA|CM|RTV|BUF)-TEST-/i.test(String(finalSubject || '')) ||
+      /\b(?:RMA|CM|RTV|BUF)-TEST-/i.test(String(payload?.rmaNumber || payload?.claimNumber || payload?.creditMemoNumber || payload?.refNumber || '')) ||
+      String(payload?.notes || '').includes('[TEST_MODE]');
+    const effectiveIsTestMode = Boolean(isTestMode || hasTestRefInPayload);
+
     // If Test Mode is active:
     // NEVER send to Live recipients, Live Supplier/Customer Directory contacts, or synthetic unroutable domains!
     // Priority:
@@ -7954,7 +7969,7 @@ export default async function handler(req, res) {
     //   2. Saved per-type Test Mode profile (test_email_recipients_by_type[emailType])
     //   3. Saved global Test Mode recipients (test_email_recipients)
     //   4. Sandbox fallback (test_sandbox_email -> DEFAULT_SANDBOX_EMAIL)
-    if (isTestMode) {
+    if (effectiveIsTestMode) {
       let resolvedSandboxEmail = payload?.sandboxEmail
         ? normalizeSandboxEmail(payload.sandboxEmail)
         : DEFAULT_SANDBOX_EMAIL;
@@ -8154,7 +8169,7 @@ export default async function handler(req, res) {
 
       if (blockedSupplierSet.size > 0) {
         const normalizedToSandboxFallback = normalizeSandboxEmail(payload?.sandboxEmail || DEFAULT_SANDBOX_EMAIL);
-        const allowSafeTestSandbox = (e) => isTestMode && e === normalizedToSandboxFallback;
+        const allowSafeTestSandbox = (e) => effectiveIsTestMode && e === normalizedToSandboxFallback;
         const currentToArr = normalizeEmailArray(finalTo);
         const strippedToArr = currentToArr.filter((e) => !blockedSupplierSet.has(e) || allowSafeTestSandbox(e));
         const strippedCcArr = (Array.isArray(finalCc) ? finalCc : []).filter(
@@ -8164,7 +8179,7 @@ export default async function handler(req, res) {
           finalTo = strippedToArr.join(', ');
           finalCc = strippedCcArr;
         } else {
-          const fallbackEmail = isTestMode
+          const fallbackEmail = effectiveIsTestMode
             ? normalizedToSandboxFallback
             : (DEFAULT_EMAIL_RECIPIENTS?.to || 'azgodev@gmail.com');
           finalTo = fallbackEmail;
@@ -8177,11 +8192,11 @@ export default async function handler(req, res) {
     // Enforced in BOTH Live Mode and Test Mode (using strictly isolated Live vs. Test settings & directories).
     let extPolicyResult = null;
     try {
-      const extCfgKey = getExternalEmailConfigSettingsKey(isTestMode);
-      const supDirKey = isTestMode ? TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY : SUPPLIER_DIRECTORY_SETTINGS_KEY;
-      const custDirKey = isTestMode ? TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY : CUSTOMER_DIRECTORY_SETTINGS_KEY;
-      const intGlobalKey = isTestMode ? 'test_email_recipients' : 'email_recipients';
-      const intByTypeKey = isTestMode ? 'test_email_recipients_by_type' : 'email_recipients_by_type';
+      const extCfgKey = getExternalEmailConfigSettingsKey(effectiveIsTestMode);
+      const supDirKey = effectiveIsTestMode ? TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY : SUPPLIER_DIRECTORY_SETTINGS_KEY;
+      const custDirKey = effectiveIsTestMode ? TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY : CUSTOMER_DIRECTORY_SETTINGS_KEY;
+      const intGlobalKey = effectiveIsTestMode ? 'test_email_recipients' : 'email_recipients';
+      const intByTypeKey = effectiveIsTestMode ? 'test_email_recipients_by_type' : 'email_recipients_by_type';
 
       const { data: extRows } = await supabase
         .from('rma_settings')
@@ -8212,10 +8227,10 @@ export default async function handler(req, res) {
         ...normalizeEmailArrayForPreview(intNewRmaProf?.ccList ?? intNewRmaProf?.cc),
         ...normalizeEmailArrayForPreview(intTypeProf?.toList ?? intTypeProf?.toEmail ?? intTypeProf?.to),
         ...normalizeEmailArrayForPreview(intTypeProf?.ccList ?? intTypeProf?.cc),
-        ...(isTestMode ? [resolvedSandbox] : [])
+        ...(effectiveIsTestMode ? [resolvedSandbox] : [])
       ]);
 
-      const fallbackInternalTo = isTestMode
+      const fallbackInternalTo = effectiveIsTestMode
         ? (normalizeEmailArray(savedIntGlobal?.toList ?? savedIntGlobal?.toEmail).length > 0
             ? normalizeEmailArray(savedIntGlobal?.toList ?? savedIntGlobal?.toEmail)
             : [resolvedSandbox])
@@ -8224,7 +8239,7 @@ export default async function handler(req, res) {
             : (normalizeEmailArray(savedIntGlobal?.toList ?? savedIntGlobal?.toEmail).length > 0
                 ? normalizeEmailArray(savedIntGlobal?.toList ?? savedIntGlobal?.toEmail)
                 : normalizeEmailArray(DEFAULT_EMAIL_RECIPIENTS?.toEmail)));
-      const fallbackInternalCc = isTestMode
+      const fallbackInternalCc = effectiveIsTestMode
         ? normalizeEmailArray(savedIntGlobal?.baseCcList ?? savedIntGlobal?.ccList)
         : (normalizeEmailArray(intNewRmaProf?.ccList ?? intNewRmaProf?.cc).length > 0
             ? normalizeEmailArray(intNewRmaProf?.ccList ?? intNewRmaProf?.cc)
@@ -8248,7 +8263,7 @@ export default async function handler(req, res) {
         internalEmailAllowList: Array.from(internalAllow),
         internalFallbackTo: fallbackInternalTo,
         internalFallbackCc: fallbackInternalCc,
-        sandboxEmail: isTestMode ? resolvedSandbox : ''
+        sandboxEmail: effectiveIsTestMode ? resolvedSandbox : ''
       });
 
       if (extPolicyResult.hasSuppressedExternal) {
@@ -12246,8 +12261,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const body = (preParsedBody && typeof preParsedBody === 'object')
     ? preParsedBody
     : (typeof req.body === 'string'
-        ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })()
-        : (req.body || {}));
+      ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })()
+      : (req.body || {}));
 
   const operation = String(body.operation || req.query?.operation || 'run_all').trim().toLowerCase();
   const targetRmaNumber = String(body.rmaNumber || req.query?.rmaNumber || '').trim();
@@ -12440,11 +12455,15 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const liveDirectoryMap = buildDirectoryLookupMap(settingsMap.get(SUPPLIER_DIRECTORY_KEY));
   const testDirectoryMap = buildDirectoryLookupMap(settingsMap.get(TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY));
 
-  // Build set of all Live Directory emails so Test Mode SMTP can NEVER deliver to real Live suppliers
+  // Build set of all Live Directory emails (both Suppliers AND Customers) so Test Mode SMTP can NEVER deliver to real Live external parties
   const liveDirectoryEmailSet = new Set();
   liveDirectoryMap.forEach((dirHit) => {
     (dirHit.emailToList || []).forEach((e) => liveDirectoryEmailSet.add(e));
     (dirHit.emailCcList || []).forEach((e) => liveDirectoryEmailSet.add(e));
+  });
+  (liveCustomerDirRaw || []).forEach((entry) => {
+    splitEmailStringOrList(entry?.email_to || entry?.emailTo || '').forEach((e) => liveDirectoryEmailSet.add(e));
+    splitEmailStringOrList(entry?.email_cc || entry?.emailCc || '').forEach((e) => liveDirectoryEmailSet.add(e));
   });
 
   const sanitizeSmtpRecipients = (toArr = [], ccArr = [], isTest = false) => {
@@ -12738,26 +12757,26 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         const rawDisposeCc = effectiveTestRecord
           ? testDisposeRec.ccList
           : Array.from(new Set([
-              ...liveBaseDisposeCc,
-              ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
-            ]));
+            ...liveBaseDisposeCc,
+            ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
+          ]));
 
         const safeToFiltered = rawDisposeTo.filter((e) => !blockedSupplierEmails.has(e));
         const finalTo = safeToFiltered.length > 0
           ? safeToFiltered
           : (effectiveTestRecord
-              ? [sandboxEmail].filter((e) => !blockedSupplierEmails.has(e) || e === sandboxEmail)
-              : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
-                  ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
-                  : defaultTo.filter((e) => !blockedSupplierEmails.has(e))));
+            ? [sandboxEmail].filter((e) => !blockedSupplierEmails.has(e) || e === sandboxEmail)
+            : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
+              ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
+              : defaultTo.filter((e) => !blockedSupplierEmails.has(e))));
         const finalCc = rawDisposeCc.filter((e) => !blockedSupplierEmails.has(e) && !finalTo.includes(e));
 
         const liveDisposeTo = liveBaseDisposeTo.filter((e) => !blockedSupplierEmails.has(e));
         const liveDisposeToFinal = liveDisposeTo.length > 0
           ? liveDisposeTo
           : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
-              ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
-              : defaultTo.filter((e) => !blockedSupplierEmails.has(e)));
+            ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
+            : defaultTo.filter((e) => !blockedSupplierEmails.has(e)));
         const liveDisposeCcFinal = Array.from(new Set([
           ...liveBaseDisposeCc,
           ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
@@ -12938,15 +12957,15 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
       const supplierTo = isUnassigned
         ? []
         : Array.from(new Set([
-            ...(wf.party?.toEmails || []),
-            ...(dirContact?.emailToList || [])
-          ]));
+          ...(wf.party?.toEmails || []),
+          ...(dirContact?.emailToList || [])
+        ]));
       const supplierCc = isUnassigned
         ? []
         : Array.from(new Set([
-            ...(wf.party?.ccEmails || []),
-            ...(dirContact?.emailCcList || [])
-          ])).filter((e) => !supplierTo.includes(e));
+          ...(wf.party?.ccEmails || []),
+          ...(dirContact?.emailCcList || [])
+        ])).filter((e) => !supplierTo.includes(e));
 
       const baseInternalTo = effectiveTestRecord ? testInternalTo : liveInternalTo;
       const baseInternalCc = effectiveTestRecord ? testInternalCc : liveInternalCc;
@@ -19134,12 +19153,20 @@ export function normalizeWarehouseLocation(loc, item = null) {
 
 export function isTestRecord(item) {
   if (!item) return false;
+  const rmaNum = String(item.rma_number || item.rmaNumber || '');
+  const cmNum = String(item.credit_memo_number || item.creditMemoNumber || '');
+  const claimNum = String(item.claim_number || item.claimNumber || item.ref_number || '');
+  const pickupClaimNum = String(item.ai_document_metadata?.supplier_pickup?.claim_number || '');
   return Boolean(
     item.is_test === true ||
+    item.test_mode === true ||
     item.ai_document_metadata?.is_test === true ||
     item.ai_document_metadata?.test_mode === true ||
     String(item.notes || '').includes('[TEST_MODE]') ||
-    String(item.rma_number || '').toUpperCase().includes('-TEST-')
+    rmaNum.toUpperCase().includes('-TEST-') ||
+    /^CM-TEST-/i.test(cmNum) ||
+    /^(?:RTV|BUF)-TEST-/i.test(claimNum) ||
+    /^(?:RTV|BUF)-TEST-/i.test(pickupClaimNum)
   );
 }
 
@@ -22953,6 +22980,8 @@ import {
 import { inviteService, formatRemainingCountdown, isPermanentInvite, getInviteAllowedEmails } from './services/inviteService';
 import { accessKeyService } from './services/accessKeyService';
 import { notificationService } from './services/notificationService';
+import { cloneToTestModeService } from './services/cloneToTestModeService';
+import { findExistingTestClone } from './utils/cloneToTestMode';
 import {
   getManilaDateYmd,
   hasReachedManilaSchedule,
@@ -24750,6 +24779,127 @@ export default function App() {
       itemType: 'credit memos',
       itemDetails: memos.slice(0, 3).map(m => m.credit_memo_number).join(', ') + (memos.length > 3 ? '...' : '')
     });
+  };
+
+  const [cloneDuplicateModal, setCloneDuplicateModal] = useState(null);
+  const [cloneToast, setCloneToast] = useState(null);
+  const canCloneToTestMode = currentUser?.role === 'super_admin';
+
+  useEffect(() => {
+    if (!cloneDuplicateModal) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setCloneDuplicateModal(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [cloneDuplicateModal]);
+
+  const openClonedRecordInTestMode = (targetSubTab = 'customer_returns') => {
+    setSandboxSubTab(targetSubTab);
+    setAdminActiveTab('sandbox');
+    setCloneToast(null);
+    setCloneDuplicateModal(null);
+  };
+
+  const handleCloneToTestMode = async ({ recordType, record, stream, forceDuplicate = false, suppressToast = false } = {}) => {
+    if (!canCloneToTestMode) {
+      showToast('Only Super Admins can clone Live records to Test Mode Sandbox.', 'error');
+      return { success: false };
+    }
+    if (!record) return { success: false };
+
+    const targetSubTabFallback =
+      recordType === 'supplier_rtv'
+        ? 'supplier_rtv'
+        : recordType === 'credit_memo'
+          ? 'customer_credit_memos'
+          : recordType === 'debit_claim'
+            ? 'supplier_debit_claims'
+            : recordType === 'customer_replacement'
+              ? 'customer_replacements'
+              : recordType === 'supplier_replacement'
+                ? 'supplier_replacements'
+                : 'customer_returns';
+
+    if (!forceDuplicate) {
+      const existingClone = findExistingTestClone(record, {
+        recordType,
+        testReportsList,
+        testCreditMemosList,
+        testDebitClaimsList: (supplierDebitClaimsList || []).filter((c) => isTestRecord(c))
+      });
+      if (existingClone) {
+        const sourceRef =
+          record.credit_memo_number ||
+          record.claim_number ||
+          record.ref_number ||
+          record.rma_number ||
+          'Live Record';
+        setCloneToast(null);
+        setCloneDuplicateModal({
+          recordType,
+          record,
+          stream,
+          sourceRef,
+          existingRef: existingClone.refNumber,
+          targetSubTab: targetSubTabFallback
+        });
+        return { success: false, duplicatePrompted: true };
+      }
+    }
+
+    try {
+      let result = null;
+      if (recordType === 'credit_memo') {
+        result = await cloneToTestModeService.cloneCreditMemoToTestMode(record, {
+          liveReportsList,
+          existingReports: recentReportsList,
+          existingCreditMemos: creditMemosList,
+          currentUser
+        });
+      } else if (recordType === 'debit_claim') {
+        result = await cloneToTestModeService.cloneDebitClaimToTestMode(record, {
+          liveReportsList,
+          existingReports: recentReportsList,
+          existingClaims: supplierDebitClaimsList,
+          currentUser
+        });
+      } else if (recordType === 'customer_replacement' || recordType === 'supplier_replacement') {
+        result = await cloneToTestModeService.cloneReplacementBatchToTestMode(record, {
+          stream: stream || (recordType === 'customer_replacement' ? 'customer' : 'supplier'),
+          existingReports: recentReportsList,
+          existingClaims: supplierDebitClaimsList,
+          currentUser
+        });
+      } else {
+        result = await cloneToTestModeService.cloneRmaToTestMode(record, {
+          existingReports: recentReportsList,
+          currentUser
+        });
+      }
+
+      if (result?.success) {
+        const sourceRef =
+          record.credit_memo_number ||
+          record.claim_number ||
+          record.ref_number ||
+          record.rma_number ||
+          'Live Record';
+        await refreshAllData();
+        if (!suppressToast) {
+          setCloneToast({
+            sourceRef,
+            newRef: result.refNumber,
+            targetSubTab: result.targetSubTab || targetSubTabFallback,
+            childCount: Array.isArray(result.clonedChildRmas) ? result.clonedChildRmas.length : 0
+          });
+        }
+      }
+      return result;
+    } catch (err) {
+      showToast(`Could not clone to Test Mode: ${err?.message || 'Unknown error'}`, 'error');
+      return { success: false, error: err?.message };
+    }
   };
 
   const requestClearAllSandbox = () => {
@@ -28754,7 +28904,14 @@ export default function App() {
                       </span>
                       <span className="hidden xl:inline text-slate-300 dark:text-slate-700 shrink-0">/</span>
                       <h1 className="text-sm sm:text-[15px] font-black text-slate-900 dark:text-white tracking-tight truncate">
-                        {activeRouteTitle}
+                        {normalizedTab === 'sandbox' ? (
+                          <>
+                            <span className="sm:hidden">Test Mode</span>
+                            <span className="hidden sm:inline">{activeRouteTitle}</span>
+                          </>
+                        ) : (
+                          activeRouteTitle
+                        )}
                       </h1>
                       <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 shrink-0 whitespace-nowrap">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -28961,6 +29118,7 @@ export default function App() {
                       onRequestBulkDeleteReports={requestBulkDeleteReports}
                       selectionResetTick={customerHubResetTick}
                       externalStatusFilter={customerHubExternalStatus}
+                      onCloneToTestMode={canCloneToTestMode ? handleCloneToTestMode : null}
                     />
                   )}
 
@@ -28992,6 +29150,7 @@ export default function App() {
                       onResetToPending={handleResetReportToPending}
                       savedProductsList={savedProductsList}
                       isTestMode={false}
+                      onCloneToTestMode={canCloneToTestMode ? handleCloneToTestMode : null}
                     />
                   )}
 
@@ -29008,6 +29167,7 @@ export default function App() {
                       savedProductsList={savedProductsList}
                       currentUser={currentUser}
                       isTestMode={false}
+                      onCloneToTestMode={canCloneToTestMode ? handleCloneToTestMode : null}
                     />
                   )}
 
@@ -29026,6 +29186,7 @@ export default function App() {
                       }}
                       isTestMode={false}
                       currentUser={currentUser}
+                      onCloneToTestMode={canCloneToTestMode ? handleCloneToTestMode : null}
                     />
                   )}
 
@@ -29043,6 +29204,7 @@ export default function App() {
                       }}
                       isTestMode={false}
                       currentUser={currentUser}
+                      onCloneToTestMode={canCloneToTestMode ? handleCloneToTestMode : null}
                     />
                   )}
 
@@ -29061,6 +29223,7 @@ export default function App() {
                       }}
                       isTestMode={false}
                       currentUser={currentUser}
+                      onCloneToTestMode={canCloneToTestMode ? handleCloneToTestMode : null}
                     />
                   )}
 
@@ -29188,10 +29351,13 @@ export default function App() {
                     <TestModeSandboxTab
                       testReportsList={testReportsList}
                       testCreditMemosList={testCreditMemosList}
+                      liveReportsList={liveReportsList}
+                      liveCreditMemosList={liveCreditMemosList}
                       supplierDebitClaimsList={supplierDebitClaimsList}
                       voidedDebitClaimNumbers={voidedDebitClaimNumbers}
                       savedProductsList={savedProductsList}
                       currentUser={currentUser}
+                      onCloneToTestMode={canCloneToTestMode ? handleCloneToTestMode : null}
                       updatingQueueId={updatingQueueId}
                       activeSubTab={sandboxSubTab}
                       onSubTabChange={setSandboxSubTab}
@@ -29885,6 +30051,115 @@ export default function App() {
                 Done
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {cloneDuplicateModal && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          data-testid="clone-duplicate-confirm-modal"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCloneDuplicateModal(null);
+          }}
+        >
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 rounded-3xl p-5 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h3 className="text-base font-black text-slate-900 dark:text-white">
+                  Already Cloned in Test Mode
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Live record <strong className="font-mono whitespace-nowrap">{cloneDuplicateModal.sourceRef}</strong> already has an active Sandbox copy (<strong className="font-mono text-amber-700 dark:text-amber-300 whitespace-nowrap">{cloneDuplicateModal.existingRef}</strong>).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCloneDuplicateModal(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                aria-label="Close duplicate clone confirmation"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 flex items-start gap-2">
+              <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Test Mode only — real suppliers and customers will not be emailed. Live records are never modified.</span>
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setCloneDuplicateModal(null)}
+                className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const payload = cloneDuplicateModal;
+                  setCloneDuplicateModal(null);
+                  handleCloneToTestMode({
+                    recordType: payload.recordType,
+                    record: payload.record,
+                    stream: payload.stream,
+                    forceDuplicate: true
+                  });
+                }}
+                className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold cursor-pointer"
+              >
+                Clone Another Copy
+              </button>
+              <button
+                type="button"
+                onClick={() => openClonedRecordInTestMode(cloneDuplicateModal.targetSubTab)}
+                className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black cursor-pointer"
+              >
+                Open Existing Test Copy
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {cloneToast && (
+        <div
+          data-testid="clone-to-test-toast"
+          className="fixed bottom-5 right-5 z-40 max-w-md bg-slate-900 dark:bg-slate-800 text-white border border-amber-400/60 rounded-2xl px-4 py-3 shadow-2xl flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="min-w-0 space-y-0.5">
+            <div className="text-xs font-black text-amber-300">
+              Cloned to Test Mode Sandbox
+            </div>
+            <div className="text-[11px] text-slate-200 break-words">
+              <span className="font-mono">{cloneToast.sourceRef}</span> →{' '}
+              <span className="font-mono font-bold text-white">{cloneToast.newRef}</span>
+              {cloneToast.childCount > 0 ? ` (+${cloneToast.childCount} child RMA${cloneToast.childCount === 1 ? '' : 's'})` : ''}
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {adminActiveTab !== 'sandbox' && (
+              <button
+                type="button"
+                data-testid="open-cloned-in-test-mode-btn"
+                onClick={() => openClonedRecordInTestMode(cloneToast.targetSubTab)}
+                className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer whitespace-nowrap"
+              >
+                Open in Test Mode
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setCloneToast(null)}
+              aria-label="Dismiss clone notification"
+              className="p-1 text-slate-400 hover:text-white cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
       )}
@@ -32482,6 +32757,423 @@ export default function CameraCaptureModal({
 
 --- END FILE: src/components/CameraCaptureModal.jsx ---
 
+--- START FILE: src/components/CloneFromLiveModal.jsx ---
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  FlaskConical,
+  X,
+  Search,
+  CheckCircle2,
+  ArrowRight,
+  Loader2,
+  ShieldCheck,
+  Building2,
+  Receipt,
+  FileText,
+  ArrowRightLeft,
+  Package
+} from 'lucide-react';
+import { formatDateYmd, formatPeso, isTestRecord } from '../utils/rmaHelpers';
+import { findExistingTestClone } from '../utils/cloneToTestMode';
+import { buildReplacementLedgerRows } from './ReplacementsLedgerTab';
+
+const CATEGORY_TABS = [
+  { id: 'customer_rma', label: 'Customer RMAs', icon: Package },
+  { id: 'supplier_rtv', label: 'Supplier RTV', icon: Building2 },
+  { id: 'credit_memo', label: 'Credit Memos', icon: Receipt },
+  { id: 'debit_claim', label: 'Debit Claims', icon: FileText },
+  { id: 'replacements', label: 'Replacements', icon: ArrowRightLeft }
+];
+
+export default function CloneFromLiveModal({
+  isOpen,
+  onClose,
+  liveReportsList = [],
+  liveCreditMemosList = [],
+  liveDebitClaimsList = [],
+  testReportsList = [],
+  testCreditMemosList = [],
+  testDebitClaimsList = [],
+  savedProductsList = [],
+  onCloneToTestMode,
+  onNavigateToSandboxSubTab
+}) {
+  const [activeCategory, setActiveCategory] = useState('customer_rma');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [cloningKey, setCloningKey] = useState(null);
+  const [lastResult, setLastResult] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setSearchQuery('');
+      setCloningKey(null);
+      setLastResult(null);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
+  const liveCustomerRmas = useMemo(
+    () => (liveReportsList || []).filter((r) => r && !isTestRecord(r) && r.rma_type !== 'supplier_outbound'),
+    [liveReportsList]
+  );
+
+  const liveSupplierRmas = useMemo(
+    () => (liveReportsList || []).filter((r) => r && !isTestRecord(r) && r.rma_type === 'supplier_outbound'),
+    [liveReportsList]
+  );
+
+  const liveCreditMemos = useMemo(
+    () => (liveCreditMemosList || []).filter((m) => m && !isTestRecord(m)),
+    [liveCreditMemosList]
+  );
+
+  const liveDebitClaims = useMemo(
+    () => (liveDebitClaimsList || []).filter((c) => c && !isTestRecord(c)),
+    [liveDebitClaimsList]
+  );
+
+  const liveReplacements = useMemo(() => {
+    const cust = buildReplacementLedgerRows({
+      reportsList: liveReportsList,
+      savedProductsList,
+      stream: 'customer',
+      isTestMode: false
+    }).map((r) => ({ ...r, _stream: 'customer', _recordType: 'customer_replacement' }));
+    const sup = buildReplacementLedgerRows({
+      reportsList: liveReportsList,
+      savedProductsList,
+      stream: 'supplier',
+      isTestMode: false
+    }).map((r) => ({ ...r, _stream: 'supplier', _recordType: 'supplier_replacement' }));
+    return [...cust, ...sup].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+  }, [liveReportsList, savedProductsList]);
+
+  const counts = {
+    customer_rma: liveCustomerRmas.length,
+    supplier_rtv: liveSupplierRmas.length,
+    credit_memo: liveCreditMemos.length,
+    debit_claim: liveDebitClaims.length,
+    replacements: liveReplacements.length
+  };
+
+  const normalizedRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    let list = [];
+    if (activeCategory === 'customer_rma') {
+      list = liveCustomerRmas.map((r) => ({
+        key: `cust-${r.id || r.rma_number}`,
+        recordType: 'customer_rma',
+        refNumber: r.rma_number || `RMA #${r.id}`,
+        party: r.store_branch || r.supplier_name || 'Customer Return',
+        summary: r.name || 'Item',
+        qty: r.quantity || 1,
+        amount: null,
+        date: r.created_at,
+        raw: r
+      }));
+    } else if (activeCategory === 'supplier_rtv') {
+      list = liveSupplierRmas.map((r) => ({
+        key: `sup-${r.id || r.rma_number}`,
+        recordType: 'supplier_rtv',
+        refNumber: r.rma_number || `RMA #${r.id}`,
+        party: r.supplier_name || 'Unknown Supplier',
+        summary: r.name || 'Item',
+        qty: r.quantity || 1,
+        amount: null,
+        date: r.created_at,
+        raw: r
+      }));
+    } else if (activeCategory === 'credit_memo') {
+      list = liveCreditMemos.map((m) => ({
+        key: `cm-${m.credit_memo_number}`,
+        recordType: 'credit_memo',
+        refNumber: m.credit_memo_number,
+        party: m.supplier_name || 'Wholesale Customer',
+        summary: m.product_name || m.rma_number || 'Credit Memo',
+        qty: m.quantity || 1,
+        amount: m.credit_amount ?? m.amount ?? 0,
+        date: m.credit_issued_at || m.created_at,
+        raw: m
+      }));
+    } else if (activeCategory === 'debit_claim') {
+      list = liveDebitClaims.map((c) => ({
+        key: `rtv-${c.claim_number || c.claimNumber}`,
+        recordType: 'debit_claim',
+        refNumber: c.claim_number || c.claimNumber,
+        party: c.supplier_name || c.supplierName || 'Unknown Supplier',
+        summary: `${Array.isArray(c.items) ? c.items.length : 1} linked RMA(s)`,
+        qty: c.total_quantity || 1,
+        amount: c.total_claim_amount ?? 0,
+        date: c.created_at,
+        raw: c
+      }));
+    } else {
+      list = liveReplacements.map((b) => ({
+        key: `rep-${b._stream}-${b.ref_number}`,
+        recordType: b._recordType,
+        stream: b._stream,
+        refNumber: b.ref_number,
+        party: `${b._stream === 'customer' ? 'Customer' : 'Supplier'}: ${b.party_name}`,
+        summary: `${Array.isArray(b.items) ? b.items.length : 1} linked RMA(s)`,
+        qty: b.total_quantity || 1,
+        amount: b.total_value ?? 0,
+        date: b.created_at,
+        raw: b
+      }));
+    }
+
+    if (!q) return list.slice(0, 60);
+    return list
+      .filter((row) =>
+        `${row.refNumber} ${row.party} ${row.summary}`.toLowerCase().includes(q)
+      )
+      .slice(0, 60);
+  }, [activeCategory, searchQuery, liveCustomerRmas, liveSupplierRmas, liveCreditMemos, liveDebitClaims, liveReplacements]);
+
+  if (!isOpen) return null;
+
+  const handleCloneRow = async (row) => {
+    if (!onCloneToTestMode || cloningKey) return;
+    setCloningKey(row.key);
+    setLastResult(null);
+    try {
+      const res = await onCloneToTestMode({
+        recordType: row.recordType,
+        record: row.raw,
+        stream: row.stream || undefined,
+        forceDuplicate: true,
+        suppressToast: true
+      });
+      if (res?.success) {
+        setLastResult({
+          sourceRef: row.refNumber,
+          newRef: res.refNumber,
+          targetSubTab: res.targetSubTab
+        });
+      }
+    } finally {
+      setCloningKey(null);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="clone-from-live-title"
+      data-testid="clone-from-live-modal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+    >
+      <div className="w-full max-w-3xl max-h-[90vh] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden">
+        {/* Sticky Header */}
+        <div className="shrink-0 px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-amber-50 to-orange-50/60 dark:from-amber-950/40 dark:to-slate-900 space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="p-1.5 rounded-xl bg-amber-500 text-white shrink-0">
+                  <FlaskConical className="w-4 h-4" />
+                </span>
+                <h2
+                  id="clone-from-live-title"
+                  className="text-base font-black text-slate-900 dark:text-white leading-tight"
+                >
+                  Import / Clone Live Record to Test Mode
+                </h2>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                Creates an isolated <code className="font-mono font-bold text-amber-800 dark:text-amber-300">-TEST-</code> copy. Test Mode only — real suppliers and customers will not be emailed, and Live records are never modified.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Import from Live modal"
+              className="p-1.5 rounded-xl text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Category Filter Pills */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {CATEGORY_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeCategory === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  data-clone-category={tab.id}
+                  onClick={() => setActiveCategory(tab.id)}
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-amber-600 text-white shadow-xs'
+                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-amber-50 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-black ${
+                      isActive
+                        ? 'bg-white/20 text-white'
+                        : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {counts[tab.id] || 0}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Search Input */}
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search Live Ref #, Customer / Store, Supplier, or Product..."
+              aria-label="Search Live records to clone"
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
+          </div>
+
+          {lastResult && (
+            <div className="px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-900 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>
+                  Cloned <span className="font-mono">{lastResult.sourceRef}</span> →{' '}
+                  <span className="font-mono">{lastResult.newRef}</span>
+                </span>
+              </span>
+              {onNavigateToSandboxSubTab && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onNavigateToSandboxSubTab(lastResult.targetSubTab);
+                    onClose?.();
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black cursor-pointer"
+                >
+                  <span>View in Sandbox</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Single Scrollable Body */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-2">
+          {normalizedRows.length === 0 ? (
+            <div className="py-12 text-center space-y-2">
+              <FlaskConical className="w-8 h-8 text-slate-300 dark:text-slate-700 mx-auto" />
+              <div className="text-sm font-black text-slate-700 dark:text-slate-200">
+                No matching Live records
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Try switching categories or clearing your search filter.
+              </p>
+            </div>
+          ) : (
+            normalizedRows.map((row) => {
+              const existingClone = findExistingTestClone(row.raw, {
+                recordType: row.recordType,
+                testReportsList,
+                testCreditMemosList,
+                testDebitClaimsList
+              });
+              const isCloning = cloningKey === row.key;
+              return (
+                <div
+                  key={row.key}
+                  className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 hover:border-amber-300 dark:hover:border-amber-700 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono font-black text-xs text-slate-900 dark:text-white">
+                        {row.refNumber}
+                      </span>
+                      {row.date && (
+                        <span className="font-mono text-[10.5px] text-slate-500 dark:text-slate-400">
+                          {formatDateYmd(row.date)}
+                        </span>
+                      )}
+                      {existingClone && (
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
+                          title={`Existing Test Mode copy: ${existingClone.refNumber}`}
+                        >
+                          <CheckCircle2 className="w-3 h-3 shrink-0" />
+                          <span>In Sandbox: {existingClone.refNumber}</span>
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs font-bold text-slate-800 dark:text-slate-200 break-words">
+                      {row.party}
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-400 break-words">
+                      {row.summary} • Qty: {row.qty}
+                      {row.amount !== null && row.amount !== undefined ? ` • ${formatPeso(row.amount)}` : ''}
+                    </div>
+                  </div>
+
+                  <div className="shrink-0 flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={Boolean(cloningKey)}
+                      onClick={() => handleCloneRow(row)}
+                      className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black inline-flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {isCloning ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <FlaskConical className="w-3.5 h-3.5" />
+                      )}
+                      <span>{isCloning ? 'Cloning...' : existingClone ? 'Clone Another Copy' : 'Clone to Test Mode'}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Sticky Footer */}
+        <div className="shrink-0 px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[11px] text-slate-600 dark:text-slate-400">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span>Test Mode only — real suppliers and customers will not be emailed.</span>
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full sm:w-auto px-4 py-2 sm:py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs cursor-pointer"
+          >
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+--- END FILE: src/components/CloneFromLiveModal.jsx ---
+
 --- START FILE: src/components/CreditMemoModal.jsx ---
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import VatPriceInput from './VatPriceInput';
@@ -33799,9 +34491,11 @@ import {
   Mail,
   Clock,
   CheckCircle2,
-  XCircle
+  XCircle,
+  FlaskConical
 } from 'lucide-react';
 import TablePagination from './TablePagination';
+import TableRowActionsMenu from './TableRowActionsMenu';
 import LedgerStatusModal from './LedgerStatusModal';
 import { creditMemoService } from '../services/creditMemoService';
 import { getSignatorySettings } from '../utils/signatorySettings';
@@ -33833,7 +34527,8 @@ export default function CreditMemosTab({
   recentReportsList = [],
   savedProductsList = [],
   currentUser,
-  isTestMode = false
+  isTestMode = false,
+  onCloneToTestMode = null
 }) {
   const canManageCreditMemos = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
   const isDesktopMd = useIsDesktopMd();
@@ -34729,6 +35424,15 @@ export default function CreditMemosTab({
                           <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono mt-0.5">
                             {memo.credit_issued_at ? formatDateYmd(memo.credit_issued_at) : '—'}
                           </div>
+                          {isTestMode && memo.cloned_from_live?.refNumber && (
+                            <div
+                              className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                              title={`Cloned from Live ${memo.cloned_from_live.refNumber}`}
+                            >
+                              <FlaskConical className="w-2.5 h-2.5 shrink-0" />
+                              <span>Linked from Live: {memo.cloned_from_live.refNumber}</span>
+                            </div>
+                          )}
                         </td>
 
                         {/* RMA # */}
@@ -34850,36 +35554,42 @@ export default function CreditMemosTab({
 
                         {/* Actions */}
                         <td className="py-2.5 px-2.5 text-center whitespace-nowrap">
-                          <div className="inline-flex items-center justify-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setStatusModalMemo(memo)}
-                              className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                              title="Update Status & Deduction SI #(s)"
-                            >
-                              <Edit3 className="w-4 h-4" />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleOpenUnifiedPrint(memo)}
-                              className="p-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                              title="Print Unified Dual-Copy Credit Memo Form"
-                            >
-                              <Printer className="w-4 h-4" />
-                            </button>
-
-                            {canManageCreditMemos && onRequestDeleteCreditMemo && memo._source !== 'unified_rma' && (
-                              <button
-                                type="button"
-                                onClick={() => onRequestDeleteCreditMemo(memo)}
-                                className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                                title="Void / Delete Credit Memo"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            )}
-                          </div>
+                          <TableRowActionsMenu
+                            primaryAction={{
+                              label: 'Print',
+                              title: 'Print Unified Dual-Copy Credit Memo Form',
+                              variant: 'emeraldSubtle',
+                              icon: <Printer className="w-3.5 h-3.5" />,
+                              onClick: () => handleOpenUnifiedPrint(memo)
+                            }}
+                            menuItems={[
+                              {
+                                key: 'update_status',
+                                label: 'Update Status & SI #',
+                                title: 'Update Status & Deduction SI #(s)',
+                                icon: <Edit3 className="w-3.5 h-3.5" />,
+                                onClick: () => setStatusModalMemo(memo)
+                              },
+                              !isTestMode && onCloneToTestMode && {
+                                key: 'clone_to_test',
+                                label: 'Clone to Test Mode',
+                                title: `Create an isolated Test Mode Sandbox copy of ${memo.credit_memo_number}`,
+                                tone: 'warning',
+                                dividerBefore: true,
+                                icon: <FlaskConical className="w-3.5 h-3.5" />,
+                                onClick: () => onCloneToTestMode({ recordType: 'credit_memo', record: memo })
+                              },
+                              canManageCreditMemos && onRequestDeleteCreditMemo && memo._source !== 'unified_rma' && {
+                                key: 'delete_cm',
+                                label: 'Void / Delete Memo',
+                                title: 'Void / Delete Credit Memo',
+                                tone: 'danger',
+                                dividerBefore: true,
+                                icon: <Trash2 className="w-3.5 h-3.5" />,
+                                onClick: () => onRequestDeleteCreditMemo(memo)
+                              }
+                            ]}
+                          />
                         </td>
                       </tr>
                     );
@@ -36519,7 +37229,8 @@ import {
   PackageCheck,
   XCircle,
   ArrowRightLeft,
-  Mail
+  Mail,
+  FlaskConical
 } from 'lucide-react';
 import TablePagination from './TablePagination';
 import TableRowActionsMenu from './TableRowActionsMenu';
@@ -36592,7 +37303,8 @@ export default function CustomerHubTab({
   externalSubTab = null,
   onSubTabChange,
   selectionResetTick = 0,
-  externalStatusFilter = null
+  externalStatusFilter = null,
+  onCloneToTestMode = null
 }) {
   const isDesktopMd = useIsDesktopMd();
   const isViewer = currentUser?.role === 'viewer';
@@ -37559,6 +38271,15 @@ export default function CustomerHubTab({
         icon: <Package className="w-3.5 h-3.5" />,
         onClick: () => onEditProductFromReport(item)
       },
+      !isTestMode && onCloneToTestMode && {
+        key: 'clone_to_test',
+        label: 'Clone to Test Mode',
+        title: `Create an isolated Test Mode Sandbox copy of ${item.rma_number}`,
+        tone: 'warning',
+        dividerBefore: true,
+        icon: <FlaskConical className="w-3.5 h-3.5" />,
+        onClick: () => onCloneToTestMode({ recordType: 'customer_rma', record: item })
+      },
       canOperateWorkflow && canResetPending && {
         key: 'reset_pending',
         label: 'Reset to Pending',
@@ -37596,6 +38317,7 @@ export default function CustomerHubTab({
       <CreditMemosTab
         creditMemosList={creditMemosList}
         recentReportsList={reportsList}
+        onCloneToTestMode={onCloneToTestMode}
         savedProductsList={savedProductsList}
         currentUser={currentUser}
         onViewVoucher={onViewCreditMemoVoucher}
@@ -38177,6 +38899,17 @@ export default function CustomerHubTab({
                         <div className="text-[10px] font-mono text-slate-400 dark:text-slate-500 mt-0.5">
                           {item.created_at ? formatDateYmd(item.created_at) : ''}
                         </div>
+                        {isTestMode && item.ai_document_metadata?.cloned_from_live?.refNumber && (
+                          <div
+                            data-testid="linked-from-live-badge"
+                            className="mt-1 inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                            title={`Cloned from Live ${item.ai_document_metadata.cloned_from_live.refNumber}`}
+                          >
+                            <FlaskConical className="w-2.5 h-2.5 shrink-0" />
+                            <span>Linked from Live:</span>
+                            <span className="whitespace-nowrap">{item.ai_document_metadata.cloned_from_live.refNumber}</span>
+                          </div>
+                        )}
                         {mapUrl && (
                           <a
                             href={mapUrl}
@@ -38496,6 +39229,17 @@ export default function CustomerHubTab({
                       >
                         {existingMemo.credit_memo_number}
                       </button>
+                    )}
+                    {isTestMode && item.ai_document_metadata?.cloned_from_live?.refNumber && (
+                      <span
+                        data-testid="linked-from-live-badge"
+                        className="inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                        title={`Cloned from Live ${item.ai_document_metadata.cloned_from_live.refNumber}`}
+                      >
+                        <FlaskConical className="w-2.5 h-2.5 shrink-0" />
+                        <span>Linked from Live:</span>
+                        <span className="whitespace-nowrap">{item.ai_document_metadata.cloned_from_live.refNumber}</span>
+                      </span>
                     )}
                   </div>
                   <div className="shrink-0">
@@ -42056,13 +42800,15 @@ import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 import SupplierPickupFormModal from './SupplierPickupFormModal';
 import LedgerStatusModal from './LedgerStatusModal';
 import TablePagination from './TablePagination';
+import TableRowActionsMenu from './TableRowActionsMenu';
 
 export default function DebitClaimsTab({
   reportsList = [],
   savedProductsList = [],
   onOpenReport = null,
   isTestMode = false,
-  currentUser = null
+  currentUser = null,
+  onCloneToTestMode = null
 }) {
   const isDesktopMd = useIsDesktopMd();
   const canDeleteClaims = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
@@ -42932,6 +43678,15 @@ export default function DebitClaimsTab({
                           <div className="font-mono font-black text-purple-700 dark:text-purple-300 text-xs">
                             {claim.claim_number}
                           </div>
+                          {isTestMode && claim.cloned_from_live?.refNumber && (
+                            <div
+                              className="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                              title={`Cloned from Live ${claim.cloned_from_live.refNumber}`}
+                            >
+                              <FlaskConical className="w-2.5 h-2.5 shrink-0" />
+                              <span>Linked from Live: {claim.cloned_from_live.refNumber}</span>
+                            </div>
+                          )}
                           <div className="mt-0.5">
                             {renderDateTimeDisplay(claim.created_at)}
                           </div>
@@ -43018,39 +43773,42 @@ export default function DebitClaimsTab({
 
                         {/* Actions */}
                         <td className="py-2.5 px-2 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setStatusModalTarget({ mode: 'single', claims: [claim] })}
-                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
-                              title="Update Status & Deduction SI #(s)"
-                              aria-label={`Update Status for ${claim.claim_number}`}
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleOpenPrintForm(claim)}
-                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-purple-600 dark:hover:bg-purple-700 text-white text-[11px] font-bold cursor-pointer"
-                              title="View or reprint Supplier Debit Claim form"
-                            >
-                              <Printer className="w-3.5 h-3.5" />
-                              <span>Print</span>
-                            </button>
-
-                            {canDeleteClaims && (
-                              <button
-                                type="button"
-                                onClick={() => setDeleteConfirmTargets([claim])}
-                                className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
-                                title="Delete / Void Supplier Debit Claim"
-                                aria-label={`Delete ${claim.claim_number}`}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            )}
-                          </div>
+                          <TableRowActionsMenu
+                            primaryAction={{
+                              label: 'Print',
+                              title: 'View or reprint Supplier Debit Claim form',
+                              variant: 'indigoSolid',
+                              icon: <Printer className="w-3.5 h-3.5" />,
+                              onClick: () => handleOpenPrintForm(claim)
+                            }}
+                            menuItems={[
+                              {
+                                key: 'update_status',
+                                label: 'Update Status & SI #',
+                                title: 'Update Status & Deduction SI #(s)',
+                                icon: <Edit3 className="w-3.5 h-3.5" />,
+                                onClick: () => setStatusModalTarget({ mode: 'single', claims: [claim] })
+                              },
+                              !isTestMode && onCloneToTestMode && {
+                                key: 'clone_to_test',
+                                label: 'Clone to Test Mode',
+                                title: `Create an isolated Test Mode Sandbox copy of ${claim.claim_number}`,
+                                tone: 'warning',
+                                dividerBefore: true,
+                                icon: <FlaskConical className="w-3.5 h-3.5" />,
+                                onClick: () => onCloneToTestMode({ recordType: 'debit_claim', record: claim })
+                              },
+                              canDeleteClaims && {
+                                key: 'delete_claim',
+                                label: 'Delete / Void Claim',
+                                title: 'Delete / Void Supplier Debit Claim',
+                                tone: 'danger',
+                                dividerBefore: true,
+                                icon: <Trash2 className="w-3.5 h-3.5" />,
+                                onClick: () => setDeleteConfirmTargets([claim])
+                              }
+                            ]}
+                          />
                         </td>
                       </tr>
 
@@ -43124,6 +43882,17 @@ export default function DebitClaimsTab({
                           <span className="font-mono font-black text-purple-700 dark:text-purple-300 text-xs">
                             {claim.claim_number}
                           </span>
+                          {isTestMode && claim.cloned_from_live?.refNumber && (
+                            <span
+                              data-testid="linked-from-live-badge"
+                              className="inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                              title={`Cloned from Live ${claim.cloned_from_live.refNumber}`}
+                            >
+                              <FlaskConical className="w-2.5 h-2.5 shrink-0" />
+                              <span>Linked from Live:</span>
+                              <span className="whitespace-nowrap">{claim.cloned_from_live.refNumber}</span>
+                            </span>
+                          )}
                         </div>
                         <div className="mt-0.5">{renderDateTimeDisplay(claim.created_at)}</div>
                       </div>
@@ -57605,6 +58374,7 @@ import {
 import { downloadLedgerReportXlsx } from '../utils/exportLedgerXlsx';
 import SupplierPickupFormModal from './SupplierPickupFormModal';
 import LedgerStatusModal from './LedgerStatusModal';
+import TableRowActionsMenu from './TableRowActionsMenu';
 
 /**
  * Pure extractor for Customer or Supplier Replacement batches from rma_reports.
@@ -57671,7 +58441,8 @@ export function buildReplacementLedgerRows({
         total_quantity: 0,
         total_value: 0,
         linked_rmas: [],
-        items: []
+        items: [],
+        cloned_from_live: savedMeta.cloned_from_live || meta.cloned_from_live || null
       });
     }
 
@@ -57701,7 +58472,8 @@ export default function ReplacementsLedgerTab({
   savedProductsList = [],
   onOpenReport = null,
   isTestMode = false,
-  currentUser = null
+  currentUser = null,
+  onCloneToTestMode = null
 }) {
   const isCustomer = stream === 'customer';
   const ledgerType = isCustomer ? 'customer_replacements' : 'supplier_replacements';
@@ -58019,7 +58791,16 @@ export default function ReplacementsLedgerTab({
                   return (
                     <tr key={row.ref_number} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                       <td className="py-3 px-4 font-mono font-black text-sky-700 dark:text-sky-300 whitespace-nowrap">
-                        {row.ref_number}
+                        <div>{row.ref_number}</div>
+                        {isTestMode && row.cloned_from_live?.refNumber && (
+                          <div
+                            className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                            title={`Cloned from Live ${row.cloned_from_live.refNumber}`}
+                          >
+                            <FlaskConical className="w-2.5 h-2.5 shrink-0" />
+                            <span>Linked from Live: {row.cloned_from_live.refNumber}</span>
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-3 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         {formatDateYmd(row.created_at) || '—'}
@@ -58102,26 +58883,38 @@ export default function ReplacementsLedgerTab({
                         )}
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setStatusModalRow(row)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold cursor-pointer"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                            <span>Update Status</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setPrintModalBatch(row)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-700 text-white text-[11px] font-bold cursor-pointer"
-                            title="Print Dual-Copy Replacement Form"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                            <span>Print Form</span>
-                          </button>
-                        </div>
+                        <TableRowActionsMenu
+                          primaryAction={{
+                            label: 'Print Form',
+                            title: 'Print Dual-Copy Replacement Form',
+                            variant: 'skySolid',
+                            icon: <Printer className="w-3.5 h-3.5" />,
+                            onClick: () => setPrintModalBatch(row)
+                          }}
+                          menuItems={[
+                            {
+                              key: 'update_status',
+                              label: 'Update Status',
+                              title: 'Update replacement settlement status',
+                              icon: <Edit3 className="w-3.5 h-3.5" />,
+                              onClick: () => setStatusModalRow(row)
+                            },
+                            !isTestMode && onCloneToTestMode && {
+                              key: 'clone_to_test',
+                              label: 'Clone to Test Mode',
+                              title: `Create an isolated Test Mode Sandbox copy of ${row.ref_number}`,
+                              tone: 'warning',
+                              dividerBefore: true,
+                              icon: <FlaskConical className="w-3.5 h-3.5" />,
+                              onClick: () =>
+                                onCloneToTestMode({
+                                  recordType: isCustomer ? 'customer_replacement' : 'supplier_replacement',
+                                  record: row,
+                                  stream
+                                })
+                            }
+                          ]}
+                        />
                       </td>
                     </tr>
                   );
@@ -70807,7 +71600,8 @@ import {
   Scissors,
   Zap,
   Edit3,
-  Mail
+  Mail,
+  FlaskConical
 } from 'lucide-react';
 import { exportSupplierOutboundClaimsToXlsx } from '../utils/exportCsv';
 import { catalogService } from '../services/catalogService';
@@ -70872,7 +71666,8 @@ export default function SupplierClaimsTab({
   onResetToPending = null,
   savedProductsList = [],
   coworkerQueueFilter = 'all',
-  isTestMode = false
+  isTestMode = false,
+  onCloneToTestMode = null
 }) {
   const isDesktopMd = useIsDesktopMd();
   const effectiveArchiveReport = onRequestArchiveReport || onArchiveReport;
@@ -72054,6 +72849,17 @@ export default function SupplierClaimsTab({
                               </div>
                             );
                           })()}
+                          {isTestMode && r.ai_document_metadata?.cloned_from_live?.refNumber && (
+                            <div
+                              data-testid="linked-from-live-badge"
+                              className="mt-1 inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                              title={`Cloned from Live ${r.ai_document_metadata.cloned_from_live.refNumber}`}
+                            >
+                              <FlaskConical className="w-2.5 h-2.5 shrink-0" />
+                              <span>Linked from Live:</span>
+                              <span className="whitespace-nowrap">{r.ai_document_metadata.cloned_from_live.refNumber}</span>
+                            </div>
+                          )}
                           {r.ai_document_metadata?.linked_customer_rma?.rma_number && (
                             <div className="mt-1">
                               <span
@@ -72359,6 +73165,15 @@ export default function SupplierClaimsTab({
                                   else if (onEditProductFromReport) onEditProductFromReport(r);
                                 }
                               },
+                              !isTestMode && onCloneToTestMode && {
+                                key: 'clone_to_test',
+                                label: 'Clone to Test Mode',
+                                title: `Create an isolated Test Mode Sandbox copy of ${r.rma_number}`,
+                                tone: 'warning',
+                                dividerBefore: true,
+                                icon: <FlaskConical className="w-3.5 h-3.5" />,
+                                onClick: () => onCloneToTestMode({ recordType: 'supplier_rtv', record: r })
+                              },
                               canOperateWorkflow && canResetPending && {
                                 key: 'reset_pending',
                                 label: 'Reset to Pending',
@@ -72470,6 +73285,17 @@ export default function SupplierClaimsTab({
                       <span className="font-mono font-black text-xs text-slate-900 dark:text-white">
                         {r.rma_number}
                       </span>
+                      {isTestMode && r.ai_document_metadata?.cloned_from_live?.refNumber && (
+                        <span
+                          data-testid="linked-from-live-badge"
+                          className="inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                          title={`Cloned from Live ${r.ai_document_metadata.cloned_from_live.refNumber}`}
+                        >
+                          <FlaskConical className="w-2.5 h-2.5 shrink-0" />
+                          <span>Linked from Live:</span>
+                          <span className="whitespace-nowrap">{r.ai_document_metadata.cloned_from_live.refNumber}</span>
+                        </span>
+                      )}
                       {r.ai_document_metadata?.linked_customer_rma?.rma_number && (
                         <span
                           data-testid="linked-customer-rma-badge"
@@ -78161,16 +78987,20 @@ import SupplierClaimsTab from './SupplierClaimsTab';
 import CreditMemosTab from './CreditMemosTab';
 import DebitClaimsTab from './DebitClaimsTab';
 import ReplacementsLedgerTab, { buildReplacementLedgerRows } from './ReplacementsLedgerTab';
+import CloneFromLiveModal from './CloneFromLiveModal';
 import { copyTextSafe } from '../utils/clipboard';
 import { isTestRecord } from '../utils/rmaHelpers';
 
 export default function TestModeSandboxTab({
   testReportsList = [],
   testCreditMemosList = [],
+  liveReportsList = [],
+  liveCreditMemosList = [],
   supplierDebitClaimsList = [],
   voidedDebitClaimNumbers = [],
   savedProductsList = [],
   currentUser,
+  onCloneToTestMode = null,
   coworkerQueueFilter = 'all',
   onClearCoworkerQueueFilter,
   updatingQueueId = null,
@@ -78230,6 +79060,7 @@ export default function TestModeSandboxTab({
 
   const [copiedKey, setCopiedKey] = useState(null);
   const [showApiGuide, setShowApiGuide] = useState(false);
+  const [isImportFromLiveOpen, setIsImportFromLiveOpen] = useState(false);
 
   // Isolated Test Mode Accelerated 10-Day SLA Speed & Live Countdown Ticker
   const [followUpConfig, setFollowUpConfig] = useState(() => notificationService.getDailyFollowUpConfig());
@@ -78477,6 +79308,19 @@ export default function TestModeSandboxTab({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap shrink-0 self-start sm:self-auto">
+            {onCloneToTestMode && (
+              <button
+                type="button"
+                data-testid="sandbox-import-from-live-btn"
+                onClick={() => setIsImportFromLiveOpen(true)}
+                className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer transition-all"
+                title="Import / Clone an existing Live record into Test Mode Sandbox with all real emails scrubbed"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Import from Live</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setShowApiGuide((prev) => !prev)}
@@ -78876,6 +79720,22 @@ export default function TestModeSandboxTab({
           }}
           isTestMode={true}
           currentUser={currentUser}
+        />
+      )}
+
+      {onCloneToTestMode && (
+        <CloneFromLiveModal
+          isOpen={isImportFromLiveOpen}
+          onClose={() => setIsImportFromLiveOpen(false)}
+          liveReportsList={liveReportsList}
+          liveCreditMemosList={liveCreditMemosList}
+          liveDebitClaimsList={(supplierDebitClaimsList || []).filter((c) => !isTestRecord(c))}
+          testReportsList={testReportsList}
+          testCreditMemosList={testCreditMemosList}
+          testDebitClaimsList={(supplierDebitClaimsList || []).filter((c) => isTestRecord(c))}
+          savedProductsList={savedProductsList}
+          onCloneToTestMode={onCloneToTestMode}
+          onNavigateToSandboxSubTab={(subTab) => setActiveSubTab(subTab)}
         />
       )}
     </div>
@@ -87368,6 +88228,264 @@ export const catalogService = {
 
 --- END FILE: src/services/catalogService.js ---
 
+--- START FILE: src/services/cloneToTestModeService.js ---
+import { supabase } from '../supabaseClient';
+import { catalogService } from './catalogService';
+import { creditMemoService } from './creditMemoService';
+import { supplierClaimService } from './supplierClaimService';
+import { replacementLedgerService } from './replacementLedgerService';
+import { notificationService } from './notificationService';
+import {
+  buildClonedTestRmaPayload,
+  buildClonedTestCreditMemoPayload,
+  buildClonedTestDebitClaimPayload,
+  buildClonedTestReplacementMeta,
+  resolveLinkedLiveReportsForCreditMemo,
+  resolveLinkedLiveReportsForDebitClaim
+} from '../utils/cloneToTestMode';
+
+/**
+ * Safely inserts a cloned Test Mode row into `rma_reports`, automatically dropping any
+ * optional schema column (e.g. `test_mode` or `is_test`) if Postgres reports a missing column,
+ * while ALWAYS preserving `rma_number` (`RMA-TEST-...`), `notes` (`[TEST_MODE]`), and
+ * `ai_document_metadata.is_test = true`.
+ */
+async function safeInsertClonedRmaReport(payload) {
+  const current = { ...payload };
+  const maxAttempts = 6;
+  let lastError = null;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const { data, error } = await supabase
+      .from('rma_reports')
+      .insert([current])
+      .select();
+
+    if (!error && Array.isArray(data) && data[0]) {
+      return {
+        ...data[0],
+        is_test: true,
+        test_mode: true
+      };
+    }
+
+    lastError = error;
+    const msg = String(error?.message || error?.details || '');
+    const missingColMatch =
+      msg.match(/Could not find the '([^']+)' column/i) ||
+      msg.match(/column "([^"]+)" of relation "rma_reports" does not exist/i);
+    if (missingColMatch && missingColMatch[1] && Object.prototype.hasOwnProperty.call(current, missingColMatch[1])) {
+      delete current[missingColMatch[1]];
+      continue;
+    }
+    break;
+  }
+
+  throw new Error(lastError?.message || 'Could not insert cloned Test Mode RMA into database.');
+}
+
+function getActorLabel(currentUser) {
+  return String(currentUser?.name || currentUser?.email || 'Super Admin').trim();
+}
+
+function getSandboxEmail() {
+  try {
+    return notificationService.getSandboxEmail?.() || '';
+  } catch {
+    return '';
+  }
+}
+
+export const cloneToTestModeService = {
+  /**
+   * 1 & 2. Clone a single Live Customer Hub RMA or Supplier RTV RMA into Test Mode Sandbox.
+   */
+  async cloneRmaToTestMode(
+    liveReport,
+    { existingReports = [], currentUser = null, linkedClaimNumberOverride = null, recordTypeOverride = null } = {}
+  ) {
+    const actor = getActorLabel(currentUser);
+    const sandboxEmail = getSandboxEmail();
+    const newRmaNumber = catalogService.generateRMANumber(existingReports, true);
+    const payload = buildClonedTestRmaPayload(liveReport, {
+      newRmaNumber,
+      sandboxEmail,
+      clonedBy: actor,
+      linkedClaimNumberOverride,
+      recordTypeOverride
+    });
+
+    const inserted = await safeInsertClonedRmaReport(payload);
+    const isSupplier = inserted.rma_type === 'supplier_outbound';
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type: 'cloned-to-test-mode', refNumber: inserted.rma_number } }));
+    }
+
+    return {
+      success: true,
+      refNumber: inserted.rma_number,
+      record: inserted,
+      targetSubTab: isSupplier ? 'supplier_rtv' : 'customer_returns'
+    };
+  },
+
+  /**
+   * 3. Clone a Live Customer Credit Memo (`CM-`) + all linked Live child RMAs into Test Mode Sandbox.
+   */
+  async cloneCreditMemoToTestMode(
+    liveMemo,
+    { liveReportsList = [], existingReports = [], existingCreditMemos = [], currentUser = null } = {}
+  ) {
+    const actor = getActorLabel(currentUser);
+    const sandboxEmail = getSandboxEmail();
+    const linkedLiveReports = resolveLinkedLiveReportsForCreditMemo(liveMemo, liveReportsList);
+
+    const clonedChildren = [];
+    const workingReportsPool = [...existingReports];
+    for (const childLive of linkedLiveReports) {
+      const childRmaNum = catalogService.generateRMANumber(workingReportsPool, true);
+      const childPayload = buildClonedTestRmaPayload(childLive, {
+        newRmaNumber: childRmaNum,
+        sandboxEmail,
+        clonedBy: actor,
+        recordTypeOverride: 'customer_rma'
+      });
+      const insertedChild = await safeInsertClonedRmaReport(childPayload);
+      clonedChildren.push(insertedChild);
+      workingReportsPool.push(insertedChild);
+    }
+
+    const testCmCount = (existingCreditMemos || []).filter((m) => /^CM-TEST-/i.test(String(m?.credit_memo_number || ''))).length;
+    const newCmNumber = creditMemoService.generateCreditMemoNumber(testCmCount, true);
+
+    const cmPayload = buildClonedTestCreditMemoPayload(liveMemo, {
+      newCmNumber,
+      clonedChildReports: clonedChildren,
+      sandboxEmail,
+      clonedBy: actor
+    });
+
+    const createRes = await creditMemoService.createCreditMemo(cmPayload);
+
+    return {
+      success: true,
+      refNumber: createRes?.memo?.credit_memo_number || newCmNumber,
+      record: createRes?.memo || cmPayload,
+      clonedChildRmas: clonedChildren,
+      targetSubTab: 'customer_credit_memos'
+    };
+  },
+
+  /**
+   * 4. Clone a Live Supplier Debit Claim (`RTV-`) + all linked Live child Supplier RTV RMAs into Test Mode Sandbox.
+   */
+  async cloneDebitClaimToTestMode(
+    liveClaim,
+    { liveReportsList = [], existingReports = [], existingClaims = [], currentUser = null } = {}
+  ) {
+    const actor = getActorLabel(currentUser);
+    const sandboxEmail = getSandboxEmail();
+    const newRtvNumber = supplierClaimService.generateRtvId(existingClaims, true);
+    const linkedLiveReports = resolveLinkedLiveReportsForDebitClaim(liveClaim, liveReportsList);
+
+    const clonedChildren = [];
+    const workingReportsPool = [...existingReports];
+    for (const childLive of linkedLiveReports) {
+      const childRmaNum = catalogService.generateRMANumber(workingReportsPool, true);
+      const childPayload = buildClonedTestRmaPayload(childLive, {
+        newRmaNumber: childRmaNum,
+        sandboxEmail,
+        clonedBy: actor,
+        linkedClaimNumberOverride: newRtvNumber,
+        recordTypeOverride: 'supplier_rtv'
+      });
+      const insertedChild = await safeInsertClonedRmaReport(childPayload);
+      clonedChildren.push(insertedChild);
+      workingReportsPool.push(insertedChild);
+    }
+
+    const claimPayload = buildClonedTestDebitClaimPayload(liveClaim, {
+      newRtvNumber,
+      clonedChildReports: clonedChildren,
+      sandboxEmail,
+      clonedBy: actor
+    });
+
+    const savedClaim = await supplierClaimService.saveClaim(claimPayload);
+
+    return {
+      success: true,
+      refNumber: savedClaim?.claim_number || newRtvNumber,
+      record: savedClaim,
+      clonedChildRmas: clonedChildren,
+      targetSubTab: 'supplier_debit_claims'
+    };
+  },
+
+  /**
+   * 5. Clone a Live Customer (`BUF-`) or Supplier (`RTV-`) Replacement batch + all linked child RMAs into Test Mode Sandbox.
+   */
+  async cloneReplacementBatchToTestMode(
+    liveBatch,
+    { stream = 'customer', existingReports = [], existingClaims = [], currentUser = null } = {}
+  ) {
+    const actor = getActorLabel(currentUser);
+    const sandboxEmail = getSandboxEmail();
+    const isCustomer = stream === 'customer';
+    const newRefNumber = isCustomer
+      ? supplierClaimService.generateBufferId(existingReports, true)
+      : supplierClaimService.generateRtvId([...existingClaims, ...existingReports], true);
+
+    const linkedLiveReports = Array.isArray(liveBatch?.items) ? liveBatch.items : [];
+    const clonedChildren = [];
+    const workingReportsPool = [...existingReports];
+
+    for (const childLive of linkedLiveReports) {
+      const childRmaNum = catalogService.generateRMANumber(workingReportsPool, true);
+      const childPayload = buildClonedTestRmaPayload(childLive, {
+        newRmaNumber: childRmaNum,
+        sandboxEmail,
+        clonedBy: actor,
+        linkedClaimNumberOverride: newRefNumber,
+        recordTypeOverride: isCustomer ? 'customer_replacement' : 'supplier_replacement'
+      });
+      const insertedChild = await safeInsertClonedRmaReport(childPayload);
+      clonedChildren.push(insertedChild);
+      workingReportsPool.push(insertedChild);
+    }
+
+    const metaPayload = buildClonedTestReplacementMeta(liveBatch, {
+      newRefNumber,
+      stream,
+      clonedBy: actor
+    });
+
+    await replacementLedgerService.updateReplacementStatus(metaPayload.refNumber, metaPayload.status, {
+      deductionSiNumbers: metaPayload.deductionSiNumbers,
+      settlementNotes: metaPayload.settlementNotes,
+      updatedBy: metaPayload.updatedBy,
+      stream,
+      isTestMode: true,
+      clonedFromLive: metaPayload.clonedFromLive
+    });
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type: 'cloned-replacement-to-test-mode', refNumber: newRefNumber } }));
+    }
+
+    return {
+      success: true,
+      refNumber: newRefNumber,
+      record: { ...liveBatch, ref_number: newRefNumber, is_test: true, cloned_from_live: metaPayload.clonedFromLive },
+      clonedChildRmas: clonedChildren,
+      targetSubTab: isCustomer ? 'customer_replacements' : 'supplier_replacements'
+    };
+  }
+};
+
+--- END FILE: src/services/cloneToTestModeService.js ---
+
 --- START FILE: src/services/creditMemoService.js ---
 import { supabase } from '../supabaseClient';
 import { authService } from './authService';
@@ -87664,7 +88782,8 @@ export const creditMemoService = {
         clean_notes: stripCreditMemoMetaTag(m.notes),
         consolidated_items: items,
         consolidated_rma_numbers: rmaNums,
-        consolidated_report_ids: reportIds
+        consolidated_report_ids: reportIds,
+        ...(storeEntry?.cloned_from_live ? { cloned_from_live: storeEntry.cloned_from_live } : (m.cloned_from_live ? { cloned_from_live: m.cloned_from_live } : {}))
       };
     });
     list.sort((a, b) => new Date(b.credit_issued_at || b.created_at || 0) - new Date(a.credit_issued_at || a.created_at || 0));
@@ -87750,8 +88869,10 @@ export const creditMemoService = {
       credit_amount: creditAmount,
       pull_out_ref: pullOutRef,
       pull_out_date: pullOutDate,
-      credit_issued_by: memoData.credit_issued_by || getSignatorySettings({ isTestMode: Boolean(memoData?.is_test_mode) }).financeHead,
-      credit_issued_by_email: memoData.credit_issued_by_email || 'analiza@savemore.com',
+      credit_issued_by: memoData.credit_issued_by || getSignatorySettings({ isTestMode: Boolean(memoData?.is_test_mode || isTest) }).financeHead,
+      credit_issued_by_email: isTest
+        ? String(memoData.credit_issued_by_email || '').trim()
+        : (memoData.credit_issued_by_email || 'analiza@savemore.com'),
       credit_issued_at: new Date().toISOString(),
       notes: packedNotes,
       status: 'generated'
@@ -87763,7 +88884,8 @@ export const creditMemoService = {
       consolidated_items: consolidatedItems,
       consolidated_rma_numbers: rmaNumbersList,
       consolidated_report_ids: reportIdsList,
-      is_test: isTest
+      is_test: isTest,
+      ...(memoData.cloned_from_live ? { cloned_from_live: memoData.cloned_from_live } : {})
     };
 
     let dbSuccess = false;
@@ -87788,12 +88910,13 @@ export const creditMemoService = {
       console.warn('credit_memos insert catch:', e);
     }
 
-    // 2. Persist full consolidated item breakdown safely in rma_settings ('consolidated_cm_items_store')
-    if (isConsolidated) {
+    // 2. Persist full consolidated item breakdown (and/or cloned_from_live provenance) safely in rma_settings
+    if (isConsolidated || memoData.cloned_from_live) {
       await this.saveConsolidatedItemsEntry(cmNumber, {
         consolidated_items: consolidatedItems,
         rma_numbers: rmaNumbersList,
         report_ids: reportIdsList,
+        ...(memoData.cloned_from_live ? { cloned_from_live: memoData.cloned_from_live } : {}),
         updated_at: new Date().toISOString()
       });
     }
@@ -95140,7 +96263,8 @@ export const replacementLedgerService = {
     settlementNotes = '',
     updatedBy = '',
     stream = 'customer',
-    isTestMode = false
+    isTestMode = false,
+    clonedFromLive = null
   } = {}) {
     const cleanRef = String(refNumber || '').trim();
     if (!cleanRef) throw new Error('Reference number is required');
@@ -95159,7 +96283,8 @@ export const replacementLedgerService = {
       settlement_notes: String(settlementNotes || '').trim(),
       updated_by: String(updatedBy || 'Staff').trim(),
       updated_at: nowIso,
-      is_test: Boolean(isTestMode)
+      is_test: Boolean(isTestMode),
+      ...(clonedFromLive ? { cloned_from_live: clonedFromLive } : {})
     };
     const nextMap = { ...current, [key]: nextEntry };
 
@@ -95439,7 +96564,8 @@ export const supplierClaimService = {
     totalClaimAmount = 0,
     notes = '',
     isTest = null,
-    preserveReportFields = false
+    preserveReportFields = false,
+    clonedFromLive = null
   }) {
     const effectiveIsTest = Boolean(
       isTest === true ||
@@ -95477,6 +96603,8 @@ export const supplierClaimService = {
       deduction_si_numbers: [],
       settlement_notes: '',
       is_test: effectiveIsTest,
+      test_mode: effectiveIsTest,
+      ...(clonedFromLive ? { cloned_from_live: clonedFromLive } : {}),
       items: items.map(item => ({
         rma_number: item.rma_number,
         barcode: item.barcode,
@@ -97299,6 +98427,665 @@ export async function copyTextSafe(text) {
 }
 
 --- END FILE: src/utils/clipboard.js ---
+
+--- START FILE: src/utils/cloneToTestMode.js ---
+import {
+  isTestRecord,
+  isTrashedRecord,
+  stripCreditMemoMetaTag,
+  getCreditMemoConsolidatedItems,
+  getCreditMemoRmaNumbers
+} from './rmaHelpers.js';
+
+const EMAIL_KEY_REGEX = /(?:^|_)(?:email|emails|mail|to|cc|bcc|recipients?|recipient_list|email_to|email_cc|email_bcc|supplier_email|customer_email|ae_email|customer_ae_email|account_executive_email|credit_issued_by_email|supervisor_email|reporter_email|driver_email|to_email|cc_email)$/i;
+const INLINE_EMAIL_REGEX = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+
+const RMA_REPORT_CLONE_COLUMNS = [
+  'rma_type',
+  'barcode',
+  'code',
+  'name',
+  'quantity',
+  'supplier_name',
+  'price',
+  'price_with_vat',
+  'unit_name',
+  'status',
+  'location',
+  'reason',
+  'explanation',
+  'photos',
+  'si_number',
+  'dr_number',
+  'po_number',
+  'invoice_dr_number',
+  'store_branch',
+  'expiry_date',
+  'batch_lot_number',
+  'gps_latitude',
+  'gps_longitude',
+  'gps_accuracy',
+  'gps_timestamp',
+  'reporter_name',
+  'reporter_contact',
+  'reported_by',
+  'disposition',
+  'warehouse_location',
+  'inspected_by',
+  'inspected_at',
+  'ae_name',
+  'company'
+];
+
+function deepCloneJson(value) {
+  if (value === null || value === undefined) return value;
+  try {
+    return JSON.parse(JSON.stringify(value));
+  } catch {
+    return value;
+  }
+}
+
+function normalizeEmailValue(raw) {
+  return String(raw || '').trim().toLowerCase();
+}
+
+/**
+ * Recursively scrubs all live external email addresses from any cloned object/metadata tree.
+ * Preserves the configured sandbox email if it explicitly matches `allowedSandboxEmail`.
+ */
+export function scrubLiveEmailsDeep(value, { replacementEmail = '', allowedSandboxEmail = '' } = {}) {
+  const safeSandbox = normalizeEmailValue(allowedSandboxEmail);
+  const safeReplacement = String(replacementEmail || '').trim();
+
+  const scrubStringIfEmail = (str) => {
+    const clean = String(str || '').trim();
+    if (!clean) return '';
+    if (safeSandbox && clean.toLowerCase() === safeSandbox) return clean;
+    if (INLINE_EMAIL_REGEX.test(clean)) {
+      INLINE_EMAIL_REGEX.lastIndex = 0;
+      return safeReplacement;
+    }
+    INLINE_EMAIL_REGEX.lastIndex = 0;
+    return safeReplacement;
+  };
+
+  const walk = (node, keyName = '') => {
+    if (node === null || node === undefined) return node;
+
+    const isEmailKey = Boolean(keyName && EMAIL_KEY_REGEX.test(String(keyName)));
+
+    if (typeof node === 'string') {
+      if (isEmailKey) {
+        return scrubStringIfEmail(node);
+      }
+      if (node.includes('@')) {
+        INLINE_EMAIL_REGEX.lastIndex = 0;
+        const replaced = node.replace(INLINE_EMAIL_REGEX, (match) => {
+          if (safeSandbox && match.toLowerCase() === safeSandbox) return match;
+          return safeReplacement || '[scrubbed-live-email]';
+        });
+        INLINE_EMAIL_REGEX.lastIndex = 0;
+        return replaced;
+      }
+      return node;
+    }
+
+    if (Array.isArray(node)) {
+      if (isEmailKey) {
+        return safeReplacement ? [safeReplacement] : [];
+      }
+      return node.map((item) => walk(item, ''));
+    }
+
+    if (typeof node === 'object') {
+      const out = {};
+      for (const [k, v] of Object.entries(node)) {
+        out[k] = walk(v, k);
+      }
+      return out;
+    }
+
+    return node;
+  };
+
+  return walk(deepCloneJson(value), '');
+}
+
+/**
+ * Standard provenance metadata stored on every cloned Test Mode record.
+ */
+export function buildClonedProvenance({
+  id = null,
+  refNumber = '',
+  recordType = 'rma',
+  clonedBy = 'Super Admin',
+  clonedAt = new Date().toISOString()
+} = {}) {
+  return {
+    id: id ?? null,
+    refNumber: String(refNumber || '').trim(),
+    recordType: String(recordType || 'rma').trim(),
+    clonedAt: String(clonedAt || new Date().toISOString()),
+    clonedBy: String(clonedBy || 'Super Admin').trim()
+  };
+}
+
+/**
+ * Strip Live-only tags ([RTV: RTV-...], raw JSON CM backups) from notes and enforce [TEST_MODE].
+ */
+function sanitizeClonedNotes(rawNotes, sourceRef = '') {
+  let clean = stripCreditMemoMetaTag(String(rawNotes || '')).trim();
+  // If Live notes stored a raw JSON credit_memo_number backup, do not copy Live CM JSON into Test RMA notes
+  if (clean.startsWith('{') && clean.includes('credit_memo_number')) {
+    clean = '';
+  }
+  // Remove Live RTV tags so cloned Test RMA never links to Live RTV claims
+  clean = clean.replace(/\[RTV:\s*RTV-(?!TEST-)[^\]]+\]/gi, '').trim();
+  const prefix = sourceRef ? `[TEST_MODE] Cloned from Live ${sourceRef}` : '[TEST_MODE] Cloned from Live';
+  if (!clean) return prefix;
+  if (clean.includes('[TEST_MODE]')) return clean;
+  return `${prefix}\n${clean}`;
+}
+
+/**
+ * Builds an isolated, email-scrubbed `rma_reports` INSERT payload from a Live Customer or Supplier RMA.
+ * Guarantees the Live source object is never mutated and zero Live IDs, Drive folders, or emails leak.
+ */
+export function buildClonedTestRmaPayload(
+  liveReport,
+  {
+    newRmaNumber,
+    sandboxEmail = '',
+    clonedBy = 'Super Admin',
+    clonedAt = new Date().toISOString(),
+    linkedClaimNumberOverride = null,
+    recordTypeOverride = null
+  } = {}
+) {
+  if (!liveReport || typeof liveReport !== 'object') {
+    throw new Error('Live RMA report is required for cloning.');
+  }
+  const cleanNewRma = String(newRmaNumber || '').trim();
+  if (!cleanNewRma || !/^RMA-TEST-/i.test(cleanNewRma)) {
+    throw new Error('A valid RMA-TEST-... number is required for cloned Test Mode RMAs.');
+  }
+
+  const sourceRef = String(liveReport.rma_number || liveReport.rmaNumber || liveReport.id || '').trim();
+  const isSupplier = liveReport.rma_type === 'supplier_outbound';
+  const provenance = buildClonedProvenance({
+    id: liveReport.id ?? null,
+    refNumber: sourceRef,
+    recordType: recordTypeOverride || (isSupplier ? 'supplier_rtv' : 'customer_rma'),
+    clonedBy,
+    clonedAt
+  });
+
+  const payload = {};
+  for (const col of RMA_REPORT_CLONE_COLUMNS) {
+    if (liveReport[col] !== undefined) {
+      payload[col] = deepCloneJson(liveReport[col]);
+    }
+  }
+
+  // Explicitly scrub top-level email & contact fields
+  payload.ae_email = '';
+  if (typeof payload.reporter_contact === 'string' && payload.reporter_contact.includes('@')) {
+    payload.reporter_contact = '';
+  }
+
+  // Deep-clone and scrub ai_document_metadata
+  const rawMeta =
+    liveReport.ai_document_metadata && typeof liveReport.ai_document_metadata === 'object'
+      ? liveReport.ai_document_metadata
+      : {};
+  const scrubbedMeta = scrubLiveEmailsDeep(rawMeta, {
+    replacementEmail: '',
+    allowedSandboxEmail: sandboxEmail
+  });
+
+  // Reset Live-only cross-links, trash/archive flags, and historical email/follow-up delivery logs
+  delete scrubbedMeta.linked_supplier_rtv;
+  delete scrubbedMeta.linked_customer_rma;
+  delete scrubbedMeta.is_trashed;
+  delete scrubbedMeta.is_archived;
+  delete scrubbedMeta.trashed_at;
+  delete scrubbedMeta.archived_at;
+  delete scrubbedMeta.initial_email_sent_at;
+  delete scrubbedMeta.initial_email_audit;
+
+  if (scrubbedMeta.follow_up && typeof scrubbedMeta.follow_up === 'object') {
+    scrubbedMeta.follow_up = {
+      ...scrubbedMeta.follow_up,
+      supplier_email_to: '',
+      supplier_email_cc: '',
+      customer_email_to: '',
+      customer_email_cc: '',
+      sent_days: [],
+      history: [],
+      last_sent_at: null,
+      last_sent_day: 0,
+      last_sent_pht_date: null,
+      auto_disposed_at: null
+    };
+  }
+
+  if (scrubbedMeta.supplier_pickup && typeof scrubbedMeta.supplier_pickup === 'object') {
+    scrubbedMeta.supplier_pickup = {
+      ...scrubbedMeta.supplier_pickup,
+      supplier_email_to: '',
+      supplier_email_cc: '',
+      customer_email_to: '',
+      customer_email_cc: '',
+      ...(linkedClaimNumberOverride ? { claim_number: String(linkedClaimNumberOverride).trim() } : {})
+    };
+  } else if (linkedClaimNumberOverride) {
+    scrubbedMeta.supplier_pickup = {
+      claim_number: String(linkedClaimNumberOverride).trim()
+    };
+  }
+
+  if (scrubbedMeta.customer_pickup && typeof scrubbedMeta.customer_pickup === 'object') {
+    scrubbedMeta.customer_pickup = {
+      ...scrubbedMeta.customer_pickup,
+      customer_email_to: '',
+      customer_email_cc: '',
+      supplier_email_to: '',
+      supplier_email_cc: ''
+    };
+  }
+
+  scrubbedMeta.is_test = true;
+  scrubbedMeta.test_mode = true;
+  scrubbedMeta.cloned_from_live = provenance;
+
+  payload.rma_number = cleanNewRma;
+  payload.is_test = true;
+  payload.test_mode = true;
+  payload.notes = sanitizeClonedNotes(liveReport.notes, sourceRef);
+  payload.ai_document_metadata = scrubbedMeta;
+  payload.google_drive_folder_id = null;
+  payload.google_drive_folder_url = null;
+  payload.audit_trail = [
+    {
+      action: 'CLONED_FROM_LIVE',
+      source_ref: sourceRef,
+      source_id: liveReport.id ?? null,
+      actor: String(clonedBy || 'Super Admin').trim(),
+      timestamp: clonedAt
+    }
+  ];
+
+  return payload;
+}
+
+/**
+ * Builds an isolated, email-scrubbed Credit Memo creation payload (`CM-TEST-...`)
+ * pointing strictly to newly cloned Test Mode child RMAs (never Live RMAs).
+ */
+export function buildClonedTestCreditMemoPayload(
+  liveMemo,
+  {
+    newCmNumber,
+    clonedChildReports = [],
+    sandboxEmail = '',
+    clonedBy = 'Super Admin',
+    clonedAt = new Date().toISOString()
+  } = {}
+) {
+  if (!liveMemo || typeof liveMemo !== 'object') {
+    throw new Error('Live Credit Memo is required for cloning.');
+  }
+  const cleanNewCm = String(newCmNumber || '').trim();
+  if (!cleanNewCm || !/^CM-TEST-/i.test(cleanNewCm)) {
+    throw new Error('A valid CM-TEST-... number is required for cloned Test Mode Credit Memos.');
+  }
+
+  const sourceRef = String(liveMemo.credit_memo_number || liveMemo.creditMemoNumber || '').trim();
+  const provenance = buildClonedProvenance({
+    id: liveMemo.id ?? null,
+    refNumber: sourceRef,
+    recordType: 'credit_memo',
+    clonedBy,
+    clonedAt
+  });
+
+  // Map Live RMA numbers -> newly cloned Test RMA records
+  const clonedBySourceRma = new Map();
+  (clonedChildReports || []).forEach((rep) => {
+    const src = String(rep?.ai_document_metadata?.cloned_from_live?.refNumber || '').trim().toUpperCase();
+    if (src) clonedBySourceRma.set(src, rep);
+  });
+
+  const liveConsolidatedItems = getCreditMemoConsolidatedItems(liveMemo);
+  const remappedConsolidatedItems = liveConsolidatedItems.length > 0
+    ? liveConsolidatedItems.map((it, idx) => {
+        const srcKey = String(it?.rma_number || it?.rmaNumber || '').trim().toUpperCase();
+        const matchedClone = clonedBySourceRma.get(srcKey) || clonedChildReports[idx] || null;
+        const scrubbedItem = scrubLiveEmailsDeep(it, { replacementEmail: '', allowedSandboxEmail: sandboxEmail });
+        return {
+          ...scrubbedItem,
+          rma_number: matchedClone?.rma_number || `${cleanNewCm}-ITEM-${idx + 1}`,
+          report_id: matchedClone?.id ?? null,
+          is_test: true,
+          test_mode: true
+        };
+      })
+    : (clonedChildReports || []).map((rep) => ({
+        rma_number: rep.rma_number,
+        report_id: rep.id ?? null,
+        barcode: rep.barcode || liveMemo.barcode || 'N/A',
+        product_name: rep.name || liveMemo.product_name || 'Item',
+        sku: rep.code || liveMemo.sku || '',
+        quantity: Number(rep.quantity || liveMemo.quantity || 1),
+        unit_name: rep.unit_name || liveMemo.unit_name || 'pc',
+        unit_price: Number(rep.price_with_vat || rep.price || liveMemo.unit_price || 0),
+        amount: Number(rep.quantity || 1) * Number(rep.price_with_vat || rep.price || liveMemo.unit_price || 0),
+        is_test: true,
+        test_mode: true
+      }));
+
+  const clonedRmaNumbers = Array.from(
+    new Set(
+      (clonedChildReports || [])
+        .map((r) => String(r?.rma_number || '').trim())
+        .filter(Boolean)
+    )
+  );
+  const clonedReportIds = Array.from(
+    new Set(
+      (clonedChildReports || [])
+        .map((r) => r?.id)
+        .filter((id) => id !== null && id !== undefined && /^\d+$/.test(String(id)))
+        .map((id) => Number(id))
+    )
+  );
+
+  const primaryRmaNum =
+    clonedRmaNumbers[0] ||
+    remappedConsolidatedItems[0]?.rma_number ||
+    `RMA-TEST-REF-${cleanNewCm.slice(-4)}`;
+
+  const cleanNotes = sanitizeClonedNotes(liveMemo.clean_notes || liveMemo.notes || '', sourceRef);
+
+  return {
+    credit_memo_number: cleanNewCm,
+    rma_number: clonedRmaNumbers.length > 1 ? clonedRmaNumbers.join(', ') : primaryRmaNum,
+    report_id: clonedReportIds[0] ?? null,
+    barcode: liveMemo.barcode || 'N/A',
+    product_name: liveMemo.product_name || 'Item',
+    sku: liveMemo.sku || null,
+    supplier_name: liveMemo.supplier_name || 'Wholesale Customer',
+    company: liveMemo.company || 'Wholesale Distribution',
+    customer_ae_name: liveMemo.customer_ae_name || 'N/A',
+    customer_ae_email: '',
+    quantity: Number(liveMemo.quantity || 1),
+    unit_name: liveMemo.unit_name || 'pc',
+    unit_price: Number(liveMemo.unit_price || 0),
+    amount: Number(liveMemo.amount ?? liveMemo.credit_amount ?? 0),
+    credit_amount: Number(liveMemo.credit_amount ?? liveMemo.amount ?? 0),
+    pull_out_ref: liveMemo.pull_out_ref ? `TEST-${String(liveMemo.pull_out_ref).replace(/^TEST-/i, '')}` : '',
+    pull_out_date: liveMemo.pull_out_date || new Date().toISOString().split('T')[0],
+    credit_issued_by: liveMemo.credit_issued_by || clonedBy || 'Finance',
+    credit_issued_by_email: '',
+    notes: cleanNotes,
+    status: liveMemo.status || 'generated',
+    is_test: true,
+    is_test_mode: true,
+    test_mode: true,
+    consolidated_items: remappedConsolidatedItems,
+    consolidated_rma_numbers: clonedRmaNumbers,
+    consolidated_report_ids: clonedReportIds,
+    cloned_from_live: provenance
+  };
+}
+
+/**
+ * Builds an isolated, email-scrubbed Supplier Debit Claim (`RTV-TEST-...`) payload
+ * pointing strictly to newly cloned Test Mode child RMAs (never Live RMAs).
+ */
+export function buildClonedTestDebitClaimPayload(
+  liveClaim,
+  {
+    newRtvNumber,
+    clonedChildReports = [],
+    sandboxEmail = '',
+    clonedBy = 'Super Admin',
+    clonedAt = new Date().toISOString()
+  } = {}
+) {
+  if (!liveClaim || typeof liveClaim !== 'object') {
+    throw new Error('Live Supplier Debit Claim is required for cloning.');
+  }
+  const cleanNewRtv = String(newRtvNumber || '').trim();
+  if (!cleanNewRtv || !/^RTV-TEST-/i.test(cleanNewRtv)) {
+    throw new Error('A valid RTV-TEST-... number is required for cloned Test Mode Debit Claims.');
+  }
+
+  const sourceRef = String(liveClaim.claim_number || liveClaim.claimNumber || '').trim();
+  const provenance = buildClonedProvenance({
+    id: liveClaim.id ?? null,
+    refNumber: sourceRef,
+    recordType: 'debit_claim',
+    clonedBy,
+    clonedAt
+  });
+
+  const clonedBySourceRma = new Map();
+  (clonedChildReports || []).forEach((rep) => {
+    const src = String(rep?.ai_document_metadata?.cloned_from_live?.refNumber || '').trim().toUpperCase();
+    if (src) clonedBySourceRma.set(src, rep);
+  });
+
+  const sourceItems = Array.isArray(liveClaim.items) ? liveClaim.items : [];
+  const mappedItems =
+    clonedChildReports.length > 0
+      ? clonedChildReports.map((rep) => ({
+          id: rep.id ?? null,
+          rma_number: rep.rma_number,
+          barcode: rep.barcode || 'N/A',
+          name: rep.name || 'Item',
+          code: rep.code || rep.sku || '',
+          quantity: Number(rep.quantity || 1),
+          unit_name: rep.unit_name || 'pc',
+          price: Number(rep.price || 0),
+          price_with_vat: Number(rep.price_with_vat || rep.price || 0),
+          reason: rep.reason || '1- Damaged Box / Damaged Packaging',
+          is_test: true,
+          test_mode: true
+        }))
+      : sourceItems.map((it, idx) => {
+          const scrubbed = scrubLiveEmailsDeep(it, { replacementEmail: '', allowedSandboxEmail: sandboxEmail });
+          return {
+            ...scrubbed,
+            id: null,
+            rma_number: `RMA-TEST-CLONE-${idx + 1}`,
+            is_test: true,
+            test_mode: true
+          };
+        });
+
+  return {
+    claimNumber: cleanNewRtv,
+    supplierName: String(liveClaim.supplier_name || liveClaim.supplierName || 'Unknown Supplier').trim(),
+    generatedBy: String(clonedBy || liveClaim.generated_by || 'Super Admin').trim(),
+    items: mappedItems,
+    totalQuantity: Number(liveClaim.total_quantity ?? liveClaim.totalQuantity ?? mappedItems.length) || mappedItems.length,
+    totalClaimAmount: Number(liveClaim.total_claim_amount ?? liveClaim.totalClaimAmount ?? 0) || 0,
+    notes: sanitizeClonedNotes(liveClaim.notes || '', sourceRef),
+    isTest: true,
+    preserveReportFields: true,
+    clonedFromLive: provenance
+  };
+}
+
+/**
+ * Builds the replacement ledger metadata entry for a cloned Customer (`BUF-TEST-...`)
+ * or Supplier (`RTV-TEST-...`) Replacement batch.
+ */
+export function buildClonedTestReplacementMeta(
+  liveBatch,
+  {
+    newRefNumber,
+    stream = 'customer',
+    clonedBy = 'Super Admin',
+    clonedAt = new Date().toISOString()
+  } = {}
+) {
+  if (!liveBatch || typeof liveBatch !== 'object') {
+    throw new Error('Live Replacement batch is required for cloning.');
+  }
+  const cleanRef = String(newRefNumber || '').trim();
+  const expectedPrefix = stream === 'customer' ? /^BUF-TEST-/i : /^RTV-TEST-/i;
+  if (!cleanRef || !expectedPrefix.test(cleanRef)) {
+    throw new Error(`A valid ${stream === 'customer' ? 'BUF-TEST-' : 'RTV-TEST-'} reference number is required.`);
+  }
+
+  const sourceRef = String(liveBatch.ref_number || liveBatch.id || '').trim();
+  const provenance = buildClonedProvenance({
+    id: liveBatch.id ?? null,
+    refNumber: sourceRef,
+    recordType: stream === 'customer' ? 'customer_replacement' : 'supplier_replacement',
+    clonedBy,
+    clonedAt
+  });
+
+  return {
+    refNumber: cleanRef,
+    status: liveBatch.status || 'generated',
+    deductionSiNumbers: Array.isArray(liveBatch.deduction_si_numbers) ? [...liveBatch.deduction_si_numbers] : [],
+    settlementNotes: liveBatch.settlement_notes
+      ? `[TEST_MODE] Cloned from Live ${sourceRef} — ${liveBatch.settlement_notes}`
+      : `[TEST_MODE] Cloned from Live ${sourceRef}`,
+    updatedBy: String(clonedBy || 'Super Admin').trim(),
+    stream,
+    isTestMode: true,
+    clonedFromLive: provenance
+  };
+}
+
+/**
+ * Checks whether a Live record already has an active (non-trashed, non-deleted) clone in Test Mode.
+ */
+export function findExistingTestClone(
+  liveRecord,
+  {
+    recordType = 'customer_rma',
+    testReportsList = [],
+    testCreditMemosList = [],
+    testDebitClaimsList = [],
+    replacementMetaMap = {}
+  } = {}
+) {
+  if (!liveRecord || typeof liveRecord !== 'object') return null;
+
+  const targetRef = String(
+    liveRecord.credit_memo_number ||
+      liveRecord.claim_number ||
+      liveRecord.ref_number ||
+      liveRecord.rma_number ||
+      liveRecord.rmaNumber ||
+      ''
+  )
+    .trim()
+    .toUpperCase();
+  const targetId = liveRecord.id !== undefined && liveRecord.id !== null ? String(liveRecord.id) : '';
+
+  const matchesProvenance = (prov) => {
+    if (!prov || typeof prov !== 'object') return false;
+    const provRef = String(prov.refNumber || '').trim().toUpperCase();
+    const provId = prov.id !== undefined && prov.id !== null ? String(prov.id) : '';
+    if (targetRef && provRef && provRef === targetRef) return true;
+    if (targetId && provId && provId === targetId && (!prov.recordType || prov.recordType === recordType)) return true;
+    return false;
+  };
+
+  if (recordType === 'credit_memo') {
+    const hit = (testCreditMemosList || []).find((m) => isTestRecord(m) && matchesProvenance(m?.cloned_from_live));
+    return hit ? { refNumber: hit.credit_memo_number, record: hit } : null;
+  }
+
+  if (recordType === 'debit_claim') {
+    const hit = (testDebitClaimsList || []).find((c) => isTestRecord(c) && matchesProvenance(c?.cloned_from_live));
+    return hit ? { refNumber: hit.claim_number || hit.claimNumber, record: hit } : null;
+  }
+
+  if (recordType === 'customer_replacement' || recordType === 'supplier_replacement') {
+    const metaHit = Object.values(replacementMetaMap || {}).find(
+      (entry) => entry?.is_test === true && matchesProvenance(entry?.cloned_from_live)
+    );
+    if (metaHit?.ref_number) {
+      return { refNumber: metaHit.ref_number, record: metaHit };
+    }
+    const repHit = (testReportsList || []).find(
+      (r) =>
+        isTestRecord(r) &&
+        !isTrashedRecord(r) &&
+        String(r.status || '').toLowerCase() !== 'deleted' &&
+        matchesProvenance(r?.ai_document_metadata?.cloned_from_live)
+    );
+    const refNo = repHit?.ai_document_metadata?.supplier_pickup?.claim_number || repHit?.rma_number;
+    return repHit ? { refNumber: refNo, record: repHit } : null;
+  }
+
+  const desiredStream = recordType === 'supplier_rtv' ? 'supplier_outbound' : 'customer_inbound';
+  const hit = (testReportsList || []).find(
+    (r) =>
+      isTestRecord(r) &&
+      !isTrashedRecord(r) &&
+      String(r.status || '').toLowerCase() !== 'deleted' &&
+      (r.rma_type || 'customer_inbound') === desiredStream &&
+      matchesProvenance(r?.ai_document_metadata?.cloned_from_live)
+  );
+  return hit ? { refNumber: hit.rma_number, record: hit } : null;
+}
+
+/**
+ * Helper to resolve all linked Live child RMA rows for a Credit Memo.
+ */
+export function resolveLinkedLiveReportsForCreditMemo(liveMemo, liveReportsList = []) {
+  if (!liveMemo) return [];
+  const rmaNums = new Set(getCreditMemoRmaNumbers(liveMemo).map((n) => String(n || '').trim().toUpperCase()).filter(Boolean));
+  const repIds = new Set(
+    [
+      ...(Array.isArray(liveMemo.consolidated_report_ids) ? liveMemo.consolidated_report_ids : []),
+      liveMemo.report_id
+    ]
+      .filter((id) => id !== null && id !== undefined && String(id).trim() !== '')
+      .map((id) => String(id))
+  );
+
+  return (liveReportsList || []).filter((r) => {
+    if (!r || isTestRecord(r)) return false;
+    if (r.rma_type === 'supplier_outbound') return false;
+    const rmaKey = String(r.rma_number || '').trim().toUpperCase();
+    const idKey = r.id !== undefined && r.id !== null ? String(r.id) : '';
+    return (rmaKey && rmaNums.has(rmaKey)) || (idKey && repIds.has(idKey));
+  });
+}
+
+/**
+ * Helper to resolve all linked Live child RMA rows for a Supplier Debit Claim (`RTV-`).
+ */
+export function resolveLinkedLiveReportsForDebitClaim(liveClaim, liveReportsList = []) {
+  if (!liveClaim) return [];
+  const rmaNums = new Set(
+    (Array.isArray(liveClaim.items) ? liveClaim.items : [])
+      .map((it) => String(it?.rma_number || it?.rmaNumber || '').trim().toUpperCase())
+      .filter(Boolean)
+  );
+  const claimNo = String(liveClaim.claim_number || liveClaim.claimNumber || '').trim().toUpperCase();
+
+  return (liveReportsList || []).filter((r) => {
+    if (!r || isTestRecord(r)) return false;
+    if (r.rma_type !== 'supplier_outbound') return false;
+    const rmaKey = String(r.rma_number || '').trim().toUpperCase();
+    const puClaim = String(r?.ai_document_metadata?.supplier_pickup?.claim_number || '').trim().toUpperCase();
+    return (rmaKey && rmaNums.has(rmaKey)) || (claimNo && puClaim === claimNo);
+  });
+}
+
+--- END FILE: src/utils/cloneToTestMode.js ---
 
 --- START FILE: src/utils/companyProfiles.js ---
 import { supabase } from '../supabaseClient.js';
@@ -109367,9 +111154,11 @@ export function isTestRecord(item) {
   if (!item) return false;
   const rmaNum = String(item.rma_number || item.rmaNumber || '');
   const cmNum = String(item.credit_memo_number || item.creditMemoNumber || '');
-  const rtvNum = String(item.claim_number || item.claimNumber || '');
+  const rtvNum = String(item.claim_number || item.claimNumber || item.ref_number || '');
+  const pickupClaimNum = String(item.ai_document_metadata?.supplier_pickup?.claim_number || '');
   const itemArrayHasTestRef = Array.isArray(item.items) && item.items.some((sub) =>
     /^RMA-TEST-/i.test(String(sub?.rma_number || sub?.rmaNumber || '')) ||
+    /^(?:RTV|BUF)-TEST-/i.test(String(sub?.claim_number || sub?.ai_document_metadata?.supplier_pickup?.claim_number || '')) ||
     sub?.is_test === true ||
     sub?.test_mode === true ||
     sub?.ai_document_metadata?.is_test === true ||
@@ -109383,7 +111172,8 @@ export function isTestRecord(item) {
     String(item.notes || '').includes('[TEST_MODE]') ||
     /^RMA-TEST-/i.test(rmaNum) ||
     /^CM-TEST-/i.test(cmNum) ||
-    /^RTV-TEST-/i.test(rtvNum) ||
+    /^(?:RTV|BUF)-TEST-/i.test(rtvNum) ||
+    /^(?:RTV|BUF)-TEST-/i.test(pickupClaimNum) ||
     itemArrayHasTestRef
   );
 }

@@ -122,6 +122,8 @@ import {
 import { inviteService, formatRemainingCountdown, isPermanentInvite, getInviteAllowedEmails } from './services/inviteService';
 import { accessKeyService } from './services/accessKeyService';
 import { notificationService } from './services/notificationService';
+import { cloneToTestModeService } from './services/cloneToTestModeService';
+import { findExistingTestClone } from './utils/cloneToTestMode';
 import {
   getManilaDateYmd,
   hasReachedManilaSchedule,
@@ -1919,6 +1921,127 @@ export default function App() {
       itemType: 'credit memos',
       itemDetails: memos.slice(0, 3).map(m => m.credit_memo_number).join(', ') + (memos.length > 3 ? '...' : '')
     });
+  };
+
+  const [cloneDuplicateModal, setCloneDuplicateModal] = useState(null);
+  const [cloneToast, setCloneToast] = useState(null);
+  const canCloneToTestMode = currentUser?.role === 'super_admin';
+
+  useEffect(() => {
+    if (!cloneDuplicateModal) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setCloneDuplicateModal(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [cloneDuplicateModal]);
+
+  const openClonedRecordInTestMode = (targetSubTab = 'customer_returns') => {
+    setSandboxSubTab(targetSubTab);
+    setAdminActiveTab('sandbox');
+    setCloneToast(null);
+    setCloneDuplicateModal(null);
+  };
+
+  const handleCloneToTestMode = async ({ recordType, record, stream, forceDuplicate = false, suppressToast = false } = {}) => {
+    if (!canCloneToTestMode) {
+      showToast('Only Super Admins can clone Live records to Test Mode Sandbox.', 'error');
+      return { success: false };
+    }
+    if (!record) return { success: false };
+
+    const targetSubTabFallback =
+      recordType === 'supplier_rtv'
+        ? 'supplier_rtv'
+        : recordType === 'credit_memo'
+          ? 'customer_credit_memos'
+          : recordType === 'debit_claim'
+            ? 'supplier_debit_claims'
+            : recordType === 'customer_replacement'
+              ? 'customer_replacements'
+              : recordType === 'supplier_replacement'
+                ? 'supplier_replacements'
+                : 'customer_returns';
+
+    if (!forceDuplicate) {
+      const existingClone = findExistingTestClone(record, {
+        recordType,
+        testReportsList,
+        testCreditMemosList,
+        testDebitClaimsList: (supplierDebitClaimsList || []).filter((c) => isTestRecord(c))
+      });
+      if (existingClone) {
+        const sourceRef =
+          record.credit_memo_number ||
+          record.claim_number ||
+          record.ref_number ||
+          record.rma_number ||
+          'Live Record';
+        setCloneToast(null);
+        setCloneDuplicateModal({
+          recordType,
+          record,
+          stream,
+          sourceRef,
+          existingRef: existingClone.refNumber,
+          targetSubTab: targetSubTabFallback
+        });
+        return { success: false, duplicatePrompted: true };
+      }
+    }
+
+    try {
+      let result = null;
+      if (recordType === 'credit_memo') {
+        result = await cloneToTestModeService.cloneCreditMemoToTestMode(record, {
+          liveReportsList,
+          existingReports: recentReportsList,
+          existingCreditMemos: creditMemosList,
+          currentUser
+        });
+      } else if (recordType === 'debit_claim') {
+        result = await cloneToTestModeService.cloneDebitClaimToTestMode(record, {
+          liveReportsList,
+          existingReports: recentReportsList,
+          existingClaims: supplierDebitClaimsList,
+          currentUser
+        });
+      } else if (recordType === 'customer_replacement' || recordType === 'supplier_replacement') {
+        result = await cloneToTestModeService.cloneReplacementBatchToTestMode(record, {
+          stream: stream || (recordType === 'customer_replacement' ? 'customer' : 'supplier'),
+          existingReports: recentReportsList,
+          existingClaims: supplierDebitClaimsList,
+          currentUser
+        });
+      } else {
+        result = await cloneToTestModeService.cloneRmaToTestMode(record, {
+          existingReports: recentReportsList,
+          currentUser
+        });
+      }
+
+      if (result?.success) {
+        const sourceRef =
+          record.credit_memo_number ||
+          record.claim_number ||
+          record.ref_number ||
+          record.rma_number ||
+          'Live Record';
+        await refreshAllData();
+        if (!suppressToast) {
+          setCloneToast({
+            sourceRef,
+            newRef: result.refNumber,
+            targetSubTab: result.targetSubTab || targetSubTabFallback,
+            childCount: Array.isArray(result.clonedChildRmas) ? result.clonedChildRmas.length : 0
+          });
+        }
+      }
+      return result;
+    } catch (err) {
+      showToast(`Could not clone to Test Mode: ${err?.message || 'Unknown error'}`, 'error');
+      return { success: false, error: err?.message };
+    }
   };
 
   const requestClearAllSandbox = () => {
@@ -5923,7 +6046,14 @@ export default function App() {
                       </span>
                       <span className="hidden xl:inline text-slate-300 dark:text-slate-700 shrink-0">/</span>
                       <h1 className="text-sm sm:text-[15px] font-black text-slate-900 dark:text-white tracking-tight truncate">
-                        {activeRouteTitle}
+                        {normalizedTab === 'sandbox' ? (
+                          <>
+                            <span className="sm:hidden">Test Mode</span>
+                            <span className="hidden sm:inline">{activeRouteTitle}</span>
+                          </>
+                        ) : (
+                          activeRouteTitle
+                        )}
                       </h1>
                       <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 shrink-0 whitespace-nowrap">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -6130,6 +6260,7 @@ export default function App() {
                       onRequestBulkDeleteReports={requestBulkDeleteReports}
                       selectionResetTick={customerHubResetTick}
                       externalStatusFilter={customerHubExternalStatus}
+                      onCloneToTestMode={canCloneToTestMode ? handleCloneToTestMode : null}
                     />
                   )}
 
@@ -6161,6 +6292,7 @@ export default function App() {
                       onResetToPending={handleResetReportToPending}
                       savedProductsList={savedProductsList}
                       isTestMode={false}
+                      onCloneToTestMode={canCloneToTestMode ? handleCloneToTestMode : null}
                     />
                   )}
 
@@ -6177,6 +6309,7 @@ export default function App() {
                       savedProductsList={savedProductsList}
                       currentUser={currentUser}
                       isTestMode={false}
+                      onCloneToTestMode={canCloneToTestMode ? handleCloneToTestMode : null}
                     />
                   )}
 
@@ -6195,6 +6328,7 @@ export default function App() {
                       }}
                       isTestMode={false}
                       currentUser={currentUser}
+                      onCloneToTestMode={canCloneToTestMode ? handleCloneToTestMode : null}
                     />
                   )}
 
@@ -6212,6 +6346,7 @@ export default function App() {
                       }}
                       isTestMode={false}
                       currentUser={currentUser}
+                      onCloneToTestMode={canCloneToTestMode ? handleCloneToTestMode : null}
                     />
                   )}
 
@@ -6230,6 +6365,7 @@ export default function App() {
                       }}
                       isTestMode={false}
                       currentUser={currentUser}
+                      onCloneToTestMode={canCloneToTestMode ? handleCloneToTestMode : null}
                     />
                   )}
 
@@ -6357,10 +6493,13 @@ export default function App() {
                     <TestModeSandboxTab
                       testReportsList={testReportsList}
                       testCreditMemosList={testCreditMemosList}
+                      liveReportsList={liveReportsList}
+                      liveCreditMemosList={liveCreditMemosList}
                       supplierDebitClaimsList={supplierDebitClaimsList}
                       voidedDebitClaimNumbers={voidedDebitClaimNumbers}
                       savedProductsList={savedProductsList}
                       currentUser={currentUser}
+                      onCloneToTestMode={canCloneToTestMode ? handleCloneToTestMode : null}
                       updatingQueueId={updatingQueueId}
                       activeSubTab={sandboxSubTab}
                       onSubTabChange={setSandboxSubTab}
@@ -7054,6 +7193,115 @@ export default function App() {
                 Done
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {cloneDuplicateModal && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          data-testid="clone-duplicate-confirm-modal"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCloneDuplicateModal(null);
+          }}
+        >
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 rounded-3xl p-5 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h3 className="text-base font-black text-slate-900 dark:text-white">
+                  Already Cloned in Test Mode
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Live record <strong className="font-mono whitespace-nowrap">{cloneDuplicateModal.sourceRef}</strong> already has an active Sandbox copy (<strong className="font-mono text-amber-700 dark:text-amber-300 whitespace-nowrap">{cloneDuplicateModal.existingRef}</strong>).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCloneDuplicateModal(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                aria-label="Close duplicate clone confirmation"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 flex items-start gap-2">
+              <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Test Mode only — real suppliers and customers will not be emailed. Live records are never modified.</span>
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setCloneDuplicateModal(null)}
+                className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const payload = cloneDuplicateModal;
+                  setCloneDuplicateModal(null);
+                  handleCloneToTestMode({
+                    recordType: payload.recordType,
+                    record: payload.record,
+                    stream: payload.stream,
+                    forceDuplicate: true
+                  });
+                }}
+                className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold cursor-pointer"
+              >
+                Clone Another Copy
+              </button>
+              <button
+                type="button"
+                onClick={() => openClonedRecordInTestMode(cloneDuplicateModal.targetSubTab)}
+                className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black cursor-pointer"
+              >
+                Open Existing Test Copy
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {cloneToast && (
+        <div
+          data-testid="clone-to-test-toast"
+          className="fixed bottom-5 right-5 z-40 max-w-md bg-slate-900 dark:bg-slate-800 text-white border border-amber-400/60 rounded-2xl px-4 py-3 shadow-2xl flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="min-w-0 space-y-0.5">
+            <div className="text-xs font-black text-amber-300">
+              Cloned to Test Mode Sandbox
+            </div>
+            <div className="text-[11px] text-slate-200 break-words">
+              <span className="font-mono">{cloneToast.sourceRef}</span> →{' '}
+              <span className="font-mono font-bold text-white">{cloneToast.newRef}</span>
+              {cloneToast.childCount > 0 ? ` (+${cloneToast.childCount} child RMA${cloneToast.childCount === 1 ? '' : 's'})` : ''}
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {adminActiveTab !== 'sandbox' && (
+              <button
+                type="button"
+                data-testid="open-cloned-in-test-mode-btn"
+                onClick={() => openClonedRecordInTestMode(cloneToast.targetSubTab)}
+                className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer whitespace-nowrap"
+              >
+                Open in Test Mode
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setCloneToast(null)}
+              aria-label="Dismiss clone notification"
+              className="p-1 text-slate-400 hover:text-white cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
       )}

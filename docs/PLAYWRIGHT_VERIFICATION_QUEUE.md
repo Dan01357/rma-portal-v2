@@ -946,3 +946,21 @@
      - Open **Report Preview** on Desktop and Mobile → assert the `<iframe sandbox="allow-same-origin">` auto-sizes to full email height (no nested 520px double scrollbar), the `.xlsx` attachment filename wraps cleanly (`break-all`, zero horizontal overflow on 390px Mobile), and the 2-card KPI strip stacks cleanly without clipping.
   4. **2-Tab `.xlsx` Workbook Download (`Not Picked Up` & `Already Picked Up`):**
      - Click `.xlsx` download on a supplier row and verify the downloaded workbook contains 2 worksheets (`Not Picked Up` and `Already Picked Up`), both starting with Column A = `SN` (`1, 2, 3...`), `Expiration Date`, `Price Status`, and Tab 2 containing dedicated `Driver Name` and `Pickup Date & Time` columns.
+
+---
+
+## ✅ VERIFIED — Batch 2026-12-15B (Clone Live Records to Test Mode Sandbox, Zero-Email Leak Defense & UX Audit Fixes)
+- **Status:** ✅ Verified via Playwright (`tests/26-clone-live-to-test-mode.spec.js` — 3/3 passed Desktop `1440×900` & Mobile `390×844` + role gating) & Unit Tests (`tests/unit/cloneToTestMode.test.mjs` — 7/7 passed); `npm run build` passed
+- **Files Changed:** `src/utils/cloneToTestMode.js`, `src/services/cloneToTestModeService.js`, `src/components/CloneFromLiveModal.jsx`, `src/App.jsx`, `src/components/CustomerHubTab.jsx`, `src/components/SupplierClaimsTab.jsx`, `src/components/CreditMemosTab.jsx`, `src/components/DebitClaimsTab.jsx`, `src/components/ReplacementsLedgerTab.jsx`, `src/components/TestModeSandboxTab.jsx`, `src/services/creditMemoService.js`, `src/services/supplierClaimService.js`, `src/services/replacementLedgerService.js`, `src/utils/rmaHelpers.js`, `api/send-email.js`, `api/_lib/rmaApiSerializer.js`, `api/_lib/dailyFollowUpHandler.js`
+- **What to Verify with Playwright:**
+  1. **Live Mode Row `⋯ More` Menu & Role Gating:**
+     - As `super_admin`, verify `Clone to Test Mode` appears inside the `⋯` (`More actions`) dropdown menu across `CustomerHubTab`, `SupplierClaimsTab`, `CreditMemosTab`, `DebitClaimsTab`, and `ReplacementsLedgerTab` without crowding Live action buttons.
+     - As `inventory_staff`, assert `Clone to Test Mode` is hidden (`0` matches) in Live row menus.
+  2. **Non-Mutating Deep Clone, Zero-Email Scrubbing & Server-Side `-TEST-` Auto-Escalation:**
+     - Clone a Live Customer RMA (`RMA-2026-0101-LIVE`) → assert Live row remains `is_test: falsy` and untouched, cloned row receives `RMA-TEST-...`, `is_test: true`, and zero live customer/supplier/AE email addresses leak into the cloned payload or nested metadata.
+     - Verify `api/send-email.js` auto-escalates any `-TEST-` / `[TEST_MODE]` reference to Sandbox isolation and `api/_lib/dailyFollowUpHandler.js` excludes both Live Supplier and Live Customer Directory emails during Test Mode runs.
+  3. **Duplicate-Clone Guard & `Import from Live` Modal (Desktop `1440×900` & Mobile `390×844`):**
+     - Re-clicking `Clone to Test Mode` on an already-cloned Live row opens `[data-testid="clone-duplicate-confirm-modal"]` with plain email-safety assurance (*"Test Mode only — real suppliers and customers will not be emailed"*), `Open Existing Test Copy`, `Clone Another Copy`, `Cancel`, and `Escape` close.
+     - Inside `TestModeSandboxTab`, click `[data-testid="sandbox-import-from-live-btn"]` (`Import from Live`), switch across all 5 categories, clone a record, and confirm on Mobile (`390×844`) zero horizontal overflow and that the `Done` button is immediately clickable (never blocked by the floating toast).
+  4. **Sandbox Immediate Display & `Linked from Live` Badge Parity (Desktop & Mobile):**
+     - Assert the cloned record renders immediately in `TestModeSandboxTab` with `[data-testid="linked-from-live-badge"]` (`Linked from Live: <sourceRef>`) on both Desktop table rows and Mobile card views without mid-ID line breaks.

@@ -23,9 +23,11 @@ import {
   Mail,
   Clock,
   CheckCircle2,
-  XCircle
+  XCircle,
+  FlaskConical
 } from 'lucide-react';
 import TablePagination from './TablePagination';
+import TableRowActionsMenu from './TableRowActionsMenu';
 import LedgerStatusModal from './LedgerStatusModal';
 import { creditMemoService } from '../services/creditMemoService';
 import { getSignatorySettings } from '../utils/signatorySettings';
@@ -57,7 +59,8 @@ export default function CreditMemosTab({
   recentReportsList = [],
   savedProductsList = [],
   currentUser,
-  isTestMode = false
+  isTestMode = false,
+  onCloneToTestMode = null
 }) {
   const canManageCreditMemos = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
   const isDesktopMd = useIsDesktopMd();
@@ -953,6 +956,15 @@ export default function CreditMemosTab({
                           <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono mt-0.5">
                             {memo.credit_issued_at ? formatDateYmd(memo.credit_issued_at) : '—'}
                           </div>
+                          {isTestMode && memo.cloned_from_live?.refNumber && (
+                            <div
+                              className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                              title={`Cloned from Live ${memo.cloned_from_live.refNumber}`}
+                            >
+                              <FlaskConical className="w-2.5 h-2.5 shrink-0" />
+                              <span>Linked from Live: {memo.cloned_from_live.refNumber}</span>
+                            </div>
+                          )}
                         </td>
 
                         {/* RMA # */}
@@ -1074,36 +1086,42 @@ export default function CreditMemosTab({
 
                         {/* Actions */}
                         <td className="py-2.5 px-2.5 text-center whitespace-nowrap">
-                          <div className="inline-flex items-center justify-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setStatusModalMemo(memo)}
-                              className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                              title="Update Status & Deduction SI #(s)"
-                            >
-                              <Edit3 className="w-4 h-4" />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleOpenUnifiedPrint(memo)}
-                              className="p-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                              title="Print Unified Dual-Copy Credit Memo Form"
-                            >
-                              <Printer className="w-4 h-4" />
-                            </button>
-
-                            {canManageCreditMemos && onRequestDeleteCreditMemo && memo._source !== 'unified_rma' && (
-                              <button
-                                type="button"
-                                onClick={() => onRequestDeleteCreditMemo(memo)}
-                                className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                                title="Void / Delete Credit Memo"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            )}
-                          </div>
+                          <TableRowActionsMenu
+                            primaryAction={{
+                              label: 'Print',
+                              title: 'Print Unified Dual-Copy Credit Memo Form',
+                              variant: 'emeraldSubtle',
+                              icon: <Printer className="w-3.5 h-3.5" />,
+                              onClick: () => handleOpenUnifiedPrint(memo)
+                            }}
+                            menuItems={[
+                              {
+                                key: 'update_status',
+                                label: 'Update Status & SI #',
+                                title: 'Update Status & Deduction SI #(s)',
+                                icon: <Edit3 className="w-3.5 h-3.5" />,
+                                onClick: () => setStatusModalMemo(memo)
+                              },
+                              !isTestMode && onCloneToTestMode && {
+                                key: 'clone_to_test',
+                                label: 'Clone to Test Mode',
+                                title: `Create an isolated Test Mode Sandbox copy of ${memo.credit_memo_number}`,
+                                tone: 'warning',
+                                dividerBefore: true,
+                                icon: <FlaskConical className="w-3.5 h-3.5" />,
+                                onClick: () => onCloneToTestMode({ recordType: 'credit_memo', record: memo })
+                              },
+                              canManageCreditMemos && onRequestDeleteCreditMemo && memo._source !== 'unified_rma' && {
+                                key: 'delete_cm',
+                                label: 'Void / Delete Memo',
+                                title: 'Void / Delete Credit Memo',
+                                tone: 'danger',
+                                dividerBefore: true,
+                                icon: <Trash2 className="w-3.5 h-3.5" />,
+                                onClick: () => onRequestDeleteCreditMemo(memo)
+                              }
+                            ]}
+                          />
                         </td>
                       </tr>
                     );

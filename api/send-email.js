@@ -199,6 +199,15 @@ export default async function handler(req, res) {
     let finalHtml = html || text || '';
     let finalText = text || '';
 
+    // Server-side defense-in-depth auto-escalation:
+    // If ANY reference number in subject/payload/notes carries a Test Mode marker (-TEST- or [TEST_MODE]),
+    // force Test Mode sandbox isolation even if caller omitted `isTestMode: true`.
+    const hasTestRefInPayload =
+      /\b(?:RMA|CM|RTV|BUF)-TEST-/i.test(String(finalSubject || '')) ||
+      /\b(?:RMA|CM|RTV|BUF)-TEST-/i.test(String(payload?.rmaNumber || payload?.claimNumber || payload?.creditMemoNumber || payload?.refNumber || '')) ||
+      String(payload?.notes || '').includes('[TEST_MODE]');
+    const effectiveIsTestMode = Boolean(isTestMode || hasTestRefInPayload);
+
     // If Test Mode is active:
     // NEVER send to Live recipients, Live Supplier/Customer Directory contacts, or synthetic unroutable domains!
     // Priority:
@@ -206,7 +215,7 @@ export default async function handler(req, res) {
     //   2. Saved per-type Test Mode profile (test_email_recipients_by_type[emailType])
     //   3. Saved global Test Mode recipients (test_email_recipients)
     //   4. Sandbox fallback (test_sandbox_email -> DEFAULT_SANDBOX_EMAIL)
-    if (isTestMode) {
+    if (effectiveIsTestMode) {
       let resolvedSandboxEmail = payload?.sandboxEmail
         ? normalizeSandboxEmail(payload.sandboxEmail)
         : DEFAULT_SANDBOX_EMAIL;
@@ -406,7 +415,7 @@ export default async function handler(req, res) {
 
       if (blockedSupplierSet.size > 0) {
         const normalizedToSandboxFallback = normalizeSandboxEmail(payload?.sandboxEmail || DEFAULT_SANDBOX_EMAIL);
-        const allowSafeTestSandbox = (e) => isTestMode && e === normalizedToSandboxFallback;
+        const allowSafeTestSandbox = (e) => effectiveIsTestMode && e === normalizedToSandboxFallback;
         const currentToArr = normalizeEmailArray(finalTo);
         const strippedToArr = currentToArr.filter((e) => !blockedSupplierSet.has(e) || allowSafeTestSandbox(e));
         const strippedCcArr = (Array.isArray(finalCc) ? finalCc : []).filter(
@@ -416,7 +425,7 @@ export default async function handler(req, res) {
           finalTo = strippedToArr.join(', ');
           finalCc = strippedCcArr;
         } else {
-          const fallbackEmail = isTestMode
+          const fallbackEmail = effectiveIsTestMode
             ? normalizedToSandboxFallback
             : (DEFAULT_EMAIL_RECIPIENTS?.to || 'azgodev@gmail.com');
           finalTo = fallbackEmail;
@@ -429,11 +438,11 @@ export default async function handler(req, res) {
     // Enforced in BOTH Live Mode and Test Mode (using strictly isolated Live vs. Test settings & directories).
     let extPolicyResult = null;
     try {
-      const extCfgKey = getExternalEmailConfigSettingsKey(isTestMode);
-      const supDirKey = isTestMode ? TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY : SUPPLIER_DIRECTORY_SETTINGS_KEY;
-      const custDirKey = isTestMode ? TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY : CUSTOMER_DIRECTORY_SETTINGS_KEY;
-      const intGlobalKey = isTestMode ? 'test_email_recipients' : 'email_recipients';
-      const intByTypeKey = isTestMode ? 'test_email_recipients_by_type' : 'email_recipients_by_type';
+      const extCfgKey = getExternalEmailConfigSettingsKey(effectiveIsTestMode);
+      const supDirKey = effectiveIsTestMode ? TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY : SUPPLIER_DIRECTORY_SETTINGS_KEY;
+      const custDirKey = effectiveIsTestMode ? TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY : CUSTOMER_DIRECTORY_SETTINGS_KEY;
+      const intGlobalKey = effectiveIsTestMode ? 'test_email_recipients' : 'email_recipients';
+      const intByTypeKey = effectiveIsTestMode ? 'test_email_recipients_by_type' : 'email_recipients_by_type';
 
       const { data: extRows } = await supabase
         .from('rma_settings')
@@ -464,10 +473,10 @@ export default async function handler(req, res) {
         ...normalizeEmailArrayForPreview(intNewRmaProf?.ccList ?? intNewRmaProf?.cc),
         ...normalizeEmailArrayForPreview(intTypeProf?.toList ?? intTypeProf?.toEmail ?? intTypeProf?.to),
         ...normalizeEmailArrayForPreview(intTypeProf?.ccList ?? intTypeProf?.cc),
-        ...(isTestMode ? [resolvedSandbox] : [])
+        ...(effectiveIsTestMode ? [resolvedSandbox] : [])
       ]);
 
-      const fallbackInternalTo = isTestMode
+      const fallbackInternalTo = effectiveIsTestMode
         ? (normalizeEmailArray(savedIntGlobal?.toList ?? savedIntGlobal?.toEmail).length > 0
             ? normalizeEmailArray(savedIntGlobal?.toList ?? savedIntGlobal?.toEmail)
             : [resolvedSandbox])
@@ -476,7 +485,7 @@ export default async function handler(req, res) {
             : (normalizeEmailArray(savedIntGlobal?.toList ?? savedIntGlobal?.toEmail).length > 0
                 ? normalizeEmailArray(savedIntGlobal?.toList ?? savedIntGlobal?.toEmail)
                 : normalizeEmailArray(DEFAULT_EMAIL_RECIPIENTS?.toEmail)));
-      const fallbackInternalCc = isTestMode
+      const fallbackInternalCc = effectiveIsTestMode
         ? normalizeEmailArray(savedIntGlobal?.baseCcList ?? savedIntGlobal?.ccList)
         : (normalizeEmailArray(intNewRmaProf?.ccList ?? intNewRmaProf?.cc).length > 0
             ? normalizeEmailArray(intNewRmaProf?.ccList ?? intNewRmaProf?.cc)
@@ -500,7 +509,7 @@ export default async function handler(req, res) {
         internalEmailAllowList: Array.from(internalAllow),
         internalFallbackTo: fallbackInternalTo,
         internalFallbackCc: fallbackInternalCc,
-        sandboxEmail: isTestMode ? resolvedSandbox : ''
+        sandboxEmail: effectiveIsTestMode ? resolvedSandbox : ''
       });
 
       if (extPolicyResult.hasSuppressedExternal) {

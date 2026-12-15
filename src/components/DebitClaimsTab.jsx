@@ -41,13 +41,15 @@ import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 import SupplierPickupFormModal from './SupplierPickupFormModal';
 import LedgerStatusModal from './LedgerStatusModal';
 import TablePagination from './TablePagination';
+import TableRowActionsMenu from './TableRowActionsMenu';
 
 export default function DebitClaimsTab({
   reportsList = [],
   savedProductsList = [],
   onOpenReport = null,
   isTestMode = false,
-  currentUser = null
+  currentUser = null,
+  onCloneToTestMode = null
 }) {
   const isDesktopMd = useIsDesktopMd();
   const canDeleteClaims = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
@@ -917,6 +919,15 @@ export default function DebitClaimsTab({
                           <div className="font-mono font-black text-purple-700 dark:text-purple-300 text-xs">
                             {claim.claim_number}
                           </div>
+                          {isTestMode && claim.cloned_from_live?.refNumber && (
+                            <div
+                              className="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                              title={`Cloned from Live ${claim.cloned_from_live.refNumber}`}
+                            >
+                              <FlaskConical className="w-2.5 h-2.5 shrink-0" />
+                              <span>Linked from Live: {claim.cloned_from_live.refNumber}</span>
+                            </div>
+                          )}
                           <div className="mt-0.5">
                             {renderDateTimeDisplay(claim.created_at)}
                           </div>
@@ -1003,39 +1014,42 @@ export default function DebitClaimsTab({
 
                         {/* Actions */}
                         <td className="py-2.5 px-2 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setStatusModalTarget({ mode: 'single', claims: [claim] })}
-                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
-                              title="Update Status & Deduction SI #(s)"
-                              aria-label={`Update Status for ${claim.claim_number}`}
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleOpenPrintForm(claim)}
-                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-purple-600 dark:hover:bg-purple-700 text-white text-[11px] font-bold cursor-pointer"
-                              title="View or reprint Supplier Debit Claim form"
-                            >
-                              <Printer className="w-3.5 h-3.5" />
-                              <span>Print</span>
-                            </button>
-
-                            {canDeleteClaims && (
-                              <button
-                                type="button"
-                                onClick={() => setDeleteConfirmTargets([claim])}
-                                className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
-                                title="Delete / Void Supplier Debit Claim"
-                                aria-label={`Delete ${claim.claim_number}`}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            )}
-                          </div>
+                          <TableRowActionsMenu
+                            primaryAction={{
+                              label: 'Print',
+                              title: 'View or reprint Supplier Debit Claim form',
+                              variant: 'indigoSolid',
+                              icon: <Printer className="w-3.5 h-3.5" />,
+                              onClick: () => handleOpenPrintForm(claim)
+                            }}
+                            menuItems={[
+                              {
+                                key: 'update_status',
+                                label: 'Update Status & SI #',
+                                title: 'Update Status & Deduction SI #(s)',
+                                icon: <Edit3 className="w-3.5 h-3.5" />,
+                                onClick: () => setStatusModalTarget({ mode: 'single', claims: [claim] })
+                              },
+                              !isTestMode && onCloneToTestMode && {
+                                key: 'clone_to_test',
+                                label: 'Clone to Test Mode',
+                                title: `Create an isolated Test Mode Sandbox copy of ${claim.claim_number}`,
+                                tone: 'warning',
+                                dividerBefore: true,
+                                icon: <FlaskConical className="w-3.5 h-3.5" />,
+                                onClick: () => onCloneToTestMode({ recordType: 'debit_claim', record: claim })
+                              },
+                              canDeleteClaims && {
+                                key: 'delete_claim',
+                                label: 'Delete / Void Claim',
+                                title: 'Delete / Void Supplier Debit Claim',
+                                tone: 'danger',
+                                dividerBefore: true,
+                                icon: <Trash2 className="w-3.5 h-3.5" />,
+                                onClick: () => setDeleteConfirmTargets([claim])
+                              }
+                            ]}
+                          />
                         </td>
                       </tr>
 
@@ -1109,6 +1123,17 @@ export default function DebitClaimsTab({
                           <span className="font-mono font-black text-purple-700 dark:text-purple-300 text-xs">
                             {claim.claim_number}
                           </span>
+                          {isTestMode && claim.cloned_from_live?.refNumber && (
+                            <span
+                              data-testid="linked-from-live-badge"
+                              className="inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                              title={`Cloned from Live ${claim.cloned_from_live.refNumber}`}
+                            >
+                              <FlaskConical className="w-2.5 h-2.5 shrink-0" />
+                              <span>Linked from Live:</span>
+                              <span className="whitespace-nowrap">{claim.cloned_from_live.refNumber}</span>
+                            </span>
+                          )}
                         </div>
                         <div className="mt-0.5">{renderDateTimeDisplay(claim.created_at)}</div>
                       </div>

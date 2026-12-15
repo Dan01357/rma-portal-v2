@@ -31,7 +31,8 @@ import {
   PackageCheck,
   XCircle,
   ArrowRightLeft,
-  Mail
+  Mail,
+  FlaskConical
 } from 'lucide-react';
 import TablePagination from './TablePagination';
 import TableRowActionsMenu from './TableRowActionsMenu';
@@ -104,7 +105,8 @@ export default function CustomerHubTab({
   externalSubTab = null,
   onSubTabChange,
   selectionResetTick = 0,
-  externalStatusFilter = null
+  externalStatusFilter = null,
+  onCloneToTestMode = null
 }) {
   const isDesktopMd = useIsDesktopMd();
   const isViewer = currentUser?.role === 'viewer';
@@ -1071,6 +1073,15 @@ export default function CustomerHubTab({
         icon: <Package className="w-3.5 h-3.5" />,
         onClick: () => onEditProductFromReport(item)
       },
+      !isTestMode && onCloneToTestMode && {
+        key: 'clone_to_test',
+        label: 'Clone to Test Mode',
+        title: `Create an isolated Test Mode Sandbox copy of ${item.rma_number}`,
+        tone: 'warning',
+        dividerBefore: true,
+        icon: <FlaskConical className="w-3.5 h-3.5" />,
+        onClick: () => onCloneToTestMode({ recordType: 'customer_rma', record: item })
+      },
       canOperateWorkflow && canResetPending && {
         key: 'reset_pending',
         label: 'Reset to Pending',
@@ -1108,6 +1119,7 @@ export default function CustomerHubTab({
       <CreditMemosTab
         creditMemosList={creditMemosList}
         recentReportsList={reportsList}
+        onCloneToTestMode={onCloneToTestMode}
         savedProductsList={savedProductsList}
         currentUser={currentUser}
         onViewVoucher={onViewCreditMemoVoucher}
@@ -1689,6 +1701,17 @@ export default function CustomerHubTab({
                         <div className="text-[10px] font-mono text-slate-400 dark:text-slate-500 mt-0.5">
                           {item.created_at ? formatDateYmd(item.created_at) : ''}
                         </div>
+                        {isTestMode && item.ai_document_metadata?.cloned_from_live?.refNumber && (
+                          <div
+                            data-testid="linked-from-live-badge"
+                            className="mt-1 inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                            title={`Cloned from Live ${item.ai_document_metadata.cloned_from_live.refNumber}`}
+                          >
+                            <FlaskConical className="w-2.5 h-2.5 shrink-0" />
+                            <span>Linked from Live:</span>
+                            <span className="whitespace-nowrap">{item.ai_document_metadata.cloned_from_live.refNumber}</span>
+                          </div>
+                        )}
                         {mapUrl && (
                           <a
                             href={mapUrl}
@@ -2008,6 +2031,17 @@ export default function CustomerHubTab({
                       >
                         {existingMemo.credit_memo_number}
                       </button>
+                    )}
+                    {isTestMode && item.ai_document_metadata?.cloned_from_live?.refNumber && (
+                      <span
+                        data-testid="linked-from-live-badge"
+                        className="inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                        title={`Cloned from Live ${item.ai_document_metadata.cloned_from_live.refNumber}`}
+                      >
+                        <FlaskConical className="w-2.5 h-2.5 shrink-0" />
+                        <span>Linked from Live:</span>
+                        <span className="whitespace-nowrap">{item.ai_document_metadata.cloned_from_live.refNumber}</span>
+                      </span>
                     )}
                   </div>
                   <div className="shrink-0">

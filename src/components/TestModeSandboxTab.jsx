@@ -28,16 +28,20 @@ import SupplierClaimsTab from './SupplierClaimsTab';
 import CreditMemosTab from './CreditMemosTab';
 import DebitClaimsTab from './DebitClaimsTab';
 import ReplacementsLedgerTab, { buildReplacementLedgerRows } from './ReplacementsLedgerTab';
+import CloneFromLiveModal from './CloneFromLiveModal';
 import { copyTextSafe } from '../utils/clipboard';
 import { isTestRecord } from '../utils/rmaHelpers';
 
 export default function TestModeSandboxTab({
   testReportsList = [],
   testCreditMemosList = [],
+  liveReportsList = [],
+  liveCreditMemosList = [],
   supplierDebitClaimsList = [],
   voidedDebitClaimNumbers = [],
   savedProductsList = [],
   currentUser,
+  onCloneToTestMode = null,
   coworkerQueueFilter = 'all',
   onClearCoworkerQueueFilter,
   updatingQueueId = null,
@@ -97,6 +101,7 @@ export default function TestModeSandboxTab({
 
   const [copiedKey, setCopiedKey] = useState(null);
   const [showApiGuide, setShowApiGuide] = useState(false);
+  const [isImportFromLiveOpen, setIsImportFromLiveOpen] = useState(false);
 
   // Isolated Test Mode Accelerated 10-Day SLA Speed & Live Countdown Ticker
   const [followUpConfig, setFollowUpConfig] = useState(() => notificationService.getDailyFollowUpConfig());
@@ -344,6 +349,19 @@ export default function TestModeSandboxTab({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap shrink-0 self-start sm:self-auto">
+            {onCloneToTestMode && (
+              <button
+                type="button"
+                data-testid="sandbox-import-from-live-btn"
+                onClick={() => setIsImportFromLiveOpen(true)}
+                className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer transition-all"
+                title="Import / Clone an existing Live record into Test Mode Sandbox with all real emails scrubbed"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Import from Live</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setShowApiGuide((prev) => !prev)}
@@ -743,6 +761,22 @@ export default function TestModeSandboxTab({
           }}
           isTestMode={true}
           currentUser={currentUser}
+        />
+      )}
+
+      {onCloneToTestMode && (
+        <CloneFromLiveModal
+          isOpen={isImportFromLiveOpen}
+          onClose={() => setIsImportFromLiveOpen(false)}
+          liveReportsList={liveReportsList}
+          liveCreditMemosList={liveCreditMemosList}
+          liveDebitClaimsList={(supplierDebitClaimsList || []).filter((c) => !isTestRecord(c))}
+          testReportsList={testReportsList}
+          testCreditMemosList={testCreditMemosList}
+          testDebitClaimsList={(supplierDebitClaimsList || []).filter((c) => isTestRecord(c))}
+          savedProductsList={savedProductsList}
+          onCloneToTestMode={onCloneToTestMode}
+          onNavigateToSandboxSubTab={(subTab) => setActiveSubTab(subTab)}
         />
       )}
     </div>

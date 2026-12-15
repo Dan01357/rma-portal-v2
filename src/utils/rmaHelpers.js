@@ -1606,9 +1606,11 @@ export function isTestRecord(item) {
   if (!item) return false;
   const rmaNum = String(item.rma_number || item.rmaNumber || '');
   const cmNum = String(item.credit_memo_number || item.creditMemoNumber || '');
-  const rtvNum = String(item.claim_number || item.claimNumber || '');
+  const rtvNum = String(item.claim_number || item.claimNumber || item.ref_number || '');
+  const pickupClaimNum = String(item.ai_document_metadata?.supplier_pickup?.claim_number || '');
   const itemArrayHasTestRef = Array.isArray(item.items) && item.items.some((sub) =>
     /^RMA-TEST-/i.test(String(sub?.rma_number || sub?.rmaNumber || '')) ||
+    /^(?:RTV|BUF)-TEST-/i.test(String(sub?.claim_number || sub?.ai_document_metadata?.supplier_pickup?.claim_number || '')) ||
     sub?.is_test === true ||
     sub?.test_mode === true ||
     sub?.ai_document_metadata?.is_test === true ||
@@ -1622,7 +1624,8 @@ export function isTestRecord(item) {
     String(item.notes || '').includes('[TEST_MODE]') ||
     /^RMA-TEST-/i.test(rmaNum) ||
     /^CM-TEST-/i.test(cmNum) ||
-    /^RTV-TEST-/i.test(rtvNum) ||
+    /^(?:RTV|BUF)-TEST-/i.test(rtvNum) ||
+    /^(?:RTV|BUF)-TEST-/i.test(pickupClaimNum) ||
     itemArrayHasTestRef
   );
 }

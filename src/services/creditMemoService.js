@@ -293,7 +293,8 @@ export const creditMemoService = {
         clean_notes: stripCreditMemoMetaTag(m.notes),
         consolidated_items: items,
         consolidated_rma_numbers: rmaNums,
-        consolidated_report_ids: reportIds
+        consolidated_report_ids: reportIds,
+        ...(storeEntry?.cloned_from_live ? { cloned_from_live: storeEntry.cloned_from_live } : (m.cloned_from_live ? { cloned_from_live: m.cloned_from_live } : {}))
       };
     });
     list.sort((a, b) => new Date(b.credit_issued_at || b.created_at || 0) - new Date(a.credit_issued_at || a.created_at || 0));
@@ -379,8 +380,10 @@ export const creditMemoService = {
       credit_amount: creditAmount,
       pull_out_ref: pullOutRef,
       pull_out_date: pullOutDate,
-      credit_issued_by: memoData.credit_issued_by || getSignatorySettings({ isTestMode: Boolean(memoData?.is_test_mode) }).financeHead,
-      credit_issued_by_email: memoData.credit_issued_by_email || 'analiza@savemore.com',
+      credit_issued_by: memoData.credit_issued_by || getSignatorySettings({ isTestMode: Boolean(memoData?.is_test_mode || isTest) }).financeHead,
+      credit_issued_by_email: isTest
+        ? String(memoData.credit_issued_by_email || '').trim()
+        : (memoData.credit_issued_by_email || 'analiza@savemore.com'),
       credit_issued_at: new Date().toISOString(),
       notes: packedNotes,
       status: 'generated'
@@ -392,7 +395,8 @@ export const creditMemoService = {
       consolidated_items: consolidatedItems,
       consolidated_rma_numbers: rmaNumbersList,
       consolidated_report_ids: reportIdsList,
-      is_test: isTest
+      is_test: isTest,
+      ...(memoData.cloned_from_live ? { cloned_from_live: memoData.cloned_from_live } : {})
     };
 
     let dbSuccess = false;
@@ -417,12 +421,13 @@ export const creditMemoService = {
       console.warn('credit_memos insert catch:', e);
     }
 
-    // 2. Persist full consolidated item breakdown safely in rma_settings ('consolidated_cm_items_store')
-    if (isConsolidated) {
+    // 2. Persist full consolidated item breakdown (and/or cloned_from_live provenance) safely in rma_settings
+    if (isConsolidated || memoData.cloned_from_live) {
       await this.saveConsolidatedItemsEntry(cmNumber, {
         consolidated_items: consolidatedItems,
         rma_numbers: rmaNumbersList,
         report_ids: reportIdsList,
+        ...(memoData.cloned_from_live ? { cloned_from_live: memoData.cloned_from_live } : {}),
         updated_at: new Date().toISOString()
       });
     }

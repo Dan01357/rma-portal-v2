@@ -77,12 +77,20 @@ export function normalizeWarehouseLocation(loc, item = null) {
 
 export function isTestRecord(item) {
   if (!item) return false;
+  const rmaNum = String(item.rma_number || item.rmaNumber || '');
+  const cmNum = String(item.credit_memo_number || item.creditMemoNumber || '');
+  const claimNum = String(item.claim_number || item.claimNumber || item.ref_number || '');
+  const pickupClaimNum = String(item.ai_document_metadata?.supplier_pickup?.claim_number || '');
   return Boolean(
     item.is_test === true ||
+    item.test_mode === true ||
     item.ai_document_metadata?.is_test === true ||
     item.ai_document_metadata?.test_mode === true ||
     String(item.notes || '').includes('[TEST_MODE]') ||
-    String(item.rma_number || '').toUpperCase().includes('-TEST-')
+    rmaNum.toUpperCase().includes('-TEST-') ||
+    /^CM-TEST-/i.test(cmNum) ||
+    /^(?:RTV|BUF)-TEST-/i.test(claimNum) ||
+    /^(?:RTV|BUF)-TEST-/i.test(pickupClaimNum)
   );
 }
 

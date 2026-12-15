@@ -47,7 +47,8 @@ export const replacementLedgerService = {
     settlementNotes = '',
     updatedBy = '',
     stream = 'customer',
-    isTestMode = false
+    isTestMode = false,
+    clonedFromLive = null
   } = {}) {
     const cleanRef = String(refNumber || '').trim();
     if (!cleanRef) throw new Error('Reference number is required');
@@ -66,7 +67,8 @@ export const replacementLedgerService = {
       settlement_notes: String(settlementNotes || '').trim(),
       updated_by: String(updatedBy || 'Staff').trim(),
       updated_at: nowIso,
-      is_test: Boolean(isTestMode)
+      is_test: Boolean(isTestMode),
+      ...(clonedFromLive ? { cloned_from_live: clonedFromLive } : {})
     };
     const nextMap = { ...current, [key]: nextEntry };
 

@@ -31,6 +31,7 @@ import {
 import { downloadLedgerReportXlsx } from '../utils/exportLedgerXlsx';
 import SupplierPickupFormModal from './SupplierPickupFormModal';
 import LedgerStatusModal from './LedgerStatusModal';
+import TableRowActionsMenu from './TableRowActionsMenu';
 
 /**
  * Pure extractor for Customer or Supplier Replacement batches from rma_reports.
@@ -97,7 +98,8 @@ export function buildReplacementLedgerRows({
         total_quantity: 0,
         total_value: 0,
         linked_rmas: [],
-        items: []
+        items: [],
+        cloned_from_live: savedMeta.cloned_from_live || meta.cloned_from_live || null
       });
     }
 
@@ -127,7 +129,8 @@ export default function ReplacementsLedgerTab({
   savedProductsList = [],
   onOpenReport = null,
   isTestMode = false,
-  currentUser = null
+  currentUser = null,
+  onCloneToTestMode = null
 }) {
   const isCustomer = stream === 'customer';
   const ledgerType = isCustomer ? 'customer_replacements' : 'supplier_replacements';
@@ -445,7 +448,16 @@ export default function ReplacementsLedgerTab({
                   return (
                     <tr key={row.ref_number} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                       <td className="py-3 px-4 font-mono font-black text-sky-700 dark:text-sky-300 whitespace-nowrap">
-                        {row.ref_number}
+                        <div>{row.ref_number}</div>
+                        {isTestMode && row.cloned_from_live?.refNumber && (
+                          <div
+                            className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                            title={`Cloned from Live ${row.cloned_from_live.refNumber}`}
+                          >
+                            <FlaskConical className="w-2.5 h-2.5 shrink-0" />
+                            <span>Linked from Live: {row.cloned_from_live.refNumber}</span>
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-3 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         {formatDateYmd(row.created_at) || '—'}
@@ -528,26 +540,38 @@ export default function ReplacementsLedgerTab({
                         )}
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setStatusModalRow(row)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold cursor-pointer"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                            <span>Update Status</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setPrintModalBatch(row)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-700 text-white text-[11px] font-bold cursor-pointer"
-                            title="Print Dual-Copy Replacement Form"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                            <span>Print Form</span>
-                          </button>
-                        </div>
+                        <TableRowActionsMenu
+                          primaryAction={{
+                            label: 'Print Form',
+                            title: 'Print Dual-Copy Replacement Form',
+                            variant: 'skySolid',
+                            icon: <Printer className="w-3.5 h-3.5" />,
+                            onClick: () => setPrintModalBatch(row)
+                          }}
+                          menuItems={[
+                            {
+                              key: 'update_status',
+                              label: 'Update Status',
+                              title: 'Update replacement settlement status',
+                              icon: <Edit3 className="w-3.5 h-3.5" />,
+                              onClick: () => setStatusModalRow(row)
+                            },
+                            !isTestMode && onCloneToTestMode && {
+                              key: 'clone_to_test',
+                              label: 'Clone to Test Mode',
+                              title: `Create an isolated Test Mode Sandbox copy of ${row.ref_number}`,
+                              tone: 'warning',
+                              dividerBefore: true,
+                              icon: <FlaskConical className="w-3.5 h-3.5" />,
+                              onClick: () =>
+                                onCloneToTestMode({
+                                  recordType: isCustomer ? 'customer_replacement' : 'supplier_replacement',
+                                  record: row,
+                                  stream
+                                })
+                            }
+                          ]}
+                        />
                       </td>
                     </tr>
                   );

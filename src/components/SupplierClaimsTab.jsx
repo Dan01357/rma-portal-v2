@@ -26,7 +26,8 @@ import {
   Scissors,
   Zap,
   Edit3,
-  Mail
+  Mail,
+  FlaskConical
 } from 'lucide-react';
 import { exportSupplierOutboundClaimsToXlsx } from '../utils/exportCsv';
 import { catalogService } from '../services/catalogService';
@@ -91,7 +92,8 @@ export default function SupplierClaimsTab({
   onResetToPending = null,
   savedProductsList = [],
   coworkerQueueFilter = 'all',
-  isTestMode = false
+  isTestMode = false,
+  onCloneToTestMode = null
 }) {
   const isDesktopMd = useIsDesktopMd();
   const effectiveArchiveReport = onRequestArchiveReport || onArchiveReport;
@@ -1273,6 +1275,17 @@ export default function SupplierClaimsTab({
                               </div>
                             );
                           })()}
+                          {isTestMode && r.ai_document_metadata?.cloned_from_live?.refNumber && (
+                            <div
+                              data-testid="linked-from-live-badge"
+                              className="mt-1 inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                              title={`Cloned from Live ${r.ai_document_metadata.cloned_from_live.refNumber}`}
+                            >
+                              <FlaskConical className="w-2.5 h-2.5 shrink-0" />
+                              <span>Linked from Live:</span>
+                              <span className="whitespace-nowrap">{r.ai_document_metadata.cloned_from_live.refNumber}</span>
+                            </div>
+                          )}
                           {r.ai_document_metadata?.linked_customer_rma?.rma_number && (
                             <div className="mt-1">
                               <span
@@ -1578,6 +1591,15 @@ export default function SupplierClaimsTab({
                                   else if (onEditProductFromReport) onEditProductFromReport(r);
                                 }
                               },
+                              !isTestMode && onCloneToTestMode && {
+                                key: 'clone_to_test',
+                                label: 'Clone to Test Mode',
+                                title: `Create an isolated Test Mode Sandbox copy of ${r.rma_number}`,
+                                tone: 'warning',
+                                dividerBefore: true,
+                                icon: <FlaskConical className="w-3.5 h-3.5" />,
+                                onClick: () => onCloneToTestMode({ recordType: 'supplier_rtv', record: r })
+                              },
                               canOperateWorkflow && canResetPending && {
                                 key: 'reset_pending',
                                 label: 'Reset to Pending',
@@ -1689,6 +1711,17 @@ export default function SupplierClaimsTab({
                       <span className="font-mono font-black text-xs text-slate-900 dark:text-white">
                         {r.rma_number}
                       </span>
+                      {isTestMode && r.ai_document_metadata?.cloned_from_live?.refNumber && (
+                        <span
+                          data-testid="linked-from-live-badge"
+                          className="inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                          title={`Cloned from Live ${r.ai_document_metadata.cloned_from_live.refNumber}`}
+                        >
+                          <FlaskConical className="w-2.5 h-2.5 shrink-0" />
+                          <span>Linked from Live:</span>
+                          <span className="whitespace-nowrap">{r.ai_document_metadata.cloned_from_live.refNumber}</span>
+                        </span>
+                      )}
                       {r.ai_document_metadata?.linked_customer_rma?.rma_number && (
                         <span
                           data-testid="linked-customer-rma-badge"
