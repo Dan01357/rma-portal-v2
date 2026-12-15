@@ -872,138 +872,325 @@ export const catalogService = {
     }
   },
 
-  async findProduct(barcodeOrQuery) {
-    const clean = String(barcodeOrQuery || '').trim();
-    if (!clean || /^(RMA-|MANIFEST|NO-?LABEL-)/i.test(clean)) return null;
+  _createAbortError() {
+    const err = new Error('Barcode lookup aborted');
+    err.name = 'AbortError';
+    return err;
+  },
 
-    // Fast-path: return cached lookup instantly if available
-    if (this._productLookupCache && this._productLookupCache.has(clean)) {
-      return this._productLookupCache.get(clean);
-    }
-
-    // 1. SECURE SERVERLESS PROXY LOOKUP (PRIORITY #1: /api/v1/products/lookup)
-    // Server securely holds the Laravel Cloud API credentials and queries Supabase + erply_products
-    try {
-      const res = await fetch(`/api/v1/products/lookup?barcode=${encodeURIComponent(clean)}`, {
-        headers: { 'Accept': 'application/json' }
-      });
-      if (res && res.ok) {
-        const json = await res.json();
-        if (json.success && json.found && json.product) {
-          const p = json.product;
-          const sourceLabel = json.source === 'database'
-            ? 'Supabase Database (Yours)'
-            : (json.source === 'erply_api' ? 'ERPLY POS/ERP Catalog (Live API)' : 'Wholesale Master Catalog');
-          const rawAlternates = Array.isArray(json.alternateMatches)
-            ? json.alternateMatches
-            : (Array.isArray(p.alternateMatches) ? p.alternateMatches : []);
-          const normalizedAlternates = rawAlternates.map((alt) => this._normalizeCatalogProduct(alt, sourceLabel, clean));
-          const matchedProd = this._normalizeCatalogProduct(p, sourceLabel, clean, {
-            matchedBy: json.matchedBy || p.matchedBy || null,
-            alternateMatchesCount: json.alternateMatchesCount ?? normalizedAlternates.length,
-            alternateMatches: normalizedAlternates
-          });
-          if (this._productLookupCache) {
-            this._productLookupCache.set(clean, matchedProd);
-          }
-          return matchedProd;
-        }
-        // Server lookup already checked Supabase, live API, and verified catalog; only run fast in-memory check before returning null
-        if (json.success && json.found === false) {
-          const mockItem = INITIAL_PRODUCTS.find(p =>
-            p.barcode === clean ||
-            (p.sku && p.sku.toLowerCase() === clean.toLowerCase())
-          );
-          if (mockItem) {
-            const isBonitaOrPingcon = (
-              (mockItem.brand && mockItem.brand.toLowerCase().includes('bonita')) ||
-              (mockItem.group && mockItem.group.toLowerCase().includes('pingcon'))
-            );
-            return this._normalizeCatalogProduct(mockItem, 'Wholesale Verified Catalog', clean, {
-              isMock: true,
-              defaultSupplier: 'Savemore',
-              company: isBonitaOrPingcon ? 'Pingcon / Bonita' : 'A2Z2GO / Keysys',
-              forceVerified: true
-            });
-          }
-          return null;
-        }
+  _sleepAbortable(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(this._createAbortError());
+        return;
       }
-    } catch (apiErr) {
-      console.warn('Server lookup proxy unavailable (falling back to client DB):', apiErr.message);
+      const timer = setTimeout(() => {
+        if (signal) signal.removeEventListener('abort', onAbort);
+        resolve();
+      }, ms);
+      const onAbort = () => {
+        clearTimeout(timer);
+        reject(this._createAbortError());
+      };
+      if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    });
+  },
+
+  _findMockCatalogProduct(clean) {
+    const mockItem = INITIAL_PRODUCTS.find((p) =>
+      p.barcode === clean ||
+      (p.sku && p.sku.toLowerCase() === clean.toLowerCase())
+    );
+    if (!mockItem) return null;
+    const isBonitaOrPingcon = (
+      (mockItem.brand && mockItem.brand.toLowerCase().includes('bonita')) ||
+      (mockItem.group && mockItem.group.toLowerCase().includes('pingcon'))
+    );
+    return this._normalizeCatalogProduct(mockItem, 'Wholesale Verified Catalog', clean, {
+      isMock: true,
+      defaultSupplier: 'Savemore',
+      company: isBonitaOrPingcon ? 'Pingcon / Bonita' : 'A2Z2GO / Keysys',
+      forceVerified: true
+    });
+  },
+
+  /**
+   * Structured Barcode / SKU Lookup that distinguishes:
+   * - `{ status: 'found', product, source }`
+   * - `{ status: 'not_found', product: null }` (ONLY when confirmed unregistered)
+   * - `{ status: 'error', product: null, retryable: true, error }` (network/timeout/5xx/503)
+   * Throws AbortError when cancelled via `signal`. Never caches negative or failed lookups.
+   */
+  async lookupProduct(barcodeOrQuery, { signal, proxyTimeoutMs = 6000, retryDelayMs = 350 } = {}) {
+    const clean = String(barcodeOrQuery || '').trim();
+    if (!clean || /^(RMA-|MANIFEST|NO-?LABEL-)/i.test(clean)) {
+      return { status: 'not_found', product: null };
     }
 
-    // 2. Direct Coworker Live Catalog Fallback via purchaseOrdersApi (erply_products)
-    try {
-      const liveProduct = await purchaseOrdersApi.findProductByBarcode(clean);
-      if (liveProduct) {
-        const normalizedLive = this._normalizeCatalogProduct(liveProduct, 'ERPLY POS/ERP Catalog (Live API)', clean, { forceVerified: true });
-        // Cache into Supabase products table safely by (barcode, code) without overwriting sibling SKUs
+    if (signal?.aborted) {
+      throw this._createAbortError();
+    }
+
+    // Fast-path: return cached positive lookup hit instantly
+    if (this._productLookupCache && this._productLookupCache.has(clean)) {
+      const cached = this._productLookupCache.get(clean);
+      if (cached) {
+        return { status: 'found', product: cached, source: cached.source || 'cache', fromCache: true };
+      }
+      this._productLookupCache.delete(clean);
+    }
+
+    const fetchProxyOnce = async () => {
+      const controller = new AbortController();
+      let timedOut = false;
+      const onExternalAbort = () => controller.abort();
+      if (signal) {
+        if (signal.aborted) throw this._createAbortError();
+        signal.addEventListener('abort', onExternalAbort, { once: true });
+      }
+      const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, proxyTimeoutMs);
+
+      try {
+        const res = await fetch(`/api/v1/products/lookup?barcode=${encodeURIComponent(clean)}`, {
+          headers: { Accept: 'application/json' },
+          signal: controller.signal
+        });
+        return { res, timedOut: false };
+      } catch (err) {
+        if (signal?.aborted) throw this._createAbortError();
+        if (timedOut) {
+          const timeoutErr = new Error('Catalog lookup request timed out');
+          timeoutErr.code = 'LOOKUP_TIMEOUT';
+          timeoutErr.retryable = true;
+          throw timeoutErr;
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener('abort', onExternalAbort);
+      }
+    };
+
+    let lastProxyError = null;
+
+    // 1. SECURE SERVERLESS PROXY LOOKUP (/api/v1/products/lookup) with 1 automatic short-backoff retry
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const { res } = await fetchProxyOnce();
+        if (res && res.ok) {
+          const json = await res.json();
+          if (json?.success && json?.found && json?.product) {
+            const p = json.product;
+            const sourceLabel = json.source === 'database'
+              ? 'Supabase Database (Yours)'
+              : (json.source === 'erply_api' ? 'ERPLY POS/ERP Catalog (Live API)' : 'Wholesale Master Catalog');
+            const rawAlternates = Array.isArray(json.alternateMatches)
+              ? json.alternateMatches
+              : (Array.isArray(p.alternateMatches) ? p.alternateMatches : []);
+            const normalizedAlternates = rawAlternates.map((alt) => this._normalizeCatalogProduct(alt, sourceLabel, clean));
+            const matchedProd = this._normalizeCatalogProduct(p, sourceLabel, clean, {
+              matchedBy: json.matchedBy || p.matchedBy || null,
+              alternateMatchesCount: json.alternateMatchesCount ?? normalizedAlternates.length,
+              alternateMatches: normalizedAlternates
+            });
+            if (this._productLookupCache && matchedProd) {
+              this._productLookupCache.set(clean, matchedProd);
+            }
+            return { status: 'found', product: matchedProd, source: json.source || sourceLabel };
+          }
+          if (json?.success && json?.found === false) {
+            const mockProd = this._findMockCatalogProduct(clean);
+            if (mockProd) {
+              return { status: 'found', product: mockProd, source: 'verified_catalog' };
+            }
+            return { status: 'not_found', product: null };
+          }
+          lastProxyError = json?.message || 'Unexpected response from catalog lookup';
+        } else {
+          const status = res?.status || 0;
+          let bodyMsg = '';
+          try {
+            const errJson = await res.json();
+            bodyMsg = errJson?.message || errJson?.error || '';
+          } catch {}
+          lastProxyError = bodyMsg || `Catalog lookup HTTP ${status}`;
+          const isRetryableStatus = status === 429 || status >= 500 || status === 0;
+          if (!isRetryableStatus) {
+            break;
+          }
+        }
+      } catch (apiErr) {
+        if (apiErr?.name === 'AbortError' && signal?.aborted) {
+          throw apiErr;
+        }
+        lastProxyError = apiErr?.message || 'Network error reaching catalog lookup';
+        console.warn(`Server lookup proxy attempt ${attempt} failed:`, lastProxyError);
+      }
+
+      if (attempt < 2) {
+        await this._sleepAbortable(retryDelayMs, signal);
+      }
+    }
+
+    if (signal?.aborted) {
+      throw this._createAbortError();
+    }
+
+    // 2. Parallel client-side fallback (Direct Supabase Saved Products + Coworker Live Catalog API)
+    const runDirectSupabaseFallback = async () => {
+      let timerId = null;
+      try {
+        const queryWork = Promise.all([
+          supabase
+            .from('products')
+            .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
+            .eq('barcode', clean)
+            .limit(50),
+          supabase
+            .from('products')
+            .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
+            .ilike('code', clean)
+            .limit(50)
+        ]);
+        const timeoutPromise = new Promise((_, reject) => {
+          timerId = setTimeout(() => reject(new Error('Supabase fallback lookup timed out')), 3000);
+        });
+        const [byBarcodeRes, byCodeRes] = await Promise.race([queryWork, timeoutPromise]);
+        if (byBarcodeRes?.error || byCodeRes?.error) {
+          const err = byBarcodeRes?.error || byCodeRes?.error;
+          return { healthy: false, product: null, error: err?.message || 'Supabase fallback error' };
+        }
+        const merged = [];
+        const seen = new Set();
+        for (const row of [...(byBarcodeRes?.data || []), ...(byCodeRes?.data || [])]) {
+          if (!row) continue;
+          const k = row.id != null ? `id:${row.id}` : `${row.barcode}::${row.code}`;
+          if (!seen.has(k)) {
+            seen.add(k);
+            merged.push(row);
+          }
+        }
+        if (merged.length > 0) {
+          const { primary, alternates, matchedBy } = this._selectBestProductMatch(merged, clean);
+          if (primary) {
+            const normalizedAlternates = alternates.map((alt) =>
+              this._normalizeCatalogProduct(alt, 'Supabase Database (Yours)', clean)
+            );
+            const normalizedPrimary = this._normalizeCatalogProduct(primary, 'Supabase Database (Yours)', clean, {
+              matchedBy,
+              alternateMatchesCount: normalizedAlternates.length,
+              alternateMatches: normalizedAlternates
+            });
+            return { healthy: true, product: normalizedPrimary, error: null };
+          }
+        }
+        return { healthy: true, product: null, error: null };
+      } catch (e) {
+        return { healthy: false, product: null, error: e?.message || 'Supabase lookup exception' };
+      } finally {
+        if (timerId) clearTimeout(timerId);
+      }
+    };
+
+    const runDirectErplyFallback = async () => {
+      try {
+        const liveProduct = await purchaseOrdersApi.findProductByBarcode(clean, {
+          signal,
+          throwOnError: true,
+          totalTimeoutMs: 3000
+        });
+        if (liveProduct) {
+          const normalizedLive = this._normalizeCatalogProduct(
+            liveProduct,
+            'ERPLY POS/ERP Catalog (Live API)',
+            clean,
+            { forceVerified: true }
+          );
+          return { healthy: true, product: normalizedLive, error: null };
+        }
+        return { healthy: true, product: null, error: null };
+      } catch (poErr) {
+        if (poErr?.name === 'AbortError' && signal?.aborted) {
+          throw poErr;
+        }
+        return { healthy: false, product: null, error: poErr?.message || 'Live catalog API unavailable' };
+      }
+    };
+
+    const [supaRes, erplyRes] = await Promise.all([
+      runDirectSupabaseFallback(),
+      runDirectErplyFallback()
+    ]);
+
+    if (signal?.aborted) {
+      throw this._createAbortError();
+    }
+
+    // Priority 1: Saved Products (Supabase)
+    if (supaRes.product) {
+      if (this._productLookupCache) {
+        this._productLookupCache.set(clean, supaRes.product);
+      }
+      return { status: 'found', product: supaRes.product, source: 'database' };
+    }
+
+    // Priority 2: Coworker Live Catalog API (erply_products)
+    if (erplyRes.product) {
+      if (this._productLookupCache) {
+        this._productLookupCache.set(clean, erplyRes.product);
+      }
+      if (supaRes.healthy) {
         try {
           this._upsertProductByPair({
-            barcode: normalizedLive.barcode || clean,
-            code: normalizedLive.code,
-            name: normalizedLive.name,
-            supplier_name: normalizedLive.supplier_name,
-            price: normalizedLive.price,
-            price_with_vat: normalizedLive.price_with_vat,
-            brand_name: normalizedLive.brand_name,
-            unit_name: normalizedLive.unit_name,
+            barcode: erplyRes.product.barcode || clean,
+            code: erplyRes.product.code,
+            name: erplyRes.product.name,
+            supplier_name: erplyRes.product.supplier_name,
+            price: erplyRes.product.price,
+            price_with_vat: erplyRes.product.price_with_vat,
+            brand_name: erplyRes.product.brand_name,
+            unit_name: erplyRes.product.unit_name,
             is_verified: true
           }).catch(() => {});
         } catch (cErr) {}
-
-        return normalizedLive;
       }
-    } catch (poErr) {
-      console.warn('purchaseOrdersApi lookup fallback notice:', poErr?.message || poErr);
+      return { status: 'found', product: erplyRes.product, source: 'erply_api' };
     }
 
-    // 3. Direct Supabase Fallback (if serverless API endpoint was offline or in local client dev)
-    // Evaluates ALL matching rows and prioritizes Admin Default Matching
-    try {
-      const { data: supaRows, error: errSupa } = await supabase
-        .from('products')
-        .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
-        .or(`barcode.eq.${clean},code.ilike.${clean}`)
-        .limit(50);
-
-      if (!errSupa && supaRows && supaRows.length > 0) {
-        const { primary, alternates, matchedBy } = this._selectBestProductMatch(supaRows, clean);
-        if (primary) {
-          const normalizedAlternates = alternates.map((alt) =>
-            this._normalizeCatalogProduct(alt, 'Supabase Database (Yours)', clean)
-          );
-          return this._normalizeCatalogProduct(primary, 'Supabase Database (Yours)', clean, {
-            matchedBy,
-            alternateMatchesCount: normalizedAlternates.length,
-            alternateMatches: normalizedAlternates
-          });
-        }
-      }
-    } catch (e) {
-      console.warn('Supabase lookup exception:', e.message);
+    // Priority 3: Wholesale Verified Catalog Fallback (INITIAL_PRODUCTS)
+    const mockProd = this._findMockCatalogProduct(clean);
+    if (mockProd) {
+      return { status: 'found', product: mockProd, source: 'verified_catalog' };
     }
 
-    // 4. Wholesale Verified Catalog Fallback (Group 1 & 2 Products)
-    const mockItem = INITIAL_PRODUCTS.find(p => 
-      p.barcode === clean || 
-      (p.sku && p.sku.toLowerCase() === clean.toLowerCase())
-    );
-    if (mockItem) {
-      const isBonitaOrPingcon = (
-        (mockItem.brand && mockItem.brand.toLowerCase().includes('bonita')) ||
-        (mockItem.group && mockItem.group.toLowerCase().includes('pingcon'))
-      );
-      return this._normalizeCatalogProduct(mockItem, 'Wholesale Verified Catalog', clean, {
-        isMock: true,
-        defaultSupplier: 'Savemore',
-        company: isBonitaOrPingcon ? 'Pingcon / Bonita' : 'A2Z2GO / Keysys',
-        forceVerified: true
-      });
+    // Only report confirmed unregistered if BOTH Saved Products and Live Catalog API responded cleanly
+    if (supaRes.healthy && erplyRes.healthy) {
+      return { status: 'not_found', product: null };
     }
 
-    return null;
+    return {
+      status: 'error',
+      product: null,
+      retryable: true,
+      error: lastProxyError || supaRes.error || erplyRes.error || 'Could not reach product catalog. Please retry.'
+    };
+  },
+
+  async findProduct(barcodeOrQuery, options = {}) {
+    const result = await this.lookupProduct(barcodeOrQuery, options);
+    if (result.status === 'found') {
+      return result.product;
+    }
+    if (result.status === 'not_found') {
+      return null;
+    }
+    const err = new Error(result.error || 'Product catalog lookup is temporarily unavailable.');
+    err.code = 'LOOKUP_UNAVAILABLE';
+    err.retryable = true;
+    throw err;
   },
 
   /**
@@ -1811,7 +1998,8 @@ export const catalogService = {
     condition_grade = null,
     notes = null,
     customRecipients = null,
-    deferEmail = false
+    deferEmail = false,
+    userOverrodeProductName = false
   }) {
     const cleanBarcode = String(barcode || '').trim();
     if (!cleanBarcode) throw new Error('A barcode is required to report a return.');
@@ -1835,14 +2023,23 @@ export const catalogService = {
       rmaNumber = this.generateRMANumber(null, isTestSubmission);
     }
 
-    // Auto-resolve product from database if not passed in (skip synthetic RMA- / NO-LABEL- keys)
+    // Auto-resolve product from database / Live Catalog API if not passed in (skip synthetic RMA- / NO-LABEL- keys)
     let resolvedProduct = product;
     const isSyntheticKey = /^(RMA-|NO-?LABEL-)/i.test(cleanBarcode);
+    const wasKnownOnEntry = Boolean(
+      resolvedProduct &&
+      resolvedProduct.isVerified !== false &&
+      resolvedProduct.is_verified !== false &&
+      resolvedProduct.name &&
+      !resolvedProduct.name.startsWith('Unidentified Item')
+    );
+    let autoResolvedFromCatalog = false;
     if (!isSyntheticKey && (!resolvedProduct || !resolvedProduct.name || resolvedProduct.name.startsWith('Unidentified Item'))) {
       try {
         const found = await this.findProduct(cleanBarcode);
         if (found) {
           resolvedProduct = found;
+          autoResolvedFromCatalog = true;
         }
       } catch (e) {
         console.warn('Could not auto-resolve product during submitReport:', e);
@@ -1850,15 +2047,21 @@ export const catalogService = {
     }
 
     const isKnown = Boolean(
-      resolvedProduct && 
-      resolvedProduct.isVerified !== false && 
+      resolvedProduct &&
+      resolvedProduct.isVerified !== false &&
       resolvedProduct.is_verified !== false &&
       !resolvedProduct.name?.startsWith('Unidentified Item')
     );
 
     const qtyNum = Math.max(1, Number(quantity) || 1);
     const userProvidedName = (name || productName || '').trim();
-    const effectiveName = userProvidedName || (isKnown ? resolvedProduct.name : (resolvedProduct?.name && !resolvedProduct.name.startsWith('Unidentified Item') ? resolvedProduct.name : `Unidentified Item (${cleanBarcode})`));
+    const isPlaceholderUserName = !userProvidedName || /^Unidentified Item\b/i.test(userProvidedName);
+    // When submitReport auto-resolves a known catalog product (e.g., intake lookup had failed transiently
+    // and user typed a fallback manual name), prefer the canonical catalog description rather than mixing
+    // a manual fallback description with an auto-attached catalog SKU, unless explicitly overridden.
+    const effectiveName = (!wasKnownOnEntry && autoResolvedFromCatalog && isKnown && resolvedProduct?.name && !userOverrodeProductName)
+      ? resolvedProduct.name
+      : ((!isPlaceholderUserName ? userProvidedName : '') || (isKnown ? resolvedProduct.name : (resolvedProduct?.name && !resolvedProduct.name.startsWith('Unidentified Item') ? resolvedProduct.name : `Unidentified Item (${cleanBarcode})`)));
     const isUnlabeled = isUnlabeledBarcode(cleanBarcode) || Boolean(ai_document_metadata?.is_unlabeled);
     const finalBarcode = cleanBarcode;
 

@@ -1159,8 +1159,11 @@ export default function App() {
     try {
       const parsedQr = parsePortalQrPayload(rawCode);
       if (!parsedQr?.rmaNumber) {
+        const scannedClean = String(rawCode || '').replace(/[\r\n]/g, '').trim();
         setPortalScanAlert(null);
-        setBarcodeInput(rawCode);
+        instantBarcodeLookupRef.current = true;
+        setBarcodeInput(scannedClean);
+        setBarcodeLookupRetryTick((n) => n + 1);
         return;
       }
 
@@ -2087,6 +2090,11 @@ export default function App() {
   const lastAutoSupplierRef = useRef('');
   const [detectedProduct, setDetectedProduct] = useState(null);
   const [isCheckingBarcode, setIsCheckingBarcode] = useState(false);
+  const [barcodeLookupStatus, setBarcodeLookupStatus] = useState('idle'); // 'idle' | 'checking' | 'found' | 'not_found' | 'error'
+  const [barcodeLookupError, setBarcodeLookupError] = useState(null);
+  const [barcodeLookupRetryTick, setBarcodeLookupRetryTick] = useState(0);
+  const instantBarcodeLookupRef = useRef(false);
+  const lastAutoItemNameRef = useRef('');
   const [quantity, setQuantity] = useState(1);
   const [unitName, setUnitName] = useState('pc');
   const [piecesPerCaseInput, setPiecesPerCaseInput] = useState('');
@@ -2808,12 +2816,27 @@ export default function App() {
     };
   }, [isAdminView]);
 
-  // Check barcode whenever user stops typing to show recognized product name + image
+  // Trigger immediate barcode lookup (e.g. Retry Lookup button, scanner Enter, or camera scan)
+  const triggerImmediateBarcodeLookup = () => {
+    const clean = barcodeInput.trim();
+    if (!clean || isUnlabeledItem || isUnlabeledBarcode(clean)) return;
+    instantBarcodeLookupRef.current = true;
+    setBarcodeLookupRetryTick((n) => n + 1);
+  };
+
+  // Check barcode whenever scanned or user stops typing to show recognized catalog description, SKU, unit & pack size
   useEffect(() => {
     const clean = barcodeInput.trim();
-    if (!clean) {
+    const isSynthetic = Boolean(isUnlabeledItem || isUnlabeledBarcode(clean) || /^(RMA-|MANIFEST)/i.test(clean));
+    if (!clean || isSynthetic) {
+      instantBarcodeLookupRef.current = false;
       setDetectedProduct(null);
-      setCustomItemName('');
+      setBarcodeLookupStatus('idle');
+      setBarcodeLookupError(null);
+      if (!clean) {
+        setCustomItemName('');
+        lastAutoItemNameRef.current = '';
+      }
       setItemSupplierName((prev) => (prev === lastAutoSupplierRef.current ? '' : prev));
       lastAutoSupplierRef.current = '';
       setIsCheckingBarcode(false);
@@ -2821,48 +2844,70 @@ export default function App() {
     }
 
     let isCurrent = true;
+    const controller = new AbortController();
+    const delayMs = instantBarcodeLookupRef.current ? 0 : 200;
+    instantBarcodeLookupRef.current = false;
+
     setIsCheckingBarcode(true);
+    setBarcodeLookupStatus('checking');
+    setBarcodeLookupError(null);
 
     const timer = setTimeout(async () => {
       try {
-        const found = await catalogService.findProduct(clean);
-        // Guard against race conditions: only update if this request is still the active one
-        if (!isCurrent) return;
-        setDetectedProduct(found);
-        if (found?.name) {
-          setCustomItemName(found.name);
-        }
-        if (found?.unit_name || found?.unitName) {
-          const u = (found.unit_name || found.unitName).toLowerCase();
-          setUnitName(u.includes('case') ? 'case' : 'pc');
-        }
-        const foundPcs = Number(found?.pieces_per_case || found?.piecesPerCase || 0);
-        if (foundPcs > 0) {
-          setPiecesPerCaseInput(String(foundPcs));
-        } else {
+        const result = await catalogService.lookupProduct(clean, { signal: controller.signal });
+        if (!isCurrent || controller.signal.aborted) return;
+
+        if (result.status === 'found' && result.product) {
+          const found = result.product;
+          setDetectedProduct(found);
+          setBarcodeLookupStatus('found');
+          setBarcodeLookupError(null);
+          if (found.name) {
+            setCustomItemName(found.name);
+            lastAutoItemNameRef.current = found.name;
+          }
+          if (found.unit_name || found.unitName) {
+            const u = String(found.unit_name || found.unitName).toLowerCase();
+            setUnitName(u.includes('case') ? 'case' : 'pc');
+          }
+          const foundPcs = Number(found.pieces_per_case || found.piecesPerCase || 0);
+          setPiecesPerCaseInput(foundPcs > 0 ? String(foundPcs) : '');
+          // Supplier RTV mode intentionally defaults supplier_name to "Pending Assignment"
+          // rather than auto-filling from catalog/erply_products lookups.
+          if (isSupplierRtvPortal) {
+            setItemSupplierName((prev) => (prev === lastAutoSupplierRef.current ? '' : prev));
+            lastAutoSupplierRef.current = '';
+          }
+        } else if (result.status === 'not_found') {
+          setDetectedProduct(null);
+          setBarcodeLookupStatus('not_found');
+          setBarcodeLookupError(null);
+          setCustomItemName((prev) => (prev === lastAutoItemNameRef.current ? '' : prev));
+          lastAutoItemNameRef.current = '';
           setPiecesPerCaseInput('');
-        }
-        // Supplier RTV mode intentionally defaults supplier_name to "Pending Assignment"
-        // rather than auto-filling from catalog/erply_products lookups.
-        if (isSupplierRtvPortal) {
-          setItemSupplierName((prev) => (prev === lastAutoSupplierRef.current ? '' : prev));
-          lastAutoSupplierRef.current = '';
+        } else {
+          setDetectedProduct(null);
+          setBarcodeLookupStatus('error');
+          setBarcodeLookupError(result.error || 'Could not reach the product catalog right now.');
         }
       } catch (e) {
-        if (!isCurrent) return;
+        if (!isCurrent || controller.signal.aborted || e?.name === 'AbortError') return;
         setDetectedProduct(null);
+        setBarcodeLookupStatus('error');
+        setBarcodeLookupError(e?.message || 'Could not reach the product catalog right now.');
       } finally {
-        if (isCurrent) {
+        if (isCurrent && !controller.signal.aborted) {
           setIsCheckingBarcode(false);
         }
       }
-    }, 300);
+    }, delayMs);
 
     return () => {
       isCurrent = false;
       clearTimeout(timer);
+      controller.abort();
     };
-  }, [barcodeInput]);
+  }, [barcodeInput, barcodeLookupRetryTick, isUnlabeledItem]);
 
   // Accurate GPS Location capture (Filters out desktop IP geolocation with > 150m inaccuracies)
   const captureAccurateGps = () => {
@@ -3454,11 +3499,19 @@ export default function App() {
     const capturedGps = gpsLocation.isAccurate ? gpsLocation : null;
     const capturedReason = selectedReason;
 
+    const capturedUserOverrodeProductName = Boolean(
+      detectedProduct &&
+      customItemName.trim() &&
+      customItemName.trim() !== String(detectedProduct.name || '').trim()
+    );
     setBarcodeInput('');
     setCustomItemName('');
+    lastAutoItemNameRef.current = '';
     setItemSupplierName('');
     lastAutoSupplierRef.current = '';
     setDetectedProduct(null);
+    setBarcodeLookupStatus('idle');
+    setBarcodeLookupError(null);
     setQuantity(1);
     setUnitName('pc');
     setPiecesPerCaseInput('');
@@ -3499,6 +3552,7 @@ export default function App() {
       sku: cleanActiveSku || null,
       name: effectiveItemName,
       productName: effectiveItemName,
+      userOverrodeProductName: capturedUserOverrodeProductName,
       rma_type: determinedRmaType,
       product: capturedDetectedProduct,
       quantity: submitQty,
@@ -4559,6 +4613,7 @@ export default function App() {
                         <Barcode className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                         <input
                           type="text"
+                          data-testid="intake-barcode-input"
                           required
                           value={barcodeInput}
                           readOnly={isUnlabeledItem}
@@ -4566,6 +4621,7 @@ export default function App() {
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
                               e.preventDefault();
+                              triggerImmediateBarcodeLookup();
                             }
                           }}
                           placeholder={isUnlabeledItem ? "🏷️ Missing / Damaged Barcode (Auto-Assigned System Tag)" : "Scan or type product barcode / SKU here..."}
@@ -4725,7 +4781,11 @@ export default function App() {
                             <CheckCircle className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                             Auto-populated
                           </span>
-                        ) : barcodeInput.trim() ? (
+                        ) : barcodeLookupStatus === 'error' ? (
+                          <span className="text-[10px] font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-2 py-0.5 rounded-full">
+                            Enter manually or retry lookup
+                          </span>
+                        ) : barcodeInput.trim() && !isActiveNoBarcode ? (
                           <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded-full">
                             Custom name for label & triage
                           </span>
@@ -4736,6 +4796,7 @@ export default function App() {
                         <Tag className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                         <input
                           type="text"
+                          data-testid="intake-item-name-input"
                           value={customItemName}
                           onChange={(e) => setCustomItemName(e.target.value)}
                           placeholder={detectedProduct?.name || "e.g. Oishi Prawn Crackers 60g, MSH12 Ballpen"}
@@ -4795,14 +4856,20 @@ export default function App() {
                       );
                     })()}
 
-                    {/* Recognized Product Banner */}
-                    {isCheckingBarcode ? (
-                      <div className="p-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" />
-                        <span>Checking database for recognized item...</span>
+                    {/* Recognized Product / Lookup Status Banner */}
+                    {isCheckingBarcode || barcodeLookupStatus === 'checking' ? (
+                      <div
+                        data-testid="barcode-lookup-checking-banner"
+                        className="p-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs flex items-center gap-2 text-slate-500 dark:text-slate-400"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600 shrink-0" />
+                        <span>Checking Saved Products & Live Catalog...</span>
                       </div>
                     ) : detectedProduct ? (
-                      <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 rounded-2xl flex items-center gap-3 animate-in fade-in">
+                      <div
+                        data-testid="barcode-recognized-banner"
+                        className="p-3.5 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 rounded-2xl flex items-center gap-3 animate-in fade-in"
+                      >
                         {detectedProduct.imageUrl ? (
                           <button
                             type="button"
@@ -4828,6 +4895,14 @@ export default function App() {
                             <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300 bg-emerald-200/60 dark:bg-emerald-900/60 px-2 py-0.5 rounded-full inline-block">
                               {detectedProduct.alternateMatches?.length > 0 ? 'Default Match' : 'Recognized Product'}
                             </span>
+                            {detectedProduct.source && (
+                              <span
+                                data-testid="barcode-recognized-source"
+                                className="text-[10px] font-bold text-slate-700 dark:text-slate-200 bg-white/80 dark:bg-slate-800/80 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full inline-block"
+                              >
+                                {String(detectedProduct.source).toLowerCase().includes('erply') ? 'Live Catalog' : 'Saved Products'}
+                              </span>
+                            )}
                             {detectedProduct.alternateMatches?.length > 0 && (
                               <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-100/80 dark:bg-indigo-950/70 px-2 py-0.5 rounded-full inline-block">
                                 +{detectedProduct.alternateMatches.length} Alternate {detectedProduct.alternateMatches.length === 1 ? 'Mapping' : 'Mappings'}
@@ -4850,11 +4925,21 @@ export default function App() {
                               </span>
                             )}
                           </div>
-                          <div className="font-bold text-slate-900 dark:text-white text-xs truncate">
+                          <div className="font-bold text-slate-900 dark:text-white text-xs break-words leading-snug">
                             {detectedProduct.name}
                           </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                            SKU: {detectedProduct.code || '—'} • ₱{Number(detectedProduct.priceWithVat || 0).toFixed(2)}
+                          <div className="text-[11px] text-slate-600 dark:text-slate-300 font-mono flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5">
+                            <span>SKU: {detectedProduct.code || '—'}</span>
+                            <span>•</span>
+                            <span>₱{Number(detectedProduct.priceWithVat || 0).toFixed(2)}</span>
+                            <span>•</span>
+                            <span>Unit: {detectedProduct.unit_name || detectedProduct.unitName || 'pc'}</span>
+                            {Number(detectedProduct.pieces_per_case || detectedProduct.piecesPerCase || 0) > 0 && (
+                              <>
+                                <span>•</span>
+                                <span>{Number(detectedProduct.pieces_per_case || detectedProduct.piecesPerCase)} pcs/case</span>
+                              </>
+                            )}
                           </div>
                           {detectedProduct.alternateMatches?.length > 0 && (
                             <div className="mt-1.5">
@@ -4873,7 +4958,10 @@ export default function App() {
                                     alternateMatchesCount: others.length
                                   };
                                   setDetectedProduct(nextProd);
-                                  if (nextProd.name) setCustomItemName(nextProd.name);
+                                  if (nextProd.name) {
+                                    setCustomItemName(nextProd.name);
+                                    lastAutoItemNameRef.current = nextProd.name;
+                                  }
                                   if (nextProd.unit_name || nextProd.unitName) {
                                     const u = (nextProd.unit_name || nextProd.unitName).toLowerCase();
                                     setUnitName(u.includes('case') ? 'case' : 'pc');
@@ -4896,8 +4984,37 @@ export default function App() {
                           )}
                         </div>
                       </div>
-                    ) : barcodeInput.trim() ? (
-                      <div className="p-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 rounded-2xl text-xs flex items-center gap-2 text-amber-800 dark:text-amber-200 animate-in fade-in">
+                    ) : barcodeLookupStatus === 'error' && barcodeInput.trim() && !isActiveNoBarcode ? (
+                      <div
+                        data-testid="barcode-lookup-error-banner"
+                        className="p-3 bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 rounded-2xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-rose-900 dark:text-rose-200 animate-in fade-in"
+                      >
+                        <div className="flex items-start gap-2 min-w-0">
+                          <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                          <div className="min-w-0">
+                            <div className="font-bold text-rose-950 dark:text-rose-100">
+                              Could not check the product catalog right now.
+                            </div>
+                            <div className="text-[11px] text-rose-800 dark:text-rose-300 leading-snug mt-0.5">
+                              Tap <strong>Retry Lookup</strong> to check again, or enter the item name above to continue.
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          data-testid="barcode-lookup-retry-btn"
+                          onClick={triggerImmediateBarcodeLookup}
+                          className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors shadow-2xs"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>Retry Lookup</span>
+                        </button>
+                      </div>
+                    ) : barcodeLookupStatus === 'not_found' && barcodeInput.trim() && !isActiveNoBarcode ? (
+                      <div
+                        data-testid="barcode-unregistered-banner"
+                        className="p-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 rounded-2xl text-xs flex items-center gap-2 text-amber-800 dark:text-amber-200 animate-in fade-in"
+                      >
                         <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                         <span>
                           Barcode not yet registered. You can enter the product name above so it appears as the Returned Item on the box label and return voucher! Admin staff will be notified to record the item details.

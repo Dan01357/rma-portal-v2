@@ -924,8 +924,17 @@ Each test scenario defines:
   * **Action**: Type or scan an existing barcode (e.g. `4801234165512`).
   * **Expected Behavior**:
     1. System queries the database and displays the recognized product card in green (`MH117P Mr. Muscle Toilet Bowl Cleaner...`).
-    2. The recognized product remains permanently displayed without disappearing or being overwritten by slower out-of-order responses from preceding keystrokes.
-    3. Accidental Enter keys from hardware scanners or keyboards do not prematurely submit or clear the form.
+    2. The recognized product remains permanently displayed without disappearing or being overwritten by slower out-of-order responses from preceding keystrokes (stale in-flight requests are aborted via `AbortController`).
+    3. Accidental Enter keys from hardware scanners or keyboards trigger immediate (`0ms`) lookup and do not prematurely submit or clear the form.
+
+- [ ] **TC-BC-REL-02 (Saved Products + Live Catalog API + Transient Failure Retry UX)**
+  * **Location**: Public Portal (`/`) -> Barcode Input & Lookup Status Banner
+  * **Action**: Test (1) a Saved Products barcode, (2) a Coworker Live Catalog (`erply_products`) barcode, (3) a simulated `503` / network failure followed by clicking **Retry Lookup**, and (4) a confirmed unregistered barcode.
+  * **Expected Behavior**:
+    1. Saved Products and Live Catalog barcodes immediately populate catalog description, SKU, unit, and pack size (`pcs/case`) with the matching source badge (`Saved Products` / `Live Catalog`).
+    2. On transient `503` / network error, the intake UI displays the rose connection-error banner (`"Could not check the product catalog right now."`) with a **Retry Lookup** button — NEVER falsely claiming `"Barcode not yet registered"`.
+    3. Clicking **Retry Lookup** resolves and populates the product immediately without deleting/re-typing any characters.
+    4. Only a confirmed unregistered barcode (`200 { found: false, confirmedUnregistered: true }`) displays the amber `"Barcode not yet registered"` banner.
 
 ---
 

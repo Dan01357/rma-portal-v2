@@ -13,6 +13,21 @@
 > - **Items #67–#69 (2026-12-11), Batch 2026-12-10 (Debit Claims Ledger Overhaul), & Batch 2026-12-11 (Customer RMA Lifecycle 6 Items):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/18-batch-2026-12-11-verification.spec.js`, 3/3 passed), unit tests (`tests/unit/dailyFollowUpHandler.test.mjs`, 9/9 passed), and `npm run lint:undef` (0/132 errors), including fixes for `ReferenceError: payload is not defined` in `api/_lib/dailyFollowUpHandler.js` (L571–L572) and the duplicate `linked-customer-rma-badge` rendered in the Actions column of `src/components/SupplierClaimsTab.jsx`.
 > - **Item #70 (2026-12-12), Batch 2026-12-11B, Batch 2026-12-12, & Batch 2026-12-12B:** **✅ FINISHED / COMPLETED** — Verified with zero-egress stateful Playwright mocks (`tests/20-batch-2026-12-12-verification.spec.js`, 4/4 passed, 0 MB live Supabase egress, no live Supabase Auth session required) & unit tests (`tests/unit/auditMatrixUpgrade.test.mjs`, 3/3 passed), including fix for stale `_savedProductsCache` invalidation on `'product-created'` and `'products-bulk-deleted'` in `src/services/catalogService.js`.
 > - **Item #71 (2026-12-14):** **✅ FINISHED / COMPLETED** — Manual Resend Initial RMA Alert Email verified with zero-egress Playwright (`tests/21-resend-initial-rma-email.spec.js`, 1/1 passed, strict console/network guards clean) & unit tests (`tests/unit/resendInitialRmaEmail.test.mjs`, 3/3 passed), plus `npm run lint:undef` (0/141 errors).
+> - **Item #72 (2026-12-15):** **✅ FINISHED / COMPLETED** — Fast, Consistent & Honest Barcode Lookup (Saved Products + Live Catalog API + Retry UX) verified with zero-egress Playwright (`tests/22-barcode-lookup-reliability.spec.js`, 1/1 passed, 0 unexpected console/pageerror logs) & unit tests (`tests/unit/barcodeLookupReliability.test.mjs`, 6/6 passed), plus `npm run lint:undef` (0/141 errors).
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-15 (Item #72 — SKIP)
+- **Status:** ✅ Verified via Playwright (`tests/22-barcode-lookup-reliability.spec.js`, 1/1 passed) & Unit Tests (`tests/unit/barcodeLookupReliability.test.mjs`, 6/6 passed)
+
+### 72. Fast, Consistent & Honest Barcode Lookup (Saved Products + Live Catalog API + Retry UX)
+- **Files Changed:** `api/_lib/lookupHandler.js`, `src/services/purchaseOrdersApi.js`, `src/services/catalogService.js`, `src/App.jsx`, `api/_lib/openapiRegistry.js`, `tests/unit/barcodeLookupReliability.test.mjs`, `tests/22-barcode-lookup-reliability.spec.js`
+- **Unit Verification:** `node --test tests/unit/barcodeLookupReliability.test.mjs` (6/6 passed).
+- **What to Verify with Playwright:**
+  1. **Saved Products (`database`) Match**: Scan/enter a Saved Products barcode (`4800194114516`) → assert `[data-testid="barcode-recognized-banner"]` displays immediately with catalog description, SKU (`OIS-060`), pack size (`24 pcs/case`), `[data-testid="barcode-recognized-source"]` = `Saved Products`, and `[data-testid="intake-item-name-input"]` auto-populates.
+  2. **Coworker Live Catalog API (`erply_api`) Match**: Scan/enter a Live Catalog barcode (`4806502720015`) → assert `[data-testid="barcode-recognized-banner"]` displays catalog description, SKU (`ERP-9910`), `[data-testid="barcode-recognized-source"]` = `Live Catalog`, and item name auto-populates.
+  3. **Transient Failure (`503 LOOKUP_UNAVAILABLE`) → Honest Error Banner + Retry Lookup**: Return `503` on initial + auto-retry attempts → assert `[data-testid="barcode-lookup-error-banner"]` renders with plain warehouse wording and `[data-testid="barcode-unregistered-banner"]` is **NOT** shown; click **Retry Lookup** (`[data-testid="barcode-lookup-retry-btn"]`) without editing the barcode → assert lookup succeeds immediately and populates catalog description & SKU.
+  4. **Confirmed Unregistered Barcode**: Return `200 { success: true, found: false, confirmedUnregistered: true }` → assert amber `[data-testid="barcode-unregistered-banner"]` renders and `[data-testid="barcode-lookup-error-banner"]` is not shown.
 
 ---
 

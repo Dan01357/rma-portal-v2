@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-14T07:43:40.085Z
+Generated At: 2026-12-15T01:32:46.082Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -104,6 +104,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 157349525b5c8508c70a751f24ae573def50b644197ce34774e339b6445b369a.json
 │   │   │   │   │   │           ├── 27075ce1378be2aac03210dd216e5789121e1a72086a13275df210cfff2ec384.json
 │   │   │   │   │   │           ├── 2bdc99db7a823cbdf1d4ffd7d5e9965f928f6a92f4e24f12043c5628c343a72a.json
+│   │   │   │   │   │           ├── 2f7c78eee1e0941fdfe8403d60cd3bd7ea411416f7827cc7a3ace700204de1f8.json
 │   │   │   │   │   │           ├── 343edba45815c2cdfab2cb7d325171fbebfb0fdb8834107f5560bfdcc39db4af.json
 │   │   │   │   │   │           ├── 4052954c965239165a92b890e4dc2ec52a60eb25d342ceb03fd209747fa0f854.json
 │   │   │   │   │   │           ├── 43c6759b7920b2a6b6e118ecdcd3c9c405b7d055afd2f86b8b2d84b72c1c1e3c.json
@@ -117,13 +118,16 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 6786978bd837b89453502bff3562cfab0e92d37e542049367b9ba2acd4a16813.json
 │   │   │   │   │   │           ├── 67dec1826565474f3fa0f13097030921d9760a7ca4d05a9fb2ebedf5cbaa3878.json
 │   │   │   │   │   │           ├── 6996eca1b35b0a38baac65e4f82f7ccfe62a26d751c005a5c2152ac1d36dc1d3.json
+│   │   │   │   │   │           ├── 7c259196613fd839a816616cf4b82b993282ff1cc770fa827e428e9385624d3e.json
 │   │   │   │   │   │           ├── 7fcebc7bceb7a6e2d368d87aa5f14429b57b45eac874f0ec449dab490e2e1b21.json
+│   │   │   │   │   │           ├── 802eda122218fa3ce35c89506a58de270635e42e2c4d2d1173b624a4580c4835.json
 │   │   │   │   │   │           ├── 8517dc75cbe232c018dda5bd060a9feaf070b1d4d27b325ca4fd61a476b4dc19.json
 │   │   │   │   │   │           ├── 86bc40a7fea971ce6a6eecd0263bfd1774abc0b5fc9697c098bea2ead39c3486.json
 │   │   │   │   │   │           ├── 896efad610fb2f80a7a6f4d4d8f57786213698886dc8c389efbc3064f10500ee.json
 │   │   │   │   │   │           ├── 8cdf9289ac3c79d92811c6607eb000bf03cf94f2b3eaa51fc318ef1217497fcd.json
 │   │   │   │   │   │           ├── 9018032cb842b0a860b3acebda06af332112a2d64b96efa178927b988d535a74.json
 │   │   │   │   │   │           ├── 9578d90cac0803b7343d6965349fbf22dc4d07c0f7617db261447e14a129a5f9.json
+│   │   │   │   │   │           ├── 97ea3cce4d9045d69d59aac9715987aff25549665a84b111203e07bce8efe533.json
 │   │   │   │   │   │           ├── b8f18090406962acde763b0a21783b4b94c9b67e83b74ddadcefcef734162960.json
 │   │   │   │   │   │           ├── bb9231239a6ec3e4397c7dc5bc05314bfa4c2f6463b1eda3fb542d7b21d5ec3c.json
 │   │   │   │   │   │           ├── cb768bfe940e7e2494fa091f0ef1d409ad8172cf42548a59eab5717a0f86d8df.json
@@ -131,9 +135,12 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── d960d477cd485fa6f2b98bcb56ad199bf780a3926289f33bfcfeb6f5d329efa7.json
 │   │   │   │   │   │           ├── de5f215a4b7905cb539d7e4d7ec20133104a1f9852b7674dc09139a507f75694.json
 │   │   │   │   │   │           ├── df49224805b1d7158f4638af787d8e586972bad791dfb5436957ecd25e956366.json
+│   │   │   │   │   │           ├── ebb55c0732b53c95b7d75446b5ef37d1f6ca978395e2801536ae0db1af5dc20d.json
 │   │   │   │   │   │           ├── ec058eb30c748e462035f46b8522ae81a606ccfd6cf325fc18528857d3ab4938.json
 │   │   │   │   │   │           ├── edd4c6772d7bc7ea0429c26cd6eb7d75b016e9dc4945b3b3176000dc584f8179.json
+│   │   │   │   │   │           ├── f3ff5f0844f7753ff622fe47b8a1a52c413776510ee59b7976d5d189209eb223.json
 │   │   │   │   │   │           ├── f733aeddffa8dc7048bc2fea0b78f6231b6e6a460be055475aed1c328fe38643.json
+│   │   │   │   │   │           ├── f998ee7da6f17ed31698a008bfd4b229002ecd64d6e7f15e41cbcc3ac06d330a.json
 │   │   │   │   │   │           └── f9ce87397c1c7560949169da3b333d29499abe67f0ed01378820870ebcd95422.json
 │   │   │   │   ├── .gfy-replace-bak-mkrvet80.tmp
 │   │   │   │   ├── last_query_stamp
@@ -286,6 +293,7 @@ rma-portal-v2/
 │   │   │   │   └── testUtils.js
 │   │   ├── unit/
 │   │   │   │   ├── auditMatrixUpgrade.test.mjs
+│   │   │   │   ├── barcodeLookupReliability.test.mjs
 │   │   │   │   ├── customerDirectoryAndDispatch.test.mjs
 │   │   │   │   ├── customerHubStageOverhaul.test.mjs
 │   │   │   │   ├── customerSupplierSeparation.test.mjs
@@ -320,6 +328,7 @@ rma-portal-v2/
 │   │   ├── 19-product-versioning-and-suppliers.spec.js
 │   │   ├── 20-batch-2026-12-12-verification.spec.js
 │   │   ├── 21-resend-initial-rma-email.spec.js
+│   │   ├── 22-barcode-lookup-reliability.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -4270,8 +4279,17 @@ Each test scenario defines:
   * **Action**: Type or scan an existing barcode (e.g. `4801234165512`).
   * **Expected Behavior**:
     1. System queries the database and displays the recognized product card in green (`MH117P Mr. Muscle Toilet Bowl Cleaner...`).
-    2. The recognized product remains permanently displayed without disappearing or being overwritten by slower out-of-order responses from preceding keystrokes.
-    3. Accidental Enter keys from hardware scanners or keyboards do not prematurely submit or clear the form.
+    2. The recognized product remains permanently displayed without disappearing or being overwritten by slower out-of-order responses from preceding keystrokes (stale in-flight requests are aborted via `AbortController`).
+    3. Accidental Enter keys from hardware scanners or keyboards trigger immediate (`0ms`) lookup and do not prematurely submit or clear the form.
+
+- [ ] **TC-BC-REL-02 (Saved Products + Live Catalog API + Transient Failure Retry UX)**
+  * **Location**: Public Portal (`/`) -> Barcode Input & Lookup Status Banner
+  * **Action**: Test (1) a Saved Products barcode, (2) a Coworker Live Catalog (`erply_products`) barcode, (3) a simulated `503` / network failure followed by clicking **Retry Lookup**, and (4) a confirmed unregistered barcode.
+  * **Expected Behavior**:
+    1. Saved Products and Live Catalog barcodes immediately populate catalog description, SKU, unit, and pack size (`pcs/case`) with the matching source badge (`Saved Products` / `Live Catalog`).
+    2. On transient `503` / network error, the intake UI displays the rose connection-error banner (`"Could not check the product catalog right now."`) with a **Retry Lookup** button — NEVER falsely claiming `"Barcode not yet registered"`.
+    3. Clicking **Retry Lookup** resolves and populates the product immediately without deleting/re-typing any characters.
+    4. Only a confirmed unregistered barcode (`200 { found: false, confirmedUnregistered: true }`) displays the amber `"Barcode not yet registered"` banner.
 
 ---
 
@@ -5620,6 +5638,21 @@ Each test scenario defines:
 > - **Items #67–#69 (2026-12-11), Batch 2026-12-10 (Debit Claims Ledger Overhaul), & Batch 2026-12-11 (Customer RMA Lifecycle 6 Items):** **✅ FINISHED / COMPLETED** — Verified with Playwright (`tests/18-batch-2026-12-11-verification.spec.js`, 3/3 passed), unit tests (`tests/unit/dailyFollowUpHandler.test.mjs`, 9/9 passed), and `npm run lint:undef` (0/132 errors), including fixes for `ReferenceError: payload is not defined` in `api/_lib/dailyFollowUpHandler.js` (L571–L572) and the duplicate `linked-customer-rma-badge` rendered in the Actions column of `src/components/SupplierClaimsTab.jsx`.
 > - **Item #70 (2026-12-12), Batch 2026-12-11B, Batch 2026-12-12, & Batch 2026-12-12B:** **✅ FINISHED / COMPLETED** — Verified with zero-egress stateful Playwright mocks (`tests/20-batch-2026-12-12-verification.spec.js`, 4/4 passed, 0 MB live Supabase egress, no live Supabase Auth session required) & unit tests (`tests/unit/auditMatrixUpgrade.test.mjs`, 3/3 passed), including fix for stale `_savedProductsCache` invalidation on `'product-created'` and `'products-bulk-deleted'` in `src/services/catalogService.js`.
 > - **Item #71 (2026-12-14):** **✅ FINISHED / COMPLETED** — Manual Resend Initial RMA Alert Email verified with zero-egress Playwright (`tests/21-resend-initial-rma-email.spec.js`, 1/1 passed, strict console/network guards clean) & unit tests (`tests/unit/resendInitialRmaEmail.test.mjs`, 3/3 passed), plus `npm run lint:undef` (0/141 errors).
+> - **Item #72 (2026-12-15):** **✅ FINISHED / COMPLETED** — Fast, Consistent & Honest Barcode Lookup (Saved Products + Live Catalog API + Retry UX) verified with zero-egress Playwright (`tests/22-barcode-lookup-reliability.spec.js`, 1/1 passed, 0 unexpected console/pageerror logs) & unit tests (`tests/unit/barcodeLookupReliability.test.mjs`, 6/6 passed), plus `npm run lint:undef` (0/141 errors).
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-15 (Item #72 — SKIP)
+- **Status:** ✅ Verified via Playwright (`tests/22-barcode-lookup-reliability.spec.js`, 1/1 passed) & Unit Tests (`tests/unit/barcodeLookupReliability.test.mjs`, 6/6 passed)
+
+### 72. Fast, Consistent & Honest Barcode Lookup (Saved Products + Live Catalog API + Retry UX)
+- **Files Changed:** `api/_lib/lookupHandler.js`, `src/services/purchaseOrdersApi.js`, `src/services/catalogService.js`, `src/App.jsx`, `api/_lib/openapiRegistry.js`, `tests/unit/barcodeLookupReliability.test.mjs`, `tests/22-barcode-lookup-reliability.spec.js`
+- **Unit Verification:** `node --test tests/unit/barcodeLookupReliability.test.mjs` (6/6 passed).
+- **What to Verify with Playwright:**
+  1. **Saved Products (`database`) Match**: Scan/enter a Saved Products barcode (`4800194114516`) → assert `[data-testid="barcode-recognized-banner"]` displays immediately with catalog description, SKU (`OIS-060`), pack size (`24 pcs/case`), `[data-testid="barcode-recognized-source"]` = `Saved Products`, and `[data-testid="intake-item-name-input"]` auto-populates.
+  2. **Coworker Live Catalog API (`erply_api`) Match**: Scan/enter a Live Catalog barcode (`4806502720015`) → assert `[data-testid="barcode-recognized-banner"]` displays catalog description, SKU (`ERP-9910`), `[data-testid="barcode-recognized-source"]` = `Live Catalog`, and item name auto-populates.
+  3. **Transient Failure (`503 LOOKUP_UNAVAILABLE`) → Honest Error Banner + Retry Lookup**: Return `503` on initial + auto-retry attempts → assert `[data-testid="barcode-lookup-error-banner"]` renders with plain warehouse wording and `[data-testid="barcode-unregistered-banner"]` is **NOT** shown; click **Retry Lookup** (`[data-testid="barcode-lookup-retry-btn"]`) without editing the barcode → assert lookup succeeds immediately and populates catalog description & SKU.
+  4. **Confirmed Unregistered Barcode**: Return `200 { success: true, found: false, confirmedUnregistered: true }` → assert amber `[data-testid="barcode-unregistered-banner"]` renders and `[data-testid="barcode-lookup-error-banner"]` is not shown.
 
 ---
 
@@ -6629,16 +6662,16 @@ When a delivery truck, return pallet, or customer shipment arrives at the wareho
 
 1. **Barcode / QR Code Capture**:
    * **Mobile Camera Scanning**: Tapping **"Scan with Phone Camera"** launches the integrated `html5-qrcode` camera overlay with automatic environment/back-camera selection (`facingMode: 'environment'`). The scanner continuously samples video frames at 10 FPS with a responsive QR viewfinder.
-   * **Hardware Barcode Scanners & Keyboard Entry**: Dock stations equipped with USB or Bluetooth HID handheld laser scanners (e.g., Keysys 2D Desktop Scanner) can scan directly into the `#barcode-input` field. An automatic 300ms debounce captures Code128, EAN-13, UPC-A, and custom QR codes.
+   * **Hardware Barcode Scanners & Keyboard Entry**: Dock stations equipped with USB or Bluetooth HID handheld laser scanners (e.g., Keysys 2D Desktop Scanner) can scan directly into the barcode input field. Pressing `Enter` (or completing a camera scan) triggers an **immediate (`0ms`)** lookup, while manual typing uses a crisp `200ms` debounce with `AbortController` cancellation so stale requests never overwrite newer scans.
    * **Quantity Multiplier**: Clerk increments or decrements quantity using the `+` / `-` stepper buttons (minimum 1, default 1).
 
-2. **Server-Side Catalog Resolution**:
-   * The barcode is sent to the serverless proxy endpoint `GET /api/v1/products/lookup?barcode=[code]`.
-   * **Priority 1**: Supabase `public.products` table (`barcode = code` or `code = code`).
-   * **Priority 2**: ERPLY POS/ERP live cloud catalog (`/data/erply_products` indexed across `ean_code`, `code2`, and SKU `code`).
+2. **Server-Side Catalog Resolution & Honest Error Handling**:
+   * The trimmed barcode is sent to the serverless proxy endpoint `GET /api/v1/products/lookup?barcode=[code]` (with automatic short-backoff retry and bounded timeouts).
+   * **Priority 1 (Saved Products)**: Supabase `public.products` table (`barcode = code` or `code ILIKE code`) with 1 automatic retry on transient DB errors.
+   * **Priority 2 (Coworker's Live Catalog API)**: ERPLY POS/ERP live cloud catalog (`/data/erply_products`) probed **in parallel** across `ean_code` > `code2` > `code` within a bounded `3.5s` total timeout budget so serverless functions never time out.
    * **Priority 3**: Verified Wholesale Catalog fallback (`BON-FT-200`, `KEY-POS-T1`, `A2Z-BOX-M`, etc.).
-   * If recognized, product name, net unit price, 12% VAT price, supplier, unit of measure (`pc`, `box`, `roll`, `unit`), and assigned Customer Account Executive (AE) auto-populate instantly.
-   * If uncatalogued, the portal flags the submission as `Unidentified Item`, allowing intake to continue without blocking dock operations while queueing the item for Admin SKU enrichment.
+   * If recognized, the canonical catalog product description, SKU, net/VAT unit price, unit of measure (`pc`, `case`), and pack size (`pcs/case`) auto-populate immediately alongside a source badge (`Saved Products` or `Live Catalog`).
+   * **Transient Outage vs. Confirmed Unregistered**: If Supabase or Coworker's Live Catalog API is temporarily unreachable, the endpoint returns `HTTP 503 LOOKUP_UNAVAILABLE` (never a false "not registered"), and the intake UI displays an honest error banner with a 1-click **Retry Lookup** button so operators never have to delete and re-type characters. Only when **both** Saved Products and Live Catalog confirm zero matches (`confirmedUnregistered: true`) does the portal show the amber `"Barcode not yet registered"` banner.
 
 3. **Tap-First Dual-Zone Photo Capture & Google Drive Subfolder Architecture**:
    * **Zone 1: Damaged Product Photo (Required)**: Max 3 photos of damaged carton, crushed packaging, or broken product seals. Files are compressed via client-side WebP canvas to $< 180\text{KB}$.
@@ -17402,54 +17435,80 @@ async function loadKnownGpsAnchors() {
   return DEFAULT_KNOWN_GPS_LOCATIONS;
 }
 
+let _cachedCatalogApiKey = null;
+let _cachedCatalogApiKeyAt = 0;
+const CATALOG_API_KEY_TTL_MS = 5 * 60 * 1000;
+const SUPABASE_LOOKUP_TIMEOUT_MS = 2500;
+const SUPABASE_RETRY_DELAY_MS = 250;
+const ERPLY_TOTAL_TIMEOUT_MS = 3500;
+const CACHE_WRITE_TIMEOUT_MS = 1000;
+
+function sleepMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isRealCatalogApiKey(val) {
+  const s = String(val || '').trim();
+  return Boolean(s && s !== 'pk_live_po_cloud_db_2026_dev_key');
+}
+
 /**
  * Retrieve the Laravel Cloud API Key:
  * 1. Checks server environment variables (EXTERNAL_CATALOG_API_KEY, etc.)
- * 2. Fallback to Supabase products table (__CONFIG_PO_API_KEY__) saved by Admin in Settings
+ * 2. Returns warm-lambda cached key (5 min TTL)
+ * 3. Parallel fallback to Supabase products (__CONFIG_PO_API_KEY__) and rma_settings
  */
-async function getCatalogApiKey() {
-  const envKey = process.env.EXTERNAL_CATALOG_API_KEY || 
-                 process.env.EXTERNAL_API_KEY_DANILO || 
-                 process.env.VITE_EXTERNAL_API_KEY_DANILO || 
-                 process.env.PO_API_KEY || 
+async function getCatalogApiKey(supabaseClient = supabase) {
+  const envKey = process.env.EXTERNAL_CATALOG_API_KEY ||
+                 process.env.EXTERNAL_API_KEY_DANILO ||
+                 process.env.VITE_EXTERNAL_API_KEY_DANILO ||
+                 process.env.PO_API_KEY ||
                  process.env.VITE_PO_API_KEY;
 
-  if (envKey && envKey.trim() && envKey.trim() !== 'pk_live_po_cloud_db_2026_dev_key') {
+  if (isRealCatalogApiKey(envKey)) {
     return envKey.trim();
   }
 
-  const withTimeout = (p, ms = 3000) => Promise.race([
-    p,
+  const now = Date.now();
+  if (_cachedCatalogApiKey && now - _cachedCatalogApiKeyAt < CATALOG_API_KEY_TTL_MS) {
+    return _cachedCatalogApiKey;
+  }
+
+  const withTimeout = (p, ms = 1500) => Promise.race([
+    p.catch(() => ({ data: null })),
     new Promise((resolve) => setTimeout(() => resolve({ data: null }), ms))
   ]);
 
   try {
-    const { data } = await withTimeout(
-      supabase
-        .from('products')
-        .select('code')
-        .eq('barcode', '__CONFIG_PO_API_KEY__')
-        .maybeSingle()
-    );
+    const [prodRes, settingRes] = await Promise.all([
+      withTimeout(
+        supabaseClient
+          .from('products')
+          .select('code')
+          .eq('barcode', '__CONFIG_PO_API_KEY__')
+          .maybeSingle(),
+        1500
+      ),
+      withTimeout(
+        supabaseClient
+          .from('rma_settings')
+          .select('value')
+          .eq('key', 'EXTERNAL_API_KEY_DANILO')
+          .maybeSingle(),
+        1500
+      )
+    ]);
 
-    if (data?.code && data.code.trim() && data.code.trim() !== 'pk_live_po_cloud_db_2026_dev_key') {
-      return data.code.trim();
+    if (isRealCatalogApiKey(prodRes?.data?.code)) {
+      _cachedCatalogApiKey = prodRes.data.code.trim();
+      _cachedCatalogApiKeyAt = Date.now();
+      return _cachedCatalogApiKey;
     }
-  } catch (e) {
-    // Quiet catch
-  }
 
-  try {
-    const { data: settingData } = await withTimeout(
-      supabase
-        .from('rma_settings')
-        .select('value')
-        .eq('key', 'EXTERNAL_API_KEY_DANILO')
-        .maybeSingle()
-    );
-
-    if (settingData?.value && typeof settingData.value === 'string' && settingData.value.trim() !== 'pk_live_po_cloud_db_2026_dev_key') {
-      return settingData.value.trim();
+    if (typeof settingRes?.data?.value === 'string' && isRealCatalogApiKey(settingRes.data.value)) {
+      _cachedCatalogApiKey = settingRes.data.value.trim();
+      _cachedCatalogApiKeyAt = Date.now();
+      return _cachedCatalogApiKey;
     }
   } catch (e) {
     // Quiet catch
@@ -17566,12 +17625,12 @@ function selectBestProductMatch(rows, cleanQuery) {
   };
 }
 
-async function cacheErplyProductSafely(normalized) {
+async function cacheErplyProductSafely(normalized, supabaseClient = supabase) {
   const cleanBarcode = String(normalized?.barcode || '').trim();
   if (!cleanBarcode) return;
   const cleanCode = normalized?.code ? String(normalized.code).trim() : null;
 
-  const { data: existingRows } = await supabase
+  const { data: existingRows } = await supabaseClient
     .from('products')
     .select('id')
     .eq('barcode', cleanBarcode)
@@ -17591,11 +17650,176 @@ async function cacheErplyProductSafely(normalized) {
   };
 
   if (existingRows && existingRows.length > 0) {
-    await supabase.from('products').update(payload).eq('id', existingRows[0].id);
+    await supabaseClient.from('products').update(payload).eq('id', existingRows[0].id);
     return;
   }
 
-  await supabase.from('products').insert(payload);
+  await supabaseClient.from('products').insert(payload);
+}
+
+/**
+ * Query Supabase `products` for a trimmed barcode or case-insensitive SKU (`code`).
+ * Runs two clean indexed queries in parallel with a bounded timeout and retries ONCE
+ * on transient DB errors/timeouts so a momentary glitch never masquerades as "not registered".
+ */
+export async function querySupabaseProductsWithRetry(
+  cleanBarcode,
+  {
+    supabaseClient = supabase,
+    timeoutMs = SUPABASE_LOOKUP_TIMEOUT_MS,
+    retryDelayMs = SUPABASE_RETRY_DELAY_MS
+  } = {}
+) {
+  const runOnce = async () => {
+    let timerId = null;
+    try {
+      const queryWork = Promise.all([
+        supabaseClient
+          .from('products')
+          .select('*')
+          .eq('barcode', cleanBarcode)
+          .limit(50),
+        supabaseClient
+          .from('products')
+          .select('*')
+          .ilike('code', cleanBarcode)
+          .limit(50)
+      ]);
+
+      const timeoutPromise = new Promise((_, reject) => {
+        timerId = setTimeout(() => reject(new Error('Supabase product lookup timed out')), timeoutMs);
+      });
+
+      const [byBarcodeRes, byCodeRes] = await Promise.race([queryWork, timeoutPromise]);
+
+      if (byBarcodeRes?.error || byCodeRes?.error) {
+        const err = byBarcodeRes?.error || byCodeRes?.error;
+        return { rows: [], error: err };
+      }
+
+      const merged = [];
+      const seen = new Set();
+      for (const row of [...(byBarcodeRes?.data || []), ...(byCodeRes?.data || [])]) {
+        if (!row) continue;
+        const dedupeKey = row.id != null
+          ? `id:${row.id}`
+          : `${String(row.barcode || '').trim()}::${String(row.code || '').trim().toLowerCase()}`;
+        if (!seen.has(dedupeKey)) {
+          seen.add(dedupeKey);
+          merged.push(row);
+        }
+      }
+      return { rows: merged, error: null };
+    } catch (err) {
+      return { rows: [], error: err };
+    } finally {
+      if (timerId) clearTimeout(timerId);
+    }
+  };
+
+  let attempt = await runOnce();
+  if (attempt.error) {
+    if (retryDelayMs > 0) {
+      await sleepMs(retryDelayMs);
+    }
+    attempt = await runOnce();
+  }
+
+  return {
+    rows: attempt.rows || [],
+    dbHealthy: !attempt.error,
+    dbError: attempt.error ? (attempt.error.message || String(attempt.error)) : null
+  };
+}
+
+/**
+ * Parallelized ERPLY `erply_products` lookup bounded by a single safe total timeout budget.
+ * Probes `ean_code` (priority 0), `code2` (priority 1), and `code` (priority 2) across
+ * deduplicated case variations simultaneously, returning the highest-priority match and
+ * reporting whether ERPLY was actually reachable (`erplyHealthy`).
+ */
+export async function queryErplyCatalogParallel(
+  cleanBarcode,
+  {
+    apiKey,
+    baseUrl,
+    fetchImpl = fetch,
+    totalTimeoutMs = ERPLY_TOTAL_TIMEOUT_MS
+  } = {}
+) {
+  const cols = 'id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers';
+  const codeCandidates = Array.from(new Set([cleanBarcode, cleanBarcode.toUpperCase(), cleanBarcode.toLowerCase()]));
+  const fields = ['ean_code', 'code2', 'code'];
+
+  const probes = [];
+  fields.forEach((field, priority) => {
+    codeCandidates.forEach((code, candidateIdx) => {
+      probes.push({
+        field,
+        code,
+        priority,
+        candidateIdx,
+        url: `${baseUrl}/data/erply_products?${field}=${encodeURIComponent(code)}&columns=${cols}`
+      });
+    });
+  });
+
+  const controller = new AbortController();
+  let timedOut = false;
+  const timerId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, totalTimeoutMs);
+
+  let anyHealthyResponse = false;
+  let lastError = null;
+  const matches = [];
+
+  try {
+    await Promise.all(
+      probes.map(async (probe) => {
+        try {
+          const response = await fetchImpl(probe.url, {
+            headers: { 'X-API-Key': apiKey, Accept: 'application/json' },
+            signal: controller.signal
+          });
+
+          if (!response || !response.ok) {
+            lastError = `ERPLY HTTP ${response?.status || 'UNKNOWN'}`;
+            return;
+          }
+
+          const json = await response.json();
+          anyHealthyResponse = true;
+          if (Array.isArray(json?.data) && json.data.length > 0) {
+            matches.push({
+              priority: probe.priority,
+              candidateIdx: probe.candidateIdx,
+              item: json.data[0]
+            });
+            // Top-priority exact ean_code match on the primary candidate: abort slower lower-priority probes
+            if (probe.priority === 0 && probe.candidateIdx === 0) {
+              controller.abort();
+            }
+          }
+        } catch (err) {
+          if (err?.name === 'AbortError' && !timedOut) {
+            return;
+          }
+          lastError = timedOut ? 'ERPLY lookup timed out' : (err?.message || 'ERPLY network error');
+        }
+      })
+    );
+  } finally {
+    clearTimeout(timerId);
+  }
+
+  matches.sort((a, b) => (a.priority - b.priority) || (a.candidateIdx - b.candidateIdx));
+  return {
+    matchedItem: matches[0]?.item || null,
+    erplyHealthy: anyHealthyResponse,
+    erplyError: anyHealthyResponse ? null : (lastError || 'ERPLY catalog unavailable')
+  };
 }
 
 /**
@@ -17606,16 +17830,25 @@ async function cacheErplyProductSafely(normalized) {
  * so anonymous dock workers, mobile phones, and incognito sessions
  * never need client-side credentials.
  */
-export default async function handler(req, res) {
-  setCorsHeaders(res);
+export function createLookupHandler(deps = {}) {
+  const supabaseClient = deps.supabaseClient || supabase;
+  const fetchImpl = deps.fetchImpl || fetch;
+  const supabaseTimeoutMs = deps.supabaseTimeoutMs ?? SUPABASE_LOOKUP_TIMEOUT_MS;
+  const supabaseRetryDelayMs = deps.supabaseRetryDelayMs ?? SUPABASE_RETRY_DELAY_MS;
+  const erplyTotalTimeoutMs = deps.erplyTotalTimeoutMs ?? ERPLY_TOTAL_TIMEOUT_MS;
+  const cacheWriteTimeoutMs = deps.cacheWriteTimeoutMs ?? CACHE_WRITE_TIMEOUT_MS;
+  const resolveApiKey = deps.getCatalogApiKey || (() => getCatalogApiKey(supabaseClient));
 
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
-  }
+  return async function handler(req, res) {
+    setCorsHeaders(res);
 
-  if (req.method !== 'GET') {
-    return sendJson(res, 405, { success: false, error: 'METHOD_NOT_ALLOWED', message: `Method ${req.method} not allowed.` });
-  }
+    if (req.method === 'OPTIONS') {
+      return res.status(200).end();
+    }
+
+    if (req.method !== 'GET') {
+      return sendJson(res, 405, { success: false, error: 'METHOD_NOT_ALLOWED', message: `Method ${req.method} not allowed.` });
+    }
 
   const actionParam = String(req.query?.action || '').trim().toLowerCase();
   if (actionParam === 'reverse-geocode') {
@@ -17856,28 +18089,36 @@ export default async function handler(req, res) {
     }
 
     try {
-      // 1. Check Supabase 'products' table first (Priority 1) — evaluate all matching rows for Many-to-Many default matching
-      const { data: supaProds, error: supaErr } = await supabase
-        .from('products')
-        .select('*')
-        .or(`barcode.eq.${cleanBarcode},code.ilike.${cleanBarcode}`)
-        .limit(50);
+      // 1. Check Supabase 'products' table first (Priority 1) with 1 automatic retry on transient DB error
+      const {
+        rows: supaProds,
+        dbHealthy,
+        dbError
+      } = await querySupabaseProductsWithRetry(cleanBarcode, {
+        supabaseClient,
+        timeoutMs: supabaseTimeoutMs,
+        retryDelayMs: supabaseRetryDelayMs
+      });
 
-      if (!supaErr && supaProds && supaProds.length > 0) {
+      if (dbHealthy && supaProds.length > 0) {
         const { primary, alternates, matchedBy } = selectBestProductMatch(supaProds, cleanBarcode);
         if (primary) {
           const normalizedPrimary = normalizeLookupItem(primary, 'database');
           const normalizedAlternates = alternates.map((alt) => normalizeLookupItem(alt, 'database'));
 
-          // Case B: fetch sibling barcodes sharing the same SKU (for Old <-> New barcode awareness)
+          // Case B: fetch sibling barcodes sharing the same SKU (bounded so it never stalls lookup)
           let linkedBarcodes = [];
           try {
             if (normalizedPrimary.code) {
-              const { data: skuSiblings } = await supabase
+              const siblingQuery = supabaseClient
                 .from('products')
                 .select('id, barcode, code, name, barcode_role, replaces_barcode, replaced_by_barcode, created_at')
                 .ilike('code', normalizedPrimary.code)
                 .limit(25);
+              const { data: skuSiblings } = await Promise.race([
+                siblingQuery,
+                new Promise((resolve) => setTimeout(() => resolve({ data: [] }), 1200))
+              ]);
               if (Array.isArray(skuSiblings)) {
                 linkedBarcodes = skuSiblings
                   .filter((s) => s && String(s.barcode || '').trim() !== String(normalizedPrimary.barcode || '').trim() && !s.name?.startsWith('[DELETED]'))
@@ -17912,60 +18153,32 @@ export default async function handler(req, res) {
         }
       }
 
-      // 2. Query Coworker's Live Catalog API (erply_products) securely from server
-      const key = await getCatalogApiKey();
+      // 2. Query Coworker's Live Catalog API (erply_products) in parallel with bounded total timeout
+      const key = await resolveApiKey();
       const baseUrl = process.env.PO_API_URL || process.env.VITE_PO_API_URL || 'https://purchase-order-db-production-ff1oho.laravel.cloud/api/v1';
-      const codeCandidates = Array.from(new Set([cleanBarcode, cleanBarcode.toUpperCase(), cleanBarcode.toLowerCase()]));
-      let matchedItem = null;
-
-      for (const code of codeCandidates) {
-        // Priority A: Direct equality on ean_code (Manufacturer / Retail Barcode)
-        try {
-          const eanUrl = `${baseUrl}/data/erply_products?ean_code=${encodeURIComponent(code)}&columns=id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers`;
-          const rEan = await fetch(eanUrl, { headers: { 'X-API-Key': key, 'Accept': 'application/json' }, signal: AbortSignal.timeout(4500) });
-          if (rEan.ok) {
-            const jEan = await rEan.json();
-            if (jEan.data && jEan.data.length > 0) {
-              matchedItem = jEan.data[0];
-              break;
-            }
-          }
-        } catch (e) {}
-
-        // Priority B: Direct equality on code2 (Secondary Barcode / UPC)
-        try {
-          const code2Url = `${baseUrl}/data/erply_products?code2=${encodeURIComponent(code)}&columns=id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers`;
-          const r2 = await fetch(code2Url, { headers: { 'X-API-Key': key, 'Accept': 'application/json' }, signal: AbortSignal.timeout(4500) });
-          if (r2.ok) {
-            const j2 = await r2.json();
-            if (j2.data && j2.data.length > 0) {
-              matchedItem = j2.data[0];
-              break;
-            }
-          }
-        } catch (e) {}
-
-        // Priority C: Direct equality on code (Internal SKU)
-        try {
-          const skuUrl = `${baseUrl}/data/erply_products?code=${encodeURIComponent(code)}&columns=id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers`;
-          const rSku = await fetch(skuUrl, { headers: { 'X-API-Key': key, 'Accept': 'application/json' }, signal: AbortSignal.timeout(4500) });
-          if (rSku.ok) {
-            const jSku = await rSku.json();
-            if (jSku.data && jSku.data.length > 0) {
-              matchedItem = jSku.data[0];
-              break;
-            }
-          }
-        } catch (e) {}
-      }
+      const {
+        matchedItem,
+        erplyHealthy,
+        erplyError
+      } = await queryErplyCatalogParallel(cleanBarcode, {
+        apiKey: key,
+        baseUrl,
+        fetchImpl,
+        totalTimeoutMs: erplyTotalTimeoutMs
+      });
 
       if (matchedItem) {
         const normalized = normalizeLookupItem(matchedItem, 'erply_api', cleanBarcode);
 
-        // Cache into Supabase safely by (barcode, code) without overwriting sibling SKU mappings
-        try {
-          await cacheErplyProductSafely(normalized);
-        } catch (err) {}
+        // Cache into Supabase safely (bounded timeout, only when DB is healthy)
+        if (dbHealthy) {
+          try {
+            await Promise.race([
+              cacheErplyProductSafely(normalized, supabaseClient),
+              sleepMs(cacheWriteTimeoutMs)
+            ]);
+          } catch (err) {}
+        }
 
         return sendJson(res, 200, {
           success: true,
@@ -17976,8 +18189,8 @@ export default async function handler(req, res) {
       }
 
       // 3. Wholesale Verified Catalog Fallback (INITIAL_PRODUCTS)
-      const mock = INITIAL_PRODUCTS.find(p => 
-        p.barcode === cleanBarcode || 
+      const mock = INITIAL_PRODUCTS.find(p =>
+        p.barcode === cleanBarcode ||
         (p.sku && p.sku.toLowerCase() === cleanBarcode.toLowerCase())
       );
 
@@ -17990,16 +18203,46 @@ export default async function handler(req, res) {
         });
       }
 
-      // 4. Not registered anywhere
+      // 4. Never masquerade a DB or Live Catalog outage as "not registered"
+      if (!dbHealthy || !erplyHealthy) {
+        const degradedSources = [];
+        if (!dbHealthy) degradedSources.push('database');
+        if (!erplyHealthy) degradedSources.push('erply_api');
+        console.warn('Product lookup degraded (returning 503):', {
+          barcode: cleanBarcode,
+          degradedSources,
+          dbError,
+          erplyError
+        });
+        return sendJson(res, 503, {
+          success: false,
+          found: false,
+          error: 'LOOKUP_UNAVAILABLE',
+          retryable: true,
+          degradedSources,
+          product: null,
+          message: 'Product catalog lookup is temporarily unavailable. Please retry lookup.'
+        });
+      }
+
+      // 5. Confirmed not registered in BOTH Saved Products & Live Catalog API
       return sendJson(res, 200, {
         success: true,
         found: false,
+        confirmedUnregistered: true,
         product: null,
         message: `Barcode "${cleanBarcode}" is not registered in the catalog.`
       });
     } catch (err) {
       console.error('Error during product lookup proxy:', err);
-      return sendJson(res, 500, { success: false, error: 'SERVER_ERROR', message: err.message });
+      return sendJson(res, 503, {
+        success: false,
+        found: false,
+        error: 'LOOKUP_UNAVAILABLE',
+        retryable: true,
+        product: null,
+        message: err?.message || 'Product catalog lookup failed. Please retry lookup.'
+      });
     }
   }
 
@@ -18109,7 +18352,11 @@ export default async function handler(req, res) {
     error: 'BAD_REQUEST',
     message: 'Provide either ?barcode=[code] or ?search=[term].'
   });
+  };
 }
+
+const defaultLookupHandler = createLookupHandler();
+export default defaultLookupHandler;
 
 --- END FILE: api/_lib/lookupHandler.js ---
 
@@ -18460,6 +18707,9 @@ Retained for backwards-compatible REST API clients only; the streamlined portal 
       - **Simplified 3-Status Lifecycle + Multi-Chip Deduction SI #(s)**: Standardized all ledgers & \`/api/v1/credit-memos\` (\`GET\`, \`POST\`, \`PATCH\`) on \`generated\`, \`settled\`, and \`cancelled\` (removed \`acknowledged\`) with optional 0, 1, or multiple \`deduction_si_numbers\` chips + Admin Delete/Void on Debit Claims.
       - **6 Separated Live & Sandbox Logs**: Admin Sidebar separates **Customer Hub** (\`Customer Returns\`, \`Customer Credit Memos\`, \`Customer Replacements\`) and **Supplier RTV** (\`Supplier Claims (RTV)\`, \`Debit Claims Ledger\`, \`Supplier Replacements\`) for Live Operations strictly (\`!isTestRecord\`), mirrored 1:1 inside **Test Mode Sandbox** (\`isTestRecord === true\`).
       - **4 Dedicated Ledger \`.xlsx\` Reports & Auto-Email Scheduling (\`POST /api/send-email?action=ledger-report\`)**: Supports \`ledgerType\` = \`supplier_debit_claims\`, \`supplier_replacements\`, \`customer_credit_memos\`, \`customer_replacements\` for manual download/email and **disabled-by-default** auto-send schedules (\`rma_settings.ledger_reports_schedule_config\`), with recipients defaulting to \`new_rma\` and strict Live vs. Test Mode isolation.
+    - **2026-12-15 Fast, Consistent & Honest Barcode Lookup (\`GET /api/v1/products/lookup?barcode=...\`)**:
+      - **Zero False "Not Registered" on Outages**: Mode 1 single barcode lookup retries transient Supabase \`products\` errors once (2.5s timeout/attempt) and probes Coworker's Live Catalog API (\`erply_products\`) in parallel across \`ean_code\` > \`code2\` > \`code\` under a bounded 3.5s total timeout budget. Returns **\`HTTP 503\`** (\`error: 'LOOKUP_UNAVAILABLE'\`, \`retryable: true\`, \`degradedSources\`) whenever either backing catalog is unreachable and no healthy match was found; returns \`HTTP 200 { success: true, found: false, confirmedUnregistered: true }\` only when both Saved Products and Live Catalog responded cleanly with zero matches.
+      - **Client Resilience & Canonical Description**: \`catalogService.lookupProduct\` / \`findProduct\` support \`AbortSignal\`, bounded timeouts, 1x short-backoff retry, parallel client fallback, and zero negative/error caching. \`submitReport\` prefers the canonical catalog description when auto-resolving a previously unknown product (unless explicitly overridden). Intake UI renders an honest error banner with a 1-click **Retry Lookup** button instead of falsely claiming a barcode is unregistered.
     - **2026-12-11 Unique Barcode / Multi-Barcode SKU Mapping & Display-Only Multi-Supplier View**:
       - \`public.products\` maintains strict single-row-per-barcode uniqueness (**1 Barcode = 1 Row**; saving an updated SKU for an existing barcode updates that barcode's row with zero 400/409 errors) while allowing **1 SKU → Multiple Barcodes** (a new barcode with an existing SKU creates a separate catalog row).
       - \`GET /api/v1/products/lookup?barcode=...\` and \`catalogService.findProduct\` resolve barcodes unambiguously and return \`matchedBy\`, \`alternateMatchesCount\`, and \`alternateMatches\` when looking up an SKU shared across multiple barcodes.
@@ -23401,8 +23651,11 @@ export default function App() {
     try {
       const parsedQr = parsePortalQrPayload(rawCode);
       if (!parsedQr?.rmaNumber) {
+        const scannedClean = String(rawCode || '').replace(/[\r\n]/g, '').trim();
         setPortalScanAlert(null);
-        setBarcodeInput(rawCode);
+        instantBarcodeLookupRef.current = true;
+        setBarcodeInput(scannedClean);
+        setBarcodeLookupRetryTick((n) => n + 1);
         return;
       }
 
@@ -24329,6 +24582,11 @@ export default function App() {
   const lastAutoSupplierRef = useRef('');
   const [detectedProduct, setDetectedProduct] = useState(null);
   const [isCheckingBarcode, setIsCheckingBarcode] = useState(false);
+  const [barcodeLookupStatus, setBarcodeLookupStatus] = useState('idle'); // 'idle' | 'checking' | 'found' | 'not_found' | 'error'
+  const [barcodeLookupError, setBarcodeLookupError] = useState(null);
+  const [barcodeLookupRetryTick, setBarcodeLookupRetryTick] = useState(0);
+  const instantBarcodeLookupRef = useRef(false);
+  const lastAutoItemNameRef = useRef('');
   const [quantity, setQuantity] = useState(1);
   const [unitName, setUnitName] = useState('pc');
   const [piecesPerCaseInput, setPiecesPerCaseInput] = useState('');
@@ -25050,12 +25308,27 @@ export default function App() {
     };
   }, [isAdminView]);
 
-  // Check barcode whenever user stops typing to show recognized product name + image
+  // Trigger immediate barcode lookup (e.g. Retry Lookup button, scanner Enter, or camera scan)
+  const triggerImmediateBarcodeLookup = () => {
+    const clean = barcodeInput.trim();
+    if (!clean || isUnlabeledItem || isUnlabeledBarcode(clean)) return;
+    instantBarcodeLookupRef.current = true;
+    setBarcodeLookupRetryTick((n) => n + 1);
+  };
+
+  // Check barcode whenever scanned or user stops typing to show recognized catalog description, SKU, unit & pack size
   useEffect(() => {
     const clean = barcodeInput.trim();
-    if (!clean) {
+    const isSynthetic = Boolean(isUnlabeledItem || isUnlabeledBarcode(clean) || /^(RMA-|MANIFEST)/i.test(clean));
+    if (!clean || isSynthetic) {
+      instantBarcodeLookupRef.current = false;
       setDetectedProduct(null);
-      setCustomItemName('');
+      setBarcodeLookupStatus('idle');
+      setBarcodeLookupError(null);
+      if (!clean) {
+        setCustomItemName('');
+        lastAutoItemNameRef.current = '';
+      }
       setItemSupplierName((prev) => (prev === lastAutoSupplierRef.current ? '' : prev));
       lastAutoSupplierRef.current = '';
       setIsCheckingBarcode(false);
@@ -25063,48 +25336,70 @@ export default function App() {
     }
 
     let isCurrent = true;
+    const controller = new AbortController();
+    const delayMs = instantBarcodeLookupRef.current ? 0 : 200;
+    instantBarcodeLookupRef.current = false;
+
     setIsCheckingBarcode(true);
+    setBarcodeLookupStatus('checking');
+    setBarcodeLookupError(null);
 
     const timer = setTimeout(async () => {
       try {
-        const found = await catalogService.findProduct(clean);
-        // Guard against race conditions: only update if this request is still the active one
-        if (!isCurrent) return;
-        setDetectedProduct(found);
-        if (found?.name) {
-          setCustomItemName(found.name);
-        }
-        if (found?.unit_name || found?.unitName) {
-          const u = (found.unit_name || found.unitName).toLowerCase();
-          setUnitName(u.includes('case') ? 'case' : 'pc');
-        }
-        const foundPcs = Number(found?.pieces_per_case || found?.piecesPerCase || 0);
-        if (foundPcs > 0) {
-          setPiecesPerCaseInput(String(foundPcs));
-        } else {
+        const result = await catalogService.lookupProduct(clean, { signal: controller.signal });
+        if (!isCurrent || controller.signal.aborted) return;
+
+        if (result.status === 'found' && result.product) {
+          const found = result.product;
+          setDetectedProduct(found);
+          setBarcodeLookupStatus('found');
+          setBarcodeLookupError(null);
+          if (found.name) {
+            setCustomItemName(found.name);
+            lastAutoItemNameRef.current = found.name;
+          }
+          if (found.unit_name || found.unitName) {
+            const u = String(found.unit_name || found.unitName).toLowerCase();
+            setUnitName(u.includes('case') ? 'case' : 'pc');
+          }
+          const foundPcs = Number(found.pieces_per_case || found.piecesPerCase || 0);
+          setPiecesPerCaseInput(foundPcs > 0 ? String(foundPcs) : '');
+          // Supplier RTV mode intentionally defaults supplier_name to "Pending Assignment"
+          // rather than auto-filling from catalog/erply_products lookups.
+          if (isSupplierRtvPortal) {
+            setItemSupplierName((prev) => (prev === lastAutoSupplierRef.current ? '' : prev));
+            lastAutoSupplierRef.current = '';
+          }
+        } else if (result.status === 'not_found') {
+          setDetectedProduct(null);
+          setBarcodeLookupStatus('not_found');
+          setBarcodeLookupError(null);
+          setCustomItemName((prev) => (prev === lastAutoItemNameRef.current ? '' : prev));
+          lastAutoItemNameRef.current = '';
           setPiecesPerCaseInput('');
-        }
-        // Supplier RTV mode intentionally defaults supplier_name to "Pending Assignment"
-        // rather than auto-filling from catalog/erply_products lookups.
-        if (isSupplierRtvPortal) {
-          setItemSupplierName((prev) => (prev === lastAutoSupplierRef.current ? '' : prev));
-          lastAutoSupplierRef.current = '';
+        } else {
+          setDetectedProduct(null);
+          setBarcodeLookupStatus('error');
+          setBarcodeLookupError(result.error || 'Could not reach the product catalog right now.');
         }
       } catch (e) {
-        if (!isCurrent) return;
+        if (!isCurrent || controller.signal.aborted || e?.name === 'AbortError') return;
         setDetectedProduct(null);
+        setBarcodeLookupStatus('error');
+        setBarcodeLookupError(e?.message || 'Could not reach the product catalog right now.');
       } finally {
-        if (isCurrent) {
+        if (isCurrent && !controller.signal.aborted) {
           setIsCheckingBarcode(false);
         }
       }
-    }, 300);
+    }, delayMs);
 
     return () => {
       isCurrent = false;
       clearTimeout(timer);
+      controller.abort();
     };
-  }, [barcodeInput]);
+  }, [barcodeInput, barcodeLookupRetryTick, isUnlabeledItem]);
 
   // Accurate GPS Location capture (Filters out desktop IP geolocation with > 150m inaccuracies)
   const captureAccurateGps = () => {
@@ -25696,11 +25991,19 @@ export default function App() {
     const capturedGps = gpsLocation.isAccurate ? gpsLocation : null;
     const capturedReason = selectedReason;
 
+    const capturedUserOverrodeProductName = Boolean(
+      detectedProduct &&
+      customItemName.trim() &&
+      customItemName.trim() !== String(detectedProduct.name || '').trim()
+    );
     setBarcodeInput('');
     setCustomItemName('');
+    lastAutoItemNameRef.current = '';
     setItemSupplierName('');
     lastAutoSupplierRef.current = '';
     setDetectedProduct(null);
+    setBarcodeLookupStatus('idle');
+    setBarcodeLookupError(null);
     setQuantity(1);
     setUnitName('pc');
     setPiecesPerCaseInput('');
@@ -25741,6 +26044,7 @@ export default function App() {
       sku: cleanActiveSku || null,
       name: effectiveItemName,
       productName: effectiveItemName,
+      userOverrodeProductName: capturedUserOverrodeProductName,
       rma_type: determinedRmaType,
       product: capturedDetectedProduct,
       quantity: submitQty,
@@ -26801,6 +27105,7 @@ export default function App() {
                         <Barcode className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                         <input
                           type="text"
+                          data-testid="intake-barcode-input"
                           required
                           value={barcodeInput}
                           readOnly={isUnlabeledItem}
@@ -26808,6 +27113,7 @@ export default function App() {
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
                               e.preventDefault();
+                              triggerImmediateBarcodeLookup();
                             }
                           }}
                           placeholder={isUnlabeledItem ? "🏷️ Missing / Damaged Barcode (Auto-Assigned System Tag)" : "Scan or type product barcode / SKU here..."}
@@ -26967,7 +27273,11 @@ export default function App() {
                             <CheckCircle className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                             Auto-populated
                           </span>
-                        ) : barcodeInput.trim() ? (
+                        ) : barcodeLookupStatus === 'error' ? (
+                          <span className="text-[10px] font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-2 py-0.5 rounded-full">
+                            Enter manually or retry lookup
+                          </span>
+                        ) : barcodeInput.trim() && !isActiveNoBarcode ? (
                           <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded-full">
                             Custom name for label & triage
                           </span>
@@ -26978,6 +27288,7 @@ export default function App() {
                         <Tag className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                         <input
                           type="text"
+                          data-testid="intake-item-name-input"
                           value={customItemName}
                           onChange={(e) => setCustomItemName(e.target.value)}
                           placeholder={detectedProduct?.name || "e.g. Oishi Prawn Crackers 60g, MSH12 Ballpen"}
@@ -27037,14 +27348,20 @@ export default function App() {
                       );
                     })()}
 
-                    {/* Recognized Product Banner */}
-                    {isCheckingBarcode ? (
-                      <div className="p-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" />
-                        <span>Checking database for recognized item...</span>
+                    {/* Recognized Product / Lookup Status Banner */}
+                    {isCheckingBarcode || barcodeLookupStatus === 'checking' ? (
+                      <div
+                        data-testid="barcode-lookup-checking-banner"
+                        className="p-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs flex items-center gap-2 text-slate-500 dark:text-slate-400"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600 shrink-0" />
+                        <span>Checking Saved Products & Live Catalog...</span>
                       </div>
                     ) : detectedProduct ? (
-                      <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 rounded-2xl flex items-center gap-3 animate-in fade-in">
+                      <div
+                        data-testid="barcode-recognized-banner"
+                        className="p-3.5 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 rounded-2xl flex items-center gap-3 animate-in fade-in"
+                      >
                         {detectedProduct.imageUrl ? (
                           <button
                             type="button"
@@ -27070,6 +27387,14 @@ export default function App() {
                             <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300 bg-emerald-200/60 dark:bg-emerald-900/60 px-2 py-0.5 rounded-full inline-block">
                               {detectedProduct.alternateMatches?.length > 0 ? 'Default Match' : 'Recognized Product'}
                             </span>
+                            {detectedProduct.source && (
+                              <span
+                                data-testid="barcode-recognized-source"
+                                className="text-[10px] font-bold text-slate-700 dark:text-slate-200 bg-white/80 dark:bg-slate-800/80 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full inline-block"
+                              >
+                                {String(detectedProduct.source).toLowerCase().includes('erply') ? 'Live Catalog' : 'Saved Products'}
+                              </span>
+                            )}
                             {detectedProduct.alternateMatches?.length > 0 && (
                               <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-100/80 dark:bg-indigo-950/70 px-2 py-0.5 rounded-full inline-block">
                                 +{detectedProduct.alternateMatches.length} Alternate {detectedProduct.alternateMatches.length === 1 ? 'Mapping' : 'Mappings'}
@@ -27092,11 +27417,21 @@ export default function App() {
                               </span>
                             )}
                           </div>
-                          <div className="font-bold text-slate-900 dark:text-white text-xs truncate">
+                          <div className="font-bold text-slate-900 dark:text-white text-xs break-words leading-snug">
                             {detectedProduct.name}
                           </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                            SKU: {detectedProduct.code || '—'} • ₱{Number(detectedProduct.priceWithVat || 0).toFixed(2)}
+                          <div className="text-[11px] text-slate-600 dark:text-slate-300 font-mono flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5">
+                            <span>SKU: {detectedProduct.code || '—'}</span>
+                            <span>•</span>
+                            <span>₱{Number(detectedProduct.priceWithVat || 0).toFixed(2)}</span>
+                            <span>•</span>
+                            <span>Unit: {detectedProduct.unit_name || detectedProduct.unitName || 'pc'}</span>
+                            {Number(detectedProduct.pieces_per_case || detectedProduct.piecesPerCase || 0) > 0 && (
+                              <>
+                                <span>•</span>
+                                <span>{Number(detectedProduct.pieces_per_case || detectedProduct.piecesPerCase)} pcs/case</span>
+                              </>
+                            )}
                           </div>
                           {detectedProduct.alternateMatches?.length > 0 && (
                             <div className="mt-1.5">
@@ -27115,7 +27450,10 @@ export default function App() {
                                     alternateMatchesCount: others.length
                                   };
                                   setDetectedProduct(nextProd);
-                                  if (nextProd.name) setCustomItemName(nextProd.name);
+                                  if (nextProd.name) {
+                                    setCustomItemName(nextProd.name);
+                                    lastAutoItemNameRef.current = nextProd.name;
+                                  }
                                   if (nextProd.unit_name || nextProd.unitName) {
                                     const u = (nextProd.unit_name || nextProd.unitName).toLowerCase();
                                     setUnitName(u.includes('case') ? 'case' : 'pc');
@@ -27138,8 +27476,37 @@ export default function App() {
                           )}
                         </div>
                       </div>
-                    ) : barcodeInput.trim() ? (
-                      <div className="p-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 rounded-2xl text-xs flex items-center gap-2 text-amber-800 dark:text-amber-200 animate-in fade-in">
+                    ) : barcodeLookupStatus === 'error' && barcodeInput.trim() && !isActiveNoBarcode ? (
+                      <div
+                        data-testid="barcode-lookup-error-banner"
+                        className="p-3 bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 rounded-2xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-rose-900 dark:text-rose-200 animate-in fade-in"
+                      >
+                        <div className="flex items-start gap-2 min-w-0">
+                          <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                          <div className="min-w-0">
+                            <div className="font-bold text-rose-950 dark:text-rose-100">
+                              Could not check the product catalog right now.
+                            </div>
+                            <div className="text-[11px] text-rose-800 dark:text-rose-300 leading-snug mt-0.5">
+                              Tap <strong>Retry Lookup</strong> to check again, or enter the item name above to continue.
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          data-testid="barcode-lookup-retry-btn"
+                          onClick={triggerImmediateBarcodeLookup}
+                          className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors shadow-2xs"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>Retry Lookup</span>
+                        </button>
+                      </div>
+                    ) : barcodeLookupStatus === 'not_found' && barcodeInput.trim() && !isActiveNoBarcode ? (
+                      <div
+                        data-testid="barcode-unregistered-banner"
+                        className="p-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 rounded-2xl text-xs flex items-center gap-2 text-amber-800 dark:text-amber-200 animate-in fade-in"
+                      >
                         <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                         <span>
                           Barcode not yet registered. You can enter the product name above so it appears as the Returned Item on the box label and return voucher! Admin staff will be notified to record the item details.
@@ -79784,138 +80151,325 @@ export const catalogService = {
     }
   },
 
-  async findProduct(barcodeOrQuery) {
-    const clean = String(barcodeOrQuery || '').trim();
-    if (!clean || /^(RMA-|MANIFEST|NO-?LABEL-)/i.test(clean)) return null;
+  _createAbortError() {
+    const err = new Error('Barcode lookup aborted');
+    err.name = 'AbortError';
+    return err;
+  },
 
-    // Fast-path: return cached lookup instantly if available
-    if (this._productLookupCache && this._productLookupCache.has(clean)) {
-      return this._productLookupCache.get(clean);
-    }
-
-    // 1. SECURE SERVERLESS PROXY LOOKUP (PRIORITY #1: /api/v1/products/lookup)
-    // Server securely holds the Laravel Cloud API credentials and queries Supabase + erply_products
-    try {
-      const res = await fetch(`/api/v1/products/lookup?barcode=${encodeURIComponent(clean)}`, {
-        headers: { 'Accept': 'application/json' }
-      });
-      if (res && res.ok) {
-        const json = await res.json();
-        if (json.success && json.found && json.product) {
-          const p = json.product;
-          const sourceLabel = json.source === 'database'
-            ? 'Supabase Database (Yours)'
-            : (json.source === 'erply_api' ? 'ERPLY POS/ERP Catalog (Live API)' : 'Wholesale Master Catalog');
-          const rawAlternates = Array.isArray(json.alternateMatches)
-            ? json.alternateMatches
-            : (Array.isArray(p.alternateMatches) ? p.alternateMatches : []);
-          const normalizedAlternates = rawAlternates.map((alt) => this._normalizeCatalogProduct(alt, sourceLabel, clean));
-          const matchedProd = this._normalizeCatalogProduct(p, sourceLabel, clean, {
-            matchedBy: json.matchedBy || p.matchedBy || null,
-            alternateMatchesCount: json.alternateMatchesCount ?? normalizedAlternates.length,
-            alternateMatches: normalizedAlternates
-          });
-          if (this._productLookupCache) {
-            this._productLookupCache.set(clean, matchedProd);
-          }
-          return matchedProd;
-        }
-        // Server lookup already checked Supabase, live API, and verified catalog; only run fast in-memory check before returning null
-        if (json.success && json.found === false) {
-          const mockItem = INITIAL_PRODUCTS.find(p =>
-            p.barcode === clean ||
-            (p.sku && p.sku.toLowerCase() === clean.toLowerCase())
-          );
-          if (mockItem) {
-            const isBonitaOrPingcon = (
-              (mockItem.brand && mockItem.brand.toLowerCase().includes('bonita')) ||
-              (mockItem.group && mockItem.group.toLowerCase().includes('pingcon'))
-            );
-            return this._normalizeCatalogProduct(mockItem, 'Wholesale Verified Catalog', clean, {
-              isMock: true,
-              defaultSupplier: 'Savemore',
-              company: isBonitaOrPingcon ? 'Pingcon / Bonita' : 'A2Z2GO / Keysys',
-              forceVerified: true
-            });
-          }
-          return null;
-        }
+  _sleepAbortable(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(this._createAbortError());
+        return;
       }
-    } catch (apiErr) {
-      console.warn('Server lookup proxy unavailable (falling back to client DB):', apiErr.message);
+      const timer = setTimeout(() => {
+        if (signal) signal.removeEventListener('abort', onAbort);
+        resolve();
+      }, ms);
+      const onAbort = () => {
+        clearTimeout(timer);
+        reject(this._createAbortError());
+      };
+      if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    });
+  },
+
+  _findMockCatalogProduct(clean) {
+    const mockItem = INITIAL_PRODUCTS.find((p) =>
+      p.barcode === clean ||
+      (p.sku && p.sku.toLowerCase() === clean.toLowerCase())
+    );
+    if (!mockItem) return null;
+    const isBonitaOrPingcon = (
+      (mockItem.brand && mockItem.brand.toLowerCase().includes('bonita')) ||
+      (mockItem.group && mockItem.group.toLowerCase().includes('pingcon'))
+    );
+    return this._normalizeCatalogProduct(mockItem, 'Wholesale Verified Catalog', clean, {
+      isMock: true,
+      defaultSupplier: 'Savemore',
+      company: isBonitaOrPingcon ? 'Pingcon / Bonita' : 'A2Z2GO / Keysys',
+      forceVerified: true
+    });
+  },
+
+  /**
+   * Structured Barcode / SKU Lookup that distinguishes:
+   * - `{ status: 'found', product, source }`
+   * - `{ status: 'not_found', product: null }` (ONLY when confirmed unregistered)
+   * - `{ status: 'error', product: null, retryable: true, error }` (network/timeout/5xx/503)
+   * Throws AbortError when cancelled via `signal`. Never caches negative or failed lookups.
+   */
+  async lookupProduct(barcodeOrQuery, { signal, proxyTimeoutMs = 6000, retryDelayMs = 350 } = {}) {
+    const clean = String(barcodeOrQuery || '').trim();
+    if (!clean || /^(RMA-|MANIFEST|NO-?LABEL-)/i.test(clean)) {
+      return { status: 'not_found', product: null };
     }
 
-    // 2. Direct Coworker Live Catalog Fallback via purchaseOrdersApi (erply_products)
-    try {
-      const liveProduct = await purchaseOrdersApi.findProductByBarcode(clean);
-      if (liveProduct) {
-        const normalizedLive = this._normalizeCatalogProduct(liveProduct, 'ERPLY POS/ERP Catalog (Live API)', clean, { forceVerified: true });
-        // Cache into Supabase products table safely by (barcode, code) without overwriting sibling SKUs
+    if (signal?.aborted) {
+      throw this._createAbortError();
+    }
+
+    // Fast-path: return cached positive lookup hit instantly
+    if (this._productLookupCache && this._productLookupCache.has(clean)) {
+      const cached = this._productLookupCache.get(clean);
+      if (cached) {
+        return { status: 'found', product: cached, source: cached.source || 'cache', fromCache: true };
+      }
+      this._productLookupCache.delete(clean);
+    }
+
+    const fetchProxyOnce = async () => {
+      const controller = new AbortController();
+      let timedOut = false;
+      const onExternalAbort = () => controller.abort();
+      if (signal) {
+        if (signal.aborted) throw this._createAbortError();
+        signal.addEventListener('abort', onExternalAbort, { once: true });
+      }
+      const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, proxyTimeoutMs);
+
+      try {
+        const res = await fetch(`/api/v1/products/lookup?barcode=${encodeURIComponent(clean)}`, {
+          headers: { Accept: 'application/json' },
+          signal: controller.signal
+        });
+        return { res, timedOut: false };
+      } catch (err) {
+        if (signal?.aborted) throw this._createAbortError();
+        if (timedOut) {
+          const timeoutErr = new Error('Catalog lookup request timed out');
+          timeoutErr.code = 'LOOKUP_TIMEOUT';
+          timeoutErr.retryable = true;
+          throw timeoutErr;
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener('abort', onExternalAbort);
+      }
+    };
+
+    let lastProxyError = null;
+
+    // 1. SECURE SERVERLESS PROXY LOOKUP (/api/v1/products/lookup) with 1 automatic short-backoff retry
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const { res } = await fetchProxyOnce();
+        if (res && res.ok) {
+          const json = await res.json();
+          if (json?.success && json?.found && json?.product) {
+            const p = json.product;
+            const sourceLabel = json.source === 'database'
+              ? 'Supabase Database (Yours)'
+              : (json.source === 'erply_api' ? 'ERPLY POS/ERP Catalog (Live API)' : 'Wholesale Master Catalog');
+            const rawAlternates = Array.isArray(json.alternateMatches)
+              ? json.alternateMatches
+              : (Array.isArray(p.alternateMatches) ? p.alternateMatches : []);
+            const normalizedAlternates = rawAlternates.map((alt) => this._normalizeCatalogProduct(alt, sourceLabel, clean));
+            const matchedProd = this._normalizeCatalogProduct(p, sourceLabel, clean, {
+              matchedBy: json.matchedBy || p.matchedBy || null,
+              alternateMatchesCount: json.alternateMatchesCount ?? normalizedAlternates.length,
+              alternateMatches: normalizedAlternates
+            });
+            if (this._productLookupCache && matchedProd) {
+              this._productLookupCache.set(clean, matchedProd);
+            }
+            return { status: 'found', product: matchedProd, source: json.source || sourceLabel };
+          }
+          if (json?.success && json?.found === false) {
+            const mockProd = this._findMockCatalogProduct(clean);
+            if (mockProd) {
+              return { status: 'found', product: mockProd, source: 'verified_catalog' };
+            }
+            return { status: 'not_found', product: null };
+          }
+          lastProxyError = json?.message || 'Unexpected response from catalog lookup';
+        } else {
+          const status = res?.status || 0;
+          let bodyMsg = '';
+          try {
+            const errJson = await res.json();
+            bodyMsg = errJson?.message || errJson?.error || '';
+          } catch {}
+          lastProxyError = bodyMsg || `Catalog lookup HTTP ${status}`;
+          const isRetryableStatus = status === 429 || status >= 500 || status === 0;
+          if (!isRetryableStatus) {
+            break;
+          }
+        }
+      } catch (apiErr) {
+        if (apiErr?.name === 'AbortError' && signal?.aborted) {
+          throw apiErr;
+        }
+        lastProxyError = apiErr?.message || 'Network error reaching catalog lookup';
+        console.warn(`Server lookup proxy attempt ${attempt} failed:`, lastProxyError);
+      }
+
+      if (attempt < 2) {
+        await this._sleepAbortable(retryDelayMs, signal);
+      }
+    }
+
+    if (signal?.aborted) {
+      throw this._createAbortError();
+    }
+
+    // 2. Parallel client-side fallback (Direct Supabase Saved Products + Coworker Live Catalog API)
+    const runDirectSupabaseFallback = async () => {
+      let timerId = null;
+      try {
+        const queryWork = Promise.all([
+          supabase
+            .from('products')
+            .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
+            .eq('barcode', clean)
+            .limit(50),
+          supabase
+            .from('products')
+            .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
+            .ilike('code', clean)
+            .limit(50)
+        ]);
+        const timeoutPromise = new Promise((_, reject) => {
+          timerId = setTimeout(() => reject(new Error('Supabase fallback lookup timed out')), 3000);
+        });
+        const [byBarcodeRes, byCodeRes] = await Promise.race([queryWork, timeoutPromise]);
+        if (byBarcodeRes?.error || byCodeRes?.error) {
+          const err = byBarcodeRes?.error || byCodeRes?.error;
+          return { healthy: false, product: null, error: err?.message || 'Supabase fallback error' };
+        }
+        const merged = [];
+        const seen = new Set();
+        for (const row of [...(byBarcodeRes?.data || []), ...(byCodeRes?.data || [])]) {
+          if (!row) continue;
+          const k = row.id != null ? `id:${row.id}` : `${row.barcode}::${row.code}`;
+          if (!seen.has(k)) {
+            seen.add(k);
+            merged.push(row);
+          }
+        }
+        if (merged.length > 0) {
+          const { primary, alternates, matchedBy } = this._selectBestProductMatch(merged, clean);
+          if (primary) {
+            const normalizedAlternates = alternates.map((alt) =>
+              this._normalizeCatalogProduct(alt, 'Supabase Database (Yours)', clean)
+            );
+            const normalizedPrimary = this._normalizeCatalogProduct(primary, 'Supabase Database (Yours)', clean, {
+              matchedBy,
+              alternateMatchesCount: normalizedAlternates.length,
+              alternateMatches: normalizedAlternates
+            });
+            return { healthy: true, product: normalizedPrimary, error: null };
+          }
+        }
+        return { healthy: true, product: null, error: null };
+      } catch (e) {
+        return { healthy: false, product: null, error: e?.message || 'Supabase lookup exception' };
+      } finally {
+        if (timerId) clearTimeout(timerId);
+      }
+    };
+
+    const runDirectErplyFallback = async () => {
+      try {
+        const liveProduct = await purchaseOrdersApi.findProductByBarcode(clean, {
+          signal,
+          throwOnError: true,
+          totalTimeoutMs: 3000
+        });
+        if (liveProduct) {
+          const normalizedLive = this._normalizeCatalogProduct(
+            liveProduct,
+            'ERPLY POS/ERP Catalog (Live API)',
+            clean,
+            { forceVerified: true }
+          );
+          return { healthy: true, product: normalizedLive, error: null };
+        }
+        return { healthy: true, product: null, error: null };
+      } catch (poErr) {
+        if (poErr?.name === 'AbortError' && signal?.aborted) {
+          throw poErr;
+        }
+        return { healthy: false, product: null, error: poErr?.message || 'Live catalog API unavailable' };
+      }
+    };
+
+    const [supaRes, erplyRes] = await Promise.all([
+      runDirectSupabaseFallback(),
+      runDirectErplyFallback()
+    ]);
+
+    if (signal?.aborted) {
+      throw this._createAbortError();
+    }
+
+    // Priority 1: Saved Products (Supabase)
+    if (supaRes.product) {
+      if (this._productLookupCache) {
+        this._productLookupCache.set(clean, supaRes.product);
+      }
+      return { status: 'found', product: supaRes.product, source: 'database' };
+    }
+
+    // Priority 2: Coworker Live Catalog API (erply_products)
+    if (erplyRes.product) {
+      if (this._productLookupCache) {
+        this._productLookupCache.set(clean, erplyRes.product);
+      }
+      if (supaRes.healthy) {
         try {
           this._upsertProductByPair({
-            barcode: normalizedLive.barcode || clean,
-            code: normalizedLive.code,
-            name: normalizedLive.name,
-            supplier_name: normalizedLive.supplier_name,
-            price: normalizedLive.price,
-            price_with_vat: normalizedLive.price_with_vat,
-            brand_name: normalizedLive.brand_name,
-            unit_name: normalizedLive.unit_name,
+            barcode: erplyRes.product.barcode || clean,
+            code: erplyRes.product.code,
+            name: erplyRes.product.name,
+            supplier_name: erplyRes.product.supplier_name,
+            price: erplyRes.product.price,
+            price_with_vat: erplyRes.product.price_with_vat,
+            brand_name: erplyRes.product.brand_name,
+            unit_name: erplyRes.product.unit_name,
             is_verified: true
           }).catch(() => {});
         } catch (cErr) {}
-
-        return normalizedLive;
       }
-    } catch (poErr) {
-      console.warn('purchaseOrdersApi lookup fallback notice:', poErr?.message || poErr);
+      return { status: 'found', product: erplyRes.product, source: 'erply_api' };
     }
 
-    // 3. Direct Supabase Fallback (if serverless API endpoint was offline or in local client dev)
-    // Evaluates ALL matching rows and prioritizes Admin Default Matching
-    try {
-      const { data: supaRows, error: errSupa } = await supabase
-        .from('products')
-        .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
-        .or(`barcode.eq.${clean},code.ilike.${clean}`)
-        .limit(50);
-
-      if (!errSupa && supaRows && supaRows.length > 0) {
-        const { primary, alternates, matchedBy } = this._selectBestProductMatch(supaRows, clean);
-        if (primary) {
-          const normalizedAlternates = alternates.map((alt) =>
-            this._normalizeCatalogProduct(alt, 'Supabase Database (Yours)', clean)
-          );
-          return this._normalizeCatalogProduct(primary, 'Supabase Database (Yours)', clean, {
-            matchedBy,
-            alternateMatchesCount: normalizedAlternates.length,
-            alternateMatches: normalizedAlternates
-          });
-        }
-      }
-    } catch (e) {
-      console.warn('Supabase lookup exception:', e.message);
+    // Priority 3: Wholesale Verified Catalog Fallback (INITIAL_PRODUCTS)
+    const mockProd = this._findMockCatalogProduct(clean);
+    if (mockProd) {
+      return { status: 'found', product: mockProd, source: 'verified_catalog' };
     }
 
-    // 4. Wholesale Verified Catalog Fallback (Group 1 & 2 Products)
-    const mockItem = INITIAL_PRODUCTS.find(p => 
-      p.barcode === clean || 
-      (p.sku && p.sku.toLowerCase() === clean.toLowerCase())
-    );
-    if (mockItem) {
-      const isBonitaOrPingcon = (
-        (mockItem.brand && mockItem.brand.toLowerCase().includes('bonita')) ||
-        (mockItem.group && mockItem.group.toLowerCase().includes('pingcon'))
-      );
-      return this._normalizeCatalogProduct(mockItem, 'Wholesale Verified Catalog', clean, {
-        isMock: true,
-        defaultSupplier: 'Savemore',
-        company: isBonitaOrPingcon ? 'Pingcon / Bonita' : 'A2Z2GO / Keysys',
-        forceVerified: true
-      });
+    // Only report confirmed unregistered if BOTH Saved Products and Live Catalog API responded cleanly
+    if (supaRes.healthy && erplyRes.healthy) {
+      return { status: 'not_found', product: null };
     }
 
-    return null;
+    return {
+      status: 'error',
+      product: null,
+      retryable: true,
+      error: lastProxyError || supaRes.error || erplyRes.error || 'Could not reach product catalog. Please retry.'
+    };
+  },
+
+  async findProduct(barcodeOrQuery, options = {}) {
+    const result = await this.lookupProduct(barcodeOrQuery, options);
+    if (result.status === 'found') {
+      return result.product;
+    }
+    if (result.status === 'not_found') {
+      return null;
+    }
+    const err = new Error(result.error || 'Product catalog lookup is temporarily unavailable.');
+    err.code = 'LOOKUP_UNAVAILABLE';
+    err.retryable = true;
+    throw err;
   },
 
   /**
@@ -80723,7 +81277,8 @@ export const catalogService = {
     condition_grade = null,
     notes = null,
     customRecipients = null,
-    deferEmail = false
+    deferEmail = false,
+    userOverrodeProductName = false
   }) {
     const cleanBarcode = String(barcode || '').trim();
     if (!cleanBarcode) throw new Error('A barcode is required to report a return.');
@@ -80747,14 +81302,23 @@ export const catalogService = {
       rmaNumber = this.generateRMANumber(null, isTestSubmission);
     }
 
-    // Auto-resolve product from database if not passed in (skip synthetic RMA- / NO-LABEL- keys)
+    // Auto-resolve product from database / Live Catalog API if not passed in (skip synthetic RMA- / NO-LABEL- keys)
     let resolvedProduct = product;
     const isSyntheticKey = /^(RMA-|NO-?LABEL-)/i.test(cleanBarcode);
+    const wasKnownOnEntry = Boolean(
+      resolvedProduct &&
+      resolvedProduct.isVerified !== false &&
+      resolvedProduct.is_verified !== false &&
+      resolvedProduct.name &&
+      !resolvedProduct.name.startsWith('Unidentified Item')
+    );
+    let autoResolvedFromCatalog = false;
     if (!isSyntheticKey && (!resolvedProduct || !resolvedProduct.name || resolvedProduct.name.startsWith('Unidentified Item'))) {
       try {
         const found = await this.findProduct(cleanBarcode);
         if (found) {
           resolvedProduct = found;
+          autoResolvedFromCatalog = true;
         }
       } catch (e) {
         console.warn('Could not auto-resolve product during submitReport:', e);
@@ -80762,15 +81326,21 @@ export const catalogService = {
     }
 
     const isKnown = Boolean(
-      resolvedProduct && 
-      resolvedProduct.isVerified !== false && 
+      resolvedProduct &&
+      resolvedProduct.isVerified !== false &&
       resolvedProduct.is_verified !== false &&
       !resolvedProduct.name?.startsWith('Unidentified Item')
     );
 
     const qtyNum = Math.max(1, Number(quantity) || 1);
     const userProvidedName = (name || productName || '').trim();
-    const effectiveName = userProvidedName || (isKnown ? resolvedProduct.name : (resolvedProduct?.name && !resolvedProduct.name.startsWith('Unidentified Item') ? resolvedProduct.name : `Unidentified Item (${cleanBarcode})`));
+    const isPlaceholderUserName = !userProvidedName || /^Unidentified Item\b/i.test(userProvidedName);
+    // When submitReport auto-resolves a known catalog product (e.g., intake lookup had failed transiently
+    // and user typed a fallback manual name), prefer the canonical catalog description rather than mixing
+    // a manual fallback description with an auto-attached catalog SKU, unless explicitly overridden.
+    const effectiveName = (!wasKnownOnEntry && autoResolvedFromCatalog && isKnown && resolvedProduct?.name && !userOverrodeProductName)
+      ? resolvedProduct.name
+      : ((!isPlaceholderUserName ? userProvidedName : '') || (isKnown ? resolvedProduct.name : (resolvedProduct?.name && !resolvedProduct.name.startsWith('Unidentified Item') ? resolvedProduct.name : `Unidentified Item (${cleanBarcode})`)));
     const isUnlabeled = isUnlabeledBarcode(cleanBarcode) || Boolean(ai_document_metadata?.is_unlabeled);
     const finalBarcode = cleanBarcode;
 
@@ -91272,97 +91842,134 @@ export const purchaseOrdersApi = {
   },
 
   /**
-   * Fast lookup of a single product by Barcode or SKU code
-   * Checks erply_products table (5,793 items)
+   * Fast parallelized lookup of a single product by Barcode or SKU code
+   * Checks erply_products table (5,793+ items) across ean_code, code2, and code
+   * with a bounded total timeout and optional AbortSignal / error propagation.
    */
-  async findProductByBarcode(barcodeOrCode) {
+  async findProductByBarcode(barcodeOrCode, { signal, throwOnError = false, totalTimeoutMs = 3000 } = {}) {
     if (!barcodeOrCode) return null;
     const clean = String(barcodeOrCode).trim();
     if (!clean) return null;
 
+    const makeAbortError = () => {
+      const err = new Error('Barcode lookup aborted');
+      err.name = 'AbortError';
+      return err;
+    };
+    if (signal?.aborted) throw makeAbortError();
+
     let key = getApiKey();
     if (!key || key === 'pk_live_po_cloud_db_2026_dev_key' || isApiUnauthorized) {
       const cloudKey = await this.loadApiKeyFromCloud();
+      if (signal?.aborted) throw makeAbortError();
       if (cloudKey) {
         key = cloudKey;
       } else if (isApiUnauthorized) {
+        if (throwOnError) {
+          const err = new Error('Live catalog API authentication unavailable');
+          err.code = 'ERPLY_UNAVAILABLE';
+          err.retryable = true;
+          throw err;
+        }
         return null;
       }
     }
-    // Backend SQL is case-sensitive. Try exact code variations:
+
+    const cols = 'id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers';
     const codeCandidates = Array.from(new Set([clean, clean.toUpperCase(), clean.toLowerCase()]));
-
-    const fetchWithTimeout = async (url) => {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3000);
-      try {
-        return await fetch(url, {
-          headers: {
-            'X-API-Key': key,
-            'Accept': 'application/json'
-          },
-          signal: controller.signal
+    const fields = ['ean_code', 'code2', 'code'];
+    const probes = [];
+    fields.forEach((field, priority) => {
+      codeCandidates.forEach((code, candidateIdx) => {
+        probes.push({
+          field,
+          priority,
+          candidateIdx,
+          url: `${BASE_URL}/data/erply_products?${field}=${encodeURIComponent(code)}&columns=${cols}`
         });
-      } finally {
-        clearTimeout(timer);
-      }
-    };
+      });
+    });
 
-    for (const code of codeCandidates) {
-      try {
-        // 1. FIRST PRIORITY: Direct equality lookup on ean_code (Manufacturer / Retail Barcode!): ?ean_code=...
-        const eanUrl = `${BASE_URL}/data/erply_products?ean_code=${encodeURIComponent(code)}&columns=id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers`;
-        const resEan = await fetchWithTimeout(eanUrl);
+    const controller = new AbortController();
+    let timedOut = false;
+    const onExternalAbort = () => controller.abort();
+    if (signal) {
+      if (signal.aborted) throw makeAbortError();
+      signal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, totalTimeoutMs);
 
-        if (resEan.status === 401) {
-          markUnauthorized();
-          return null;
-        }
+    let anyHealthyResponse = false;
+    let lastError = null;
+    const matches = [];
 
-        if (resEan.ok) {
-          const jsonEan = await resEan.json();
-          if (jsonEan.data && jsonEan.data.length > 0) {
-            return normalizeProduct(jsonEan.data[0]);
+    try {
+      await Promise.all(
+        probes.map(async (probe) => {
+          try {
+            const res = await fetch(probe.url, {
+              headers: {
+                'X-API-Key': key,
+                'Accept': 'application/json'
+              },
+              signal: controller.signal
+            });
+
+            if (res.status === 401) {
+              markUnauthorized();
+              lastError = 'Live catalog API unauthorized (HTTP 401)';
+              return;
+            }
+
+            if (!res.ok) {
+              lastError = `Live catalog API HTTP ${res.status}`;
+              return;
+            }
+
+            const json = await res.json();
+            anyHealthyResponse = true;
+            if (Array.isArray(json?.data) && json.data.length > 0) {
+              matches.push({
+                priority: probe.priority,
+                candidateIdx: probe.candidateIdx,
+                item: json.data[0]
+              });
+              if (probe.priority === 0 && probe.candidateIdx === 0) {
+                controller.abort();
+              }
+            }
+          } catch (err) {
+            if (signal?.aborted) return;
+            if (err?.name === 'AbortError' && !timedOut) return;
+            lastError = timedOut ? 'Live catalog API timed out' : (err?.message || 'Live catalog API network error');
           }
-        }
-
-        // 2. SECOND PRIORITY: Direct equality lookup on code2 (Secondary Barcode / UPC): ?code2=...
-        const code2Url = `${BASE_URL}/data/erply_products?code2=${encodeURIComponent(code)}&columns=id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers`;
-        const res2 = await fetchWithTimeout(code2Url);
-
-        if (res2.status === 401) {
-          markUnauthorized();
-          return null;
-        }
-
-        if (res2.ok) {
-          const json2 = await res2.json();
-          if (json2.data && json2.data.length > 0) {
-            return normalizeProduct(json2.data[0]);
-          }
-        }
-
-        // 3. THIRD PRIORITY: Direct equality lookup on code (Internal SKU): ?code=...
-        const directUrl = `${BASE_URL}/data/erply_products?code=${encodeURIComponent(code)}&columns=id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers`;
-        const res = await fetchWithTimeout(directUrl);
-
-        if (res.status === 401) {
-          markUnauthorized();
-          return null;
-        }
-
-        if (res.ok) {
-          const json = await res.json();
-          if (json.data && json.data.length > 0) {
-            return normalizeProduct(json.data[0]);
-          }
-        }
-      } catch (err) {
-        // Quiet catch
+        })
+      );
+    } finally {
+      clearTimeout(timer);
+      if (signal) {
+        signal.removeEventListener('abort', onExternalAbort);
       }
     }
 
-    // If not found by direct ean_code, code2, or code equality, it is not in the live database.
+    if (signal?.aborted) throw makeAbortError();
+
+    if (matches.length > 0) {
+      matches.sort((a, b) => (a.priority - b.priority) || (a.candidateIdx - b.candidateIdx));
+      return normalizeProduct(matches[0].item);
+    }
+
+    if (!anyHealthyResponse && throwOnError) {
+      const err = new Error(lastError || 'Live catalog API unavailable');
+      err.code = 'ERPLY_UNAVAILABLE';
+      err.retryable = true;
+      throw err;
+    }
+
+    // Confirmed not found in erply_products
     return null;
   },
 

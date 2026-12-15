@@ -253,97 +253,134 @@ export const purchaseOrdersApi = {
   },
 
   /**
-   * Fast lookup of a single product by Barcode or SKU code
-   * Checks erply_products table (5,793 items)
+   * Fast parallelized lookup of a single product by Barcode or SKU code
+   * Checks erply_products table (5,793+ items) across ean_code, code2, and code
+   * with a bounded total timeout and optional AbortSignal / error propagation.
    */
-  async findProductByBarcode(barcodeOrCode) {
+  async findProductByBarcode(barcodeOrCode, { signal, throwOnError = false, totalTimeoutMs = 3000 } = {}) {
     if (!barcodeOrCode) return null;
     const clean = String(barcodeOrCode).trim();
     if (!clean) return null;
 
+    const makeAbortError = () => {
+      const err = new Error('Barcode lookup aborted');
+      err.name = 'AbortError';
+      return err;
+    };
+    if (signal?.aborted) throw makeAbortError();
+
     let key = getApiKey();
     if (!key || key === 'pk_live_po_cloud_db_2026_dev_key' || isApiUnauthorized) {
       const cloudKey = await this.loadApiKeyFromCloud();
+      if (signal?.aborted) throw makeAbortError();
       if (cloudKey) {
         key = cloudKey;
       } else if (isApiUnauthorized) {
+        if (throwOnError) {
+          const err = new Error('Live catalog API authentication unavailable');
+          err.code = 'ERPLY_UNAVAILABLE';
+          err.retryable = true;
+          throw err;
+        }
         return null;
       }
     }
-    // Backend SQL is case-sensitive. Try exact code variations:
+
+    const cols = 'id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers';
     const codeCandidates = Array.from(new Set([clean, clean.toUpperCase(), clean.toLowerCase()]));
-
-    const fetchWithTimeout = async (url) => {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3000);
-      try {
-        return await fetch(url, {
-          headers: {
-            'X-API-Key': key,
-            'Accept': 'application/json'
-          },
-          signal: controller.signal
+    const fields = ['ean_code', 'code2', 'code'];
+    const probes = [];
+    fields.forEach((field, priority) => {
+      codeCandidates.forEach((code, candidateIdx) => {
+        probes.push({
+          field,
+          priority,
+          candidateIdx,
+          url: `${BASE_URL}/data/erply_products?${field}=${encodeURIComponent(code)}&columns=${cols}`
         });
-      } finally {
-        clearTimeout(timer);
-      }
-    };
+      });
+    });
 
-    for (const code of codeCandidates) {
-      try {
-        // 1. FIRST PRIORITY: Direct equality lookup on ean_code (Manufacturer / Retail Barcode!): ?ean_code=...
-        const eanUrl = `${BASE_URL}/data/erply_products?ean_code=${encodeURIComponent(code)}&columns=id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers`;
-        const resEan = await fetchWithTimeout(eanUrl);
+    const controller = new AbortController();
+    let timedOut = false;
+    const onExternalAbort = () => controller.abort();
+    if (signal) {
+      if (signal.aborted) throw makeAbortError();
+      signal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, totalTimeoutMs);
 
-        if (resEan.status === 401) {
-          markUnauthorized();
-          return null;
-        }
+    let anyHealthyResponse = false;
+    let lastError = null;
+    const matches = [];
 
-        if (resEan.ok) {
-          const jsonEan = await resEan.json();
-          if (jsonEan.data && jsonEan.data.length > 0) {
-            return normalizeProduct(jsonEan.data[0]);
+    try {
+      await Promise.all(
+        probes.map(async (probe) => {
+          try {
+            const res = await fetch(probe.url, {
+              headers: {
+                'X-API-Key': key,
+                'Accept': 'application/json'
+              },
+              signal: controller.signal
+            });
+
+            if (res.status === 401) {
+              markUnauthorized();
+              lastError = 'Live catalog API unauthorized (HTTP 401)';
+              return;
+            }
+
+            if (!res.ok) {
+              lastError = `Live catalog API HTTP ${res.status}`;
+              return;
+            }
+
+            const json = await res.json();
+            anyHealthyResponse = true;
+            if (Array.isArray(json?.data) && json.data.length > 0) {
+              matches.push({
+                priority: probe.priority,
+                candidateIdx: probe.candidateIdx,
+                item: json.data[0]
+              });
+              if (probe.priority === 0 && probe.candidateIdx === 0) {
+                controller.abort();
+              }
+            }
+          } catch (err) {
+            if (signal?.aborted) return;
+            if (err?.name === 'AbortError' && !timedOut) return;
+            lastError = timedOut ? 'Live catalog API timed out' : (err?.message || 'Live catalog API network error');
           }
-        }
-
-        // 2. SECOND PRIORITY: Direct equality lookup on code2 (Secondary Barcode / UPC): ?code2=...
-        const code2Url = `${BASE_URL}/data/erply_products?code2=${encodeURIComponent(code)}&columns=id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers`;
-        const res2 = await fetchWithTimeout(code2Url);
-
-        if (res2.status === 401) {
-          markUnauthorized();
-          return null;
-        }
-
-        if (res2.ok) {
-          const json2 = await res2.json();
-          if (json2.data && json2.data.length > 0) {
-            return normalizeProduct(json2.data[0]);
-          }
-        }
-
-        // 3. THIRD PRIORITY: Direct equality lookup on code (Internal SKU): ?code=...
-        const directUrl = `${BASE_URL}/data/erply_products?code=${encodeURIComponent(code)}&columns=id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers`;
-        const res = await fetchWithTimeout(directUrl);
-
-        if (res.status === 401) {
-          markUnauthorized();
-          return null;
-        }
-
-        if (res.ok) {
-          const json = await res.json();
-          if (json.data && json.data.length > 0) {
-            return normalizeProduct(json.data[0]);
-          }
-        }
-      } catch (err) {
-        // Quiet catch
+        })
+      );
+    } finally {
+      clearTimeout(timer);
+      if (signal) {
+        signal.removeEventListener('abort', onExternalAbort);
       }
     }
 
-    // If not found by direct ean_code, code2, or code equality, it is not in the live database.
+    if (signal?.aborted) throw makeAbortError();
+
+    if (matches.length > 0) {
+      matches.sort((a, b) => (a.priority - b.priority) || (a.candidateIdx - b.candidateIdx));
+      return normalizeProduct(matches[0].item);
+    }
+
+    if (!anyHealthyResponse && throwOnError) {
+      const err = new Error(lastError || 'Live catalog API unavailable');
+      err.code = 'ERPLY_UNAVAILABLE';
+      err.retryable = true;
+      throw err;
+    }
+
+    // Confirmed not found in erply_products
     return null;
   },
 

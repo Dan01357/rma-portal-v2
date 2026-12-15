@@ -152,16 +152,16 @@ When a delivery truck, return pallet, or customer shipment arrives at the wareho
 
 1. **Barcode / QR Code Capture**:
    * **Mobile Camera Scanning**: Tapping **"Scan with Phone Camera"** launches the integrated `html5-qrcode` camera overlay with automatic environment/back-camera selection (`facingMode: 'environment'`). The scanner continuously samples video frames at 10 FPS with a responsive QR viewfinder.
-   * **Hardware Barcode Scanners & Keyboard Entry**: Dock stations equipped with USB or Bluetooth HID handheld laser scanners (e.g., Keysys 2D Desktop Scanner) can scan directly into the `#barcode-input` field. An automatic 300ms debounce captures Code128, EAN-13, UPC-A, and custom QR codes.
+   * **Hardware Barcode Scanners & Keyboard Entry**: Dock stations equipped with USB or Bluetooth HID handheld laser scanners (e.g., Keysys 2D Desktop Scanner) can scan directly into the barcode input field. Pressing `Enter` (or completing a camera scan) triggers an **immediate (`0ms`)** lookup, while manual typing uses a crisp `200ms` debounce with `AbortController` cancellation so stale requests never overwrite newer scans.
    * **Quantity Multiplier**: Clerk increments or decrements quantity using the `+` / `-` stepper buttons (minimum 1, default 1).
 
-2. **Server-Side Catalog Resolution**:
-   * The barcode is sent to the serverless proxy endpoint `GET /api/v1/products/lookup?barcode=[code]`.
-   * **Priority 1**: Supabase `public.products` table (`barcode = code` or `code = code`).
-   * **Priority 2**: ERPLY POS/ERP live cloud catalog (`/data/erply_products` indexed across `ean_code`, `code2`, and SKU `code`).
+2. **Server-Side Catalog Resolution & Honest Error Handling**:
+   * The trimmed barcode is sent to the serverless proxy endpoint `GET /api/v1/products/lookup?barcode=[code]` (with automatic short-backoff retry and bounded timeouts).
+   * **Priority 1 (Saved Products)**: Supabase `public.products` table (`barcode = code` or `code ILIKE code`) with 1 automatic retry on transient DB errors.
+   * **Priority 2 (Coworker's Live Catalog API)**: ERPLY POS/ERP live cloud catalog (`/data/erply_products`) probed **in parallel** across `ean_code` > `code2` > `code` within a bounded `3.5s` total timeout budget so serverless functions never time out.
    * **Priority 3**: Verified Wholesale Catalog fallback (`BON-FT-200`, `KEY-POS-T1`, `A2Z-BOX-M`, etc.).
-   * If recognized, product name, net unit price, 12% VAT price, supplier, unit of measure (`pc`, `box`, `roll`, `unit`), and assigned Customer Account Executive (AE) auto-populate instantly.
-   * If uncatalogued, the portal flags the submission as `Unidentified Item`, allowing intake to continue without blocking dock operations while queueing the item for Admin SKU enrichment.
+   * If recognized, the canonical catalog product description, SKU, net/VAT unit price, unit of measure (`pc`, `case`), and pack size (`pcs/case`) auto-populate immediately alongside a source badge (`Saved Products` or `Live Catalog`).
+   * **Transient Outage vs. Confirmed Unregistered**: If Supabase or Coworker's Live Catalog API is temporarily unreachable, the endpoint returns `HTTP 503 LOOKUP_UNAVAILABLE` (never a false "not registered"), and the intake UI displays an honest error banner with a 1-click **Retry Lookup** button so operators never have to delete and re-type characters. Only when **both** Saved Products and Live Catalog confirm zero matches (`confirmedUnregistered: true`) does the portal show the amber `"Barcode not yet registered"` banner.
 
 3. **Tap-First Dual-Zone Photo Capture & Google Drive Subfolder Architecture**:
    * **Zone 1: Damaged Product Photo (Required)**: Max 3 photos of damaged carton, crushed packaging, or broken product seals. Files are compressed via client-side WebP canvas to $< 180\text{KB}$.
