@@ -926,7 +926,7 @@ export function createLookupHandler(deps = {}) {
   }
 
   // --------------------------------------------------------------------------
-  // MODE 2: MULTI-PRODUCT KEYWORD SEARCH
+  // MODE 2: MULTI-PRODUCT KEYWORD / BARCODE / SKU SEARCH
   // --------------------------------------------------------------------------
   if (searchParam) {
     const cleanSearch = String(searchParam).trim();
@@ -938,75 +938,120 @@ export function createLookupHandler(deps = {}) {
       const results = [];
       const seenKeys = new Set();
 
-      // 1. Search Supabase
-      const { data: supaItems } = await supabase
-        .from('products')
-        .select('*')
-        .or(`name.ilike.%${cleanSearch}%,barcode.ilike.%${cleanSearch}%,code.ilike.%${cleanSearch}%`)
-        .order('is_verified', { ascending: false })
-        .limit(limitParam);
-
-      if (supaItems && Array.isArray(supaItems)) {
-        for (const item of supaItems) {
-          if (item.name?.startsWith('[DELETED]') || item.barcode?.startsWith('__CONFIG_')) continue;
-          const key = `${String(item.barcode || '').trim().toLowerCase()}::${String(item.code || '').trim().toLowerCase()}`;
-          if (!seenKeys.has(key)) {
-            seenKeys.add(key);
-            results.push(normalizeLookupItem(item, 'database'));
-          }
-        }
-      }
-
-      // 2. Search Laravel Cloud API (test case variations + direct ?code= if term has no spaces)
-      const key = await getCatalogApiKey();
-      const baseUrl = process.env.PO_API_URL || process.env.VITE_PO_API_URL || 'https://purchase-order-db-production-ff1oho.laravel.cloud/api/v1';
-      const cols = 'id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers';
+      const hasNoSpaces = !/\s/.test(cleanSearch);
+      const isNumericCode = /^\d{4,}$/.test(cleanSearch);
       const capitalized = cleanSearch.charAt(0).toUpperCase() + cleanSearch.slice(1);
       const uppercase = cleanSearch.toUpperCase();
       const lowercase = cleanSearch.toLowerCase();
-      const searchVariations = Array.from(new Set([cleanSearch, capitalized, uppercase, lowercase]));
-      const erplyUrls = searchVariations.map(
-        (term) => `${baseUrl}/data/erply_products?search=${encodeURIComponent(term)}&per_page=25&columns=${cols}`
-      );
-      if (!/\s/.test(cleanSearch)) {
-        const codeVariations = Array.from(new Set([cleanSearch, uppercase, lowercase]));
-        codeVariations.forEach((codeTerm) => {
-          erplyUrls.push(`${baseUrl}/data/erply_products?code=${encodeURIComponent(codeTerm)}&per_page=25&columns=${cols}`);
-        });
-      }
 
-      try {
-        const responses = await Promise.all(
-          erplyUrls.map(async (url) => {
-            try {
-              const r = await fetch(url, {
-                headers: { 'X-API-Key': key, 'Accept': 'application/json' },
-                signal: AbortSignal.timeout(5000)
-              });
-              if (!r.ok) return [];
-              const j = await r.json();
-              return Array.isArray(j?.data) ? j.data : [];
-            } catch {
-              return [];
-            }
-          })
+      const baseUrl = process.env.PO_API_URL || process.env.VITE_PO_API_URL || 'https://purchase-order-db-production-ff1oho.laravel.cloud/api/v1';
+      const cols = 'id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers';
+
+      const erplyUrls = [];
+      if (isNumericCode) {
+        // Numeric barcode: 4 targeted probes (ean_code, code2, code, search) — zero redundant case variants
+        const encoded = encodeURIComponent(cleanSearch);
+        erplyUrls.push(
+          `${baseUrl}/data/erply_products?ean_code=${encoded}&per_page=25&columns=${cols}`,
+          `${baseUrl}/data/erply_products?code2=${encoded}&per_page=25&columns=${cols}`,
+          `${baseUrl}/data/erply_products?code=${encoded}&per_page=25&columns=${cols}`,
+          `${baseUrl}/data/erply_products?search=${encoded}&per_page=25&columns=${cols}`
         );
-        for (const batch of responses) {
-          for (const item of batch) {
-            const normalized = normalizeLookupItem(item, 'erply_api');
-            const prodKey = `${String(normalized.barcode || '').trim().toLowerCase()}::${String(normalized.code || '').trim().toLowerCase()}`;
-            if (!seenKeys.has(prodKey)) {
-              seenKeys.add(prodKey);
-              results.push(normalized);
-            }
+      } else {
+        const searchVariations = Array.from(new Set([cleanSearch, capitalized, uppercase, lowercase]));
+        for (const term of searchVariations) {
+          erplyUrls.push(`${baseUrl}/data/erply_products?search=${encodeURIComponent(term)}&per_page=25&columns=${cols}`);
+        }
+        if (hasNoSpaces) {
+          const codeVariations = Array.from(new Set([cleanSearch, uppercase, lowercase]));
+          for (const codeTerm of codeVariations) {
+            erplyUrls.push(`${baseUrl}/data/erply_products?code=${encodeURIComponent(codeTerm)}&per_page=25&columns=${cols}`);
+          }
+          const barcodeVariations = Array.from(new Set([cleanSearch, uppercase]));
+          for (const bcTerm of barcodeVariations) {
+            erplyUrls.push(
+              `${baseUrl}/data/erply_products?ean_code=${encodeURIComponent(bcTerm)}&per_page=25&columns=${cols}`,
+              `${baseUrl}/data/erply_products?code2=${encodeURIComponent(bcTerm)}&per_page=25&columns=${cols}`
+            );
           }
         }
-      } catch (err) {}
+      }
+
+      // Run Supabase products search & Coworker ERPLY API probes in parallel with bounded timeout
+      const erplyController = new AbortController();
+      const erplyTimer = setTimeout(() => erplyController.abort(), erplyTotalTimeoutMs);
+
+      const supaSearchPromise = (async () => {
+        try {
+          const { data } = await Promise.race([
+            supabaseClient
+              .from('products')
+              .select('*')
+              .or(`name.ilike.%${cleanSearch}%,barcode.ilike.%${cleanSearch}%,code.ilike.%${cleanSearch}%`)
+              .order('is_verified', { ascending: false })
+              .limit(limitParam),
+            new Promise((resolve) => setTimeout(() => resolve({ data: [] }), supabaseTimeoutMs))
+          ]);
+          return Array.isArray(data) ? data : [];
+        } catch {
+          return [];
+        }
+      })();
+
+      const erplySearchPromise = (async () => {
+        try {
+          const key = await resolveApiKey();
+          const responses = await Promise.all(
+            erplyUrls.map(async (url) => {
+              try {
+                const r = await fetchImpl(url, {
+                  headers: { 'X-API-Key': key, Accept: 'application/json' },
+                  signal: erplyController.signal
+                });
+                if (!r || !r.ok) return [];
+                const j = await r.json();
+                return Array.isArray(j?.data) ? j.data : [];
+              } catch {
+                return [];
+              }
+            })
+          );
+          return responses.flat();
+        } catch {
+          return [];
+        } finally {
+          clearTimeout(erplyTimer);
+        }
+      })();
+
+      const [supaItems, erplyItems] = await Promise.all([supaSearchPromise, erplySearchPromise]);
+
+      // 1. Saved Products (Supabase) first for canonical priority
+      for (const item of supaItems) {
+        if (!item || item.name?.startsWith('[DELETED]') || item.barcode?.startsWith('__CONFIG_')) continue;
+        const key = `${String(item.barcode || '').trim().toLowerCase()}::${String(item.code || '').trim().toLowerCase()}`;
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          results.push(normalizeLookupItem(item, 'database'));
+        }
+      }
+
+      // 2. Coworker Live Catalog API (ERPLY)
+      for (const item of erplyItems) {
+        if (!item) continue;
+        const normalized = normalizeLookupItem(item, 'erply_api');
+        if (!normalized) continue;
+        const prodKey = `${String(normalized.barcode || '').trim().toLowerCase()}::${String(normalized.code || '').trim().toLowerCase()}`;
+        if (!seenKeys.has(prodKey)) {
+          seenKeys.add(prodKey);
+          results.push(normalized);
+        }
+      }
 
       // 3. Search Mock Catalog
       for (const mock of INITIAL_PRODUCTS) {
         const matchText = `${mock.name} ${mock.brand || ''} ${mock.category || ''} ${mock.sku || ''} ${mock.barcode || ''}`.toLowerCase();
-        if (matchText.includes(cleanSearch.toLowerCase())) {
+        if (matchText.includes(lowercase)) {
           const mockKey = `${String(mock.barcode || '').trim().toLowerCase()}::${String(mock.sku || '').trim().toLowerCase()}`;
           if (!seenKeys.has(mockKey)) {
             seenKeys.add(mockKey);

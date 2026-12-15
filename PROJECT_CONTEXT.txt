@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-15T02:19:32.987Z
+Generated At: 2026-12-15T02:46:34.573Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -102,6 +102,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 074b8894989d8723b7cbb1e02c0da3cffda33e2cc3ae59622dfbb6581466cab8.json
 │   │   │   │   │   │           ├── 0cffa121ad78c6b1b517fbcf20eca9b7ccfe24fea06746895bc5403f833d71ef.json
 │   │   │   │   │   │           ├── 157349525b5c8508c70a751f24ae573def50b644197ce34774e339b6445b369a.json
+│   │   │   │   │   │           ├── 22f1c3e18807ac3538145dcef6e36c9fa120bbd6fe36207faac6740777c4d308.json
 │   │   │   │   │   │           ├── 27075ce1378be2aac03210dd216e5789121e1a72086a13275df210cfff2ec384.json
 │   │   │   │   │   │           ├── 2bdc99db7a823cbdf1d4ffd7d5e9965f928f6a92f4e24f12043c5628c343a72a.json
 │   │   │   │   │   │           ├── 2f7c78eee1e0941fdfe8403d60cd3bd7ea411416f7827cc7a3ace700204de1f8.json
@@ -126,11 +127,15 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 896efad610fb2f80a7a6f4d4d8f57786213698886dc8c389efbc3064f10500ee.json
 │   │   │   │   │   │           ├── 8cdf9289ac3c79d92811c6607eb000bf03cf94f2b3eaa51fc318ef1217497fcd.json
 │   │   │   │   │   │           ├── 9018032cb842b0a860b3acebda06af332112a2d64b96efa178927b988d535a74.json
+│   │   │   │   │   │           ├── 9154d2a3a5ccd1792747786b72f432ddbe19accc6251f4c9654601500cf4e140.json
+│   │   │   │   │   │           ├── 92fe0ed44821c2de15ad7e6e25307d59bb8186e9585a6aceb2c820beb474425e.json
 │   │   │   │   │   │           ├── 9578d90cac0803b7343d6965349fbf22dc4d07c0f7617db261447e14a129a5f9.json
 │   │   │   │   │   │           ├── 97ea3cce4d9045d69d59aac9715987aff25549665a84b111203e07bce8efe533.json
+│   │   │   │   │   │           ├── a95339eb76ab1b7af5f7f4141b7753b2305c4386bd32443f974e350dedb58018.json
 │   │   │   │   │   │           ├── b8f18090406962acde763b0a21783b4b94c9b67e83b74ddadcefcef734162960.json
 │   │   │   │   │   │           ├── bb9231239a6ec3e4397c7dc5bc05314bfa4c2f6463b1eda3fb542d7b21d5ec3c.json
 │   │   │   │   │   │           ├── cb768bfe940e7e2494fa091f0ef1d409ad8172cf42548a59eab5717a0f86d8df.json
+│   │   │   │   │   │           ├── d11d30d8eb32afc4fc8215c706acef9cd5f769d2f64a672a9f926617969eeecd.json
 │   │   │   │   │   │           ├── d88cb003cc2dda07999acc336a3cd6cf6b20549cff3632a32a186ec7a31a65a4.json
 │   │   │   │   │   │           ├── d960d477cd485fa6f2b98bcb56ad199bf780a3926289f33bfcfeb6f5d329efa7.json
 │   │   │   │   │   │           ├── de5f215a4b7905cb539d7e4d7ec20133104a1f9852b7674dc09139a507f75694.json
@@ -151,7 +156,6 @@ rma-portal-v2/
 │   │   ├── .graphify_labels.pending.json
 │   │   ├── .graphify_partition_cache.json
 │   │   ├── .graphify_root
-│   │   ├── .rebuild.lock
 │   │   ├── GRAPH_REPORT.md
 │   │   ├── graph.html
 │   │   ├── graph.json
@@ -257,6 +261,7 @@ rma-portal-v2/
 │   │   │   │   └── supplierDirectoryService.js
 │   │   ├── utils/
 │   │   │   │   ├── cameraWatermark.js
+│   │   │   │   ├── catalogRmaSync.js
 │   │   │   │   ├── clipboard.js
 │   │   │   │   ├── companyProfiles.js
 │   │   │   │   ├── customerDirectoryHelpers.js
@@ -307,6 +312,7 @@ rma-portal-v2/
 │   │   │   │   ├── rmaFixes20261209.test.mjs
 │   │   │   │   ├── rmaSubmissionReliability.test.mjs
 │   │   │   │   ├── signatoryAndPdfLayout.test.mjs
+│   │   │   │   ├── skuSearchAndCatalogSync.test.mjs
 │   │   │   │   ├── supplierDirectoryIsolation.test.mjs
 │   │   │   │   ├── unifiedCustomerCreditMemo.test.mjs
 │   │   │   │   └── weeklySupplierReport.test.mjs
@@ -333,6 +339,7 @@ rma-portal-v2/
 │   │   ├── 21-resend-initial-rma-email.spec.js
 │   │   ├── 22-barcode-lookup-reliability.spec.js
 │   │   ├── 23-rma-submission-reliability.spec.js
+│   │   ├── 24-mobile-sku-search-and-catalog-sync.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -3481,6 +3488,19 @@ Each test scenario defines:
   * **Expected Behavior**:
     1. All real suppliers associated with the item render as clean badges in the Supplier column (Table View), Grid Cards, and as a read-only `All Suppliers Seen in Existing Records` pill list in `ProductEditModal`.
     2. Emailing logic, `Pending Assignment` rules, and saved product payloads remain completely unchanged.
+- [ ] **TC-CATALOG-MOBILE-01 (Mobile SKU Assignment Scroll-vs-Tap, Barcode Search & Responsive Spinner)**
+  * **Location**: Mobile viewport (`390×844`) → SKU Assignment (`PendingBarcodesModal` / `ProductEditModal` `ProductAutoSuggest`)
+  * **Action**: Type a numeric barcode (e.g., `4800194114516`), verify results load from both Saved Products (`Master Catalog`) and Coworker's Live Catalog API (`Erply Catalog`), drag/scroll vertically (> 8px) inside the dropdown, then perform a stationary tap on a result.
+  * **Expected Behavior**:
+    1. Barcode search returns matches from both Saved Products and Coworker's API fast with a smooth, non-lagging spinner (stale requests cancelled via `AbortController`).
+    2. Touch-scrolling inside the dropdown keeps the list open and **never** selects an item when lifting the finger.
+    3. Stationary tap selects the item cleanly and auto-populates Product Name, SKU, Price, and Unit.
+- [ ] **TC-CATALOG-SYNC-01 (Catalog Edit Propagation to Linked RMAs & Zero Duplicate Versions)**
+  * **Location**: Admin Sidebar → **Saved Products Catalog** → **Edit Product** (`ProductEditModal`)
+  * **Action**: (1) Open an existing product with `brand_name` and `pieces_per_case`, click **Save Changes** twice without editing any fields. (2) Edit the Product Name to the canonical description and click **Save Changes**.
+  * **Expected Behavior**:
+    1. Re-saving an unchanged product keeps `sku_versions.length` unchanged (zero duplicate `Version 2`/`Version 3` entries) and preserves `brand_name`.
+    2. Editing the description updates all linked RMAs matching the barcode + same/blank SKU in Supabase and the UI, preserves their current `status`, never backfills `supplier_name` onto Customer Hub RMAs, leaves historical RMAs with a *different* SKU untouched, and sends zero duplicate alert emails for already-inspected RMAs.
 
 ### 1.0C Manual Resend Initial RMA Alert Email (Individual RMAs)
 - [ ] **TC-RESEND-01 (Manual Resend Initial RMA Email — Live vs. Test Mode Isolation & Recipient Preview)**
@@ -5705,6 +5725,20 @@ Each test scenario defines:
 > - **Item #71 (2026-12-14):** **✅ FINISHED / COMPLETED** — Manual Resend Initial RMA Alert Email verified with zero-egress Playwright (`tests/21-resend-initial-rma-email.spec.js`, 1/1 passed, strict console/network guards clean) & unit tests (`tests/unit/resendInitialRmaEmail.test.mjs`, 3/3 passed), plus `npm run lint:undef` (0/141 errors).
 > - **Item #72 (2026-12-15):** **✅ FINISHED / COMPLETED** — Fast, Consistent & Honest Barcode Lookup (Saved Products + Live Catalog API + Retry UX) verified with zero-egress Playwright (`tests/22-barcode-lookup-reliability.spec.js`, 1/1 passed, 0 unexpected console/pageerror logs) & unit tests (`tests/unit/barcodeLookupReliability.test.mjs`, 6/6 passed), plus `npm run lint:undef` (0/141 errors).
 > - **Item #73 (2026-12-15):** **✅ FINISHED / COMPLETED** — RMA Submission Reliability (Fast-Lane DB Save, Idempotent Zero-Duplicate Retry, Guaranteed Remote DB Photos & Thumbnails, Working Retry All, & `online` Auto-Resume) verified with zero-egress Playwright (`tests/23-rma-submission-reliability.spec.js`, 1/1 passed) & unit tests (`tests/unit/rmaSubmissionReliability.test.mjs`, 6/6 passed), plus `npm run lint:undef` (0/142 errors).
+> - **Item #74 (2026-12-15):** **✅ FINISHED / COMPLETED** — Mobile SKU Assignment Search UX (8px Touch-Scroll vs. Tap, Barcode Search in Coworker API `ean_code`/`code2`, `AbortController` Non-Lagging Spinner) & Admin Catalog Edit Propagation (Linked RMA Description Sync Without Email Spam + Zero Duplicate Identical Versions) verified with zero-egress Playwright (`tests/24-mobile-sku-search-and-catalog-sync.spec.js`, 2/2 passed) & unit tests (`tests/unit/productVersioning.test.mjs` + `tests/unit/barcodeLookupReliability.test.mjs` + `tests/unit/skuSearchAndCatalogSync.test.mjs`, 14/14 passed), plus `npm run lint:undef` (0/143 errors).
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-15 (Item #74 — SKIP)
+- **Status:** ✅ Verified via Playwright (`tests/24-mobile-sku-search-and-catalog-sync.spec.js`, 2/2 passed) & Unit Tests (`tests/unit/productVersioning.test.mjs`, `tests/unit/barcodeLookupReliability.test.mjs`, `tests/unit/skuSearchAndCatalogSync.test.mjs`, 14/14 passed)
+
+### 74. Mobile SKU Assignment Search UX & Admin Catalog Edit Propagation
+- **Files Changed:** `src/components/ProductAutoSuggest.jsx`, `api/_lib/lookupHandler.js`, `src/services/purchaseOrdersApi.js`, `src/services/catalogService.js`, `src/utils/catalogRmaSync.js`, `src/utils/productVersioning.js`, `src/components/ProductEditModal.jsx`, `src/App.jsx`, `api/_lib/openapiRegistry.js`, `tests/unit/productVersioning.test.mjs`, `tests/unit/skuSearchAndCatalogSync.test.mjs`, `tests/24-mobile-sku-search-and-catalog-sync.spec.js`
+- **Unit Verification:** `node --test tests/unit/productVersioning.test.mjs tests/unit/barcodeLookupReliability.test.mjs tests/unit/skuSearchAndCatalogSync.test.mjs` (14/14 passed).
+- **What to Verify with Playwright:**
+  1. **Mobile Touch-Scroll vs. Tap & Barcode Search (`390×844`, `hasTouch: true`)**: Open `ProductAutoSuggest`, type a numeric barcode (`4800194114516`) → assert matches from BOTH Saved Products (`Master Catalog`) and Coworker's API (`Erply Catalog`) appear; simulate a vertical touch-scroll drag (> 8px) and assert the dropdown stays open and nothing is selected; simulate a stationary tap and assert the selected product auto-populates cleanly.
+  2. **Zero Duplicate Versions on Unchanged Re-Save**: Open an existing product with `brand_name` + `pieces_per_case` in `ProductEditModal` and click **Save Changes** twice without editing → assert `sku_versions.length` remains `1` (zero duplicate `Version 2`..`Version 4`) and `brand_name` is preserved.
+  3. **Catalog Description Propagation to Linked RMAs Without Email Spam**: Edit the product's name (`Today's Mixed Fruits 432g` → `0956P Today's Fruit Cocktail 432g x1`) and save → assert linked matching-SKU Customer Hub RMA updates description while preserving `status: 'approved'` and keeping `supplier_name: null`, linked blank-SKU Supplier RTV RMA updates description & SKU while preserving `status`, different-SKU historical RMA on the same barcode is strictly untouched, and zero `/api/send-email` calls are sent for already-inspected RMAs.
 
 ---
 
@@ -6625,7 +6659,8 @@ flowchart TD
 
 The Admin Workspace provides 4 crystal-clear, segregated operational hubs:
 1. **Saved Products Catalog** (`adminActiveTab === 'products'`): Verified master SKU catalog with multi-vendor auto-suggest, ERP sync, **Same-Row Barcode/SKU Versioning (Case A)**, **Cross-Barcode Old/New Transition Linking (Case B)**, and **Display-Only Multi-Supplier Visibility**.
-   - **Case A (Same Barcode, Changed SKU / Price / Name / Info):** Kept on **one single row** per barcode. Both old and new versions are preserved in `sku_versions` with a selectable **Default** (`default_version_id`) mirrored to top-level columns so future barcode scans automatically prefill and save using the active Default version.
+   - **Case A (Same Barcode, Changed SKU / Price / Name / Info):** Kept on **one single row** per barcode. Both old and new versions are preserved in `sku_versions` with a selectable **Default** (`default_version_id`) mirrored to top-level columns so future barcode scans automatically prefill and save using the active Default version. Re-saving an unchanged product never creates duplicate identical versions (`Version 2`..`Version 4`), and editing a product's canonical description automatically updates linked RMAs sharing that barcode and matching/blank SKU (preserving existing status, Customer Hub vs. Supplier RTV isolation, and never touching different-SKU historical RMAs or spamming duplicate RMA emails).
+   - **Mobile-Safe Barcode & SKU Auto-Suggest (`ProductAutoSuggest`):** Supports searching by **Barcode** (`ean_code` / `code2`), **SKU** (`code`), or **Description** across both Saved Products and Coworker's Live Catalog API in parallel, with an 8px touch-scroll-vs-tap threshold so scrolling mobile search results never accidentally selects an item, plus `AbortController` request cancellation for a responsive spinner.
    - **Case B (Changed Barcode, Same SKU / Info):** Saved as separate rows per barcode (`1 SKU → Many Barcodes`) with explicit **Old Barcode ↔ New Barcode** transition badges (`barcode_role`, `replaces_barcode`, `replaced_by_barcode`, plus chronological fallback for legacy shared-SKU rows) and clickable jump-to-barcode links on both rows.
    - **Display-Only Multi-Supplier Clarity:** Visually distinguishes single-supplier items from multi-supplier items (`N Suppliers` indicator + Primary catalog supplier + additional suppliers seen in existing records, with `+N more` overflow toggle) strictly for operator visibility without altering supplier resolution, emailing, or `Pending Assignment` rules.
 2. **Customer RMA Hub (Inbound Logistics & Credit Memos Ledger)** (`adminActiveTab === 'customer_reports'`): Unified inbound returns (`rma_type: 'customer_inbound'`), billing document matching (`SI#`/`DR#`/`PO#`), Pickup Team Dispatch (backed by **Customer Directory** pickup destinations, exact addresses, Timestamp Camera proof photos, and enterprise `[Pickup Team Dispatched]` email notifications) → Warehouse Receipt → Resolution workflow, and an integrated **`Credit Memos Ledger`** sub-tab (in both Live Mode and Test Mode Sandbox) with 12% VAT math and multi-copy US Letter vouchers. **Strict Stream Isolation:** Customer Hub RMAs carry **zero** `supplier_name` or Supplier Directory linkage and never trigger the Supplier RTV 10-Calendar-Day Pickup Countdown; supplier assignment occurs **only** when explicitly forwarded to Supplier RTV.
@@ -18355,7 +18390,7 @@ export function createLookupHandler(deps = {}) {
   }
 
   // --------------------------------------------------------------------------
-  // MODE 2: MULTI-PRODUCT KEYWORD SEARCH
+  // MODE 2: MULTI-PRODUCT KEYWORD / BARCODE / SKU SEARCH
   // --------------------------------------------------------------------------
   if (searchParam) {
     const cleanSearch = String(searchParam).trim();
@@ -18367,75 +18402,120 @@ export function createLookupHandler(deps = {}) {
       const results = [];
       const seenKeys = new Set();
 
-      // 1. Search Supabase
-      const { data: supaItems } = await supabase
-        .from('products')
-        .select('*')
-        .or(`name.ilike.%${cleanSearch}%,barcode.ilike.%${cleanSearch}%,code.ilike.%${cleanSearch}%`)
-        .order('is_verified', { ascending: false })
-        .limit(limitParam);
-
-      if (supaItems && Array.isArray(supaItems)) {
-        for (const item of supaItems) {
-          if (item.name?.startsWith('[DELETED]') || item.barcode?.startsWith('__CONFIG_')) continue;
-          const key = `${String(item.barcode || '').trim().toLowerCase()}::${String(item.code || '').trim().toLowerCase()}`;
-          if (!seenKeys.has(key)) {
-            seenKeys.add(key);
-            results.push(normalizeLookupItem(item, 'database'));
-          }
-        }
-      }
-
-      // 2. Search Laravel Cloud API (test case variations + direct ?code= if term has no spaces)
-      const key = await getCatalogApiKey();
-      const baseUrl = process.env.PO_API_URL || process.env.VITE_PO_API_URL || 'https://purchase-order-db-production-ff1oho.laravel.cloud/api/v1';
-      const cols = 'id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers';
+      const hasNoSpaces = !/\s/.test(cleanSearch);
+      const isNumericCode = /^\d{4,}$/.test(cleanSearch);
       const capitalized = cleanSearch.charAt(0).toUpperCase() + cleanSearch.slice(1);
       const uppercase = cleanSearch.toUpperCase();
       const lowercase = cleanSearch.toLowerCase();
-      const searchVariations = Array.from(new Set([cleanSearch, capitalized, uppercase, lowercase]));
-      const erplyUrls = searchVariations.map(
-        (term) => `${baseUrl}/data/erply_products?search=${encodeURIComponent(term)}&per_page=25&columns=${cols}`
-      );
-      if (!/\s/.test(cleanSearch)) {
-        const codeVariations = Array.from(new Set([cleanSearch, uppercase, lowercase]));
-        codeVariations.forEach((codeTerm) => {
-          erplyUrls.push(`${baseUrl}/data/erply_products?code=${encodeURIComponent(codeTerm)}&per_page=25&columns=${cols}`);
-        });
-      }
 
-      try {
-        const responses = await Promise.all(
-          erplyUrls.map(async (url) => {
-            try {
-              const r = await fetch(url, {
-                headers: { 'X-API-Key': key, 'Accept': 'application/json' },
-                signal: AbortSignal.timeout(5000)
-              });
-              if (!r.ok) return [];
-              const j = await r.json();
-              return Array.isArray(j?.data) ? j.data : [];
-            } catch {
-              return [];
-            }
-          })
+      const baseUrl = process.env.PO_API_URL || process.env.VITE_PO_API_URL || 'https://purchase-order-db-production-ff1oho.laravel.cloud/api/v1';
+      const cols = 'id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers';
+
+      const erplyUrls = [];
+      if (isNumericCode) {
+        // Numeric barcode: 4 targeted probes (ean_code, code2, code, search) — zero redundant case variants
+        const encoded = encodeURIComponent(cleanSearch);
+        erplyUrls.push(
+          `${baseUrl}/data/erply_products?ean_code=${encoded}&per_page=25&columns=${cols}`,
+          `${baseUrl}/data/erply_products?code2=${encoded}&per_page=25&columns=${cols}`,
+          `${baseUrl}/data/erply_products?code=${encoded}&per_page=25&columns=${cols}`,
+          `${baseUrl}/data/erply_products?search=${encoded}&per_page=25&columns=${cols}`
         );
-        for (const batch of responses) {
-          for (const item of batch) {
-            const normalized = normalizeLookupItem(item, 'erply_api');
-            const prodKey = `${String(normalized.barcode || '').trim().toLowerCase()}::${String(normalized.code || '').trim().toLowerCase()}`;
-            if (!seenKeys.has(prodKey)) {
-              seenKeys.add(prodKey);
-              results.push(normalized);
-            }
+      } else {
+        const searchVariations = Array.from(new Set([cleanSearch, capitalized, uppercase, lowercase]));
+        for (const term of searchVariations) {
+          erplyUrls.push(`${baseUrl}/data/erply_products?search=${encodeURIComponent(term)}&per_page=25&columns=${cols}`);
+        }
+        if (hasNoSpaces) {
+          const codeVariations = Array.from(new Set([cleanSearch, uppercase, lowercase]));
+          for (const codeTerm of codeVariations) {
+            erplyUrls.push(`${baseUrl}/data/erply_products?code=${encodeURIComponent(codeTerm)}&per_page=25&columns=${cols}`);
+          }
+          const barcodeVariations = Array.from(new Set([cleanSearch, uppercase]));
+          for (const bcTerm of barcodeVariations) {
+            erplyUrls.push(
+              `${baseUrl}/data/erply_products?ean_code=${encodeURIComponent(bcTerm)}&per_page=25&columns=${cols}`,
+              `${baseUrl}/data/erply_products?code2=${encodeURIComponent(bcTerm)}&per_page=25&columns=${cols}`
+            );
           }
         }
-      } catch (err) {}
+      }
+
+      // Run Supabase products search & Coworker ERPLY API probes in parallel with bounded timeout
+      const erplyController = new AbortController();
+      const erplyTimer = setTimeout(() => erplyController.abort(), erplyTotalTimeoutMs);
+
+      const supaSearchPromise = (async () => {
+        try {
+          const { data } = await Promise.race([
+            supabaseClient
+              .from('products')
+              .select('*')
+              .or(`name.ilike.%${cleanSearch}%,barcode.ilike.%${cleanSearch}%,code.ilike.%${cleanSearch}%`)
+              .order('is_verified', { ascending: false })
+              .limit(limitParam),
+            new Promise((resolve) => setTimeout(() => resolve({ data: [] }), supabaseTimeoutMs))
+          ]);
+          return Array.isArray(data) ? data : [];
+        } catch {
+          return [];
+        }
+      })();
+
+      const erplySearchPromise = (async () => {
+        try {
+          const key = await resolveApiKey();
+          const responses = await Promise.all(
+            erplyUrls.map(async (url) => {
+              try {
+                const r = await fetchImpl(url, {
+                  headers: { 'X-API-Key': key, Accept: 'application/json' },
+                  signal: erplyController.signal
+                });
+                if (!r || !r.ok) return [];
+                const j = await r.json();
+                return Array.isArray(j?.data) ? j.data : [];
+              } catch {
+                return [];
+              }
+            })
+          );
+          return responses.flat();
+        } catch {
+          return [];
+        } finally {
+          clearTimeout(erplyTimer);
+        }
+      })();
+
+      const [supaItems, erplyItems] = await Promise.all([supaSearchPromise, erplySearchPromise]);
+
+      // 1. Saved Products (Supabase) first for canonical priority
+      for (const item of supaItems) {
+        if (!item || item.name?.startsWith('[DELETED]') || item.barcode?.startsWith('__CONFIG_')) continue;
+        const key = `${String(item.barcode || '').trim().toLowerCase()}::${String(item.code || '').trim().toLowerCase()}`;
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          results.push(normalizeLookupItem(item, 'database'));
+        }
+      }
+
+      // 2. Coworker Live Catalog API (ERPLY)
+      for (const item of erplyItems) {
+        if (!item) continue;
+        const normalized = normalizeLookupItem(item, 'erply_api');
+        if (!normalized) continue;
+        const prodKey = `${String(normalized.barcode || '').trim().toLowerCase()}::${String(normalized.code || '').trim().toLowerCase()}`;
+        if (!seenKeys.has(prodKey)) {
+          seenKeys.add(prodKey);
+          results.push(normalized);
+        }
+      }
 
       // 3. Search Mock Catalog
       for (const mock of INITIAL_PRODUCTS) {
         const matchText = `${mock.name} ${mock.brand || ''} ${mock.category || ''} ${mock.sku || ''} ${mock.barcode || ''}`.toLowerCase();
-        if (matchText.includes(cleanSearch.toLowerCase())) {
+        if (matchText.includes(lowercase)) {
           const mockKey = `${String(mock.barcode || '').trim().toLowerCase()}::${String(mock.sku || '').trim().toLowerCase()}`;
           if (!seenKeys.has(mockKey)) {
             seenKeys.add(mockKey);
@@ -18815,8 +18895,10 @@ Retained for backwards-compatible REST API clients only; the streamlined portal 
       - **Simplified 3-Status Lifecycle + Multi-Chip Deduction SI #(s)**: Standardized all ledgers & \`/api/v1/credit-memos\` (\`GET\`, \`POST\`, \`PATCH\`) on \`generated\`, \`settled\`, and \`cancelled\` (removed \`acknowledged\`) with optional 0, 1, or multiple \`deduction_si_numbers\` chips + Admin Delete/Void on Debit Claims.
       - **6 Separated Live & Sandbox Logs**: Admin Sidebar separates **Customer Hub** (\`Customer Returns\`, \`Customer Credit Memos\`, \`Customer Replacements\`) and **Supplier RTV** (\`Supplier Claims (RTV)\`, \`Debit Claims Ledger\`, \`Supplier Replacements\`) for Live Operations strictly (\`!isTestRecord\`), mirrored 1:1 inside **Test Mode Sandbox** (\`isTestRecord === true\`).
       - **4 Dedicated Ledger \`.xlsx\` Reports & Auto-Email Scheduling (\`POST /api/send-email?action=ledger-report\`)**: Supports \`ledgerType\` = \`supplier_debit_claims\`, \`supplier_replacements\`, \`customer_credit_memos\`, \`customer_replacements\` for manual download/email and **disabled-by-default** auto-send schedules (\`rma_settings.ledger_reports_schedule_config\`), with recipients defaulting to \`new_rma\` and strict Live vs. Test Mode isolation.
-    - **2026-12-15 Fast, Consistent & Honest Barcode Lookup (\`GET /api/v1/products/lookup?barcode=...\`)**:
+    - **2026-12-15 Fast, Consistent & Honest Barcode Lookup (\`GET /api/v1/products/lookup?barcode=...\` & \`?search=...\`)**:
       - **Zero False "Not Registered" on Outages**: Mode 1 single barcode lookup retries transient Supabase \`products\` errors once (2.5s timeout/attempt) and probes Coworker's Live Catalog API (\`erply_products\`) in parallel across \`ean_code\` > \`code2\` > \`code\` under a bounded 3.5s total timeout budget. Returns **\`HTTP 503\`** (\`error: 'LOOKUP_UNAVAILABLE'\`, \`retryable: true\`, \`degradedSources\`) whenever either backing catalog is unreachable and no healthy match was found; returns \`HTTP 200 { success: true, found: false, confirmedUnregistered: true }\` only when both Saved Products and Live Catalog responded cleanly with zero matches.
+      - **Mode 2 Multi-Field Barcode, SKU & Description Search (\`?search=\`)**: Runs Supabase \`products\` search and Coworker ERPLY API probes in parallel under a bounded timeout, probing \`ean_code\`, \`code2\`, \`code\`, and \`search\` (with 4 deduplicated probes for numeric barcodes) so barcode searches in SKU Assignment return matches from both Saved Products and Coworker's API fast.
+      - **Mobile Scroll-Safe Auto-Suggest, Catalog-to-RMA Description Sync & Zero Duplicate Versions**: \`ProductAutoSuggest\` uses an 8px touch-scroll threshold (never selecting on scroll lift), \`AbortController\` request cancellation, and zero redundant client fanout; Admin catalog saves propagate canonical descriptions to linked matching-SKU/blank-SKU RMAs without resetting status, spamming emails, or touching different-SKU RMAs; and \`mergeProductVersionOnSave\` + \`catalogService.updateProduct\` prevent duplicate identical versions on unchanged saves.
       - **Client Resilience & Canonical Description**: \`catalogService.lookupProduct\` / \`findProduct\` support \`AbortSignal\`, bounded timeouts, 1x short-backoff retry, parallel client fallback, and zero negative/error caching. \`submitReport\` prefers the canonical catalog description when auto-resolving a previously unknown product (unless explicitly overridden). Intake UI renders an honest error banner with a 1-click **Retry Lookup** button instead of falsely claiming a barcode is unregistered.
     - **2026-12-11 Unique Barcode / Multi-Barcode SKU Mapping & Display-Only Multi-Supplier View**:
       - \`public.products\` maintains strict single-row-per-barcode uniqueness (**1 Barcode = 1 Row**; saving an updated SKU for an existing barcode updates that barcode's row with zero 400/409 errors) while allowing **1 SKU → Multiple Barcodes** (a new barcode with an existing SKU creates a separate catalog row).
@@ -22713,6 +22795,11 @@ import SupplierInput from './components/SupplierInput';
 import CameraCaptureModal from './components/CameraCaptureModal';
 import { stampWatermarkOnFiles } from './utils/cameraWatermark';
 import { getGpsAddressDisplay, getGpsMapUrl, getWarehouseLocations } from './utils/rmaHelpers';
+import {
+  classifyRmasForCatalogSync,
+  buildRmaCatalogPatch,
+  normalizeCatalogSyncProduct
+} from './utils/catalogRmaSync';
 import { inviteService, formatRemainingCountdown, isPermanentInvite, getInviteAllowedEmails } from './services/inviteService';
 import { accessKeyService } from './services/accessKeyService';
 import { notificationService } from './services/notificationService';
@@ -29056,40 +29143,46 @@ export default function App() {
         reports={recentReportsList}
         currentUser={currentUser}
         onSaved={async (prod) => {
-          const barcode = prod?.barcode ? String(prod.barcode).trim() : '';
-          const name = prod?.name || '';
-          const code = prod?.code || prod?.sku || '';
-          const supplierName = prod?.supplier_name || prod?.supplierName || 'Savemore';
-          const price = Number(prod?.price || 0);
-          const priceWithVat = Number(prod?.price_with_vat || prod?.priceWithVat || price || 0);
-          const unitName = prod?.unit_name || prod?.unitName || 'pc';
-          const piecesPerCase = prod?.pieces_per_case || prod?.piecesPerCase || null;
-          const aeName = prod?.ae_name || prod?.aeName || null;
-          const aeEmail = prod?.ae_email || prod?.aeEmail || null;
+          const syncProd = normalizeCatalogSyncProduct(prod);
+          const {
+            barcode,
+            name,
+            code,
+            supplierName,
+            price,
+            priceWithVat,
+            unitName,
+            piecesPerCase,
+            aeName,
+            aeEmail
+          } = syncProd;
 
           if (barcode) {
-            // Optimistically update in-memory reports state ONLY for pending/unidentified reports or reports matching this SKU
-            // Strict Customer Hub separation: NEVER backfill catalog supplier_name onto customer_inbound RMAs!
-            setRecentReportsList(prev => prev.map(rep => {
-              const sameBarcode = rep.barcode && String(rep.barcode).trim() === barcode;
-              const isPendingUnidentified = rep.status === 'pending_admin_details' || String(rep.name || '').toLowerCase().includes('unidentified');
-              const sameSkuOrBlank = !rep.code || !code || String(rep.code).trim().toLowerCase() === String(code).trim().toLowerCase();
-              if (sameBarcode && (isPendingUnidentified || sameSkuOrBlank)) {
-                const isSupplierRep = rep.rma_type === 'supplier_outbound';
-                return {
-                  ...rep,
-                  name: name || rep.name,
-                  code: code || rep.code,
-                  status: isPendingUnidentified ? 'under_inspection' : rep.status,
-                  ...(isSupplierRep ? { supplier_name: supplierName } : {}),
-                  price: price,
-                  price_with_vat: priceWithVat,
-                  unit_name: unitName,
-                  pieces_per_case: piecesPerCase
-                };
-              }
-              return rep;
-            }));
+            // Optimistically update in-memory reports state using the exact same classification rules as DB sync:
+            // - Bucket A: pending_admin_details / unidentified -> updates fields & transitions status to under_inspection
+            // - Bucket B: already-linked RMAs matching this SKU (or blank SKU) -> updates description/fields, preserves status
+            // - Different non-blank SKU on a shared barcode -> strictly untouched
+            // - Strict Customer Hub separation: NEVER backfill catalog supplier_name onto customer_inbound RMAs!
+            setRecentReportsList(prev => {
+              const { pendingToResolve, linkedToUpdate } = classifyRmasForCatalogSync(prev, syncProd);
+              const pendingSet = new Set(pendingToResolve.map(r => r.id));
+              const linkedSet = new Set(linkedToUpdate.map(r => r.id));
+              return prev.map(rep => {
+                if (pendingSet.has(rep.id)) {
+                  return {
+                    ...rep,
+                    ...buildRmaCatalogPatch(rep, syncProd, { resolvePending: true, includePiecesPerCase: true })
+                  };
+                }
+                if (linkedSet.has(rep.id)) {
+                  return {
+                    ...rep,
+                    ...buildRmaCatalogPatch(rep, syncProd, { resolvePending: false, includePiecesPerCase: true })
+                  };
+                }
+                return rep;
+              });
+            });
 
             // Optimistically update savedProductsList by numeric ID or unique barcode (1 Barcode = 1 Row)
             setSavedProductsList(prev => {
@@ -29131,35 +29224,38 @@ export default function App() {
               });
             });
 
-            // Persist to Supabase rma_reports ONLY for pending_admin_details / unidentified rows matching this barcode
-            // (so adding or editing a sibling SKU on a shared barcode never overwrites historical RMAs for another SKU)
+            // Persist to Supabase rma_reports:
+            // - Bucket A (pending_admin_details / unidentified): update catalog fields + transition status -> under_inspection + dispatch new-SKU alert email
+            // - Bucket B (existing linked RMAs matching this SKU or blank SKU): update canonical description/fields while preserving existing status & NOT spamming emails
+            // - Different non-blank SKU on a shared barcode: strictly untouched
             try {
-              const { data: matchedPending } = await supabase
+              const { data: barcodeReports } = await supabase
                 .from('rma_reports')
                 .select('*')
-                .eq('barcode', barcode)
-                .or('status.eq.pending_admin_details,name.ilike.%unidentified%');
+                .eq('barcode', barcode);
 
-              const commonSyncFields = {
-                name: name,
-                code: code,
-                price: price,
+              const { pendingToResolve, linkedToUpdate } = classifyRmasForCatalogSync(barcodeReports || [], syncProd);
+
+              const baseSyncFields = {
+                name,
+                code: code || null,
+                price,
                 price_with_vat: priceWithVat,
                 unit_name: unitName,
                 ae_name: aeName,
-                ae_email: aeEmail,
-                status: 'under_inspection'
+                ae_email: aeEmail
               };
 
-              if (matchedPending && matchedPending.length > 0) {
-                const pendingSupplierIds = matchedPending.filter(r => r.rma_type === 'supplier_outbound').map(r => r.id).filter(Boolean);
-                const pendingCustomerIds = matchedPending.filter(r => r.rma_type !== 'supplier_outbound').map(r => r.id).filter(Boolean);
+              if (pendingToResolve.length > 0) {
+                const pendingSupplierIds = pendingToResolve.filter(r => r.rma_type === 'supplier_outbound').map(r => r.id).filter(Boolean);
+                const pendingCustomerIds = pendingToResolve.filter(r => r.rma_type !== 'supplier_outbound').map(r => r.id).filter(Boolean);
 
                 if (pendingSupplierIds.length > 0) {
                   await supabase
                     .from('rma_reports')
                     .update({
-                      ...commonSyncFields,
+                      ...baseSyncFields,
+                      status: 'under_inspection',
                       supplier_name: supplierName
                     })
                     .in('id', pendingSupplierIds);
@@ -29168,31 +29264,48 @@ export default function App() {
                 if (pendingCustomerIds.length > 0) {
                   await supabase
                     .from('rma_reports')
-                    .update(commonSyncFields)
+                    .update({
+                      ...baseSyncFields,
+                      status: 'under_inspection'
+                    })
                     .in('id', pendingCustomerIds);
                 }
-              }
 
-              // If this return was waiting for SKU assignment, dispatch the official RMA report notification email!
-              if (matchedPending && matchedPending.length > 0) {
-                for (const rep of matchedPending) {
+                // Dispatch official RMA report notification email ONLY for newly-resolved pending_admin_details / unidentified RMAs
+                for (const rep of pendingToResolve) {
                   const isTestActive = isTestRecord(rep) || effectiveIsTestMode || (typeof window !== 'undefined' && localStorage.getItem('rma_portal_test_mode') === 'true');
                   const isSupplierRep = rep?.rma_type === 'supplier_outbound';
                   const enrichedReport = {
                     ...rep,
-                    name: name,
-                    code: code,
-                    price: price,
-                    price_with_vat: priceWithVat,
+                    ...baseSyncFields,
                     ...(isSupplierRep ? { supplier_name: supplierName } : { supplier_name: null }),
-                    unit_name: unitName,
-                    ae_name: aeName,
-                    ae_email: aeEmail,
                     status: 'under_inspection'
                   };
                   notificationService.sendRMANotification(enrichedReport, isTestActive).catch(e => {
                     console.warn('Background RMA report notification notice on SKU assignment:', e);
                   });
+                }
+              }
+
+              if (linkedToUpdate.length > 0) {
+                const linkedSupplierIds = linkedToUpdate.filter(r => r.rma_type === 'supplier_outbound').map(r => r.id).filter(Boolean);
+                const linkedCustomerIds = linkedToUpdate.filter(r => r.rma_type !== 'supplier_outbound').map(r => r.id).filter(Boolean);
+
+                if (linkedSupplierIds.length > 0) {
+                  await supabase
+                    .from('rma_reports')
+                    .update({
+                      ...baseSyncFields,
+                      supplier_name: supplierName
+                    })
+                    .in('id', linkedSupplierIds);
+                }
+
+                if (linkedCustomerIds.length > 0) {
+                  await supabase
+                    .from('rma_reports')
+                    .update(baseSyncFields)
+                    .in('id', linkedCustomerIds);
                 }
               }
             } catch (e) {
@@ -50959,7 +51072,6 @@ import {
   RefreshCw, 
   ArrowRight
 } from 'lucide-react';
-import { purchaseOrdersApi } from '../services/purchaseOrdersApi';
 import { catalogService } from '../services/catalogService';
 
 function mapSuggestionProduct(item, defaultSource, isCatalog) {
@@ -50995,7 +51107,9 @@ function mapSuggestionProduct(item, defaultSource, isCatalog) {
     piecesPerCase: parsedPcs,
     imageUrl: item.imageUrl || item.image_url || '',
     brandName: String(rawBrand).replace(/\s*\[Pcs\/Cs:\d+\]/g, '').trim(),
-    source: isCatalog ? defaultSource : (item.source || defaultSource),
+    source: isCatalog
+      ? defaultSource
+      : (item.source === 'erply_api' ? 'Erply Catalog' : (item.source === 'database' ? 'Master Catalog' : (item.source || defaultSource))),
     isCatalog
   };
 }
@@ -51030,8 +51144,16 @@ export default function ProductAutoSuggest({
 
   const wrapperRef = useRef(null);
   const debounceTimerRef = useRef(null);
+  const blurCloseTimerRef = useRef(null);
+  const abortControllerRef = useRef(null);
+  const searchSeqRef = useRef(0);
   const isFocusedRef = useRef(false);
   const userTypedRef = useRef(false);
+  const isInteractingWithListRef = useRef(false);
+  const touchGestureRef = useRef({ x: 0, y: 0, moved: false });
+  const localCatalogRef = useRef([]);
+
+  const TOUCH_SCROLL_THRESHOLD_PX = 8;
 
   // Pre-fetch local catalog once for instant offline/zero-latency matching
   useEffect(() => {
@@ -51042,6 +51164,7 @@ export default function ProductAutoSuggest({
         if (typeof fetchFn === 'function') {
           const products = await fetchFn.call(catalogService);
           if (isMounted && Array.isArray(products)) {
+            localCatalogRef.current = products;
             setLocalCatalog(products);
           }
         }
@@ -51057,6 +51180,7 @@ export default function ProductAutoSuggest({
   useEffect(() => {
     function handleClickOutside(event) {
       if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
+        isInteractingWithListRef.current = false;
         setIsOpen(false);
         userTypedRef.current = false;
       }
@@ -51066,6 +51190,8 @@ export default function ProductAutoSuggest({
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('touchstart', handleClickOutside);
+      if (blurCloseTimerRef.current) clearTimeout(blurCloseTimerRef.current);
+      if (abortControllerRef.current) abortControllerRef.current.abort();
     };
   }, []);
 
@@ -51073,6 +51199,7 @@ export default function ProductAutoSuggest({
   useEffect(() => {
     // If change was not initiated by user typing in this specific input, never open or search
     if (!userTypedRef.current) {
+      if (abortControllerRef.current) abortControllerRef.current.abort();
       setIsOpen(false);
       setIsLoading(false);
       return;
@@ -51082,6 +51209,8 @@ export default function ProductAutoSuggest({
 
     // If query is short or matches the exact item that was just selected, don't re-trigger popover
     if (query.length < 2) {
+      if (abortControllerRef.current) abortControllerRef.current.abort();
+      searchSeqRef.current += 1;
       setSuggestions([]);
       setIsLoading(false);
       setIsOpen(false);
@@ -51092,46 +51221,66 @@ export default function ProductAutoSuggest({
       (mode === 'name' && query.toLowerCase() === (lastSelected.name || '').toLowerCase()) ||
       (mode === 'code' && query.toLowerCase() === (lastSelected.code || lastSelected.sku || '').toLowerCase())
     )) {
+      if (abortControllerRef.current) abortControllerRef.current.abort();
       setIsOpen(false);
+      setIsLoading(false);
       return;
     }
 
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
     }
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+
+    // Immediately show zero-latency local Saved Products matches while debouncing remote API
+    const cleanLower = query.toLowerCase();
+    const localMatches = (localCatalogRef.current || localCatalog)
+      .filter(p => {
+        const pName = String(p.name || '').toLowerCase();
+        const pCode = String(p.code || p.sku || '').toLowerCase();
+        const pBarcode = String(p.barcode || '').toLowerCase();
+        return pName.includes(cleanLower) || pCode.includes(cleanLower) || pBarcode.includes(cleanLower);
+      })
+      .map(p => mapSuggestionProduct(p, 'Master Catalog', true));
+
+    if (localMatches.length > 0 && userTypedRef.current) {
+      setSuggestions(localMatches.slice(0, 20));
+      setIsOpen(true);
+    }
+
+    const requestSeq = ++searchSeqRef.current;
 
     debounceTimerRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
       setIsLoading(true);
-      const cleanLower = query.toLowerCase();
 
       try {
-        // 1. Search local saved products
-        const localMatches = localCatalog
-          .filter(p => {
-            const pName = String(p.name || '').toLowerCase();
-            const pCode = String(p.code || p.sku || '').toLowerCase();
-            const pBarcode = String(p.barcode || '').toLowerCase();
-            return pName.includes(cleanLower) || pCode.includes(cleanLower) || pBarcode.includes(cleanLower);
-          })
-          .map(p => mapSuggestionProduct(p, 'Master Catalog', true));
-
-        // 2. Query live database API (via unified catalogService serverless proxy & purchaseOrdersApi)
+        // Query unified live catalog API (already searches Saved Products + Coworker ERPLY API in parallel)
         let apiMatches = [];
         try {
-          const remoteResults = await catalogService.searchAllProducts(query, 30);
+          const remoteResults = await catalogService.searchAllProducts(query, 30, { signal: controller.signal });
           if (Array.isArray(remoteResults) && remoteResults.length > 0) {
-            apiMatches = remoteResults.map(item => mapSuggestionProduct(item, 'Catalog API', false));
-          } else {
-            const fallbackResults = await purchaseOrdersApi.searchProducts(query, 30);
-            if (Array.isArray(fallbackResults)) {
-              apiMatches = fallbackResults.map(item => mapSuggestionProduct(item, 'Erply Catalog', false));
-            }
+            apiMatches = remoteResults.map(item => mapSuggestionProduct(
+              item,
+              item.source === 'database' ? 'Master Catalog' : (item.source === 'erply_api' ? 'Erply Catalog' : 'Catalog API'),
+              item.source === 'database'
+            ));
           }
         } catch (apiErr) {
+          if (apiErr?.name === 'AbortError' || controller.signal.aborted) {
+            return;
+          }
           console.warn('[ProductAutoSuggest] API query notice:', apiErr.message);
         }
 
-        // 3. Deduplicate by code / barcode / name (local catalog takes priority)
+        if (controller.signal.aborted || requestSeq !== searchSeqRef.current) {
+          return;
+        }
+
+        // Deduplicate by code / barcode / name (local Saved Products take priority)
         const combined = [...localMatches];
         const seenKeys = new Set(
           localMatches.map(m => `${(m.code || m.barcode || '').toLowerCase()}-${(m.name || '').toLowerCase()}`)
@@ -51145,18 +51294,21 @@ export default function ProductAutoSuggest({
           }
         }
 
-        // Open dropdown if user typed in this field
-        if (userTypedRef.current) {
+        if (userTypedRef.current && requestSeq === searchSeqRef.current) {
           setSuggestions(combined.slice(0, 20));
           setIsOpen(combined.length > 0);
           setHighlightedIndex(-1);
         }
       } catch (err) {
-        console.warn('[ProductAutoSuggest] Search error:', err);
+        if (err?.name !== 'AbortError') {
+          console.warn('[ProductAutoSuggest] Search error:', err);
+        }
       } finally {
-        setIsLoading(false);
+        if (requestSeq === searchSeqRef.current) {
+          setIsLoading(false);
+        }
       }
-    }, 220);
+    }, 240);
 
     return () => {
       if (debounceTimerRef.current) {
@@ -51166,10 +51318,14 @@ export default function ProductAutoSuggest({
   }, [value, mode, localCatalog, lastSelected]);
 
   const handleSelect = (product) => {
+    if (blurCloseTimerRef.current) clearTimeout(blurCloseTimerRef.current);
+    if (abortControllerRef.current) abortControllerRef.current.abort();
+    isInteractingWithListRef.current = false;
     userTypedRef.current = false;
     isFocusedRef.current = false;
     setLastSelected(product);
     setIsOpen(false);
+    setIsLoading(false);
     setSuggestions([]);
     setHighlightedIndex(-1);
 
@@ -51226,17 +51382,21 @@ export default function ProductAutoSuggest({
           }}
           onFocus={() => {
             isFocusedRef.current = true;
+            if (blurCloseTimerRef.current) clearTimeout(blurCloseTimerRef.current);
             if (suggestions.length > 0 && userTypedRef.current) {
               setIsOpen(true);
             }
           }}
           onBlur={() => {
             isFocusedRef.current = false;
-            // Delay closing to allow taps or clicks on dropdown items
-            setTimeout(() => {
+            if (blurCloseTimerRef.current) clearTimeout(blurCloseTimerRef.current);
+            // Defer close slightly; do NOT close if user is actively scrolling or tapping inside the dropdown
+            blurCloseTimerRef.current = setTimeout(() => {
+              if (isInteractingWithListRef.current) return;
+              if (wrapperRef.current && wrapperRef.current.contains(document.activeElement)) return;
               setIsOpen(false);
               userTypedRef.current = false;
-            }, 350);
+            }, 180);
           }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder || (mode === 'code' ? 'e.g. P124124141' : 'e.g. Oishi Popcorn Chocolate 60g')}
@@ -51258,7 +51418,21 @@ export default function ProductAutoSuggest({
 
       {/* Floating Suggestions Dropdown */}
       {isOpen && suggestions.length > 0 && (
-        <div className="absolute left-0 right-0 top-full mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-50 overflow-hidden max-h-72 overflow-y-auto animate-in fade-in zoom-in-95 duration-150 divide-y divide-slate-100 dark:divide-slate-800">
+        <div
+          data-testid="product-autosuggest-dropdown"
+          onTouchStart={() => {
+            isInteractingWithListRef.current = true;
+            if (blurCloseTimerRef.current) clearTimeout(blurCloseTimerRef.current);
+          }}
+          onMouseDown={() => {
+            isInteractingWithListRef.current = true;
+            if (blurCloseTimerRef.current) clearTimeout(blurCloseTimerRef.current);
+          }}
+          onMouseUp={() => {
+            isInteractingWithListRef.current = false;
+          }}
+          className="absolute left-0 right-0 top-full mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-50 overflow-hidden max-h-72 overflow-y-auto overscroll-contain touch-pan-y animate-in fade-in zoom-in-95 duration-150 divide-y divide-slate-100 dark:divide-slate-800"
+        >
           {/* Header pill strip */}
           <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/80 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center justify-between sticky top-0 backdrop-blur-xs z-10 border-b border-slate-100 dark:border-slate-700/60">
             <span className="flex items-center gap-1.5">
@@ -51277,16 +51451,41 @@ export default function ProductAutoSuggest({
 
               return (
                 <button
-                  key={`${item.code}-${idx}`}
+                  key={`${item.code || item.barcode}-${idx}`}
                   type="button"
+                  data-testid="product-autosuggest-item"
                   onMouseDown={(e) => {
-                    // Prevent blur from closing dropdown before click registers
+                    // Prevent input blur from closing dropdown before click fires
+                    e.preventDefault();
+                  }}
+                  onTouchStart={(e) => {
+                    const touch = e.touches?.[0];
+                    touchGestureRef.current = {
+                      x: touch ? touch.clientX : 0,
+                      y: touch ? touch.clientY : 0,
+                      moved: false
+                    };
+                  }}
+                  onTouchMove={(e) => {
+                    const touch = e.touches?.[0];
+                    if (!touch) return;
+                    const dx = Math.abs(touch.clientX - touchGestureRef.current.x);
+                    const dy = Math.abs(touch.clientY - touchGestureRef.current.y);
+                    if (dx > TOUCH_SCROLL_THRESHOLD_PX || dy > TOUCH_SCROLL_THRESHOLD_PX) {
+                      touchGestureRef.current.moved = true;
+                    }
+                  }}
+                  onTouchEnd={(e) => {
+                    const wasScroll = touchGestureRef.current.moved;
+                    // Keep list open if user just finished scrolling; only select on intentional stationary tap
+                    if (wasScroll) {
+                      return;
+                    }
                     e.preventDefault();
                     handleSelect(item);
                   }}
-                  onTouchEnd={(e) => {
-                    e.preventDefault();
-                    handleSelect(item);
+                  onTouchCancel={() => {
+                    touchGestureRef.current.moved = true;
                   }}
                   onClick={() => handleSelect(item)}
                   onMouseEnter={() => setHighlightedIndex(idx)}
@@ -51302,11 +51501,17 @@ export default function ProductAutoSuggest({
                       {item.name}
                     </div>
 
-                    {/* Metadata tags: SKU, Supplier, Unit */}
+                    {/* Metadata tags: SKU, Barcode, Supplier, Unit */}
                     <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                       {item.code && (
                         <span className="font-mono font-bold px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                           SKU: {item.code}
+                        </span>
+                      )}
+
+                      {item.barcode && (
+                        <span className="font-mono font-semibold px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                          {item.barcode}
                         </span>
                       )}
 
@@ -51715,12 +51920,15 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
 
   const hasVersionedMetadataChange = useMemo(() => {
     if (!versionTargetRow) return false;
+    const existingSup = String(versionTargetRow.supplier_name || versionTargetRow.supplierName || '').trim();
+    const normalizedSupplier = supplierName.trim() || existingSup || 'Savemore';
     return hasTrackedMetadataChanged(versionTargetRow, {
       code: code.trim() || null,
       name: name.trim(),
       price: Number((parseFloat(price) || 0).toFixed(2)),
       price_with_vat: Number((parseFloat(priceWithVat) || parseFloat(price) || 0).toFixed(2)),
-      supplier_name: supplierName.trim() || 'Savemore',
+      supplier_name: normalizedSupplier,
+      brand_name: versionTargetRow.brand_name ?? versionTargetRow.brandName ?? null,
       unit_name: unitName.trim() || 'pc',
       pieces_per_case: parseInt(piecesPerCase, 10) || null,
       image_url: imageUrl || null,
@@ -51829,7 +52037,7 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
         ae_name: selectedAe?.name || null,
         ae_email: selectedAe?.email || null,
         company: company,
-        versionMode: versionTargetRow ? versionMode : 'auto',
+        versionMode: (versionTargetRow && hasVersionedMetadataChange) ? versionMode : 'update_in_place',
         versionLabel: versionLabel.trim() || '',
         barcodeRole: barcodeRole || 'active',
         replacesBarcode: barcodeRole === 'new' ? (replacesBarcode.trim() || null) : null,
@@ -79631,7 +79839,9 @@ import {
   applyDefaultVersionToProduct,
   mergeProductVersionOnSave,
   switchDefaultProductVersion,
-  deleteProductVersionFromList
+  deleteProductVersionFromList,
+  extractCleanBrandAndPcs,
+  encodeBrandWithPcs
 } from '../utils/productVersioning';
 import {
   fetchWithTimeout,
@@ -80847,22 +81057,28 @@ export const catalogService = {
    * 4. Enterprise Wholesale Catalog fallback
    * Returns ALL matching products up to limit.
    */
-  async searchAllProducts(query, limit = 50) {
+  async searchAllProducts(query, limit = 50, { signal } = {}) {
     const clean = String(query || '').trim();
     if (!clean) return [];
+    if (signal?.aborted) {
+      const abortErr = new Error('Search aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
 
     const results = [];
     const seenKeys = new Set();
     const cleanLower = clean.toLowerCase();
-    let proxyCount = 0;
+    let proxySucceeded = false;
 
     // 1. Secure Serverless Multi-Catalog Search (/api/v1/products/lookup?search=...)
+    //    Already searches Supabase Saved Products + Coworker ERPLY API + Verified Catalog in parallel.
     try {
-      const res = await fetch(`/api/v1/products/lookup?search=${encodeURIComponent(clean)}&limit=${limit}`);
+      const res = await fetch(`/api/v1/products/lookup?search=${encodeURIComponent(clean)}&limit=${limit}`, { signal });
       if (res && res.ok) {
         const json = await res.json();
         if (json.success && Array.isArray(json.products)) {
-          proxyCount = json.products.length;
+          proxySucceeded = true;
           for (const item of json.products) {
             const key = `${String(item.barcode || '').trim().toLowerCase()}::${String(item.code || item.sku || '').trim().toLowerCase()}`;
             if (!seenKeys.has(key)) {
@@ -80873,13 +81089,20 @@ export const catalogService = {
         }
       }
     } catch (apiErr) {
+      if (apiErr?.name === 'AbortError' || signal?.aborted) throw apiErr;
       console.warn('Server search proxy notice:', apiErr.message);
     }
 
-    // 2. Client-side purchaseOrdersApi fallback when server proxy returns empty or is unavailable
-    if (proxyCount === 0) {
+    if (signal?.aborted) {
+      const abortErr = new Error('Search aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+
+    // 2. Client-side fallbacks ONLY when the server proxy was unreachable / non-OK
+    if (!proxySucceeded) {
       try {
-        const erplyItems = await purchaseOrdersApi.searchProducts(clean, limit);
+        const erplyItems = await purchaseOrdersApi.searchProducts(clean, limit, { signal });
         if (Array.isArray(erplyItems)) {
           for (const item of erplyItems) {
             const key = `${String(item.barcode || '').trim().toLowerCase()}::${String(item.code || item.sku || '').trim().toLowerCase()}`;
@@ -80890,45 +81113,46 @@ export const catalogService = {
           }
         }
       } catch (poErr) {
+        if (poErr?.name === 'AbortError' || signal?.aborted) throw poErr;
         console.warn('purchaseOrdersApi search fallback notice:', poErr?.message || poErr);
       }
-    }
 
-    // 3. Client-side Supabase products table fallback
-    try {
-      const { data: supaItems, error } = await supabase
-        .from('products')
-        .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
-        .or(`name.ilike.%${clean}%,barcode.ilike.%${clean}%,code.ilike.%${clean}%`)
-        .order('is_verified', { ascending: false })
-        .limit(limit);
+      try {
+        const { data: supaItems, error } = await supabase
+          .from('products')
+          .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
+          .or(`name.ilike.%${clean}%,barcode.ilike.%${clean}%,code.ilike.%${clean}%`)
+          .order('is_verified', { ascending: false })
+          .limit(limit);
 
-      if (!error && supaItems && Array.isArray(supaItems)) {
-        for (const item of supaItems) {
-          if (item.name?.startsWith('[DELETED]') || item.barcode?.startsWith('__CONFIG_')) continue;
-          const key = `${String(item.barcode || '').trim().toLowerCase()}::${String(item.code || '').trim().toLowerCase()}`;
-          if (!seenKeys.has(key)) {
-            seenKeys.add(key);
-            results.push(this._normalizeCatalogProduct(item, 'Supabase Database (Custom)'));
+        if (!error && supaItems && Array.isArray(supaItems)) {
+          for (const item of supaItems) {
+            if (item.name?.startsWith('[DELETED]') || item.barcode?.startsWith('__CONFIG_')) continue;
+            const key = `${String(item.barcode || '').trim().toLowerCase()}::${String(item.code || '').trim().toLowerCase()}`;
+            if (!seenKeys.has(key)) {
+              seenKeys.add(key);
+              results.push(this._normalizeCatalogProduct(item, 'Supabase Database (Custom)'));
+            }
           }
         }
+      } catch (e) {
+        if (e?.name === 'AbortError' || signal?.aborted) throw e;
+        console.warn('Supabase product search warning:', e);
       }
-    } catch (e) {
-      console.warn('Supabase product search warning:', e);
-    }
 
-    // 4. Wholesale Verified Catalog Fallback (INITIAL_PRODUCTS)
-    for (const mock of INITIAL_PRODUCTS) {
-      const matchText = `${mock.name} ${mock.brand || ''} ${mock.category || ''} ${mock.sku || ''} ${mock.barcode || ''}`.toLowerCase();
-      if (matchText.includes(cleanLower)) {
-        const key = `${String(mock.barcode || '').trim().toLowerCase()}::${String(mock.sku || '').trim().toLowerCase()}`;
-        if (!seenKeys.has(key)) {
-          seenKeys.add(key);
-          results.push(this._normalizeCatalogProduct(mock, 'Wholesale Verified Catalog', null, {
-            isMock: true,
-            defaultSupplier: 'Savemore',
-            forceVerified: true
-          }));
+      // Wholesale Verified Catalog Fallback (INITIAL_PRODUCTS)
+      for (const mock of INITIAL_PRODUCTS) {
+        const matchText = `${mock.name} ${mock.brand || ''} ${mock.category || ''} ${mock.sku || ''} ${mock.barcode || ''}`.toLowerCase();
+        if (matchText.includes(cleanLower)) {
+          const key = `${String(mock.barcode || '').trim().toLowerCase()}::${String(mock.sku || '').trim().toLowerCase()}`;
+          if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            results.push(this._normalizeCatalogProduct(mock, 'Wholesale Verified Catalog', null, {
+              isMock: true,
+              defaultSupplier: 'Savemore',
+              forceVerified: true
+            }));
+          }
         }
       }
     }
@@ -81134,16 +81358,6 @@ export const catalogService = {
     if (!id && !barcode) throw new Error('Product identifier required for update.');
 
     const resolvedPcs = (pieces_per_case !== undefined && pieces_per_case !== null) ? pieces_per_case : piecesPerCase;
-    let resolvedBrand = brandName !== undefined ? (brandName ? brandName.trim() : null) : undefined;
-    if (resolvedPcs !== undefined) {
-      if (resolvedPcs && Number(resolvedPcs) > 0) {
-        resolvedBrand = (resolvedBrand || '').replace(/\[Pcs\/Cs:\d+\]/gi, '').trim();
-        resolvedBrand = resolvedBrand ? `${resolvedBrand} [Pcs/Cs:${resolvedPcs}]` : `[Pcs/Cs:${resolvedPcs}]`;
-      } else if (resolvedBrand) {
-        resolvedBrand = resolvedBrand.replace(/\[Pcs\/Cs:\d+\]/gi, '').trim() || null;
-      }
-    }
-
     const isNumericId = id !== undefined && id !== null && (typeof id === 'number' || (/^\d+$/.test(String(id).trim()) && !String(id).startsWith('prod_')));
     const cleanBarcode = String(barcode || '').trim();
     const cleanCode = code !== undefined ? (code ? code.trim() : null) : undefined;
@@ -81162,7 +81376,7 @@ export const catalogService = {
       }
     }
 
-    // Fetch existing row so we can safely preserve previous SKU/info versions on the same row
+    // Fetch existing row BEFORE resolving brand/pcs so omitted brandName preserves existing clean brand
     let existingRow = null;
     try {
       let existingQ = supabase.from('products').select(PRODUCTS_LIGHT_SELECT_COLUMNS).limit(1);
@@ -81171,6 +81385,17 @@ export const catalogService = {
       const { data: existingRows } = await existingQ;
       if (existingRows && existingRows.length > 0) existingRow = existingRows[0];
     } catch (e) { }
+
+    const existingBrandInfo = extractCleanBrandAndPcs(existingRow?.brand_name);
+    const effectiveCleanBrand = brandName !== undefined
+      ? (brandName ? String(brandName).replace(/\[Pcs\/Cs:\d+\]/gi, '').trim() || null : null)
+      : existingBrandInfo.cleanBrand;
+    const effectivePcs = resolvedPcs !== undefined
+      ? (resolvedPcs && Number(resolvedPcs) > 0 ? Number(resolvedPcs) : null)
+      : existingBrandInfo.piecesPerCase;
+    const resolvedBrand = (brandName !== undefined || resolvedPcs !== undefined)
+      ? encodeBrandWithPcs(effectiveCleanBrand, effectivePcs)
+      : existingRow?.brand_name;
 
     const incomingFields = {
       name: name ? name.trim() : existingRow?.name,
@@ -92540,15 +92765,25 @@ export const purchaseOrdersApi = {
 
   /**
    * Real-time search across live products in erply_products
-   * Overcomes backend case-sensitivity by testing capitalized and uppercase terms
+   * Supports product names, SKUs (code), and barcodes (ean_code / code2), with AbortSignal cancellation.
    */
-  async searchProducts(query, limit = 250) {
+  async searchProducts(query, limit = 250, { signal } = {}) {
     if (!query || query.trim().length === 0) return [];
+    if (signal?.aborted) {
+      const abortErr = new Error('Product search aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
     const trimmed = query.trim();
 
     let key = getApiKey();
     if (!key || key === 'pk_live_po_cloud_db_2026_dev_key' || isApiUnauthorized) {
       const cloudKey = await this.loadApiKeyFromCloud();
+      if (signal?.aborted) {
+        const abortErr = new Error('Product search aborted');
+        abortErr.name = 'AbortError';
+        throw abortErr;
+      }
       if (cloudKey) {
         key = cloudKey;
       } else if (isApiUnauthorized) {
@@ -92556,20 +92791,40 @@ export const purchaseOrdersApi = {
       }
     }
 
-    // Build variations to handle case-sensitive SQL (e.g., 'tissue' -> 'Tissue', 'TISSUE', 'tissue')
+    const hasNoSpaces = !/\s/.test(trimmed);
+    const isNumericCode = /^\d{4,}$/.test(trimmed);
     const capitalized = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
     const uppercase = trimmed.toUpperCase();
     const lowercase = trimmed.toLowerCase();
-    const variations = Array.from(new Set([trimmed, capitalized, uppercase, lowercase]));
     const cols = 'id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers';
-    const queryUrls = variations.map(
-      (term) => `${BASE_URL}/data/erply_products?search=${encodeURIComponent(term)}&per_page=${limit}&columns=${cols}`
-    );
-    if (!/\s/.test(trimmed)) {
-      const codeVariations = Array.from(new Set([trimmed, uppercase, lowercase]));
-      codeVariations.forEach((codeTerm) => {
-        queryUrls.push(`${BASE_URL}/data/erply_products?code=${encodeURIComponent(codeTerm)}&per_page=${limit}&columns=${cols}`);
+
+    const queryUrls = [];
+    if (isNumericCode) {
+      const encoded = encodeURIComponent(trimmed);
+      queryUrls.push(
+        `${BASE_URL}/data/erply_products?ean_code=${encoded}&per_page=${limit}&columns=${cols}`,
+        `${BASE_URL}/data/erply_products?code2=${encoded}&per_page=${limit}&columns=${cols}`,
+        `${BASE_URL}/data/erply_products?code=${encoded}&per_page=${limit}&columns=${cols}`,
+        `${BASE_URL}/data/erply_products?search=${encoded}&per_page=${limit}&columns=${cols}`
+      );
+    } else {
+      const variations = Array.from(new Set([trimmed, capitalized, uppercase, lowercase]));
+      variations.forEach((term) => {
+        queryUrls.push(`${BASE_URL}/data/erply_products?search=${encodeURIComponent(term)}&per_page=${limit}&columns=${cols}`);
       });
+      if (hasNoSpaces) {
+        const codeVariations = Array.from(new Set([trimmed, uppercase, lowercase]));
+        codeVariations.forEach((codeTerm) => {
+          queryUrls.push(`${BASE_URL}/data/erply_products?code=${encodeURIComponent(codeTerm)}&per_page=${limit}&columns=${cols}`);
+        });
+        const barcodeVariations = Array.from(new Set([trimmed, uppercase]));
+        barcodeVariations.forEach((bcTerm) => {
+          queryUrls.push(
+            `${BASE_URL}/data/erply_products?ean_code=${encodeURIComponent(bcTerm)}&per_page=${limit}&columns=${cols}`,
+            `${BASE_URL}/data/erply_products?code2=${encodeURIComponent(bcTerm)}&per_page=${limit}&columns=${cols}`
+          );
+        });
+      }
     }
 
     const merged = [];
@@ -92578,13 +92833,14 @@ export const purchaseOrdersApi = {
 
     const batches = await Promise.all(
       queryUrls.map(async (url) => {
-        if (isApiUnauthorized) return [];
+        if (isApiUnauthorized || signal?.aborted) return [];
         try {
           const res = await fetch(url, {
             headers: {
               'X-API-Key': key,
               'Accept': 'application/json'
-            }
+            },
+            signal
           });
           if (res.status === 401) {
             sawUnauthorized = true;
@@ -92594,10 +92850,18 @@ export const purchaseOrdersApi = {
             const json = await res.json();
             return Array.isArray(json?.data) ? json.data : [];
           }
-        } catch {}
+        } catch (err) {
+          if (err?.name === 'AbortError') return [];
+        }
         return [];
       })
     );
+
+    if (signal?.aborted) {
+      const abortErr = new Error('Product search aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
 
     if (sawUnauthorized) {
       markUnauthorized();
@@ -94697,6 +94961,124 @@ export async function stampWatermarkOnFiles(filesInput, options = {}) {
 }
 
 --- END FILE: src/utils/cameraWatermark.js ---
+
+--- START FILE: src/utils/catalogRmaSync.js ---
+/**
+ * Pure helpers for propagating Admin Catalog product saves to linked `rma_reports`.
+ *
+ * Rules:
+ * 1. Only RMAs with the exact same trimmed `barcode` are eligible.
+ * 2. Bucket A (`pendingToResolve`):
+ *    - `status === 'pending_admin_details'` OR `name` includes `'unidentified'` (case-insensitive).
+ *    - Updates canonical catalog fields AND transitions `status` -> `'under_inspection'`.
+ *    - Only this bucket triggers new-SKU RMA alert emails.
+ * 3. Bucket B (`linkedToUpdate`):
+ *    - Not in Bucket A, and (`rep.code` is blank OR saved `code` is blank OR `rep.code` matches saved `code` case-insensitively).
+ *    - Updates canonical catalog fields (`name`, `code`, `price`, `price_with_vat`, `unit_name`, `ae_name`, `ae_email`)
+ *      while PRESERVING existing `status` (never resets `approved`/`completed`/`resolved` RMAs)
+ *      and NEVER triggering duplicate alert emails.
+ * 4. Protected Historical RMAs (`skippedDifferentSku`):
+ *    - Rows sharing the same barcode that have a DIFFERENT non-blank SKU are strictly untouched.
+ * 5. Stream Isolation:
+ *    - NEVER backfill catalog `supplier_name` onto Customer Hub (`customer_inbound`) RMAs.
+ *    - Only sync `supplier_name` onto Supplier RTV (`supplier_outbound`) RMAs.
+ */
+
+export function normalizeCatalogSyncProduct(prod = {}) {
+  const barcode = prod?.barcode ? String(prod.barcode).trim() : '';
+  const name = prod?.name ? String(prod.name).trim() : '';
+  const code = prod?.code || prod?.sku ? String(prod.code || prod.sku).trim() : '';
+  const supplierName = String(prod?.supplier_name || prod?.supplierName || 'Savemore').trim() || 'Savemore';
+  const price = Number(prod?.price || 0);
+  const priceWithVat = Number(prod?.price_with_vat || prod?.priceWithVat || price || 0);
+  const unitName = String(prod?.unit_name || prod?.unitName || 'pc').trim() || 'pc';
+  const piecesPerCase = prod?.pieces_per_case ?? prod?.piecesPerCase ?? null;
+  const aeName = prod?.ae_name || prod?.aeName || null;
+  const aeEmail = prod?.ae_email || prod?.aeEmail || null;
+
+  return {
+    barcode,
+    name,
+    code,
+    supplierName,
+    price,
+    priceWithVat,
+    unitName,
+    piecesPerCase,
+    aeName,
+    aeEmail
+  };
+}
+
+export function isPendingOrUnidentifiedRma(rep) {
+  if (!rep) return false;
+  return (
+    rep.status === 'pending_admin_details' ||
+    String(rep.name || '').toLowerCase().includes('unidentified')
+  );
+}
+
+export function classifyRmasForCatalogSync(reports = [], savedProduct = {}) {
+  const prod = normalizeCatalogSyncProduct(savedProduct);
+  const pendingToResolve = [];
+  const linkedToUpdate = [];
+  const skippedDifferentSku = [];
+
+  if (!prod.barcode || !Array.isArray(reports)) {
+    return { pendingToResolve, linkedToUpdate, skippedDifferentSku };
+  }
+
+  const savedCodeLower = prod.code.toLowerCase();
+
+  for (const rep of reports) {
+    if (!rep) continue;
+    const repBarcode = String(rep.barcode || '').trim();
+    if (!repBarcode || repBarcode !== prod.barcode) continue;
+
+    if (isPendingOrUnidentifiedRma(rep)) {
+      pendingToResolve.push(rep);
+      continue;
+    }
+
+    const repCodeLower = String(rep.code || '').trim().toLowerCase();
+    const sameSkuOrBlank = !repCodeLower || !savedCodeLower || repCodeLower === savedCodeLower;
+
+    if (sameSkuOrBlank) {
+      linkedToUpdate.push(rep);
+    } else {
+      skippedDifferentSku.push(rep);
+    }
+  }
+
+  return { pendingToResolve, linkedToUpdate, skippedDifferentSku };
+}
+
+export function buildRmaCatalogPatch(rep, savedProduct, { resolvePending = false, includePiecesPerCase = false } = {}) {
+  const prod = normalizeCatalogSyncProduct(savedProduct);
+  const isSupplierRep = rep?.rma_type === 'supplier_outbound';
+  const patch = {
+    name: prod.name || rep?.name || '',
+    code: prod.code || rep?.code || null,
+    price: prod.price,
+    price_with_vat: prod.priceWithVat,
+    unit_name: prod.unitName,
+    ae_name: prod.aeName,
+    ae_email: prod.aeEmail
+  };
+
+  if (resolvePending) {
+    patch.status = 'under_inspection';
+  }
+  if (isSupplierRep) {
+    patch.supplier_name = prod.supplierName;
+  }
+  if (includePiecesPerCase) {
+    patch.pieces_per_case = prod.piecesPerCase;
+  }
+  return patch;
+}
+
+--- END FILE: src/utils/catalogRmaSync.js ---
 
 --- START FILE: src/utils/clipboard.js ---
 /**
@@ -103411,7 +103793,8 @@ export function mergeProductVersionOnSave(existingRow, incomingFields, options =
     ...incomingFields
   };
   const changed = hasTrackedMetadataChanged(currentDefault, mergedIncoming);
-  const shouldCreateNew = mode === 'new_version' || (mode === 'auto' && changed);
+  // Never append a duplicate identical version when no tracked metadata changed
+  const shouldCreateNew = (mode === 'new_version' || mode === 'auto') && changed;
 
   if (!shouldCreateNew) {
     const updatedList = existingVersions.map((v) => {

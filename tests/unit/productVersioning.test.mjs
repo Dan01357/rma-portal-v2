@@ -119,6 +119,47 @@ test('Case A: Update-in-place mode modifies active default without adding duplic
   assert.equal(merged.topLevelDbFields.name, 'Sample Item Fixed');
 });
 
+test('Case A: Re-saving an unchanged product never creates duplicate versions even if mode is new_version', () => {
+  const existingRow = {
+    id: 205,
+    barcode: '4800016645099',
+    code: '0956P',
+    name: "0956P Today's Fruit Cocktail 432g x1",
+    price: 45,
+    price_with_vat: 50.4,
+    supplier_name: 'Pingcon Trading',
+    brand_name: "Today's [Pcs/Cs:24]",
+    unit_name: 'pc'
+  };
+
+  let row = existingRow;
+  for (let i = 0; i < 4; i++) {
+    const merged = mergeProductVersionOnSave(
+      row,
+      {
+        code: '0956P',
+        name: "0956P Today's Fruit Cocktail 432g x1",
+        price: 45,
+        price_with_vat: 50.4,
+        supplier_name: 'Pingcon Trading',
+        brand_name: "Today's [Pcs/Cs:24]",
+        unit_name: 'pc',
+        pieces_per_case: 24
+      },
+      { mode: 'new_version', updatedBy: 'Admin QA' }
+    );
+
+    assert.equal(merged.addedNewVersion, false, `Save #${i + 1} should not append a duplicate version`);
+    assert.equal(merged.sku_versions.length, 1, `Save #${i + 1} should keep exactly 1 version`);
+    row = {
+      ...row,
+      ...merged.topLevelDbFields,
+      sku_versions: merged.sku_versions,
+      default_version_id: merged.default_version_id
+    };
+  }
+});
+
 test('Case A: Deleting active Default version is refused; deleting historical version succeeds', () => {
   const row = {
     id: 204,

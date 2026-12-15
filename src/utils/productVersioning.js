@@ -288,7 +288,8 @@ export function mergeProductVersionOnSave(existingRow, incomingFields, options =
     ...incomingFields
   };
   const changed = hasTrackedMetadataChanged(currentDefault, mergedIncoming);
-  const shouldCreateNew = mode === 'new_version' || (mode === 'auto' && changed);
+  // Never append a duplicate identical version when no tracked metadata changed
+  const shouldCreateNew = (mode === 'new_version' || mode === 'auto') && changed;
 
   if (!shouldCreateNew) {
     const updatedList = existingVersions.map((v) => {

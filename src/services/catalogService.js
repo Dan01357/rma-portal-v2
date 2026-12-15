@@ -19,7 +19,9 @@ import {
   applyDefaultVersionToProduct,
   mergeProductVersionOnSave,
   switchDefaultProductVersion,
-  deleteProductVersionFromList
+  deleteProductVersionFromList,
+  extractCleanBrandAndPcs,
+  encodeBrandWithPcs
 } from '../utils/productVersioning';
 import {
   fetchWithTimeout,
@@ -1235,22 +1237,28 @@ export const catalogService = {
    * 4. Enterprise Wholesale Catalog fallback
    * Returns ALL matching products up to limit.
    */
-  async searchAllProducts(query, limit = 50) {
+  async searchAllProducts(query, limit = 50, { signal } = {}) {
     const clean = String(query || '').trim();
     if (!clean) return [];
+    if (signal?.aborted) {
+      const abortErr = new Error('Search aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
 
     const results = [];
     const seenKeys = new Set();
     const cleanLower = clean.toLowerCase();
-    let proxyCount = 0;
+    let proxySucceeded = false;
 
     // 1. Secure Serverless Multi-Catalog Search (/api/v1/products/lookup?search=...)
+    //    Already searches Supabase Saved Products + Coworker ERPLY API + Verified Catalog in parallel.
     try {
-      const res = await fetch(`/api/v1/products/lookup?search=${encodeURIComponent(clean)}&limit=${limit}`);
+      const res = await fetch(`/api/v1/products/lookup?search=${encodeURIComponent(clean)}&limit=${limit}`, { signal });
       if (res && res.ok) {
         const json = await res.json();
         if (json.success && Array.isArray(json.products)) {
-          proxyCount = json.products.length;
+          proxySucceeded = true;
           for (const item of json.products) {
             const key = `${String(item.barcode || '').trim().toLowerCase()}::${String(item.code || item.sku || '').trim().toLowerCase()}`;
             if (!seenKeys.has(key)) {
@@ -1261,13 +1269,20 @@ export const catalogService = {
         }
       }
     } catch (apiErr) {
+      if (apiErr?.name === 'AbortError' || signal?.aborted) throw apiErr;
       console.warn('Server search proxy notice:', apiErr.message);
     }
 
-    // 2. Client-side purchaseOrdersApi fallback when server proxy returns empty or is unavailable
-    if (proxyCount === 0) {
+    if (signal?.aborted) {
+      const abortErr = new Error('Search aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+
+    // 2. Client-side fallbacks ONLY when the server proxy was unreachable / non-OK
+    if (!proxySucceeded) {
       try {
-        const erplyItems = await purchaseOrdersApi.searchProducts(clean, limit);
+        const erplyItems = await purchaseOrdersApi.searchProducts(clean, limit, { signal });
         if (Array.isArray(erplyItems)) {
           for (const item of erplyItems) {
             const key = `${String(item.barcode || '').trim().toLowerCase()}::${String(item.code || item.sku || '').trim().toLowerCase()}`;
@@ -1278,45 +1293,46 @@ export const catalogService = {
           }
         }
       } catch (poErr) {
+        if (poErr?.name === 'AbortError' || signal?.aborted) throw poErr;
         console.warn('purchaseOrdersApi search fallback notice:', poErr?.message || poErr);
       }
-    }
 
-    // 3. Client-side Supabase products table fallback
-    try {
-      const { data: supaItems, error } = await supabase
-        .from('products')
-        .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
-        .or(`name.ilike.%${clean}%,barcode.ilike.%${clean}%,code.ilike.%${clean}%`)
-        .order('is_verified', { ascending: false })
-        .limit(limit);
+      try {
+        const { data: supaItems, error } = await supabase
+          .from('products')
+          .select(PRODUCTS_LIGHT_SELECT_COLUMNS)
+          .or(`name.ilike.%${clean}%,barcode.ilike.%${clean}%,code.ilike.%${clean}%`)
+          .order('is_verified', { ascending: false })
+          .limit(limit);
 
-      if (!error && supaItems && Array.isArray(supaItems)) {
-        for (const item of supaItems) {
-          if (item.name?.startsWith('[DELETED]') || item.barcode?.startsWith('__CONFIG_')) continue;
-          const key = `${String(item.barcode || '').trim().toLowerCase()}::${String(item.code || '').trim().toLowerCase()}`;
-          if (!seenKeys.has(key)) {
-            seenKeys.add(key);
-            results.push(this._normalizeCatalogProduct(item, 'Supabase Database (Custom)'));
+        if (!error && supaItems && Array.isArray(supaItems)) {
+          for (const item of supaItems) {
+            if (item.name?.startsWith('[DELETED]') || item.barcode?.startsWith('__CONFIG_')) continue;
+            const key = `${String(item.barcode || '').trim().toLowerCase()}::${String(item.code || '').trim().toLowerCase()}`;
+            if (!seenKeys.has(key)) {
+              seenKeys.add(key);
+              results.push(this._normalizeCatalogProduct(item, 'Supabase Database (Custom)'));
+            }
           }
         }
+      } catch (e) {
+        if (e?.name === 'AbortError' || signal?.aborted) throw e;
+        console.warn('Supabase product search warning:', e);
       }
-    } catch (e) {
-      console.warn('Supabase product search warning:', e);
-    }
 
-    // 4. Wholesale Verified Catalog Fallback (INITIAL_PRODUCTS)
-    for (const mock of INITIAL_PRODUCTS) {
-      const matchText = `${mock.name} ${mock.brand || ''} ${mock.category || ''} ${mock.sku || ''} ${mock.barcode || ''}`.toLowerCase();
-      if (matchText.includes(cleanLower)) {
-        const key = `${String(mock.barcode || '').trim().toLowerCase()}::${String(mock.sku || '').trim().toLowerCase()}`;
-        if (!seenKeys.has(key)) {
-          seenKeys.add(key);
-          results.push(this._normalizeCatalogProduct(mock, 'Wholesale Verified Catalog', null, {
-            isMock: true,
-            defaultSupplier: 'Savemore',
-            forceVerified: true
-          }));
+      // Wholesale Verified Catalog Fallback (INITIAL_PRODUCTS)
+      for (const mock of INITIAL_PRODUCTS) {
+        const matchText = `${mock.name} ${mock.brand || ''} ${mock.category || ''} ${mock.sku || ''} ${mock.barcode || ''}`.toLowerCase();
+        if (matchText.includes(cleanLower)) {
+          const key = `${String(mock.barcode || '').trim().toLowerCase()}::${String(mock.sku || '').trim().toLowerCase()}`;
+          if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            results.push(this._normalizeCatalogProduct(mock, 'Wholesale Verified Catalog', null, {
+              isMock: true,
+              defaultSupplier: 'Savemore',
+              forceVerified: true
+            }));
+          }
         }
       }
     }
@@ -1522,16 +1538,6 @@ export const catalogService = {
     if (!id && !barcode) throw new Error('Product identifier required for update.');
 
     const resolvedPcs = (pieces_per_case !== undefined && pieces_per_case !== null) ? pieces_per_case : piecesPerCase;
-    let resolvedBrand = brandName !== undefined ? (brandName ? brandName.trim() : null) : undefined;
-    if (resolvedPcs !== undefined) {
-      if (resolvedPcs && Number(resolvedPcs) > 0) {
-        resolvedBrand = (resolvedBrand || '').replace(/\[Pcs\/Cs:\d+\]/gi, '').trim();
-        resolvedBrand = resolvedBrand ? `${resolvedBrand} [Pcs/Cs:${resolvedPcs}]` : `[Pcs/Cs:${resolvedPcs}]`;
-      } else if (resolvedBrand) {
-        resolvedBrand = resolvedBrand.replace(/\[Pcs\/Cs:\d+\]/gi, '').trim() || null;
-      }
-    }
-
     const isNumericId = id !== undefined && id !== null && (typeof id === 'number' || (/^\d+$/.test(String(id).trim()) && !String(id).startsWith('prod_')));
     const cleanBarcode = String(barcode || '').trim();
     const cleanCode = code !== undefined ? (code ? code.trim() : null) : undefined;
@@ -1550,7 +1556,7 @@ export const catalogService = {
       }
     }
 
-    // Fetch existing row so we can safely preserve previous SKU/info versions on the same row
+    // Fetch existing row BEFORE resolving brand/pcs so omitted brandName preserves existing clean brand
     let existingRow = null;
     try {
       let existingQ = supabase.from('products').select(PRODUCTS_LIGHT_SELECT_COLUMNS).limit(1);
@@ -1559,6 +1565,17 @@ export const catalogService = {
       const { data: existingRows } = await existingQ;
       if (existingRows && existingRows.length > 0) existingRow = existingRows[0];
     } catch (e) { }
+
+    const existingBrandInfo = extractCleanBrandAndPcs(existingRow?.brand_name);
+    const effectiveCleanBrand = brandName !== undefined
+      ? (brandName ? String(brandName).replace(/\[Pcs\/Cs:\d+\]/gi, '').trim() || null : null)
+      : existingBrandInfo.cleanBrand;
+    const effectivePcs = resolvedPcs !== undefined
+      ? (resolvedPcs && Number(resolvedPcs) > 0 ? Number(resolvedPcs) : null)
+      : existingBrandInfo.piecesPerCase;
+    const resolvedBrand = (brandName !== undefined || resolvedPcs !== undefined)
+      ? encodeBrandWithPcs(effectiveCleanBrand, effectivePcs)
+      : existingRow?.brand_name;
 
     const incomingFields = {
       name: name ? name.trim() : existingRow?.name,

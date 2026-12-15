@@ -386,15 +386,25 @@ export const purchaseOrdersApi = {
 
   /**
    * Real-time search across live products in erply_products
-   * Overcomes backend case-sensitivity by testing capitalized and uppercase terms
+   * Supports product names, SKUs (code), and barcodes (ean_code / code2), with AbortSignal cancellation.
    */
-  async searchProducts(query, limit = 250) {
+  async searchProducts(query, limit = 250, { signal } = {}) {
     if (!query || query.trim().length === 0) return [];
+    if (signal?.aborted) {
+      const abortErr = new Error('Product search aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
     const trimmed = query.trim();
 
     let key = getApiKey();
     if (!key || key === 'pk_live_po_cloud_db_2026_dev_key' || isApiUnauthorized) {
       const cloudKey = await this.loadApiKeyFromCloud();
+      if (signal?.aborted) {
+        const abortErr = new Error('Product search aborted');
+        abortErr.name = 'AbortError';
+        throw abortErr;
+      }
       if (cloudKey) {
         key = cloudKey;
       } else if (isApiUnauthorized) {
@@ -402,20 +412,40 @@ export const purchaseOrdersApi = {
       }
     }
 
-    // Build variations to handle case-sensitive SQL (e.g., 'tissue' -> 'Tissue', 'TISSUE', 'tissue')
+    const hasNoSpaces = !/\s/.test(trimmed);
+    const isNumericCode = /^\d{4,}$/.test(trimmed);
     const capitalized = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
     const uppercase = trimmed.toUpperCase();
     const lowercase = trimmed.toLowerCase();
-    const variations = Array.from(new Set([trimmed, capitalized, uppercase, lowercase]));
     const cols = 'id,code,code2,ean_code,name,priceWithVat,price,supplierName,brandName,unitName,hasSerialNumbers';
-    const queryUrls = variations.map(
-      (term) => `${BASE_URL}/data/erply_products?search=${encodeURIComponent(term)}&per_page=${limit}&columns=${cols}`
-    );
-    if (!/\s/.test(trimmed)) {
-      const codeVariations = Array.from(new Set([trimmed, uppercase, lowercase]));
-      codeVariations.forEach((codeTerm) => {
-        queryUrls.push(`${BASE_URL}/data/erply_products?code=${encodeURIComponent(codeTerm)}&per_page=${limit}&columns=${cols}`);
+
+    const queryUrls = [];
+    if (isNumericCode) {
+      const encoded = encodeURIComponent(trimmed);
+      queryUrls.push(
+        `${BASE_URL}/data/erply_products?ean_code=${encoded}&per_page=${limit}&columns=${cols}`,
+        `${BASE_URL}/data/erply_products?code2=${encoded}&per_page=${limit}&columns=${cols}`,
+        `${BASE_URL}/data/erply_products?code=${encoded}&per_page=${limit}&columns=${cols}`,
+        `${BASE_URL}/data/erply_products?search=${encoded}&per_page=${limit}&columns=${cols}`
+      );
+    } else {
+      const variations = Array.from(new Set([trimmed, capitalized, uppercase, lowercase]));
+      variations.forEach((term) => {
+        queryUrls.push(`${BASE_URL}/data/erply_products?search=${encodeURIComponent(term)}&per_page=${limit}&columns=${cols}`);
       });
+      if (hasNoSpaces) {
+        const codeVariations = Array.from(new Set([trimmed, uppercase, lowercase]));
+        codeVariations.forEach((codeTerm) => {
+          queryUrls.push(`${BASE_URL}/data/erply_products?code=${encodeURIComponent(codeTerm)}&per_page=${limit}&columns=${cols}`);
+        });
+        const barcodeVariations = Array.from(new Set([trimmed, uppercase]));
+        barcodeVariations.forEach((bcTerm) => {
+          queryUrls.push(
+            `${BASE_URL}/data/erply_products?ean_code=${encodeURIComponent(bcTerm)}&per_page=${limit}&columns=${cols}`,
+            `${BASE_URL}/data/erply_products?code2=${encodeURIComponent(bcTerm)}&per_page=${limit}&columns=${cols}`
+          );
+        });
+      }
     }
 
     const merged = [];
@@ -424,13 +454,14 @@ export const purchaseOrdersApi = {
 
     const batches = await Promise.all(
       queryUrls.map(async (url) => {
-        if (isApiUnauthorized) return [];
+        if (isApiUnauthorized || signal?.aborted) return [];
         try {
           const res = await fetch(url, {
             headers: {
               'X-API-Key': key,
               'Accept': 'application/json'
-            }
+            },
+            signal
           });
           if (res.status === 401) {
             sawUnauthorized = true;
@@ -440,10 +471,18 @@ export const purchaseOrdersApi = {
             const json = await res.json();
             return Array.isArray(json?.data) ? json.data : [];
           }
-        } catch {}
+        } catch (err) {
+          if (err?.name === 'AbortError') return [];
+        }
         return [];
       })
     );
+
+    if (signal?.aborted) {
+      const abortErr = new Error('Product search aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
 
     if (sawUnauthorized) {
       markUnauthorized();

@@ -61,6 +61,19 @@ Each test scenario defines:
   * **Expected Behavior**:
     1. All real suppliers associated with the item render as clean badges in the Supplier column (Table View), Grid Cards, and as a read-only `All Suppliers Seen in Existing Records` pill list in `ProductEditModal`.
     2. Emailing logic, `Pending Assignment` rules, and saved product payloads remain completely unchanged.
+- [ ] **TC-CATALOG-MOBILE-01 (Mobile SKU Assignment Scroll-vs-Tap, Barcode Search & Responsive Spinner)**
+  * **Location**: Mobile viewport (`390×844`) → SKU Assignment (`PendingBarcodesModal` / `ProductEditModal` `ProductAutoSuggest`)
+  * **Action**: Type a numeric barcode (e.g., `4800194114516`), verify results load from both Saved Products (`Master Catalog`) and Coworker's Live Catalog API (`Erply Catalog`), drag/scroll vertically (> 8px) inside the dropdown, then perform a stationary tap on a result.
+  * **Expected Behavior**:
+    1. Barcode search returns matches from both Saved Products and Coworker's API fast with a smooth, non-lagging spinner (stale requests cancelled via `AbortController`).
+    2. Touch-scrolling inside the dropdown keeps the list open and **never** selects an item when lifting the finger.
+    3. Stationary tap selects the item cleanly and auto-populates Product Name, SKU, Price, and Unit.
+- [ ] **TC-CATALOG-SYNC-01 (Catalog Edit Propagation to Linked RMAs & Zero Duplicate Versions)**
+  * **Location**: Admin Sidebar → **Saved Products Catalog** → **Edit Product** (`ProductEditModal`)
+  * **Action**: (1) Open an existing product with `brand_name` and `pieces_per_case`, click **Save Changes** twice without editing any fields. (2) Edit the Product Name to the canonical description and click **Save Changes**.
+  * **Expected Behavior**:
+    1. Re-saving an unchanged product keeps `sku_versions.length` unchanged (zero duplicate `Version 2`/`Version 3` entries) and preserves `brand_name`.
+    2. Editing the description updates all linked RMAs matching the barcode + same/blank SKU in Supabase and the UI, preserves their current `status`, never backfills `supplier_name` onto Customer Hub RMAs, leaves historical RMAs with a *different* SKU untouched, and sends zero duplicate alert emails for already-inspected RMAs.
 
 ### 1.0C Manual Resend Initial RMA Alert Email (Individual RMAs)
 - [ ] **TC-RESEND-01 (Manual Resend Initial RMA Email — Live vs. Test Mode Isolation & Recipient Preview)**

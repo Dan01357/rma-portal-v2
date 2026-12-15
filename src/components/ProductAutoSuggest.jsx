@@ -5,7 +5,6 @@ import {
   RefreshCw, 
   ArrowRight
 } from 'lucide-react';
-import { purchaseOrdersApi } from '../services/purchaseOrdersApi';
 import { catalogService } from '../services/catalogService';
 
 function mapSuggestionProduct(item, defaultSource, isCatalog) {
@@ -41,7 +40,9 @@ function mapSuggestionProduct(item, defaultSource, isCatalog) {
     piecesPerCase: parsedPcs,
     imageUrl: item.imageUrl || item.image_url || '',
     brandName: String(rawBrand).replace(/\s*\[Pcs\/Cs:\d+\]/g, '').trim(),
-    source: isCatalog ? defaultSource : (item.source || defaultSource),
+    source: isCatalog
+      ? defaultSource
+      : (item.source === 'erply_api' ? 'Erply Catalog' : (item.source === 'database' ? 'Master Catalog' : (item.source || defaultSource))),
     isCatalog
   };
 }
@@ -76,8 +77,16 @@ export default function ProductAutoSuggest({
 
   const wrapperRef = useRef(null);
   const debounceTimerRef = useRef(null);
+  const blurCloseTimerRef = useRef(null);
+  const abortControllerRef = useRef(null);
+  const searchSeqRef = useRef(0);
   const isFocusedRef = useRef(false);
   const userTypedRef = useRef(false);
+  const isInteractingWithListRef = useRef(false);
+  const touchGestureRef = useRef({ x: 0, y: 0, moved: false });
+  const localCatalogRef = useRef([]);
+
+  const TOUCH_SCROLL_THRESHOLD_PX = 8;
 
   // Pre-fetch local catalog once for instant offline/zero-latency matching
   useEffect(() => {
@@ -88,6 +97,7 @@ export default function ProductAutoSuggest({
         if (typeof fetchFn === 'function') {
           const products = await fetchFn.call(catalogService);
           if (isMounted && Array.isArray(products)) {
+            localCatalogRef.current = products;
             setLocalCatalog(products);
           }
         }
@@ -103,6 +113,7 @@ export default function ProductAutoSuggest({
   useEffect(() => {
     function handleClickOutside(event) {
       if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
+        isInteractingWithListRef.current = false;
         setIsOpen(false);
         userTypedRef.current = false;
       }
@@ -112,6 +123,8 @@ export default function ProductAutoSuggest({
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('touchstart', handleClickOutside);
+      if (blurCloseTimerRef.current) clearTimeout(blurCloseTimerRef.current);
+      if (abortControllerRef.current) abortControllerRef.current.abort();
     };
   }, []);
 
@@ -119,6 +132,7 @@ export default function ProductAutoSuggest({
   useEffect(() => {
     // If change was not initiated by user typing in this specific input, never open or search
     if (!userTypedRef.current) {
+      if (abortControllerRef.current) abortControllerRef.current.abort();
       setIsOpen(false);
       setIsLoading(false);
       return;
@@ -128,6 +142,8 @@ export default function ProductAutoSuggest({
 
     // If query is short or matches the exact item that was just selected, don't re-trigger popover
     if (query.length < 2) {
+      if (abortControllerRef.current) abortControllerRef.current.abort();
+      searchSeqRef.current += 1;
       setSuggestions([]);
       setIsLoading(false);
       setIsOpen(false);
@@ -138,46 +154,66 @@ export default function ProductAutoSuggest({
       (mode === 'name' && query.toLowerCase() === (lastSelected.name || '').toLowerCase()) ||
       (mode === 'code' && query.toLowerCase() === (lastSelected.code || lastSelected.sku || '').toLowerCase())
     )) {
+      if (abortControllerRef.current) abortControllerRef.current.abort();
       setIsOpen(false);
+      setIsLoading(false);
       return;
     }
 
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
     }
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+
+    // Immediately show zero-latency local Saved Products matches while debouncing remote API
+    const cleanLower = query.toLowerCase();
+    const localMatches = (localCatalogRef.current || localCatalog)
+      .filter(p => {
+        const pName = String(p.name || '').toLowerCase();
+        const pCode = String(p.code || p.sku || '').toLowerCase();
+        const pBarcode = String(p.barcode || '').toLowerCase();
+        return pName.includes(cleanLower) || pCode.includes(cleanLower) || pBarcode.includes(cleanLower);
+      })
+      .map(p => mapSuggestionProduct(p, 'Master Catalog', true));
+
+    if (localMatches.length > 0 && userTypedRef.current) {
+      setSuggestions(localMatches.slice(0, 20));
+      setIsOpen(true);
+    }
+
+    const requestSeq = ++searchSeqRef.current;
 
     debounceTimerRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
       setIsLoading(true);
-      const cleanLower = query.toLowerCase();
 
       try {
-        // 1. Search local saved products
-        const localMatches = localCatalog
-          .filter(p => {
-            const pName = String(p.name || '').toLowerCase();
-            const pCode = String(p.code || p.sku || '').toLowerCase();
-            const pBarcode = String(p.barcode || '').toLowerCase();
-            return pName.includes(cleanLower) || pCode.includes(cleanLower) || pBarcode.includes(cleanLower);
-          })
-          .map(p => mapSuggestionProduct(p, 'Master Catalog', true));
-
-        // 2. Query live database API (via unified catalogService serverless proxy & purchaseOrdersApi)
+        // Query unified live catalog API (already searches Saved Products + Coworker ERPLY API in parallel)
         let apiMatches = [];
         try {
-          const remoteResults = await catalogService.searchAllProducts(query, 30);
+          const remoteResults = await catalogService.searchAllProducts(query, 30, { signal: controller.signal });
           if (Array.isArray(remoteResults) && remoteResults.length > 0) {
-            apiMatches = remoteResults.map(item => mapSuggestionProduct(item, 'Catalog API', false));
-          } else {
-            const fallbackResults = await purchaseOrdersApi.searchProducts(query, 30);
-            if (Array.isArray(fallbackResults)) {
-              apiMatches = fallbackResults.map(item => mapSuggestionProduct(item, 'Erply Catalog', false));
-            }
+            apiMatches = remoteResults.map(item => mapSuggestionProduct(
+              item,
+              item.source === 'database' ? 'Master Catalog' : (item.source === 'erply_api' ? 'Erply Catalog' : 'Catalog API'),
+              item.source === 'database'
+            ));
           }
         } catch (apiErr) {
+          if (apiErr?.name === 'AbortError' || controller.signal.aborted) {
+            return;
+          }
           console.warn('[ProductAutoSuggest] API query notice:', apiErr.message);
         }
 
-        // 3. Deduplicate by code / barcode / name (local catalog takes priority)
+        if (controller.signal.aborted || requestSeq !== searchSeqRef.current) {
+          return;
+        }
+
+        // Deduplicate by code / barcode / name (local Saved Products take priority)
         const combined = [...localMatches];
         const seenKeys = new Set(
           localMatches.map(m => `${(m.code || m.barcode || '').toLowerCase()}-${(m.name || '').toLowerCase()}`)
@@ -191,18 +227,21 @@ export default function ProductAutoSuggest({
           }
         }
 
-        // Open dropdown if user typed in this field
-        if (userTypedRef.current) {
+        if (userTypedRef.current && requestSeq === searchSeqRef.current) {
           setSuggestions(combined.slice(0, 20));
           setIsOpen(combined.length > 0);
           setHighlightedIndex(-1);
         }
       } catch (err) {
-        console.warn('[ProductAutoSuggest] Search error:', err);
+        if (err?.name !== 'AbortError') {
+          console.warn('[ProductAutoSuggest] Search error:', err);
+        }
       } finally {
-        setIsLoading(false);
+        if (requestSeq === searchSeqRef.current) {
+          setIsLoading(false);
+        }
       }
-    }, 220);
+    }, 240);
 
     return () => {
       if (debounceTimerRef.current) {
@@ -212,10 +251,14 @@ export default function ProductAutoSuggest({
   }, [value, mode, localCatalog, lastSelected]);
 
   const handleSelect = (product) => {
+    if (blurCloseTimerRef.current) clearTimeout(blurCloseTimerRef.current);
+    if (abortControllerRef.current) abortControllerRef.current.abort();
+    isInteractingWithListRef.current = false;
     userTypedRef.current = false;
     isFocusedRef.current = false;
     setLastSelected(product);
     setIsOpen(false);
+    setIsLoading(false);
     setSuggestions([]);
     setHighlightedIndex(-1);
 
@@ -272,17 +315,21 @@ export default function ProductAutoSuggest({
           }}
           onFocus={() => {
             isFocusedRef.current = true;
+            if (blurCloseTimerRef.current) clearTimeout(blurCloseTimerRef.current);
             if (suggestions.length > 0 && userTypedRef.current) {
               setIsOpen(true);
             }
           }}
           onBlur={() => {
             isFocusedRef.current = false;
-            // Delay closing to allow taps or clicks on dropdown items
-            setTimeout(() => {
+            if (blurCloseTimerRef.current) clearTimeout(blurCloseTimerRef.current);
+            // Defer close slightly; do NOT close if user is actively scrolling or tapping inside the dropdown
+            blurCloseTimerRef.current = setTimeout(() => {
+              if (isInteractingWithListRef.current) return;
+              if (wrapperRef.current && wrapperRef.current.contains(document.activeElement)) return;
               setIsOpen(false);
               userTypedRef.current = false;
-            }, 350);
+            }, 180);
           }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder || (mode === 'code' ? 'e.g. P124124141' : 'e.g. Oishi Popcorn Chocolate 60g')}
@@ -304,7 +351,21 @@ export default function ProductAutoSuggest({
 
       {/* Floating Suggestions Dropdown */}
       {isOpen && suggestions.length > 0 && (
-        <div className="absolute left-0 right-0 top-full mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-50 overflow-hidden max-h-72 overflow-y-auto animate-in fade-in zoom-in-95 duration-150 divide-y divide-slate-100 dark:divide-slate-800">
+        <div
+          data-testid="product-autosuggest-dropdown"
+          onTouchStart={() => {
+            isInteractingWithListRef.current = true;
+            if (blurCloseTimerRef.current) clearTimeout(blurCloseTimerRef.current);
+          }}
+          onMouseDown={() => {
+            isInteractingWithListRef.current = true;
+            if (blurCloseTimerRef.current) clearTimeout(blurCloseTimerRef.current);
+          }}
+          onMouseUp={() => {
+            isInteractingWithListRef.current = false;
+          }}
+          className="absolute left-0 right-0 top-full mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-50 overflow-hidden max-h-72 overflow-y-auto overscroll-contain touch-pan-y animate-in fade-in zoom-in-95 duration-150 divide-y divide-slate-100 dark:divide-slate-800"
+        >
           {/* Header pill strip */}
           <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/80 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center justify-between sticky top-0 backdrop-blur-xs z-10 border-b border-slate-100 dark:border-slate-700/60">
             <span className="flex items-center gap-1.5">
@@ -323,16 +384,41 @@ export default function ProductAutoSuggest({
 
               return (
                 <button
-                  key={`${item.code}-${idx}`}
+                  key={`${item.code || item.barcode}-${idx}`}
                   type="button"
+                  data-testid="product-autosuggest-item"
                   onMouseDown={(e) => {
-                    // Prevent blur from closing dropdown before click registers
+                    // Prevent input blur from closing dropdown before click fires
+                    e.preventDefault();
+                  }}
+                  onTouchStart={(e) => {
+                    const touch = e.touches?.[0];
+                    touchGestureRef.current = {
+                      x: touch ? touch.clientX : 0,
+                      y: touch ? touch.clientY : 0,
+                      moved: false
+                    };
+                  }}
+                  onTouchMove={(e) => {
+                    const touch = e.touches?.[0];
+                    if (!touch) return;
+                    const dx = Math.abs(touch.clientX - touchGestureRef.current.x);
+                    const dy = Math.abs(touch.clientY - touchGestureRef.current.y);
+                    if (dx > TOUCH_SCROLL_THRESHOLD_PX || dy > TOUCH_SCROLL_THRESHOLD_PX) {
+                      touchGestureRef.current.moved = true;
+                    }
+                  }}
+                  onTouchEnd={(e) => {
+                    const wasScroll = touchGestureRef.current.moved;
+                    // Keep list open if user just finished scrolling; only select on intentional stationary tap
+                    if (wasScroll) {
+                      return;
+                    }
                     e.preventDefault();
                     handleSelect(item);
                   }}
-                  onTouchEnd={(e) => {
-                    e.preventDefault();
-                    handleSelect(item);
+                  onTouchCancel={() => {
+                    touchGestureRef.current.moved = true;
                   }}
                   onClick={() => handleSelect(item)}
                   onMouseEnter={() => setHighlightedIndex(idx)}
@@ -348,11 +434,17 @@ export default function ProductAutoSuggest({
                       {item.name}
                     </div>
 
-                    {/* Metadata tags: SKU, Supplier, Unit */}
+                    {/* Metadata tags: SKU, Barcode, Supplier, Unit */}
                     <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                       {item.code && (
                         <span className="font-mono font-bold px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                           SKU: {item.code}
+                        </span>
+                      )}
+
+                      {item.barcode && (
+                        <span className="font-mono font-semibold px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                          {item.barcode}
                         </span>
                       )}
 

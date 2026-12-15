@@ -346,12 +346,15 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
 
   const hasVersionedMetadataChange = useMemo(() => {
     if (!versionTargetRow) return false;
+    const existingSup = String(versionTargetRow.supplier_name || versionTargetRow.supplierName || '').trim();
+    const normalizedSupplier = supplierName.trim() || existingSup || 'Savemore';
     return hasTrackedMetadataChanged(versionTargetRow, {
       code: code.trim() || null,
       name: name.trim(),
       price: Number((parseFloat(price) || 0).toFixed(2)),
       price_with_vat: Number((parseFloat(priceWithVat) || parseFloat(price) || 0).toFixed(2)),
-      supplier_name: supplierName.trim() || 'Savemore',
+      supplier_name: normalizedSupplier,
+      brand_name: versionTargetRow.brand_name ?? versionTargetRow.brandName ?? null,
       unit_name: unitName.trim() || 'pc',
       pieces_per_case: parseInt(piecesPerCase, 10) || null,
       image_url: imageUrl || null,
@@ -460,7 +463,7 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
         ae_name: selectedAe?.name || null,
         ae_email: selectedAe?.email || null,
         company: company,
-        versionMode: versionTargetRow ? versionMode : 'auto',
+        versionMode: (versionTargetRow && hasVersionedMetadataChange) ? versionMode : 'update_in_place',
         versionLabel: versionLabel.trim() || '',
         barcodeRole: barcodeRole || 'active',
         replacesBarcode: barcodeRole === 'new' ? (replacesBarcode.trim() || null) : null,

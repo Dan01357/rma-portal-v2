@@ -113,6 +113,11 @@ import SupplierInput from './components/SupplierInput';
 import CameraCaptureModal from './components/CameraCaptureModal';
 import { stampWatermarkOnFiles } from './utils/cameraWatermark';
 import { getGpsAddressDisplay, getGpsMapUrl, getWarehouseLocations } from './utils/rmaHelpers';
+import {
+  classifyRmasForCatalogSync,
+  buildRmaCatalogPatch,
+  normalizeCatalogSyncProduct
+} from './utils/catalogRmaSync';
 import { inviteService, formatRemainingCountdown, isPermanentInvite, getInviteAllowedEmails } from './services/inviteService';
 import { accessKeyService } from './services/accessKeyService';
 import { notificationService } from './services/notificationService';
@@ -6456,40 +6461,46 @@ export default function App() {
         reports={recentReportsList}
         currentUser={currentUser}
         onSaved={async (prod) => {
-          const barcode = prod?.barcode ? String(prod.barcode).trim() : '';
-          const name = prod?.name || '';
-          const code = prod?.code || prod?.sku || '';
-          const supplierName = prod?.supplier_name || prod?.supplierName || 'Savemore';
-          const price = Number(prod?.price || 0);
-          const priceWithVat = Number(prod?.price_with_vat || prod?.priceWithVat || price || 0);
-          const unitName = prod?.unit_name || prod?.unitName || 'pc';
-          const piecesPerCase = prod?.pieces_per_case || prod?.piecesPerCase || null;
-          const aeName = prod?.ae_name || prod?.aeName || null;
-          const aeEmail = prod?.ae_email || prod?.aeEmail || null;
+          const syncProd = normalizeCatalogSyncProduct(prod);
+          const {
+            barcode,
+            name,
+            code,
+            supplierName,
+            price,
+            priceWithVat,
+            unitName,
+            piecesPerCase,
+            aeName,
+            aeEmail
+          } = syncProd;
 
           if (barcode) {
-            // Optimistically update in-memory reports state ONLY for pending/unidentified reports or reports matching this SKU
-            // Strict Customer Hub separation: NEVER backfill catalog supplier_name onto customer_inbound RMAs!
-            setRecentReportsList(prev => prev.map(rep => {
-              const sameBarcode = rep.barcode && String(rep.barcode).trim() === barcode;
-              const isPendingUnidentified = rep.status === 'pending_admin_details' || String(rep.name || '').toLowerCase().includes('unidentified');
-              const sameSkuOrBlank = !rep.code || !code || String(rep.code).trim().toLowerCase() === String(code).trim().toLowerCase();
-              if (sameBarcode && (isPendingUnidentified || sameSkuOrBlank)) {
-                const isSupplierRep = rep.rma_type === 'supplier_outbound';
-                return {
-                  ...rep,
-                  name: name || rep.name,
-                  code: code || rep.code,
-                  status: isPendingUnidentified ? 'under_inspection' : rep.status,
-                  ...(isSupplierRep ? { supplier_name: supplierName } : {}),
-                  price: price,
-                  price_with_vat: priceWithVat,
-                  unit_name: unitName,
-                  pieces_per_case: piecesPerCase
-                };
-              }
-              return rep;
-            }));
+            // Optimistically update in-memory reports state using the exact same classification rules as DB sync:
+            // - Bucket A: pending_admin_details / unidentified -> updates fields & transitions status to under_inspection
+            // - Bucket B: already-linked RMAs matching this SKU (or blank SKU) -> updates description/fields, preserves status
+            // - Different non-blank SKU on a shared barcode -> strictly untouched
+            // - Strict Customer Hub separation: NEVER backfill catalog supplier_name onto customer_inbound RMAs!
+            setRecentReportsList(prev => {
+              const { pendingToResolve, linkedToUpdate } = classifyRmasForCatalogSync(prev, syncProd);
+              const pendingSet = new Set(pendingToResolve.map(r => r.id));
+              const linkedSet = new Set(linkedToUpdate.map(r => r.id));
+              return prev.map(rep => {
+                if (pendingSet.has(rep.id)) {
+                  return {
+                    ...rep,
+                    ...buildRmaCatalogPatch(rep, syncProd, { resolvePending: true, includePiecesPerCase: true })
+                  };
+                }
+                if (linkedSet.has(rep.id)) {
+                  return {
+                    ...rep,
+                    ...buildRmaCatalogPatch(rep, syncProd, { resolvePending: false, includePiecesPerCase: true })
+                  };
+                }
+                return rep;
+              });
+            });
 
             // Optimistically update savedProductsList by numeric ID or unique barcode (1 Barcode = 1 Row)
             setSavedProductsList(prev => {
@@ -6531,35 +6542,38 @@ export default function App() {
               });
             });
 
-            // Persist to Supabase rma_reports ONLY for pending_admin_details / unidentified rows matching this barcode
-            // (so adding or editing a sibling SKU on a shared barcode never overwrites historical RMAs for another SKU)
+            // Persist to Supabase rma_reports:
+            // - Bucket A (pending_admin_details / unidentified): update catalog fields + transition status -> under_inspection + dispatch new-SKU alert email
+            // - Bucket B (existing linked RMAs matching this SKU or blank SKU): update canonical description/fields while preserving existing status & NOT spamming emails
+            // - Different non-blank SKU on a shared barcode: strictly untouched
             try {
-              const { data: matchedPending } = await supabase
+              const { data: barcodeReports } = await supabase
                 .from('rma_reports')
                 .select('*')
-                .eq('barcode', barcode)
-                .or('status.eq.pending_admin_details,name.ilike.%unidentified%');
+                .eq('barcode', barcode);
 
-              const commonSyncFields = {
-                name: name,
-                code: code,
-                price: price,
+              const { pendingToResolve, linkedToUpdate } = classifyRmasForCatalogSync(barcodeReports || [], syncProd);
+
+              const baseSyncFields = {
+                name,
+                code: code || null,
+                price,
                 price_with_vat: priceWithVat,
                 unit_name: unitName,
                 ae_name: aeName,
-                ae_email: aeEmail,
-                status: 'under_inspection'
+                ae_email: aeEmail
               };
 
-              if (matchedPending && matchedPending.length > 0) {
-                const pendingSupplierIds = matchedPending.filter(r => r.rma_type === 'supplier_outbound').map(r => r.id).filter(Boolean);
-                const pendingCustomerIds = matchedPending.filter(r => r.rma_type !== 'supplier_outbound').map(r => r.id).filter(Boolean);
+              if (pendingToResolve.length > 0) {
+                const pendingSupplierIds = pendingToResolve.filter(r => r.rma_type === 'supplier_outbound').map(r => r.id).filter(Boolean);
+                const pendingCustomerIds = pendingToResolve.filter(r => r.rma_type !== 'supplier_outbound').map(r => r.id).filter(Boolean);
 
                 if (pendingSupplierIds.length > 0) {
                   await supabase
                     .from('rma_reports')
                     .update({
-                      ...commonSyncFields,
+                      ...baseSyncFields,
+                      status: 'under_inspection',
                       supplier_name: supplierName
                     })
                     .in('id', pendingSupplierIds);
@@ -6568,31 +6582,48 @@ export default function App() {
                 if (pendingCustomerIds.length > 0) {
                   await supabase
                     .from('rma_reports')
-                    .update(commonSyncFields)
+                    .update({
+                      ...baseSyncFields,
+                      status: 'under_inspection'
+                    })
                     .in('id', pendingCustomerIds);
                 }
-              }
 
-              // If this return was waiting for SKU assignment, dispatch the official RMA report notification email!
-              if (matchedPending && matchedPending.length > 0) {
-                for (const rep of matchedPending) {
+                // Dispatch official RMA report notification email ONLY for newly-resolved pending_admin_details / unidentified RMAs
+                for (const rep of pendingToResolve) {
                   const isTestActive = isTestRecord(rep) || effectiveIsTestMode || (typeof window !== 'undefined' && localStorage.getItem('rma_portal_test_mode') === 'true');
                   const isSupplierRep = rep?.rma_type === 'supplier_outbound';
                   const enrichedReport = {
                     ...rep,
-                    name: name,
-                    code: code,
-                    price: price,
-                    price_with_vat: priceWithVat,
+                    ...baseSyncFields,
                     ...(isSupplierRep ? { supplier_name: supplierName } : { supplier_name: null }),
-                    unit_name: unitName,
-                    ae_name: aeName,
-                    ae_email: aeEmail,
                     status: 'under_inspection'
                   };
                   notificationService.sendRMANotification(enrichedReport, isTestActive).catch(e => {
                     console.warn('Background RMA report notification notice on SKU assignment:', e);
                   });
+                }
+              }
+
+              if (linkedToUpdate.length > 0) {
+                const linkedSupplierIds = linkedToUpdate.filter(r => r.rma_type === 'supplier_outbound').map(r => r.id).filter(Boolean);
+                const linkedCustomerIds = linkedToUpdate.filter(r => r.rma_type !== 'supplier_outbound').map(r => r.id).filter(Boolean);
+
+                if (linkedSupplierIds.length > 0) {
+                  await supabase
+                    .from('rma_reports')
+                    .update({
+                      ...baseSyncFields,
+                      supplier_name: supplierName
+                    })
+                    .in('id', linkedSupplierIds);
+                }
+
+                if (linkedCustomerIds.length > 0) {
+                  await supabase
+                    .from('rma_reports')
+                    .update(baseSyncFields)
+                    .in('id', linkedCustomerIds);
                 }
               }
             } catch (e) {
