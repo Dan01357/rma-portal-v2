@@ -2040,8 +2040,11 @@ export default function SettingsTab({
 
       {showSchedulesTab && (
       <div className="space-y-5">
-        {/* Scheduled Weekly Consolidated Supplier RMA Report */}
-        <WeeklySupplierReportCard isTestMode={isTestMode} />
+        {/* Scheduled Weekly Consolidated Supplier RMA Report Summary */}
+        <WeeklySupplierReportCard
+          isTestMode={isTestMode}
+          onOpenSupplierReports={onNavigateTab ? () => onNavigateTab('supplier_reports') : null}
+        />
 
         {/* Configurable Auto Daily Matrix & Manual Matrix Schedule Controls */}
         <div className={`p-5 sm:p-6 rounded-3xl shadow-sm space-y-3.5 text-xs border ${

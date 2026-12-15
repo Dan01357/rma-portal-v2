@@ -104,7 +104,7 @@ test('Issue 2, 3, 4 static contract checks: api/send-email.js & notificationServ
   assert.match(sendEmailSrc, /isSyntheticUnroutableEmail/);
   assert.match(sendEmailSrc, /Blocked Live Directory Email\(s\)/);
   assert.match(sendEmailSrc, /Simulated \/ Unroutable Test Email\(s\)/);
-  assert.match(sendEmailSrc, /Customer \/ Store Email\(s\) \(Live\)/);
+  assert.match(sendEmailSrc, /Would Send to Customer \/ Store \(LIVE\)/);
 
   const notifSrc = fs.readFileSync(path.join(ROOT, 'src/services/notificationService.js'), 'utf8');
   assert.match(notifSrc, /\[Customer Return - Credit Memo \/ Handover\]/);

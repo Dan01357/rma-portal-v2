@@ -19,7 +19,8 @@ import {
   X,
   ShieldCheck,
   ArrowLeft,
-  ArrowRightLeft
+  ArrowRightLeft,
+  FileSpreadsheet
 } from 'lucide-react';
 
 /**
@@ -105,7 +106,19 @@ export default function AdminSidebar({
           count: counts.supplierReplacements,
           accent: 'text-indigo-600 dark:text-indigo-400',
           badgeClass: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300'
-        }
+        },
+        ...(canManageInvites
+          ? [
+              {
+                id: 'supplier_reports',
+                label: 'Supplier Reports',
+                shortLabel: 'Supp. Reports',
+                icon: FileSpreadsheet,
+                accent: 'text-indigo-600 dark:text-indigo-400',
+                badgeClass: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300'
+              }
+            ]
+          : [])
       ]
     },
     {

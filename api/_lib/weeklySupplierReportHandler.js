@@ -26,7 +26,7 @@ import {
   parseSupplierDirectoryValue,
   isSyntheticUnroutableEmail
 } from '../../src/utils/supplierDirectoryHelpers.js';
-import { splitEmailStringOrList } from '../../src/utils/followUpWorkflow.js';
+import { splitEmailStringOrList, getManilaDateYmd } from '../../src/utils/followUpWorkflow.js';
 import {
   getExternalEmailConfigSettingsKey,
   parseExternalEmailConfig,
@@ -42,9 +42,13 @@ import {
   WEEKLY_SUPPLIER_REPORT_LOGS_KEY,
   getWeeklySupplierReportConfigSettingsKey,
   getWeeklySupplierReportLastSentKey,
+  getWeeklySupplierReportStatusKey,
+  getWeeklySupplierReportLogsKey,
   parseWeeklySupplierReportConfig,
   shouldRunWeeklySupplierReportNow,
   resolveWeeklyReportDateWindow,
+  mergeSupplierDebitClaimsForReport,
+  buildSupplierReplacementsForReport,
   groupSupplierRmasForWeeklyReport,
   buildWeeklySupplierReportEmailContent,
   buildWeeklySupplierReportXlsxAttachment
@@ -87,6 +91,7 @@ async function persistWeeklyReportRunOutcome({
   durationMs,
   triggerSource,
   caller,
+  isTestMode = false,
   modeLabel,
   runStatus,
   dateWindow,
@@ -95,12 +100,14 @@ async function persistWeeklyReportRunOutcome({
   skipReason = null
 }) {
   try {
+    const statusKey = getWeeklySupplierReportStatusKey(isTestMode);
+    const logsKey = getWeeklySupplierReportLogsKey(isTestMode);
     const { data: rows } = await db
       .from('rma_settings')
       .select('key, value')
-      .in('key', [WEEKLY_SUPPLIER_REPORT_STATUS_KEY, WEEKLY_SUPPLIER_REPORT_LOGS_KEY]);
+      .in('key', [statusKey, logsKey]);
     const map = new Map((rows || []).map((r) => [r.key, r.value]));
-    const prevLogs = parseMaybeJson(map.get(WEEKLY_SUPPLIER_REPORT_LOGS_KEY), []);
+    const prevLogs = parseMaybeJson(map.get(logsKey), []);
     const logs = Array.isArray(prevLogs) ? [...prevLogs] : [];
 
     const sentCount = suppliersProcessed.filter((s) => s.status === 'sent').length;
@@ -113,6 +120,7 @@ async function persistWeeklyReportRunOutcome({
       lastTriggerSource: triggerSource,
       lastCaller: caller,
       lastMode: modeLabel,
+      isTestMode: Boolean(isTestMode),
       durationMs,
       periodLabel: dateWindow?.periodLabel || null,
       skipReason: skipReason || null,
@@ -126,7 +134,7 @@ async function persistWeeklyReportRunOutcome({
 
     await db
       .from('rma_settings')
-      .upsert({ key: WEEKLY_SUPPLIER_REPORT_STATUS_KEY, value: statusSummary, updated_at: nowIso }, { onConflict: 'key' });
+      .upsert({ key: statusKey, value: statusSummary, updated_at: nowIso }, { onConflict: 'key' });
 
     if (runStatus === 'skipped' && triggerSource === 'cron_scheduler') {
       return;
@@ -138,6 +146,7 @@ async function persistWeeklyReportRunOutcome({
       triggerSource,
       caller,
       mode: modeLabel,
+      isTestMode: Boolean(isTestMode),
       status: runStatus,
       durationMs,
       periodLabel: dateWindow?.periodLabel || null,
@@ -161,7 +170,7 @@ async function persistWeeklyReportRunOutcome({
     await db
       .from('rma_settings')
       .upsert({
-        key: WEEKLY_SUPPLIER_REPORT_LOGS_KEY,
+        key: logsKey,
         value: logs.slice(0, MAX_WEEKLY_LOG_ENTRIES),
         updated_at: nowIso
       }, { onConflict: 'key' });
@@ -182,16 +191,22 @@ export async function handleGetWeeklySupplierReportLogs(req, res, deps = {}) {
     });
   }
 
+  const query = req.query || {};
+  const isTestMode = String(query.isTestMode || '').toLowerCase() === 'true';
+  const statusKey = getWeeklySupplierReportStatusKey(isTestMode);
+  const logsKey = getWeeklySupplierReportLogsKey(isTestMode);
+
   try {
     const { data: rows } = await db
       .from('rma_settings')
       .select('key, value')
-      .in('key', [WEEKLY_SUPPLIER_REPORT_STATUS_KEY, WEEKLY_SUPPLIER_REPORT_LOGS_KEY]);
+      .in('key', [statusKey, logsKey]);
     const map = new Map((rows || []).map((r) => [r.key, r.value]));
-    const statusSummary = parseMaybeJson(map.get(WEEKLY_SUPPLIER_REPORT_STATUS_KEY), null);
-    const rawLogs = parseMaybeJson(map.get(WEEKLY_SUPPLIER_REPORT_LOGS_KEY), []);
+    const statusSummary = parseMaybeJson(map.get(statusKey), null);
+    const rawLogs = parseMaybeJson(map.get(logsKey), []);
     return res.status(200).json({
       success: true,
+      isTestMode,
       statusSummary,
       logs: Array.isArray(rawLogs) ? rawLogs : []
     });
@@ -241,6 +256,12 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
     String(query.respectSchedule || '').toLowerCase() === 'true'
   );
   const targetSupplierName = String(body.supplierName || query.supplierName || '').trim();
+  const targetSupplierNames = Array.isArray(body.supplierNames)
+    ? body.supplierNames.map((n) => String(n || '').trim()).filter(Boolean)
+    : null;
+  const hasExplicitRangeOverride = Boolean(
+    body.rangeMode || query.rangeMode || body.startDate || query.startDate || body.endDate || query.endDate
+  );
   const triggerSource = auth.callerType === 'cron'
     ? 'cron_scheduler'
     : (dryRun ? 'admin_dry_run_preview' : 'admin_manual_dispatch');
@@ -269,7 +290,10 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
         CUSTOMER_DIRECTORY_SETTINGS_KEY,
         intGlobalKey,
         intByTypeKey,
-        'test_sandbox_email'
+        'test_sandbox_email',
+        'supplier_claims_store',
+        'voided_supplier_claims_store',
+        'replacement_ledger_meta_store'
       ]);
     for (const row of settingsRows || []) {
       if (row?.key) settingsMap.set(row.key, row.value);
@@ -285,7 +309,7 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
     body.sandboxEmail || settingsMap.get('test_sandbox_email') || DEFAULT_SANDBOX_EMAIL
   );
 
-  // Schedule guard (used by GitHub Actions 15-minute cron)
+  // Schedule guard (used by GitHub Actions hourly PHT cron)
   if (respectSchedule && !force) {
     const sched = shouldRunWeeklySupplierReportNow({
       config: reportConfig,
@@ -304,27 +328,34 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
     }
   }
 
+  const rawOverrideStart = String(body.startDate || query.startDate || '').trim();
+  const rawOverrideEnd = String(body.endDate || query.endDate || '').trim();
+  if (rawOverrideStart && rawOverrideEnd && rawOverrideStart > rawOverrideEnd) {
+    return res.status(400).json({
+      success: false,
+      error: 'INVALID_DATE_RANGE',
+      message: 'startDate must be on or before endDate (YYYY-MM-DD).'
+    });
+  }
+
   const dateWindow = resolveWeeklyReportDateWindow({
     config: reportConfig,
-    overrideStartDate: body.startDate || query.startDate || '',
-    overrideEndDate: body.endDate || query.endDate || '',
+    overrideStartDate: rawOverrideStart,
+    overrideEndDate: rawOverrideEnd,
     overrideRangeMode: body.rangeMode || query.rangeMode || '',
     overrideRollingDays: body.rollingDays ?? query.rollingDays ?? null,
     nowDate
   });
 
-  // Load RMAs, catalog products, supplier claims, and replacement ledger (explicit lightweight columns only)
+  // Load RMAs, catalog products, and supplier claims (explicit lightweight columns only; no non-existent tables/columns)
   const WEEKLY_RMA_REPORT_COLUMNS =
     'id, rma_number, rma_type, barcode, code, name, quantity, supplier_name, price, price_with_vat, unit_name, status, reason, explanation, si_number, dr_number, po_number, invoice_dr_number, store_branch, expiry_date, batch_lot_number, ai_document_metadata, notes, disposition, warehouse_location, inspected_by, inspected_at, ae_name, ae_email, company, audit_trail, created_at';
   const WEEKLY_SUPPLIER_CLAIM_COLUMNS =
     'id, claim_number, supplier_name, generated_by, total_quantity, total_claim_amount, items, status, notes, created_at, updated_at';
-  const WEEKLY_REPLACEMENT_COLUMNS =
-    'id, rma_number, replacement_ref, status, supplier_name, created_at, updated_at';
 
   let rmaRows = [];
   let catalogProducts = [];
-  let supplierClaims = [];
-  let replacementLedger = [];
+  let dbSupplierClaims = [];
 
   try {
     let q = db
@@ -341,7 +372,7 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
     }
     const { data, error } = await q
       .order('created_at', { ascending: false })
-      .limit(2000);
+      .limit(3000);
     if (error) throw error;
     rmaRows = Array.isArray(data) ? data : [];
   } catch (err) {
@@ -357,14 +388,32 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
   } catch {}
 
   try {
-    const { data } = await db.from('supplier_claims').select(WEEKLY_SUPPLIER_CLAIM_COLUMNS).limit(1500);
-    if (Array.isArray(data)) supplierClaims = data;
+    const { data } = await db.from('supplier_claims').select(WEEKLY_SUPPLIER_CLAIM_COLUMNS).limit(2000);
+    if (Array.isArray(data)) dbSupplierClaims = data;
   } catch {}
 
-  try {
-    const { data } = await db.from('replacement_ledger').select(WEEKLY_REPLACEMENT_COLUMNS).limit(1500);
-    if (Array.isArray(data)) replacementLedger = data;
-  } catch {}
+  // Merge Debit Claims (public.supplier_claims + rma_settings.supplier_claims_store - voided + legacy pickup claims)
+  // and synthesize Supplier Replacements (rma_reports + rma_settings.replacement_ledger_meta_store)
+  // with 100% parity to api/_lib/ledgerReportEmailHandler.js and live Admin Ledgers.
+  const storeClaims = parseMaybeJson(settingsMap.get('supplier_claims_store'), []);
+  const voidedClaimNumbers = parseMaybeJson(settingsMap.get('voided_supplier_claims_store'), []);
+  const replacementMetaMap = parseMaybeJson(settingsMap.get('replacement_ledger_meta_store'), {});
+
+  const supplierClaims = mergeSupplierDebitClaimsForReport({
+    dbClaims: dbSupplierClaims,
+    storeClaims,
+    voidedClaimNumbers,
+    rmaReports: rmaRows,
+    catalogProducts,
+    isTestMode
+  });
+
+  const replacementLedger = buildSupplierReplacementsForReport({
+    rmaReports: rmaRows,
+    replacementMetaMap,
+    catalogProducts,
+    isTestMode
+  });
 
   const activeSupDirRaw = parseSupplierDirectoryValue(settingsMap.get(supDirKey));
   const activeCustDirRaw = parseSupplierDirectoryValue(settingsMap.get(custDirKey));
@@ -412,7 +461,7 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
     ...(internalTo.length === 0 ? defaultIntCc : [])
   ])).filter((e) => !baseInternalTo.includes(e));
 
-  const { groups, skippedUnassignedCount } = groupSupplierRmasForWeeklyReport({
+  const { groups, skippedUnassignedCount, skippedExcludedSupplierCount } = groupSupplierRmasForWeeklyReport({
     reports: rmaRows,
     catalogProducts,
     supplierClaims,
@@ -422,6 +471,8 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
     dateWindow,
     isTestMode,
     targetSupplierName,
+    targetSupplierNames,
+    ignoreSupplierRangeOverrides: hasExplicitRangeOverride,
     nowDate
   });
 
@@ -500,15 +551,18 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
       deliveredCc = deliveredCc.filter((e) => !isSyntheticUnroutableEmail(e) && !deliveredTo.includes(e));
     }
 
+    const groupDateWindow = group.effectiveDateWindow || dateWindow;
+
     const xlsxAttachment = buildWeeklySupplierReportXlsxAttachment({
       group,
-      dateWindow,
-      isTestMode
+      dateWindow: groupDateWindow,
+      isTestMode,
+      nowDate
     });
 
     const content = buildWeeklySupplierReportEmailContent({
       group,
-      dateWindow,
+      dateWindow: groupDateWindow,
       isTestMode,
       nowDate,
       attachFilename: xlsxAttachment?.filename || ''
@@ -546,6 +600,10 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
       pendingPickupCount: group.pendingPickup.length,
       completedResolvedCount: group.completedResolved.length,
       autoScrappedHeldCount: group.autoScrappedHeld.length,
+      totalValueNonVat: group.totalValueNonVat || 0,
+      totalValueWithVat: group.totalValueWithVat || 0,
+      debitClaimsCount: group.debitClaimsCount || 0,
+      replacementsCount: group.replacementsCount || 0,
       intendedSupplierTo,
       intendedSupplierCc,
       deliveredTo,
@@ -554,6 +612,7 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
       suppressedExternalRecipients: policy.suppressedExternalEmails || [],
       suppressionReasons: policy.suppressionReasons || [],
       subject: content.subject,
+      dateWindow: groupDateWindow,
       attachmentFilename: xlsxAttachment?.filename || null,
       status: dryRun ? 'preview' : 'pending',
       ...(dryRun ? { previewHtml: finalHtml } : {})
@@ -581,11 +640,11 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
     suppliersProcessed.push(summaryEntry);
   }
 
-  // Record idempotent last-sent PHT date for scheduled runs
+  // Record idempotent last-sent PHT date for scheduled runs (strictly today in Asia/Manila, never dateWindow.endDate)
   const sentCount = suppliersProcessed.filter((s) => s.status === 'sent').length;
   if (!dryRun && respectSchedule && errors.length === 0) {
     try {
-      const todayPht = dateWindow.endDate;
+      const todayPht = getManilaDateYmd(nowDate);
       await db
         .from('rma_settings')
         .upsert({ key: lastSentKey, value: todayPht, updated_at: nowIso }, { onConflict: 'key' });
@@ -599,6 +658,7 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
       durationMs: Math.max(0, Date.now() - startedWallMs),
       triggerSource,
       caller: auth.actor || auth.callerType || 'system',
+      isTestMode,
       modeLabel,
       runStatus: errors.length > 0 ? (sentCount > 0 ? 'partial' : 'error') : 'success',
       dateWindow,
@@ -618,6 +678,7 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
     suppliersCount: suppliersProcessed.length,
     emailsSent: sentCount,
     skippedUnassignedCount,
+    skippedExcludedSupplierCount,
     suppliers: suppliersProcessed,
     errors
   });

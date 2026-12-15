@@ -1276,6 +1276,7 @@ export const notificationService = {
     force = true,
     respectSchedule = false,
     supplierName = '',
+    supplierNames = null,
     rangeMode = '',
     rollingDays = null,
     startDate = '',
@@ -1299,6 +1300,7 @@ export const notificationService = {
           force: Boolean(force),
           respectSchedule: Boolean(respectSchedule),
           ...(supplierName ? { supplierName } : {}),
+          ...(Array.isArray(supplierNames) && supplierNames.length > 0 ? { supplierNames } : {}),
           ...(rangeMode ? { rangeMode } : {}),
           ...(rollingDays ? { rollingDays } : {}),
           ...(startDate ? { startDate } : {}),
@@ -1316,7 +1318,7 @@ export const notificationService = {
     }
   },
 
-  async fetchWeeklySupplierReportLogs() {
+  async fetchWeeklySupplierReportLogs(isTestMode = false) {
     try {
       let authHeaders = {};
       try {
@@ -1324,10 +1326,13 @@ export const notificationService = {
         const token = sessionData?.session?.access_token;
         if (token) authHeaders.Authorization = `Bearer ${token}`;
       } catch {}
-      const res = await fetch('/api/send-email?action=weekly-supplier-report-logs', {
-        method: 'GET',
-        headers: authHeaders
-      });
+      const res = await fetch(
+        `/api/send-email?action=weekly-supplier-report-logs&isTestMode=${isTestMode ? 'true' : 'false'}`,
+        {
+          method: 'GET',
+          headers: authHeaders
+        }
+      );
       const data = await res.json().catch(() => null);
       if (!res.ok) return { success: false, statusSummary: null, logs: [], error: data?.message || `HTTP ${res.status}` };
       return data || { success: true, statusSummary: null, logs: [] };

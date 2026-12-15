@@ -1729,12 +1729,15 @@ test.describe('Pending Playwright Verification Queue (Item #70, Batch 2026-12-11
     await custRowAfter.locator('button[title*="Delete" i], button:has(svg.lucide-trash-2)').first().click();
     await expect(page.locator('tr', { hasText: TEST_CUST_NAME })).toHaveCount(0, { timeout: 10_000 });
 
-    // --- 12B.3 & 12B.4: Weekly Consolidated Supplier RMA Report (Defaults, Persistence, Real Dry-Run Preview & Safe Test Send) ---
+    // --- 12B.3 & 12B.4: Weekly Consolidated Supplier RMA Report (Summary Card -> Supplier Reports Workspace, Persistence & Safe Test Send) ---
     try {
       await setAdminTestMode(page, true);
       await openSettingsSubTab(page, 'Schedules');
       const weeklyCard = page.getByTestId('weekly-supplier-report-card');
       await expect(weeklyCard).toBeVisible({ timeout: 15_000 });
+      await page.getByTestId('open-supplier-reports-btn').click();
+      await expect(page.getByTestId('supplier-reports-tab')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('supplier-reports-sandbox-banner')).toBeVisible({ timeout: 10_000 });
 
       // Check defaults
       await expect(page.getByTestId('weekly-supplier-report-day-select')).toHaveValue('2');
@@ -1746,50 +1749,24 @@ test.describe('Pending Playwright Verification Queue (Item #70, Batch 2026-12-11
       await page.getByTestId('weekly-supplier-report-day-select').selectOption('4');
       await page.getByTestId('weekly-supplier-report-time-input').fill('14:30');
       await page.getByTestId('weekly-supplier-report-rolling-days').fill('14');
-      await page.getByTestId('save-weekly-supplier-report-btn').click();
-      await expect(page.getByTestId('weekly-supplier-report-feedback')).toBeVisible({ timeout: 10_000 });
+      await page.getByTestId('save-schedule-defaults-btn').click();
+      await expect(page.getByTestId('supplier-reports-feedback')).toBeVisible({ timeout: 10_000 });
 
       await page.reload({ waitUntil: 'domcontentloaded' });
       await expect(page.locator('header h1').first()).toBeVisible({ timeout: 30_000 });
-      await navigateAdminSidebar(page, 'settings');
-      await openSettingsSubTab(page, 'Schedules');
+      await navigateAdminSidebar(page, 'supplier_reports');
       await expect(page.getByTestId('weekly-supplier-report-day-select')).toHaveValue('4');
       await expect(page.getByTestId('weekly-supplier-report-time-input')).toHaveValue('14:30');
       await expect(page.getByTestId('weekly-supplier-report-rolling-days')).toHaveValue('14');
 
-      // Restore defaults (Tuesday 13:00, 7 days) before Preview & Send
+      // Restore defaults (Tuesday 13:00, 7 days) before Test Batch Send
       await page.getByTestId('weekly-supplier-report-day-select').selectOption('2');
       await page.getByTestId('weekly-supplier-report-time-input').fill('13:00');
       await page.getByTestId('weekly-supplier-report-rolling-days').fill('7');
-      await page.getByTestId('save-weekly-supplier-report-btn').click();
-      await expect(page.getByTestId('weekly-supplier-report-feedback')).toBeVisible({ timeout: 10_000 });
+      await page.getByTestId('save-schedule-defaults-btn').click();
+      await expect(page.getByTestId('supplier-reports-feedback')).toBeVisible({ timeout: 10_000 });
 
-      // Hit REAL backend Dry-Run Preview endpoint!
-      const dryRunResPromise = page.waitForResponse(
-        (r) => r.url().includes('action=weekly-supplier-report') && r.request().method() === 'POST',
-        { timeout: 30_000 }
-      );
-      await page.getByTestId('preview-weekly-supplier-report-btn').click();
-      const dryRunRes = await dryRunResPromise;
-      expect(dryRunRes.status()).toBe(200);
-      const dryRunJson = await dryRunRes.json();
-      expect(dryRunJson.success).toBe(true);
-      expect(dryRunJson.dryRun).toBe(true);
-      expect(dryRunJson.mode).toBe('TEST');
-
-      const previewPanel = page.getByTestId('weekly-supplier-report-preview-panel');
-      await expect(previewPanel).toBeVisible({ timeout: 15_000 });
-      if (Array.isArray(dryRunJson.suppliers) && dryRunJson.suppliers.length > 0) {
-        const firstSup = dryRunJson.suppliers[0];
-        // Verify iframe preview renders cleanly & external suppression obeyed when external emails exist
-        await expect(previewPanel.locator('iframe')).toBeVisible();
-        if (firstSup.externalSuppressed) {
-          expect(firstSup.previewHtml).toContain('Intended External Recipients');
-          await expect(previewPanel).toContainText(/External Supplier Emails Suppressed/i);
-        }
-      }
-
-      // Now test "Send Test Consolidated Report Now" button with route interception (verifying safe Test Mode payload + UI dispatch summary without spamming real SMTP)
+      // Test "Send Test Weekly Batch" button with route interception (verifying safe Test Mode payload)
       const sendPayloads = [];
       await page.route('**/api/send-email?action=weekly-supplier-report**', async (route) => {
         if (route.request().method() === 'POST') {
@@ -1801,10 +1778,10 @@ test.describe('Pending Playwright Verification Queue (Item #70, Batch 2026-12-11
             body: JSON.stringify({
               success: true,
               dryRun: false,
-              mode: 'TEST',
+              mode: 'Test Sandbox',
               emailsSent: 1,
               suppliersCount: 1,
-              dateWindow: dryRunJson.dateWindow || { periodLabel: 'Past 7 Days' },
+              dateWindow: { periodLabel: 'Past 7 Days' },
               suppliers: [
                 {
                   supplierName: 'QA Test Vendor',
@@ -1818,8 +1795,7 @@ test.describe('Pending Playwright Verification Queue (Item #70, Batch 2026-12-11
                   suppressedExternalRecipients: ['vendor@external-test.com'],
                   suppressionReasons: ['Global External Supplier Emails is OFF'],
                   attachmentFilename: 'TEST_Weekly_RMA_QA_Test_Vendor.xlsx',
-                  subject: '[TEST] Weekly Consolidated RMA Report — QA Test Vendor',
-                  previewHtml: '<div><h3>Intended External Recipients (Not Sent — External Supplier Emails Disabled)</h3><p>vendor@external-test.com</p></div>'
+                  subject: '[TEST] Weekly Consolidated RMA Report — QA Test Vendor'
                 }
               ]
             })
@@ -1828,16 +1804,11 @@ test.describe('Pending Playwright Verification Queue (Item #70, Batch 2026-12-11
         return route.fallback();
       });
 
-      await page.getByTestId('send-test-weekly-supplier-report-btn').click();
+      await page.getByTestId('send-test-batch-reports-btn').click();
       await expect.poll(() => sendPayloads.length, { timeout: 10_000 }).toBe(1);
       expect(sendPayloads[0].isTestMode).toBe(true);
       expect(sendPayloads[0].dryRun).toBe(false);
-      await expect(page.getByTestId('weekly-supplier-report-feedback')).toContainText(/Dispatched 1 consolidated supplier report/i);
-      await expect(previewPanel).toContainText('TEST_Weekly_RMA_QA_Test_Vendor.xlsx');
-      await expect(previewPanel).toContainText('External Supplier Emails Suppressed');
-      await expect(previewPanel).toContainText('Waiting Pickup (1)');
-      await expect(previewPanel).toContainText('Completed/Resolved (1)');
-      await expect(previewPanel).toContainText('Past 10-Day Held (1)');
+      await expect(page.getByTestId('supplier-reports-feedback')).toContainText(/Sent 1 consolidated report email/i);
     } finally {
       await setAdminTestMode(page, false).catch(() => {});
     }

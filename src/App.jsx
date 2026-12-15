@@ -66,6 +66,7 @@ import {
   Menu
 } from 'lucide-react';
 import AdminSidebar from './components/AdminSidebar';
+import SupplierReportsTab from './components/SupplierReportsTab';
 import BackgroundSyncQueuePill from './components/BackgroundSyncQueuePill';
 import CreditMemosTab from './components/CreditMemosTab';
 import DebitClaimsTab from './components/DebitClaimsTab';
@@ -5846,6 +5847,7 @@ export default function App() {
             supplier_claims: 'Supplier Claims (RTV)',
             debit_claims: 'Debit Claims Ledger',
             supplier_replacements: 'Supplier Replacements',
+            supplier_reports: 'Supplier Reports',
             pending_barcodes: 'Awaiting SKU Queue',
             archive_trash: 'Archive & 30-Day Trash Bin',
             customer_directory: 'Customer Directory',
@@ -6228,6 +6230,23 @@ export default function App() {
                       }}
                       isTestMode={false}
                       currentUser={currentUser}
+                    />
+                  )}
+
+                  {/* OPERATIONS: WEEKLY SUPPLIER RMA REPORTS WORKSPACE */}
+                  {normalizedTab === 'supplier_reports' && (currentUser?.role === 'super_admin' || currentUser?.role === 'admin') && (
+                    <SupplierReportsTab
+                      reports={isTestMode ? testReportsList : liveReportsList}
+                      catalogProducts={savedProductsList}
+                      supplierClaims={supplierDebitClaimsList}
+                      replacementLedger={buildReplacementLedgerRows({
+                        reportsList: isTestMode ? testReportsList : liveReportsList,
+                        savedProductsList,
+                        stream: 'supplier',
+                        isTestMode
+                      })}
+                      isTestMode={isTestMode}
+                      onNavigateToSupplierDirectory={() => setAdminActiveTab('supplier_directory')}
                     />
                   )}
 

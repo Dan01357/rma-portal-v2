@@ -13,7 +13,7 @@
  * - Manually Scrapped / Disposed: Treated as totally scrapped and no longer available for pickup,
  *   shown in Section B (Completed / Resolved) with explicit status "Scrapped / Disposed (No Longer Available for Pickup)".
  */
-import { escapeXml, colToLetter, buildStoredZip } from './exportXlsx.js';
+import { buildTableXlsxBytes } from './exportXlsx.js';
 import {
   formatDateYmd,
   formatDateTimeYmdHm,
@@ -23,8 +23,15 @@ import {
   isTrashedRecord,
   isArchivedRecord,
   isRealSupplierName,
-  cleanExplanationText
+  cleanExplanationText,
+  computeItemPiecesAndValue,
+  resolveVatPricePair
 } from './rmaHelpers.js';
+import {
+  normalizeLedgerStatus,
+  formatLedgerStatusLabel,
+  normalizeDeductionSiNumbers
+} from './ledgerHelpers.js';
 import {
   normalizeTimeHhmm,
   formatTime12hFromHhmm,
@@ -46,7 +53,17 @@ export const TEST_WEEKLY_SUPPLIER_REPORT_STORAGE_KEY = 'rma_portal_test_weekly_s
 export const WEEKLY_SUPPLIER_REPORT_LAST_SENT_KEY = 'weekly_supplier_report_last_sent_pht_date';
 export const TEST_WEEKLY_SUPPLIER_REPORT_LAST_SENT_KEY = 'test_weekly_supplier_report_last_sent_pht_date';
 export const WEEKLY_SUPPLIER_REPORT_STATUS_KEY = 'weekly_supplier_report_run_status';
+export const TEST_WEEKLY_SUPPLIER_REPORT_STATUS_KEY = 'test_weekly_supplier_report_run_status';
 export const WEEKLY_SUPPLIER_REPORT_LOGS_KEY = 'weekly_supplier_report_run_logs';
+export const TEST_WEEKLY_SUPPLIER_REPORT_LOGS_KEY = 'test_weekly_supplier_report_run_logs';
+
+export function getWeeklySupplierReportStatusKey(isTestMode = false) {
+  return isTestMode ? TEST_WEEKLY_SUPPLIER_REPORT_STATUS_KEY : WEEKLY_SUPPLIER_REPORT_STATUS_KEY;
+}
+
+export function getWeeklySupplierReportLogsKey(isTestMode = false) {
+  return isTestMode ? TEST_WEEKLY_SUPPLIER_REPORT_LOGS_KEY : WEEKLY_SUPPLIER_REPORT_LOGS_KEY;
+}
 
 export const DAY_OF_WEEK_OPTIONS = [
   { value: 0, label: 'Sunday' },
@@ -62,12 +79,13 @@ export const DEFAULT_WEEKLY_SUPPLIER_REPORT_CONFIG = {
   enabled: true,
   dayOfWeek: 2, // Tuesday (default)
   sendTimePht: '13:00', // 1:00 PM Asia/Manila (PHT)
-  rangeMode: 'rolling_days', // 'rolling_days' | 'custom'
+  rangeMode: 'rolling_days', // 'rolling_days' | 'all_time' | 'custom'
   rollingDays: 7, // Past 7 days (weekly)
   customStartDate: '',
   customEndDate: '',
   includeAllActivePending: true, // Also include open/awaiting-pickup RMAs filed >7 days ago
-  includeAutoScrappedHeldSection: true // Dedicated Section C for Auto-Scrapped items still held at warehouse
+  includeAutoScrappedHeldSection: true, // Dedicated Section C for Auto-Scrapped items still held at warehouse
+  supplierOverrides: {} // { [normalizedSupplierKey]: { includedInWeekly, rangeMode, rollingDays, customStartDate, customEndDate } }
 };
 
 export function getWeeklySupplierReportConfigSettingsKey(isTestMode = false) {
@@ -87,24 +105,89 @@ function sanitizeYmd(raw) {
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
 }
 
+function sanitizeRangeMode(raw, { allowInherit = false } = {}) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (allowInherit && (!s || s === 'inherit' || s === 'default')) return 'inherit';
+  if (s === 'custom') return 'custom';
+  if (s === 'all_time' || s === 'alltime' || s === 'all') return 'all_time';
+  return 'rolling_days';
+}
+
+export function normalizeSupplierReportOverride(raw) {
+  if (!raw || typeof raw !== 'object') {
+    return {
+      includedInWeekly: true,
+      rangeMode: 'inherit',
+      rollingDays: 7,
+      customStartDate: '',
+      customEndDate: ''
+    };
+  }
+  return {
+    includedInWeekly: raw.includedInWeekly !== false,
+    rangeMode: sanitizeRangeMode(raw.rangeMode, { allowInherit: true }),
+    rollingDays: Math.max(1, Math.min(365, parseInt(raw.rollingDays, 10) || 7)),
+    customStartDate: sanitizeYmd(raw.customStartDate),
+    customEndDate: sanitizeYmd(raw.customEndDate)
+  };
+}
+
+export function resolveEffectiveSupplierReportConfig(globalConfig, supplierKeyOrName) {
+  const cfg = parseWeeklySupplierReportConfig(globalConfig);
+  const key = normalizeSupplierDirectoryKey(supplierKeyOrName);
+  const override = key ? cfg.supplierOverrides?.[key] : null;
+  if (!override) {
+    return {
+      includedInWeekly: true,
+      isCustomOverride: false,
+      rangeMode: cfg.rangeMode,
+      rollingDays: cfg.rollingDays,
+      customStartDate: cfg.customStartDate,
+      customEndDate: cfg.customEndDate
+    };
+  }
+  const usesOwnRange = override.rangeMode && override.rangeMode !== 'inherit';
+  return {
+    includedInWeekly: override.includedInWeekly !== false,
+    isCustomOverride: usesOwnRange || override.includedInWeekly === false,
+    rangeMode: usesOwnRange ? override.rangeMode : cfg.rangeMode,
+    rollingDays: usesOwnRange ? override.rollingDays : cfg.rollingDays,
+    customStartDate: usesOwnRange ? override.customStartDate : cfg.customStartDate,
+    customEndDate: usesOwnRange ? override.customEndDate : cfg.customEndDate
+  };
+}
+
 export function parseWeeklySupplierReportConfig(raw) {
   let obj = raw;
   if (typeof raw === 'string') {
     const trimmed = raw.trim();
-    if (!trimmed) return { ...DEFAULT_WEEKLY_SUPPLIER_REPORT_CONFIG };
+    if (!trimmed) return { ...DEFAULT_WEEKLY_SUPPLIER_REPORT_CONFIG, supplierOverrides: {} };
     try {
       obj = JSON.parse(trimmed);
     } catch {
-      return { ...DEFAULT_WEEKLY_SUPPLIER_REPORT_CONFIG };
+      return { ...DEFAULT_WEEKLY_SUPPLIER_REPORT_CONFIG, supplierOverrides: {} };
     }
   }
   if (!obj || typeof obj !== 'object') {
-    return { ...DEFAULT_WEEKLY_SUPPLIER_REPORT_CONFIG };
+    return { ...DEFAULT_WEEKLY_SUPPLIER_REPORT_CONFIG, supplierOverrides: {} };
   }
   const dayNum = Number(obj.dayOfWeek);
   const validDay = Number.isInteger(dayNum) && dayNum >= 0 && dayNum <= 6 ? dayNum : 2;
   const rollingDays = Math.max(1, Math.min(365, parseInt(obj.rollingDays, 10) || 7));
-  const rangeMode = String(obj.rangeMode || 'rolling_days').toLowerCase() === 'custom' ? 'custom' : 'rolling_days';
+  const rangeMode = sanitizeRangeMode(obj.rangeMode);
+
+  const supplierOverrides = {};
+  if (obj.supplierOverrides && typeof obj.supplierOverrides === 'object' && !Array.isArray(obj.supplierOverrides)) {
+    for (const [rawKey, rawVal] of Object.entries(obj.supplierOverrides)) {
+      const key = normalizeSupplierDirectoryKey(rawKey);
+      if (!key || !rawVal || typeof rawVal !== 'object') continue;
+      const norm = normalizeSupplierReportOverride(rawVal);
+      // Only store non-default entries to keep JSON compact even with 1,000+ suppliers
+      if (norm.includedInWeekly === false || norm.rangeMode !== 'inherit') {
+        supplierOverrides[key] = norm;
+      }
+    }
+  }
 
   return {
     enabled: obj.enabled !== false,
@@ -115,7 +198,8 @@ export function parseWeeklySupplierReportConfig(raw) {
     customStartDate: sanitizeYmd(obj.customStartDate),
     customEndDate: sanitizeYmd(obj.customEndDate),
     includeAllActivePending: obj.includeAllActivePending !== false,
-    includeAutoScrappedHeldSection: obj.includeAutoScrappedHeldSection !== false
+    includeAutoScrappedHeldSection: obj.includeAutoScrappedHeldSection !== false,
+    supplierOverrides
   };
 }
 
@@ -226,12 +310,29 @@ export function resolveWeeklyReportDateWindow({
   overrideEndDate = '',
   overrideRangeMode = '',
   overrideRollingDays = null,
+  earliestDateYmd = '',
   nowDate = new Date()
 } = {}) {
   const cfg = parseWeeklySupplierReportConfig(config);
   const todayManila = getManilaDateYmd(nowDate);
   const cleanOverrideStart = sanitizeYmd(overrideStartDate);
   const cleanOverrideEnd = sanitizeYmd(overrideEndDate);
+  const effectiveMode = sanitizeRangeMode(overrideRangeMode || cfg.rangeMode || 'rolling_days');
+
+  if (effectiveMode === 'all_time') {
+    const cleanEarliest = sanitizeYmd(earliestDateYmd);
+    const startDate = cleanEarliest && cleanEarliest <= todayManila ? cleanEarliest : '2000-01-01';
+    const periodLabel = cleanEarliest && cleanEarliest <= todayManila
+      ? `${formatMonthDayYear(startDate)} – ${formatMonthDayYear(todayManila)} (All Time)`
+      : `All Time (Earliest Record – ${formatMonthDayYear(todayManila)})`;
+    return {
+      rangeMode: 'all_time',
+      rollingDays: cfg.rollingDays,
+      startDate,
+      endDate: todayManila,
+      periodLabel
+    };
+  }
 
   if (cleanOverrideStart && cleanOverrideEnd) {
     const startDate = cleanOverrideStart <= cleanOverrideEnd ? cleanOverrideStart : cleanOverrideEnd;
@@ -245,7 +346,6 @@ export function resolveWeeklyReportDateWindow({
     };
   }
 
-  const effectiveMode = String(overrideRangeMode || cfg.rangeMode || 'rolling_days').toLowerCase();
   if (effectiveMode === 'custom' && cfg.customStartDate && cfg.customEndDate) {
     const startDate = cfg.customStartDate <= cfg.customEndDate ? cfg.customStartDate : cfg.customEndDate;
     const endDate = cfg.customStartDate <= cfg.customEndDate ? cfg.customEndDate : cfg.customStartDate;
@@ -300,20 +400,167 @@ export function isManuallyScrappedReport(report) {
   return disp.includes('scrap') || disp.includes('dispose') || res.startsWith('scrapped');
 }
 
-function isReportInDateWindow(report, startDate, endDate) {
+function isReportInDateWindow(report, startDate, endDate, { matchedClaim = null, matchedReplacement = null } = {}) {
   const meta = (report?.ai_document_metadata && typeof report.ai_document_metadata === 'object')
     ? report.ai_document_metadata
     : {};
   const candidates = [
     report?.created_at,
     report?.updated_at,
+    report?.inspected_at,
     meta?.resolved_at,
     meta?.supplier_pickup?.picked_up_at,
-    meta?.follow_up?.auto_disposed_at
+    meta?.follow_up?.auto_disposed_at,
+    matchedClaim?.created_at,
+    matchedClaim?.updated_at,
+    matchedReplacement?.created_at,
+    matchedReplacement?.updated_at
   ]
     .map((v) => (v ? formatDateYmd(v) : ''))
     .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
   return candidates.some((d) => d >= startDate && d <= endDate);
+}
+
+/**
+ * Merges Supplier Debit Claims from public.supplier_claims + rma_settings.supplier_claims_store,
+ * excludes voided claims, enforces strict Live vs. Test Mode isolation, and synthesizes legacy
+ * RTV- pickup claims from rma_reports.ai_document_metadata.supplier_pickup (100% parity with
+ * api/_lib/ledgerReportEmailHandler.js and SupplierClaimsTab / DebitClaimsTab).
+ */
+export function mergeSupplierDebitClaimsForReport({
+  dbClaims = [],
+  storeClaims = [],
+  voidedClaimNumbers = [],
+  rmaReports = [],
+  catalogProducts = [],
+  isTestMode = false
+} = {}) {
+  const voidedSet = new Set(
+    (Array.isArray(voidedClaimNumbers) ? voidedClaimNumbers : [])
+      .map((v) => String(v || '').trim().toUpperCase())
+      .filter(Boolean)
+  );
+  const map = new Map();
+
+  const mergeIn = (c) => {
+    if (!c || typeof c !== 'object') return;
+    const no = String(c.claim_number || c.claimNumber || c.claim_ref || '').trim();
+    if (!no) return;
+    const key = no.toUpperCase();
+    if (voidedSet.has(key)) return;
+    if (Boolean(isTestRecord(c)) !== Boolean(isTestMode)) return;
+    const prev = map.get(key) || {};
+    map.set(key, {
+      ...prev,
+      ...c,
+      claim_number: no,
+      status: normalizeLedgerStatus(c.status ?? prev.status),
+      deduction_si_numbers: normalizeDeductionSiNumbers(
+        c.deduction_si_numbers ?? c.deduction_si_number ?? prev.deduction_si_numbers
+      )
+    });
+  };
+
+  (Array.isArray(dbClaims) ? dbClaims : []).forEach(mergeIn);
+  (Array.isArray(storeClaims) ? storeClaims : []).forEach(mergeIn);
+
+  for (const r of (Array.isArray(rmaReports) ? rmaReports : [])) {
+    if (!r || typeof r !== 'object') continue;
+    if (isTrashedRecord(r) || isArchivedRecord(r)) continue;
+    if (Boolean(isTestRecord(r)) !== Boolean(isTestMode)) continue;
+    if (String(r.rma_type || '').toLowerCase() !== 'supplier_outbound') continue;
+    const pu = r?.ai_document_metadata?.supplier_pickup || {};
+    const disp = String(pu.disposition || r?.ai_document_metadata?.simple_rtv_disposition || '').toLowerCase();
+    if (disp === 'supplier_exchange' || disp === 'replacement') continue;
+    const claimNo = String(pu.claim_number || '').trim();
+    if (!claimNo || (!claimNo.toUpperCase().startsWith('RTV-') && disp !== 'supplier_credit')) continue;
+    const key = claimNo.toUpperCase();
+    if (voidedSet.has(key)) continue;
+    if (map.has(key)) {
+      const existing = map.get(key);
+      const rmaNum = String(r.rma_number || '').trim();
+      const existingItems = Array.isArray(existing.items) ? existing.items : [];
+      if (rmaNum && !existingItems.some((it) => String(it?.rma_number || '').trim().toUpperCase() === rmaNum.toUpperCase())) {
+        existing.items = [...existingItems, r];
+      }
+      continue;
+    }
+    const calc = computeItemPiecesAndValue(r, catalogProducts);
+    map.set(key, {
+      claim_number: claimNo,
+      supplier_name: pu.supplier_name || r.supplier_name || '',
+      status: normalizeLedgerStatus(r.status === 'closed' || r.status === 'resolved' ? 'settled' : 'generated'),
+      deduction_si_numbers: [],
+      generated_by: pu.processed_by || r.inspected_by || 'Staff',
+      created_at: pu.picked_up_at || r.created_at,
+      updated_at: pu.picked_up_at || r.inspected_at || r.created_at,
+      total_quantity: calc.totalPieces || Number(r.quantity || 1),
+      total_claim_amount: calc.totalWithVat || 0,
+      items: [r]
+    });
+  }
+
+  return Array.from(map.values()).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+}
+
+/**
+ * Synthesizes Supplier Replacements from supplier_outbound RMAs + rma_settings.replacement_ledger_meta_store
+ * (100% parity with api/_lib/ledgerReportEmailHandler.js and ReplacementsLedgerTab).
+ */
+export function buildSupplierReplacementsForReport({
+  rmaReports = [],
+  replacementMetaMap = {},
+  catalogProducts = [],
+  isTestMode = false
+} = {}) {
+  const metaMap = (replacementMetaMap && typeof replacementMetaMap === 'object') ? replacementMetaMap : {};
+  const grouped = new Map();
+
+  for (const r of (Array.isArray(rmaReports) ? rmaReports : [])) {
+    if (!r || typeof r !== 'object') continue;
+    if (isTrashedRecord(r) || isArchivedRecord(r)) continue;
+    if (Boolean(isTestRecord(r)) !== Boolean(isTestMode)) continue;
+    if (String(r.rma_type || '').toLowerCase() !== 'supplier_outbound') continue;
+
+    const meta = (r.ai_document_metadata && typeof r.ai_document_metadata === 'object') ? r.ai_document_metadata : {};
+    const pu = (meta.supplier_pickup && typeof meta.supplier_pickup === 'object') ? meta.supplier_pickup : {};
+    const disp = String(pu.disposition || meta.simple_rtv_disposition || r.disposition || '').toLowerCase();
+    const workflowRes = String(meta.workflow_resolution || '').toLowerCase();
+    const isMatch = disp === 'supplier_exchange' || disp === 'replacement' || workflowRes === 'replaced';
+    if (!isMatch) continue;
+
+    const rmaNum = String(r.rma_number || '').trim();
+    const claimNo = String(pu.claim_number || '').trim();
+    const refNumber = claimNo || (rmaNum ? `RTV-${rmaNum}` : '');
+    if (!refNumber) continue;
+    const key = refNumber.toUpperCase();
+    const savedMeta = metaMap[key] || {};
+
+    if (!grouped.has(key)) {
+      grouped.set(key, {
+        ref_number: refNumber,
+        replacement_ref: refNumber,
+        supplier_name: pu.supplier_name || r.supplier_name || '',
+        status: normalizeLedgerStatus(
+          savedMeta.status || (r.status === 'closed' || r.status === 'resolved' ? 'settled' : 'generated')
+        ),
+        deduction_si_numbers: normalizeDeductionSiNumbers(savedMeta.deduction_si_numbers || ''),
+        prepared_by: pu.processed_by || r.inspected_by || 'Staff',
+        created_at: pu.picked_up_at || r.created_at,
+        updated_at: savedMeta.updated_at || pu.picked_up_at || r.inspected_at || r.created_at,
+        total_quantity: 0,
+        total_value: 0,
+        linked_rmas: []
+      });
+    }
+    const entry = grouped.get(key);
+    const calc = computeItemPiecesAndValue(r, catalogProducts);
+    entry.total_quantity += calc.totalPieces || Number(r.quantity || 1);
+    entry.total_value += calc.totalWithVat || 0;
+    if (rmaNum && !entry.linked_rmas.includes(rmaNum)) entry.linked_rmas.push(rmaNum);
+  }
+
+  return Array.from(grouped.values()).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
 }
 
 function resolveSupplierNameForReport(report, catalogProducts = []) {
@@ -346,10 +593,24 @@ function resolveSupplierNameForReport(report, catalogProducts = []) {
 function normalizeClaimStatusLabel(rawStatus) {
   const s = String(rawStatus || '').trim().toLowerCase();
   if (!s) return '';
-  if (s === 'settled' || s === 'deducted' || s === 'completed' || s === 'received' || s === 'closed') return 'Settled';
-  if (s === 'generated' || s === 'pending' || s === 'issued' || s === 'open') return 'Generated / Pending Settlement';
-  if (s === 'cancelled' || s === 'void' || s === 'voided') return 'Cancelled';
-  return rawStatus;
+  if (s === 'picked up') return 'Picked Up';
+  return formatLedgerStatusLabel(s);
+}
+
+function findMatchedClaimItem(matchedClaim, report) {
+  if (!matchedClaim || !Array.isArray(matchedClaim.items) || matchedClaim.items.length === 0) return null;
+  const rmaUpper = String(report?.rma_number || '').trim().toUpperCase();
+  const reportId = String(report?.id || '').trim();
+  const barcode = String(report?.barcode || '').trim();
+  const skuUpper = String(report?.code || report?.sku || '').trim().toUpperCase();
+  return matchedClaim.items.find((it) => {
+    if (!it || typeof it !== 'object') return false;
+    if (rmaUpper && String(it.rma_number || it.rmaNumber || '').trim().toUpperCase() === rmaUpper) return true;
+    if (reportId && String(it.id || it.report_id || '').trim() === reportId) return true;
+    if (barcode && String(it.barcode || '').trim() === barcode) return true;
+    if (skuUpper && String(it.code || it.sku || '').trim().toUpperCase() === skuUpper) return true;
+    return false;
+  }) || (matchedClaim.items.length === 1 ? matchedClaim.items[0] : null);
 }
 
 export function projectRmaForWeeklySupplierReport(report, {
@@ -370,18 +631,71 @@ export function projectRmaForWeeklySupplierReport(report, {
     directory: supplierDirectory
   });
 
-  const qty = Math.max(1, Number(report?.quantity || report?.total_quantity || 1) || 1);
-  const unitName = String(report?.unit_name || 'pc').trim();
-  const unitPrice = Number(report?.unit_price || meta?.unit_price || 0) || 0;
-  const totalValue = Number(report?.total_cost || report?.total_amount || (unitPrice * qty)) || 0;
-
   const rmaNum = String(report?.rma_number || '').trim();
-  const matchedClaim = supplierClaimsByRma.get(rmaNum) || null;
-  const matchedReplacement = replacementsByRma.get(rmaNum) || null;
+  const rmaKey = rmaNum.toUpperCase();
+  const matchedClaim = supplierClaimsByRma.get(rmaKey) || supplierClaimsByRma.get(rmaNum) || null;
+  const matchedReplacement = replacementsByRma.get(rmaKey) || replacementsByRma.get(rmaNum) || null;
+
+  // Canonical quantity, pieces, and Non-VAT / 12% VAT pricing (matching Debit Claims Ledger & Excel Reports Guide)
+  const calc = computeItemPiecesAndValue(report, catalogProducts);
+  const qty = Math.max(1, calc.rawQty || Number(report?.quantity || report?.total_quantity || 1) || 1);
+  const totalPieces = Math.max(qty, calc.totalPieces || qty);
+  const unitName = calc.unitName || String(report?.unit_name || 'pc').trim() || 'pc';
+
+  let unitPriceNonVat = calc.unitPriceNonVat || 0;
+  let unitPriceWithVat = calc.unitPriceWithVat || 0;
+
+  // Fallback to matched supplier_claims.items or single-item claim amount when RMA & catalog prices are 0
+  if (unitPriceNonVat === 0 && unitPriceWithVat === 0 && matchedClaim) {
+    const claimItem = findMatchedClaimItem(matchedClaim, report);
+    if (claimItem) {
+      const claimItemPrice = Number(claimItem.price || 0) || 0;
+      const claimItemVat = Number(claimItem.price_with_vat || claimItem.priceWithVat || claimItem.unit_price || 0) || 0;
+      const claimItemTotal = Number(claimItem.total_price || claimItem.total_amount || claimItem.line_total || 0) || 0;
+      const pair = resolveVatPricePair({
+        price: claimItemPrice,
+        priceWithVat: claimItemVat || (claimItemTotal > 0 ? claimItemTotal / qty : 0)
+      });
+      unitPriceNonVat = pair.unitPriceNonVat;
+      unitPriceWithVat = pair.unitPriceWithVat;
+    }
+    if (unitPriceNonVat === 0 && unitPriceWithVat === 0) {
+      const claimTotal = Number(matchedClaim.total_claim_amount || 0) || 0;
+      const claimQty = Number(matchedClaim.total_quantity || 0) || 0;
+      const claimItemsCount = Array.isArray(matchedClaim.items) ? matchedClaim.items.length : 1;
+      if (claimTotal > 0 && claimItemsCount <= 1) {
+        const pair = resolveVatPricePair({
+          priceWithVat: claimTotal / Math.max(1, claimQty || qty)
+        });
+        unitPriceNonVat = pair.unitPriceNonVat;
+        unitPriceWithVat = pair.unitPriceWithVat;
+      }
+    }
+  }
+
+  // Fallback to meta.unit_price / report.unit_price for legacy test fixtures
+  if (unitPriceNonVat === 0 && unitPriceWithVat === 0) {
+    const legacyPrice = Number(report?.unit_price || meta?.unit_price || 0) || 0;
+    const legacyTotal = Number(report?.total_cost || report?.total_amount || 0) || 0;
+    if (legacyPrice > 0 || legacyTotal > 0) {
+      const pair = resolveVatPricePair({
+        priceWithVat: legacyPrice > 0 ? legacyPrice : (legacyTotal / qty)
+      });
+      unitPriceNonVat = pair.unitPriceNonVat;
+      unitPriceWithVat = pair.unitPriceWithVat;
+    }
+  }
+
+  const totalValueNonVat = Number((qty * unitPriceNonVat).toFixed(2));
+  const totalValueWithVat = Number((qty * unitPriceWithVat).toFixed(2));
+  const unitPrice = unitPriceWithVat;
+  const totalValue = totalValueWithVat;
 
   const autoScrapped = isAutoScrappedReport(report);
   const manuallyScrapped = isManuallyScrappedReport(report);
-  const isResolved = String(report?.status || '').toLowerCase() === 'resolved' || Boolean(wf.step4?.isClosed);
+  const isResolved = String(report?.status || '').toLowerCase() === 'resolved' ||
+    String(report?.status || '').toLowerCase() === 'closed' ||
+    Boolean(wf.step4?.isClosed);
 
   let section = 'pending_pickup';
   if (autoScrapped) {
@@ -392,15 +706,15 @@ export function projectRmaForWeeklySupplierReport(report, {
 
   // Resolution / Claim / Replacement / Credit status & references
   const workflowRes = String(meta.workflow_resolution || '').toLowerCase();
-  const disp = String(report?.disposition || meta.simple_rtv_disposition || '').trim();
+  const disp = String(report?.disposition || pickup.disposition || meta.simple_rtv_disposition || '').trim();
   let resolutionType = 'Awaiting Supplier Pickup';
   if (autoScrapped) {
     resolutionType = 'Past 10-Day Window (Auto-Closed — Still Held at Warehouse)';
   } else if (manuallyScrapped) {
     resolutionType = 'Scrapped / Disposed (No Longer Available for Pickup)';
-  } else if (workflowRes.includes('debit') || disp.toLowerCase().includes('debit') || matchedClaim) {
+  } else if (workflowRes.includes('debit') || disp.toLowerCase().includes('debit') || disp.toLowerCase() === 'supplier_credit' || matchedClaim) {
     resolutionType = 'Debit Claim';
-  } else if (workflowRes.includes('replace') || disp.toLowerCase().includes('replace') || matchedReplacement) {
+  } else if (workflowRes.includes('replace') || disp.toLowerCase().includes('replace') || disp.toLowerCase() === 'supplier_exchange' || matchedReplacement) {
     resolutionType = 'Replacement';
   } else if (workflowRes.includes('credit') || disp.toLowerCase().includes('credit')) {
     resolutionType = 'Credit Memo';
@@ -410,10 +724,17 @@ export function projectRmaForWeeklySupplierReport(report, {
     resolutionType = disp || 'Resolved / Closed';
   }
 
+  const matchedClaimNumber = String(matchedClaim?.claim_number || matchedClaim?.claimNumber || '').trim();
+  const matchedReplacementRef = String(
+    matchedReplacement?.ref_number || matchedReplacement?.replacement_ref || matchedReplacement?.claim_number || ''
+  ).trim();
+
   const refNumbers = Array.from(new Set([
+    matchedClaimNumber,
     matchedClaim?.claim_ref,
     matchedClaim?.rtv_number,
-    matchedReplacement?.replacement_ref,
+    matchedReplacementRef,
+    pickup.claim_number,
     pickup.claim_ref,
     pickup.rtv_number,
     pickup.debit_claim_ref,
@@ -424,9 +745,11 @@ export function projectRmaForWeeklySupplierReport(report, {
   ].map((v) => String(v || '').trim()).filter(Boolean)));
 
   const siNumbers = Array.from(new Set([
-    ...(Array.isArray(matchedClaim?.deduction_si_numbers) ? matchedClaim.deduction_si_numbers : []),
-    matchedClaim?.deduction_si_number,
+    ...normalizeDeductionSiNumbers(matchedClaim?.deduction_si_numbers),
+    ...normalizeDeductionSiNumbers(matchedClaim?.deduction_si_number),
+    ...normalizeDeductionSiNumbers(matchedReplacement?.deduction_si_numbers),
     pickup.si_number,
+    report?.si_number,
     report?.dr_number
   ].map((v) => String(v || '').trim()).filter(Boolean)));
 
@@ -460,14 +783,30 @@ export function projectRmaForWeeklySupplierReport(report, {
     manuallyScrapped,
     isResolved,
     reportDate: formatDateYmd(report?.created_at) || '—',
-    resolvedDate: formatDateYmd(pickup.picked_up_at || meta.resolved_at || fu.auto_disposed_at || (isResolved ? report?.updated_at : '')) || '—',
+    resolvedDate: formatDateYmd(
+      pickup.picked_up_at ||
+      meta.resolved_at ||
+      fu.auto_disposed_at ||
+      matchedClaim?.updated_at ||
+      matchedClaim?.created_at ||
+      matchedReplacement?.updated_at ||
+      matchedReplacement?.created_at ||
+      (isResolved ? (report?.updated_at || report?.inspected_at) : '')
+    ) || '—',
     productName: String(report?.name || 'Unnamed Product').trim(),
     sku: String(report?.code || report?.sku || '—').trim(),
     barcode: String(report?.barcode || '—').trim(),
     qty,
+    totalPieces,
     unitName,
+    unitPriceNonVat,
+    unitPriceWithVat,
+    totalValueNonVat,
+    totalValueWithVat,
     unitPrice,
     totalValue,
+    matchedClaimNumber,
+    matchedReplacementRef,
     reason: String(report?.reason || 'Damaged / Defective').trim(),
     explanation: cleanExplanationText(report?.explanation || meta?.explanation || ''),
     currentStatus: resolutionType,
@@ -496,34 +835,68 @@ export function groupSupplierRmasForWeeklyReport({
   dateWindow = null,
   isTestMode = false,
   targetSupplierName = '',
+  targetSupplierNames = null,
+  respectSupplierInclusion = null,
+  ignoreSupplierRangeOverrides = false,
   nowDate = new Date()
 } = {}) {
   const cfg = parseWeeklySupplierReportConfig(config);
   const windowObj = dateWindow || resolveWeeklyReportDateWindow({ config: cfg, nowDate });
   const targetKey = targetSupplierName ? normalizeSupplierDirectoryKey(targetSupplierName) : '';
+  const targetKeySet = new Set();
+  if (targetKey) targetKeySet.add(targetKey);
+  if (Array.isArray(targetSupplierNames)) {
+    for (const n of targetSupplierNames) {
+      const k = normalizeSupplierDirectoryKey(n);
+      if (k) targetKeySet.add(k);
+    }
+  }
+  const hasExplicitTargets = targetKeySet.size > 0;
+  const shouldEnforceInclusion = respectSupplierInclusion !== null
+    ? Boolean(respectSupplierInclusion)
+    : !hasExplicitTargets;
 
   const supplierClaimsByRma = new Map();
   for (const c of (Array.isArray(supplierClaims) ? supplierClaims : [])) {
     if (!c || typeof c !== 'object') continue;
+    const isCancelled = normalizeLedgerStatus(c.status) === 'cancelled';
     const rmaNums = [
       c.rma_number,
       ...(Array.isArray(c.rma_numbers) ? c.rma_numbers : []),
-      ...(Array.isArray(c.items) ? c.items.map((it) => it?.rma_number) : [])
+      ...(Array.isArray(c.linked_rmas) ? c.linked_rmas : []),
+      ...(Array.isArray(c.items) ? c.items.map((it) => it?.rma_number || it?.rmaNumber) : [])
     ].filter(Boolean);
     for (const rn of rmaNums) {
-      supplierClaimsByRma.set(String(rn).trim(), c);
+      const k = String(rn).trim().toUpperCase();
+      if (!k) continue;
+      // Prefer active (non-cancelled) claims if multiple exist for the same RMA
+      const prev = supplierClaimsByRma.get(k);
+      if (!prev || (normalizeLedgerStatus(prev.status) === 'cancelled' && !isCancelled)) {
+        supplierClaimsByRma.set(k, c);
+      }
     }
   }
 
   const replacementsByRma = new Map();
   for (const rep of (Array.isArray(replacementLedger) ? replacementLedger : [])) {
     if (!rep || typeof rep !== 'object') continue;
-    const rn = String(rep.rma_number || '').trim();
-    if (rn) replacementsByRma.set(rn, rep);
+    const rmaNums = [
+      rep.rma_number,
+      ...(Array.isArray(rep.linked_rmas) ? rep.linked_rmas : []),
+      ...(Array.isArray(rep.items) ? rep.items.map((it) => it?.rma_number || it?.rmaNumber) : [])
+    ].filter(Boolean);
+    for (const rn of rmaNums) {
+      const k = String(rn).trim().toUpperCase();
+      if (k) replacementsByRma.set(k, rep);
+    }
   }
 
-  const groups = new Map();
+  // First pass: collect eligible supplier_outbound reports and track each supplier's earliest recorded date
+  const candidateRecords = [];
+  const earliestDateBySupplier = new Map();
   let skippedUnassignedCount = 0;
+  let skippedExcludedSupplierCount = 0;
+  const skippedExcludedKeys = new Set();
 
   for (const report of (Array.isArray(reports) ? reports : [])) {
     if (!report || typeof report !== 'object') continue;
@@ -537,19 +910,85 @@ export function groupSupplierRmasForWeeklyReport({
       continue;
     }
     const supplierKey = normalizeSupplierDirectoryKey(supplierName);
-    if (targetKey && supplierKey !== targetKey) continue;
+    if (hasExplicitTargets && !targetKeySet.has(supplierKey)) continue;
 
+    const effectiveSupCfg = resolveEffectiveSupplierReportConfig(cfg, supplierKey);
+    if (shouldEnforceInclusion && !effectiveSupCfg.includedInWeekly) {
+      if (!skippedExcludedKeys.has(supplierKey)) {
+        skippedExcludedKeys.add(supplierKey);
+        skippedExcludedSupplierCount += 1;
+      }
+      continue;
+    }
+
+    const createdYmd = formatDateYmd(report?.created_at);
+    if (createdYmd && /^\d{4}-\d{2}-\d{2}$/.test(createdYmd)) {
+      const prev = earliestDateBySupplier.get(supplierKey);
+      if (!prev || createdYmd < prev) {
+        earliestDateBySupplier.set(supplierKey, createdYmd);
+      }
+    }
+
+    candidateRecords.push({ report, supplierName, supplierKey, effectiveSupCfg });
+  }
+
+  const groups = new Map();
+  const effectiveWindowBySupplier = new Map();
+
+  const getSupplierWindow = (supplierKey, effectiveSupCfg) => {
+    if (effectiveWindowBySupplier.has(supplierKey)) {
+      return effectiveWindowBySupplier.get(supplierKey);
+    }
+    const earliestYmd = earliestDateBySupplier.get(supplierKey) || '';
+    let win = windowObj;
+    if (!ignoreSupplierRangeOverrides && effectiveSupCfg.isCustomOverride && effectiveSupCfg.rangeMode !== 'inherit') {
+      win = resolveWeeklyReportDateWindow({
+        config: {
+          ...cfg,
+          rangeMode: effectiveSupCfg.rangeMode,
+          rollingDays: effectiveSupCfg.rollingDays,
+          customStartDate: effectiveSupCfg.customStartDate,
+          customEndDate: effectiveSupCfg.customEndDate
+        },
+        earliestDateYmd: earliestYmd,
+        nowDate
+      });
+    } else if (windowObj.rangeMode === 'all_time') {
+      win = resolveWeeklyReportDateWindow({
+        config: { ...cfg, rangeMode: 'all_time' },
+        earliestDateYmd: earliestYmd,
+        nowDate
+      });
+    }
+    effectiveWindowBySupplier.set(supplierKey, win);
+    return win;
+  };
+
+  for (const { report, supplierName, supplierKey, effectiveSupCfg } of candidateRecords) {
+    const supWindow = getSupplierWindow(supplierKey, effectiveSupCfg);
     const autoScrapped = isAutoScrappedReport(report);
-    const isResolved = String(report.status || '').toLowerCase() === 'resolved';
-    const inWindow = isReportInDateWindow(report, windowObj.startDate, windowObj.endDate);
+    const isResolved = String(report.status || '').toLowerCase() === 'resolved' ||
+      String(report.status || '').toLowerCase() === 'closed';
+    const rmaKey = String(report?.rma_number || '').trim().toUpperCase();
+    const matchedClaim = supplierClaimsByRma.get(rmaKey) || null;
+    const matchedReplacement = replacementsByRma.get(rmaKey) || null;
+
+    const inWindow = supWindow.rangeMode === 'all_time'
+      ? true
+      : isReportInDateWindow(report, supWindow.startDate, supWindow.endDate, {
+          matchedClaim,
+          matchedReplacement
+        });
 
     // Inclusion rules:
-    // 1. Always include if activity falls inside the configured date window (default: past 7 days)
+    // 1. Always include if activity falls inside the configured date window (or All Time)
     // 2. If includeAllActivePending is ON, include any still-open/awaiting-pickup RMA regardless of age
-    // 3. If includeAutoScrappedHeldSection is ON, include auto-scrapped items in window (or recent)
+    // 3. If includeAutoScrappedHeldSection is ON, include auto-scrapped items still physically held at warehouse
     if (!inWindow) {
       if (cfg.includeAllActivePending && !isResolved && !autoScrapped) {
         // include still-open awaiting pickup item
+      } else if (cfg.includeAutoScrappedHeldSection && autoScrapped) {
+        // include auto-scrapped item still physically held at warehouse
       } else {
         continue;
       }
@@ -570,17 +1009,34 @@ export function groupSupplierRmasForWeeklyReport({
       groups.set(supplierKey, {
         supplierKey,
         supplierName,
+        effectiveDateWindow: supWindow,
         pendingPickup: [],
         completedResolved: [],
         autoScrappedHeld: [],
         allItems: [],
-        sourceReports: []
+        sourceReports: [],
+        totalValueNonVat: 0,
+        totalValueWithVat: 0,
+        debitClaimsCount: 0,
+        replacementsCount: 0,
+        _claimNums: new Set(),
+        _replacementRefs: new Set()
       });
     }
 
     const grp = groups.get(supplierKey);
     grp.allItems.push(projected);
     grp.sourceReports.push(report);
+    grp.totalValueNonVat = Number((grp.totalValueNonVat + (Number(projected.totalValueNonVat) || 0)).toFixed(2));
+    grp.totalValueWithVat = Number((grp.totalValueWithVat + (Number(projected.totalValueWithVat) || 0)).toFixed(2));
+    if (projected.matchedClaimNumber) {
+      grp._claimNums.add(projected.matchedClaimNumber);
+      grp.debitClaimsCount = grp._claimNums.size;
+    }
+    if (projected.matchedReplacementRef) {
+      grp._replacementRefs.add(projected.matchedReplacementRef);
+      grp.replacementsCount = grp._replacementRefs.size;
+    }
     if (projected.section === 'pending_pickup') {
       grp.pendingPickup.push(projected);
     } else if (projected.section === 'auto_scrapped_held') {
@@ -590,14 +1046,15 @@ export function groupSupplierRmasForWeeklyReport({
     }
   }
 
-  const sortedGroups = Array.from(groups.values()).sort((a, b) =>
-    a.supplierName.localeCompare(b.supplierName)
-  );
+  const sortedGroups = Array.from(groups.values())
+    .map(({ _claimNums, _replacementRefs, ...rest }) => rest)
+    .sort((a, b) => a.supplierName.localeCompare(b.supplierName));
 
   return {
     groups: sortedGroups,
     dateWindow: windowObj,
-    skippedUnassignedCount
+    skippedUnassignedCount,
+    skippedExcludedSupplierCount
   };
 }
 
@@ -823,42 +1280,61 @@ export function buildWeeklySupplierReportEmailContent({
   };
 }
 
+function uint8ArrayToBase64(bytes) {
+  if (typeof Buffer !== 'undefined') {
+    return Buffer.from(bytes).toString('base64');
+  }
+  let bin = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, i + chunkSize);
+    bin += String.fromCharCode(...slice);
+  }
+  return btoa(bin);
+}
+
 /**
- * Builds an unencrypted, unfrozen, unmerged `.xlsx` attachment summarizing all RMAs in the supplier's weekly report.
+ * Builds an unencrypted, unfrozen, unmerged `.xlsx` workbook as raw Uint8Array bytes
+ * using the repo's verified zero-dependency OOXML builder (`buildTableXlsxBytes`).
+ * Safe for direct browser Blob downloads and Node.js SMTP base64 attachment encoding.
  */
-export function buildWeeklySupplierReportXlsxAttachment({
+export function buildWeeklySupplierReportXlsxBytes({
   group,
   dateWindow,
-  isTestMode = false
+  isTestMode = false,
+  nowDate = new Date()
 } = {}) {
   const supplierName = group?.supplierName || 'Supplier';
   const safeSupplier = supplierName.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, '_').slice(0, 60);
-  const endDate = dateWindow?.endDate || getManilaDateYmd(new Date());
+  const endDate = dateWindow?.endDate || getManilaDateYmd(nowDate);
   const filename = `${isTestMode ? 'TEST_' : ''}Weekly_Supplier_RMA_Report_${safeSupplier}_${endDate}.xlsx`;
 
-  const headers = [
-    'Section',
-    'RMA #',
-    'Report Date',
-    'Resolved / Auto-Closed Date',
-    'Product Name',
-    'SKU',
-    'Barcode',
-    'Qty',
-    'Unit',
-    'Unit Price (PHP)',
-    'Total Value (PHP)',
-    'Defect Reason',
-    'Current Status',
-    'Step 1 (Filed)',
-    'Step 2 (Follow-Up)',
-    'Step 3 (Pickup)',
-    'Step 4 (Closure)',
-    'Claim / Ledger Status',
-    'Reference #(s)',
-    'SI / DR #(s)',
-    'Warehouse Location',
-    'Pickup / Warehouse Notes'
+  const columns = [
+    { header: 'Section', width: 32, type: 'text' },
+    { header: 'RMA #', width: 22, type: 'text' },
+    { header: 'Report Date', width: 14, type: 'text' },
+    { header: 'Resolved / Auto-Closed Date', width: 18, type: 'text' },
+    { header: 'Product Name', width: 34, type: 'text' },
+    { header: 'SKU', width: 16, type: 'text' },
+    { header: 'Barcode', width: 18, type: 'text' },
+    { header: 'Qty', width: 10, type: 'number' },
+    { header: 'Unit', width: 10, type: 'text' },
+    { header: 'Total Pcs', width: 12, type: 'number' },
+    { header: 'Unit Price (Non-VAT, PHP)', width: 20, type: 'currency' },
+    { header: 'Unit Price (w/ 12% VAT, PHP)', width: 22, type: 'currency' },
+    { header: 'Total Price (Non-VAT, PHP)', width: 22, type: 'currency' },
+    { header: 'Total Price (w/ 12% VAT, PHP)', width: 24, type: 'currency' },
+    { header: 'Defect Reason', width: 22, type: 'text' },
+    { header: 'Current Status', width: 32, type: 'text' },
+    { header: 'Step 1 (Filed)', width: 16, type: 'text' },
+    { header: 'Step 2 (Follow-Up)', width: 24, type: 'text' },
+    { header: 'Step 3 (Pickup)', width: 18, type: 'text' },
+    { header: 'Step 4 (Closure)', width: 18, type: 'text' },
+    { header: 'Claim / Ledger Status', width: 18, type: 'text' },
+    { header: 'Reference #(s)', width: 24, type: 'text' },
+    { header: 'SI / DR #(s)', width: 22, type: 'text' },
+    { header: 'Warehouse Location', width: 28, type: 'text' },
+    { header: 'Pickup / Warehouse Notes', width: 36, type: 'text' }
   ];
 
   const sectionLabelMap = {
@@ -867,9 +1343,25 @@ export function buildWeeklySupplierReportXlsxAttachment({
     auto_scrapped_held: 'C - Past 10-Day Window (Still Held at Warehouse)'
   };
 
-  const rows = [
-    headers,
-    ...(group?.allItems || []).map((it) => [
+  const items = Array.isArray(group?.allItems) ? group.allItems : [];
+  let sumQty = 0;
+  let sumPieces = 0;
+  let sumNonVat = 0;
+  let sumWithVat = 0;
+
+  const dataRows = items.map((it) => {
+    const qty = Number(it.qty) || 0;
+    const totalPcs = Number(it.totalPieces ?? it.qty) || 0;
+    const uNonVat = Number(it.unitPriceNonVat ?? 0) || 0;
+    const uWithVat = Number(it.unitPriceWithVat ?? it.unitPrice ?? 0) || 0;
+    const tNonVat = Number(it.totalValueNonVat ?? 0) || 0;
+    const tWithVat = Number(it.totalValueWithVat ?? it.totalValue ?? 0) || 0;
+    sumQty += qty;
+    sumPieces += totalPcs;
+    sumNonVat += tNonVat;
+    sumWithVat += tWithVat;
+
+    return [
       sectionLabelMap[it.section] || it.section,
       it.rmaNumber,
       it.reportDate,
@@ -877,10 +1369,13 @@ export function buildWeeklySupplierReportXlsxAttachment({
       it.productName,
       it.sku,
       it.barcode,
-      Number(it.qty) || 0,
+      qty,
       it.unitName,
-      Number(it.unitPrice) || 0,
-      Number(it.totalValue) || 0,
+      totalPcs,
+      Number(uNonVat.toFixed(2)),
+      Number(uWithVat.toFixed(2)),
+      Number(tNonVat.toFixed(2)),
+      Number(tWithVat.toFixed(2)),
       it.reason,
       it.currentStatus,
       it.step1Text,
@@ -892,93 +1387,78 @@ export function buildWeeklySupplierReportXlsxAttachment({
       it.siNumbers,
       it.warehouseLocation,
       it.pickupDetails
-    ])
-  ];
+    ];
+  });
 
-  const sheetRowsXml = rows.map((row, rIdx) => {
-    const rNum = rIdx + 1;
-    const cells = row.map((val, cIdx) => {
-      const ref = `${colToLetter(cIdx)}${rNum}`;
-      const styleIdx = rIdx === 0 ? 1 : 0;
-      if (rIdx > 0 && typeof val === 'number' && Number.isFinite(val)) {
-        return `<c r="${ref}" s="${styleIdx}"><v>${val}</v></c>`;
-      }
-      return `<c r="${ref}" t="inlineStr" s="${styleIdx}"><is><t>${escapeXml(String(val ?? ''))}</t></is></c>`;
-    }).join('');
-    return `<row r="${rNum}">${cells}</row>`;
-  }).join('');
-
-  const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <sheetData>${sheetRowsXml}</sheetData>
-</worksheet>`;
-
-  const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <fonts count="2">
-    <font><sz val="10"/><name val="Calibri"/></font>
-    <font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
-  </fonts>
-  <fills count="3">
-    <fill><patternFill patternType="none"/></fill>
-    <fill><patternFill patternType="gray125"/></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/></patternFill></fill>
-  </fills>
-  <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
-  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="2">
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-    <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
-  </cellXfs>
-</styleSheet>`;
-
-  const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-  <sheets><sheet name="Weekly RMA Report" sheetId="1" r:id="rId1"/></sheets>
-</workbook>`;
-
-  const wbRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-</Relationships>`;
-
-  const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
-</Relationships>`;
-
-  const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="xml" ContentType="application/xml"/>
-  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-</Types>`;
-
-  const zipBytes = buildStoredZip([
-    { name: '[Content_Types].xml', data: contentTypesXml },
-    { name: '_rels/.rels', data: rootRelsXml },
-    { name: 'xl/workbook.xml', data: workbookXml },
-    { name: 'xl/_rels/workbook.xml.rels', data: wbRelsXml },
-    { name: 'xl/styles.xml', data: stylesXml },
-    { name: 'xl/worksheets/sheet1.xml', data: sheetXml }
-  ]);
-
-  let base64Content = '';
-  if (typeof Buffer !== 'undefined') {
-    base64Content = Buffer.from(zipBytes).toString('base64');
-  } else {
-    let bin = '';
-    for (let i = 0; i < zipBytes.length; i++) bin += String.fromCharCode(zipBytes[i]);
-    base64Content = btoa(bin);
+  if (dataRows.length > 0) {
+    dataRows.push([
+      'TOTAL',
+      `${items.length} RMA(s)`,
+      '',
+      '',
+      '',
+      '',
+      '',
+      sumQty,
+      '',
+      sumPieces,
+      '',
+      '',
+      Number(sumNonVat.toFixed(2)),
+      Number(sumWithVat.toFixed(2)),
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      ''
+    ]);
   }
+
+  const pendingCount = group?.pendingPickup?.length || 0;
+  const completedCount = group?.completedResolved?.length || 0;
+  const heldCount = group?.autoScrappedHeld?.length || 0;
+
+  const bytes = buildTableXlsxBytes({
+    sheetName: 'Weekly RMA Report',
+    title: `${isTestMode ? '[TEST] ' : ''}Weekly Consolidated Supplier RMA Report — ${supplierName}`,
+    subtitle: `Period: ${dateWindow?.periodLabel || `${dateWindow?.startDate || ''} to ${endDate}`} | Generated: ${formatDateTimeYmdHm(nowDate)} PHT | Waiting Pickup: ${pendingCount} | Completed/Resolved: ${completedCount} | Past 10-Day Held: ${heldCount}`,
+    columns,
+    rows: dataRows
+  });
 
   return {
     filename,
-    content: base64Content,
-    encoding: 'base64',
+    bytes,
     contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  };
+}
+
+/**
+ * Builds an unencrypted, unfrozen, unmerged `.xlsx` email attachment (base64)
+ * summarizing all RMAs in the supplier's weekly report.
+ */
+export function buildWeeklySupplierReportXlsxAttachment({
+  group,
+  dateWindow,
+  isTestMode = false,
+  nowDate = new Date()
+} = {}) {
+  const { filename, bytes, contentType } = buildWeeklySupplierReportXlsxBytes({
+    group,
+    dateWindow,
+    isTestMode,
+    nowDate
+  });
+  return {
+    filename,
+    content: uint8ArrayToBase64(bytes),
+    encoding: 'base64',
+    contentType
   };
 }

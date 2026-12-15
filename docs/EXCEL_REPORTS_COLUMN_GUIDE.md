@@ -332,29 +332,33 @@ All 4 separated ledgers provide **Download Excel (.xlsx)**, **Email Report Now**
 ---
 
 ## 9. Weekly Consolidated Supplier RMA Report (`Weekly_Supplier_RMA_Report_<Supplier>_<YYYY-MM-DD>.xlsx`)
-- **Dispatch Cadence & Endpoint:** Scheduled via `.github/workflows/rma-scheduler.yml` → `POST /api/send-email?action=weekly-supplier-report&respectSchedule=true` (default **every Tuesday at 1:00 PM Asia/Manila (PHT)** covering the **past 7 days** + all still-open awaiting-pickup RMAs; editable in **Settings → Schedules**).
-- **Consolidation Rule:** Generates **one consolidated email + one unencrypted `.xlsx` attachment per supplier** (unfrozen, unmerged, no password protection since it is supplier-facing).
-- **Columns (`Weekly RMA Report` sheet):**
+- **Workspace & Dispatch Cadence:** Managed in **Admin → Supplier RTV → Supplier Reports** (with a compact summary card & shortcut in **Settings → Schedules**), and scheduled via `.github/workflows/rma-scheduler.yml` → `POST /api/send-email?action=weekly-supplier-report&respectSchedule=true` (default **every Tuesday at 1:00 PM Asia/Manila (PHT)**). Supports **Rolling Days** (7d/14d/30d or custom 1–365d), **All Time (Start to Finish)** (from each supplier's earliest RMA on record to today PHT), and **Custom Date Range**, both globally and per supplier override.
+- **Consolidation & Format Rule:** Generates **one consolidated email + one genuine unencrypted `.xlsx` workbook per supplier** via `buildTableXlsxBytes` (unfrozen, unmerged, auto-fitted column widths, Title/Subtitle header rows, numeric `#,##0` & currency `#,##0.00` formatting, and a final `TOTAL` summary row; no password protection since it is supplier-facing). Also available for instant single-supplier `.xlsx` download directly from the Supplier Reports table and Preview Modal.
+- **Pricing & Ledger Alignment:** Uses canonical `computeItemPiecesAndValue` (`rma_reports.price` / `price_with_vat` → catalog `products` fallback → `supplier_claims.items` fallback) with exact 12% VAT pairing, and merges live Debit Claims (`public.supplier_claims` + `rma_settings.supplier_claims_store` minus `voided_supplier_claims_store` + legacy `supplier_pickup.claim_number`) and Supplier Replacements (`replacement_ledger_meta_store`) strictly isolated by Live vs. Test Mode.
+- **Columns (`Weekly RMA Report` sheet, 25 columns + `TOTAL` row):**
   1. `Section` (`A - Waiting for Pickup` | `B - Completed / Resolved` | `C - Past 10-Day Window (Still Held at Warehouse)`)
   2. `RMA #`
-  3. `Report Date` (`YYYY-MM-DD`)
-  4. `Resolved / Auto-Closed Date` (`YYYY-MM-DD`)
+  3. `Report Date` (`YYYY-MM-DD`, Asia/Manila)
+  4. `Resolved / Auto-Closed Date` (`YYYY-MM-DD`, Asia/Manila)
   5. `Product Name`
   6. `SKU`
   7. `Barcode`
-  8. `Qty`
-  9. `Unit`
-  10. `Unit Price (PHP)`
-  11. `Total Value (PHP)`
-  12. `Defect Reason`
-  13. `Current Status` (e.g., `Awaiting Supplier Pickup`, `Debit Claim`, `Replacement`, `Credit Memo`, `Restocked to Good Stock`, `Scrapped / Disposed (No Longer Available for Pickup)` for manually scrapped items, or `Past 10-Day Window (Auto-Closed — Still Held at Warehouse)` for >10-day auto-scrapped items)
-  14. `Step 1 (Filed)`
-  15. `Step 2 (Follow-Up)`
-  16. `Step 3 (Pickup)`
-  17. `Step 4 (Closure)`
-  18. `Claim / Ledger Status`
-  19. `Reference #(s)` (`RTV-` / `DC-` / `BUF-` / `CM-`)
-  20. `SI / DR #(s)`
-  21. `Warehouse Location`
-  22. `Pickup / Warehouse Notes`
-- **External Email Delivery Controls:** Obeys Global **Enable External Supplier Emails** (`external_email_delivery_config`) and per-supplier `email_enabled` toggles. When suppressed, the email + `.xlsx` are delivered to internal recipients only with an **`Intended External Recipients (Not Sent)`** banner inside the email body.
+  8. `Qty` (Numeric `#,##0`)
+  9. `Unit` (`pc` / `case` / `box` / `pack`)
+  10. `Total Pcs` (Numeric `#,##0`, accounting for `pieces_per_case`)
+  11. `Unit Price (Non-VAT, PHP)` (Currency `#,##0.00`)
+  12. `Unit Price (w/ 12% VAT, PHP)` (Currency `#,##0.00`)
+  13. `Total Price (Non-VAT, PHP)` (Currency `#,##0.00`, summed in `TOTAL` row)
+  14. `Total Price (w/ 12% VAT, PHP)` (Currency `#,##0.00`, summed in `TOTAL` row)
+  15. `Defect Reason`
+  16. `Current Status` (e.g., `Awaiting Supplier Pickup`, `Debit Claim`, `Replacement`, `Credit Memo`, `Restocked to Good Stock`, `Scrapped / Disposed (No Longer Available for Pickup)` for manually scrapped items, or `Past 10-Day Window (Auto-Closed — Still Held at Warehouse)` for >10-day auto-scrapped items)
+  17. `Step 1 (Filed)`
+  18. `Step 2 (Follow-Up)`
+  19. `Step 3 (Pickup)`
+  20. `Step 4 (Closure)`
+  21. `Claim / Ledger Status` (`Generated` | `Settled` | `Cancelled` | `Picked Up` | `Closed` | `Pending`)
+  22. `Reference #(s)` (`RTV-` / `BUF-` / `CM-` claim and replacement numbers)
+  23. `SI / DR #(s)` (Deduction SI #(s), Replacement DR/SI #(s), and original SI/DR #)
+  24. `Warehouse Location`
+  25. `Pickup / Warehouse Notes`
+- **External Email Delivery Controls:** Obeys Global **Enable External Supplier Emails** (`external_email_delivery_config.supplierExternalEmailsEnabled`) and per-supplier `email_enabled` toggles. When suppressed, the email + `.xlsx` are delivered to internal recipients only with an **`Intended External Recipients (Not Sent)`** banner inside the email body.

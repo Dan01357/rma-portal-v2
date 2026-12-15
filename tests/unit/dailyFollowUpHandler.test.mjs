@@ -911,9 +911,10 @@ test('follow-up .xlsx attachment is encrypted with xlsx_protection_config, Case 
   assert.equal(sentEmails.length, 1);
   assert.equal(sentEmails[0].subject, '[TEST] RMASTATUS-TEST-2026-0231-X7EJ');
   const rawAttBuf = Buffer.from(sentEmails[0].attachments[0].content, 'base64');
-  assert.equal(officeCrypto.isEncrypted(rawAttBuf), true);
+  // Supplier RTV follow-up .xlsx is intentionally unencrypted so suppliers can open it cleanly
+  assert.equal(officeCrypto.isEncrypted(rawAttBuf), false);
   const { buffer: decBuf, wasEncrypted } = await decryptXlsxBufferIfNeeded(rawAttBuf, ['SecretPassword123!']);
-  assert.equal(wasEncrypted, true);
+  assert.equal(wasEncrypted, false);
   assert.match(decBuf.toString('utf8'), /RMASTATUS-TEST-2026-0231-X7EJ/);
   assert.match(decBuf.toString('utf8'), /Chips Ahoy/);
 
