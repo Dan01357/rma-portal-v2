@@ -5030,8 +5030,36 @@ export const catalogService = {
   },
 
   /**
-   * Customer Hub Stage B: Dispatch Pickup Team for single or multi-RMA batch.
-   * Assigns shared pickup_batch_id, stores team details & optional photos, and sets status='pickup_dispatched'.
+   * Minimal-column fallback fetch of pending Customer Hub RMAs for the Dispatch Pickup modal
+   * (used only if parent component did not pass preloaded `availableReports`).
+   */
+  async fetchPendingCustomerRmasForDispatch({ isTestMode = false, limit = 200 } = {}) {
+    const modeFlag = Boolean(isTestMode);
+    const { data, error } = await supabase
+      .from('rma_reports')
+      .select('id, rma_number, rma_type, status, name, code, sku, barcode, quantity, total_quantity, unit_name, reason, store_branch, reporter_name, ae_name, ae_email, photos, ai_document_metadata, created_at')
+      .eq('rma_type', 'customer_inbound')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (error || !Array.isArray(data)) return [];
+    return data.filter((r) => {
+      if (!r || isTrashedRecord(r)) return false;
+      const meta = (r.ai_document_metadata && typeof r.ai_document_metadata === 'object') ? r.ai_document_metadata : {};
+      const rowIsTest = Boolean(
+        meta.is_test === true ||
+          meta.test_mode === true ||
+          String(r.notes || '').includes('[TEST_MODE]') ||
+          String(r.rma_number || '').toUpperCase().includes('-TEST-')
+      );
+      return rowIsTest === modeFlag;
+    });
+  },
+
+  /**
+   * Customer Hub Stage B: Dispatch Pickup Team for single, multi-RMA, or multi-customer/multi-stop batch.
+   * Assigns shared pickup_batch_id (plus per-stop pickup_stop_id when multi-stop), stores per-stop destination &
+   * contact details (including destination_contact_email), sets status='pickup_dispatched', and executes DB updates
+   * in concurrent chunks with narrowed column projection to minimize Supabase egress.
    */
   async dispatchCustomerPickupBatch(reports = [], dispatchPayload = {}, { isTestMode = false, currentUser = null } = {}) {
     const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
@@ -5043,8 +5071,49 @@ export const catalogService = {
     const pickupBatchId = String(dispatchPayload.pickup_batch_id || `PICKUP-${isTestMode ? 'TEST-' : ''}${year}-${rand}`).trim();
     const actorName = String(dispatchPayload.dispatched_by || currentUser?.name || currentUser?.email || 'Admin').trim();
 
-    const updatedReports = [];
-    for (const rep of list) {
+    // Build per-report stop lookup if caller supplied `stops[]`
+    const stopsArr = Array.isArray(dispatchPayload.stops) && dispatchPayload.stops.length > 0
+      ? dispatchPayload.stops
+      : null;
+    const stopByReportId = new Map();
+    const stopByRmaNumber = new Map();
+    if (stopsArr) {
+      stopsArr.forEach((s, idx) => {
+        const stopMeta = {
+          ...s,
+          stop_index: Number(s.stop_index || idx + 1),
+          stop_count: stopsArr.length
+        };
+        (Array.isArray(s.reportIds) ? s.reportIds : []).forEach((id) => {
+          stopByReportId.set(String(id), stopMeta);
+        });
+        (Array.isArray(s.rmaNumbers) ? s.rmaNumbers : []).forEach((num) => {
+          stopByRmaNumber.set(String(num).trim().toUpperCase(), stopMeta);
+        });
+      });
+    }
+
+    const totalStops = stopsArr ? stopsArr.length : 1;
+    const isMultiStop = totalStops > 1;
+
+    const updateOneReport = async (rep) => {
+      const matchedStop =
+        stopByReportId.get(String(rep.id)) ||
+        stopByRmaNumber.get(String(rep.rma_number || '').trim().toUpperCase()) ||
+        null;
+      const stopSrc = matchedStop || dispatchPayload;
+      const stopIndex = Number(matchedStop?.stop_index || 1);
+      const pickupStopId = isMultiStop ? `${pickupBatchId}-S${stopIndex}` : pickupBatchId;
+
+      const destName = String(stopSrc.destination_name || rep.store_branch || '').trim();
+      const destAddr = String(stopSrc.destination_address || '').trim();
+      const destContactPerson = String(stopSrc.destination_contact_person || '').trim();
+      const destContactEmail = String(stopSrc.destination_contact_email || '').trim();
+      const destContactPhone = String(stopSrc.destination_contact_phone || '').trim();
+      const customerDirId = String(stopSrc.customer_directory_id || '').trim();
+      const custEmailTo = String(stopSrc.customer_email_to || '').trim();
+      const custEmailCc = String(stopSrc.customer_email_cc || '').trim();
+
       const prevMeta = (rep?.ai_document_metadata && typeof rep.ai_document_metadata === 'object')
         ? rep.ai_document_metadata
         : {};
@@ -5053,36 +5122,39 @@ export const catalogService = {
         customer_pickup: {
           ...(prevMeta.customer_pickup && typeof prevMeta.customer_pickup === 'object' ? prevMeta.customer_pickup : {}),
           pickup_batch_id: pickupBatchId,
+          pickup_stop_id: pickupStopId,
+          stop_index: stopIndex,
+          stop_count: totalStops,
+          is_multi_stop: isMultiStop,
           stage: 'pickup_dispatched',
           dispatched_at: dispatchPayload.dispatched_at || nowIso,
           dispatched_by: actorName,
-          destination_name: String(dispatchPayload.destination_name || rep.store_branch || '').trim(),
-          destination_address: String(dispatchPayload.destination_address || '').trim(),
-          destination_contact_person: String(dispatchPayload.destination_contact_person || '').trim(),
-          destination_contact_phone: String(dispatchPayload.destination_contact_phone || '').trim(),
-          customer_directory_id: String(dispatchPayload.customer_directory_id || '').trim(),
+          destination_name: destName,
+          destination_address: destAddr,
+          destination_contact_person: destContactPerson,
+          destination_contact_email: destContactEmail,
+          destination_contact_phone: destContactPhone,
+          customer_directory_id: customerDirId,
           driver_name: String(dispatchPayload.driver_name || '').trim(),
           driver_id_type: String(dispatchPayload.driver_id_type || '').trim(),
           driver_license_no: String(dispatchPayload.driver_license_no || '').trim(),
           truck_plate: String(dispatchPayload.truck_plate || '').trim(),
           notes: String(dispatchPayload.notes || '').trim(),
-          customer_email_to: String(dispatchPayload.customer_email_to || '').trim(),
-          customer_email_cc: String(dispatchPayload.customer_email_cc || '').trim(),
+          customer_email_to: custEmailTo,
+          customer_email_cc: custEmailCc,
           dispatch_photos: dispatchPayload.photos || {},
           expected_quantity: Number(rep.quantity || rep.total_quantity || 1)
         }
       };
 
-      const destAuditLabel = [
-        String(dispatchPayload.destination_name || '').trim(),
-        String(dispatchPayload.destination_address || '').trim()
-      ].filter(Boolean).join(' — ');
+      const destAuditLabel = [destName, destAddr].filter(Boolean).join(' — ');
+      const stopTag = isMultiStop ? ` [Stop ${stopIndex}/${totalStops}]` : '';
       const auditEntry = {
         action: 'customer_pickup_dispatched',
         stage: 'Being Picked Up',
         by: actorName,
         at: nowIso,
-        notes: `Pickup Team dispatched (${pickupBatchId}) — Driver: ${dispatchPayload.driver_name || 'Assigned'}, Plate: ${dispatchPayload.truck_plate || 'N/A'}${destAuditLabel ? `, Destination: ${destAuditLabel}` : ''}`
+        notes: `Pickup Team dispatched (${pickupBatchId}${stopTag}) — Driver: ${dispatchPayload.driver_name || 'Assigned'}, Plate: ${dispatchPayload.truck_plate || 'N/A'}${destAuditLabel ? `, Destination: ${destAuditLabel}` : ''}`
       };
       const nextAudit = [...(Array.isArray(rep.audit_trail) ? rep.audit_trail : []), auditEntry];
 
@@ -5093,9 +5165,17 @@ export const catalogService = {
       };
 
       let saved = null;
-      const { data, error } = await supabase.from('rma_reports').update(updates).eq('id', rep.id).select();
+      const { data, error } = await supabase
+        .from('rma_reports')
+        .update(updates)
+        .eq('id', rep.id)
+        .select('id, status, ai_document_metadata, audit_trail');
       if (error && String(error.message || '').includes('rma_reports_status_check')) {
-        const retry = await supabase.from('rma_reports').update({ ...updates, status: 'under_inspection' }).eq('id', rep.id).select();
+        const retry = await supabase
+          .from('rma_reports')
+          .update({ ...updates, status: 'under_inspection' })
+          .eq('id', rep.id)
+          .select('id, status, ai_document_metadata, audit_trail');
         if (retry.error) throw retry.error;
         saved = retry.data?.[0];
       } else if (error) {
@@ -5103,11 +5183,24 @@ export const catalogService = {
       } else {
         saved = data?.[0];
       }
-      updatedReports.push(saved || { ...rep, ...updates });
+      return { ...rep, ...updates, ...(saved || {}) };
+    };
+
+    // Execute updates in concurrent chunks (max 5 in-flight) instead of sequential N+1 round-trips
+    const updatedReports = [];
+    const CHUNK_SIZE = 5;
+    for (let i = 0; i < list.length; i += CHUNK_SIZE) {
+      const chunk = list.slice(i, i + CHUNK_SIZE);
+      const chunkResults = await Promise.all(chunk.map(updateOneReport));
+      updatedReports.push(...chunkResults);
     }
 
-    this.notifyChange('customer-pickup-dispatched', { pickupBatchId, count: updatedReports.length });
-    return { pickupBatchId, updatedReports };
+    this.notifyChange('customer-pickup-dispatched', {
+      pickupBatchId,
+      count: updatedReports.length,
+      stopCount: totalStops
+    });
+    return { pickupBatchId, updatedReports, stopCount: totalStops };
   },
 
   /**

@@ -32,6 +32,9 @@ function joinLinkedRmas(row) {
 
 function resolveCustomerBranchLabel(m = {}) {
   if (m.customer_branch) return String(m.customer_branch).trim();
+  if (m.ai_document_metadata?.customer_pickup?.destination_name) {
+    return String(m.ai_document_metadata.customer_pickup.destination_name).trim();
+  }
   if (m.store_branch) return String(m.store_branch).trim();
   if (m.customer_name) return String(m.customer_name).trim();
   if (m.notes && typeof m.notes === 'string') {

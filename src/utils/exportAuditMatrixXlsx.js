@@ -170,15 +170,15 @@ export function buildRmaAuditMatrixDataset({
       const selfNotReturnedPcs = (!isPickedUp && !isManuallyScrapped && !isRestocked) ? totalPieces : 0;
 
       // Driver pickup details (aligned with exportMatrixXlsx.js)
-      const pickedUpAtRaw = supplierPickup.picked_up_at || customerPickup.picked_up_at || '';
-      const pickupDateTime = isPickedUp && pickedUpAtRaw ? formatDateTimeYmdHm(pickedUpAtRaw) : '';
+      const pickedUpAtRaw = supplierPickup.picked_up_at || customerPickup.picked_up_at || customerPickup.received_at || customerPickup.dispatched_at || '';
+      const pickupDateTime = (isPickedUp || Boolean(customerPickup.dispatched_at)) && pickedUpAtRaw ? formatDateTimeYmdHm(pickedUpAtRaw) : '';
       const driverName = String(pickup.driver_name || '').trim();
       const driverIdStr = [pickup.driver_id_type, pickup.driver_license_no].filter(Boolean).join(': ');
       const truckPlate = String(pickup.truck_plate || '').trim();
       const driverAndPlate = [driverName, driverIdStr ? `[${driverIdStr}]` : '', truckPlate ? `(${truckPlate})` : ''].filter(Boolean).join(' ');
-      const claimOrMemoNo = outcome.claimNumber || supplierPickup.claim_number || report.credit_memo_no || report.credit_memo_number || '';
+      const claimOrMemoNo = outcome.claimNumber || supplierPickup.claim_number || report.credit_memo_no || report.credit_memo_number || customerPickup.pickup_batch_id || '';
       const pickupNotes = String(pickup.notes || pickup.remarks || '').trim();
-      const pickupRefAndNotes = [claimOrMemoNo, pickupNotes].filter(Boolean).join(' — ');
+      const pickupRefAndNotes = [claimOrMemoNo, customerPickup.destination_name ? `Dest: ${customerPickup.destination_name}` : '', pickupNotes].filter(Boolean).join(' — ');
 
       const cleanSku = getCleanSku(line.code || line.sku || report.code || report.sku || matchedCatalog?.code || matchedCatalog?.sku, bc);
       const desc = line.name || line.product_name || line.productName || report.name || matchedCatalog?.name || (bc ? `Barcode ${bc}` : 'Returned Item');

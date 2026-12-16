@@ -283,9 +283,13 @@ export function buildRmaMatrixDataset({
       ? report.ai_document_metadata
       : {};
     const batchFallback = consolidatedPickupByRma.get(String(rmaNumber).trim()) || null;
-    const pickup = (meta.supplier_pickup && typeof meta.supplier_pickup === 'object')
+    const supplierPickup = (meta.supplier_pickup && typeof meta.supplier_pickup === 'object')
       ? meta.supplier_pickup
       : (batchFallback?.pickup || {});
+    const customerPickup = (meta.customer_pickup && typeof meta.customer_pickup === 'object')
+      ? meta.customer_pickup
+      : {};
+    const pickup = Object.keys(supplierPickup).length > 0 ? supplierPickup : customerPickup;
     const dateReported = formatDateTimeYmdHm(report.created_at || report.updated_at);
     let noteCmNumber = '';
     if (typeof report.notes === 'string' && report.notes.includes('credit_memo_number')) {
@@ -390,12 +394,13 @@ export function buildRmaMatrixDataset({
 
       const rawExp = line.expiry_date || line.ai_document_metadata?.expiry_date || report.expiry_date || meta.expiry_date || '';
       const expiryDate = formatDateYmd(rawExp);
-      const pickupDateTime = isPickedUp && pickup.picked_up_at ? formatDateTimeYmdHm(pickup.picked_up_at) : '';
+      const pickedUpAtRaw = supplierPickup.picked_up_at || customerPickup.picked_up_at || customerPickup.received_at || customerPickup.dispatched_at || '';
+      const pickupDateTime = (isPickedUp || Boolean(customerPickup.dispatched_at)) && pickedUpAtRaw ? formatDateTimeYmdHm(pickedUpAtRaw) : '';
       const driverName = String(pickup.driver_name || '').trim();
       const driverIdStr = [pickup.driver_id_type, pickup.driver_license_no].filter(Boolean).join(': ');
       const truckPlate = String(pickup.truck_plate || '').trim();
       const driverAndPlate = [driverName, driverIdStr ? `[${driverIdStr}]` : '', truckPlate ? `(${truckPlate})` : ''].filter(Boolean).join(' ');
-      const claimOrMemoNo = outcome.claimNumber || pickup.claim_number || linkedMemo || '';
+      const claimOrMemoNo = outcome.claimNumber || supplierPickup.claim_number || linkedMemo || customerPickup.pickup_batch_id || '';
       const lineSiNumber = String(line.si_number || '').trim() || (!String(report.si_number || '').includes(',') ? String(report.si_number || '').trim() : '');
       const lineDrNumber = String(line.dr_number || '').trim() || (!String(report.dr_number || '').includes(',') ? String(report.dr_number || '').trim() : '');
       const lineOriginalPoNumber = String(line.po_number || '').trim() || (!String(report.po_number || '').includes(',') ? String(report.po_number || '').trim() : '');
@@ -419,7 +424,7 @@ export function buildRmaMatrixDataset({
         siNumber: lineSiNumber,
         drNumber: lineDrNumber,
         originalPoNumber: lineOriginalPoNumber,
-        storeBranch: report.rma_type === 'supplier_outbound' ? '' : (report.store_branch || ''),
+        storeBranch: report.rma_type === 'supplier_outbound' ? '' : (customerPickup.destination_name || report.store_branch || ''),
         reason: line.reason || report.reason || '',
         workflowOutcome: outcome.hasDecision ? outcome.label : 'Pending Decision',
         followUpSentCount: fuTracking.sentCount,

@@ -19,6 +19,7 @@ import {
   customerDirectoryService,
   CUSTOMER_DIRECTORY_EVENT
 } from '../services/customerDirectoryService';
+import { findDuplicateContactEmails } from '../utils/customerDirectoryHelpers';
 import {
   getExternalEmailConfigStorageKey,
   parseExternalEmailConfig
@@ -235,10 +236,10 @@ export default function CustomerDirectoryModal({
       setFeedback({ type: 'error', message: 'Customer / Company / Store Name is required.' });
       return;
     }
-    if (!form.pickup_address.trim() && !form.email_to.trim() && !form.email_cc.trim()) {
+    if (!form.pickup_address.trim() && !form.contact_email.trim() && !form.email_to.trim() && !form.email_cc.trim()) {
       setFeedback({
         type: 'error',
-        message: 'Enter a Pickup Address or at least one Email Address (To or CC).'
+        message: 'Enter a Customer Pickup Address or at least one Email Address (Customer Email or Site Contact Email).'
       });
       return;
     }
@@ -562,7 +563,7 @@ export default function CustomerDirectoryModal({
 
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-black text-slate-700 dark:text-slate-200 mb-1">
-                    Pickup Address / Destination Location
+                    Customer Pickup Address
                   </label>
                   <input
                     type="text"
@@ -576,7 +577,7 @@ export default function CustomerDirectoryModal({
 
                 <div>
                   <label className="block text-[11px] font-black text-slate-700 dark:text-slate-200 mb-1">
-                    Contact Person (Optional)
+                    Site Contact Person (Optional)
                   </label>
                   <input
                     type="text"
@@ -603,17 +604,17 @@ export default function CustomerDirectoryModal({
                 </div>
 
                 <EmailChipInput
-                  label="Main Email(s) — TO"
+                  label="Customer Email — Main (TO)"
                   value={form.email_to}
                   onChange={(nextVal) => setForm((p) => ({ ...p, email_to: nextVal }))}
                   placeholder="store.manager@customer.com"
-                  emptyText="No primary recipient added."
+                  emptyText="No primary customer email added."
                   accent="blue"
                   testId="customer-dir-email-to"
                 />
 
                 <EmailChipInput
-                  label="CC Email(s) (Optional)"
+                  label="Customer Email — CC (Optional)"
                   value={form.email_cc}
                   onChange={(nextVal) => setForm((p) => ({ ...p, email_cc: nextVal }))}
                   placeholder="accounting@customer.com"
@@ -621,6 +622,22 @@ export default function CustomerDirectoryModal({
                   accent="slate"
                   testId="customer-dir-email-cc"
                 />
+
+                {(() => {
+                  const dupInfo = findDuplicateContactEmails(form.contact_email, form.email_to, form.email_cc);
+                  if (!dupInfo.isDuplicate) return null;
+                  return (
+                    <div
+                      data-testid="customer-dir-duplicate-email-notice"
+                      className="sm:col-span-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[11px] font-semibold flex items-start gap-2"
+                    >
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                      <span>
+                        <strong>Duplicate Email Notice:</strong> Site Contact Email matches Customer Email ({dupInfo.matchedEmails.join(', ')}). Only one copy will be sent to this address during dispatch.
+                      </span>
+                    </div>
+                  );
+                })()}
 
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-black text-slate-700 dark:text-slate-200 mb-1">
@@ -724,7 +741,7 @@ export default function CustomerDirectoryModal({
                         {(c.contact_email || c.contact_phone) && (
                           <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1 mt-0.5 break-all">
                             <Mail className="w-3 h-3 shrink-0" />
-                            <span>{c.contact_email || c.contact_phone}</span>
+                            <span>Site: {c.contact_email || c.contact_phone}</span>
                           </div>
                         )}
                         {c.notes && (
@@ -831,7 +848,7 @@ export default function CustomerDirectoryModal({
                           {(c.contact_email || c.contact_phone) && (
                             <span className="inline-flex items-center gap-1 font-mono break-all">
                               <Mail className="w-3 h-3 shrink-0" />
-                              <span>{c.contact_email || c.contact_phone}</span>
+                              <span>Site: {c.contact_email || c.contact_phone}</span>
                             </span>
                           )}
                         </div>

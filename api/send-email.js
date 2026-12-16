@@ -254,6 +254,7 @@ export default async function handler(req, res) {
             parseSupplierDirectoryValue(row.value).forEach((entry) => {
               normalizeEmailArrayForPreview(entry?.email_to ?? entry?.emailTo).forEach((e) => liveDirectoryEmailSet.add(e));
               normalizeEmailArrayForPreview(entry?.email_cc ?? entry?.emailCc).forEach((e) => liveDirectoryEmailSet.add(e));
+              normalizeEmailArrayForPreview(entry?.contact_email ?? entry?.contactEmail).forEach((e) => liveDirectoryEmailSet.add(e));
             });
           }
         }

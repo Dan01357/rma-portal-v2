@@ -6891,11 +6891,18 @@ export default function App() {
         isOpen={Boolean(qrPickupDispatchReports)}
         onClose={() => setQrPickupDispatchReports(null)}
         reports={qrPickupDispatchReports || []}
+        availableReports={recentReportsList}
         isTestMode={Boolean(qrPickupDispatchReports?.[0] && isTestRecord(qrPickupDispatchReports[0]))}
         currentUser={currentUser}
-        onCompleted={({ pickupBatchId }) => {
+        onCompleted={({ pickupBatchId, updatedReports = [], stopCount = 1 }) => {
           refreshAllData();
-          showToast(`Pickup Team dispatched (${pickupBatchId}). Email sent.`, 'success');
+          const rmaCount = updatedReports.length || 1;
+          showToast(
+            stopCount > 1
+              ? `Pickup Team dispatched (${pickupBatchId}) — ${rmaCount} RMAs across ${stopCount} customer stops. Separate customer emails sent.`
+              : `Pickup Team dispatched (${pickupBatchId}). Email sent.`,
+            'success'
+          );
         }}
       />
 

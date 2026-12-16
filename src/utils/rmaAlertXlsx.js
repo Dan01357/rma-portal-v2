@@ -136,6 +136,7 @@ export function buildRmaAlertXlsxBytes(
     ? activeReport.ai_document_metadata
     : {};
   const followUpMeta = (meta.follow_up && typeof meta.follow_up === 'object') ? meta.follow_up : {};
+  const customerPickupMeta = (meta.customer_pickup && typeof meta.customer_pickup === 'object') ? meta.customer_pickup : {};
 
   const effectiveQuantity = Number(activeReport.quantity ?? activeReport.total_quantity ?? 1) || 1;
   const effectiveTopSupplier = String(activeReport.supplier_name || activeReport.supplierName || '').trim();
@@ -160,7 +161,13 @@ export function buildRmaAlertXlsxBytes(
     ['RMA Number', rmaNumber, 'Identifier — do not rename', 'text', true],
     ['Test Mode', isTest ? 'YES (Sandbox)' : 'NO (Live)', 'Test vs Live isolation guard', 'text', true],
     ['Logistics Stream', isSupplierStream ? 'supplier_outbound' : 'customer_inbound', 'customer_inbound or supplier_outbound', 'text', true],
-    ...(isSupplierStream ? [] : [['Store / Branch', activeReport.store_branch || '', 'Editable text']]),
+    ...(isSupplierStream ? [] : [['Store / Branch', customerPickupMeta.destination_name || activeReport.store_branch || '', 'Editable text']]),
+    ...(!isSupplierStream && customerPickupMeta.pickup_batch_id ? [['Pickup Batch ID', customerPickupMeta.pickup_batch_id, 'Customer pickup dispatch batch', 'text', true]] : []),
+    ...(!isSupplierStream && customerPickupMeta.destination_address ? [['Customer Pickup Address', customerPickupMeta.destination_address, 'Customer pickup destination address', 'text', true]] : []),
+    ...(!isSupplierStream && customerPickupMeta.destination_contact_person ? [['Site Contact Person', customerPickupMeta.destination_contact_person, 'On-site customer contact person', 'text', true]] : []),
+    ...(!isSupplierStream && customerPickupMeta.destination_contact_email ? [['Site Contact Email', customerPickupMeta.destination_contact_email, 'On-site customer contact email', 'text', true]] : []),
+    ...(!isSupplierStream && customerPickupMeta.customer_email_to ? [['Customer Email (To)', customerPickupMeta.customer_email_to, 'Customer dispatch email TO', 'text', true]] : []),
+    ...(!isSupplierStream && customerPickupMeta.customer_email_cc ? [['Customer Email (CC)', customerPickupMeta.customer_email_cc, 'Customer dispatch email CC', 'text', true]] : []),
     ['Supplier / Vendor Name', effectiveTopSupplier, 'Editable supplier / updates Supplier Directory'],
     ['Supplier Email (To)', topSupplierEmailTo, 'Comma-separated emails for auto follow-ups'],
     ['Supplier Email (CC)', topSupplierEmailCc, 'Comma-separated CC emails'],

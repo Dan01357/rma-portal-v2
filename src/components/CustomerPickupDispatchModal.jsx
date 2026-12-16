@@ -12,10 +12,10 @@ import {
   Search,
   AlertTriangle,
   Loader2,
-  Trash2,
   Send,
   BookmarkPlus,
-  Eye
+  Plus,
+  CheckCircle2
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
@@ -24,7 +24,14 @@ import {
   CUSTOMER_DIRECTORY_EVENT,
   normalizeCustomerKey
 } from '../services/customerDirectoryService';
-import { getRealPhotos, getGpsAddressDisplay } from '../utils/rmaHelpers';
+import { findDuplicateContactEmails } from '../utils/customerDirectoryHelpers';
+import {
+  getRealPhotos,
+  getGpsAddressDisplay,
+  getCustomerRmaStage,
+  isTestRecord,
+  isTrashedRecord
+} from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
 import EmailChipInput from './EmailChipInput';
@@ -41,40 +48,149 @@ const DISPATCH_PHOTO_SLOTS = [
 
 const MAX_PHOTOS_PER_SLOT = 10;
 
+function getReportKey(r) {
+  return String(r?.id ?? r?.rma_number ?? '').trim();
+}
+
+function resolveLegacyContactEmail(val) {
+  const s = String(val || '').trim();
+  return s.includes('@') ? s : '';
+}
+
+function getReportInitialCustomerName(rep) {
+  const prevPickup = rep?.ai_document_metadata?.customer_pickup || {};
+  return String(
+    prevPickup.destination_name || rep?.store_branch || rep?.reporter_name || ''
+  ).trim();
+}
+
+function findDirectoryMatch(name, dirList = [], isTestMode = false) {
+  const key = normalizeCustomerKey(name);
+  if (!key) return null;
+  const list = Array.isArray(dirList) && dirList.length > 0
+    ? dirList
+    : customerDirectoryService.getCachedDirectory({ isTestMode: Boolean(isTestMode) });
+  const exact = list.find((c) => normalizeCustomerKey(c.customer_name) === key);
+  if (exact) return exact;
+  const compact = key.replace(/[^a-z0-9]/g, '');
+  if (!compact) return null;
+  return (
+    list.find((c) => normalizeCustomerKey(c.customer_name).replace(/[^a-z0-9]/g, '') === compact) ||
+    null
+  );
+}
+
+function createStopFromReports(stopReports = [], dirList = [], isTestMode = false, stopSeq = 1) {
+  const first = stopReports[0] || {};
+  const prevPickup = first?.ai_document_metadata?.customer_pickup || {};
+  const initialBranchName = getReportInitialCustomerName(first);
+  const matchedCustomer = initialBranchName
+    ? findDirectoryMatch(initialBranchName, dirList, isTestMode)
+    : null;
+  const reportKeys = stopReports.map(getReportKey).filter(Boolean);
+
+  if (matchedCustomer) {
+    return {
+      stopId: `stop_${Date.now().toString(36)}_${stopSeq}_${Math.random().toString(36).slice(2, 6)}`,
+      reportKeys,
+      selectedCustomerId: matchedCustomer.id || '',
+      destinationName: matchedCustomer.customer_name || initialBranchName,
+      destinationAddress: prevPickup.destination_address || matchedCustomer.pickup_address || '',
+      destinationContactPerson:
+        prevPickup.destination_contact_person || matchedCustomer.contact_person || '',
+      destinationContactEmail:
+        prevPickup.destination_contact_email ||
+        matchedCustomer.contact_email ||
+        resolveLegacyContactEmail(prevPickup.destination_contact_phone) ||
+        resolveLegacyContactEmail(matchedCustomer.contact_phone) ||
+        '',
+      customerEmailTo:
+        prevPickup.customer_email_to || matchedCustomer.email_to || first?.ae_email || '',
+      customerEmailCc: prevPickup.customer_email_cc || matchedCustomer.email_cc || '',
+      saveToDirectory: false,
+      autoFilledFromDirectory: true
+    };
+  }
+
+  return {
+    stopId: `stop_${Date.now().toString(36)}_${stopSeq}_${Math.random().toString(36).slice(2, 6)}`,
+    reportKeys,
+    selectedCustomerId: '',
+    destinationName: initialBranchName,
+    destinationAddress: prevPickup.destination_address || '',
+    destinationContactPerson: prevPickup.destination_contact_person || '',
+    destinationContactEmail:
+      prevPickup.destination_contact_email ||
+      resolveLegacyContactEmail(prevPickup.destination_contact_phone) ||
+      '',
+    customerEmailTo: prevPickup.customer_email_to || first?.ae_email || '',
+    customerEmailCc: prevPickup.customer_email_cc || '',
+    saveToDirectory: true,
+    autoFilledFromDirectory: false
+  };
+}
+
+function groupInitialReportsIntoStops(initialReports = [], dirList = [], isTestMode = false) {
+  const grouped = new Map();
+  let untitledCounter = 0;
+
+  for (const rep of initialReports) {
+    const rawName = getReportInitialCustomerName(rep);
+    const normKey = normalizeCustomerKey(rawName) || `__unnamed_${++untitledCounter}`;
+    if (!grouped.has(normKey)) {
+      grouped.set(normKey, []);
+    }
+    grouped.get(normKey).push(rep);
+  }
+
+  const stops = [];
+  let seq = 0;
+  for (const [, stopReports] of grouped.entries()) {
+    seq += 1;
+    stops.push(createStopFromReports(stopReports, dirList, isTestMode, seq));
+  }
+  return stops;
+}
+
 export default function CustomerPickupDispatchModal({
   isOpen,
   onClose,
   reports = [],
+  availableReports = [],
   isTestMode = false,
   currentUser = null,
   onCompleted = null
 }) {
   const isDesktopMd = useIsDesktopMd();
-  const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
-  const first = list[0] || null;
+  const initialList = useMemo(
+    () => (Array.isArray(reports) ? reports : [reports]).filter(Boolean),
+    [reports]
+  );
 
   // Customer Directory state for Pickup Destination selector
   const [directoryList, setDirectoryList] = useState(() =>
     customerDirectoryService.getCachedDirectory({ isTestMode: Boolean(isTestMode) })
   );
-  const [destinationDropdownOpen, setDestinationDropdownOpen] = useState(false);
-  const destinationWrapperRef = useRef(null);
 
-  const [selectedCustomerId, setSelectedCustomerId] = useState('');
-  const [destinationName, setDestinationName] = useState('');
-  const [destinationAddress, setDestinationAddress] = useState('');
-  const [destinationContactPerson, setDestinationContactPerson] = useState('');
-  const [destinationContactEmail, setDestinationContactEmail] = useState('');
-  const [saveToDirectory, setSaveToDirectory] = useState(true);
+  // Dynamic list of RMAs & per-customer Stops included in this driver dispatch
+  const [includedReports, setIncludedReports] = useState([]);
+  const [stops, setStops] = useState([]);
+  const [openDropdownStopId, setOpenDropdownStopId] = useState(null);
+  const stopWrapperRefs = useRef({});
 
-  // Driver & Vehicle fields
+  // Inline "Add RMA Customer Report" picker state
+  const [showAddRmaPicker, setShowAddRmaPicker] = useState(false);
+  const [addRmaSearch, setAddRmaSearch] = useState('');
+  const [showAllPickerMatches, setShowAllPickerMatches] = useState(false);
+  const [fallbackPendingReports, setFallbackPendingReports] = useState([]);
+  const [isLoadingFallbackRmas, setIsLoadingFallbackRmas] = useState(false);
+
+  // Shared Driver & Vehicle fields (trip-level)
   const [driverName, setDriverName] = useState('');
   const [driverIdType, setDriverIdType] = useState("Driver's License");
   const [driverLicenseNo, setDriverLicenseNo] = useState('');
   const [truckPlate, setTruckPlate] = useState('');
   const [notes, setNotes] = useState('');
-  const [customerEmailTo, setCustomerEmailTo] = useState('');
-  const [customerEmailCc, setCustomerEmailCc] = useState('');
 
   // Photo slots, Timestamp Camera & Lightbox preview
   const [cameraSlotKey, setCameraSlotKey] = useState(null);
@@ -82,13 +198,17 @@ export default function CustomerPickupDispatchModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  const activeList = includedReports.length > 0 ? includedReports : initialList;
+  const first = activeList[0] || null;
+  const primaryStop = stops[0] || null;
+
   const photoQueue = usePhotoUploadQueue({
     mode: 'upload',
     concurrency: 3,
     maxPerSlot: MAX_PHOTOS_PER_SLOT,
     maxTotal: MAX_PHOTOS_PER_SLOT * DISPATCH_PHOTO_SLOTS.length,
     getStampOptions: () => ({
-      addressText: getGpsAddressDisplay(first) || destinationAddress || '',
+      addressText: getGpsAddressDisplay(first) || primaryStop?.destinationAddress || '',
       addressLines: first?.ai_document_metadata?.gps_address?.lines || [],
       tagText: driverName.trim() || currentUser?.name || 'Dispatch Staff'
     }),
@@ -99,7 +219,7 @@ export default function CustomerPickupDispatchModal({
         `customer_pickup_${item.slotKey}`,
         {
           rmaType: 'customer_inbound',
-          customerName: destinationName.trim() || first?.store_branch || null,
+          customerName: primaryStop?.destinationName?.trim() || first?.store_branch || null,
           storeBranch: first?.store_branch || null
         }
       );
@@ -145,31 +265,36 @@ export default function CustomerPickupDispatchModal({
 
   // Close destination dropdown on outside click
   useEffect(() => {
-    if (!destinationDropdownOpen) return undefined;
+    if (!openDropdownStopId) return undefined;
     const handleClickOutside = (e) => {
-      if (destinationWrapperRef.current && !destinationWrapperRef.current.contains(e.target)) {
-        setDestinationDropdownOpen(false);
+      const node = stopWrapperRefs.current[openDropdownStopId];
+      if (node && !node.contains(e.target)) {
+        setOpenDropdownStopId(null);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [destinationDropdownOpen]);
+  }, [openDropdownStopId]);
+
+  const initialSeedKey = useMemo(
+    () => initialList.map(getReportKey).join('|'),
+    [initialList]
+  );
 
   // Reset & auto-prefill modal state when opened
   useEffect(() => {
     if (!isOpen) return;
     const modeFlag = Boolean(isTestMode);
-    const prevPickup = first?.ai_document_metadata?.customer_pickup || {};
-    const initialBranchName = String(
-      prevPickup.destination_name || first?.store_branch || first?.reporter_name || ''
-    ).trim();
-
-    const matchedCustomer = initialBranchName
-      ? customerDirectoryService.findByCustomerName(initialBranchName, { isTestMode: modeFlag })
-      : null;
+    const cachedDir = customerDirectoryService.getCachedDirectory({ isTestMode: modeFlag });
+    const seedFirst = initialList[0] || null;
+    const prevPickup = seedFirst?.ai_document_metadata?.customer_pickup || {};
 
     setErrorMsg('');
-    setDestinationDropdownOpen(false);
+    setOpenDropdownStopId(null);
+    setShowAddRmaPicker(false);
+    setAddRmaSearch('');
+    setShowAllPickerMatches(false);
+    setFallbackPendingReports([]);
     setCameraSlotKey(null);
     setLightboxState(null);
     setDriverName(prevPickup.driver_name || '');
@@ -178,79 +303,217 @@ export default function CustomerPickupDispatchModal({
     setTruckPlate(prevPickup.truck_plate || '');
     setNotes(prevPickup.notes || '');
 
-    if (matchedCustomer) {
-      setSelectedCustomerId(matchedCustomer.id || '');
-      setDestinationName(matchedCustomer.customer_name || initialBranchName);
-      setDestinationAddress(prevPickup.destination_address || matchedCustomer.pickup_address || '');
-      setDestinationContactPerson(
-        prevPickup.destination_contact_person || matchedCustomer.contact_person || ''
-      );
-      const resolveLegacyContactEmail = (val) => {
-        const s = String(val || '').trim();
-        return s.includes('@') ? s : '';
-      };
-      setDestinationContactEmail(
-        prevPickup.destination_contact_email ||
-          matchedCustomer.contact_email ||
-          resolveLegacyContactEmail(prevPickup.destination_contact_phone) ||
-          resolveLegacyContactEmail(matchedCustomer.contact_phone) ||
-          ''
-      );
-      setCustomerEmailTo(
-        prevPickup.customer_email_to || matchedCustomer.email_to || first?.ae_email || ''
-      );
-      setCustomerEmailCc(prevPickup.customer_email_cc || matchedCustomer.email_cc || '');
-      setSaveToDirectory(false);
-    } else {
-      setSelectedCustomerId('');
-      setDestinationName(initialBranchName);
-      setDestinationAddress(prevPickup.destination_address || '');
-      setDestinationContactPerson(prevPickup.destination_contact_person || '');
-      const legacyEmail = String(prevPickup.destination_contact_phone || '').trim();
-      setDestinationContactEmail(
-        prevPickup.destination_contact_email || (legacyEmail.includes('@') ? legacyEmail : '')
-      );
-      setCustomerEmailTo(prevPickup.customer_email_to || first?.ae_email || '');
-      setCustomerEmailCc(prevPickup.customer_email_cc || '');
-      setSaveToDirectory(true);
-    }
-
+    setIncludedReports(initialList);
+    setStops(groupInitialReportsIntoStops(initialList, cachedDir, modeFlag));
     photoQueue.resetQueue([]);
-  }, [isOpen, first?.id, isTestMode]);
+  }, [isOpen, initialSeedKey, isTestMode]);
 
-  const matchingCustomers = useMemo(() => {
-    const q = destinationName.trim().toLowerCase();
-    if (!q) return directoryList;
-    return directoryList.filter((c) => {
+  // If directory loads asynchronously after open, auto-fill any stop whose name matches and hasn't been manually filled yet
+  useEffect(() => {
+    if (!isOpen || directoryList.length === 0) return;
+    setStops((prevStops) =>
+      prevStops.map((stop) => {
+        if (stop.selectedCustomerId || stop.destinationAddress.trim()) return stop;
+        const matched = findDirectoryMatch(stop.destinationName, directoryList, Boolean(isTestMode));
+        if (!matched) return stop;
+        return {
+          ...stop,
+          selectedCustomerId: matched.id || '',
+          destinationName: matched.customer_name || stop.destinationName,
+          destinationAddress: stop.destinationAddress || matched.pickup_address || '',
+          destinationContactPerson: stop.destinationContactPerson || matched.contact_person || '',
+          destinationContactEmail:
+            stop.destinationContactEmail ||
+            matched.contact_email ||
+            resolveLegacyContactEmail(matched.contact_phone) ||
+            '',
+          customerEmailTo: stop.customerEmailTo || matched.email_to || '',
+          customerEmailCc: stop.customerEmailCc || matched.email_cc || '',
+          saveToDirectory: false,
+          autoFilledFromDirectory: true
+        };
+      })
+    );
+  }, [isOpen, directoryList, isTestMode]);
+
+  // Eligible pending Customer Hub RMAs for the "Add RMA Customer Report" picker (strict Live vs. Test isolation)
+  const includedKeySet = useMemo(
+    () => new Set(activeList.map(getReportKey)),
+    [activeList]
+  );
+
+  const reportByKey = useMemo(() => {
+    const map = new Map();
+    activeList.forEach((r) => {
+      const k = getReportKey(r);
+      if (k) map.set(k, r);
+    });
+    return map;
+  }, [activeList]);
+
+  const stopIndexByReportKey = useMemo(() => {
+    const map = new Map();
+    stops.forEach((s, idx) => {
+      (s.reportKeys || []).forEach((k) => map.set(k, idx));
+    });
+    return map;
+  }, [stops]);
+
+  const candidatePool = useMemo(() => {
+    const rawPool = Array.isArray(availableReports) && availableReports.length > 0
+      ? availableReports
+      : fallbackPendingReports;
+    const modeFlag = Boolean(isTestMode);
+    return (Array.isArray(rawPool) ? rawPool : []).filter((r) => {
+      if (!r || isTrashedRecord(r)) return false;
+      if (r.rma_type === 'supplier_outbound') return false;
+      if (isTestRecord(r) !== modeFlag) return false;
+      const k = getReportKey(r);
+      if (!k || includedKeySet.has(k)) return false;
+      return getCustomerRmaStage(r) === 'pending';
+    });
+  }, [availableReports, fallbackPendingReports, isTestMode, includedKeySet]);
+
+  const filteredCandidatePool = useMemo(() => {
+    const q = addRmaSearch.trim().toLowerCase();
+    if (!q) return candidatePool;
+    return candidatePool.filter((r) => {
       return (
-        String(c.customer_name || '').toLowerCase().includes(q) ||
-        String(c.pickup_address || '').toLowerCase().includes(q) ||
-        String(c.contact_person || '').toLowerCase().includes(q)
+        String(r.rma_number || '').toLowerCase().includes(q) ||
+        String(r.name || '').toLowerCase().includes(q) ||
+        String(r.code || r.sku || '').toLowerCase().includes(q) ||
+        String(r.barcode || '').toLowerCase().includes(q) ||
+        String(r.store_branch || r.reporter_name || '').toLowerCase().includes(q)
       );
     });
-  }, [directoryList, destinationName]);
+  }, [candidatePool, addRmaSearch]);
 
-  if (!isOpen || list.length === 0) return null;
+  if (!isOpen || activeList.length === 0) return null;
 
-  const intakePhotosCount = list.reduce((acc, r) => acc + getRealPhotos(r.photos).length, 0);
-  const totalExpectedQty = list.reduce((acc, r) => acc + Number(r.quantity || r.total_quantity || 1), 0);
+  const isMultiStop = stops.length > 1;
+  const intakePhotosCount = activeList.reduce((acc, r) => acc + getRealPhotos(r.photos).length, 0);
+  const totalExpectedQty = activeList.reduce(
+    (acc, r) => acc + Number(r.quantity || r.total_quantity || 1),
+    0
+  );
 
-  const handleSelectDirectoryCustomer = (cust) => {
+  const handleToggleAddRmaPicker = async () => {
+    const nextOpen = !showAddRmaPicker;
+    setShowAddRmaPicker(nextOpen);
+    setShowAllPickerMatches(false);
+    if (
+      nextOpen &&
+      (!Array.isArray(availableReports) || availableReports.length === 0) &&
+      fallbackPendingReports.length === 0 &&
+      typeof catalogService.fetchPendingCustomerRmasForDispatch === 'function'
+    ) {
+      setIsLoadingFallbackRmas(true);
+      try {
+        const fetched = await catalogService.fetchPendingCustomerRmasForDispatch({
+          isTestMode: Boolean(isTestMode),
+          limit: 200
+        });
+        setFallbackPendingReports(Array.isArray(fetched) ? fetched : []);
+      } catch (err) {
+        console.warn('[CustomerPickupDispatchModal] Fallback RMA fetch warning:', err?.message || err);
+      } finally {
+        setIsLoadingFallbackRmas(false);
+      }
+    }
+  };
+
+  const handleAddRmaReport = (rep) => {
+    const key = getReportKey(rep);
+    if (!key || includedKeySet.has(key)) return;
+    setIncludedReports((prev) => [...prev, rep]);
+
+    const repName = getReportInitialCustomerName(rep);
+    const repCustKey = normalizeCustomerKey(repName);
+
+    setStops((prevStops) => {
+      if (repCustKey) {
+        const existingIdx = prevStops.findIndex(
+          (s) => normalizeCustomerKey(s.destinationName) === repCustKey
+        );
+        if (existingIdx >= 0) {
+          return prevStops.map((s, i) =>
+            i === existingIdx ? { ...s, reportKeys: [...s.reportKeys, key] } : s
+          );
+        }
+      }
+      const nextStop = createStopFromReports(
+        [rep],
+        directoryList,
+        Boolean(isTestMode),
+        prevStops.length + 1
+      );
+      return [...prevStops, nextStop];
+    });
+    setErrorMsg('');
+  };
+
+  const handleRemoveRmaReport = (rep) => {
+    if (activeList.length <= 1) return;
+    const key = getReportKey(rep);
+    setIncludedReports((prev) => prev.filter((r) => getReportKey(r) !== key));
+    setStops((prevStops) =>
+      prevStops
+        .map((s) => ({
+          ...s,
+          reportKeys: (s.reportKeys || []).filter((rk) => rk !== key)
+        }))
+        .filter((s) => s.reportKeys.length > 0)
+    );
+  };
+
+  const updateStop = (stopId, updater) => {
+    setStops((prev) =>
+      prev.map((s) => (s.stopId === stopId ? (typeof updater === 'function' ? updater(s) : { ...s, ...updater }) : s))
+    );
+  };
+
+  const handleSelectDirectoryCustomer = (stopId, cust) => {
     if (!cust) return;
-    setSelectedCustomerId(cust.id || '');
-    setDestinationName(cust.customer_name || '');
-    setDestinationAddress(cust.pickup_address || '');
-    setDestinationContactPerson(cust.contact_person || '');
     const legacyPhone = String(cust.contact_phone || '').trim();
-    setDestinationContactEmail(cust.contact_email || (legacyPhone.includes('@') ? legacyPhone : ''));
-    if (cust.email_to) {
-      setCustomerEmailTo(cust.email_to);
+    updateStop(stopId, {
+      selectedCustomerId: cust.id || '',
+      destinationName: cust.customer_name || '',
+      destinationAddress: cust.pickup_address || '',
+      destinationContactPerson: cust.contact_person || '',
+      destinationContactEmail: cust.contact_email || (legacyPhone.includes('@') ? legacyPhone : ''),
+      customerEmailTo: cust.email_to || '',
+      customerEmailCc: cust.email_cc || '',
+      saveToDirectory: false,
+      autoFilledFromDirectory: true
+    });
+    setOpenDropdownStopId(null);
+  };
+
+  const handleDestinationNameChange = (stopId, nextValue) => {
+    const exactMatch = findDirectoryMatch(nextValue, directoryList, Boolean(isTestMode));
+    if (exactMatch && normalizeCustomerKey(exactMatch.customer_name) === normalizeCustomerKey(nextValue)) {
+      const legacyPhone = String(exactMatch.contact_phone || '').trim();
+      updateStop(stopId, {
+        selectedCustomerId: exactMatch.id || '',
+        destinationName: nextValue,
+        destinationAddress: exactMatch.pickup_address || '',
+        destinationContactPerson: exactMatch.contact_person || '',
+        destinationContactEmail:
+          exactMatch.contact_email || (legacyPhone.includes('@') ? legacyPhone : ''),
+        customerEmailTo: exactMatch.email_to || '',
+        customerEmailCc: exactMatch.email_cc || '',
+        saveToDirectory: false,
+        autoFilledFromDirectory: true
+      });
+    } else {
+      updateStop(stopId, {
+        destinationName: nextValue,
+        selectedCustomerId: '',
+        saveToDirectory: true,
+        autoFilledFromDirectory: false
+      });
     }
-    if (cust.email_cc) {
-      setCustomerEmailCc(cust.email_cc);
-    }
-    setSaveToDirectory(false);
-    setDestinationDropdownOpen(false);
+    setOpenDropdownStopId(stopId);
   };
 
   const handleSlotFiles = (slotKey, fileList) => {
@@ -268,22 +531,26 @@ export default function CustomerPickupDispatchModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!destinationName.trim()) {
-      setErrorMsg('Please enter or select the Pickup Destination Company / Store / Organization.');
-      return;
-    }
-    if (!destinationAddress.trim()) {
-      setErrorMsg('Please enter the exact Pickup Address / Destination Location for the driver.');
-      return;
+    for (let i = 0; i < stops.length; i += 1) {
+      const stop = stops[i];
+      const stopPrefix = stops.length > 1 ? `Stop ${i + 1}: ` : '';
+      if (!stop.destinationName.trim()) {
+        setErrorMsg(`${stopPrefix}Please enter or select the Pickup Destination Company / Store / Organization.`);
+        return;
+      }
+      if (!stop.destinationAddress.trim()) {
+        setErrorMsg(`${stopPrefix}Please enter the exact Pickup Address / Destination Location for the driver.`);
+        return;
+      }
     }
     if (!driverName.trim()) {
       setErrorMsg('Please enter the dispatched Driver / Pickup Staff name.');
       return;
     }
+
     setIsSubmitting(true);
     setErrorMsg('');
     try {
-      // Safely finish any in-flight slot uploads before dispatching so zero photos are lost
       const settled = await photoQueue.waitForPending();
       const resolvedPhotosBySlot = {
         driver_license_front: [],
@@ -297,64 +564,88 @@ export default function CustomerPickupDispatchModal({
         }
       });
 
-      let resolvedCustomerDirId = selectedCustomerId || '';
-
-      // Quick-save or update Customer Directory if requested
-      if (saveToDirectory) {
+      // Batched Customer Directory upsert (1 DB read + 1 DB write for all stops requesting save)
+      const stopsToSave = stops.filter((s) => s.saveToDirectory);
+      let savedDirByKey = new Map();
+      if (stopsToSave.length > 0) {
         try {
-          const savedRes = await customerDirectoryService.upsertFromDispatch(
-            {
-              customer_name: destinationName.trim(),
-              pickup_address: destinationAddress.trim(),
-              contact_person: destinationContactPerson.trim(),
-              contact_email: destinationContactEmail.trim(),
-              customer_email_to: customerEmailTo,
-              customer_email_cc: customerEmailCc
-            },
-            { isTestMode: Boolean(isTestMode) }
+          const batchRes = await customerDirectoryService.upsertContactsBatch(
+            stopsToSave.map((s) => ({
+              customer_name: s.destinationName.trim(),
+              pickup_address: s.destinationAddress.trim(),
+              contact_person: s.destinationContactPerson.trim(),
+              contact_email: s.destinationContactEmail.trim(),
+              customer_email_to: s.customerEmailTo,
+              customer_email_cc: s.customerEmailCc
+            })),
+            { explicitEdit: false, isTestMode: Boolean(isTestMode) }
           );
-          if (savedRes?.saved?.id) {
-            resolvedCustomerDirId = savedRes.saved.id;
+          if (batchRes?.savedByKey instanceof Map) {
+            savedDirByKey = batchRes.savedByKey;
           }
         } catch (dirErr) {
-          console.warn('[CustomerPickupDispatchModal] Non-blocking directory save warning:', dirErr?.message || dirErr);
+          console.warn('[CustomerPickupDispatchModal] Non-blocking directory batch save warning:', dirErr?.message || dirErr);
         }
       }
 
+      const normalizedStopsPayload = stops.map((s, idx) => {
+        const savedMatch = savedDirByKey.get(normalizeCustomerKey(s.destinationName));
+        const stopReports = (s.reportKeys || []).map((k) => reportByKey.get(k)).filter(Boolean);
+        return {
+          stop_index: idx + 1,
+          stop_count: stops.length,
+          reportIds: stopReports.map((r) => r.id).filter((id) => id !== undefined && id !== null),
+          rmaNumbers: stopReports.map((r) => r.rma_number).filter(Boolean),
+          destination_name: s.destinationName.trim(),
+          destination_address: s.destinationAddress.trim(),
+          destination_contact_person: s.destinationContactPerson.trim(),
+          destination_contact_email: s.destinationContactEmail.trim(),
+          customer_directory_id: savedMatch?.id || s.selectedCustomerId || '',
+          customer_email_to: s.customerEmailTo,
+          customer_email_cc: s.customerEmailCc
+        };
+      });
+
+      const firstStopPayload = normalizedStopsPayload[0] || {};
       const dispatchPayload = {
-        destination_name: destinationName.trim(),
-        destination_address: destinationAddress.trim(),
-        destination_contact_person: destinationContactPerson.trim(),
-        destination_contact_email: destinationContactEmail.trim(),
-        customer_directory_id: resolvedCustomerDirId,
+        destination_name: firstStopPayload.destination_name || '',
+        destination_address: firstStopPayload.destination_address || '',
+        destination_contact_person: firstStopPayload.destination_contact_person || '',
+        destination_contact_email: firstStopPayload.destination_contact_email || '',
+        customer_directory_id: firstStopPayload.customer_directory_id || '',
+        customer_email_to: firstStopPayload.customer_email_to || '',
+        customer_email_cc: firstStopPayload.customer_email_cc || '',
+        stops: normalizedStopsPayload,
         driver_name: driverName.trim(),
         driver_id_type: driverIdType.trim(),
         driver_license_no: driverLicenseNo.trim(),
         truck_plate: truckPlate.trim(),
         notes: notes.trim(),
-        customer_email_to: customerEmailTo,
-        customer_email_cc: customerEmailCc,
         photos: resolvedPhotosBySlot,
         dispatched_by: currentUser?.name || currentUser?.email || 'Admin'
       };
 
       const { pickupBatchId, updatedReports } = await catalogService.dispatchCustomerPickupBatch(
-        list,
+        activeList,
         dispatchPayload,
         { isTestMode: Boolean(isTestMode), currentUser }
       );
 
+      // Send strictly scoped per-customer emails (zero cross-customer data/recipient leakage)
       await notificationService
-        .sendCustomerPickupDispatchEmail({
+        .sendCustomerPickupDispatchEmailsByStop({
           reports: updatedReports,
+          stops: normalizedStopsPayload,
           dispatchInfo: { ...dispatchPayload, pickup_batch_id: pickupBatchId },
-          isTestMode: Boolean(isTestMode),
-          customerEmailTo,
-          customerEmailCc
+          isTestMode: Boolean(isTestMode)
         })
         .catch((err) => console.warn('Non-blocking dispatch email error:', err));
 
-      onCompleted?.({ pickupBatchId, updatedReports });
+      onCompleted?.({
+        pickupBatchId,
+        updatedReports,
+        stopCount: normalizedStopsPayload.length
+      });
       onClose();
     } catch (err) {
       setErrorMsg(err?.message || 'Failed to dispatch pickup team.');
@@ -364,6 +655,9 @@ export default function CustomerPickupDispatchModal({
   };
 
   const activeCameraSlot = DISPATCH_PHOTO_SLOTS.find((s) => s.key === cameraSlotKey);
+  const visiblePickerMatches = showAllPickerMatches
+    ? filteredCandidatePool
+    : filteredCandidatePool.slice(0, 8);
 
   return (
     <>
@@ -384,11 +678,23 @@ export default function CustomerPickupDispatchModal({
                 <Truck className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-sm sm:text-base font-black leading-snug">
-                  Dispatch Pickup Team ({list.length} RMA{list.length > 1 ? 's' : ''})
-                </h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm sm:text-base font-black leading-snug">
+                    Dispatch Pickup Team ({activeList.length} RMA{activeList.length > 1 ? 's' : ''})
+                  </h3>
+                  {isMultiStop && (
+                    <span
+                      data-testid="dispatch-multi-stop-badge"
+                      className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black uppercase"
+                    >
+                      {stops.length} Customer Stops
+                    </span>
+                  )}
+                </div>
                 <p className="text-[11px] text-blue-100 leading-snug">
-                  Assign pickup destination &amp; driver, capture timestamped proof photos, and notify the customer &amp; internal team.
+                  {isMultiStop
+                    ? `One driver trip across ${stops.length} customer stops — each customer receives a separate, strictly scoped dispatch email.`
+                    : 'Assign pickup destination & driver, capture timestamped proof photos, and notify the customer & internal team.'}
                 </p>
               </div>
             </div>
@@ -411,19 +717,139 @@ export default function CustomerPickupDispatchModal({
               </div>
             )}
 
-            {/* 1. Structured RMAs Breakdown (Clean Table on Desktop, Cards on Mobile) */}
+            {/* 1. Structured RMAs Breakdown + "Add RMA Customer Report" */}
             <div
               data-testid="dispatch-items-section"
               className="rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 overflow-hidden"
             >
               <div className="px-4 py-2.5 bg-slate-100/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-black uppercase tracking-wide text-slate-700 dark:text-slate-200">
-                  RMAs Included in This Pickup ({list.length} item{list.length === 1 ? '' : 's'} • {totalExpectedQty} total qty)
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 text-[10px] font-bold">
-                  {intakePhotosCount} customer damage photo{intakePhotosCount === 1 ? '' : 's'} attached automatically
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-black uppercase tracking-wide text-slate-700 dark:text-slate-200">
+                    RMAs Included in This Pickup ({activeList.length} item{activeList.length === 1 ? '' : 's'} • {totalExpectedQty} total qty)
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 text-[10px] font-bold">
+                    {intakePhotosCount} damage photo{intakePhotosCount === 1 ? '' : 's'} attached
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="dispatch-add-rma-btn"
+                  onClick={handleToggleAddRmaPicker}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-black transition-colors cursor-pointer ${
+                    showAddRmaPicker
+                      ? 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900'
+                      : 'bg-sky-600 hover:bg-sky-700 text-white shadow-xs'
+                  }`}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{showAddRmaPicker ? 'Close RMA Picker' : 'Add RMA Customer Report'}</span>
+                </button>
               </div>
+
+              {/* Inline Collapsible Eligible Pending Customer RMA Picker (No inner vertical scrollbar) */}
+              {showAddRmaPicker && (
+                <div
+                  data-testid="dispatch-add-rma-picker"
+                  className="p-3.5 bg-sky-50/70 dark:bg-sky-950/30 border-b border-sky-200 dark:border-sky-800 space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-black text-sky-950 dark:text-sky-200">
+                      Bundle Additional Pending Customer RMAs ({isTestMode ? 'Test Mode' : 'Live Mode'})
+                    </span>
+                    <span className="text-[10.5px] font-semibold text-sky-700 dark:text-sky-300">
+                      {filteredCandidatePool.length} eligible pending RMA{filteredCandidatePool.length === 1 ? '' : 's'}
+                    </span>
+                  </div>
+
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                    <input
+                      type="text"
+                      data-testid="dispatch-add-rma-search"
+                      value={addRmaSearch}
+                      onChange={(e) => {
+                        setAddRmaSearch(e.target.value);
+                        setShowAllPickerMatches(false);
+                      }}
+                      placeholder="Search by RMA #, customer/store branch, product name, SKU, or barcode..."
+                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500"
+                    />
+                  </div>
+
+                  {isLoadingFallbackRmas ? (
+                    <div className="py-4 text-center text-slate-500 flex items-center justify-center gap-2">
+                      <Loader2 className="w-4 h-4 animate-spin text-sky-600" />
+                      <span>Loading pending Customer Hub RMAs...</span>
+                    </div>
+                  ) : visiblePickerMatches.length === 0 ? (
+                    <div className="py-3 text-center text-[11px] text-slate-500 dark:text-slate-400">
+                      {addRmaSearch.trim()
+                        ? `No pending Customer RMAs matching "${addRmaSearch}".`
+                        : 'No other pending Customer Hub RMAs available to add in this mode.'}
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {visiblePickerMatches.map((cand) => {
+                        const candKey = getReportKey(cand);
+                        const candBranch = getReportInitialCustomerName(cand) || 'Unassigned Customer';
+                        const sameAsExistingStop = stops.some(
+                          (s) =>
+                            normalizeCustomerKey(s.destinationName) &&
+                            normalizeCustomerKey(s.destinationName) === normalizeCustomerKey(candBranch)
+                        );
+                        return (
+                          <div
+                            key={`pick-${candKey}`}
+                            className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-mono font-black text-[11px] text-blue-700 dark:text-blue-400">
+                                  {cand.rma_number}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-bold">
+                                  {candBranch}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    sameAsExistingStop
+                                      ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
+                                      : 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300'
+                                  }`}
+                                >
+                                  {sameAsExistingStop ? 'Same Customer Stop' : 'Adds New Customer Stop'}
+                                </span>
+                              </div>
+                              <div className="text-[11px] font-bold text-slate-800 dark:text-slate-200 break-words">
+                                {String(cand.name || 'Unnamed Item').trim()} • {cand.quantity || cand.total_quantity || 1} {cand.unit_name || 'pc'}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              data-testid={`dispatch-add-rma-item-${cand.id || cand.rma_number}`}
+                              onClick={() => handleAddRmaReport(cand)}
+                              className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-black shrink-0 cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add</span>
+                            </button>
+                          </div>
+                        );
+                      })}
+                      {!showAllPickerMatches && filteredCandidatePool.length > 8 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllPickerMatches(true)}
+                          className="w-full py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800 text-[11px] font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950 cursor-pointer"
+                        >
+                          Show all {filteredCandidatePool.length} pending RMAs
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {isDesktopMd ? (
                 <div className="overflow-x-auto">
@@ -433,17 +859,21 @@ export default function CustomerPickupDispatchModal({
                         <th className="py-2 px-3 whitespace-nowrap">RMA #</th>
                         <th className="py-2 px-3 min-w-[200px]">Product Name &amp; SKU</th>
                         <th className="py-2 px-3 text-right whitespace-nowrap">Qty &amp; Unit</th>
-                        <th className="py-2 px-3 min-w-[140px]">Return Reason</th>
-                        <th className="py-2 px-3 min-w-[130px]">Store / Branch</th>
+                        <th className="py-2 px-3 min-w-[130px]">Return Reason</th>
+                        <th className="py-2 px-3 min-w-[140px]">Customer / Stop</th>
+                        {activeList.length > 1 && <th className="py-2 px-2 text-right whitespace-nowrap">Action</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800 bg-white dark:bg-slate-950">
-                      {list.map((r) => {
+                      {activeList.map((r) => {
+                        const rKey = getReportKey(r);
                         const skuText = String(r.code || r.sku || r.barcode || 'N/A').trim();
                         const qty = r.quantity || r.total_quantity || 1;
                         const unit = r.unit_name || 'pc';
+                        const stopIdx = stopIndexByReportKey.get(rKey) ?? 0;
+                        const stopObj = stops[stopIdx];
                         return (
-                          <tr key={r.id || r.rma_number} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40">
+                          <tr key={rKey} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40">
                             <td className="py-2.5 px-3 font-mono font-black text-[11px] text-blue-700 dark:text-blue-400 whitespace-nowrap align-top">
                               {r.rma_number}
                             </td>
@@ -462,8 +892,26 @@ export default function CustomerPickupDispatchModal({
                               {r.reason || 'Damaged / Defective'}
                             </td>
                             <td className="py-2.5 px-3 text-[11px] font-semibold text-slate-700 dark:text-slate-300 align-top">
-                              {r.store_branch || r.reporter_name || '—'}
+                              <div className="break-words">{stopObj?.destinationName || r.store_branch || r.reporter_name || '—'}</div>
+                              {isMultiStop && (
+                                <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 text-[10px] font-black">
+                                  Stop {stopIdx + 1}
+                                </span>
+                              )}
                             </td>
+                            {activeList.length > 1 && (
+                              <td className="py-2.5 px-2 text-right align-top">
+                                <button
+                                  type="button"
+                                  data-testid={`dispatch-remove-rma-btn-${r.id || r.rma_number}`}
+                                  onClick={() => handleRemoveRmaReport(r)}
+                                  className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 cursor-pointer"
+                                  title={`Remove ${r.rma_number} from this dispatch`}
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </td>
+                            )}
                           </tr>
                         );
                       })}
@@ -472,22 +920,45 @@ export default function CustomerPickupDispatchModal({
                 </div>
               ) : (
                 <div className="p-3 space-y-2" data-testid="dispatch-items-mobile-cards">
-                  {list.map((r) => {
+                  {activeList.map((r) => {
+                    const rKey = getReportKey(r);
                     const skuText = String(r.code || r.sku || r.barcode || 'N/A').trim();
                     const qty = r.quantity || r.total_quantity || 1;
                     const unit = r.unit_name || 'pc';
+                    const stopIdx = stopIndexByReportKey.get(rKey) ?? 0;
+                    const stopObj = stops[stopIdx];
                     return (
                       <div
-                        key={`mob-${r.id || r.rma_number}`}
+                        key={`mob-${rKey}`}
                         className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono font-black text-[11px] text-blue-700 dark:text-blue-400">
-                            {r.rma_number}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono font-black text-[11px] text-slate-800 dark:text-slate-200">
-                            {qty} {unit}
-                          </span>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-mono font-black text-[11px] text-blue-700 dark:text-blue-400">
+                              {r.rma_number}
+                            </span>
+                            {isMultiStop && (
+                              <span className="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 text-[10px] font-black">
+                                Stop {stopIdx + 1}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono font-black text-[11px] text-slate-800 dark:text-slate-200">
+                              {qty} {unit}
+                            </span>
+                            {activeList.length > 1 && (
+                              <button
+                                type="button"
+                                data-testid={`dispatch-remove-rma-btn-${r.id || r.rma_number}`}
+                                onClick={() => handleRemoveRmaReport(r)}
+                                className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                aria-label={`Remove ${r.rma_number}`}
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </div>
                         <div className="font-bold text-xs text-slate-900 dark:text-white break-words">
                           {String(r.name || 'Unnamed Item').trim()}
@@ -495,7 +966,7 @@ export default function CustomerPickupDispatchModal({
                         <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10.5px] text-slate-500 dark:text-slate-400">
                           <span className="font-mono">SKU: {skuText}</span>
                           <span>Reason: {r.reason || 'Damaged / Defective'}</span>
-                          <span>Branch: {r.store_branch || r.reporter_name || '—'}</span>
+                          <span>Customer: {stopObj?.destinationName || r.store_branch || r.reporter_name || '—'}</span>
                         </div>
                       </div>
                     );
@@ -504,169 +975,311 @@ export default function CustomerPickupDispatchModal({
               )}
             </div>
 
-            {/* 2. Pickup Destination Section (Backed by Customer Directory) */}
-            <div
-              data-testid="dispatch-destination-section"
-              className="p-4 rounded-2xl bg-sky-50/60 dark:bg-sky-950/25 border border-sky-200 dark:border-sky-800/80 space-y-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide text-sky-900 dark:text-sky-200">
-                  <MapPin className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
-                  <span>Pickup Destination (Where the Driver Is Going)</span>
-                </div>
-                <span className="text-[10.5px] font-semibold text-sky-700 dark:text-sky-300">
-                  {directoryList.length} saved in {isTestMode ? 'Sandbox' : 'Live'} Customer Directory
-                </span>
-              </div>
+            {/* 2. Per-Customer Pickup Destination & Email Cards (1 card for single-customer, M numbered stop cards for multi-customer) */}
+            <div className="space-y-4">
+              {stops.map((stop, stopIdx) => {
+                const isFirstStop = stopIdx === 0;
+                const stopReports = (stop.reportKeys || []).map((k) => reportByKey.get(k)).filter(Boolean);
+                const q = stop.destinationName.trim().toLowerCase();
+                const matchingCustomers = !q
+                  ? directoryList
+                  : directoryList.filter((c) => {
+                      return (
+                        String(c.customer_name || '').toLowerCase().includes(q) ||
+                        String(c.pickup_address || '').toLowerCase().includes(q) ||
+                        String(c.contact_person || '').toLowerCase().includes(q)
+                      );
+                    });
+                const dupEmailInfo = findDuplicateContactEmails(
+                  stop.destinationContactEmail,
+                  stop.customerEmailTo,
+                  stop.customerEmailCc
+                );
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Searchable Customer Directory Selector / Manual Override */}
-                <div className="sm:col-span-2 relative" ref={destinationWrapperRef}>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Destination Company / Store / Organization *
-                  </label>
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-                    <input
-                      type="text"
-                      required
-                      autoComplete="off"
-                      data-testid="dispatch-destination-name-input"
-                      value={destinationName}
-                      onFocus={() => setDestinationDropdownOpen(true)}
-                      onChange={(e) => {
-                        setDestinationName(e.target.value);
-                        setSelectedCustomerId('');
-                        setSaveToDirectory(true);
-                        setDestinationDropdownOpen(true);
-                      }}
-                      placeholder="Search Customer Directory or type Company / Store / Organization name..."
-                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500"
-                    />
-                  </div>
-
-                  {destinationDropdownOpen && matchingCustomers.length > 0 && (
-                    <div
-                      data-testid="dispatch-destination-dropdown"
-                      className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-40 overflow-hidden"
-                    >
-                      <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-100 dark:border-slate-800 text-[10px] font-black uppercase tracking-wider text-slate-500 flex items-center justify-between">
-                        <span>Saved Customer Directory</span>
-                        <span>{matchingCustomers.length} match{matchingCustomers.length === 1 ? '' : 'es'}</span>
+                return (
+                  <div
+                    key={stop.stopId}
+                    data-testid={isFirstStop ? 'dispatch-destination-section' : `dispatch-stop-card-${stopIdx}`}
+                    className="p-4 rounded-2xl bg-sky-50/60 dark:bg-sky-950/25 border border-sky-200 dark:border-sky-800/80 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-black uppercase tracking-wide text-sky-900 dark:text-sky-200">
+                        <MapPin className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+                        <span>
+                          {isMultiStop
+                            ? `Customer Stop ${stopIdx + 1} of ${stops.length} (${stopReports.length} RMA${stopReports.length === 1 ? '' : 's'})`
+                            : 'Pickup Destination & Customer Emails'}
+                        </span>
+                        {stop.autoFilledFromDirectory && (
+                          <span
+                            data-testid={`dispatch-autofill-badge-${stopIdx}`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold normal-case"
+                          >
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Auto-filled from Directory</span>
+                          </span>
+                        )}
                       </div>
-                      <div className="p-1.5 divide-y divide-slate-100 dark:divide-slate-800/80">
-                        {matchingCustomers.slice(0, 6).map((cust) => {
-                          const isSelected =
-                            selectedCustomerId === cust.id ||
-                            normalizeCustomerKey(cust.customer_name) === normalizeCustomerKey(destinationName);
-                          return (
-                            <button
-                              key={cust.id || cust.customer_name}
-                              type="button"
-                              onClick={() => handleSelectDirectoryCustomer(cust)}
-                              className={`w-full text-left px-3 py-2 rounded-xl transition-colors cursor-pointer flex items-start justify-between gap-2 ${
-                                isSelected
-                                  ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200'
-                                  : 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
-                              }`}
-                            >
-                              <div className="min-w-0 space-y-0.5">
-                                <div className="font-black text-xs flex items-center gap-1.5">
-                                  <Building2 className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                                  <span className="break-words">{cust.customer_name}</span>
-                                </div>
-                                {cust.pickup_address && (
-                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 pl-5 break-words">
-                                    {cust.pickup_address}
-                                  </div>
-                                )}
-                                {(cust.email_to || cust.contact_person) && (
-                                  <div className="text-[10px] text-slate-400 pl-5 flex flex-wrap gap-x-2">
-                                    {cust.contact_person && <span>Contact: {cust.contact_person}</span>}
-                                    {cust.email_to && <span className="font-mono">To: {cust.email_to}</span>}
-                                  </div>
-                                )}
-                              </div>
-                              {isSelected && <Check className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />}
-                            </button>
-                          );
-                        })}
-                      </div>
+                      <span className="text-[10.5px] font-semibold text-sky-700 dark:text-sky-300">
+                        {directoryList.length} saved in {isTestMode ? 'Sandbox' : 'Live'} Customer Directory
+                      </span>
                     </div>
-                  )}
-                </div>
 
-                {/* Exact Pickup Address */}
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Exact Pickup Address / Destination Location *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    data-testid="dispatch-destination-address-input"
-                    value={destinationAddress}
-                    onChange={(e) => {
-                      setDestinationAddress(e.target.value);
-                      setSaveToDirectory(true);
-                    }}
-                    placeholder="e.g. 123 Ayala Ave., Brgy. Bel-Air, Makati City (Receiving Dock B)"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500"
-                  />
-                </div>
+                    {isMultiStop && stopReports.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                        <span className="font-bold text-slate-500 dark:text-slate-400">Included RMAs:</span>
+                        {stopReports.map((sr) => (
+                          <span
+                            key={`badge-${sr.id || sr.rma_number}`}
+                            className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800 font-mono font-bold text-blue-700 dark:text-blue-300"
+                          >
+                            {sr.rma_number}
+                          </span>
+                        ))}
+                      </div>
+                    )}
 
-                {/* Optional Site Contact Person & Phone */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Site Contact Person (Optional)
-                  </label>
-                  <div className="relative">
-                    <User className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-                    <input
-                      type="text"
-                      data-testid="dispatch-destination-contact-input"
-                      value={destinationContactPerson}
-                      onChange={(e) => setDestinationContactPerson(e.target.value)}
-                      placeholder="e.g. Maria Santos (Store Supervisor)"
-                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
-                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {/* Searchable Customer Directory Selector / Auto-Populate on Type */}
+                      <div
+                        className="sm:col-span-2 relative"
+                        ref={(el) => {
+                          if (el) stopWrapperRefs.current[stop.stopId] = el;
+                        }}
+                      >
+                        <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          Destination Company / Store / Organization *
+                        </label>
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                          <input
+                            type="text"
+                            required
+                            autoComplete="off"
+                            data-testid={
+                              isFirstStop
+                                ? 'dispatch-destination-name-input'
+                                : `dispatch-destination-name-input-${stopIdx}`
+                            }
+                            value={stop.destinationName}
+                            onFocus={() => setOpenDropdownStopId(stop.stopId)}
+                            onChange={(e) => handleDestinationNameChange(stop.stopId, e.target.value)}
+                            placeholder="Search Customer Directory or type Company / Store / Organization name..."
+                            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500"
+                          />
+                        </div>
+
+                        {openDropdownStopId === stop.stopId && matchingCustomers.length > 0 && (
+                          <div
+                            data-testid={
+                              isFirstStop
+                                ? 'dispatch-destination-dropdown'
+                                : `dispatch-destination-dropdown-${stopIdx}`
+                            }
+                            className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-40 overflow-hidden"
+                          >
+                            <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-100 dark:border-slate-800 text-[10px] font-black uppercase tracking-wider text-slate-500 flex items-center justify-between">
+                              <span>Saved Customer Directory</span>
+                              <span>{matchingCustomers.length} match{matchingCustomers.length === 1 ? '' : 'es'}</span>
+                            </div>
+                            <div className="p-1.5 divide-y divide-slate-100 dark:divide-slate-800/80">
+                              {matchingCustomers.slice(0, 6).map((cust) => {
+                                const isSelected =
+                                  stop.selectedCustomerId === cust.id ||
+                                  normalizeCustomerKey(cust.customer_name) === normalizeCustomerKey(stop.destinationName);
+                                return (
+                                  <button
+                                    key={cust.id || cust.customer_name}
+                                    type="button"
+                                    onClick={() => handleSelectDirectoryCustomer(stop.stopId, cust)}
+                                    className={`w-full text-left px-3 py-2 rounded-xl transition-colors cursor-pointer flex items-start justify-between gap-2 ${
+                                      isSelected
+                                        ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200'
+                                        : 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
+                                    }`}
+                                  >
+                                    <div className="min-w-0 space-y-0.5">
+                                      <div className="font-black text-xs flex items-center gap-1.5">
+                                        <Building2 className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                                        <span className="break-words">{cust.customer_name}</span>
+                                      </div>
+                                      {cust.pickup_address && (
+                                        <div className="text-[11px] text-slate-500 dark:text-slate-400 pl-5 break-words">
+                                          {cust.pickup_address}
+                                        </div>
+                                      )}
+                                      {(cust.email_to || cust.contact_person || cust.contact_email) && (
+                                        <div className="text-[10px] text-slate-400 pl-5 flex flex-wrap gap-x-2">
+                                          {cust.contact_person && <span>Contact: {cust.contact_person}</span>}
+                                          {cust.contact_email && <span className="font-mono">Site: {cust.contact_email}</span>}
+                                          {cust.email_to && <span className="font-mono">To: {cust.email_to}</span>}
+                                        </div>
+                                      )}
+                                    </div>
+                                    {isSelected && <Check className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Exact Pickup Address */}
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          Exact Pickup Address / Destination Location *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          data-testid={
+                            isFirstStop
+                              ? 'dispatch-destination-address-input'
+                              : `dispatch-destination-address-input-${stopIdx}`
+                          }
+                          value={stop.destinationAddress}
+                          onChange={(e) =>
+                            updateStop(stop.stopId, {
+                              destinationAddress: e.target.value,
+                              saveToDirectory: true
+                            })
+                          }
+                          placeholder="e.g. 123 Ayala Ave., Brgy. Bel-Air, Makati City (Receiving Dock B)"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+
+                      {/* Site Contact Person & Site Contact Email */}
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          Site Contact Person (Optional)
+                        </label>
+                        <div className="relative">
+                          <User className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                          <input
+                            type="text"
+                            data-testid={
+                              isFirstStop
+                                ? 'dispatch-destination-contact-input'
+                                : `dispatch-destination-contact-input-${stopIdx}`
+                            }
+                            value={stop.destinationContactPerson}
+                            onChange={(e) =>
+                              updateStop(stop.stopId, {
+                                destinationContactPerson: e.target.value,
+                                saveToDirectory: true
+                              })
+                            }
+                            placeholder="e.g. Maria Santos (Store Supervisor)"
+                            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          Site Contact Email (Optional — Auto-included in TO)
+                        </label>
+                        <div className="relative">
+                          <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                          <input
+                            type="email"
+                            data-testid={
+                              isFirstStop
+                                ? 'dispatch-destination-email-input'
+                                : `dispatch-destination-email-input-${stopIdx}`
+                            }
+                            value={stop.destinationContactEmail}
+                            onChange={(e) =>
+                              updateStop(stop.stopId, {
+                                destinationContactEmail: e.target.value,
+                                saveToDirectory: true
+                              })
+                            }
+                            placeholder="e.g. maria.santos@customer.com"
+                            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-semibold"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Customer Email To & CC (Scoped strictly to this customer stop) */}
+                      <EmailChipInput
+                        label="Customer / Store Email — Main (To) (Optional)"
+                        value={stop.customerEmailTo}
+                        onChange={(nextVal) =>
+                          updateStop(stop.stopId, {
+                            customerEmailTo: nextVal,
+                            saveToDirectory: true
+                          })
+                        }
+                        placeholder="store.manager@customer.com"
+                        emptyText="Internal recipients always receive this email."
+                        accent="blue"
+                        testId={
+                          isFirstStop
+                            ? 'dispatch-customer-email-to'
+                            : `dispatch-customer-email-to-${stopIdx}`
+                        }
+                      />
+                      <EmailChipInput
+                        label="Customer / Store Email — CC (Optional)"
+                        value={stop.customerEmailCc}
+                        onChange={(nextVal) =>
+                          updateStop(stop.stopId, {
+                            customerEmailCc: nextVal,
+                            saveToDirectory: true
+                          })
+                        }
+                        placeholder="accounting@customer.com"
+                        emptyText="No CC recipients."
+                        accent="slate"
+                        testId={
+                          isFirstStop
+                            ? 'dispatch-customer-email-cc'
+                            : `dispatch-customer-email-cc-${stopIdx}`
+                        }
+                      />
+
+                      {/* Non-blocking Duplicate Email Notice */}
+                      {dupEmailInfo.isDuplicate && (
+                        <div
+                          data-testid={
+                            isFirstStop
+                              ? 'dispatch-duplicate-email-notice'
+                              : `dispatch-duplicate-email-notice-${stopIdx}`
+                          }
+                          className="sm:col-span-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[11px] font-semibold flex items-start gap-2"
+                        >
+                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                          <span>
+                            <strong>Duplicate Email Notice:</strong> Site Contact Email matches Customer Email ({dupEmailInfo.matchedEmails.join(', ')}). Only one copy will be sent to this address.
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-sky-900 dark:text-sky-200 cursor-pointer pt-0.5">
+                      <input
+                        type="checkbox"
+                        checked={stop.saveToDirectory}
+                        onChange={(e) =>
+                          updateStop(stop.stopId, { saveToDirectory: e.target.checked })
+                        }
+                        className="rounded border-sky-400 text-sky-600 focus:ring-sky-500"
+                      />
+                      <BookmarkPlus className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                      <span>Save / update this customer address &amp; emails in Customer Directory</span>
+                    </label>
                   </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Site Contact Email (Optional)
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-                    <input
-                      type="email"
-                      data-testid="dispatch-destination-email-input"
-                      value={destinationContactEmail}
-                      onChange={(e) => setDestinationContactEmail(e.target.value)}
-                      placeholder="e.g. maria.santos@customer.com"
-                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-semibold"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-sky-900 dark:text-sky-200 cursor-pointer pt-0.5">
-                <input
-                  type="checkbox"
-                  checked={saveToDirectory}
-                  onChange={(e) => setSaveToDirectory(e.target.checked)}
-                  className="rounded border-sky-400 text-sky-600 focus:ring-sky-500"
-                />
-                <BookmarkPlus className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
-                <span>Save / update this customer destination &amp; emails in Customer Directory</span>
-              </label>
+                );
+              })}
             </div>
 
-            {/* 3. Pickup Team & Vehicle Details */}
+            {/* 3. Shared Pickup Team & Vehicle Details */}
             <div className="space-y-2.5">
               <div className="text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300">
-                Dispatched Driver &amp; Vehicle Details
+                Dispatched Driver &amp; Vehicle Details{isMultiStop ? ' (Shared Across All Stops)' : ''}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -767,7 +1380,7 @@ export default function CustomerPickupDispatchModal({
                             images: slotItems.map((it) => it.remoteUrl || it.previewUrl).filter(Boolean),
                             initialIndex: idx,
                             title: slot.label,
-                            subtitle: `${destinationName || first?.store_branch || 'Customer Pickup'} • Photo ${idx + 1} of ${slotItems.length}`
+                            subtitle: `${primaryStop?.destinationName || first?.store_branch || 'Customer Pickup'} • Photo ${idx + 1} of ${slotItems.length}`
                           })
                         }
                         size="md"
@@ -813,29 +1426,7 @@ export default function CustomerPickupDispatchModal({
               </div>
             </div>
 
-            {/* 5. Customer / Counterparty Email Recipients */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <EmailChipInput
-                label="Customer / Store Email — Main (To) (Optional)"
-                value={customerEmailTo}
-                onChange={setCustomerEmailTo}
-                placeholder="store.manager@customer.com"
-                emptyText="Internal recipients always receive this email."
-                accent="blue"
-                testId="dispatch-customer-email-to"
-              />
-              <EmailChipInput
-                label="Customer / Store Email — CC (Optional)"
-                value={customerEmailCc}
-                onChange={setCustomerEmailCc}
-                placeholder="accounting@customer.com"
-                emptyText="No CC recipients."
-                accent="slate"
-                testId="dispatch-customer-email-cc"
-              />
-            </div>
-
-            {/* 6. Dispatch Notes */}
+            {/* 5. Dispatch Notes */}
             <div>
               <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                 Dispatch Notes (Optional)
@@ -869,7 +1460,9 @@ export default function CustomerPickupDispatchModal({
               <span>
                 {isSubmitting
                   ? (photoQueue.hasPending ? 'Finishing photo uploads...' : 'Dispatching...')
-                  : 'Dispatch Pickup Team & Send Email'}
+                  : isMultiStop
+                    ? `Dispatch Pickup Team & Send ${stops.length} Customer Emails`
+                    : 'Dispatch Pickup Team & Send Email'}
               </span>
             </button>
           </div>
@@ -883,7 +1476,7 @@ export default function CustomerPickupDispatchModal({
         title={`Timestamp Camera — ${activeCameraSlot?.label || 'Dispatch Proof'}`}
         subtitle="Stamps live PHT date/time, street address & dispatcher tag"
         gpsLocation={{
-          address: getGpsAddressDisplay(first) || destinationAddress || '',
+          address: getGpsAddressDisplay(first) || primaryStop?.destinationAddress || '',
           addressParts: first?.ai_document_metadata?.gps_address || null,
           addressLines: first?.ai_document_metadata?.gps_address?.lines || [],
           latitude: first?.gps_latitude ?? first?.ai_document_metadata?.gps_latitude ?? null,

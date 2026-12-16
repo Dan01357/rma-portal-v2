@@ -189,8 +189,8 @@ export default function CustomerWarehouseReceiptModal({
           : (first?.rma_number || 'Warehouse Arrival');
 
       if (pendingTasks.length === 0) {
-        // All photos already uploaded (or none attached) — dispatch email immediately in background
-        notificationService.sendCustomerWarehouseArrivalEmail({
+        // All photos already uploaded (or none attached) — dispatch email(s) immediately in background (per-stop scoped if multi-customer)
+        notificationService.sendCustomerWarehouseArrivalEmailsByStop({
           reports: updatedReports,
           receiptSummary,
           dispatchInfo: emailDispatchInfo,
@@ -201,7 +201,7 @@ export default function CustomerWarehouseReceiptModal({
         }).catch((err) => console.warn('Non-blocking warehouse arrival email error:', err));
       } else {
         // Detach in-flight/queued photos to resilient background manager:
-        // finishes Drive uploads, patches ONLY the affected record(s), then sends the complete arrival email with ALL photos & modal details.
+        // finishes Drive uploads, patches ONLY the affected record(s), then sends the complete arrival email(s) with ALL photos & modal details.
         backgroundPhotoUploadService.enqueueJob({
           label: `Arrival Photos — ${rmaLabel}`,
           existingUrls: readyUrls,
@@ -210,7 +210,7 @@ export default function CustomerWarehouseReceiptModal({
           uploadFn: (file) => uploadWarehousePhoto(file, first?.rma_number),
           onPatchFn: async (allUrls) => catalogService.patchCustomerWarehousePhotos(updatedReports, allUrls),
           onEmailFn: async (allUrls, patchedReports) => {
-            await notificationService.sendCustomerWarehouseArrivalEmail({
+            await notificationService.sendCustomerWarehouseArrivalEmailsByStop({
               reports: Array.isArray(patchedReports) && patchedReports.length > 0 ? patchedReports : updatedReports,
               receiptSummary,
               dispatchInfo: emailDispatchInfo,

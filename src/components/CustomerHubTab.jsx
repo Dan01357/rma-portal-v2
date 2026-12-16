@@ -2304,11 +2304,19 @@ export default function CustomerHubTab({
       isOpen={Boolean(dispatchModalReports)}
       onClose={() => setDispatchModalReports(null)}
       reports={dispatchModalReports || []}
+      availableReports={customerReportsOnly}
       isTestMode={isTestMode}
       currentUser={currentUser}
-      onCompleted={({ pickupBatchId }) => {
+      onCompleted={({ pickupBatchId, updatedReports = [], stopCount = 1 }) => {
         clearReportsSelection();
-        setHubActionBanner({ type: 'success', message: `Pickup Team dispatched (${pickupBatchId}). Email sent.` });
+        const rmaCount = updatedReports.length || 1;
+        setHubActionBanner({
+          type: 'success',
+          message:
+            stopCount > 1
+              ? `Pickup Team dispatched (${pickupBatchId}) — ${rmaCount} RMAs across ${stopCount} customer stops. Separate customer emails sent.`
+              : `Pickup Team dispatched (${pickupBatchId}). Email sent.`
+        });
       }}
     />
 

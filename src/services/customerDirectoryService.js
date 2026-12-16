@@ -82,7 +82,7 @@ function normalizeDirectoryList(raw, { isTestMode = false } = {}) {
   for (const item of arr) {
     const norm = normalizeCustomerRecord(item);
     if (!norm) continue;
-    if (!isTestMode && isBlockedLiveCustomerContact(norm.customer_name, norm.email_to, norm.email_cc)) {
+    if (!isTestMode && isBlockedLiveCustomerContact(norm.customer_name, norm.email_to, norm.email_cc, norm.contact_email)) {
       continue;
     }
     const k = normalizeCustomerKey(norm.customer_name);
@@ -234,7 +234,7 @@ export const customerDirectoryService = {
     const notes = String(contact.notes ?? '').trim();
     const hasExplicitEmailEnabled = typeof contact.email_enabled === 'boolean';
 
-    if (!modeFlag && isBlockedLiveCustomerContact(cleanName, emailTo, emailCc)) {
+    if (!modeFlag && isBlockedLiveCustomerContact(cleanName, emailTo, emailCc, contactEmail)) {
       if (!explicitEdit) return null;
       throw new Error(
         'Test or placeholder customer names/emails (@example.com, *.local) cannot be saved in the Live Customer Directory. Enable Test Mode Sandbox instead.'
@@ -304,12 +304,13 @@ export const customerDirectoryService = {
     const modeFlag = Boolean(isTestMode);
     const cleanName = String(customer_name || '').trim();
     const cleanAddr = String(pickup_address || '').trim();
+    const cleanContactEmail = String(contact_email || '').trim();
     const emailTo = normalizeEmailString(customer_email_to || '');
     const emailCc = normalizeEmailString(customer_email_cc || '');
-    if (isPlaceholderCustomerName(cleanName) || (!cleanAddr && !emailTo && !emailCc)) {
+    if (isPlaceholderCustomerName(cleanName) || (!cleanAddr && !cleanContactEmail && !emailTo && !emailCc)) {
       return null;
     }
-    if (!modeFlag && isBlockedLiveCustomerContact(cleanName, emailTo, emailCc)) {
+    if (!modeFlag && isBlockedLiveCustomerContact(cleanName, emailTo, emailCc, cleanContactEmail)) {
       return null;
     }
     return this.upsertContact(
@@ -317,7 +318,7 @@ export const customerDirectoryService = {
         customer_name: cleanName,
         pickup_address: cleanAddr,
         contact_person: String(contact_person || '').trim(),
-        contact_email: String(contact_email || '').trim(),
+        contact_email: cleanContactEmail,
         contact_phone: String(contact_phone || '').trim(),
         email_to: emailTo,
         email_cc: emailCc,
@@ -325,6 +326,99 @@ export const customerDirectoryService = {
       },
       { explicitEdit: false, isTestMode: modeFlag }
     );
+  },
+
+  /**
+   * Batched upsert for multi-stop dispatches: performs 1 DB read + 1 DB write
+   * for all customer stops instead of N separate Supabase round-trips.
+   */
+  async upsertContactsBatch(entries = [], { explicitEdit = false, isTestMode = false } = {}) {
+    const modeFlag = Boolean(isTestMode);
+    const list = (Array.isArray(entries) ? entries : []).filter(Boolean);
+    if (list.length === 0) {
+      return { savedByKey: new Map(), directory: this.getCachedDirectory({ isTestMode: modeFlag }) };
+    }
+
+    let current = [];
+    try {
+      const dbList = await fetchDirectoryFromDb(modeFlag);
+      current = Array.isArray(dbList) ? dbList : this.getCachedDirectory({ isTestMode: modeFlag });
+    } catch {
+      current = this.getCachedDirectory({ isTestMode: modeFlag });
+    }
+
+    const nextList = [...current];
+    const touchedKeys = [];
+
+    for (const raw of list) {
+      const cleanName = String(
+        raw.customer_name || raw.customerName || raw.store_branch || ''
+      ).trim();
+      if (isPlaceholderCustomerName(cleanName)) continue;
+
+      const pickupAddress = String(
+        raw.pickup_address ?? raw.pickupAddress ?? raw.destination_address ?? ''
+      ).trim();
+      const contactPerson = String(
+        raw.contact_person ?? raw.contactPerson ?? raw.destination_contact_person ?? ''
+      ).trim();
+      const contactEmail = String(
+        raw.contact_email ?? raw.contactEmail ?? raw.destination_contact_email ?? ''
+      ).trim();
+      const contactPhone = String(
+        raw.contact_phone ?? raw.contactPhone ?? raw.destination_contact_phone ?? ''
+      ).trim();
+      const emailTo = normalizeEmailString(raw.email_to ?? raw.customer_email_to ?? '');
+      const emailCc = normalizeEmailString(raw.email_cc ?? raw.customer_email_cc ?? '');
+      const notes = String(raw.notes ?? '').trim();
+
+      if (!pickupAddress && !contactEmail && !emailTo && !emailCc) continue;
+      if (!modeFlag && isBlockedLiveCustomerContact(cleanName, emailTo, emailCc, contactEmail)) continue;
+
+      const targetKey = normalizeCustomerKey(cleanName);
+      const prevIdx = nextList.findIndex(
+        (c) => (raw.id && c.id === raw.id) || normalizeCustomerKey(c.customer_name) === targetKey
+      );
+      const prev = prevIdx >= 0 ? nextList[prevIdx] : null;
+      const merged = {
+        id:
+          (raw.id && String(raw.id).trim()) ||
+          prev?.id ||
+          `cust_${targetKey.replace(/[^a-z0-9]+/g, '_')}_${Date.now().toString(36)}`,
+        customer_name: cleanName,
+        pickup_address: explicitEdit ? pickupAddress : (pickupAddress || prev?.pickup_address || ''),
+        contact_person: explicitEdit ? contactPerson : (contactPerson || prev?.contact_person || ''),
+        contact_email: explicitEdit ? contactEmail : (contactEmail || prev?.contact_email || ''),
+        contact_phone: explicitEdit ? contactPhone : (contactPhone || prev?.contact_phone || ''),
+        email_to: explicitEdit ? emailTo : (emailTo || prev?.email_to || ''),
+        email_cc: explicitEdit ? emailCc : (emailCc || prev?.email_cc || ''),
+        notes: explicitEdit ? notes : (notes || prev?.notes || ''),
+        email_enabled:
+          typeof raw.email_enabled === 'boolean'
+            ? raw.email_enabled
+            : (prev ? prev.email_enabled !== false : true),
+        updated_at: new Date().toISOString()
+      };
+
+      if (prevIdx >= 0) {
+        nextList[prevIdx] = merged;
+      } else {
+        nextList.push(merged);
+      }
+      touchedKeys.push(targetKey);
+    }
+
+    if (touchedKeys.length === 0) {
+      return { savedByKey: new Map(), directory: current };
+    }
+
+    const persisted = await persistDirectoryToDb(nextList, modeFlag);
+    const savedByKey = new Map();
+    for (const k of touchedKeys) {
+      const found = persisted.find((c) => normalizeCustomerKey(c.customer_name) === k);
+      if (found) savedByKey.set(k, found);
+    }
+    return { savedByKey, directory: persisted };
   },
 
   async deleteContact(idOrName, { isTestMode = false } = {}) {
@@ -433,8 +527,8 @@ export const customerDirectoryService = {
       const contactPhone = String(pickupMeta.destination_contact_phone || '').trim();
       const emailTo = normalizeEmailString(pickupMeta.customer_email_to || row.ae_email || '');
       const emailCc = normalizeEmailString(pickupMeta.customer_email_cc || '');
-      if (!pickupAddress && !emailTo && !emailCc) continue;
-      if (!modeFlag && isBlockedLiveCustomerContact(custName, emailTo, emailCc)) continue;
+      if (!pickupAddress && !contactEmail && !emailTo && !emailCc) continue;
+      if (!modeFlag && isBlockedLiveCustomerContact(custName, emailTo, emailCc, contactEmail)) continue;
 
       const key = normalizeCustomerKey(custName);
       if (!key) continue;

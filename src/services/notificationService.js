@@ -17,6 +17,10 @@ import { authService } from './authService';
 import { inviteService } from './inviteService';
 import { supplierDirectoryService } from './supplierDirectoryService';
 import {
+  mergeAndDeduplicateRecipients,
+  normalizeCustomerDirectoryKey
+} from '../utils/customerDirectoryHelpers';
+import {
   DEFAULT_SANDBOX_EMAIL,
   DEFAULT_FOLLOWUP_CONFIG,
   DEFAULT_MATRIX_SEND_TIME_PHT,
@@ -3593,12 +3597,17 @@ export const notificationService = {
       first?.ai_document_metadata?.customer_pickup?.destination_contact_person ||
       ''
     ).trim();
+    const destContactEmail = String(
+      dispatchInfo.destination_contact_email ||
+      first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
+      ''
+    ).trim();
     const destContactPhone = String(
       dispatchInfo.destination_contact_phone ||
       first?.ai_document_metadata?.customer_pickup?.destination_contact_phone ||
       ''
     ).trim();
-    const destContactDisplay = [destContactPerson, destContactPhone].filter(Boolean).join(' • ');
+    const destContactDisplay = [destContactPerson, destContactEmail || destContactPhone].filter(Boolean).join(' • ');
 
     const dispatchedAtRaw = dispatchInfo.dispatched_at || first?.ai_document_metadata?.customer_pickup?.dispatched_at || new Date();
     const eventTimeStr = formatDateTimeYmdHm(dispatchedAtRaw);
@@ -3728,7 +3737,7 @@ export const notificationService = {
                 </div>
                 ${destContactDisplay ? `
                 <div class="row">
-                  <div class="col-label">Site Contact Person / Phone:</div>
+                  <div class="col-label">Site Contact Person / Email:</div>
                   <div class="col-val">${escapeEmailHtml(destContactDisplay)}</div>
                 </div>` : ''}
                 <div class="row">
@@ -3868,21 +3877,41 @@ export const notificationService = {
       dispatchInfo.customer_email_cc ||
       first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
       '';
+    const resolvedSiteContactEmail = String(
+      dispatchInfo.destination_contact_email ||
+      first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
+      ''
+    ).trim();
     const config = this.resolveCompanyConfig(first, 'pickup_debit_claim', testActive);
     const sandboxEmail = this.getTestSandboxEmail();
     const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
-    const extraTo = splitEmailListPreserveSynthetic(resolvedCustomerTo);
-    const extraCc = splitEmailListPreserveSynthetic(resolvedCustomerCc);
-    const toList = Array.from(new Set([...(baseProfile.toList || []), ...extraTo]));
-    const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...extraCc])).filter((e) => !toList.includes(e));
+    const dedupCustomer = mergeAndDeduplicateRecipients({
+      to: resolvedCustomerTo,
+      extraTo: resolvedSiteContactEmail,
+      cc: resolvedCustomerCc
+    });
+    const extraTo = dedupCustomer.toList;
+    const extraCc = dedupCustomer.ccList;
+    const mergedAll = mergeAndDeduplicateRecipients({
+      to: baseProfile.toList || [],
+      extraTo,
+      cc: baseProfile.ccList || [],
+      extraCc
+    });
+    const toList = mergedAll.toList;
+    const ccList = mergedAll.ccList;
 
     const liveBaseProfile = testActive ? this.getEmailProfile('pickup_debit_claim', false) : null;
-    const livePreviewTo = testActive
-      ? Array.from(new Set([...(liveBaseProfile?.toList || []), ...extraTo]))
-      : [];
-    const livePreviewCc = testActive
-      ? Array.from(new Set([...(liveBaseProfile?.ccList || []), ...extraCc])).filter((e) => !livePreviewTo.includes(e))
-      : [];
+    const mergedLivePreview = testActive
+      ? mergeAndDeduplicateRecipients({
+          to: liveBaseProfile?.toList || [],
+          extraTo,
+          cc: liveBaseProfile?.ccList || [],
+          extraCc
+        })
+      : { toList: [], ccList: [] };
+    const livePreviewTo = mergedLivePreview.toList;
+    const livePreviewCc = mergedLivePreview.ccList;
 
     const batchId = dispatchInfo.pickup_batch_id || 'PICKUP-BATCH';
     const customerLabel =
@@ -3898,8 +3927,9 @@ export const notificationService = {
       reports: list,
       dispatchInfo: {
         ...dispatchInfo,
-        customer_email_to: resolvedCustomerTo,
-        customer_email_cc: resolvedCustomerCc
+        destination_contact_email: resolvedSiteContactEmail,
+        customer_email_to: extraTo.join(', '),
+        customer_email_cc: extraCc.join(', ')
       },
       isTestMode: testActive,
       senderEmail: config?.senderEmail || ''
@@ -3957,6 +3987,171 @@ export const notificationService = {
       })
     });
     return res.json().catch(() => ({ success: res.ok }));
+  },
+
+  /**
+   * Sends separate, strictly scoped [Pickup Team Dispatched] emails per customer stop.
+   * Guarantees zero cross-customer data, photo, or recipient leakage in multi-customer driver trips.
+   */
+  async sendCustomerPickupDispatchEmailsByStop({
+    reports = [],
+    stops = [],
+    dispatchInfo = {},
+    isTestMode = false
+  } = {}) {
+    const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
+    if (list.length === 0) return { success: false, results: [], error: 'No RMAs provided.' };
+
+    const groups = [];
+    if (Array.isArray(stops) && stops.length > 0) {
+      const assignedIds = new Set();
+      stops.forEach((stop, idx) => {
+        const idSet = new Set((stop.reportIds || []).map((x) => String(x)));
+        const rmaSet = new Set((stop.rmaNumbers || []).map((x) => String(x).trim().toUpperCase()));
+        const stopReports = list.filter((r) => {
+          const byId = r?.id != null && idSet.has(String(r.id));
+          const byNum = r?.rma_number && rmaSet.has(String(r.rma_number).trim().toUpperCase());
+          return byId || byNum;
+        });
+        if (stopReports.length > 0) {
+          stopReports.forEach((r) => assignedIds.add(String(r.id ?? r.rma_number)));
+          groups.push({
+            reports: stopReports,
+            dispatchInfo: {
+              ...dispatchInfo,
+              stops: undefined,
+              destination_name: stop.destination_name || stopReports[0]?.ai_document_metadata?.customer_pickup?.destination_name || stopReports[0]?.store_branch || '',
+              destination_address: stop.destination_address || stopReports[0]?.ai_document_metadata?.customer_pickup?.destination_address || '',
+              destination_contact_person: stop.destination_contact_person || '',
+              destination_contact_email: stop.destination_contact_email || '',
+              customer_email_to: stop.customer_email_to || '',
+              customer_email_cc: stop.customer_email_cc || '',
+              pickup_batch_id: dispatchInfo.pickup_batch_id || stopReports[0]?.ai_document_metadata?.customer_pickup?.pickup_batch_id || '',
+              stop_index: idx + 1,
+              stop_count: stops.length
+            },
+            customerEmailTo: stop.customer_email_to || '',
+            customerEmailCc: stop.customer_email_cc || ''
+          });
+        }
+      });
+      const leftovers = list.filter((r) => !assignedIds.has(String(r.id ?? r.rma_number)));
+      if (leftovers.length > 0) {
+        groups.push({
+          reports: leftovers,
+          dispatchInfo: { ...dispatchInfo, stops: undefined },
+          customerEmailTo: dispatchInfo.customer_email_to || '',
+          customerEmailCc: dispatchInfo.customer_email_cc || ''
+        });
+      }
+    } else {
+      groups.push({
+        reports: list,
+        dispatchInfo,
+        customerEmailTo: dispatchInfo.customer_email_to || '',
+        customerEmailCc: dispatchInfo.customer_email_cc || ''
+      });
+    }
+
+    const results = [];
+    for (const grp of groups) {
+      const r = await this.sendCustomerPickupDispatchEmail({
+        reports: grp.reports,
+        dispatchInfo: grp.dispatchInfo,
+        isTestMode,
+        customerEmailTo: grp.customerEmailTo,
+        customerEmailCc: grp.customerEmailCc
+      });
+      results.push(r);
+    }
+    return {
+      success: results.every((r) => r?.success !== false),
+      sentCount: results.length,
+      results
+    };
+  },
+
+  /**
+   * Stage C safety helper: if a warehouse arrival batch spans multiple distinct customer stops
+   * (e.g. from a multi-customer driver trip), sends a separate arrival email per customer stop
+   * so Customer A and Customer B never receive each other's RMAs or emails.
+   */
+  async sendCustomerWarehouseArrivalEmailsByStop({
+    reports = [],
+    receiptSummary = [],
+    dispatchInfo = {},
+    warehousePhotos = [],
+    isTestMode = false,
+    customerEmailTo = '',
+    customerEmailCc = ''
+  } = {}) {
+    const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
+    if (list.length === 0) return { success: false, results: [] };
+
+    const groupMap = new Map();
+    for (const rep of list) {
+      const cp = rep?.ai_document_metadata?.customer_pickup || {};
+      const stopKey =
+        String(cp.pickup_stop_id || '').trim() ||
+        normalizeCustomerDirectoryKey(cp.destination_name || rep.store_branch || rep.reporter_name || '') ||
+        'default';
+      if (!groupMap.has(stopKey)) groupMap.set(stopKey, []);
+      groupMap.get(stopKey).push(rep);
+    }
+
+    const groups = Array.from(groupMap.values());
+    if (groups.length <= 1) {
+      const singleRes = await this.sendCustomerWarehouseArrivalEmail({
+        reports: list,
+        receiptSummary,
+        dispatchInfo,
+        warehousePhotos,
+        isTestMode,
+        customerEmailTo,
+        customerEmailCc
+      });
+      return { success: singleRes?.success !== false, sentCount: 1, results: [singleRes] };
+    }
+
+    const summaryArr = Array.isArray(receiptSummary) ? receiptSummary : [];
+    const results = [];
+    for (const grpReports of groups) {
+      const firstRep = grpReports[0] || {};
+      const cp = firstRep?.ai_document_metadata?.customer_pickup || {};
+      const grpIds = new Set(grpReports.map((r) => String(r.id ?? r.rma_number)));
+      const grpRmaNums = new Set(grpReports.map((r) => String(r.rma_number || '').trim().toUpperCase()));
+      const grpSummary = summaryArr.filter(
+        (s) =>
+          (s?.id != null && grpIds.has(String(s.id))) ||
+          (s?.rma_number && grpRmaNums.has(String(s.rma_number).trim().toUpperCase()))
+      );
+      const dedupRecip = mergeAndDeduplicateRecipients({
+        to: cp.customer_email_to || firstRep.ae_email || '',
+        extraTo: cp.destination_contact_email || '',
+        cc: cp.customer_email_cc || ''
+      });
+      const r = await this.sendCustomerWarehouseArrivalEmail({
+        reports: grpReports,
+        receiptSummary: grpSummary,
+        dispatchInfo: {
+          ...dispatchInfo,
+          ...cp,
+          destination_name: cp.destination_name || firstRep.store_branch || firstRep.reporter_name || '',
+          customer_email_to: dedupRecip.toList.join(', '),
+          customer_email_cc: dedupRecip.ccList.join(', ')
+        },
+        warehousePhotos,
+        isTestMode,
+        customerEmailTo: dedupRecip.toList.join(', '),
+        customerEmailCc: dedupRecip.ccList.join(', ')
+      });
+      results.push(r);
+    }
+    return {
+      success: results.every((r) => r?.success !== false),
+      sentCount: results.length,
+      results
+    };
   },
 
   /**
