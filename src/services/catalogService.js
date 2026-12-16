@@ -1041,7 +1041,11 @@ export const catalogService = {
             if (mockProd) {
               return { status: 'found', product: mockProd, source: 'verified_catalog' };
             }
-            return { status: 'not_found', product: null };
+            return {
+              status: 'not_found',
+              product: null,
+              previousPendingReport: json.previousPendingReport || null
+            };
           }
           lastProxyError = json?.message || 'Unexpected response from catalog lookup';
         } else {
@@ -1203,7 +1207,8 @@ export const catalogService = {
 
     // Only report confirmed unregistered if BOTH Saved Products and Live Catalog API responded cleanly
     if (supaRes.healthy && erplyRes.healthy) {
-      return { status: 'not_found', product: null };
+      const previousPendingReport = await this._findPreviousPendingDescription(clean);
+      return { status: 'not_found', product: null, previousPendingReport };
     }
 
     return {
@@ -1212,6 +1217,48 @@ export const catalogService = {
       retryable: true,
       error: lastProxyError || supaRes.error || erplyRes.error || 'Could not reach product catalog. Please retry.'
     };
+  },
+
+  async _findPreviousPendingDescription(cleanBarcode) {
+    if (!cleanBarcode) return null;
+    try {
+      const { data } = await withTimeout(
+        supabase
+          .from('rma_reports')
+          .select('name, unit_name, status, rma_number, notes, ai_document_metadata, created_at')
+          .eq('barcode', cleanBarcode)
+          .not('status', 'eq', 'deleted')
+          .order('created_at', { ascending: false })
+          .limit(10),
+        1200,
+        'Previous pending barcode lookup'
+      );
+      const rows = Array.isArray(data) ? data : [];
+      for (const row of rows) {
+        if (!row || isTrashedRecord(row) || isTestRecord(row)) continue;
+        const rawName = String(row.name || '').trim();
+        const lower = rawName.toLowerCase();
+        if (
+          !rawName ||
+          lower === String(cleanBarcode).trim().toLowerCase() ||
+          lower.startsWith('unidentified') ||
+          lower.startsWith('unknown item') ||
+          lower.startsWith('awaiting') ||
+          lower.startsWith('[deleted]') ||
+          lower === 'n/a' ||
+          lower === 'unknown'
+        ) {
+          continue;
+        }
+        return {
+          name: rawName,
+          unit_name: row.unit_name ? String(row.unit_name).trim() : null
+        };
+      }
+      return null;
+    } catch {
+      return null;
+    }
   },
 
   async findProduct(barcodeOrQuery, options = {}) {
@@ -1580,7 +1627,9 @@ export const catalogService = {
     const incomingFields = {
       name: name ? name.trim() : existingRow?.name,
       code: cleanCode !== undefined ? cleanCode : existingRow?.code,
-      supplier_name: supplierName ? supplierName.trim() : existingRow?.supplier_name,
+      supplier_name: supplierName !== undefined
+        ? (String(supplierName || '').trim() || 'Pending Assignment')
+        : existingRow?.supplier_name,
       price: price !== undefined ? Number(price || 0) : existingRow?.price,
       price_with_vat: priceWithVat !== undefined ? Number(priceWithVat || price || 0) : existingRow?.price_with_vat,
       brand_name: resolvedBrand !== undefined ? resolvedBrand : existingRow?.brand_name,
@@ -3189,7 +3238,24 @@ export const catalogService = {
   /**
    * ADMIN ACTION: Fill in details for an unknown barcode, including optional product reference image.
    */
-  async updateBarcodeDetails({ barcode, code, name, supplierName, price, priceWithVat, brandName, unitName, pieces_per_case, piecesPerCase, imageUrl, aeName, aeEmail, company }) {
+  async updateBarcodeDetails({
+    barcode,
+    code,
+    name,
+    supplierName,
+    price,
+    priceWithVat,
+    brandName,
+    unitName,
+    pieces_per_case,
+    piecesPerCase,
+    imageUrl,
+    aeName,
+    aeEmail,
+    company,
+    targetReportIds = null,
+    applyToAllMatching = true
+  }) {
     const cleanBarcode = String(barcode || '').trim();
     if (!cleanBarcode) throw new Error('Barcode is required to update details.');
 
@@ -3225,25 +3291,68 @@ export const catalogService = {
       console.warn('Product catalog update notice:', err.message);
     }
 
-    // 2. Fetch all pending reports matching this barcode so we can dispatch the official RMA notification email
+    // 2. Fetch active Live reports matching this exact barcode (column-scoped, never SELECT *)
+    const cleanTargetIds = Array.isArray(targetReportIds)
+      ? Array.from(new Set(targetReportIds.filter((id) => id !== null && id !== undefined && String(id).trim() !== '')))
+      : [];
+
+    const isInvalidOrBlankSku = (codeVal, bcVal) => {
+      const c = String(codeVal || '').trim();
+      if (!c || c === '—') return true;
+      const lower = c.toLowerCase();
+      if (lower === 'awaiting sku' || lower === 'unassigned' || lower.includes('awaiting') || lower.includes('unidentified')) {
+        return true;
+      }
+      if (bcVal && c === bcVal) return true;
+      return false;
+    };
+
+    let eligibleReports = [];
     let pendingReportsToNotify = [];
     try {
-      const { data: matchedReports } = await supabase
+      let query = supabase
         .from('rma_reports')
         .select(RMA_REPORTS_LIST_SELECT_COLUMNS)
         .eq('barcode', cleanBarcode)
-        .or('status.eq.pending_admin_details,name.ilike.%unidentified%');
-      if (matchedReports && matchedReports.length > 0) {
-        pendingReportsToNotify = matchedReports;
+        .not('status', 'eq', 'deleted')
+        .limit(200);
+
+      if (!applyToAllMatching && cleanTargetIds.length > 0) {
+        query = query.in('id', cleanTargetIds);
       }
+
+      const { data: matchedReports } = await query;
+      const activeLiveMatches = (Array.isArray(matchedReports) ? matchedReports : []).filter(
+        (rep) => rep && !isTrashedRecord(rep) && !isArchivedRecord(rep) && !isTestRecord(rep)
+      );
+
+      eligibleReports = activeLiveMatches.filter((rep) => {
+        if (!applyToAllMatching && cleanTargetIds.length > 0) {
+          return cleanTargetIds.some((tid) => String(tid) === String(rep.id));
+        }
+        const isPendingOrUnidentified =
+          rep.status === 'pending_admin_details' ||
+          String(rep.name || '').toLowerCase().includes('unidentified');
+        if (isPendingOrUnidentified) return true;
+        if (isInvalidOrBlankSku(rep.code || rep.sku, cleanBarcode)) return true;
+        if (updates.code && String(rep.code || '').trim().toLowerCase() === updates.code.toLowerCase()) return true;
+        return false;
+      });
+
+      pendingReportsToNotify = eligibleReports.filter(
+        (rep) =>
+          rep.status === 'pending_admin_details' ||
+          String(rep.name || '').toLowerCase().includes('unidentified')
+      );
     } catch (e) {
       console.warn('Notice querying pending rma_reports:', e.message);
     }
 
-    // 3. Update all pending RMA reports that referenced this barcode.
+    // 3. Batch-update all eligible RMA reports sharing this exact barcode.
     // Strict Customer Hub vs Supplier RTV separation: NEVER backfill catalog supplier_name onto customer_inbound RMAs!
+    let updatedCount = 0;
     try {
-      const commonBackfill = {
+      const commonFields = {
         code: updates.code,
         name: updates.name,
         price: updates.price,
@@ -3251,30 +3360,86 @@ export const catalogService = {
         unit_name: updates.unit_name,
         ae_name: updates.ae_name,
         ae_email: updates.ae_email,
-        company: updates.company,
-        status: 'pending'
+        company: updates.company
       };
-      await supabase
-        .from('rma_reports')
-        .update({
-          ...commonBackfill,
-          supplier_name: updates.supplier_name
-        })
-        .eq('barcode', cleanBarcode)
-        .eq('status', 'pending_admin_details')
-        .eq('rma_type', 'supplier_outbound');
 
-      await supabase
-        .from('rma_reports')
-        .update(commonBackfill)
-        .eq('barcode', cleanBarcode)
-        .eq('status', 'pending_admin_details')
-        .neq('rma_type', 'supplier_outbound');
+      const supplierPendingIds = [];
+      const supplierActiveIds = [];
+      const customerPendingIds = [];
+      const customerActiveIds = [];
+
+      for (const rep of eligibleReports) {
+        if (rep.id === null || rep.id === undefined) continue;
+        const isSupplier = rep.rma_type === 'supplier_outbound';
+        const isPendingAdmin = rep.status === 'pending_admin_details';
+        if (isSupplier && isPendingAdmin) supplierPendingIds.push(rep.id);
+        else if (isSupplier) supplierActiveIds.push(rep.id);
+        else if (isPendingAdmin) customerPendingIds.push(rep.id);
+        else customerActiveIds.push(rep.id);
+      }
+
+      const batchUpdates = [];
+      if (supplierPendingIds.length > 0) {
+        batchUpdates.push(
+          supabase
+            .from('rma_reports')
+            .update({ ...commonFields, supplier_name: updates.supplier_name, status: 'pending' })
+            .in('id', supplierPendingIds)
+        );
+      }
+      if (supplierActiveIds.length > 0) {
+        batchUpdates.push(
+          supabase
+            .from('rma_reports')
+            .update({ ...commonFields, supplier_name: updates.supplier_name })
+            .in('id', supplierActiveIds)
+        );
+      }
+      if (customerPendingIds.length > 0) {
+        batchUpdates.push(
+          supabase
+            .from('rma_reports')
+            .update({ ...commonFields, status: 'pending' })
+            .in('id', customerPendingIds)
+        );
+      }
+      if (customerActiveIds.length > 0) {
+        batchUpdates.push(
+          supabase
+            .from('rma_reports')
+            .update(commonFields)
+            .in('id', customerActiveIds)
+        );
+      }
+
+      if (batchUpdates.length > 0) {
+        await Promise.all(batchUpdates);
+        updatedCount =
+          supplierPendingIds.length +
+          supplierActiveIds.length +
+          customerPendingIds.length +
+          customerActiveIds.length;
+      } else if (applyToAllMatching) {
+        // Fallback safety net if no IDs matched the pre-query
+        await supabase
+          .from('rma_reports')
+          .update({ ...commonFields, supplier_name: updates.supplier_name, status: 'pending' })
+          .eq('barcode', cleanBarcode)
+          .eq('status', 'pending_admin_details')
+          .eq('rma_type', 'supplier_outbound');
+
+        await supabase
+          .from('rma_reports')
+          .update({ ...commonFields, status: 'pending' })
+          .eq('barcode', cleanBarcode)
+          .eq('status', 'pending_admin_details')
+          .neq('rma_type', 'supplier_outbound');
+      }
     } catch (e) {
       console.warn('Failed to backfill rma_reports:', e.message);
     }
 
-    this.notifyChange('barcode-verified', { barcode: cleanBarcode, updates });
+    this.notifyChange('barcode-verified', { barcode: cleanBarcode, updates, updatedCount });
 
     // 4. Automated RMA Alert dispatch: alert AE & configured TO/CC recipients for the newly verified RMA report(s)
     if (pendingReportsToNotify.length > 0) {
@@ -3313,7 +3478,7 @@ export const catalogService = {
       }
     }
 
-    return { success: true };
+    return { success: true, updatedCount };
   },
 
   /**

@@ -500,7 +500,7 @@ export default function ProductSearchTab({ onInspectProduct, onImportToCatalog }
 
                       {/* 7. Supplier */}
                       <td className="py-3 px-4 text-slate-700 dark:text-slate-300 font-semibold truncate max-w-[140px]">
-                        {item.supplierName || 'Savemore'}
+                        {item.supplierName || 'Pending Assignment'}
                       </td>
 
                       {/* 8. Source */}
@@ -619,7 +619,7 @@ export default function ProductSearchTab({ onInspectProduct, onImportToCatalog }
                       <div className="text-right">
                         <span className="text-[10px] text-slate-400 dark:text-slate-500 block font-medium">Supplier</span>
                         <span className="font-bold text-slate-700 dark:text-slate-300 truncate max-w-[120px] block">
-                          {item.supplierName || 'Savemore'}
+                          {item.supplierName || 'Pending Assignment'}
                         </span>
                       </div>
                     </div>

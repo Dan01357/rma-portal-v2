@@ -56,7 +56,7 @@ function mapSuggestionProduct(item, defaultSource, isCatalog) {
  * - Strictly no fake/auto-generated images or data
  */
 export default function ProductAutoSuggest({
-  mode = 'name', // 'name' | 'code'
+  mode = 'name', // 'name' | 'code' | 'barcode'
   value = '',
   onChange,
   onSelectProduct,
@@ -66,7 +66,10 @@ export default function ProductAutoSuggest({
   name,
   required = false,
   error = null,
-  disabled = false
+  disabled = false,
+  readOnly = false,
+  title,
+  dataTestId
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
@@ -152,7 +155,8 @@ export default function ProductAutoSuggest({
 
     if (lastSelected && (
       (mode === 'name' && query.toLowerCase() === (lastSelected.name || '').toLowerCase()) ||
-      (mode === 'code' && query.toLowerCase() === (lastSelected.code || lastSelected.sku || '').toLowerCase())
+      (mode === 'code' && query.toLowerCase() === (lastSelected.code || lastSelected.sku || '').toLowerCase()) ||
+      (mode === 'barcode' && query.toLowerCase() === (lastSelected.barcode || '').toLowerCase())
     )) {
       if (abortControllerRef.current) abortControllerRef.current.abort();
       setIsOpen(false);
@@ -177,6 +181,16 @@ export default function ProductAutoSuggest({
         return pName.includes(cleanLower) || pCode.includes(cleanLower) || pBarcode.includes(cleanLower);
       })
       .map(p => mapSuggestionProduct(p, 'Master Catalog', true));
+
+    if (mode === 'barcode' && localMatches.length > 1) {
+      localMatches.sort((a, b) => {
+        const aBc = String(a.barcode || '').toLowerCase();
+        const bBc = String(b.barcode || '').toLowerCase();
+        const aScore = aBc === cleanLower ? 0 : (aBc.startsWith(cleanLower) ? 1 : (aBc.includes(cleanLower) ? 2 : 3));
+        const bScore = bBc === cleanLower ? 0 : (bBc.startsWith(cleanLower) ? 1 : (bBc.includes(cleanLower) ? 2 : 3));
+        return aScore - bScore;
+      });
+    }
 
     if (localMatches.length > 0 && userTypedRef.current) {
       setSuggestions(localMatches.slice(0, 20));
@@ -268,7 +282,7 @@ export default function ProductAutoSuggest({
       const cleanSku = (product.code && product.code !== product.barcode) 
         ? product.code 
         : ((product.sku && product.sku !== product.barcode) ? product.sku : '');
-      onChange(mode === 'code' ? cleanSku : product.name);
+      onChange(mode === 'code' ? cleanSku : (mode === 'barcode' ? (product.barcode || '') : product.name));
     }
   };
 
@@ -306,9 +320,13 @@ export default function ProductAutoSuggest({
           type="text"
           autoComplete="off"
           disabled={disabled}
+          readOnly={readOnly}
+          title={title}
+          data-testid={dataTestId}
           required={required}
           value={value}
           onChange={(e) => {
+            if (disabled || readOnly) return;
             userTypedRef.current = true;
             onChange(e.target.value);
             setLastSelected(null);
@@ -332,7 +350,7 @@ export default function ProductAutoSuggest({
             }, 180);
           }}
           onKeyDown={handleKeyDown}
-          placeholder={placeholder || (mode === 'code' ? 'e.g. P124124141' : 'e.g. Oishi Popcorn Chocolate 60g')}
+          placeholder={placeholder || (mode === 'code' ? 'e.g. P124124141' : (mode === 'barcode' ? 'e.g. 4800016551857' : 'e.g. Oishi Popcorn Chocolate 60g'))}
           className={`${className} ${isLoading ? 'pr-8' : ''}`}
         />
 

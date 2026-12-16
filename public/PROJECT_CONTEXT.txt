@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-16T01:17:16.010Z
+Generated At: 2026-12-16T04:18:46.534Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -171,6 +171,7 @@ rma-portal-v2/
 │   │   ├── .graphify_labels.pending.json
 │   │   ├── .graphify_partition_cache.json
 │   │   ├── .graphify_root
+│   │   ├── .rebuild.lock
 │   │   ├── GRAPH_REPORT.md
 │   │   ├── graph.html
 │   │   ├── graph.json
@@ -320,6 +321,7 @@ rma-portal-v2/
 │   │   ├── unit/
 │   │   │   │   ├── auditMatrixUpgrade.test.mjs
 │   │   │   │   ├── barcodeLookupReliability.test.mjs
+│   │   │   │   ├── batch20261216Features.test.mjs
 │   │   │   │   ├── cloneToTestMode.test.mjs
 │   │   │   │   ├── customerDirectoryAndDispatch.test.mjs
 │   │   │   │   ├── customerHubStageOverhaul.test.mjs
@@ -362,6 +364,7 @@ rma-portal-v2/
 │   │   ├── 23-rma-submission-reliability.spec.js
 │   │   ├── 24-mobile-sku-search-and-catalog-sync.spec.js
 │   │   ├── 25-weekly-supplier-reports.spec.js
+│   │   ├── 26-batch-2026-12-16-verification.spec.js
 │   │   ├── 26-clone-live-to-test-mode.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
@@ -5791,6 +5794,22 @@ Each test scenario defines:
 > - **Item #73 (2026-12-15):** **✅ FINISHED / COMPLETED** — RMA Submission Reliability (Fast-Lane DB Save, Idempotent Zero-Duplicate Retry, Guaranteed Remote DB Photos & Thumbnails, Working Retry All, & `online` Auto-Resume) verified with zero-egress Playwright (`tests/23-rma-submission-reliability.spec.js`, 1/1 passed) & unit tests (`tests/unit/rmaSubmissionReliability.test.mjs`, 6/6 passed), plus `npm run lint:undef` (0/142 errors).
 > - **Item #74 (2026-12-15):** **✅ FINISHED / COMPLETED** — Mobile SKU Assignment Search UX (8px Touch-Scroll vs. Tap, Barcode Search in Coworker API `ean_code`/`code2`, `AbortController` Non-Lagging Spinner) & Admin Catalog Edit Propagation (Linked RMA Description Sync Without Email Spam + Zero Duplicate Identical Versions) verified with zero-egress Playwright (`tests/24-mobile-sku-search-and-catalog-sync.spec.js`, 2/2 passed) & unit tests (`tests/unit/productVersioning.test.mjs` + `tests/unit/barcodeLookupReliability.test.mjs` + `tests/unit/skuSearchAndCatalogSync.test.mjs`, 14/14 passed), plus `npm run lint:undef` (0/143 errors).
 > - **Item #75 (2026-12-15):** **✅ FINISHED / COMPLETED** — Weekly Consolidated Supplier RMA Report (Genuine `ExcelJS`-verified `.xlsx`, Non-VAT & 12% VAT Pricing + Debit Claims/Replacements Alignment, All Time / Rolling / Custom Date Range Persistence, 120-Supplier Scalability & Per-Supplier Overrides, and Strict Live vs. Test Isolation) verified with zero-egress Playwright (`tests/25-weekly-supplier-reports.spec.js`, 3/3 passed across Desktop `1440×900` & Mobile `390×844`; full regression pass `tests/20`–`25`, 12/12 passed), full unit test suite (87/87 passed, including real `ExcelJS` workbook parsing + updated `customerSupplierSeparation` & `dailyFollowUpHandler` assertions), and `npm run lint:undef` (0/144 errors).
+> - **Item #76 (2026-12-16):** **✅ FINISHED / COMPLETED** — 5 Operational UX & Catalog Reliability Features (Saved Products clear supplier → `"Pending Assignment"`, Admin Barcode SKU AutoSuggest for `super_admin`/`admin`/`inventory_staff`, Test Mode Sandbox Multi-Select Live-to-Test Batch Cloning, Public Portal Unregistered Barcode Prior-Report Description Auto-Populate, and Awaiting SKU Exact-Barcode Batch Assignment with Count Confirmation) verified with zero-egress Playwright (`tests/26-batch-2026-12-16-verification.spec.js`, 2/2 passed), full unit test suite (`tests/unit/*.test.mjs`, 103/103 passed), and `npm run lint:undef` (0/147 errors).
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-16 (Item #76 — SKIP)
+- **Status:** ✅ Verified via zero-egress Playwright (`tests/26-batch-2026-12-16-verification.spec.js`, 2/2 passed), Unit Tests (`tests/unit/batch20261216Features.test.mjs` + full `tests/unit/*.test.mjs`, 103/103 passed), `npm run lint:undef` (0/147 errors), and production build (`npm run build`)
+
+### 76. Operational UX & Catalog Reliability Batch (5 Features)
+- **Files Changed:** `src/components/ProductEditModal.jsx`, `src/components/SavedProductsTab.jsx`, `src/components/ProductSearchTab.jsx`, `src/utils/catalogRmaSync.js`, `src/components/ProductAutoSuggest.jsx`, `src/components/QuickRMAActionModal.jsx`, `src/services/cloneToTestModeService.js`, `src/components/CloneFromLiveModal.jsx`, `src/components/TestModeSandboxTab.jsx`, `api/_lib/lookupHandler.js`, `src/services/catalogService.js`, `src/components/PendingBarcodesModal.jsx`, `src/App.jsx`, `api/_lib/openapiRegistry.js`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `tests/unit/batch20261216Features.test.mjs`, `tests/26-batch-2026-12-16-verification.spec.js`
+- **Unit Verification:** Full suite `tests/unit/*.test.mjs` (103/103 passed, including 5 dedicated assertions in `tests/unit/batch20261216Features.test.mjs`).
+- **What to Verify with Playwright:**
+  1. **Saved Products — Clear Supplier → `"Pending Assignment"`**: Edit a saved product in `ProductEditModal`, clear Supplier Name, save → assert `SavedProductsTab` immediately displays amber `"Pending Assignment"` badge (never retaining old supplier or `'Savemore'`).
+  2. **Admin SKU Matching by Barcode**: Type a partial/full barcode in `ProductEditModal` (`[data-testid="product-edit-barcode-input"]`) or `QuickRMAActionModal` (`[data-testid="quick-rma-barcode-input"]`, enabled for `super_admin`, `admin`, and `inventory_staff`) → assert `[data-testid="product-autosuggest-dropdown"]` renders matching catalog items and auto-populates SKU, description, price, and barcode on selection.
+  3. **Test Mode Sandbox — Multi-Select Live-to-Test Batch Cloning**: Open **Import from Live** (`[data-testid="sandbox-import-from-live-btn"]`) → check 2+ Live RMAs → assert `[data-testid="clone-batch-action-bar"]` appears with `Clone Selected (N) to Test Mode` → click and assert `[data-testid="clone-batch-result-banner"]` reports `Cloned N of N Live records to Test Mode` with unique `-TEST-` IDs and a single data refresh.
+  4. **Public Portal — Auto-Populate Description for Unregistered Barcodes**: Enter an unregistered barcode (`4800888777666`) that was previously reported in Live `rma_reports` → assert `[data-testid="barcode-unregistered-banner"]` displays `Previously reported description auto-filled` and `[data-testid="intake-item-name-input"]` auto-fills the description while ignoring Test Mode/deleted/placeholder rows.
+  5. **Awaiting SKU Queue — Exact-Barcode Batch SKU Assignment**: Open **Awaiting SKU** (`PendingBarcodesModal`) with 3 pending RMAs sharing an exact barcode → assert `[data-testid="pending-shared-barcode-badge"]` (`3 RMAs share this barcode`), `[data-testid="pending-batch-sku-banner"]`, and `[data-testid="pending-batch-confirm-box"]` showing exact RMA count before confirming, then verify all 3 RMAs receive the assigned SKU while Customer Hub `supplier_name` stays strictly `null`.
 
 ---
 
@@ -6779,7 +6798,11 @@ flowchart TD
 The Admin Workspace provides 4 crystal-clear, segregated operational hubs:
 1. **Saved Products Catalog** (`adminActiveTab === 'products'`): Verified master SKU catalog with multi-vendor auto-suggest, ERP sync, **Same-Row Barcode/SKU Versioning (Case A)**, **Cross-Barcode Old/New Transition Linking (Case B)**, and **Display-Only Multi-Supplier Visibility**.
    - **Case A (Same Barcode, Changed SKU / Price / Name / Info):** Kept on **one single row** per barcode. Both old and new versions are preserved in `sku_versions` with a selectable **Default** (`default_version_id`) mirrored to top-level columns so future barcode scans automatically prefill and save using the active Default version. Re-saving an unchanged product never creates duplicate identical versions (`Version 2`..`Version 4`), and editing a product's canonical description automatically updates linked RMAs sharing that barcode and matching/blank SKU (preserving existing status, Customer Hub vs. Supplier RTV isolation, and never touching different-SKU historical RMAs or spamming duplicate RMA emails).
-   - **Mobile-Safe Barcode & SKU Auto-Suggest (`ProductAutoSuggest`):** Supports searching by **Barcode** (`ean_code` / `code2`), **SKU** (`code`), or **Description** across both Saved Products and Coworker's Live Catalog API in parallel, with an 8px touch-scroll-vs-tap threshold so scrolling mobile search results never accidentally selects an item, plus `AbortController` request cancellation for a responsive spinner.
+   - **Mobile-Safe Barcode & SKU Auto-Suggest (`ProductAutoSuggest`):** Supports searching by **Barcode** (`mode="barcode"` in both `ProductEditModal` and `QuickRMAActionModal` for `super_admin`, `admin`, and `inventory_staff`), **SKU** (`code`), or **Description** (`name`) across both Saved Products and Coworker's Live Catalog API in parallel, with an 8px touch-scroll-vs-tap threshold so scrolling mobile search results never accidentally selects an item, plus `AbortController` request cancellation for a responsive spinner.
+   - **Honest Supplier Clearing & `"Pending Assignment"` Display:** Deleting/clearing a Saved Product's Supplier Name in `ProductEditModal` explicitly persists `"Pending Assignment"` (never reverting to `'Savemore'` or historical RMA suppliers) and immediately displays an amber `"Pending Assignment"` badge in both Table and Grid views.
+   - **Awaiting SKU Exact-Barcode Batch Assignment (`PendingBarcodesModal`):** When multiple pending RMAs share the exact same unknown barcode, the queue highlights the shared RMA count (`N RMAs share this barcode`), lists affected RMA numbers inside the details form, and requires explicit count confirmation before batch-updating all matching pending RMAs together (strictly preserving Customer Hub vs. Supplier RTV `supplier_name` isolation).
+   - **Public Portal Unregistered-Barcode Description Reuse (`api/_lib/lookupHandler.js`):** When a scanned barcode is confirmed unregistered in both Saved Products and Live Catalog API, a single column-scoped `LIMIT 10` Live `rma_reports` lookup auto-populates the most recently reported real item description (ignoring deleted, Test Mode, and placeholder entries) so dock staff do not retype the same item name repeatedly.
+   - **Test Mode Sandbox Multi-Select Live-to-Test Cloning (`CloneFromLiveModal` + `cloneToTestModeService.cloneBatchToTestMode`):** Super Admins can multi-select Live records (or Select All Visible) and batch-clone them into Test Mode Sandbox with unique `-TEST-` reference numbers, live progress feedback, and a single post-batch data refresh.
    - **Case B (Changed Barcode, Same SKU / Info):** Saved as separate rows per barcode (`1 SKU → Many Barcodes`) with explicit **Old Barcode ↔ New Barcode** transition badges (`barcode_role`, `replaces_barcode`, `replaced_by_barcode`, plus chronological fallback for legacy shared-SKU rows) and clickable jump-to-barcode links on both rows.
    - **Display-Only Multi-Supplier Clarity:** Visually distinguishes single-supplier items from multi-supplier items (`N Suppliers` indicator + Primary catalog supplier + additional suppliers seen in existing records, with `+N more` overflow toggle) strictly for operator visibility without altering supplier resolution, emailing, or `Pending Assignment` rules.
 2. **Customer RMA Hub (Inbound Logistics & Credit Memos Ledger)** (`adminActiveTab === 'customer_reports'`): Unified inbound returns (`rma_type: 'customer_inbound'`), billing document matching (`SI#`/`DR#`/`PO#`), Pickup Team Dispatch (backed by **Customer Directory** pickup destinations, exact addresses, Timestamp Camera proof photos, and enterprise `[Pickup Team Dispatched]` email notifications) → Warehouse Receipt → Resolution workflow, and an integrated **`Credit Memos Ledger`** sub-tab (in both Live Mode and Test Mode Sandbox) with 12% VAT math and multi-copy US Letter vouchers. **Strict Stream Isolation:** Customer Hub RMAs carry **zero** `supplier_name` or Supplier Directory linkage and never trigger the Supplier RTV 10-Calendar-Day Pickup Countdown; supplier assignment occurs **only** when explicitly forwarded to Supplier RTV.
@@ -18113,6 +18136,81 @@ export async function queryErplyCatalogParallel(
   };
 }
 
+function isUsablePendingDescription(rawName, cleanBarcode) {
+  const s = String(rawName || '').trim();
+  if (!s) return false;
+  if (cleanBarcode && s.toLowerCase() === String(cleanBarcode).trim().toLowerCase()) return false;
+  const lower = s.toLowerCase();
+  if (
+    lower.startsWith('unidentified') ||
+    lower.startsWith('unknown item') ||
+    lower.startsWith('awaiting') ||
+    lower.startsWith('[deleted]') ||
+    lower === 'n/a' ||
+    lower === 'unknown'
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function isExcludedReportForPendingLookup(row) {
+  if (!row) return true;
+  const status = String(row.status || '').toLowerCase();
+  if (status === 'deleted' || status === 'trashed') return true;
+  const rmaNum = String(row.rma_number || '').toUpperCase();
+  if (rmaNum.includes('-TEST-')) return true;
+  const notes = String(row.notes || '');
+  if (/\[TEST_MODE\]|\[TRASHED\]/i.test(notes)) return true;
+  const meta = row.ai_document_metadata && typeof row.ai_document_metadata === 'object' ? row.ai_document_metadata : null;
+  if (meta && (meta.is_test === true || meta.test_mode === true || meta.is_trashed === true || meta.trashed_at)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Column-scoped, bounded lookup on Live `rma_reports` for an unregistered barcode's
+ * most recently reported real item description so Public Portal reporters don't retype it.
+ */
+export async function findPreviousPendingDescription(
+  cleanBarcode,
+  { supabaseClient = supabase, timeoutMs = 1200 } = {}
+) {
+  if (!cleanBarcode || !supabaseClient || typeof supabaseClient.from !== 'function') return null;
+  let timerId = null;
+  try {
+    const queryWork = supabaseClient
+      .from('rma_reports')
+      .select('name, unit_name, status, rma_number, notes, ai_document_metadata, created_at')
+      .eq('barcode', cleanBarcode)
+      .not('status', 'eq', 'deleted')
+      .order('created_at', { ascending: false })
+      .limit(10);
+
+    const timeoutPromise = new Promise((resolve) => {
+      timerId = setTimeout(() => resolve({ data: [], error: null }), timeoutMs);
+    });
+
+    const res = await Promise.race([queryWork, timeoutPromise]);
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    for (const row of rows) {
+      if (isExcludedReportForPendingLookup(row)) continue;
+      if (isUsablePendingDescription(row.name, cleanBarcode)) {
+        return {
+          name: String(row.name).trim(),
+          unit_name: row.unit_name ? String(row.unit_name).trim() : null
+        };
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    if (timerId) clearTimeout(timerId);
+  }
+}
+
 /**
  * Public Secure Product Lookup Endpoint:
  * GET /api/v1/products/lookup?barcode=[barcode]&search=[search]
@@ -18517,11 +18615,19 @@ export function createLookupHandler(deps = {}) {
       }
 
       // 5. Confirmed not registered in BOTH Saved Products & Live Catalog API
+      // Check if this barcode was previously reported in a Live pending/unknown-barcode RMA
+      // so Public Portal reporters don't have to retype the description repeatedly.
+      const previousPendingReport = await findPreviousPendingDescription(cleanBarcode, {
+        supabaseClient,
+        timeoutMs: 1200
+      });
+
       return sendJson(res, 200, {
         success: true,
         found: false,
         confirmedUnregistered: true,
         product: null,
+        previousPendingReport: previousPendingReport || null,
         message: `Barcode "${cleanBarcode}" is not registered in the catalog.`
       });
     } catch (err) {
@@ -19043,6 +19149,9 @@ Retained for backwards-compatible REST API clients only; the streamlined portal 
       - **Simplified 3-Status Lifecycle + Multi-Chip Deduction SI #(s)**: Standardized all ledgers & \`/api/v1/credit-memos\` (\`GET\`, \`POST\`, \`PATCH\`) on \`generated\`, \`settled\`, and \`cancelled\` (removed \`acknowledged\`) with optional 0, 1, or multiple \`deduction_si_numbers\` chips + Admin Delete/Void on Debit Claims.
       - **6 Separated Live & Sandbox Logs**: Admin Sidebar separates **Customer Hub** (\`Customer Returns\`, \`Customer Credit Memos\`, \`Customer Replacements\`) and **Supplier RTV** (\`Supplier Claims (RTV)\`, \`Debit Claims Ledger\`, \`Supplier Replacements\`) for Live Operations strictly (\`!isTestRecord\`), mirrored 1:1 inside **Test Mode Sandbox** (\`isTestRecord === true\`).
       - **4 Dedicated Ledger \`.xlsx\` Reports & Auto-Email Scheduling (\`POST /api/send-email?action=ledger-report\`)**: Supports \`ledgerType\` = \`supplier_debit_claims\`, \`supplier_replacements\`, \`customer_credit_memos\`, \`customer_replacements\` for manual download/email and **disabled-by-default** auto-send schedules (\`rma_settings.ledger_reports_schedule_config\`), with recipients defaulting to \`new_rma\` and strict Live vs. Test Mode isolation.
+    - **2026-12-16 Operational UX & Catalog Reliability Batch**:
+      - **Unregistered Barcode Prior-Report Description Reuse (\`GET /api/v1/products/lookup?barcode=...\`)**: When a barcode is confirmed unregistered in both Saved Products and Coworker Live Catalog API (\`found: false, confirmedUnregistered: true\`), the handler executes a single column-scoped \`LIMIT 10\` lookup on Live non-deleted \`rma_reports\` (excluding Test Mode, trashed, and placeholder entries) and returns \`previousPendingReport: { name, unit_name } | null\` so Public Portal reporters auto-fill the item description without retyping.
+      - **Saved Products Supplier Clearing, Admin Barcode SKU Matching, Multi-Select Live-to-Test Cloning & Exact-Barcode Batch SKU Assignment**: Clearing Supplier Name persists and immediately displays \`Pending Assignment\`; \`ProductAutoSuggest\` supports \`mode="barcode"\` in both \`ProductEditModal\` and \`QuickRMAActionModal\` (enabled for \`super_admin\`, \`admin\`, and \`inventory_staff\`); \`CloneFromLiveModal\` supports multi-select batch cloning via \`cloneToTestModeService.cloneBatchToTestMode\`; and \`PendingBarcodesModal\` batch-updates all pending RMAs sharing an exact unknown barcode after explicit count confirmation.
     - **2026-12-15 Fast, Consistent & Honest Barcode Lookup (\`GET /api/v1/products/lookup?barcode=...\` & \`?search=...\`)**:
       - **Zero False "Not Registered" on Outages**: Mode 1 single barcode lookup retries transient Supabase \`products\` errors once (2.5s timeout/attempt) and probes Coworker's Live Catalog API (\`erply_products\`) in parallel across \`ean_code\` > \`code2\` > \`code\` under a bounded 3.5s total timeout budget. Returns **\`HTTP 503\`** (\`error: 'LOOKUP_UNAVAILABLE'\`, \`retryable: true\`, \`degradedSources\`) whenever either backing catalog is unreachable and no healthy match was found; returns \`HTTP 200 { success: true, found: false, confirmedUnregistered: true }\` only when both Saved Products and Live Catalog responded cleanly with zero matches.
       - **Mode 2 Multi-Field Barcode, SKU & Description Search (\`?search=\`)**: Runs Supabase \`products\` search and Coworker ERPLY API probes in parallel under a bounded timeout, probing \`ean_code\`, \`code2\`, \`code\`, and \`search\` (with 4 deduplicated probes for numeric barcodes) so barcode searches in SKU Assignment return matches from both Saved Products and Coworker's API fast.
@@ -24949,6 +25058,33 @@ export default function App() {
     }
   };
 
+  const handleBatchCloneToTestMode = async (items = [], { onProgress } = {}) => {
+    if (!canCloneToTestMode) {
+      showToast('Only Super Admins can clone Live records to Test Mode Sandbox.', 'error');
+      return { success: false, succeeded: [], failed: [] };
+    }
+    if (!Array.isArray(items) || items.length === 0) {
+      return { success: false, succeeded: [], failed: [] };
+    }
+    try {
+      const result = await cloneToTestModeService.cloneBatchToTestMode(items, {
+        liveReportsList,
+        existingReports: recentReportsList,
+        existingCreditMemos: creditMemosList,
+        existingClaims: supplierDebitClaimsList,
+        currentUser,
+        onProgress
+      });
+      if (result?.succeeded?.length > 0) {
+        await refreshAllData();
+      }
+      return result;
+    } catch (err) {
+      showToast(`Batch clone to Test Mode failed: ${err?.message || 'Unknown error'}`, 'error');
+      return { success: false, succeeded: [], failed: [{ sourceRef: 'Batch', error: err?.message || 'Unknown error' }] };
+    }
+  };
+
   const requestClearAllSandbox = () => {
     if (!canDeleteReports) {
       showToast('You do not have permission to clear sandbox records.', 'error');
@@ -25126,6 +25262,7 @@ export default function App() {
   const [isCheckingBarcode, setIsCheckingBarcode] = useState(false);
   const [barcodeLookupStatus, setBarcodeLookupStatus] = useState('idle'); // 'idle' | 'checking' | 'found' | 'not_found' | 'error'
   const [barcodeLookupError, setBarcodeLookupError] = useState(null);
+  const [previousPendingSuggestion, setPreviousPendingSuggestion] = useState(null);
   const [barcodeLookupRetryTick, setBarcodeLookupRetryTick] = useState(0);
   const instantBarcodeLookupRef = useRef(false);
   const lastAutoItemNameRef = useRef('');
@@ -25902,6 +26039,7 @@ export default function App() {
       setDetectedProduct(null);
       setBarcodeLookupStatus('idle');
       setBarcodeLookupError(null);
+      setPreviousPendingSuggestion(null);
       if (!clean) {
         setCustomItemName('');
         lastAutoItemNameRef.current = '';
@@ -25920,6 +26058,7 @@ export default function App() {
     setIsCheckingBarcode(true);
     setBarcodeLookupStatus('checking');
     setBarcodeLookupError(null);
+    setPreviousPendingSuggestion(null);
 
     const timer = setTimeout(async () => {
       try {
@@ -25931,6 +26070,7 @@ export default function App() {
           setDetectedProduct(found);
           setBarcodeLookupStatus('found');
           setBarcodeLookupError(null);
+          setPreviousPendingSuggestion(null);
           if (found.name) {
             setCustomItemName(found.name);
             lastAutoItemNameRef.current = found.name;
@@ -25951,12 +26091,24 @@ export default function App() {
           setDetectedProduct(null);
           setBarcodeLookupStatus('not_found');
           setBarcodeLookupError(null);
-          setCustomItemName((prev) => (prev === lastAutoItemNameRef.current ? '' : prev));
-          lastAutoItemNameRef.current = '';
+          const prevSuggestion = result.previousPendingReport?.name ? result.previousPendingReport : null;
+          setPreviousPendingSuggestion(prevSuggestion);
+          if (prevSuggestion?.name) {
+            setCustomItemName(prevSuggestion.name);
+            lastAutoItemNameRef.current = prevSuggestion.name;
+            if (prevSuggestion.unit_name) {
+              const u = String(prevSuggestion.unit_name).toLowerCase();
+              setUnitName(u.includes('case') ? 'case' : 'pc');
+            }
+          } else {
+            setCustomItemName((prev) => (prev === lastAutoItemNameRef.current ? '' : prev));
+            lastAutoItemNameRef.current = '';
+          }
           setPiecesPerCaseInput('');
         } else {
           setDetectedProduct(null);
           setBarcodeLookupStatus('error');
+          setPreviousPendingSuggestion(null);
           setBarcodeLookupError(result.error || 'Could not reach the product catalog right now.');
         }
       } catch (e) {
@@ -28269,7 +28421,13 @@ export default function App() {
                       >
                         <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                         <span>
-                          Barcode not yet registered. You can enter the product name above so it appears as the Returned Item on the box label and return voucher! Admin staff will be notified to record the item details.
+                          {previousPendingSuggestion?.name ? (
+                            <>
+                              <strong className="font-black">Previously reported description auto-filled</strong> (not yet registered in catalog). You can edit the product name above if needed — admin staff will assign the official SKU.
+                            </>
+                          ) : (
+                            'Barcode not yet registered. You can enter the product name above so it appears as the Returned Item on the box label and return voucher! Admin staff will be notified to record the item details.'
+                          )}
                         </span>
                       </div>
                     ) : null}
@@ -29405,6 +29563,7 @@ export default function App() {
                       savedProductsList={savedProductsList}
                       currentUser={currentUser}
                       onCloneToTestMode={canCloneToTestMode ? handleCloneToTestMode : null}
+                      onBatchCloneToTestMode={canCloneToTestMode ? handleBatchCloneToTestMode : null}
                       updatingQueueId={updatingQueueId}
                       activeSubTab={sandboxSubTab}
                       onSubTabChange={setSandboxSubTab}
@@ -32843,20 +33002,34 @@ export default function CloneFromLiveModal({
   testDebitClaimsList = [],
   savedProductsList = [],
   onCloneToTestMode,
+  onBatchCloneToTestMode = null,
   onNavigateToSandboxSubTab
 }) {
   const [activeCategory, setActiveCategory] = useState('customer_rma');
   const [searchQuery, setSearchQuery] = useState('');
   const [cloningKey, setCloningKey] = useState(null);
   const [lastResult, setLastResult] = useState(null);
+  const [selectedKeys, setSelectedKeys] = useState(() => new Set());
+  const [isBatchCloning, setIsBatchCloning] = useState(false);
+  const [batchProgress, setBatchProgress] = useState(null);
+  const [batchResult, setBatchResult] = useState(null);
 
   useEffect(() => {
     if (!isOpen) {
       setSearchQuery('');
       setCloningKey(null);
       setLastResult(null);
+      setSelectedKeys(new Set());
+      setIsBatchCloning(false);
+      setBatchProgress(null);
+      setBatchResult(null);
     }
   }, [isOpen]);
+
+  // Clear selection when switching categories to keep batch actions explicit and single-category
+  useEffect(() => {
+    setSelectedKeys(new Set());
+  }, [activeCategory]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -32985,12 +33158,45 @@ export default function CloneFromLiveModal({
       .slice(0, 60);
   }, [activeCategory, searchQuery, liveCustomerRmas, liveSupplierRmas, liveCreditMemos, liveDebitClaims, liveReplacements]);
 
+  const visibleSelectedRows = useMemo(
+    () => normalizedRows.filter((row) => selectedKeys.has(row.key)),
+    [normalizedRows, selectedKeys]
+  );
+
+  const isAllVisibleSelected = normalizedRows.length > 0 && visibleSelectedRows.length === normalizedRows.length;
+
+  const toggleSelectRow = (rowKey) => {
+    if (isBatchCloning) return;
+    setSelectedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowKey)) next.delete(rowKey);
+      else next.add(rowKey);
+      return next;
+    });
+  };
+
+  const toggleSelectAllVisible = () => {
+    if (isBatchCloning) return;
+    setSelectedKeys((prev) => {
+      const next = new Set(prev);
+      if (isAllVisibleSelected) {
+        normalizedRows.forEach((row) => next.delete(row.key));
+      } else {
+        normalizedRows.forEach((row) => next.add(row.key));
+      }
+      return next;
+    });
+  };
+
   if (!isOpen) return null;
 
+  const isBusy = Boolean(cloningKey) || isBatchCloning;
+
   const handleCloneRow = async (row) => {
-    if (!onCloneToTestMode || cloningKey) return;
+    if (!onCloneToTestMode || isBusy) return;
     setCloningKey(row.key);
     setLastResult(null);
+    setBatchResult(null);
     try {
       const res = await onCloneToTestMode({
         recordType: row.recordType,
@@ -33008,6 +33214,65 @@ export default function CloneFromLiveModal({
       }
     } finally {
       setCloningKey(null);
+    }
+  };
+
+  const handleBatchCloneSelected = async () => {
+    if (visibleSelectedRows.length === 0 || isBusy) return;
+    setIsBatchCloning(true);
+    setLastResult(null);
+    setBatchResult(null);
+    setBatchProgress({ completed: 0, total: visibleSelectedRows.length });
+
+    try {
+      const batchItems = visibleSelectedRows.map((row) => ({
+        recordType: row.recordType,
+        record: row.raw,
+        stream: row.stream || undefined
+      }));
+
+      let res = null;
+      if (onBatchCloneToTestMode) {
+        res = await onBatchCloneToTestMode(batchItems, {
+          onProgress: (prog) => setBatchProgress(prog)
+        });
+      } else if (onCloneToTestMode) {
+        const succeeded = [];
+        const failed = [];
+        let lastTab = 'customer_returns';
+        for (let i = 0; i < visibleSelectedRows.length; i++) {
+          const row = visibleSelectedRows[i];
+          setBatchProgress({ completed: i, total: visibleSelectedRows.length, currentRef: row.refNumber });
+          const singleRes = await onCloneToTestMode({
+            recordType: row.recordType,
+            record: row.raw,
+            stream: row.stream || undefined,
+            forceDuplicate: true,
+            suppressToast: true
+          });
+          if (singleRes?.success) {
+            lastTab = singleRes.targetSubTab || lastTab;
+            succeeded.push({ sourceRef: row.refNumber, newRef: singleRes.refNumber, targetSubTab: singleRes.targetSubTab });
+          } else {
+            failed.push({ sourceRef: row.refNumber, error: singleRes?.error || 'Failed to clone' });
+          }
+        }
+        res = { success: succeeded.length > 0, succeeded, failed, targetSubTab: lastTab };
+      }
+
+      if (res) {
+        setBatchResult({
+          succeeded: Array.isArray(res.succeeded) ? res.succeeded : [],
+          failed: Array.isArray(res.failed) ? res.failed : [],
+          targetSubTab: res.targetSubTab || 'customer_returns'
+        });
+        if (Array.isArray(res.succeeded) && res.succeeded.length > 0) {
+          setSelectedKeys(new Set());
+        }
+      }
+    } finally {
+      setIsBatchCloning(false);
+      setBatchProgress(null);
     }
   };
 
@@ -33085,18 +33350,71 @@ export default function CloneFromLiveModal({
             })}
           </div>
 
-          {/* Search Input */}
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search Live Ref #, Customer / Store, Supplier, or Product..."
-              aria-label="Search Live records to clone"
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
-            />
+          {/* Search Input & Select-All Row */}
+          <div className="space-y-2">
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search Live Ref #, Customer / Store, Supplier, or Product..."
+                aria-label="Search Live records to clone"
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+
+            {normalizedRows.length > 0 && (
+              <div className="flex items-center justify-between gap-2 px-1 text-xs">
+                <label className="inline-flex items-center gap-2 font-bold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    data-testid="clone-live-select-all"
+                    checked={isAllVisibleSelected}
+                    disabled={isBatchCloning}
+                    onChange={toggleSelectAllVisible}
+                    className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 border-slate-300 dark:border-slate-600 cursor-pointer"
+                  />
+                  <span>
+                    Select all visible ({normalizedRows.length})
+                  </span>
+                </label>
+                {visibleSelectedRows.length > 0 && (
+                  <span className="text-[11px] font-black text-amber-800 dark:text-amber-300">
+                    {visibleSelectedRows.length} selected
+                  </span>
+                )}
+              </div>
+            )}
           </div>
+
+          {batchResult && (
+            <div
+              data-testid="clone-batch-result-banner"
+              className="px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-900 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>
+                  Cloned {batchResult.succeeded.length} of {batchResult.succeeded.length + batchResult.failed.length} Live record{batchResult.succeeded.length + batchResult.failed.length === 1 ? '' : 's'} to Test Mode
+                  {batchResult.failed.length > 0 ? ` (${batchResult.failed.length} failed)` : ''}
+                </span>
+              </span>
+              {onNavigateToSandboxSubTab && batchResult.succeeded.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onNavigateToSandboxSubTab(batchResult.targetSubTab);
+                    onClose?.();
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black cursor-pointer"
+                >
+                  <span>View in Sandbox</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          )}
 
           {lastResult && (
             <div className="px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-900 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">
@@ -33145,12 +33463,28 @@ export default function CloneFromLiveModal({
                 testDebitClaimsList
               });
               const isCloning = cloningKey === row.key;
+              const isSelected = selectedKeys.has(row.key);
               return (
                 <div
                   key={row.key}
-                  className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 hover:border-amber-300 dark:hover:border-amber-700 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  data-testid="clone-live-row"
+                  className={`p-3.5 rounded-2xl border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    isSelected
+                      ? 'border-amber-400 dark:border-amber-600 bg-amber-50/70 dark:bg-amber-950/30'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 hover:border-amber-300 dark:hover:border-amber-700'
+                  }`}
                 >
-                  <div className="min-w-0 space-y-1">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <input
+                      type="checkbox"
+                      data-testid={`clone-live-checkbox-${row.refNumber}`}
+                      checked={isSelected}
+                      disabled={isBatchCloning}
+                      onChange={() => toggleSelectRow(row.key)}
+                      aria-label={`Select ${row.refNumber} for batch clone`}
+                      className="mt-0.5 w-4 h-4 rounded text-amber-600 focus:ring-amber-500 border-slate-300 dark:border-slate-600 cursor-pointer shrink-0"
+                    />
+                    <div className="min-w-0 space-y-1 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-mono font-black text-xs text-slate-900 dark:text-white">
                         {row.refNumber}
@@ -33177,12 +33511,13 @@ export default function CloneFromLiveModal({
                       {row.summary} • Qty: {row.qty}
                       {row.amount !== null && row.amount !== undefined ? ` • ${formatPeso(row.amount)}` : ''}
                     </div>
+                    </div>
                   </div>
 
                   <div className="shrink-0 flex items-center gap-2">
                     <button
                       type="button"
-                      disabled={Boolean(cloningKey)}
+                      disabled={isBusy}
                       onClick={() => handleCloneRow(row)}
                       className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black inline-flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 whitespace-nowrap"
                     >
@@ -33200,20 +33535,66 @@ export default function CloneFromLiveModal({
           )}
         </div>
 
-        {/* Sticky Footer */}
-        <div className="shrink-0 px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[11px] text-slate-600 dark:text-slate-400">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>Test Mode only — real suppliers and customers will not be emailed.</span>
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full sm:w-auto px-4 py-2 sm:py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs cursor-pointer"
+        {/* Sticky Footer / Batch Action Bar */}
+        {visibleSelectedRows.length > 0 ? (
+          <div
+            data-testid="clone-batch-action-bar"
+            className="shrink-0 px-5 py-3 border-t border-amber-300 dark:border-amber-800 bg-slate-900 dark:bg-slate-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
           >
-            Done
-          </button>
-        </div>
+            <div className="flex items-center gap-2.5 text-xs">
+              <span className="w-6 h-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center font-black shrink-0">
+                {visibleSelectedRows.length}
+              </span>
+              <span className="font-bold text-slate-100">
+                {isBatchCloning && batchProgress
+                  ? `Cloning ${Math.min(batchProgress.completed + 1, batchProgress.total)} of ${batchProgress.total}...`
+                  : `${visibleSelectedRows.length} Live record${visibleSelectedRows.length === 1 ? '' : 's'} selected`}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <button
+                type="button"
+                disabled={isBatchCloning}
+                onClick={() => setSelectedKeys(new Set())}
+                className="px-3 py-2 sm:py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                data-testid="clone-batch-submit-btn"
+                disabled={isBusy}
+                onClick={handleBatchCloneSelected}
+                className="flex-1 sm:flex-none px-4 py-2 sm:py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs inline-flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              >
+                {isBatchCloning ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FlaskConical className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {isBatchCloning
+                    ? `Cloning (${batchProgress?.completed || 0}/${batchProgress?.total || visibleSelectedRows.length})...`
+                    : `Clone Selected (${visibleSelectedRows.length}) to Test Mode`}
+                </span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="shrink-0 px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[11px] text-slate-600 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>Test Mode only — real suppliers and customers will not be emailed.</span>
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full sm:w-auto px-4 py-2 sm:py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -48950,7 +49331,8 @@ import {
   UserCheck,
   Building2,
   ChevronDown,
-  Trash2
+  Trash2,
+  Layers
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { authService } from '../services/authService';
@@ -49000,6 +49382,29 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
   const [statusMsg, setStatusMsg] = useState(null);
   const [skuError, setSkuError] = useState(null);
   const [nameError, setNameError] = useState(null);
+  const [applyToAllMatching, setApplyToAllMatching] = useState(true);
+  const [pendingBatchConfirm, setPendingBatchConfirm] = useState(false);
+
+  // Map exact real barcodes -> all pending RMAs sharing that exact barcode (zero extra DB queries)
+  const pendingByExactBarcode = useMemo(() => {
+    const map = new Map();
+    for (const item of pendingList || []) {
+      if (!item || isMissingBarcodeReport(item)) continue;
+      const bc = String(item.barcode || '').trim();
+      if (!bc || /^(RMA-|MANIFEST|NO-?LABEL-)/i.test(bc)) continue;
+      if (!map.has(bc)) map.set(bc, []);
+      map.get(bc).push(item);
+    }
+    return map;
+  }, [pendingList]);
+
+  const matchingPendingRmas = useMemo(() => {
+    if (!selectedBarcode) return [];
+    if (isMissingBarcodeReport(selectedBarcode)) return [selectedBarcode];
+    const bc = String(selectedBarcode.barcode || '').trim();
+    const list = bc ? pendingByExactBarcode.get(bc) : null;
+    return Array.isArray(list) && list.length > 0 ? list : [selectedBarcode];
+  }, [selectedBarcode, pendingByExactBarcode]);
 
   useEffect(() => {
     if (isOpen) {
@@ -49052,6 +49457,8 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
     setStatusMsg(null);
     setSkuError(null);
     setNameError(null);
+    setApplyToAllMatching(true);
+    setPendingBatchConfirm(false);
   };
 
   const handleAutoPopulate = (item) => {
@@ -49138,12 +49545,23 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
       return;
     }
 
+    const willBatchUpdate = matchingPendingRmas.length > 1 && applyToAllMatching;
+    if (willBatchUpdate && !pendingBatchConfirm) {
+      setPendingBatchConfirm(true);
+      setStatusMsg(null);
+      return;
+    }
+
     // Deduplication removed: 1 SKU from company can have more than one barcode assignation
     setIsSaving(true);
     setStatusMsg(null);
 
     try {
-      await catalogService.updateBarcodeDetails({
+      const targetIds = willBatchUpdate
+        ? matchingPendingRmas.map((r) => r.report_id ?? r.id).filter((id) => id !== null && id !== undefined)
+        : [selectedBarcode.report_id ?? selectedBarcode.id].filter((id) => id !== null && id !== undefined);
+
+      const res = await catalogService.updateBarcodeDetails({
         barcode: selectedBarcode.barcode,
         code: formData.code,
         name: formData.name,
@@ -49157,14 +49575,18 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
         aeEmail: selectedAe?.email || null,
         ae_name: selectedAe?.name || null,
         ae_email: selectedAe?.email || null,
-        company: company
+        company: company,
+        targetReportIds: targetIds,
+        applyToAllMatching: willBatchUpdate
       });
 
-
-
+      const finalCount = Number(res?.updatedCount) || targetIds.length || 1;
+      setPendingBatchConfirm(false);
       setStatusMsg({ 
         type: 'success', 
-        text: `Barcode ${selectedBarcode.barcode} is now verified! Future scans will automatically display "${formData.name}" and its reference photo.` 
+        text: finalCount > 1
+          ? `Barcode ${selectedBarcode.barcode} verified! Updated all ${finalCount} pending RMAs with "${formData.name}"${formData.code?.trim() ? ` (SKU: ${formData.code.trim()})` : ''}.`
+          : `Barcode ${selectedBarcode.barcode} is now verified! Future scans will automatically display "${formData.name}" and its reference photo.`
       });
 
       setTimeout(() => {
@@ -49332,8 +49754,8 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                   </button>
                 </div>
 
-                {/* List Items */}
-                <div className="space-y-2 max-h-[45vh] overflow-y-auto">
+                {/* List Items (single modal scroll region — no nested scrollbar) */}
+                <div className="space-y-2">
                   {paginatedList.length === 0 ? (
                     <div className="py-8 text-center text-xs text-slate-400 font-semibold">
                       No pending barcodes match "{searchQuery}"
@@ -49342,6 +49764,8 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                     paginatedList.map((item, idx) => {
                       const photoList = getRealPhotos(item.photos);
                       const isUnlabeled = isMissingBarcodeReport(item);
+                      const exactBc = String(item.barcode || '').trim();
+                      const sharedCount = (!isUnlabeled && exactBc) ? (pendingByExactBarcode.get(exactBc)?.length || 1) : 1;
 
                       return (
                         <div 
@@ -49385,6 +49809,21 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                                 <span className="font-mono font-bold text-slate-900 dark:text-white text-xs break-all">
                                   {item.barcode}
                                 </span>
+                                {item.rma_number && (
+                                  <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                                    {item.rma_number}
+                                  </span>
+                                )}
+                                {sharedCount > 1 && (
+                                  <span
+                                    data-testid="pending-shared-barcode-badge"
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-indigo-100 dark:bg-indigo-950/80 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"
+                                    title={`${sharedCount} pending RMAs share exact barcode ${item.barcode} — assign SKU once to update all`}
+                                  >
+                                    <Layers className="w-3 h-3 shrink-0" />
+                                    <span>{sharedCount} RMAs share this barcode</span>
+                                  </span>
+                                )}
                                 {isUnlabeled && (
                                   <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
                                     🏷️ Missing Barcode / Unlabeled
@@ -49462,12 +49901,51 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedBarcode(null)}
+                onClick={() => {
+                  setSelectedBarcode(null);
+                  setPendingBatchConfirm(false);
+                }}
                 className="text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white underline cursor-pointer"
               >
                 Back to List
               </button>
             </div>
+
+            {matchingPendingRmas.length > 1 && (
+              <div
+                data-testid="pending-batch-sku-banner"
+                className="p-3.5 bg-indigo-50/90 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 rounded-2xl space-y-2"
+              >
+                <div className="flex items-start gap-2">
+                  <Layers className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="text-xs font-black text-indigo-950 dark:text-indigo-200">
+                      Batch SKU Assignment: {matchingPendingRmas.length} pending RMAs share exact barcode <span className="font-mono">{selectedBarcode.barcode}</span>
+                    </div>
+                    <div className="text-[11px] text-indigo-800/90 dark:text-indigo-300 font-mono break-words">
+                      {matchingPendingRmas
+                        .slice(0, 5)
+                        .map((r) => r.rma_number || `RMA #${r.id}`)
+                        .join(', ')}
+                      {matchingPendingRmas.length > 5 ? ` +${matchingPendingRmas.length - 5} more` : ''}
+                    </div>
+                  </div>
+                </div>
+                <label className="flex items-center gap-2 text-xs font-bold text-indigo-950 dark:text-indigo-100 cursor-pointer select-none pt-1 border-t border-indigo-200/70 dark:border-indigo-800/70">
+                  <input
+                    type="checkbox"
+                    data-testid="pending-batch-apply-checkbox"
+                    checked={applyToAllMatching}
+                    onChange={(e) => {
+                      setApplyToAllMatching(e.target.checked);
+                      setPendingBatchConfirm(false);
+                    }}
+                    className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-indigo-300 dark:border-indigo-700 cursor-pointer"
+                  />
+                  <span>Update all {matchingPendingRmas.length} pending RMAs with this exact barcode together</span>
+                </label>
+              </div>
+            )}
 
             <div className="space-y-3 font-semibold">
               <div>
@@ -49718,21 +50196,52 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
               </div>
             </div>
 
+            {pendingBatchConfirm && matchingPendingRmas.length > 1 && applyToAllMatching && (
+              <div
+                data-testid="pending-batch-confirm-box"
+                className="p-3.5 bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-400 dark:border-amber-700 rounded-2xl space-y-1.5"
+              >
+                <div className="text-xs font-black text-amber-950 dark:text-amber-200">
+                  Confirm Batch Update ({matchingPendingRmas.length} RMAs)
+                </div>
+                <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-300 leading-relaxed">
+                  You are about to assign <strong className="font-mono">{formData.code?.trim() || 'no SKU'}</strong> ({formData.name.trim()}) to all <strong>{matchingPendingRmas.length} pending RMAs</strong> sharing exact barcode <strong className="font-mono">{selectedBarcode.barcode}</strong>.
+                </p>
+              </div>
+            )}
+
             <div className="pt-3 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
               <button
                 type="button"
-                onClick={() => setSelectedBarcode(null)}
-                className="px-4 py-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-xs font-bold"
+                onClick={() => {
+                  if (pendingBatchConfirm) {
+                    setPendingBatchConfirm(false);
+                  } else {
+                    setSelectedBarcode(null);
+                  }
+                }}
+                className="px-4 py-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-xs font-bold cursor-pointer"
               >
-                Cancel
+                {pendingBatchConfirm ? 'Back' : 'Cancel'}
               </button>
               <button
                 type="submit"
+                data-testid="pending-barcode-submit-btn"
                 disabled={isSaving}
-                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-md shadow-emerald-600/20 cursor-pointer"
+                className={`px-5 py-2.5 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-md cursor-pointer ${
+                  pendingBatchConfirm
+                    ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20'
+                    : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
+                }`}
               >
                 {isSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                <span>Save & Verify Barcode</span>
+                <span>
+                  {matchingPendingRmas.length > 1 && applyToAllMatching
+                    ? (pendingBatchConfirm
+                        ? `Confirm & Update All ${matchingPendingRmas.length} RMAs`
+                        : `Save & Update ${matchingPendingRmas.length} RMAs`)
+                    : 'Save & Verify Barcode'}
+                </span>
               </button>
             </div>
           </form>
@@ -52299,7 +52808,7 @@ function mapSuggestionProduct(item, defaultSource, isCatalog) {
  * - Strictly no fake/auto-generated images or data
  */
 export default function ProductAutoSuggest({
-  mode = 'name', // 'name' | 'code'
+  mode = 'name', // 'name' | 'code' | 'barcode'
   value = '',
   onChange,
   onSelectProduct,
@@ -52309,7 +52818,10 @@ export default function ProductAutoSuggest({
   name,
   required = false,
   error = null,
-  disabled = false
+  disabled = false,
+  readOnly = false,
+  title,
+  dataTestId
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
@@ -52395,7 +52907,8 @@ export default function ProductAutoSuggest({
 
     if (lastSelected && (
       (mode === 'name' && query.toLowerCase() === (lastSelected.name || '').toLowerCase()) ||
-      (mode === 'code' && query.toLowerCase() === (lastSelected.code || lastSelected.sku || '').toLowerCase())
+      (mode === 'code' && query.toLowerCase() === (lastSelected.code || lastSelected.sku || '').toLowerCase()) ||
+      (mode === 'barcode' && query.toLowerCase() === (lastSelected.barcode || '').toLowerCase())
     )) {
       if (abortControllerRef.current) abortControllerRef.current.abort();
       setIsOpen(false);
@@ -52420,6 +52933,16 @@ export default function ProductAutoSuggest({
         return pName.includes(cleanLower) || pCode.includes(cleanLower) || pBarcode.includes(cleanLower);
       })
       .map(p => mapSuggestionProduct(p, 'Master Catalog', true));
+
+    if (mode === 'barcode' && localMatches.length > 1) {
+      localMatches.sort((a, b) => {
+        const aBc = String(a.barcode || '').toLowerCase();
+        const bBc = String(b.barcode || '').toLowerCase();
+        const aScore = aBc === cleanLower ? 0 : (aBc.startsWith(cleanLower) ? 1 : (aBc.includes(cleanLower) ? 2 : 3));
+        const bScore = bBc === cleanLower ? 0 : (bBc.startsWith(cleanLower) ? 1 : (bBc.includes(cleanLower) ? 2 : 3));
+        return aScore - bScore;
+      });
+    }
 
     if (localMatches.length > 0 && userTypedRef.current) {
       setSuggestions(localMatches.slice(0, 20));
@@ -52511,7 +53034,7 @@ export default function ProductAutoSuggest({
       const cleanSku = (product.code && product.code !== product.barcode) 
         ? product.code 
         : ((product.sku && product.sku !== product.barcode) ? product.sku : '');
-      onChange(mode === 'code' ? cleanSku : product.name);
+      onChange(mode === 'code' ? cleanSku : (mode === 'barcode' ? (product.barcode || '') : product.name));
     }
   };
 
@@ -52549,9 +53072,13 @@ export default function ProductAutoSuggest({
           type="text"
           autoComplete="off"
           disabled={disabled}
+          readOnly={readOnly}
+          title={title}
+          data-testid={dataTestId}
           required={required}
           value={value}
           onChange={(e) => {
+            if (disabled || readOnly) return;
             userTypedRef.current = true;
             onChange(e.target.value);
             setLastSelected(null);
@@ -52575,7 +53102,7 @@ export default function ProductAutoSuggest({
             }, 180);
           }}
           onKeyDown={handleKeyDown}
-          placeholder={placeholder || (mode === 'code' ? 'e.g. P124124141' : 'e.g. Oishi Popcorn Chocolate 60g')}
+          placeholder={placeholder || (mode === 'code' ? 'e.g. P124124141' : (mode === 'barcode' ? 'e.g. 4800016551857' : 'e.g. Oishi Popcorn Chocolate 60g'))}
           className={`${className} ${isLoading ? 'pr-8' : ''}`}
         />
 
@@ -52960,17 +53487,21 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
     setSkuError(null);
   };
 
-  const handleAutoPopulate = (item) => {
+  const handleAutoPopulate = (item, { fromBarcode = false } = {}) => {
     if (!item) return;
     if (item.name) setName(item.name);
     const candidateCode = String(item.code || item.sku || '').trim();
-    const currentBarcode = String(barcode || item.barcode || '').trim();
-    if (candidateCode && candidateCode !== currentBarcode && !candidateCode.toLowerCase().includes('awaiting') && !candidateCode.toLowerCase().includes('unidentified')) {
+    const nextBarcode = (fromBarcode && !isLockedScannedBarcode && item.barcode)
+      ? String(item.barcode).trim()
+      : String(barcode || item.barcode || '').trim();
+    if (candidateCode && candidateCode !== nextBarcode && !candidateCode.toLowerCase().includes('awaiting') && !candidateCode.toLowerCase().includes('unidentified')) {
       setCode(candidateCode);
     } else {
       setCode('');
     }
-    if (item.barcode && !barcode) setBarcode(item.barcode);
+    if (item.barcode && (!barcode || (fromBarcode && !isLockedScannedBarcode))) {
+      setBarcode(String(item.barcode).trim());
+    }
 
     // Auto populate existing data; if none leave blank, no fake data
     setSupplierName(item.supplierName || item.supplier_name || '');
@@ -53096,8 +53627,7 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
 
   const hasVersionedMetadataChange = useMemo(() => {
     if (!versionTargetRow) return false;
-    const existingSup = String(versionTargetRow.supplier_name || versionTargetRow.supplierName || '').trim();
-    const normalizedSupplier = supplierName.trim() || existingSup || 'Savemore';
+    const normalizedSupplier = supplierName.trim() || 'Pending Assignment';
     return hasTrackedMetadataChanged(versionTargetRow, {
       code: code.trim() || null,
       name: name.trim(),
@@ -53135,7 +53665,8 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
         setCode(updated.code || '');
         setPrice(updated.price !== undefined ? String(updated.price) : '0');
         setPriceWithVat(updated.price_with_vat !== undefined ? String(updated.price_with_vat) : '0');
-        setSupplierName(updated.supplier_name || '');
+        const rawSwitchedSup = String(updated.supplier_name || '').trim();
+        setSupplierName(/^(pending assignment|unassigned|warehouse|n\/a)$/i.test(rawSwitchedSup) ? '' : rawSwitchedSup);
         setUnitName(updated.unit_name || 'pc');
         setPiecesPerCase(updated.pieces_per_case ? String(updated.pieces_per_case) : '');
         if (onSaved) onSaved(updated);
@@ -53201,7 +53732,7 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
         barcode: barcode.trim(),
         code: code.trim() || null,
         name: name.trim(),
-        supplierName: supplierName.trim() || 'Savemore',
+        supplierName: supplierName.trim() || 'Pending Assignment',
         price: Number((parseFloat(price) || 0).toFixed(2)),
         priceWithVat: Number((parseFloat(priceWithVat) || parseFloat(price) || 0).toFixed(2)),
         unitName: unitName.trim() || 'pc',
@@ -53403,21 +53934,30 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
                     </span>
                   )}
                 </div>
-                <input
-                  type="text"
-                  required
-                  readOnly={isLockedScannedBarcode}
-                  disabled={isLockedScannedBarcode}
-                  value={barcode}
-                  onChange={(e) => !isLockedScannedBarcode && setBarcode(e.target.value)}
-                  placeholder="e.g. 4800016551857"
-                  className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold border ${
-                    isLockedScannedBarcode
-                      ? 'bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 cursor-not-allowed select-all'
-                      : 'bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-slate-800'
-                  }`}
-                  title={isLockedScannedBarcode ? "Scanned barcode is locked during SKU assignment to prevent data corruption." : "Enter unique product barcode (each barcode has 1 catalog row; multiple barcodes can share an SKU)"}
-                />
+                {isLockedScannedBarcode ? (
+                  <input
+                    type="text"
+                    required
+                    readOnly
+                    disabled
+                    value={barcode}
+                    placeholder="e.g. 4800016551857"
+                    className="w-full px-3 py-2 rounded-xl text-xs font-mono font-bold border bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 cursor-not-allowed select-all"
+                    title="Scanned barcode is locked during SKU assignment to prevent data corruption."
+                  />
+                ) : (
+                  <ProductAutoSuggest
+                    mode="barcode"
+                    required
+                    dataTestId="product-edit-barcode-input"
+                    value={barcode}
+                    onChange={(val) => setBarcode(val)}
+                    onSelectProduct={(item) => handleAutoPopulate(item, { fromBarcode: true })}
+                    placeholder="e.g. 4800016551857"
+                    title="Enter or search product barcode to match catalog SKU"
+                    className="w-full px-3 py-2 rounded-xl text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-slate-800"
+                  />
+                )}
               </div>
 
               <div>
@@ -54467,7 +55007,7 @@ export default function ProductSearchTab({ onInspectProduct, onImportToCatalog }
 
                       {/* 7. Supplier */}
                       <td className="py-3 px-4 text-slate-700 dark:text-slate-300 font-semibold truncate max-w-[140px]">
-                        {item.supplierName || 'Savemore'}
+                        {item.supplierName || 'Pending Assignment'}
                       </td>
 
                       {/* 8. Source */}
@@ -54586,7 +55126,7 @@ export default function ProductSearchTab({ onInspectProduct, onImportToCatalog }
                       <div className="text-right">
                         <span className="text-[10px] text-slate-400 dark:text-slate-500 block font-medium">Supplier</span>
                         <span className="font-bold text-slate-700 dark:text-slate-300 truncate max-w-[120px] block">
-                          {item.supplierName || 'Savemore'}
+                          {item.supplierName || 'Pending Assignment'}
                         </span>
                       </div>
                     </div>
@@ -56088,11 +56628,17 @@ export default function QuickRMAActionModal({
     savedProductsList
   ]);
 
-  const handleAutoPopulateEditDetails = (item) => {
+  const handleAutoPopulateEditDetails = (item, { fromBarcode = false } = {}) => {
     if (!item) return;
     if (item.name) setAdminProductName(item.name);
+    const candidateBarcode = String(item.barcode || '').trim();
+    const canEditBarcodeNow = ['super_admin', 'admin', 'inventory_staff'].includes(verifiedAdmin?.role) ||
+      ['super_admin', 'admin', 'inventory_staff'].includes(currentUser?.role);
+    if (fromBarcode && canEditBarcodeNow && candidateBarcode) {
+      setAdminBarcode(candidateBarcode);
+    }
     const candidateSku = String(item.code || item.sku || '').trim();
-    const lockedBc = String(adminBarcode || report?.barcode || '').trim();
+    const lockedBc = String((fromBarcode && candidateBarcode) || adminBarcode || report?.barcode || '').trim();
     if (
       candidateSku &&
       candidateSku !== lockedBc &&
@@ -56336,17 +56882,23 @@ export default function QuickRMAActionModal({
         updates.total_quantity = singleQty;
       }
 
-      if (isSuperAdminRole) {
-        if (adminBarcode.trim()) updates.barcode = adminBarcode.trim();
+      const canEditBarcodeRole = isAdminOrSuperRole || currentUser?.role === 'inventory_staff' || verifiedAdmin?.role === 'inventory_staff';
+      if (canEditBarcodeRole && adminBarcode.trim()) {
+        updates.barcode = adminBarcode.trim();
+        const currentMetaForBc = (updates.ai_document_metadata && typeof updates.ai_document_metadata === 'object')
+          ? { ...updates.ai_document_metadata }
+          : { ...baseMeta };
+        if (!isUnlabeledBarcode(updates.barcode)) {
+          currentMetaForBc.is_unlabeled = false;
+          delete currentMetaForBc.provisional_barcode;
+          updates.ai_document_metadata = currentMetaForBc;
+        }
+      }
 
+      if (isSuperAdminRole) {
         const currentMeta = (updates.ai_document_metadata && typeof updates.ai_document_metadata === 'object')
           ? { ...updates.ai_document_metadata }
           : { ...baseMeta };
-        if (updates.barcode && !isUnlabeledBarcode(updates.barcode)) {
-          currentMeta.is_unlabeled = false;
-          delete currentMeta.provisional_barcode;
-          updates.ai_document_metadata = currentMeta;
-        }
         let currentNotes = report.notes || '';
         if (adminIsTest === false) {
           delete currentMeta.is_test;
@@ -56469,6 +57021,7 @@ export default function QuickRMAActionModal({
   const isHighValueClaim = totalClaimValue > 10000;
   const isSuperAdmin = (verifiedAdmin?.role === 'super_admin' || currentUser?.role === 'super_admin');
   const isAdminOrSuper = isSuperAdmin || verifiedAdmin?.role === 'admin' || currentUser?.role === 'admin';
+  const canEditBarcode = isAdminOrSuper || verifiedAdmin?.role === 'inventory_staff' || currentUser?.role === 'inventory_staff';
   const isViewerRole = currentUser?.role === 'viewer';
   const canIssueCreditMemo = isAdminOrSuper && (!isHighValueClaim || isSuperAdmin);
 
@@ -56983,15 +57536,18 @@ export default function QuickRMAActionModal({
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                         <div>
                           <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Barcode</label>
-                          <input
-                            type="text"
+                          <ProductAutoSuggest
+                            mode="barcode"
+                            dataTestId="quick-rma-barcode-input"
                             value={adminBarcode}
-                            readOnly={!isSuperAdmin}
-                            disabled={!isSuperAdmin}
-                            onChange={(e) => isSuperAdmin && setAdminBarcode(e.target.value)}
+                            readOnly={!canEditBarcode}
+                            disabled={!canEditBarcode}
+                            onChange={(val) => canEditBarcode && setAdminBarcode(val)}
+                            onSelectProduct={(item) => handleAutoPopulateEditDetails(item, { fromBarcode: true })}
+                            placeholder="Type barcode to match SKU..."
                             className={`w-full px-2.5 py-1.5 border rounded-xl text-xs font-mono font-bold ${
-                              isSuperAdmin
-                                ? 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
+                              canEditBarcode
+                                ? 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-blue-600'
                                 : 'bg-slate-100 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 cursor-not-allowed'
                             }`}
                           />
@@ -62233,7 +62789,7 @@ import ImageLightboxModal from './ImageLightboxModal';
 import TablePagination from './TablePagination';
 import { copyTextSafe } from '../utils/clipboard';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
-import { buildItemSuppliersIndex, getItemKnownSuppliers } from '../utils/rmaHelpers';
+import { buildItemSuppliersIndex, getItemKnownSuppliers, isRealSupplierName } from '../utils/rmaHelpers';
 import { normalizeProductVersions, buildSkuBarcodeRelationships } from '../utils/productVersioning';
 
 /**
@@ -62242,18 +62798,24 @@ import { normalizeProductVersions, buildSkuBarcodeRelationships } from '../utils
  */
 function SupplierDisplayBadgeGroup({ suppliers = [], alignRight = false }) {
   const [expanded, setExpanded] = useState(false);
-  const safeList = Array.isArray(suppliers) && suppliers.length > 0 ? suppliers : ['Savemore'];
+  const safeList = Array.isArray(suppliers) && suppliers.length > 0 ? suppliers : ['Pending Assignment'];
 
   if (safeList.length <= 1) {
+    const label = safeList[0] || 'Pending Assignment';
+    const isPending = !isRealSupplierName(label);
     return (
       <div
         data-testid="product-suppliers-single"
         className={`inline-flex items-center gap-1 max-w-full ${alignRight ? 'justify-end' : 'justify-start'}`}
-        title={`Single supplier: ${safeList[0]}`}
+        title={isPending ? 'Supplier pending assignment' : `Single supplier: ${label}`}
       >
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-slate-700 max-w-full">
-          <Building2 className="w-2.5 h-2.5 text-slate-400 dark:text-slate-500 shrink-0" />
-          <span className="truncate">{safeList[0]}</span>
+        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold border max-w-full ${
+          isPending
+            ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+            : 'bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200/90 dark:border-slate-700'
+        }`}>
+          <Building2 className={`w-2.5 h-2.5 shrink-0 ${isPending ? 'text-amber-500 dark:text-amber-400' : 'text-slate-400 dark:text-slate-500'}`} />
+          <span className="truncate">{isPending ? 'Pending Assignment' : label}</span>
         </span>
       </div>
     );
@@ -62915,10 +63477,12 @@ export default function SavedProductsTab({
                   const isSharedSku = Boolean(skuRel?.isSharedSku || sharedSkuCount > 1);
                   const productVersions = normalizeProductVersions(product);
                   const hasMultipleVersions = productVersions.length > 1;
-                  const knownSuppliers = getItemKnownSuppliers(product, itemSuppliersIndex);
-                  const displaySuppliers = knownSuppliers.length > 0
-                    ? knownSuppliers
-                    : [product.supplier_name || product.supplierName || 'Savemore'];
+                  const primaryCatalogSupplier = String(product.supplier_name || product.supplierName || '').trim();
+                  const hasAssignedCatalogSupplier = isRealSupplierName(primaryCatalogSupplier);
+                  const knownSuppliers = hasAssignedCatalogSupplier ? getItemKnownSuppliers(product, itemSuppliersIndex) : [];
+                  const displaySuppliers = hasAssignedCatalogSupplier
+                    ? (knownSuppliers.length > 0 ? knownSuppliers : [primaryCatalogSupplier])
+                    : ['Pending Assignment'];
 
                   return (
                     <tr 
@@ -62954,7 +63518,7 @@ export default function SavedProductsTab({
                             onClick={() => setSelectedLightbox({
                               url: photoSrc,
                               title: product.name,
-                              subtitle: `Barcode: ${product.barcode} • SN #${product.id} • ${product.supplier_name || 'Savemore'}`
+                              subtitle: `Barcode: ${product.barcode} • SN #${product.id} • ${product.supplier_name || 'Pending Assignment'}`
                             })}
                             className="w-9 h-9 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 inline-block hover:opacity-85 hover:scale-105 transition-all shadow-xs cursor-zoom-in"
                             title="Click to zoom reference photo in fullscreen"
@@ -63228,10 +63792,12 @@ export default function SavedProductsTab({
             const isSharedSku = Boolean(skuRel?.isSharedSku || sharedSkuCount > 1);
             const productVersions = normalizeProductVersions(product);
             const hasMultipleVersions = productVersions.length > 1;
-            const knownSuppliers = getItemKnownSuppliers(product, itemSuppliersIndex);
-            const displaySuppliers = knownSuppliers.length > 0
-              ? knownSuppliers
-              : [product.supplier_name || product.supplierName || 'Savemore'];
+            const primaryCatalogSupplier = String(product.supplier_name || product.supplierName || '').trim();
+            const hasAssignedCatalogSupplier = isRealSupplierName(primaryCatalogSupplier);
+            const knownSuppliers = hasAssignedCatalogSupplier ? getItemKnownSuppliers(product, itemSuppliersIndex) : [];
+            const displaySuppliers = hasAssignedCatalogSupplier
+              ? (knownSuppliers.length > 0 ? knownSuppliers : [primaryCatalogSupplier])
+              : ['Pending Assignment'];
 
             return (
               <div 
@@ -63268,7 +63834,7 @@ export default function SavedProductsTab({
                         onClick={() => setSelectedLightbox({
                           url: photoSrc,
                           title: product.name,
-                          subtitle: `Barcode: ${product.barcode} • SN #${product.id} • ${product.supplier_name || 'Savemore'}`
+                          subtitle: `Barcode: ${product.barcode} • SN #${product.id} • ${product.supplier_name || 'Pending Assignment'}`
                         })}
                         className="w-16 h-16 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 shrink-0 cursor-zoom-in hover:opacity-90 relative"
                         title="Click to zoom reference photo in fullscreen"
@@ -79255,6 +79821,7 @@ export default function TestModeSandboxTab({
   savedProductsList = [],
   currentUser,
   onCloneToTestMode = null,
+  onBatchCloneToTestMode = null,
   coworkerQueueFilter = 'all',
   onClearCoworkerQueueFilter,
   updatingQueueId = null,
@@ -79989,6 +80556,7 @@ export default function TestModeSandboxTab({
           testDebitClaimsList={(supplierDebitClaimsList || []).filter((c) => isTestRecord(c))}
           savedProductsList={savedProductsList}
           onCloneToTestMode={onCloneToTestMode}
+          onBatchCloneToTestMode={onBatchCloneToTestMode}
           onNavigateToSandboxSubTab={(subTab) => setActiveSubTab(subTab)}
         />
       )}
@@ -84148,7 +84716,11 @@ export const catalogService = {
             if (mockProd) {
               return { status: 'found', product: mockProd, source: 'verified_catalog' };
             }
-            return { status: 'not_found', product: null };
+            return {
+              status: 'not_found',
+              product: null,
+              previousPendingReport: json.previousPendingReport || null
+            };
           }
           lastProxyError = json?.message || 'Unexpected response from catalog lookup';
         } else {
@@ -84310,7 +84882,8 @@ export const catalogService = {
 
     // Only report confirmed unregistered if BOTH Saved Products and Live Catalog API responded cleanly
     if (supaRes.healthy && erplyRes.healthy) {
-      return { status: 'not_found', product: null };
+      const previousPendingReport = await this._findPreviousPendingDescription(clean);
+      return { status: 'not_found', product: null, previousPendingReport };
     }
 
     return {
@@ -84319,6 +84892,48 @@ export const catalogService = {
       retryable: true,
       error: lastProxyError || supaRes.error || erplyRes.error || 'Could not reach product catalog. Please retry.'
     };
+  },
+
+  async _findPreviousPendingDescription(cleanBarcode) {
+    if (!cleanBarcode) return null;
+    try {
+      const { data } = await withTimeout(
+        supabase
+          .from('rma_reports')
+          .select('name, unit_name, status, rma_number, notes, ai_document_metadata, created_at')
+          .eq('barcode', cleanBarcode)
+          .not('status', 'eq', 'deleted')
+          .order('created_at', { ascending: false })
+          .limit(10),
+        1200,
+        'Previous pending barcode lookup'
+      );
+      const rows = Array.isArray(data) ? data : [];
+      for (const row of rows) {
+        if (!row || isTrashedRecord(row) || isTestRecord(row)) continue;
+        const rawName = String(row.name || '').trim();
+        const lower = rawName.toLowerCase();
+        if (
+          !rawName ||
+          lower === String(cleanBarcode).trim().toLowerCase() ||
+          lower.startsWith('unidentified') ||
+          lower.startsWith('unknown item') ||
+          lower.startsWith('awaiting') ||
+          lower.startsWith('[deleted]') ||
+          lower === 'n/a' ||
+          lower === 'unknown'
+        ) {
+          continue;
+        }
+        return {
+          name: rawName,
+          unit_name: row.unit_name ? String(row.unit_name).trim() : null
+        };
+      }
+      return null;
+    } catch {
+      return null;
+    }
   },
 
   async findProduct(barcodeOrQuery, options = {}) {
@@ -84687,7 +85302,9 @@ export const catalogService = {
     const incomingFields = {
       name: name ? name.trim() : existingRow?.name,
       code: cleanCode !== undefined ? cleanCode : existingRow?.code,
-      supplier_name: supplierName ? supplierName.trim() : existingRow?.supplier_name,
+      supplier_name: supplierName !== undefined
+        ? (String(supplierName || '').trim() || 'Pending Assignment')
+        : existingRow?.supplier_name,
       price: price !== undefined ? Number(price || 0) : existingRow?.price,
       price_with_vat: priceWithVat !== undefined ? Number(priceWithVat || price || 0) : existingRow?.price_with_vat,
       brand_name: resolvedBrand !== undefined ? resolvedBrand : existingRow?.brand_name,
@@ -86296,7 +86913,24 @@ export const catalogService = {
   /**
    * ADMIN ACTION: Fill in details for an unknown barcode, including optional product reference image.
    */
-  async updateBarcodeDetails({ barcode, code, name, supplierName, price, priceWithVat, brandName, unitName, pieces_per_case, piecesPerCase, imageUrl, aeName, aeEmail, company }) {
+  async updateBarcodeDetails({
+    barcode,
+    code,
+    name,
+    supplierName,
+    price,
+    priceWithVat,
+    brandName,
+    unitName,
+    pieces_per_case,
+    piecesPerCase,
+    imageUrl,
+    aeName,
+    aeEmail,
+    company,
+    targetReportIds = null,
+    applyToAllMatching = true
+  }) {
     const cleanBarcode = String(barcode || '').trim();
     if (!cleanBarcode) throw new Error('Barcode is required to update details.');
 
@@ -86332,25 +86966,68 @@ export const catalogService = {
       console.warn('Product catalog update notice:', err.message);
     }
 
-    // 2. Fetch all pending reports matching this barcode so we can dispatch the official RMA notification email
+    // 2. Fetch active Live reports matching this exact barcode (column-scoped, never SELECT *)
+    const cleanTargetIds = Array.isArray(targetReportIds)
+      ? Array.from(new Set(targetReportIds.filter((id) => id !== null && id !== undefined && String(id).trim() !== '')))
+      : [];
+
+    const isInvalidOrBlankSku = (codeVal, bcVal) => {
+      const c = String(codeVal || '').trim();
+      if (!c || c === '—') return true;
+      const lower = c.toLowerCase();
+      if (lower === 'awaiting sku' || lower === 'unassigned' || lower.includes('awaiting') || lower.includes('unidentified')) {
+        return true;
+      }
+      if (bcVal && c === bcVal) return true;
+      return false;
+    };
+
+    let eligibleReports = [];
     let pendingReportsToNotify = [];
     try {
-      const { data: matchedReports } = await supabase
+      let query = supabase
         .from('rma_reports')
         .select(RMA_REPORTS_LIST_SELECT_COLUMNS)
         .eq('barcode', cleanBarcode)
-        .or('status.eq.pending_admin_details,name.ilike.%unidentified%');
-      if (matchedReports && matchedReports.length > 0) {
-        pendingReportsToNotify = matchedReports;
+        .not('status', 'eq', 'deleted')
+        .limit(200);
+
+      if (!applyToAllMatching && cleanTargetIds.length > 0) {
+        query = query.in('id', cleanTargetIds);
       }
+
+      const { data: matchedReports } = await query;
+      const activeLiveMatches = (Array.isArray(matchedReports) ? matchedReports : []).filter(
+        (rep) => rep && !isTrashedRecord(rep) && !isArchivedRecord(rep) && !isTestRecord(rep)
+      );
+
+      eligibleReports = activeLiveMatches.filter((rep) => {
+        if (!applyToAllMatching && cleanTargetIds.length > 0) {
+          return cleanTargetIds.some((tid) => String(tid) === String(rep.id));
+        }
+        const isPendingOrUnidentified =
+          rep.status === 'pending_admin_details' ||
+          String(rep.name || '').toLowerCase().includes('unidentified');
+        if (isPendingOrUnidentified) return true;
+        if (isInvalidOrBlankSku(rep.code || rep.sku, cleanBarcode)) return true;
+        if (updates.code && String(rep.code || '').trim().toLowerCase() === updates.code.toLowerCase()) return true;
+        return false;
+      });
+
+      pendingReportsToNotify = eligibleReports.filter(
+        (rep) =>
+          rep.status === 'pending_admin_details' ||
+          String(rep.name || '').toLowerCase().includes('unidentified')
+      );
     } catch (e) {
       console.warn('Notice querying pending rma_reports:', e.message);
     }
 
-    // 3. Update all pending RMA reports that referenced this barcode.
+    // 3. Batch-update all eligible RMA reports sharing this exact barcode.
     // Strict Customer Hub vs Supplier RTV separation: NEVER backfill catalog supplier_name onto customer_inbound RMAs!
+    let updatedCount = 0;
     try {
-      const commonBackfill = {
+      const commonFields = {
         code: updates.code,
         name: updates.name,
         price: updates.price,
@@ -86358,30 +87035,86 @@ export const catalogService = {
         unit_name: updates.unit_name,
         ae_name: updates.ae_name,
         ae_email: updates.ae_email,
-        company: updates.company,
-        status: 'pending'
+        company: updates.company
       };
-      await supabase
-        .from('rma_reports')
-        .update({
-          ...commonBackfill,
-          supplier_name: updates.supplier_name
-        })
-        .eq('barcode', cleanBarcode)
-        .eq('status', 'pending_admin_details')
-        .eq('rma_type', 'supplier_outbound');
 
-      await supabase
-        .from('rma_reports')
-        .update(commonBackfill)
-        .eq('barcode', cleanBarcode)
-        .eq('status', 'pending_admin_details')
-        .neq('rma_type', 'supplier_outbound');
+      const supplierPendingIds = [];
+      const supplierActiveIds = [];
+      const customerPendingIds = [];
+      const customerActiveIds = [];
+
+      for (const rep of eligibleReports) {
+        if (rep.id === null || rep.id === undefined) continue;
+        const isSupplier = rep.rma_type === 'supplier_outbound';
+        const isPendingAdmin = rep.status === 'pending_admin_details';
+        if (isSupplier && isPendingAdmin) supplierPendingIds.push(rep.id);
+        else if (isSupplier) supplierActiveIds.push(rep.id);
+        else if (isPendingAdmin) customerPendingIds.push(rep.id);
+        else customerActiveIds.push(rep.id);
+      }
+
+      const batchUpdates = [];
+      if (supplierPendingIds.length > 0) {
+        batchUpdates.push(
+          supabase
+            .from('rma_reports')
+            .update({ ...commonFields, supplier_name: updates.supplier_name, status: 'pending' })
+            .in('id', supplierPendingIds)
+        );
+      }
+      if (supplierActiveIds.length > 0) {
+        batchUpdates.push(
+          supabase
+            .from('rma_reports')
+            .update({ ...commonFields, supplier_name: updates.supplier_name })
+            .in('id', supplierActiveIds)
+        );
+      }
+      if (customerPendingIds.length > 0) {
+        batchUpdates.push(
+          supabase
+            .from('rma_reports')
+            .update({ ...commonFields, status: 'pending' })
+            .in('id', customerPendingIds)
+        );
+      }
+      if (customerActiveIds.length > 0) {
+        batchUpdates.push(
+          supabase
+            .from('rma_reports')
+            .update(commonFields)
+            .in('id', customerActiveIds)
+        );
+      }
+
+      if (batchUpdates.length > 0) {
+        await Promise.all(batchUpdates);
+        updatedCount =
+          supplierPendingIds.length +
+          supplierActiveIds.length +
+          customerPendingIds.length +
+          customerActiveIds.length;
+      } else if (applyToAllMatching) {
+        // Fallback safety net if no IDs matched the pre-query
+        await supabase
+          .from('rma_reports')
+          .update({ ...commonFields, supplier_name: updates.supplier_name, status: 'pending' })
+          .eq('barcode', cleanBarcode)
+          .eq('status', 'pending_admin_details')
+          .eq('rma_type', 'supplier_outbound');
+
+        await supabase
+          .from('rma_reports')
+          .update({ ...commonFields, status: 'pending' })
+          .eq('barcode', cleanBarcode)
+          .eq('status', 'pending_admin_details')
+          .neq('rma_type', 'supplier_outbound');
+      }
     } catch (e) {
       console.warn('Failed to backfill rma_reports:', e.message);
     }
 
-    this.notifyChange('barcode-verified', { barcode: cleanBarcode, updates });
+    this.notifyChange('barcode-verified', { barcode: cleanBarcode, updates, updatedCount });
 
     // 4. Automated RMA Alert dispatch: alert AE & configured TO/CC recipients for the newly verified RMA report(s)
     if (pendingReportsToNotify.length > 0) {
@@ -86420,7 +87153,7 @@ export const catalogService = {
       }
     }
 
-    return { success: true };
+    return { success: true, updatedCount };
   },
 
   /**
@@ -88579,7 +89312,7 @@ export const cloneToTestModeService = {
    */
   async cloneRmaToTestMode(
     liveReport,
-    { existingReports = [], currentUser = null, linkedClaimNumberOverride = null, recordTypeOverride = null } = {}
+    { existingReports = [], currentUser = null, linkedClaimNumberOverride = null, recordTypeOverride = null, suppressEvent = false } = {}
   ) {
     const actor = getActorLabel(currentUser);
     const sandboxEmail = getSandboxEmail();
@@ -88595,7 +89328,7 @@ export const cloneToTestModeService = {
     const inserted = await safeInsertClonedRmaReport(payload);
     const isSupplier = inserted.rma_type === 'supplier_outbound';
 
-    if (typeof window !== 'undefined') {
+    if (!suppressEvent && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type: 'cloned-to-test-mode', refNumber: inserted.rma_number } }));
     }
 
@@ -88705,7 +89438,7 @@ export const cloneToTestModeService = {
    */
   async cloneReplacementBatchToTestMode(
     liveBatch,
-    { stream = 'customer', existingReports = [], existingClaims = [], currentUser = null } = {}
+    { stream = 'customer', existingReports = [], existingClaims = [], currentUser = null, suppressEvent = false } = {}
   ) {
     const actor = getActorLabel(currentUser);
     const sandboxEmail = getSandboxEmail();
@@ -88747,7 +89480,7 @@ export const cloneToTestModeService = {
       clonedFromLive: metaPayload.clonedFromLive
     });
 
-    if (typeof window !== 'undefined') {
+    if (!suppressEvent && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type: 'cloned-replacement-to-test-mode', refNumber: newRefNumber } }));
     }
 
@@ -88757,6 +89490,124 @@ export const cloneToTestModeService = {
       record: { ...liveBatch, ref_number: newRefNumber, is_test: true, cloned_from_live: metaPayload.clonedFromLive },
       clonedChildRmas: clonedChildren,
       targetSubTab: isCustomer ? 'customer_replacements' : 'supplier_replacements'
+    };
+  },
+
+  /**
+   * 6. Batch-clone multiple Live records into Test Mode Sandbox in one coordinated pass.
+   * Maintains in-memory working pools so generated `-TEST-` numbers never collide and
+   * emits a single `rma-data-changed` event at the end to minimize Supabase egress.
+   */
+  async cloneBatchToTestMode(
+    items = [],
+    {
+      liveReportsList = [],
+      existingReports = [],
+      existingCreditMemos = [],
+      existingClaims = [],
+      currentUser = null,
+      onProgress = null
+    } = {}
+  ) {
+    const queue = Array.isArray(items) ? items.filter((item) => item && item.record) : [];
+    const workingReportsPool = [...(existingReports || [])];
+    const workingCreditMemosPool = [...(existingCreditMemos || [])];
+    const workingClaimsPool = [...(existingClaims || [])];
+
+    const succeeded = [];
+    const failed = [];
+    let lastTargetSubTab = 'customer_returns';
+
+    for (let i = 0; i < queue.length; i++) {
+      const entry = queue[i];
+      const { recordType, record, stream } = entry;
+      const sourceRef =
+        record?.credit_memo_number ||
+        record?.claim_number ||
+        record?.claimNumber ||
+        record?.ref_number ||
+        record?.rma_number ||
+        `Record #${i + 1}`;
+
+      if (typeof onProgress === 'function') {
+        onProgress({ completed: i, total: queue.length, currentRef: sourceRef });
+      }
+
+      try {
+        let res = null;
+        if (recordType === 'credit_memo') {
+          res = await this.cloneCreditMemoToTestMode(record, {
+            liveReportsList,
+            existingReports: workingReportsPool,
+            existingCreditMemos: workingCreditMemosPool,
+            currentUser
+          });
+          if (res?.record) workingCreditMemosPool.push(res.record);
+          if (Array.isArray(res?.clonedChildRmas)) workingReportsPool.push(...res.clonedChildRmas);
+        } else if (recordType === 'debit_claim') {
+          res = await this.cloneDebitClaimToTestMode(record, {
+            liveReportsList,
+            existingReports: workingReportsPool,
+            existingClaims: workingClaimsPool,
+            currentUser
+          });
+          if (res?.record) workingClaimsPool.push(res.record);
+          if (Array.isArray(res?.clonedChildRmas)) workingReportsPool.push(...res.clonedChildRmas);
+        } else if (recordType === 'customer_replacement' || recordType === 'supplier_replacement') {
+          res = await this.cloneReplacementBatchToTestMode(record, {
+            stream: stream || (recordType === 'customer_replacement' ? 'customer' : 'supplier'),
+            existingReports: workingReportsPool,
+            existingClaims: workingClaimsPool,
+            currentUser,
+            suppressEvent: true
+          });
+          if (Array.isArray(res?.clonedChildRmas)) workingReportsPool.push(...res.clonedChildRmas);
+        } else {
+          res = await this.cloneRmaToTestMode(record, {
+            existingReports: workingReportsPool,
+            currentUser,
+            suppressEvent: true
+          });
+          if (res?.record) workingReportsPool.push(res.record);
+        }
+
+        if (res?.success) {
+          lastTargetSubTab = res.targetSubTab || lastTargetSubTab;
+          succeeded.push({
+            sourceRef,
+            newRef: res.refNumber,
+            targetSubTab: res.targetSubTab,
+            record: res.record
+          });
+        } else {
+          failed.push({ sourceRef, error: res?.error || 'Clone returned unsuccessful response.' });
+        }
+      } catch (err) {
+        failed.push({ sourceRef, error: err?.message || 'Unexpected error cloning record.' });
+      }
+    }
+
+    if (typeof onProgress === 'function') {
+      onProgress({ completed: queue.length, total: queue.length, currentRef: null });
+    }
+
+    if (succeeded.length > 0 && typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('rma-data-changed', {
+          detail: {
+            type: 'batch-cloned-to-test-mode',
+            count: succeeded.length,
+            refNumbers: succeeded.map((s) => s.newRef)
+          }
+        })
+      );
+    }
+
+    return {
+      success: succeeded.length > 0,
+      succeeded,
+      failed,
+      targetSubTab: lastTargetSubTab
     };
   }
 };
@@ -98600,7 +99451,7 @@ export function normalizeCatalogSyncProduct(prod = {}) {
   const barcode = prod?.barcode ? String(prod.barcode).trim() : '';
   const name = prod?.name ? String(prod.name).trim() : '';
   const code = prod?.code || prod?.sku ? String(prod.code || prod.sku).trim() : '';
-  const supplierName = String(prod?.supplier_name || prod?.supplierName || 'Savemore').trim() || 'Savemore';
+  const supplierName = String(prod?.supplier_name || prod?.supplierName || 'Pending Assignment').trim() || 'Pending Assignment';
   const price = Number(prod?.price || 0);
   const priceWithVat = Number(prod?.price_with_vat || prod?.priceWithVat || price || 0);
   const unitName = String(prod?.unit_name || prod?.unitName || 'pc').trim() || 'pc';

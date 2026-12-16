@@ -1052,11 +1052,17 @@ export default function QuickRMAActionModal({
     savedProductsList
   ]);
 
-  const handleAutoPopulateEditDetails = (item) => {
+  const handleAutoPopulateEditDetails = (item, { fromBarcode = false } = {}) => {
     if (!item) return;
     if (item.name) setAdminProductName(item.name);
+    const candidateBarcode = String(item.barcode || '').trim();
+    const canEditBarcodeNow = ['super_admin', 'admin', 'inventory_staff'].includes(verifiedAdmin?.role) ||
+      ['super_admin', 'admin', 'inventory_staff'].includes(currentUser?.role);
+    if (fromBarcode && canEditBarcodeNow && candidateBarcode) {
+      setAdminBarcode(candidateBarcode);
+    }
     const candidateSku = String(item.code || item.sku || '').trim();
-    const lockedBc = String(adminBarcode || report?.barcode || '').trim();
+    const lockedBc = String((fromBarcode && candidateBarcode) || adminBarcode || report?.barcode || '').trim();
     if (
       candidateSku &&
       candidateSku !== lockedBc &&
@@ -1300,17 +1306,23 @@ export default function QuickRMAActionModal({
         updates.total_quantity = singleQty;
       }
 
-      if (isSuperAdminRole) {
-        if (adminBarcode.trim()) updates.barcode = adminBarcode.trim();
+      const canEditBarcodeRole = isAdminOrSuperRole || currentUser?.role === 'inventory_staff' || verifiedAdmin?.role === 'inventory_staff';
+      if (canEditBarcodeRole && adminBarcode.trim()) {
+        updates.barcode = adminBarcode.trim();
+        const currentMetaForBc = (updates.ai_document_metadata && typeof updates.ai_document_metadata === 'object')
+          ? { ...updates.ai_document_metadata }
+          : { ...baseMeta };
+        if (!isUnlabeledBarcode(updates.barcode)) {
+          currentMetaForBc.is_unlabeled = false;
+          delete currentMetaForBc.provisional_barcode;
+          updates.ai_document_metadata = currentMetaForBc;
+        }
+      }
 
+      if (isSuperAdminRole) {
         const currentMeta = (updates.ai_document_metadata && typeof updates.ai_document_metadata === 'object')
           ? { ...updates.ai_document_metadata }
           : { ...baseMeta };
-        if (updates.barcode && !isUnlabeledBarcode(updates.barcode)) {
-          currentMeta.is_unlabeled = false;
-          delete currentMeta.provisional_barcode;
-          updates.ai_document_metadata = currentMeta;
-        }
         let currentNotes = report.notes || '';
         if (adminIsTest === false) {
           delete currentMeta.is_test;
@@ -1433,6 +1445,7 @@ export default function QuickRMAActionModal({
   const isHighValueClaim = totalClaimValue > 10000;
   const isSuperAdmin = (verifiedAdmin?.role === 'super_admin' || currentUser?.role === 'super_admin');
   const isAdminOrSuper = isSuperAdmin || verifiedAdmin?.role === 'admin' || currentUser?.role === 'admin';
+  const canEditBarcode = isAdminOrSuper || verifiedAdmin?.role === 'inventory_staff' || currentUser?.role === 'inventory_staff';
   const isViewerRole = currentUser?.role === 'viewer';
   const canIssueCreditMemo = isAdminOrSuper && (!isHighValueClaim || isSuperAdmin);
 
@@ -1947,15 +1960,18 @@ export default function QuickRMAActionModal({
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                         <div>
                           <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Barcode</label>
-                          <input
-                            type="text"
+                          <ProductAutoSuggest
+                            mode="barcode"
+                            dataTestId="quick-rma-barcode-input"
                             value={adminBarcode}
-                            readOnly={!isSuperAdmin}
-                            disabled={!isSuperAdmin}
-                            onChange={(e) => isSuperAdmin && setAdminBarcode(e.target.value)}
+                            readOnly={!canEditBarcode}
+                            disabled={!canEditBarcode}
+                            onChange={(val) => canEditBarcode && setAdminBarcode(val)}
+                            onSelectProduct={(item) => handleAutoPopulateEditDetails(item, { fromBarcode: true })}
+                            placeholder="Type barcode to match SKU..."
                             className={`w-full px-2.5 py-1.5 border rounded-xl text-xs font-mono font-bold ${
-                              isSuperAdmin
-                                ? 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
+                              canEditBarcode
+                                ? 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-blue-600'
                                 : 'bg-slate-100 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 cursor-not-allowed'
                             }`}
                           />

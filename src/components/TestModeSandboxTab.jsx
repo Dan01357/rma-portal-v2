@@ -42,6 +42,7 @@ export default function TestModeSandboxTab({
   savedProductsList = [],
   currentUser,
   onCloneToTestMode = null,
+  onBatchCloneToTestMode = null,
   coworkerQueueFilter = 'all',
   onClearCoworkerQueueFilter,
   updatingQueueId = null,
@@ -776,6 +777,7 @@ export default function TestModeSandboxTab({
           testDebitClaimsList={(supplierDebitClaimsList || []).filter((c) => isTestRecord(c))}
           savedProductsList={savedProductsList}
           onCloneToTestMode={onCloneToTestMode}
+          onBatchCloneToTestMode={onBatchCloneToTestMode}
           onNavigateToSandboxSubTab={(subTab) => setActiveSubTab(subTab)}
         />
       )}

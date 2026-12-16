@@ -18,7 +18,8 @@ import {
   UserCheck,
   Building2,
   ChevronDown,
-  Trash2
+  Trash2,
+  Layers
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { authService } from '../services/authService';
@@ -68,6 +69,29 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
   const [statusMsg, setStatusMsg] = useState(null);
   const [skuError, setSkuError] = useState(null);
   const [nameError, setNameError] = useState(null);
+  const [applyToAllMatching, setApplyToAllMatching] = useState(true);
+  const [pendingBatchConfirm, setPendingBatchConfirm] = useState(false);
+
+  // Map exact real barcodes -> all pending RMAs sharing that exact barcode (zero extra DB queries)
+  const pendingByExactBarcode = useMemo(() => {
+    const map = new Map();
+    for (const item of pendingList || []) {
+      if (!item || isMissingBarcodeReport(item)) continue;
+      const bc = String(item.barcode || '').trim();
+      if (!bc || /^(RMA-|MANIFEST|NO-?LABEL-)/i.test(bc)) continue;
+      if (!map.has(bc)) map.set(bc, []);
+      map.get(bc).push(item);
+    }
+    return map;
+  }, [pendingList]);
+
+  const matchingPendingRmas = useMemo(() => {
+    if (!selectedBarcode) return [];
+    if (isMissingBarcodeReport(selectedBarcode)) return [selectedBarcode];
+    const bc = String(selectedBarcode.barcode || '').trim();
+    const list = bc ? pendingByExactBarcode.get(bc) : null;
+    return Array.isArray(list) && list.length > 0 ? list : [selectedBarcode];
+  }, [selectedBarcode, pendingByExactBarcode]);
 
   useEffect(() => {
     if (isOpen) {
@@ -120,6 +144,8 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
     setStatusMsg(null);
     setSkuError(null);
     setNameError(null);
+    setApplyToAllMatching(true);
+    setPendingBatchConfirm(false);
   };
 
   const handleAutoPopulate = (item) => {
@@ -206,12 +232,23 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
       return;
     }
 
+    const willBatchUpdate = matchingPendingRmas.length > 1 && applyToAllMatching;
+    if (willBatchUpdate && !pendingBatchConfirm) {
+      setPendingBatchConfirm(true);
+      setStatusMsg(null);
+      return;
+    }
+
     // Deduplication removed: 1 SKU from company can have more than one barcode assignation
     setIsSaving(true);
     setStatusMsg(null);
 
     try {
-      await catalogService.updateBarcodeDetails({
+      const targetIds = willBatchUpdate
+        ? matchingPendingRmas.map((r) => r.report_id ?? r.id).filter((id) => id !== null && id !== undefined)
+        : [selectedBarcode.report_id ?? selectedBarcode.id].filter((id) => id !== null && id !== undefined);
+
+      const res = await catalogService.updateBarcodeDetails({
         barcode: selectedBarcode.barcode,
         code: formData.code,
         name: formData.name,
@@ -225,14 +262,18 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
         aeEmail: selectedAe?.email || null,
         ae_name: selectedAe?.name || null,
         ae_email: selectedAe?.email || null,
-        company: company
+        company: company,
+        targetReportIds: targetIds,
+        applyToAllMatching: willBatchUpdate
       });
 
-
-
+      const finalCount = Number(res?.updatedCount) || targetIds.length || 1;
+      setPendingBatchConfirm(false);
       setStatusMsg({ 
         type: 'success', 
-        text: `Barcode ${selectedBarcode.barcode} is now verified! Future scans will automatically display "${formData.name}" and its reference photo.` 
+        text: finalCount > 1
+          ? `Barcode ${selectedBarcode.barcode} verified! Updated all ${finalCount} pending RMAs with "${formData.name}"${formData.code?.trim() ? ` (SKU: ${formData.code.trim()})` : ''}.`
+          : `Barcode ${selectedBarcode.barcode} is now verified! Future scans will automatically display "${formData.name}" and its reference photo.`
       });
 
       setTimeout(() => {
@@ -400,8 +441,8 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                   </button>
                 </div>
 
-                {/* List Items */}
-                <div className="space-y-2 max-h-[45vh] overflow-y-auto">
+                {/* List Items (single modal scroll region — no nested scrollbar) */}
+                <div className="space-y-2">
                   {paginatedList.length === 0 ? (
                     <div className="py-8 text-center text-xs text-slate-400 font-semibold">
                       No pending barcodes match "{searchQuery}"
@@ -410,6 +451,8 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                     paginatedList.map((item, idx) => {
                       const photoList = getRealPhotos(item.photos);
                       const isUnlabeled = isMissingBarcodeReport(item);
+                      const exactBc = String(item.barcode || '').trim();
+                      const sharedCount = (!isUnlabeled && exactBc) ? (pendingByExactBarcode.get(exactBc)?.length || 1) : 1;
 
                       return (
                         <div 
@@ -453,6 +496,21 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                                 <span className="font-mono font-bold text-slate-900 dark:text-white text-xs break-all">
                                   {item.barcode}
                                 </span>
+                                {item.rma_number && (
+                                  <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                                    {item.rma_number}
+                                  </span>
+                                )}
+                                {sharedCount > 1 && (
+                                  <span
+                                    data-testid="pending-shared-barcode-badge"
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-indigo-100 dark:bg-indigo-950/80 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"
+                                    title={`${sharedCount} pending RMAs share exact barcode ${item.barcode} — assign SKU once to update all`}
+                                  >
+                                    <Layers className="w-3 h-3 shrink-0" />
+                                    <span>{sharedCount} RMAs share this barcode</span>
+                                  </span>
+                                )}
                                 {isUnlabeled && (
                                   <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
                                     🏷️ Missing Barcode / Unlabeled
@@ -530,12 +588,51 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedBarcode(null)}
+                onClick={() => {
+                  setSelectedBarcode(null);
+                  setPendingBatchConfirm(false);
+                }}
                 className="text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white underline cursor-pointer"
               >
                 Back to List
               </button>
             </div>
+
+            {matchingPendingRmas.length > 1 && (
+              <div
+                data-testid="pending-batch-sku-banner"
+                className="p-3.5 bg-indigo-50/90 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 rounded-2xl space-y-2"
+              >
+                <div className="flex items-start gap-2">
+                  <Layers className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="text-xs font-black text-indigo-950 dark:text-indigo-200">
+                      Batch SKU Assignment: {matchingPendingRmas.length} pending RMAs share exact barcode <span className="font-mono">{selectedBarcode.barcode}</span>
+                    </div>
+                    <div className="text-[11px] text-indigo-800/90 dark:text-indigo-300 font-mono break-words">
+                      {matchingPendingRmas
+                        .slice(0, 5)
+                        .map((r) => r.rma_number || `RMA #${r.id}`)
+                        .join(', ')}
+                      {matchingPendingRmas.length > 5 ? ` +${matchingPendingRmas.length - 5} more` : ''}
+                    </div>
+                  </div>
+                </div>
+                <label className="flex items-center gap-2 text-xs font-bold text-indigo-950 dark:text-indigo-100 cursor-pointer select-none pt-1 border-t border-indigo-200/70 dark:border-indigo-800/70">
+                  <input
+                    type="checkbox"
+                    data-testid="pending-batch-apply-checkbox"
+                    checked={applyToAllMatching}
+                    onChange={(e) => {
+                      setApplyToAllMatching(e.target.checked);
+                      setPendingBatchConfirm(false);
+                    }}
+                    className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-indigo-300 dark:border-indigo-700 cursor-pointer"
+                  />
+                  <span>Update all {matchingPendingRmas.length} pending RMAs with this exact barcode together</span>
+                </label>
+              </div>
+            )}
 
             <div className="space-y-3 font-semibold">
               <div>
@@ -786,21 +883,52 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
               </div>
             </div>
 
+            {pendingBatchConfirm && matchingPendingRmas.length > 1 && applyToAllMatching && (
+              <div
+                data-testid="pending-batch-confirm-box"
+                className="p-3.5 bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-400 dark:border-amber-700 rounded-2xl space-y-1.5"
+              >
+                <div className="text-xs font-black text-amber-950 dark:text-amber-200">
+                  Confirm Batch Update ({matchingPendingRmas.length} RMAs)
+                </div>
+                <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-300 leading-relaxed">
+                  You are about to assign <strong className="font-mono">{formData.code?.trim() || 'no SKU'}</strong> ({formData.name.trim()}) to all <strong>{matchingPendingRmas.length} pending RMAs</strong> sharing exact barcode <strong className="font-mono">{selectedBarcode.barcode}</strong>.
+                </p>
+              </div>
+            )}
+
             <div className="pt-3 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
               <button
                 type="button"
-                onClick={() => setSelectedBarcode(null)}
-                className="px-4 py-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-xs font-bold"
+                onClick={() => {
+                  if (pendingBatchConfirm) {
+                    setPendingBatchConfirm(false);
+                  } else {
+                    setSelectedBarcode(null);
+                  }
+                }}
+                className="px-4 py-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-xs font-bold cursor-pointer"
               >
-                Cancel
+                {pendingBatchConfirm ? 'Back' : 'Cancel'}
               </button>
               <button
                 type="submit"
+                data-testid="pending-barcode-submit-btn"
                 disabled={isSaving}
-                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-md shadow-emerald-600/20 cursor-pointer"
+                className={`px-5 py-2.5 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-md cursor-pointer ${
+                  pendingBatchConfirm
+                    ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20'
+                    : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
+                }`}
               >
                 {isSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                <span>Save & Verify Barcode</span>
+                <span>
+                  {matchingPendingRmas.length > 1 && applyToAllMatching
+                    ? (pendingBatchConfirm
+                        ? `Confirm & Update All ${matchingPendingRmas.length} RMAs`
+                        : `Save & Update ${matchingPendingRmas.length} RMAs`)
+                    : 'Save & Verify Barcode'}
+                </span>
               </button>
             </div>
           </form>

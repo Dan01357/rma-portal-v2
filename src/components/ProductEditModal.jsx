@@ -210,17 +210,21 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
     setSkuError(null);
   };
 
-  const handleAutoPopulate = (item) => {
+  const handleAutoPopulate = (item, { fromBarcode = false } = {}) => {
     if (!item) return;
     if (item.name) setName(item.name);
     const candidateCode = String(item.code || item.sku || '').trim();
-    const currentBarcode = String(barcode || item.barcode || '').trim();
-    if (candidateCode && candidateCode !== currentBarcode && !candidateCode.toLowerCase().includes('awaiting') && !candidateCode.toLowerCase().includes('unidentified')) {
+    const nextBarcode = (fromBarcode && !isLockedScannedBarcode && item.barcode)
+      ? String(item.barcode).trim()
+      : String(barcode || item.barcode || '').trim();
+    if (candidateCode && candidateCode !== nextBarcode && !candidateCode.toLowerCase().includes('awaiting') && !candidateCode.toLowerCase().includes('unidentified')) {
       setCode(candidateCode);
     } else {
       setCode('');
     }
-    if (item.barcode && !barcode) setBarcode(item.barcode);
+    if (item.barcode && (!barcode || (fromBarcode && !isLockedScannedBarcode))) {
+      setBarcode(String(item.barcode).trim());
+    }
 
     // Auto populate existing data; if none leave blank, no fake data
     setSupplierName(item.supplierName || item.supplier_name || '');
@@ -346,8 +350,7 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
 
   const hasVersionedMetadataChange = useMemo(() => {
     if (!versionTargetRow) return false;
-    const existingSup = String(versionTargetRow.supplier_name || versionTargetRow.supplierName || '').trim();
-    const normalizedSupplier = supplierName.trim() || existingSup || 'Savemore';
+    const normalizedSupplier = supplierName.trim() || 'Pending Assignment';
     return hasTrackedMetadataChanged(versionTargetRow, {
       code: code.trim() || null,
       name: name.trim(),
@@ -385,7 +388,8 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
         setCode(updated.code || '');
         setPrice(updated.price !== undefined ? String(updated.price) : '0');
         setPriceWithVat(updated.price_with_vat !== undefined ? String(updated.price_with_vat) : '0');
-        setSupplierName(updated.supplier_name || '');
+        const rawSwitchedSup = String(updated.supplier_name || '').trim();
+        setSupplierName(/^(pending assignment|unassigned|warehouse|n\/a)$/i.test(rawSwitchedSup) ? '' : rawSwitchedSup);
         setUnitName(updated.unit_name || 'pc');
         setPiecesPerCase(updated.pieces_per_case ? String(updated.pieces_per_case) : '');
         if (onSaved) onSaved(updated);
@@ -451,7 +455,7 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
         barcode: barcode.trim(),
         code: code.trim() || null,
         name: name.trim(),
-        supplierName: supplierName.trim() || 'Savemore',
+        supplierName: supplierName.trim() || 'Pending Assignment',
         price: Number((parseFloat(price) || 0).toFixed(2)),
         priceWithVat: Number((parseFloat(priceWithVat) || parseFloat(price) || 0).toFixed(2)),
         unitName: unitName.trim() || 'pc',
@@ -653,21 +657,30 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
                     </span>
                   )}
                 </div>
-                <input
-                  type="text"
-                  required
-                  readOnly={isLockedScannedBarcode}
-                  disabled={isLockedScannedBarcode}
-                  value={barcode}
-                  onChange={(e) => !isLockedScannedBarcode && setBarcode(e.target.value)}
-                  placeholder="e.g. 4800016551857"
-                  className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold border ${
-                    isLockedScannedBarcode
-                      ? 'bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 cursor-not-allowed select-all'
-                      : 'bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-slate-800'
-                  }`}
-                  title={isLockedScannedBarcode ? "Scanned barcode is locked during SKU assignment to prevent data corruption." : "Enter unique product barcode (each barcode has 1 catalog row; multiple barcodes can share an SKU)"}
-                />
+                {isLockedScannedBarcode ? (
+                  <input
+                    type="text"
+                    required
+                    readOnly
+                    disabled
+                    value={barcode}
+                    placeholder="e.g. 4800016551857"
+                    className="w-full px-3 py-2 rounded-xl text-xs font-mono font-bold border bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 cursor-not-allowed select-all"
+                    title="Scanned barcode is locked during SKU assignment to prevent data corruption."
+                  />
+                ) : (
+                  <ProductAutoSuggest
+                    mode="barcode"
+                    required
+                    dataTestId="product-edit-barcode-input"
+                    value={barcode}
+                    onChange={(val) => setBarcode(val)}
+                    onSelectProduct={(item) => handleAutoPopulate(item, { fromBarcode: true })}
+                    placeholder="e.g. 4800016551857"
+                    title="Enter or search product barcode to match catalog SKU"
+                    className="w-full px-3 py-2 rounded-xl text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-slate-800"
+                  />
+                )}
               </div>
 
               <div>

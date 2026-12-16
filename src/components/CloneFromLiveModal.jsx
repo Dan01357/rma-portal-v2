@@ -36,20 +36,34 @@ export default function CloneFromLiveModal({
   testDebitClaimsList = [],
   savedProductsList = [],
   onCloneToTestMode,
+  onBatchCloneToTestMode = null,
   onNavigateToSandboxSubTab
 }) {
   const [activeCategory, setActiveCategory] = useState('customer_rma');
   const [searchQuery, setSearchQuery] = useState('');
   const [cloningKey, setCloningKey] = useState(null);
   const [lastResult, setLastResult] = useState(null);
+  const [selectedKeys, setSelectedKeys] = useState(() => new Set());
+  const [isBatchCloning, setIsBatchCloning] = useState(false);
+  const [batchProgress, setBatchProgress] = useState(null);
+  const [batchResult, setBatchResult] = useState(null);
 
   useEffect(() => {
     if (!isOpen) {
       setSearchQuery('');
       setCloningKey(null);
       setLastResult(null);
+      setSelectedKeys(new Set());
+      setIsBatchCloning(false);
+      setBatchProgress(null);
+      setBatchResult(null);
     }
   }, [isOpen]);
+
+  // Clear selection when switching categories to keep batch actions explicit and single-category
+  useEffect(() => {
+    setSelectedKeys(new Set());
+  }, [activeCategory]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -178,12 +192,45 @@ export default function CloneFromLiveModal({
       .slice(0, 60);
   }, [activeCategory, searchQuery, liveCustomerRmas, liveSupplierRmas, liveCreditMemos, liveDebitClaims, liveReplacements]);
 
+  const visibleSelectedRows = useMemo(
+    () => normalizedRows.filter((row) => selectedKeys.has(row.key)),
+    [normalizedRows, selectedKeys]
+  );
+
+  const isAllVisibleSelected = normalizedRows.length > 0 && visibleSelectedRows.length === normalizedRows.length;
+
+  const toggleSelectRow = (rowKey) => {
+    if (isBatchCloning) return;
+    setSelectedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowKey)) next.delete(rowKey);
+      else next.add(rowKey);
+      return next;
+    });
+  };
+
+  const toggleSelectAllVisible = () => {
+    if (isBatchCloning) return;
+    setSelectedKeys((prev) => {
+      const next = new Set(prev);
+      if (isAllVisibleSelected) {
+        normalizedRows.forEach((row) => next.delete(row.key));
+      } else {
+        normalizedRows.forEach((row) => next.add(row.key));
+      }
+      return next;
+    });
+  };
+
   if (!isOpen) return null;
 
+  const isBusy = Boolean(cloningKey) || isBatchCloning;
+
   const handleCloneRow = async (row) => {
-    if (!onCloneToTestMode || cloningKey) return;
+    if (!onCloneToTestMode || isBusy) return;
     setCloningKey(row.key);
     setLastResult(null);
+    setBatchResult(null);
     try {
       const res = await onCloneToTestMode({
         recordType: row.recordType,
@@ -201,6 +248,65 @@ export default function CloneFromLiveModal({
       }
     } finally {
       setCloningKey(null);
+    }
+  };
+
+  const handleBatchCloneSelected = async () => {
+    if (visibleSelectedRows.length === 0 || isBusy) return;
+    setIsBatchCloning(true);
+    setLastResult(null);
+    setBatchResult(null);
+    setBatchProgress({ completed: 0, total: visibleSelectedRows.length });
+
+    try {
+      const batchItems = visibleSelectedRows.map((row) => ({
+        recordType: row.recordType,
+        record: row.raw,
+        stream: row.stream || undefined
+      }));
+
+      let res = null;
+      if (onBatchCloneToTestMode) {
+        res = await onBatchCloneToTestMode(batchItems, {
+          onProgress: (prog) => setBatchProgress(prog)
+        });
+      } else if (onCloneToTestMode) {
+        const succeeded = [];
+        const failed = [];
+        let lastTab = 'customer_returns';
+        for (let i = 0; i < visibleSelectedRows.length; i++) {
+          const row = visibleSelectedRows[i];
+          setBatchProgress({ completed: i, total: visibleSelectedRows.length, currentRef: row.refNumber });
+          const singleRes = await onCloneToTestMode({
+            recordType: row.recordType,
+            record: row.raw,
+            stream: row.stream || undefined,
+            forceDuplicate: true,
+            suppressToast: true
+          });
+          if (singleRes?.success) {
+            lastTab = singleRes.targetSubTab || lastTab;
+            succeeded.push({ sourceRef: row.refNumber, newRef: singleRes.refNumber, targetSubTab: singleRes.targetSubTab });
+          } else {
+            failed.push({ sourceRef: row.refNumber, error: singleRes?.error || 'Failed to clone' });
+          }
+        }
+        res = { success: succeeded.length > 0, succeeded, failed, targetSubTab: lastTab };
+      }
+
+      if (res) {
+        setBatchResult({
+          succeeded: Array.isArray(res.succeeded) ? res.succeeded : [],
+          failed: Array.isArray(res.failed) ? res.failed : [],
+          targetSubTab: res.targetSubTab || 'customer_returns'
+        });
+        if (Array.isArray(res.succeeded) && res.succeeded.length > 0) {
+          setSelectedKeys(new Set());
+        }
+      }
+    } finally {
+      setIsBatchCloning(false);
+      setBatchProgress(null);
     }
   };
 
@@ -278,18 +384,71 @@ export default function CloneFromLiveModal({
             })}
           </div>
 
-          {/* Search Input */}
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search Live Ref #, Customer / Store, Supplier, or Product..."
-              aria-label="Search Live records to clone"
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
-            />
+          {/* Search Input & Select-All Row */}
+          <div className="space-y-2">
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search Live Ref #, Customer / Store, Supplier, or Product..."
+                aria-label="Search Live records to clone"
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+
+            {normalizedRows.length > 0 && (
+              <div className="flex items-center justify-between gap-2 px-1 text-xs">
+                <label className="inline-flex items-center gap-2 font-bold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    data-testid="clone-live-select-all"
+                    checked={isAllVisibleSelected}
+                    disabled={isBatchCloning}
+                    onChange={toggleSelectAllVisible}
+                    className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 border-slate-300 dark:border-slate-600 cursor-pointer"
+                  />
+                  <span>
+                    Select all visible ({normalizedRows.length})
+                  </span>
+                </label>
+                {visibleSelectedRows.length > 0 && (
+                  <span className="text-[11px] font-black text-amber-800 dark:text-amber-300">
+                    {visibleSelectedRows.length} selected
+                  </span>
+                )}
+              </div>
+            )}
           </div>
+
+          {batchResult && (
+            <div
+              data-testid="clone-batch-result-banner"
+              className="px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-900 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>
+                  Cloned {batchResult.succeeded.length} of {batchResult.succeeded.length + batchResult.failed.length} Live record{batchResult.succeeded.length + batchResult.failed.length === 1 ? '' : 's'} to Test Mode
+                  {batchResult.failed.length > 0 ? ` (${batchResult.failed.length} failed)` : ''}
+                </span>
+              </span>
+              {onNavigateToSandboxSubTab && batchResult.succeeded.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onNavigateToSandboxSubTab(batchResult.targetSubTab);
+                    onClose?.();
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black cursor-pointer"
+                >
+                  <span>View in Sandbox</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          )}
 
           {lastResult && (
             <div className="px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-900 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">
@@ -338,12 +497,28 @@ export default function CloneFromLiveModal({
                 testDebitClaimsList
               });
               const isCloning = cloningKey === row.key;
+              const isSelected = selectedKeys.has(row.key);
               return (
                 <div
                   key={row.key}
-                  className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 hover:border-amber-300 dark:hover:border-amber-700 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  data-testid="clone-live-row"
+                  className={`p-3.5 rounded-2xl border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    isSelected
+                      ? 'border-amber-400 dark:border-amber-600 bg-amber-50/70 dark:bg-amber-950/30'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 hover:border-amber-300 dark:hover:border-amber-700'
+                  }`}
                 >
-                  <div className="min-w-0 space-y-1">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <input
+                      type="checkbox"
+                      data-testid={`clone-live-checkbox-${row.refNumber}`}
+                      checked={isSelected}
+                      disabled={isBatchCloning}
+                      onChange={() => toggleSelectRow(row.key)}
+                      aria-label={`Select ${row.refNumber} for batch clone`}
+                      className="mt-0.5 w-4 h-4 rounded text-amber-600 focus:ring-amber-500 border-slate-300 dark:border-slate-600 cursor-pointer shrink-0"
+                    />
+                    <div className="min-w-0 space-y-1 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-mono font-black text-xs text-slate-900 dark:text-white">
                         {row.refNumber}
@@ -370,12 +545,13 @@ export default function CloneFromLiveModal({
                       {row.summary} • Qty: {row.qty}
                       {row.amount !== null && row.amount !== undefined ? ` • ${formatPeso(row.amount)}` : ''}
                     </div>
+                    </div>
                   </div>
 
                   <div className="shrink-0 flex items-center gap-2">
                     <button
                       type="button"
-                      disabled={Boolean(cloningKey)}
+                      disabled={isBusy}
                       onClick={() => handleCloneRow(row)}
                       className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black inline-flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 whitespace-nowrap"
                     >
@@ -393,20 +569,66 @@ export default function CloneFromLiveModal({
           )}
         </div>
 
-        {/* Sticky Footer */}
-        <div className="shrink-0 px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[11px] text-slate-600 dark:text-slate-400">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>Test Mode only — real suppliers and customers will not be emailed.</span>
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full sm:w-auto px-4 py-2 sm:py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs cursor-pointer"
+        {/* Sticky Footer / Batch Action Bar */}
+        {visibleSelectedRows.length > 0 ? (
+          <div
+            data-testid="clone-batch-action-bar"
+            className="shrink-0 px-5 py-3 border-t border-amber-300 dark:border-amber-800 bg-slate-900 dark:bg-slate-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
           >
-            Done
-          </button>
-        </div>
+            <div className="flex items-center gap-2.5 text-xs">
+              <span className="w-6 h-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center font-black shrink-0">
+                {visibleSelectedRows.length}
+              </span>
+              <span className="font-bold text-slate-100">
+                {isBatchCloning && batchProgress
+                  ? `Cloning ${Math.min(batchProgress.completed + 1, batchProgress.total)} of ${batchProgress.total}...`
+                  : `${visibleSelectedRows.length} Live record${visibleSelectedRows.length === 1 ? '' : 's'} selected`}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <button
+                type="button"
+                disabled={isBatchCloning}
+                onClick={() => setSelectedKeys(new Set())}
+                className="px-3 py-2 sm:py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                data-testid="clone-batch-submit-btn"
+                disabled={isBusy}
+                onClick={handleBatchCloneSelected}
+                className="flex-1 sm:flex-none px-4 py-2 sm:py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs inline-flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              >
+                {isBatchCloning ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FlaskConical className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {isBatchCloning
+                    ? `Cloning (${batchProgress?.completed || 0}/${batchProgress?.total || visibleSelectedRows.length})...`
+                    : `Clone Selected (${visibleSelectedRows.length}) to Test Mode`}
+                </span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="shrink-0 px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[11px] text-slate-600 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>Test Mode only — real suppliers and customers will not be emailed.</span>
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full sm:w-auto px-4 py-2 sm:py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

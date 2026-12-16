@@ -30,7 +30,7 @@ import ImageLightboxModal from './ImageLightboxModal';
 import TablePagination from './TablePagination';
 import { copyTextSafe } from '../utils/clipboard';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
-import { buildItemSuppliersIndex, getItemKnownSuppliers } from '../utils/rmaHelpers';
+import { buildItemSuppliersIndex, getItemKnownSuppliers, isRealSupplierName } from '../utils/rmaHelpers';
 import { normalizeProductVersions, buildSkuBarcodeRelationships } from '../utils/productVersioning';
 
 /**
@@ -39,18 +39,24 @@ import { normalizeProductVersions, buildSkuBarcodeRelationships } from '../utils
  */
 function SupplierDisplayBadgeGroup({ suppliers = [], alignRight = false }) {
   const [expanded, setExpanded] = useState(false);
-  const safeList = Array.isArray(suppliers) && suppliers.length > 0 ? suppliers : ['Savemore'];
+  const safeList = Array.isArray(suppliers) && suppliers.length > 0 ? suppliers : ['Pending Assignment'];
 
   if (safeList.length <= 1) {
+    const label = safeList[0] || 'Pending Assignment';
+    const isPending = !isRealSupplierName(label);
     return (
       <div
         data-testid="product-suppliers-single"
         className={`inline-flex items-center gap-1 max-w-full ${alignRight ? 'justify-end' : 'justify-start'}`}
-        title={`Single supplier: ${safeList[0]}`}
+        title={isPending ? 'Supplier pending assignment' : `Single supplier: ${label}`}
       >
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-slate-700 max-w-full">
-          <Building2 className="w-2.5 h-2.5 text-slate-400 dark:text-slate-500 shrink-0" />
-          <span className="truncate">{safeList[0]}</span>
+        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold border max-w-full ${
+          isPending
+            ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+            : 'bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200/90 dark:border-slate-700'
+        }`}>
+          <Building2 className={`w-2.5 h-2.5 shrink-0 ${isPending ? 'text-amber-500 dark:text-amber-400' : 'text-slate-400 dark:text-slate-500'}`} />
+          <span className="truncate">{isPending ? 'Pending Assignment' : label}</span>
         </span>
       </div>
     );
@@ -712,10 +718,12 @@ export default function SavedProductsTab({
                   const isSharedSku = Boolean(skuRel?.isSharedSku || sharedSkuCount > 1);
                   const productVersions = normalizeProductVersions(product);
                   const hasMultipleVersions = productVersions.length > 1;
-                  const knownSuppliers = getItemKnownSuppliers(product, itemSuppliersIndex);
-                  const displaySuppliers = knownSuppliers.length > 0
-                    ? knownSuppliers
-                    : [product.supplier_name || product.supplierName || 'Savemore'];
+                  const primaryCatalogSupplier = String(product.supplier_name || product.supplierName || '').trim();
+                  const hasAssignedCatalogSupplier = isRealSupplierName(primaryCatalogSupplier);
+                  const knownSuppliers = hasAssignedCatalogSupplier ? getItemKnownSuppliers(product, itemSuppliersIndex) : [];
+                  const displaySuppliers = hasAssignedCatalogSupplier
+                    ? (knownSuppliers.length > 0 ? knownSuppliers : [primaryCatalogSupplier])
+                    : ['Pending Assignment'];
 
                   return (
                     <tr 
@@ -751,7 +759,7 @@ export default function SavedProductsTab({
                             onClick={() => setSelectedLightbox({
                               url: photoSrc,
                               title: product.name,
-                              subtitle: `Barcode: ${product.barcode} • SN #${product.id} • ${product.supplier_name || 'Savemore'}`
+                              subtitle: `Barcode: ${product.barcode} • SN #${product.id} • ${product.supplier_name || 'Pending Assignment'}`
                             })}
                             className="w-9 h-9 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 inline-block hover:opacity-85 hover:scale-105 transition-all shadow-xs cursor-zoom-in"
                             title="Click to zoom reference photo in fullscreen"
@@ -1025,10 +1033,12 @@ export default function SavedProductsTab({
             const isSharedSku = Boolean(skuRel?.isSharedSku || sharedSkuCount > 1);
             const productVersions = normalizeProductVersions(product);
             const hasMultipleVersions = productVersions.length > 1;
-            const knownSuppliers = getItemKnownSuppliers(product, itemSuppliersIndex);
-            const displaySuppliers = knownSuppliers.length > 0
-              ? knownSuppliers
-              : [product.supplier_name || product.supplierName || 'Savemore'];
+            const primaryCatalogSupplier = String(product.supplier_name || product.supplierName || '').trim();
+            const hasAssignedCatalogSupplier = isRealSupplierName(primaryCatalogSupplier);
+            const knownSuppliers = hasAssignedCatalogSupplier ? getItemKnownSuppliers(product, itemSuppliersIndex) : [];
+            const displaySuppliers = hasAssignedCatalogSupplier
+              ? (knownSuppliers.length > 0 ? knownSuppliers : [primaryCatalogSupplier])
+              : ['Pending Assignment'];
 
             return (
               <div 
@@ -1065,7 +1075,7 @@ export default function SavedProductsTab({
                         onClick={() => setSelectedLightbox({
                           url: photoSrc,
                           title: product.name,
-                          subtitle: `Barcode: ${product.barcode} • SN #${product.id} • ${product.supplier_name || 'Savemore'}`
+                          subtitle: `Barcode: ${product.barcode} • SN #${product.id} • ${product.supplier_name || 'Pending Assignment'}`
                         })}
                         className="w-16 h-16 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 shrink-0 cursor-zoom-in hover:opacity-90 relative"
                         title="Click to zoom reference photo in fullscreen"

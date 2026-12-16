@@ -501,6 +501,81 @@ export async function queryErplyCatalogParallel(
   };
 }
 
+function isUsablePendingDescription(rawName, cleanBarcode) {
+  const s = String(rawName || '').trim();
+  if (!s) return false;
+  if (cleanBarcode && s.toLowerCase() === String(cleanBarcode).trim().toLowerCase()) return false;
+  const lower = s.toLowerCase();
+  if (
+    lower.startsWith('unidentified') ||
+    lower.startsWith('unknown item') ||
+    lower.startsWith('awaiting') ||
+    lower.startsWith('[deleted]') ||
+    lower === 'n/a' ||
+    lower === 'unknown'
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function isExcludedReportForPendingLookup(row) {
+  if (!row) return true;
+  const status = String(row.status || '').toLowerCase();
+  if (status === 'deleted' || status === 'trashed') return true;
+  const rmaNum = String(row.rma_number || '').toUpperCase();
+  if (rmaNum.includes('-TEST-')) return true;
+  const notes = String(row.notes || '');
+  if (/\[TEST_MODE\]|\[TRASHED\]/i.test(notes)) return true;
+  const meta = row.ai_document_metadata && typeof row.ai_document_metadata === 'object' ? row.ai_document_metadata : null;
+  if (meta && (meta.is_test === true || meta.test_mode === true || meta.is_trashed === true || meta.trashed_at)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Column-scoped, bounded lookup on Live `rma_reports` for an unregistered barcode's
+ * most recently reported real item description so Public Portal reporters don't retype it.
+ */
+export async function findPreviousPendingDescription(
+  cleanBarcode,
+  { supabaseClient = supabase, timeoutMs = 1200 } = {}
+) {
+  if (!cleanBarcode || !supabaseClient || typeof supabaseClient.from !== 'function') return null;
+  let timerId = null;
+  try {
+    const queryWork = supabaseClient
+      .from('rma_reports')
+      .select('name, unit_name, status, rma_number, notes, ai_document_metadata, created_at')
+      .eq('barcode', cleanBarcode)
+      .not('status', 'eq', 'deleted')
+      .order('created_at', { ascending: false })
+      .limit(10);
+
+    const timeoutPromise = new Promise((resolve) => {
+      timerId = setTimeout(() => resolve({ data: [], error: null }), timeoutMs);
+    });
+
+    const res = await Promise.race([queryWork, timeoutPromise]);
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    for (const row of rows) {
+      if (isExcludedReportForPendingLookup(row)) continue;
+      if (isUsablePendingDescription(row.name, cleanBarcode)) {
+        return {
+          name: String(row.name).trim(),
+          unit_name: row.unit_name ? String(row.unit_name).trim() : null
+        };
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    if (timerId) clearTimeout(timerId);
+  }
+}
+
 /**
  * Public Secure Product Lookup Endpoint:
  * GET /api/v1/products/lookup?barcode=[barcode]&search=[search]
@@ -905,11 +980,19 @@ export function createLookupHandler(deps = {}) {
       }
 
       // 5. Confirmed not registered in BOTH Saved Products & Live Catalog API
+      // Check if this barcode was previously reported in a Live pending/unknown-barcode RMA
+      // so Public Portal reporters don't have to retype the description repeatedly.
+      const previousPendingReport = await findPreviousPendingDescription(cleanBarcode, {
+        supabaseClient,
+        timeoutMs: 1200
+      });
+
       return sendJson(res, 200, {
         success: true,
         found: false,
         confirmedUnregistered: true,
         product: null,
+        previousPendingReport: previousPendingReport || null,
         message: `Barcode "${cleanBarcode}" is not registered in the catalog.`
       });
     } catch (err) {

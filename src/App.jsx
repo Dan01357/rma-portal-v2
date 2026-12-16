@@ -2044,6 +2044,33 @@ export default function App() {
     }
   };
 
+  const handleBatchCloneToTestMode = async (items = [], { onProgress } = {}) => {
+    if (!canCloneToTestMode) {
+      showToast('Only Super Admins can clone Live records to Test Mode Sandbox.', 'error');
+      return { success: false, succeeded: [], failed: [] };
+    }
+    if (!Array.isArray(items) || items.length === 0) {
+      return { success: false, succeeded: [], failed: [] };
+    }
+    try {
+      const result = await cloneToTestModeService.cloneBatchToTestMode(items, {
+        liveReportsList,
+        existingReports: recentReportsList,
+        existingCreditMemos: creditMemosList,
+        existingClaims: supplierDebitClaimsList,
+        currentUser,
+        onProgress
+      });
+      if (result?.succeeded?.length > 0) {
+        await refreshAllData();
+      }
+      return result;
+    } catch (err) {
+      showToast(`Batch clone to Test Mode failed: ${err?.message || 'Unknown error'}`, 'error');
+      return { success: false, succeeded: [], failed: [{ sourceRef: 'Batch', error: err?.message || 'Unknown error' }] };
+    }
+  };
+
   const requestClearAllSandbox = () => {
     if (!canDeleteReports) {
       showToast('You do not have permission to clear sandbox records.', 'error');
@@ -2221,6 +2248,7 @@ export default function App() {
   const [isCheckingBarcode, setIsCheckingBarcode] = useState(false);
   const [barcodeLookupStatus, setBarcodeLookupStatus] = useState('idle'); // 'idle' | 'checking' | 'found' | 'not_found' | 'error'
   const [barcodeLookupError, setBarcodeLookupError] = useState(null);
+  const [previousPendingSuggestion, setPreviousPendingSuggestion] = useState(null);
   const [barcodeLookupRetryTick, setBarcodeLookupRetryTick] = useState(0);
   const instantBarcodeLookupRef = useRef(false);
   const lastAutoItemNameRef = useRef('');
@@ -2997,6 +3025,7 @@ export default function App() {
       setDetectedProduct(null);
       setBarcodeLookupStatus('idle');
       setBarcodeLookupError(null);
+      setPreviousPendingSuggestion(null);
       if (!clean) {
         setCustomItemName('');
         lastAutoItemNameRef.current = '';
@@ -3015,6 +3044,7 @@ export default function App() {
     setIsCheckingBarcode(true);
     setBarcodeLookupStatus('checking');
     setBarcodeLookupError(null);
+    setPreviousPendingSuggestion(null);
 
     const timer = setTimeout(async () => {
       try {
@@ -3026,6 +3056,7 @@ export default function App() {
           setDetectedProduct(found);
           setBarcodeLookupStatus('found');
           setBarcodeLookupError(null);
+          setPreviousPendingSuggestion(null);
           if (found.name) {
             setCustomItemName(found.name);
             lastAutoItemNameRef.current = found.name;
@@ -3046,12 +3077,24 @@ export default function App() {
           setDetectedProduct(null);
           setBarcodeLookupStatus('not_found');
           setBarcodeLookupError(null);
-          setCustomItemName((prev) => (prev === lastAutoItemNameRef.current ? '' : prev));
-          lastAutoItemNameRef.current = '';
+          const prevSuggestion = result.previousPendingReport?.name ? result.previousPendingReport : null;
+          setPreviousPendingSuggestion(prevSuggestion);
+          if (prevSuggestion?.name) {
+            setCustomItemName(prevSuggestion.name);
+            lastAutoItemNameRef.current = prevSuggestion.name;
+            if (prevSuggestion.unit_name) {
+              const u = String(prevSuggestion.unit_name).toLowerCase();
+              setUnitName(u.includes('case') ? 'case' : 'pc');
+            }
+          } else {
+            setCustomItemName((prev) => (prev === lastAutoItemNameRef.current ? '' : prev));
+            lastAutoItemNameRef.current = '';
+          }
           setPiecesPerCaseInput('');
         } else {
           setDetectedProduct(null);
           setBarcodeLookupStatus('error');
+          setPreviousPendingSuggestion(null);
           setBarcodeLookupError(result.error || 'Could not reach the product catalog right now.');
         }
       } catch (e) {
@@ -5364,7 +5407,13 @@ export default function App() {
                       >
                         <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                         <span>
-                          Barcode not yet registered. You can enter the product name above so it appears as the Returned Item on the box label and return voucher! Admin staff will be notified to record the item details.
+                          {previousPendingSuggestion?.name ? (
+                            <>
+                              <strong className="font-black">Previously reported description auto-filled</strong> (not yet registered in catalog). You can edit the product name above if needed — admin staff will assign the official SKU.
+                            </>
+                          ) : (
+                            'Barcode not yet registered. You can enter the product name above so it appears as the Returned Item on the box label and return voucher! Admin staff will be notified to record the item details.'
+                          )}
                         </span>
                       </div>
                     ) : null}
@@ -6500,6 +6549,7 @@ export default function App() {
                       savedProductsList={savedProductsList}
                       currentUser={currentUser}
                       onCloneToTestMode={canCloneToTestMode ? handleCloneToTestMode : null}
+                      onBatchCloneToTestMode={canCloneToTestMode ? handleBatchCloneToTestMode : null}
                       updatingQueueId={updatingQueueId}
                       activeSubTab={sandboxSubTab}
                       onSubTabChange={setSandboxSubTab}

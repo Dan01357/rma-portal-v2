@@ -71,7 +71,7 @@ export const cloneToTestModeService = {
    */
   async cloneRmaToTestMode(
     liveReport,
-    { existingReports = [], currentUser = null, linkedClaimNumberOverride = null, recordTypeOverride = null } = {}
+    { existingReports = [], currentUser = null, linkedClaimNumberOverride = null, recordTypeOverride = null, suppressEvent = false } = {}
   ) {
     const actor = getActorLabel(currentUser);
     const sandboxEmail = getSandboxEmail();
@@ -87,7 +87,7 @@ export const cloneToTestModeService = {
     const inserted = await safeInsertClonedRmaReport(payload);
     const isSupplier = inserted.rma_type === 'supplier_outbound';
 
-    if (typeof window !== 'undefined') {
+    if (!suppressEvent && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type: 'cloned-to-test-mode', refNumber: inserted.rma_number } }));
     }
 
@@ -197,7 +197,7 @@ export const cloneToTestModeService = {
    */
   async cloneReplacementBatchToTestMode(
     liveBatch,
-    { stream = 'customer', existingReports = [], existingClaims = [], currentUser = null } = {}
+    { stream = 'customer', existingReports = [], existingClaims = [], currentUser = null, suppressEvent = false } = {}
   ) {
     const actor = getActorLabel(currentUser);
     const sandboxEmail = getSandboxEmail();
@@ -239,7 +239,7 @@ export const cloneToTestModeService = {
       clonedFromLive: metaPayload.clonedFromLive
     });
 
-    if (typeof window !== 'undefined') {
+    if (!suppressEvent && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type: 'cloned-replacement-to-test-mode', refNumber: newRefNumber } }));
     }
 
@@ -249,6 +249,124 @@ export const cloneToTestModeService = {
       record: { ...liveBatch, ref_number: newRefNumber, is_test: true, cloned_from_live: metaPayload.clonedFromLive },
       clonedChildRmas: clonedChildren,
       targetSubTab: isCustomer ? 'customer_replacements' : 'supplier_replacements'
+    };
+  },
+
+  /**
+   * 6. Batch-clone multiple Live records into Test Mode Sandbox in one coordinated pass.
+   * Maintains in-memory working pools so generated `-TEST-` numbers never collide and
+   * emits a single `rma-data-changed` event at the end to minimize Supabase egress.
+   */
+  async cloneBatchToTestMode(
+    items = [],
+    {
+      liveReportsList = [],
+      existingReports = [],
+      existingCreditMemos = [],
+      existingClaims = [],
+      currentUser = null,
+      onProgress = null
+    } = {}
+  ) {
+    const queue = Array.isArray(items) ? items.filter((item) => item && item.record) : [];
+    const workingReportsPool = [...(existingReports || [])];
+    const workingCreditMemosPool = [...(existingCreditMemos || [])];
+    const workingClaimsPool = [...(existingClaims || [])];
+
+    const succeeded = [];
+    const failed = [];
+    let lastTargetSubTab = 'customer_returns';
+
+    for (let i = 0; i < queue.length; i++) {
+      const entry = queue[i];
+      const { recordType, record, stream } = entry;
+      const sourceRef =
+        record?.credit_memo_number ||
+        record?.claim_number ||
+        record?.claimNumber ||
+        record?.ref_number ||
+        record?.rma_number ||
+        `Record #${i + 1}`;
+
+      if (typeof onProgress === 'function') {
+        onProgress({ completed: i, total: queue.length, currentRef: sourceRef });
+      }
+
+      try {
+        let res = null;
+        if (recordType === 'credit_memo') {
+          res = await this.cloneCreditMemoToTestMode(record, {
+            liveReportsList,
+            existingReports: workingReportsPool,
+            existingCreditMemos: workingCreditMemosPool,
+            currentUser
+          });
+          if (res?.record) workingCreditMemosPool.push(res.record);
+          if (Array.isArray(res?.clonedChildRmas)) workingReportsPool.push(...res.clonedChildRmas);
+        } else if (recordType === 'debit_claim') {
+          res = await this.cloneDebitClaimToTestMode(record, {
+            liveReportsList,
+            existingReports: workingReportsPool,
+            existingClaims: workingClaimsPool,
+            currentUser
+          });
+          if (res?.record) workingClaimsPool.push(res.record);
+          if (Array.isArray(res?.clonedChildRmas)) workingReportsPool.push(...res.clonedChildRmas);
+        } else if (recordType === 'customer_replacement' || recordType === 'supplier_replacement') {
+          res = await this.cloneReplacementBatchToTestMode(record, {
+            stream: stream || (recordType === 'customer_replacement' ? 'customer' : 'supplier'),
+            existingReports: workingReportsPool,
+            existingClaims: workingClaimsPool,
+            currentUser,
+            suppressEvent: true
+          });
+          if (Array.isArray(res?.clonedChildRmas)) workingReportsPool.push(...res.clonedChildRmas);
+        } else {
+          res = await this.cloneRmaToTestMode(record, {
+            existingReports: workingReportsPool,
+            currentUser,
+            suppressEvent: true
+          });
+          if (res?.record) workingReportsPool.push(res.record);
+        }
+
+        if (res?.success) {
+          lastTargetSubTab = res.targetSubTab || lastTargetSubTab;
+          succeeded.push({
+            sourceRef,
+            newRef: res.refNumber,
+            targetSubTab: res.targetSubTab,
+            record: res.record
+          });
+        } else {
+          failed.push({ sourceRef, error: res?.error || 'Clone returned unsuccessful response.' });
+        }
+      } catch (err) {
+        failed.push({ sourceRef, error: err?.message || 'Unexpected error cloning record.' });
+      }
+    }
+
+    if (typeof onProgress === 'function') {
+      onProgress({ completed: queue.length, total: queue.length, currentRef: null });
+    }
+
+    if (succeeded.length > 0 && typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('rma-data-changed', {
+          detail: {
+            type: 'batch-cloned-to-test-mode',
+            count: succeeded.length,
+            refNumbers: succeeded.map((s) => s.newRef)
+          }
+        })
+      );
+    }
+
+    return {
+      success: succeeded.length > 0,
+      succeeded,
+      failed,
+      targetSubTab: lastTargetSubTab
     };
   }
 };
