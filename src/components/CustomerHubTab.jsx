@@ -71,6 +71,7 @@ import {
   compareRmaNumbers
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
+import { resolveLinkedResolutionPair } from '../utils/resolutionPriceGuard';
 
 export default function CustomerHubTab({
   reportsList = [],
@@ -1030,6 +1031,18 @@ export default function CustomerHubTab({
         icon: <ArrowRightLeft className="w-3.5 h-3.5" />,
         onClick: () => handleForwardToSupplierRtv([item])
       },
+      canOperateWorkflow && isLinkedToRtv && onOpenSimpleWizard && (() => {
+        const pair = resolveLinkedResolutionPair([item], reportsList);
+        if (!pair.hasLinkedPair || pair.supplierReports.length === 0) return null;
+        return {
+          key: 'open_linked_supplier_rtv_wizard',
+          label: 'Open Supplier RTV Resolution',
+          title: `Open Supplier RTV 4-Choice Resolution for linked ${pair.linkedRmaNumber || item.rma_number}`,
+          tone: 'primary',
+          icon: <Truck className="w-3.5 h-3.5" />,
+          onClick: () => onOpenSimpleWizard(pair.supplierReports, 'wizard', { skipModeSelector: true })
+        };
+      })(),
       canOperateWorkflow && stage === 'resolved' && isItemReadyToRestock(item, reportsList) && {
         key: 'restocked_wms',
         label: 'Restocked in WMS',
@@ -1923,6 +1936,17 @@ export default function CustomerHubTab({
                         <div className="font-mono text-[9.5px] text-slate-400 dark:text-slate-500 mt-0.5">
                           @ ₱{price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (Non-VAT: ₱{(price / 1.12).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
                         </div>
+                        {price <= 0 && (
+                          <div className="mt-1 flex justify-end">
+                            <span
+                              data-testid={`missing-price-badge-${item.rma_number}`}
+                              className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-700 font-sans text-[9px] font-black"
+                              title="Unit price is missing or ₱0.00 — required before releasing Credit Memo or Replacement form"
+                            >
+                              Missing Price
+                            </span>
+                          </div>
+                        )}
                       </td>
 
                       {/* 11. Actions: ONE Primary Action + "..." Overflow Menu */}
@@ -2061,8 +2085,15 @@ export default function CustomerHubTab({
                     <span>Qty: <strong className="text-slate-900 dark:text-white">{formatQuantityWithPackSize(item.quantity, item.unit_name, item.pieces_per_case || matchedProduct?.pieces_per_case)}</strong></span>
                     <span>• SKU: <strong className={resolvedSku ? 'text-slate-700 dark:text-slate-200' : 'text-amber-600 dark:text-amber-400'}>{resolvedSku || 'Unassigned'}</strong></span>
                     {item.barcode && <span>• BC: {item.barcode}</span>}
-                    {total > 0 && (
+                    {total > 0 ? (
                       <span>• <strong className="text-blue-800 dark:text-blue-300">₱{total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></span>
+                    ) : (
+                      <span
+                        data-testid={`mobile-missing-price-badge-${item.rma_number}`}
+                        className="px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-700 font-sans text-[9.5px] font-black"
+                      >
+                        Missing Price
+                      </span>
                     )}
                   </div>
                 </div>

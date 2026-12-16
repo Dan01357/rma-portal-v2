@@ -27,7 +27,8 @@ import {
   Zap,
   Edit3,
   Mail,
-  FlaskConical
+  FlaskConical,
+  ArrowRightLeft
 } from 'lucide-react';
 import { exportSupplierOutboundClaimsToXlsx } from '../utils/exportCsv';
 import { catalogService } from '../services/catalogService';
@@ -69,6 +70,7 @@ import {
   compareRmaNumbers
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
+import { resolveLinkedResolutionPair } from '../utils/resolutionPriceGuard';
 
 export default function SupplierClaimsTab({
   reportsList = [],
@@ -1469,6 +1471,17 @@ export default function SupplierClaimsTab({
                           <div className={`text-[9.5px] ${res.price <= 0 ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400'}`}>
                             @ ₱{res.price.toFixed(2)} (Non-VAT: ₱{(res.price / 1.12).toFixed(2)})
                           </div>
+                          {res.price <= 0 && (
+                            <div className="mt-1 flex justify-end">
+                              <span
+                                data-testid={`missing-price-badge-${r.rma_number}`}
+                                className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-700 font-sans text-[9px] font-black"
+                                title="Unit price is missing or ₱0.00 — required before releasing Debit Claim or Replacement form"
+                              >
+                                Missing Price
+                              </span>
+                            </div>
+                          )}
                         </td>
 
                         {/* Actions Column: ONE Primary Action + "⋯ More" Menu */}
@@ -1532,6 +1545,18 @@ export default function SupplierClaimsTab({
                                 icon: <CheckCircle2 className="w-3.5 h-3.5" />,
                                 onClick: () => handleRowCloseCase(r)
                               },
+                              canOperateWorkflow && onOpenSimpleWizard && r.ai_document_metadata?.linked_customer_rma?.rma_number && (() => {
+                                const pair = resolveLinkedResolutionPair([r], reportsList);
+                                if (!pair.hasLinkedPair || pair.customerReports.length === 0) return null;
+                                return {
+                                  key: 'open_linked_customer_hub_wizard',
+                                  label: 'Open Customer Hub Resolution',
+                                  title: `Open Customer Hub 4-Choice Resolution for linked ${pair.linkedRmaNumber || r.rma_number}`,
+                                  tone: 'primary',
+                                  icon: <ArrowRightLeft className="w-3.5 h-3.5" />,
+                                  onClick: () => onOpenSimpleWizard(pair.customerReports, 'wizard', { skipModeSelector: true })
+                                };
+                              })(),
                               onOpenPickupForm && (outcome.formType || r.status === 'picked_up' || r.ai_document_metadata?.supplier_pickup?.picked_up_at) && {
                                 key: 'pickup_form',
                                 label: outcome.formType === 'replacement' ? 'Replacement Form' : 'Debit Claim Form',
@@ -1837,6 +1862,14 @@ export default function SupplierClaimsTab({
                     {r.reason && (
                       <span className="px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[9.5px] font-bold">
                         {r.reason}
+                      </span>
+                    )}
+                    {res.price <= 0 && (
+                      <span
+                        data-testid={`mobile-missing-price-badge-${r.rma_number}`}
+                        className="px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-700 text-[9.5px] font-black"
+                      >
+                        Missing Price
                       </span>
                     )}
                   </div>

@@ -105,6 +105,7 @@ import DeleteConfirmationModal from './components/DeleteConfirmationModal';
 import ReturnQRModal from './components/ReturnQRModal';
 import QuickRMAActionModal from './components/QuickRMAActionModal';
 import SimpleSupplierRtvWizardModal from './components/SimpleSupplierRtvWizardModal';
+import ResolutionModeSelectorModal from './components/ResolutionModeSelectorModal';
 import SupplierPickupFormModal from './components/SupplierPickupFormModal';
 import RMAMatrixExportModal from './components/RMAMatrixExportModal';
 import RmaEmailEditorView from './components/RmaEmailEditorView';
@@ -120,6 +121,7 @@ import {
   buildRmaCatalogPatch,
   normalizeCatalogSyncProduct
 } from './utils/catalogRmaSync';
+import { resolveLinkedResolutionPair } from './utils/resolutionPriceGuard';
 import { inviteService, formatRemainingCountdown, isPermanentInvite, getInviteAllowedEmails } from './services/inviteService';
 import { accessKeyService } from './services/accessKeyService';
 import { notificationService } from './services/notificationService';
@@ -1119,19 +1121,54 @@ export default function App() {
     };
   }, [isAdminView, currentUser?.role]);
 
-  // Simple 4-Option Supplier RTV Wizard, Letter Pickup Validation Form & Daily Matrix Exporter State
+  // Simple 4-Option Supplier RTV Wizard, Linked Mode Selector, Letter Pickup Validation Form & Daily Matrix Exporter State
   const [simpleRtvWizard, setSimpleRtvWizard] = useState({ isOpen: false, report: null, reports: [], initialMode: 'wizard' });
+  const [resolutionModeSelector, setResolutionModeSelector] = useState({
+    isOpen: false,
+    customerReports: [],
+    supplierReports: [],
+    linkedRmaNumber: '',
+    initialMode: 'wizard'
+  });
   const [pickupFormReport, setPickupFormReport] = useState(null);
   const [pickupFormReports, setPickupFormReports] = useState([]);
 
-  const openSimpleWizardModal = (reportOrList, initialMode = 'wizard') => {
-    if (isAdminView && isViewer) {
-      showToast('Viewers have read-only access.', 'error');
-      return;
-    }
+  const handleUnitPricesPatched = (patchedRows = []) => {
+    const list = Array.isArray(patchedRows) ? patchedRows.filter(Boolean) : [];
+    if (list.length === 0) return;
+
+    const mergePatched = (r) => {
+      if (!r) return r;
+      const match = list.find((p) => {
+        const idMatch = r.id && p.id && String(r.id) === String(p.id);
+        const rmaMatch = !p.id && r.rma_number && p.rma_number && String(r.rma_number) === String(p.rma_number) && (!p.rma_type || r.rma_type === p.rma_type);
+        return idMatch || rmaMatch;
+      });
+      return match
+        ? { ...r, price: match.price, price_with_vat: match.price_with_vat, audit_trail: match.audit_trail || r.audit_trail }
+        : r;
+    };
+
+    setRecentReportsList((prev) => prev.map(mergePatched));
+    setPickupFormReport((prev) => (prev ? mergePatched(prev) : prev));
+    setPickupFormReports((prev) => (Array.isArray(prev) && prev.length > 0 ? prev.map(mergePatched) : prev));
+    showToast(`Unit price${list.length > 1 ? 's' : ''} saved! Accounting form unlocked.`, 'success');
+  };
+
+  const launchSimpleWizardDirectly = (reportOrList, initialMode = 'wizard') => {
     if (Array.isArray(reportOrList)) {
       const list = reportOrList.filter(Boolean);
       if (list.length === 0) return;
+      if (list.length === 1) {
+        const expanded = findConsolidatedRtvBatchReports(list[0], recentReportsList);
+        setSimpleRtvWizard({
+          isOpen: true,
+          report: list[0],
+          reports: expanded.length > 1 ? expanded : [list[0]],
+          initialMode
+        });
+        return;
+      }
       setSimpleRtvWizard({ isOpen: true, report: list[0], reports: list, initialMode });
       return;
     }
@@ -1143,6 +1180,34 @@ export default function App() {
       reports: expanded.length > 1 ? expanded : [reportOrList],
       initialMode
     });
+  };
+
+  const openSimpleWizardModal = (reportOrList, initialMode = 'wizard', options = {}) => {
+    if (isAdminView && isViewer) {
+      showToast('Viewers have read-only access.', 'error');
+      return;
+    }
+    const list = Array.isArray(reportOrList)
+      ? reportOrList.filter(Boolean)
+      : (reportOrList ? [reportOrList] : []);
+    if (list.length === 0) return;
+
+    const isCustomerSource = list[0]?.rma_type !== 'supplier_outbound';
+    if (!options?.skipModeSelector && isCustomerSource) {
+      const linkedPair = resolveLinkedResolutionPair(list, recentReportsList);
+      if (linkedPair.hasLinkedPair && linkedPair.supplierReports.length > 0) {
+        setResolutionModeSelector({
+          isOpen: true,
+          customerReports: linkedPair.customerReports,
+          supplierReports: linkedPair.supplierReports,
+          linkedRmaNumber: linkedPair.linkedRmaNumber,
+          initialMode
+        });
+        return;
+      }
+    }
+
+    launchSimpleWizardDirectly(reportOrList, initialMode);
   };
 
   const openPickupFormModal = (reportOrList) => {
@@ -7090,6 +7155,46 @@ export default function App() {
         }}
       />
 
+      {/* Explicit 4-Choice Resolution Mode Selector for Customer RMAs Linked to Supplier RTV */}
+      <ResolutionModeSelectorModal
+        isOpen={resolutionModeSelector.isOpen}
+        onClose={() => {
+          setResolutionModeSelector({
+            isOpen: false,
+            customerReports: [],
+            supplierReports: [],
+            linkedRmaNumber: '',
+            initialMode: 'wizard'
+          });
+          restoreQuickRmaIfPending();
+        }}
+        customerReports={resolutionModeSelector.customerReports}
+        supplierReports={resolutionModeSelector.supplierReports}
+        linkedRmaNumber={resolutionModeSelector.linkedRmaNumber}
+        onSelectCustomer={(custReports) => {
+          const mode = resolutionModeSelector.initialMode || 'wizard';
+          setResolutionModeSelector({
+            isOpen: false,
+            customerReports: [],
+            supplierReports: [],
+            linkedRmaNumber: '',
+            initialMode: 'wizard'
+          });
+          launchSimpleWizardDirectly(custReports, mode);
+        }}
+        onSelectSupplier={(supReports) => {
+          const mode = resolutionModeSelector.initialMode || 'wizard';
+          setResolutionModeSelector({
+            isOpen: false,
+            customerReports: [],
+            supplierReports: [],
+            linkedRmaNumber: '',
+            initialMode: 'wizard'
+          });
+          launchSimpleWizardDirectly(supReports, mode);
+        }}
+      />
+
       {/* Unified 4-Choice Outcome & Driver Pickup Wizard (Customer Hub + Supplier RTV) */}
       <SimpleSupplierRtvWizardModal
         isOpen={simpleRtvWizard.isOpen}
@@ -7104,6 +7209,10 @@ export default function App() {
         activeUser={currentUser || gateSession}
         isAdmin={Boolean(currentUser && (currentUser.role === 'admin' || currentUser.role === 'super_admin'))}
         initialMode={simpleRtvWizard.initialMode}
+        onSwitchStream={(targetReports) => {
+          launchSimpleWizardDirectly(targetReports, 'wizard');
+        }}
+        onUnitPricesPatched={handleUnitPricesPatched}
         onSuccess={(updatedOrList) => {
           const updatedList = Array.isArray(updatedOrList)
             ? updatedOrList.filter(Boolean)
@@ -7158,6 +7267,9 @@ export default function App() {
         creditMemos={pickupFormCreditMemos}
         allReports={recentReportsList}
         catalogProducts={savedProductsList}
+        actorName={currentUser?.name || gateSession?.name || 'Staff'}
+        canEditPrices={Boolean(!isViewer)}
+        onUnitPricesPatched={handleUnitPricesPatched}
       />
 
       {/* Overall RMA Excel Matrix (.xlsx) Exporter (Customer Hub + Supplier RTV, Live/Test Isolated) */}

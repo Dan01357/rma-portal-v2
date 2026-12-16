@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-16T05:36:06.279Z
+Generated At: 2026-12-16T06:02:21.312Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -179,6 +179,7 @@ rma-portal-v2/
 │   │   ├── .graphify_labels.pending.json
 │   │   ├── .graphify_partition_cache.json
 │   │   ├── .graphify_root
+│   │   ├── .rebuild.lock
 │   │   ├── GRAPH_REPORT.md
 │   │   ├── graph.html
 │   │   ├── graph.json
@@ -235,6 +236,7 @@ rma-portal-v2/
 │   │   │   │   ├── HowItWorksModal.jsx
 │   │   │   │   ├── ImageLightboxModal.jsx
 │   │   │   │   ├── LedgerStatusModal.jsx
+│   │   │   │   ├── MissingUnitPriceGuardCard.jsx
 │   │   │   │   ├── NotificationBell.jsx
 │   │   │   │   ├── PendingBarcodesModal.jsx
 │   │   │   │   ├── PhotoQueueThumbnails.jsx
@@ -248,6 +250,7 @@ rma-portal-v2/
 │   │   │   │   ├── PurchasingBufferTab.jsx
 │   │   │   │   ├── QuickRMAActionModal.jsx
 │   │   │   │   ├── ReplacementsLedgerTab.jsx
+│   │   │   │   ├── ResolutionModeSelectorModal.jsx
 │   │   │   │   ├── ReturnQRModal.jsx
 │   │   │   │   ├── RmaEmailEditorView.jsx
 │   │   │   │   ├── RMAMatrixExportModal.jsx
@@ -313,6 +316,7 @@ rma-portal-v2/
 │   │   │   │   ├── printIsolatedElement.js
 │   │   │   │   ├── productVersioning.js
 │   │   │   │   ├── qrDownload.js
+│   │   │   │   ├── resolutionPriceGuard.js
 │   │   │   │   ├── rmaAlertXlsx.js
 │   │   │   │   ├── rmaHelpers.js
 │   │   │   │   ├── signatorySettings.js
@@ -341,6 +345,7 @@ rma-portal-v2/
 │   │   │   │   ├── externalEmailPolicy.test.mjs
 │   │   │   │   ├── productVersioning.test.mjs
 │   │   │   │   ├── resendInitialRmaEmail.test.mjs
+│   │   │   │   ├── resolutionSafeguards.test.mjs
 │   │   │   │   ├── rmaFixes20261205.test.mjs
 │   │   │   │   ├── rmaFixes20261209.test.mjs
 │   │   │   │   ├── rmaSubmissionReliability.test.mjs
@@ -379,6 +384,7 @@ rma-portal-v2/
 │   │   ├── 26-clone-live-to-test-mode.spec.js
 │   │   ├── 27-rapid-photo-queue-and-instant-arrival.spec.js
 │   │   ├── 28-multi-rma-dispatch-and-directory.spec.js
+│   │   ├── 29-resolution-price-guard-and-mode-selector.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -5785,6 +5791,14 @@ Each test scenario defines:
 - [ ] **TC-CLONE-TEST-03 (`Import from Live` Modal & Mobile `390×844` Ergonomics):** Inside **Test Mode Sandbox**, click **`Import from Live`**, switch across all 5 category tabs, clone a record, and confirm inline confirmation appears, `Done` is full-width and immediately clickable on Mobile (not obstructed by any toast), and there is zero horizontal overflow.
 - [ ] **TC-CLONE-TEST-04 (`Linked from Live` Badge Parity & Zero-Email Leak Isolation):** Confirm the cloned record appears immediately in **Test Mode Sandbox** with the amber **`Linked from Live: <sourceRef>`** badge on both Desktop table rows and Mobile cards, and verify zero live supplier/customer/AE emails are present in the cloned record or reachable via Test Mode email dispatches.
 
+
+---
+
+## Batch 2026-12-16C: Resolution & Accounting Safeguards (Mandatory Unit Price Check & Linked 4-Choice Mode Selector)
+- [ ] **TC-PRICE-GUARD-01 (Customer Hub Accounting Form Block & Inline Fix):** On a Customer Hub RMA with `₱0.00` unit price, confirm the red **`Missing Price`** badge appears; open 4-Choice Resolution → select **Customer Credit Memo** or **Customer Replacement** → verify the inline missing-price blocker lists the offending item and Step 2's Confirm & Release button is disabled until a valid unit price (`> ₱0.00`) is saved inline; confirm saving patches only `price`, `price_with_vat`, and `audit_trail` with zero full-table reloads and unlocks the printable form with accurate totals.
+- [ ] **TC-PRICE-GUARD-02 (Supplier RTV Accounting Block vs. Scrap/Restock):** On a Supplier RTV RMA with `₱0.00` unit price, confirm **Scrap** and **Restock Good** remain unblocked, while **Debit Claim** and **Replacement / Exchange** block form release and printing (`SupplierPickupFormModal`) until valid unit prices are entered inline.
+- [ ] **TC-MODE-SEL-01 (Linked Customer RMA ↔ Supplier RTV Mode Selector & Switcher):** On a Customer Hub RMA linked to an active Supplier RTV, click **Process Resolution** / **Edit Resolution** → confirm the **Choose 4-Choice Resolution Flow** modal opens with distinct **Customer Hub Resolution (Customer Accounting Flow)** and **Supplier RTV Resolution (Supplier Accounting Flow)** cards; open either stream and confirm the in-wizard active-flow banner and **Switch** button transition cleanly between streams with zero cross-contamination.
+
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
 --- START FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
@@ -5810,6 +5824,19 @@ Each test scenario defines:
 > - **Item #76 (2026-12-16):** **✅ FINISHED / COMPLETED** — 5 Operational UX & Catalog Reliability Features (Saved Products clear supplier → `"Pending Assignment"`, Admin Barcode SKU AutoSuggest for `super_admin`/`admin`/`inventory_staff`, Test Mode Sandbox Multi-Select Live-to-Test Batch Cloning, Public Portal Unregistered Barcode Prior-Report Description Auto-Populate, and Awaiting SKU Exact-Barcode Batch Assignment with Count Confirmation) verified with zero-egress Playwright (`tests/26-batch-2026-12-16-verification.spec.js`, 2/2 passed), full unit test suite (`tests/unit/*.test.mjs`, 103/103 passed), and `npm run lint:undef` (0/147 errors).
 > - **Item #77 (2026-12-16):** **✅ FINISHED / COMPLETED** — System-Wide Non-Blocking Rapid-Fire Photo Capture & Upload Queue + Instant Confirm Warehouse Arrival (Non-Blocking Background Google Drive Upload, Auto-Close, Single-Record Egress-Safe Patching, Complete Deferred Arrival Email, and Global Retry Toast) verified with zero-egress Playwright (`tests/27-rapid-photo-queue-and-instant-arrival.spec.js`, 3/3 passed), `npm run lint:undef` (0/151 errors), and `npm run build`.
 > - **Item #78 (2026-12-16):** **✅ FINISHED / COMPLETED** — Multi-RMA / Multi-Customer Dispatch Pickup Team, Customer Directory Address + Separate Customer/Site Contact Email Auto-Populate, Duplicate Email Notice & Deduplication, Stage C Multi-Stop Email Safety, and Excel Export Alignment verified with zero-egress Playwright (`tests/28-multi-rma-dispatch-and-directory.spec.js`, 2/2 passed + `tests/27` 3/3 regression passed), full unit suite (`tests/unit/*.test.mjs`, 107/107 passed), `npm run lint:undef` (0/151 errors), and `npm run build`.
+> - **Item #79 (2026-12-16):** **✅ FINISHED / COMPLETED** — Resolution & Accounting Safeguards: (1) Mandatory Unit Price Check Before Releasing Accounting Forms (Customer Hub Credit Memo / Replacement & Supplier RTV Debit Claim / Replacement) with inline VAT-aware quick price entry patching only `price`, `price_with_vat`, and `audit_trail` in-place (zero full-table reloads), defense-in-depth print guard in `SupplierPickupFormModal`, and `Missing Price` badges across `CustomerHubTab` & `SupplierClaimsTab`; (2) Explicit 4-Choice Mode Selector (`ResolutionModeSelectorModal`) for Customer RMAs linked to Supplier RTV + in-wizard active-flow banner & stream switcher — verified with zero-egress Playwright (`tests/29-resolution-price-guard-and-mode-selector.spec.js`, 3/3 passed), full unit suite (`tests/unit/*.test.mjs`, 111/111 passed), `npm run lint:undef` (0/154 errors), and `npm run build`.
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-16 (Item #79 — SKIP)
+- **Status:** ✅ Verified via zero-egress Playwright (`tests/29-resolution-price-guard-and-mode-selector.spec.js`, 3/3 passed), Unit Tests (`tests/unit/resolutionSafeguards.test.mjs` + full `tests/unit/*.test.mjs`, 111/111 passed), `npm run lint:undef` (0/154 errors), and production build (`npm run build`)
+
+### 79. Resolution & Accounting Safeguards (Mandatory Unit Price Check + Explicit Linked 4-Choice Mode Selector)
+- **Files Changed:** `src/utils/resolutionPriceGuard.js`, `src/services/catalogService.js`, `src/components/MissingUnitPriceGuardCard.jsx`, `src/components/ResolutionModeSelectorModal.jsx`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/components/SupplierPickupFormModal.jsx`, `src/components/CreditMemoModal.jsx`, `src/components/CustomerHubTab.jsx`, `src/components/SupplierClaimsTab.jsx`, `src/App.jsx`, `tests/unit/resolutionSafeguards.test.mjs`, `tests/29-resolution-price-guard-and-mode-selector.spec.js`
+- **What to Verify with Playwright:**
+  1. **Customer Hub Mandatory Unit Price Check & Minimal Egress-Safe Inline Patch**: On a Customer Hub RMA with `₱0.00` unit price, confirm `[data-testid="missing-price-badge-<rma>"]` renders; open 4-Choice Resolution and select **Customer Credit Memo** → assert `[data-testid="wizard-missing-price-card"]` lists the offending item and Step 2's `[data-testid="wizard-confirm-release-form-btn"]` stays disabled; enter a valid VAT-inclusive price inline and click Save → assert a single minimal `PATCH /rest/v1/rma_reports` containing strictly `price`, `price_with_vat`, and `audit_trail` with zero full-table `GET` reloads, unlocking form release with accurate peso totals.
+  2. **Supplier RTV Accounting Form Block vs. Scrap/Restock Exemption**: On a Supplier RTV RMA with `₱0.00` unit price, selecting **Throw Away / Dispose (Scrap)** does **not** block; selecting **Return to supplier for Debit Claim** displays the missing price blocker until a valid price is entered inline.
+  3. **Explicit Linked 4-Choice Mode Selector & In-Wizard Stream Switcher**: Clicking **Process Resolution** on a Customer Hub RMA linked to an active Supplier RTV opens `[data-testid="resolution-mode-selector-modal"]` with distinct **Customer Hub Resolution (Customer Accounting Flow)** and **Supplier RTV Resolution (Supplier Accounting Flow)** cards; selecting Supplier RTV opens the Supplier RTV wizard with `[data-testid="wizard-linked-stream-banner"]`, and clicking `[data-testid="wizard-switch-stream-btn"]` switches cleanly to Customer Hub Resolution with zero cross-contamination.
 
 ---
 
@@ -7756,6 +7783,20 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
    - All live customer, supplier, AE, and issuer email addresses (including nested `ai_document_metadata` fields) and live Drive photo links are scrubbed before inserting cloned copies.
    - `api/send-email.js` enforces server-side auto-escalation whenever any subject, reference number (`RMA-TEST-`, `CM-TEST-`, `RTV-TEST-`, `BUF-TEST-`), or `[TEST_MODE]` marker is detected, guaranteeing real suppliers and customers are never emailed even if a caller omits `isTestMode: true`.
    - `api/_lib/dailyFollowUpHandler.js` blocks both Live Supplier Directory and Live Customer Directory addresses from receiving Test Mode cron dispatches.
+
+
+---
+
+## 2026-12-16C Operational Updates: Mandatory Unit Price Check & Explicit Linked 4-Choice Mode Selector
+1. **Mandatory Unit Price Check Before Releasing Accounting Forms (`resolutionPriceGuard.js`, `MissingUnitPriceGuardCard.jsx`, `SimpleSupplierRtvWizardModal.jsx`, `SupplierPickupFormModal.jsx`, `CreditMemoModal.jsx`):**
+   - Before releasing **Customer Credit Memo**, **Customer Replacement**, **Supplier Debit Claim**, or **Supplier Replacement** forms, the system validates every included RMA item using already-loaded report and catalog data.
+   - Any item with a missing, blank, `NaN`, or `<= ₱0.00` unit price is highlighted with its exact **RMA#**, **Product Name**, and **Qty**, and form release/printing is strictly blocked until valid unit prices are entered.
+   - Non-accounting dispositions (**Scrap** and **Restock Good**) and draft-only saves remain unblocked.
+   - Operators can enter valid VAT-aware unit prices (Non-VAT or With 12% VAT) inline and save immediately; `catalogService.patchReportUnitPrices()` patches **only** `price`, `price_with_vat`, and `audit_trail` on the changed `rma_reports` row(s) and updates local state in-place with zero full-table reloads.
+   - `CustomerHubTab` and `SupplierClaimsTab` display a compact **`Missing Price`** badge on rows with `₱0.00` unit price so operators spot missing prices early.
+2. **Explicit 4-Choice Mode Selector for Linked Customer RMAs (`ResolutionModeSelectorModal.jsx`, `SimpleSupplierRtvWizardModal.jsx`, `App.jsx`):**
+   - When opening 4-Choice Resolution on a Customer Hub RMA linked to an active Supplier RTV record, the portal opens **Choose 4-Choice Resolution Flow** presenting two distinct cards: **Customer Hub Resolution (Customer Accounting Flow)** vs. **Supplier RTV Resolution (Supplier Accounting Flow)**.
+   - Inside `SimpleSupplierRtvWizardModal`, linked RMAs display a color-coded **Active Flow Banner** and one-click **Switch to Supplier RTV / Customer Hub Resolution** button, and both tabs expose direct overflow menu shortcuts so operators never confuse customer vs. supplier accounting records.
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -23165,6 +23206,7 @@ import DeleteConfirmationModal from './components/DeleteConfirmationModal';
 import ReturnQRModal from './components/ReturnQRModal';
 import QuickRMAActionModal from './components/QuickRMAActionModal';
 import SimpleSupplierRtvWizardModal from './components/SimpleSupplierRtvWizardModal';
+import ResolutionModeSelectorModal from './components/ResolutionModeSelectorModal';
 import SupplierPickupFormModal from './components/SupplierPickupFormModal';
 import RMAMatrixExportModal from './components/RMAMatrixExportModal';
 import RmaEmailEditorView from './components/RmaEmailEditorView';
@@ -23180,6 +23222,7 @@ import {
   buildRmaCatalogPatch,
   normalizeCatalogSyncProduct
 } from './utils/catalogRmaSync';
+import { resolveLinkedResolutionPair } from './utils/resolutionPriceGuard';
 import { inviteService, formatRemainingCountdown, isPermanentInvite, getInviteAllowedEmails } from './services/inviteService';
 import { accessKeyService } from './services/accessKeyService';
 import { notificationService } from './services/notificationService';
@@ -24179,19 +24222,54 @@ export default function App() {
     };
   }, [isAdminView, currentUser?.role]);
 
-  // Simple 4-Option Supplier RTV Wizard, Letter Pickup Validation Form & Daily Matrix Exporter State
+  // Simple 4-Option Supplier RTV Wizard, Linked Mode Selector, Letter Pickup Validation Form & Daily Matrix Exporter State
   const [simpleRtvWizard, setSimpleRtvWizard] = useState({ isOpen: false, report: null, reports: [], initialMode: 'wizard' });
+  const [resolutionModeSelector, setResolutionModeSelector] = useState({
+    isOpen: false,
+    customerReports: [],
+    supplierReports: [],
+    linkedRmaNumber: '',
+    initialMode: 'wizard'
+  });
   const [pickupFormReport, setPickupFormReport] = useState(null);
   const [pickupFormReports, setPickupFormReports] = useState([]);
 
-  const openSimpleWizardModal = (reportOrList, initialMode = 'wizard') => {
-    if (isAdminView && isViewer) {
-      showToast('Viewers have read-only access.', 'error');
-      return;
-    }
+  const handleUnitPricesPatched = (patchedRows = []) => {
+    const list = Array.isArray(patchedRows) ? patchedRows.filter(Boolean) : [];
+    if (list.length === 0) return;
+
+    const mergePatched = (r) => {
+      if (!r) return r;
+      const match = list.find((p) => {
+        const idMatch = r.id && p.id && String(r.id) === String(p.id);
+        const rmaMatch = !p.id && r.rma_number && p.rma_number && String(r.rma_number) === String(p.rma_number) && (!p.rma_type || r.rma_type === p.rma_type);
+        return idMatch || rmaMatch;
+      });
+      return match
+        ? { ...r, price: match.price, price_with_vat: match.price_with_vat, audit_trail: match.audit_trail || r.audit_trail }
+        : r;
+    };
+
+    setRecentReportsList((prev) => prev.map(mergePatched));
+    setPickupFormReport((prev) => (prev ? mergePatched(prev) : prev));
+    setPickupFormReports((prev) => (Array.isArray(prev) && prev.length > 0 ? prev.map(mergePatched) : prev));
+    showToast(`Unit price${list.length > 1 ? 's' : ''} saved! Accounting form unlocked.`, 'success');
+  };
+
+  const launchSimpleWizardDirectly = (reportOrList, initialMode = 'wizard') => {
     if (Array.isArray(reportOrList)) {
       const list = reportOrList.filter(Boolean);
       if (list.length === 0) return;
+      if (list.length === 1) {
+        const expanded = findConsolidatedRtvBatchReports(list[0], recentReportsList);
+        setSimpleRtvWizard({
+          isOpen: true,
+          report: list[0],
+          reports: expanded.length > 1 ? expanded : [list[0]],
+          initialMode
+        });
+        return;
+      }
       setSimpleRtvWizard({ isOpen: true, report: list[0], reports: list, initialMode });
       return;
     }
@@ -24203,6 +24281,34 @@ export default function App() {
       reports: expanded.length > 1 ? expanded : [reportOrList],
       initialMode
     });
+  };
+
+  const openSimpleWizardModal = (reportOrList, initialMode = 'wizard', options = {}) => {
+    if (isAdminView && isViewer) {
+      showToast('Viewers have read-only access.', 'error');
+      return;
+    }
+    const list = Array.isArray(reportOrList)
+      ? reportOrList.filter(Boolean)
+      : (reportOrList ? [reportOrList] : []);
+    if (list.length === 0) return;
+
+    const isCustomerSource = list[0]?.rma_type !== 'supplier_outbound';
+    if (!options?.skipModeSelector && isCustomerSource) {
+      const linkedPair = resolveLinkedResolutionPair(list, recentReportsList);
+      if (linkedPair.hasLinkedPair && linkedPair.supplierReports.length > 0) {
+        setResolutionModeSelector({
+          isOpen: true,
+          customerReports: linkedPair.customerReports,
+          supplierReports: linkedPair.supplierReports,
+          linkedRmaNumber: linkedPair.linkedRmaNumber,
+          initialMode
+        });
+        return;
+      }
+    }
+
+    launchSimpleWizardDirectly(reportOrList, initialMode);
   };
 
   const openPickupFormModal = (reportOrList) => {
@@ -30150,6 +30256,46 @@ export default function App() {
         }}
       />
 
+      {/* Explicit 4-Choice Resolution Mode Selector for Customer RMAs Linked to Supplier RTV */}
+      <ResolutionModeSelectorModal
+        isOpen={resolutionModeSelector.isOpen}
+        onClose={() => {
+          setResolutionModeSelector({
+            isOpen: false,
+            customerReports: [],
+            supplierReports: [],
+            linkedRmaNumber: '',
+            initialMode: 'wizard'
+          });
+          restoreQuickRmaIfPending();
+        }}
+        customerReports={resolutionModeSelector.customerReports}
+        supplierReports={resolutionModeSelector.supplierReports}
+        linkedRmaNumber={resolutionModeSelector.linkedRmaNumber}
+        onSelectCustomer={(custReports) => {
+          const mode = resolutionModeSelector.initialMode || 'wizard';
+          setResolutionModeSelector({
+            isOpen: false,
+            customerReports: [],
+            supplierReports: [],
+            linkedRmaNumber: '',
+            initialMode: 'wizard'
+          });
+          launchSimpleWizardDirectly(custReports, mode);
+        }}
+        onSelectSupplier={(supReports) => {
+          const mode = resolutionModeSelector.initialMode || 'wizard';
+          setResolutionModeSelector({
+            isOpen: false,
+            customerReports: [],
+            supplierReports: [],
+            linkedRmaNumber: '',
+            initialMode: 'wizard'
+          });
+          launchSimpleWizardDirectly(supReports, mode);
+        }}
+      />
+
       {/* Unified 4-Choice Outcome & Driver Pickup Wizard (Customer Hub + Supplier RTV) */}
       <SimpleSupplierRtvWizardModal
         isOpen={simpleRtvWizard.isOpen}
@@ -30164,6 +30310,10 @@ export default function App() {
         activeUser={currentUser || gateSession}
         isAdmin={Boolean(currentUser && (currentUser.role === 'admin' || currentUser.role === 'super_admin'))}
         initialMode={simpleRtvWizard.initialMode}
+        onSwitchStream={(targetReports) => {
+          launchSimpleWizardDirectly(targetReports, 'wizard');
+        }}
+        onUnitPricesPatched={handleUnitPricesPatched}
         onSuccess={(updatedOrList) => {
           const updatedList = Array.isArray(updatedOrList)
             ? updatedOrList.filter(Boolean)
@@ -30218,6 +30368,9 @@ export default function App() {
         creditMemos={pickupFormCreditMemos}
         allReports={recentReportsList}
         catalogProducts={savedProductsList}
+        actorName={currentUser?.name || gateSession?.name || 'Staff'}
+        canEditPrices={Boolean(!isViewer)}
+        onUnitPricesPatched={handleUnitPricesPatched}
       />
 
       {/* Overall RMA Excel Matrix (.xlsx) Exporter (Customer Hub + Supplier RTV, Live/Test Isolated) */}
@@ -34109,9 +34262,12 @@ export default function CreditMemoModal({
   }, [isEditing, selectionMode, consolidatedLineItems]);
 
   const zeroPriceConsolidatedItems = useMemo(() => {
-    if (isEditing || selectionMode !== 'consolidated') return [];
-    return consolidatedLineItems.filter((it) => Number(it.unit_price || 0) <= 0);
-  }, [isEditing, selectionMode, consolidatedLineItems]);
+    if (selectionMode !== 'consolidated') return [];
+    return consolidatedLineItems.filter((it) => {
+      const val = Number(it.unit_price);
+      return !Number.isFinite(val) || val <= 0;
+    });
+  }, [selectionMode, consolidatedLineItems]);
 
   const isMissingSkuOrPriceSingle = useMemo(() => {
     if (isEditing || selectionMode !== 'single') return false;
@@ -34123,8 +34279,8 @@ export default function CreditMemoModal({
   // Only block submission when required selection/price/name is actually missing (NEVER hard-block on catalog SKU)
   const hasValidationBlocker =
     selectionMode === 'consolidated'
-      ? (!isEditing && (selectedConsolidatedReports.length === 0 || zeroPriceConsolidatedItems.length > 0))
-      : ((parseFloat(unitPrice) || 0) <= 0 || !String(productName || '').trim());
+      ? ((!isEditing && selectedConsolidatedReports.length === 0) || zeroPriceConsolidatedItems.length > 0)
+      : (!Number.isFinite(parseFloat(unitPrice)) || (parseFloat(unitPrice) || 0) <= 0 || !String(productName || '').trim());
 
   const filteredConsolidatedOptions = useMemo(() => {
     const q = consolidatedSearch.trim().toLowerCase();
@@ -34351,8 +34507,10 @@ export default function CreditMemoModal({
         return;
       }
       if (zeroPriceConsolidatedItems.length > 0) {
-        const listStr = zeroPriceConsolidatedItems.map((m) => m.rma_number || m.barcode).join(', ');
-        setErrorMessage(`Please enter a Unit Price greater than ₱0.00 directly in the table for: ${listStr}`);
+        const listStr = zeroPriceConsolidatedItems
+          .map((m) => `${m.rma_number || m.barcode} (${m.product_name || 'Item'})`)
+          .join(', ');
+        setErrorMessage(`Unit Price Required: Please enter a Unit Price greater than ₱0.00 before releasing this Credit Memo for: ${listStr}`);
         return;
       }
     } else {
@@ -38032,6 +38190,7 @@ import {
   compareRmaNumbers
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
+import { resolveLinkedResolutionPair } from '../utils/resolutionPriceGuard';
 
 export default function CustomerHubTab({
   reportsList = [],
@@ -38991,6 +39150,18 @@ export default function CustomerHubTab({
         icon: <ArrowRightLeft className="w-3.5 h-3.5" />,
         onClick: () => handleForwardToSupplierRtv([item])
       },
+      canOperateWorkflow && isLinkedToRtv && onOpenSimpleWizard && (() => {
+        const pair = resolveLinkedResolutionPair([item], reportsList);
+        if (!pair.hasLinkedPair || pair.supplierReports.length === 0) return null;
+        return {
+          key: 'open_linked_supplier_rtv_wizard',
+          label: 'Open Supplier RTV Resolution',
+          title: `Open Supplier RTV 4-Choice Resolution for linked ${pair.linkedRmaNumber || item.rma_number}`,
+          tone: 'primary',
+          icon: <Truck className="w-3.5 h-3.5" />,
+          onClick: () => onOpenSimpleWizard(pair.supplierReports, 'wizard', { skipModeSelector: true })
+        };
+      })(),
       canOperateWorkflow && stage === 'resolved' && isItemReadyToRestock(item, reportsList) && {
         key: 'restocked_wms',
         label: 'Restocked in WMS',
@@ -39884,6 +40055,17 @@ export default function CustomerHubTab({
                         <div className="font-mono text-[9.5px] text-slate-400 dark:text-slate-500 mt-0.5">
                           @ ₱{price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (Non-VAT: ₱{(price / 1.12).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
                         </div>
+                        {price <= 0 && (
+                          <div className="mt-1 flex justify-end">
+                            <span
+                              data-testid={`missing-price-badge-${item.rma_number}`}
+                              className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-700 font-sans text-[9px] font-black"
+                              title="Unit price is missing or ₱0.00 — required before releasing Credit Memo or Replacement form"
+                            >
+                              Missing Price
+                            </span>
+                          </div>
+                        )}
                       </td>
 
                       {/* 11. Actions: ONE Primary Action + "..." Overflow Menu */}
@@ -40022,8 +40204,15 @@ export default function CustomerHubTab({
                     <span>Qty: <strong className="text-slate-900 dark:text-white">{formatQuantityWithPackSize(item.quantity, item.unit_name, item.pieces_per_case || matchedProduct?.pieces_per_case)}</strong></span>
                     <span>• SKU: <strong className={resolvedSku ? 'text-slate-700 dark:text-slate-200' : 'text-amber-600 dark:text-amber-400'}>{resolvedSku || 'Unassigned'}</strong></span>
                     {item.barcode && <span>• BC: {item.barcode}</span>}
-                    {total > 0 && (
+                    {total > 0 ? (
                       <span>• <strong className="text-blue-800 dark:text-blue-300">₱{total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></span>
+                    ) : (
+                      <span
+                        data-testid={`mobile-missing-price-badge-${item.rma_number}`}
+                        className="px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-700 font-sans text-[9.5px] font-black"
+                      >
+                        Missing Price
+                      </span>
                     )}
                   </div>
                 </div>
@@ -49946,6 +50135,210 @@ export default function LedgerStatusModal({
 }
 
 --- END FILE: src/components/LedgerStatusModal.jsx ---
+
+--- START FILE: src/components/MissingUnitPriceGuardCard.jsx ---
+import React, { useState, useEffect } from 'react';
+import { AlertTriangle, CheckCircle2, Loader2, DollarSign } from 'lucide-react';
+import VatPriceInput from './VatPriceInput';
+import { catalogService } from '../services/catalogService';
+import { formatQuantityWithPackSize, resolveVatPricePair } from '../utils/rmaHelpers';
+
+/**
+ * Reusable inline Unit Price Safeguard card for 4-Choice Resolution & Accounting Forms.
+ * Lists every included RMA item with a missing, blank, or <= 0 unit price, blocks form
+ * release, and allows operators to enter valid VAT-aware unit prices inline (patching
+ * only `price`, `price_with_vat`, and `audit_trail` with zero full-table reloads).
+ */
+export default function MissingUnitPriceGuardCard({
+  missingItems = [],
+  formLabel = 'Accounting Form',
+  actorName = 'Staff',
+  canEdit = true,
+  onSavedPrices,
+  testIdPrefix = 'missing-price-guard'
+}) {
+  const [draftPrices, setDraftPrices] = useState({});
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+
+  const missingSignature = missingItems.map((it) => it.key).join('|');
+
+  useEffect(() => {
+    setDraftPrices((prev) => {
+      const next = {};
+      missingItems.forEach((it) => {
+        next[it.key] = prev[it.key] || { price: '', priceWithVat: '' };
+      });
+      return next;
+    });
+    setSaveError('');
+  }, [missingSignature]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!Array.isArray(missingItems) || missingItems.length === 0) return null;
+
+  const validDraftCount = missingItems.filter((it) => {
+    const draft = draftPrices[it.key] || {};
+    const pair = resolveVatPricePair({
+      price: draft.price === '' ? 0 : Number(draft.price),
+      priceWithVat: draft.priceWithVat === '' ? 0 : Number(draft.priceWithVat)
+    });
+    return Number.isFinite(pair.unitPriceWithVat) && pair.unitPriceWithVat > 0;
+  }).length;
+
+  const allDraftsValid = validDraftCount === missingItems.length;
+
+  const handleSaveAll = async () => {
+    if (!canEdit || isSaving) return;
+    setSaveError('');
+
+    const edits = [];
+    for (const it of missingItems) {
+      const draft = draftPrices[it.key] || {};
+      const pair = resolveVatPricePair({
+        price: draft.price === '' ? 0 : Number(draft.price),
+        priceWithVat: draft.priceWithVat === '' ? 0 : Number(draft.priceWithVat)
+      });
+      if (!Number.isFinite(pair.unitPriceWithVat) || pair.unitPriceWithVat <= 0) {
+        setSaveError(`Please enter a Unit Price greater than ₱0.00 for ${it.rmaNumber} (${it.name}).`);
+        return;
+      }
+      edits.push({
+        report: it.report,
+        price: pair.unitPriceNonVat,
+        price_with_vat: pair.unitPriceWithVat
+      });
+    }
+
+    setIsSaving(true);
+    try {
+      const patchedRows = await catalogService.patchReportUnitPrices(edits, actorName);
+      onSavedPrices?.(patchedRows);
+    } catch (err) {
+      setSaveError(err?.message || 'Could not save unit price(s). Please try again.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div
+      data-testid={`${testIdPrefix}-card`}
+      className="p-3.5 sm:p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border-2 border-rose-400 dark:border-rose-700 space-y-3"
+    >
+      <div className="flex items-start gap-2.5">
+        <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs sm:text-sm font-black text-rose-900 dark:text-rose-100">
+              Missing Unit Price — {formLabel} Release Blocked
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider">
+              {missingItems.length} Item{missingItems.length === 1 ? '' : 's'} Missing Price
+            </span>
+          </div>
+          <p className="text-[11px] sm:text-xs text-rose-800 dark:text-rose-200 mt-0.5 leading-snug">
+            Every included item must have a Unit Price greater than <strong>₱0.00</strong> before releasing this accounting form so totals stay accurate.
+            {canEdit
+              ? ' Enter the missing unit price(s) below and save to unlock form release immediately:'
+              : ' Contact an Admin or Staff operator to enter valid unit prices before printing.'}
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-2.5">
+        {missingItems.map((it) => {
+          const draft = draftPrices[it.key] || { price: '', priceWithVat: '' };
+          const rep = it.report || {};
+          return (
+            <div
+              key={it.key}
+              data-testid={`${testIdPrefix}-row-${it.rmaNumber}`}
+              className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 space-y-2"
+            >
+              <div className="flex items-start justify-between gap-2 flex-wrap">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-mono text-xs font-black text-rose-700 dark:text-rose-300">
+                      {it.rmaNumber}
+                    </span>
+                    {it.sku && (
+                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                        SKU: {it.sku}
+                      </span>
+                    )}
+                    <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                      Qty: {formatQuantityWithPackSize(it.quantity, it.unitName, rep.pieces_per_case)}
+                    </span>
+                  </div>
+                  <div className="text-xs font-bold text-slate-900 dark:text-white break-words mt-0.5">
+                    {it.name}
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 text-[10px] font-black shrink-0">
+                  <DollarSign className="w-3 h-3" />
+                  Current: ₱0.00
+                </span>
+              </div>
+
+              {canEdit && (
+                <VatPriceInput
+                  price={draft.price}
+                  priceWithVat={draft.priceWithVat}
+                  defaultMode="with_vat"
+                  compact={true}
+                  disabled={isSaving}
+                  label="Enter Unit Price (PHP)"
+                  quantityPcs={it.quantity}
+                  testIdPrefix={`${testIdPrefix}-input-${it.rmaNumber}`}
+                  onChange={({ price, priceWithVat }) => {
+                    setDraftPrices((prev) => ({
+                      ...prev,
+                      [it.key]: { price, priceWithVat }
+                    }));
+                    if (saveError) setSaveError('');
+                  }}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {saveError && (
+        <div
+          data-testid={`${testIdPrefix}-error`}
+          className="px-3 py-2 rounded-lg bg-rose-100 dark:bg-rose-900/50 border border-rose-300 dark:border-rose-700 text-xs font-bold text-rose-900 dark:text-rose-100"
+        >
+          {saveError}
+        </div>
+      )}
+
+      {canEdit && (
+        <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+          <span className="text-[11px] font-semibold text-rose-800 dark:text-rose-200">
+            {validDraftCount} of {missingItems.length} item{missingItems.length === 1 ? '' : 's'} ready
+          </span>
+          <button
+            type="button"
+            data-testid={`${testIdPrefix}-save-btn`}
+            disabled={isSaving || !allDraftsValid}
+            onClick={handleSaveAll}
+            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+            <span>
+              {isSaving
+                ? 'Saving Unit Price(s)...'
+                : `Save Unit Price${missingItems.length === 1 ? '' : 's'} & Unlock Form`}
+            </span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+--- END FILE: src/components/MissingUnitPriceGuardCard.jsx ---
 
 --- START FILE: src/components/NotificationBell.jsx ---
 import React, { useState, useRef, useEffect } from 'react';
@@ -60874,6 +61267,233 @@ export default function ReplacementsLedgerTab({
 
 --- END FILE: src/components/ReplacementsLedgerTab.jsx ---
 
+--- START FILE: src/components/ResolutionModeSelectorModal.jsx ---
+import React, { useEffect } from 'react';
+import { X, Building2, Truck, ArrowRight, ArrowRightLeft, Receipt, FileCheck2 } from 'lucide-react';
+import { formatFourChoiceOutcome, isTestRecord } from '../utils/rmaHelpers';
+
+/**
+ * Explicit 4-Choice Mode Selector Modal shown when opening 4-Choice Resolution
+ * on a Customer Hub RMA that is linked to a Supplier RTV record.
+ * Clearly separates Customer Accounting vs. Supplier Accounting flows.
+ */
+export default function ResolutionModeSelectorModal({
+  isOpen,
+  onClose,
+  customerReports = [],
+  supplierReports = [],
+  linkedRmaNumber = '',
+  onSelectCustomer,
+  onSelectSupplier
+}) {
+  useEffect(() => {
+    if (!isOpen || !onClose) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  const primaryCust = customerReports[0] || null;
+  const primarySup = supplierReports[0] || null;
+  const displayRma = linkedRmaNumber || primaryCust?.rma_number || primarySup?.rma_number || 'RMA';
+  const isTest = [...customerReports, ...supplierReports].some((r) => isTestRecord(r));
+
+  const custOutcome = primaryCust ? formatFourChoiceOutcome(primaryCust) : null;
+  const supOutcome = primarySup ? formatFourChoiceOutcome(primarySup) : null;
+
+  const custParty =
+    primaryCust?.ai_document_metadata?.customer_pickup?.destination_name ||
+    primaryCust?.ai_document_metadata?.supplier_pickup?.customer_name ||
+    primaryCust?.store_branch ||
+    primaryCust?.customer_name ||
+    primaryCust?.reporter_name ||
+    'Customer / Store Branch';
+
+  const supParty =
+    primarySup?.ai_document_metadata?.supplier_pickup?.supplier_name ||
+    primarySup?.supplier_name ||
+    'Pending Assignment';
+
+  return (
+    <div
+      data-testid="resolution-mode-selector-modal"
+      className="fixed inset-0 z-[115] flex items-center justify-center p-3 sm:p-4 bg-slate-900/75 backdrop-blur-sm animate-fadeIn"
+    >
+      <div className="bg-white dark:bg-slate-900 w-full max-w-2xl max-h-[92dvh] flex flex-col rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+        {/* Sticky Header */}
+        <div
+          className={`shrink-0 px-4 sm:px-6 py-4 text-white flex items-center justify-between gap-3 border-b ${
+            isTest ? 'bg-amber-900 border-amber-800' : 'bg-slate-900 border-slate-800'
+          }`}
+        >
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-mono font-black text-base sm:text-lg tracking-tight">
+                {displayRma}
+              </span>
+              {isTest && (
+                <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black uppercase tracking-wider">
+                  Test Mode
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-500/25 border border-indigo-300/40 text-indigo-100 text-[10px] font-black uppercase tracking-wider">
+                <ArrowRightLeft className="w-3 h-3" />
+                Linked: Customer Hub ↔ Supplier RTV
+              </span>
+            </div>
+            <p className="text-xs text-slate-300 mt-1">
+              Choose which 4-Choice Resolution window to open so customer and supplier accounting records stay separate.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer shrink-0"
+            aria-label="Close mode selector"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Single Scrollable Body */}
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4">
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200">
+            This Customer RMA is linked to a Supplier RTV record under the same RMA number (<strong className="font-mono">{displayRma}</strong>). Select whether you are settling the <strong>Customer</strong> side or the <strong>Supplier</strong> side:
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Customer Hub Resolution Card */}
+            <div
+              data-testid="mode-selector-customer-card"
+              className="flex flex-col justify-between gap-4 p-4 rounded-2xl border-2 border-blue-200 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/20"
+            >
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="p-2 rounded-xl bg-blue-600 text-white">
+                    <Receipt className="w-5 h-5" />
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/70 border border-blue-300 dark:border-blue-700 text-blue-800 dark:text-blue-200 text-[10px] font-black uppercase tracking-wider">
+                    Customer Accounting Flow
+                  </span>
+                </div>
+
+                <div>
+                  <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                    Customer Hub Resolution
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                    Issue a <strong>Customer Credit Memo</strong>, <strong>Customer Replacement</strong>, Scrap, or Restock for the customer / store return.
+                  </p>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-blue-200/80 dark:border-blue-800/80 space-y-1 text-[11px]">
+                  <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                    <Building2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                    <span className="font-bold text-slate-900 dark:text-white break-words">{custParty}</span>
+                  </div>
+                  <div className="text-slate-500 dark:text-slate-400">
+                    Records: <strong className="text-slate-800 dark:text-slate-200">{customerReports.length} Customer RMA{customerReports.length === 1 ? '' : 's'}</strong>
+                  </div>
+                  <div className="text-slate-500 dark:text-slate-400">
+                    Status:{' '}
+                    <strong className="text-blue-700 dark:text-blue-300">
+                      {custOutcome?.hasDecision ? custOutcome.label : 'Pending Customer Resolution'}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                data-testid="mode-selector-customer-btn"
+                disabled={customerReports.length === 0}
+                onClick={() => onSelectCustomer?.(customerReports)}
+                className="w-full px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-black flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <span>Open Customer Hub Resolution</span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
+            </div>
+
+            {/* Supplier RTV Resolution Card */}
+            <div
+              data-testid="mode-selector-supplier-card"
+              className="flex flex-col justify-between gap-4 p-4 rounded-2xl border-2 border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-purple-950/20"
+            >
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="p-2 rounded-xl bg-purple-600 text-white">
+                    <Truck className="w-5 h-5" />
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/70 border border-purple-300 dark:border-purple-700 text-purple-800 dark:text-purple-200 text-[10px] font-black uppercase tracking-wider">
+                    Supplier Accounting Flow
+                  </span>
+                </div>
+
+                <div>
+                  <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                    Supplier RTV Resolution
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                    Issue a <strong>Supplier Debit Claim</strong>, <strong>Supplier Replacement / Driver Pickup</strong>, Scrap, or Restock with the vendor.
+                  </p>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-purple-200/80 dark:border-purple-800/80 space-y-1 text-[11px]">
+                  <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                    <FileCheck2 className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                    <span className="font-bold text-slate-900 dark:text-white break-words">{supParty}</span>
+                  </div>
+                  <div className="text-slate-500 dark:text-slate-400">
+                    Records: <strong className="text-slate-800 dark:text-slate-200">{supplierReports.length} Supplier RTV{supplierReports.length === 1 ? '' : 's'}</strong>
+                  </div>
+                  <div className="text-slate-500 dark:text-slate-400">
+                    Status:{' '}
+                    <strong className="text-purple-700 dark:text-purple-300">
+                      {supOutcome?.hasDecision ? supOutcome.label : 'Pending Supplier Claim / Pickup'}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                data-testid="mode-selector-supplier-btn"
+                disabled={supplierReports.length === 0}
+                onClick={() => onSelectSupplier?.(supplierReports)}
+                className="w-full px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-black flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <span>Open Supplier RTV Resolution</span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="shrink-0 px-4 sm:px-6 py-3 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+--- END FILE: src/components/ResolutionModeSelectorModal.jsx ---
+
 --- START FILE: src/components/ReturnQRModal.jsx ---
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
@@ -69719,7 +70339,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   X, DollarSign, RefreshCw, Trash2, PackageCheck, Truck, Camera,
   Upload, CheckCircle2, AlertTriangle, Loader2, FileCheck2, Sparkles,
-  ArrowLeft, ArrowRight, Building2, UserCheck, Settings2, Clock, Mail,
+  ArrowLeft, ArrowRight, ArrowRightLeft, Building2, UserCheck, Settings2, Clock, Mail,
   Plus, Search
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
@@ -69755,6 +70375,12 @@ import EmailRecipientsEditor from './EmailRecipientsEditor';
 import EmailChipInput from './EmailChipInput';
 import FollowUpTimelineCard from './FollowUpTimelineCard';
 import PhotoQueueThumbnails from './PhotoQueueThumbnails';
+import MissingUnitPriceGuardCard from './MissingUnitPriceGuardCard';
+import {
+  findMissingUnitPriceItems,
+  isAccountingFormDisposition,
+  resolveLinkedResolutionPair
+} from '../utils/resolutionPriceGuard';
 
 function getFourOptions(isSupplierStream) {
   if (isSupplierStream) {
@@ -69974,6 +70600,8 @@ export default function SimpleSupplierRtvWizardModal({
   isAdmin = false,
   onSuccess,
   onOpenFullAdminModal,
+  onSwitchStream = null,
+  onUnitPricesPatched = null,
   initialMode = 'wizard'
 }) {
   const incomingNormalized = useMemo(() => {
@@ -69991,7 +70619,7 @@ export default function SimpleSupplierRtvWizardModal({
 
     return {
       reports: list,
-      rawSignature: list.map((r) => `${r?.id || r?.rma_number || ''}`).join('|')
+      rawSignature: list.map((r) => `${r?.id || ''}:${r?.rma_type || ''}:${r?.rma_number || ''}`).join('|')
     };
   }, [reports, report]);
 
@@ -70570,6 +71198,53 @@ export default function SimpleSupplierRtvWizardModal({
   const grandBatchPieces = batchSummary.items.reduce((s, it) => s + it.totalPieces, 0);
   const grandBatchValue = batchSummary.items.reduce((s, it) => s + it.lineTotal, 0);
 
+  const missingPriceItems = findMissingUnitPriceItems(activeBatchReports, catalogProducts);
+  const hasMissingPrices = missingPriceItems.length > 0;
+  const linkedStreamInfo = resolveLinkedResolutionPair(activeBatchReports, allReports);
+  const linkedCounterpartReports = isSupplierStream
+    ? linkedStreamInfo.customerReports
+    : linkedStreamInfo.supplierReports;
+  const activeAccountingFormLabel = !isSupplierStream
+    ? (selectedOption === 'customer_exchange' ? 'Customer Replacement Form' : 'Customer Credit Memo Form')
+    : (selectedOption === 'supplier_exchange' ? 'Supplier Replacement Form' : 'Supplier Debit Claim Form');
+
+  const handleInlinePricesPatched = (patchedRows = []) => {
+    const list = Array.isArray(patchedRows) ? patchedRows.filter(Boolean) : [];
+    if (list.length === 0) return;
+
+    const mergeList = (arr) => {
+      if (!Array.isArray(arr)) return arr;
+      return arr.map((r) => {
+        const match = list.find((p) => {
+          const idMatch = r?.id && p?.id && String(r.id) === String(p.id);
+          const rmaMatch = !p?.id && r?.rma_number && p?.rma_number && String(r.rma_number) === String(p.rma_number) && (!p.rma_type || r.rma_type === p.rma_type);
+          return idMatch || rmaMatch;
+        });
+        return match ? { ...r, price: match.price, price_with_vat: match.price_with_vat, audit_trail: match.audit_trail || r.audit_trail } : r;
+      });
+    };
+
+    setWizardReports((prev) => mergeList(prev.length > 0 ? prev : rawBatchReports));
+    setSavedBatchReports((prev) => (Array.isArray(prev) ? mergeList(prev) : prev));
+    setSavedReport((prev) => {
+      if (!prev) return prev;
+      const merged = mergeList([prev]);
+      return merged[0] || prev;
+    });
+    setErrorMsg('');
+    onUnitPricesPatched?.(list);
+  };
+
+  const handleOpenAccountingFormSafely = () => {
+    if (hasMissingPrices) {
+      const missingSummary = missingPriceItems.map((m) => `${m.rmaNumber} (${m.name})`).join(', ');
+      setErrorMsg(`Unit Price Required: Please enter a Unit Price greater than ₱0.00 before releasing the ${existingFormLabel} for: ${missingSummary}`);
+      return;
+    }
+    setErrorMsg('');
+    setShowA4Form(true);
+  };
+
   const currentOutcome = formatFourChoiceOutcome(activeReport);
   const isAlreadyPickedUp = currentOutcome.isPickedUp;
   const supplierMissing = isPendingSupplierName(supplierName);
@@ -70899,6 +71574,12 @@ export default function SimpleSupplierRtvWizardModal({
           ? `Single-Supplier Guard: Bundled RMAs come from different suppliers (${distinctSuppliersInBatch.join(', ')}). Check "Unify supplier across all bundled RMAs" or go back and filter to one supplier.`
           : `Single-Customer Guard: Bundled RMAs come from different customers/branches (${distinctSuppliersInBatch.join(', ')}). Check "Unify customer across all bundled RMAs" or go back and filter to one customer.`
       );
+      return;
+    }
+
+    if (hasMissingPrices) {
+      const missingSummary = missingPriceItems.map((m) => `${m.rmaNumber} (${m.name})`).join(', ');
+      setErrorMsg(`Unit Price Required: Enter a Unit Price greater than ₱0.00 before releasing the ${activeAccountingFormLabel} for: ${missingSummary}`);
       return;
     }
 
@@ -71313,6 +71994,58 @@ export default function SimpleSupplierRtvWizardModal({
           {/* Scrollable Body */}
           <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-3.5">
 
+            {/* Linked Stream Active-Flow Banner & Switcher (Customer Hub <-> Supplier RTV) */}
+            {linkedStreamInfo.hasLinkedPair && (
+              <div
+                data-testid="wizard-linked-stream-banner"
+                className={`p-3 rounded-xl border-2 flex flex-wrap items-center justify-between gap-2.5 ${
+                  isSupplierStream
+                    ? 'bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-purple-700'
+                    : 'bg-blue-50 dark:bg-blue-950/40 border-blue-300 dark:border-blue-700'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                        isSupplierStream
+                          ? 'bg-purple-600 text-white'
+                          : 'bg-blue-600 text-white'
+                      }`}
+                    >
+                      <ArrowRightLeft className="w-3 h-3" />
+                      {isSupplierStream ? 'Supplier RTV Resolution (Supplier Accounting)' : 'Customer Hub Resolution (Customer Accounting)'}
+                    </span>
+                    <span className="text-[11px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                      Linked RMA: {linkedStreamInfo.linkedRmaNumber || rmaNumber}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-700 dark:text-slate-300 mt-1">
+                    {isSupplierStream
+                      ? 'You are editing the Supplier RTV accounting flow (Debit Claim / Supplier Replacement). Switch if you meant to settle the Customer Hub return.'
+                      : 'You are editing the Customer Hub accounting flow (Credit Memo / Customer Replacement). Switch if you meant to process the Supplier RTV claim.'}
+                  </p>
+                </div>
+                {onSwitchStream && linkedCounterpartReports.length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="wizard-switch-stream-btn"
+                    onClick={() => onSwitchStream(linkedCounterpartReports)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer shrink-0 ${
+                      isSupplierStream
+                        ? 'bg-blue-600 hover:bg-blue-500 text-white'
+                        : 'bg-purple-600 hover:bg-purple-500 text-white'
+                    }`}
+                  >
+                    <ArrowRightLeft className="w-3.5 h-3.5" />
+                    <span>
+                      {isSupplierStream ? 'Switch to Customer Hub Resolution' : 'Switch to Supplier RTV Resolution'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Interactive Add / Bundle Another RMA to This Pickup */}
             {step !== 'done' && (
               <div className="p-2.5 sm:p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-2">
@@ -71510,7 +72243,8 @@ export default function SimpleSupplierRtvWizardModal({
                   {isAlreadyPickedUp && (
                     <button
                       type="button"
-                      onClick={() => setShowA4Form(true)}
+                      data-testid="wizard-open-existing-form-btn"
+                      onClick={handleOpenAccountingFormSafely}
                       className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer"
                     >
                       <FileCheck2 className="w-4 h-4" />
@@ -71713,6 +72447,19 @@ export default function SimpleSupplierRtvWizardModal({
             {/* STEP 1: 4 Simple Choices */}
             {step === 'choose' && (
               <div className="space-y-4">
+                {hasMissingPrices && (
+                  isAccountingFormDisposition(chosenOptionObj) ||
+                  (currentOutcome.hasDecision && isAccountingFormDisposition(currentOutcome))
+                ) && (
+                  <MissingUnitPriceGuardCard
+                    missingItems={missingPriceItems}
+                    formLabel={activeAccountingFormLabel}
+                    actorName={processedBy.trim() || activeUser?.name || 'Staff'}
+                    canEdit={true}
+                    onSavedPrices={handleInlinePricesPatched}
+                    testIdPrefix="wizard-missing-price"
+                  />
+                )}
                 <div>
                   <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
                     What do you want to do with this item?
@@ -72302,12 +73049,25 @@ export default function SimpleSupplierRtvWizardModal({
                   </div>
                 </label>
 
+                {/* Mandatory Unit Price Safeguard before releasing accounting form */}
+                {hasMissingPrices && (
+                  <MissingUnitPriceGuardCard
+                    missingItems={missingPriceItems}
+                    formLabel={activeAccountingFormLabel}
+                    actorName={processedBy.trim() || activeUser?.name || 'Staff'}
+                    canEdit={true}
+                    onSavedPrices={handleInlinePricesPatched}
+                    testIdPrefix="wizard-step2-missing-price"
+                  />
+                )}
+
                 {/* Final Confirm Button */}
                 <button
                   type="button"
-                  disabled={isSaving || isScanningId || isScanningPlate}
+                  data-testid="wizard-confirm-release-form-btn"
+                  disabled={isSaving || isScanningId || isScanningPlate || hasMissingPrices}
                   onClick={handleCompletePickupAndGenerateForm}
-                  className="w-full px-5 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black flex items-center justify-center gap-2 shadow-md transition-colors disabled:opacity-50 cursor-pointer"
+                  className="w-full px-5 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black flex items-center justify-center gap-2 shadow-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <FileCheck2 className="w-5 h-5" />}
                   <span>
@@ -72353,12 +73113,27 @@ export default function SimpleSupplierRtvWizardModal({
                   </div>
                 )}
 
+                {isAlreadyPickedUp && hasMissingPrices && (
+                  <div className="text-left">
+                    <MissingUnitPriceGuardCard
+                      missingItems={missingPriceItems}
+                      formLabel={existingFormLabel}
+                      actorName={processedBy.trim() || activeUser?.name || 'Staff'}
+                      canEdit={true}
+                      onSavedPrices={handleInlinePricesPatched}
+                      testIdPrefix="wizard-done-missing-price"
+                    />
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                   {isAlreadyPickedUp && (
                     <button
                       type="button"
-                      onClick={() => setShowA4Form(true)}
-                      className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-black flex items-center gap-2 cursor-pointer"
+                      data-testid="wizard-done-open-form-btn"
+                      disabled={hasMissingPrices}
+                      onClick={handleOpenAccountingFormSafely}
+                      className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-black flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <FileCheck2 className="w-4 h-4" />
                       <span>Open Letter {existingFormLabel}</span>
@@ -72416,6 +73191,9 @@ export default function SimpleSupplierRtvWizardModal({
         reports={activeBatchReports}
         allReports={allReports}
         catalogProducts={catalogProducts}
+        actorName={processedBy.trim() || activeUser?.name || 'Staff'}
+        canEditPrices={true}
+        onUnitPricesPatched={handleInlinePricesPatched}
       />
 
       {/* Live Watermarked Camera Modal for Pickup Slots */}
@@ -73432,7 +74210,8 @@ import {
   Zap,
   Edit3,
   Mail,
-  FlaskConical
+  FlaskConical,
+  ArrowRightLeft
 } from 'lucide-react';
 import { exportSupplierOutboundClaimsToXlsx } from '../utils/exportCsv';
 import { catalogService } from '../services/catalogService';
@@ -73474,6 +74253,7 @@ import {
   compareRmaNumbers
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
+import { resolveLinkedResolutionPair } from '../utils/resolutionPriceGuard';
 
 export default function SupplierClaimsTab({
   reportsList = [],
@@ -74874,6 +75654,17 @@ export default function SupplierClaimsTab({
                           <div className={`text-[9.5px] ${res.price <= 0 ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400'}`}>
                             @ ₱{res.price.toFixed(2)} (Non-VAT: ₱{(res.price / 1.12).toFixed(2)})
                           </div>
+                          {res.price <= 0 && (
+                            <div className="mt-1 flex justify-end">
+                              <span
+                                data-testid={`missing-price-badge-${r.rma_number}`}
+                                className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-700 font-sans text-[9px] font-black"
+                                title="Unit price is missing or ₱0.00 — required before releasing Debit Claim or Replacement form"
+                              >
+                                Missing Price
+                              </span>
+                            </div>
+                          )}
                         </td>
 
                         {/* Actions Column: ONE Primary Action + "⋯ More" Menu */}
@@ -74937,6 +75728,18 @@ export default function SupplierClaimsTab({
                                 icon: <CheckCircle2 className="w-3.5 h-3.5" />,
                                 onClick: () => handleRowCloseCase(r)
                               },
+                              canOperateWorkflow && onOpenSimpleWizard && r.ai_document_metadata?.linked_customer_rma?.rma_number && (() => {
+                                const pair = resolveLinkedResolutionPair([r], reportsList);
+                                if (!pair.hasLinkedPair || pair.customerReports.length === 0) return null;
+                                return {
+                                  key: 'open_linked_customer_hub_wizard',
+                                  label: 'Open Customer Hub Resolution',
+                                  title: `Open Customer Hub 4-Choice Resolution for linked ${pair.linkedRmaNumber || r.rma_number}`,
+                                  tone: 'primary',
+                                  icon: <ArrowRightLeft className="w-3.5 h-3.5" />,
+                                  onClick: () => onOpenSimpleWizard(pair.customerReports, 'wizard', { skipModeSelector: true })
+                                };
+                              })(),
                               onOpenPickupForm && (outcome.formType || r.status === 'picked_up' || r.ai_document_metadata?.supplier_pickup?.picked_up_at) && {
                                 key: 'pickup_form',
                                 label: outcome.formType === 'replacement' ? 'Replacement Form' : 'Debit Claim Form',
@@ -75242,6 +76045,14 @@ export default function SupplierClaimsTab({
                     {r.reason && (
                       <span className="px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[9.5px] font-bold">
                         {r.reason}
+                      </span>
+                    )}
+                    {res.price <= 0 && (
+                      <span
+                        data-testid={`mobile-missing-price-badge-${r.rma_number}`}
+                        className="px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-700 text-[9.5px] font-black"
+                      >
+                        Missing Price
                       </span>
                     )}
                   </div>
@@ -77031,6 +77842,8 @@ import { printIsolatedElement } from '../utils/printIsolatedElement';
 import { buildPickupFormCopiesList } from '../utils/pickupFormPdf';
 import { COMPANY_PROFILES, resolveCompanyProfile } from '../utils/companyProfiles';
 import { getSignatorySettings } from '../utils/signatorySettings';
+import MissingUnitPriceGuardCard from './MissingUnitPriceGuardCard';
+import { findMissingUnitPriceItems, getResolutionReportKey } from '../utils/resolutionPriceGuard';
 import {
   formatPeso,
   getConsolidatedPickupItems,
@@ -77187,9 +78000,14 @@ export default function SupplierPickupFormModal({
   catalogProducts = [],
   forceStream = null,
   claimNumber: claimNumberProp = '',
-  supplierName: supplierNameProp = ''
+  supplierName: supplierNameProp = '',
+  actorName = 'Staff',
+  canEditPrices = true,
+  onUnitPricesPatched = null
 }) {
-  const effectiveReports = useMemo(() => {
+  const [localPatchedPrices, setLocalPatchedPrices] = useState({});
+
+  const baseEffectiveReports = useMemo(() => {
     const rawFromReports = Array.isArray(reports) && reports.length > 0 ? reports : (report ? [report] : []);
     if (rawFromReports.length > 0) {
       const seen = new Set();
@@ -77206,6 +78024,17 @@ export default function SupplierPickupFormModal({
       : (creditMemo ? [creditMemo] : []);
     return normalizeCreditMemosToReports(rawMemos, allReports);
   }, [report, reports, creditMemo, creditMemos, allReports]);
+
+  const effectiveReports = useMemo(() => {
+    if (!localPatchedPrices || Object.keys(localPatchedPrices).length === 0) {
+      return baseEffectiveReports;
+    }
+    return baseEffectiveReports.map((r) => {
+      const k = getResolutionReportKey(r);
+      const patched = k ? localPatchedPrices[k] : null;
+      return patched ? { ...r, price: patched.price, price_with_vat: patched.price_with_vat } : r;
+    });
+  }, [baseEffectiveReports, localPatchedPrices]);
 
   const primaryReport = effectiveReports[0] || null;
 
@@ -77237,6 +78066,7 @@ export default function SupplierPickupFormModal({
 
   useEffect(() => {
     if (!isOpen || !primaryReport) return;
+    setLocalPatchedPrices({});
     setCombineIdentical(true);
     setOurCopyCount(1);
     setOtherCopyCount(1);
@@ -77407,6 +78237,30 @@ export default function SupplierPickupFormModal({
   const grandTotalNonVat = grandTotalValue / 1.12;
   const grandTotalVat12 = grandTotalValue - grandTotalNonVat;
 
+  const missingPriceItems = findMissingUnitPriceItems(effectiveReports, catalogProducts);
+  const hasMissingPrices = missingPriceItems.length > 0;
+  const isHistoricalCreditMemo = Boolean(creditMemo || (Array.isArray(creditMemos) && creditMemos.length > 0));
+
+  const handleFormPricesPatched = (patchedRows = []) => {
+    const list = Array.isArray(patchedRows) ? patchedRows.filter(Boolean) : [];
+    if (list.length === 0) return;
+    setLocalPatchedPrices((prev) => {
+      const next = { ...prev };
+      list.forEach((p) => {
+        const matchRep = baseEffectiveReports.find((r) =>
+          (r?.id && p?.id && String(r.id) === String(p.id)) ||
+          (r?.rma_number && p?.rma_number && String(r.rma_number) === String(p.rma_number) && (!p.rma_type || r.rma_type === p.rma_type))
+        );
+        const key = getResolutionReportKey(matchRep || p);
+        if (key) {
+          next[key] = { price: p.price, price_with_vat: p.price_with_vat };
+        }
+      });
+      return next;
+    });
+    onUnitPricesPatched?.(list);
+  };
+
   const copiesList = buildPickupFormCopiesList({
     ourCopyCount,
     otherCopyCount,
@@ -77434,7 +78288,7 @@ export default function SupplierPickupFormModal({
   };
 
   const handlePrintLetter = () => {
-    if (totalCopiesCount === 0) return;
+    if (totalCopiesCount === 0 || hasMissingPrices) return;
 
     const docSlug = isCustomerStream
       ? (isReplacementForm ? 'Customer-Replacement-Validation-Form' : 'Customer-Credit-Memo-Validation-Form')
@@ -78117,6 +78971,17 @@ export default function SupplierPickupFormModal({
             </div>
           )}
 
+          {hasMissingPrices && (
+            <MissingUnitPriceGuardCard
+              missingItems={missingPriceItems}
+              formLabel={modalTitleLabel}
+              actorName={preparedBy.trim() || actorName || 'Staff'}
+              canEdit={Boolean(canEditPrices && !isHistoricalCreditMemo)}
+              onSavedPrices={handleFormPricesPatched}
+              testIdPrefix="pickup-form-missing-price"
+            />
+          )}
+
           {totalCopiesCount === 0 && (
             <div className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-[11px] font-bold flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -78183,7 +79048,8 @@ export default function SupplierPickupFormModal({
           <div className="flex items-center gap-2.5 ml-auto">
             <button
               type="button"
-              disabled={totalCopiesCount === 0}
+              data-testid="pickup-form-print-btn"
+              disabled={totalCopiesCount === 0 || hasMissingPrices}
               onClick={handlePrintLetter}
               className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 dark:text-slate-900 text-white text-xs sm:text-sm font-black rounded-xl transition-colors flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
@@ -85465,7 +86331,8 @@ import {
   isTestRecord,
   getTrashDaysRemaining,
   getRealPhotos,
-  isRealSupplierName
+  isRealSupplierName,
+  resolveVatPricePair
 } from '../utils/rmaHelpers';
 import { isPlaceholderSupplier } from '../utils/followUpWorkflow';
 import { supplierDirectoryService } from './supplierDirectoryService';
@@ -90189,6 +91056,96 @@ export const catalogService = {
 
     this.notifyChange('triage-updated', { id: resolvedId, rmaNumber, status: savedRow?.status || updates.status });
     return savedRow || { ...existing, ...updates, id: resolvedId };
+  },
+
+  /**
+   * Lightweight, egress-safe unit price patch for 4-Choice Resolution & Accounting Form safeguards.
+   * Patches ONLY `price`, `price_with_vat`, and `audit_trail` on the changed `rma_reports` row(s)
+   * without triggering any full-table reloads.
+   */
+  async patchReportUnitPrices(edits = [], actorName = 'Staff') {
+    const list = Array.isArray(edits) ? edits.filter(Boolean) : [];
+    if (list.length === 0) return [];
+
+    const nowIso = new Date().toISOString();
+    const cleanActor = String(actorName || 'Staff').trim() || 'Staff';
+    const patchedRows = [];
+
+    for (const entry of list) {
+      const rep = entry.report;
+      if (!rep) continue;
+
+      const pair = resolveVatPricePair({
+        price: entry.price ?? 0,
+        priceWithVat: entry.price_with_vat ?? entry.priceWithVat ?? 0
+      });
+      if (!Number.isFinite(pair.unitPriceWithVat) || pair.unitPriceWithVat <= 0) {
+        throw new Error(`Unit price for ${rep.rma_number || rep.name || 'item'} must be greater than ₱0.00.`);
+      }
+
+      const prevPrice = Number(rep.price || 0);
+      const prevPriceWithVat = Number(rep.price_with_vat || 0);
+      if (
+        Math.abs(prevPrice - pair.unitPriceNonVat) < 0.005 &&
+        Math.abs(prevPriceWithVat - pair.unitPriceWithVat) < 0.005
+      ) {
+        patchedRows.push({
+          id: rep.id,
+          rma_number: rep.rma_number || rep.rmaNumber,
+          rma_type: rep.rma_type,
+          price: pair.unitPriceNonVat,
+          price_with_vat: pair.unitPriceWithVat,
+          audit_trail: Array.isArray(rep.audit_trail) ? rep.audit_trail : []
+        });
+        continue;
+      }
+
+      const existingAudit = Array.isArray(rep.audit_trail) ? rep.audit_trail : [];
+      const nextAudit = [
+        ...existingAudit,
+        {
+          timestamp: nowIso,
+          action: 'UNIT_PRICE_PATCHED_FOR_ACCOUNTING_FORM',
+          stage: String(rep.status || 'UNDER_INSPECTION').toUpperCase(),
+          actor: cleanActor,
+          note: `Updated unit price to ₱${pair.unitPriceWithVat.toFixed(2)} (w/ 12% VAT) / ₱${pair.unitPriceNonVat.toFixed(2)} (Non-VAT) before releasing accounting form.`
+        }
+      ];
+
+      const minimalUpdates = {
+        price: pair.unitPriceNonVat,
+        price_with_vat: pair.unitPriceWithVat,
+        audit_trail: nextAudit
+      };
+
+      const hasNumericOrUuidId = rep.id !== undefined && rep.id !== null && String(rep.id).trim() !== '';
+      let query = supabase.from('rma_reports').update(minimalUpdates);
+      if (hasNumericOrUuidId) {
+        query = query.eq('id', rep.id);
+      } else if (rep.rma_number) {
+        query = query.eq('rma_number', rep.rma_number);
+        if (rep.rma_type) query = query.eq('rma_type', rep.rma_type);
+      } else {
+        throw new Error('Cannot patch unit price: missing RMA record identifier.');
+      }
+
+      const { data: savedRow, error: patchErr } = await query
+        .select('id, rma_number, rma_type, price, price_with_vat, audit_trail')
+        .single();
+
+      if (patchErr) {
+        throw new Error(patchErr.message || `Failed updating unit price for ${rep.rma_number || 'item'}.`);
+      }
+
+      patchedRows.push(savedRow || {
+        id: rep.id,
+        rma_number: rep.rma_number || rep.rmaNumber,
+        rma_type: rep.rma_type,
+        ...minimalUpdates
+      });
+    }
+
+    return patchedRows;
   },
 
   /**
@@ -112522,6 +113479,223 @@ export function downloadQrSvg(svgElementOrId, filename = 'rma-qr-code.svg') {
 
 
 --- END FILE: src/utils/qrDownload.js ---
+
+--- START FILE: src/utils/resolutionPriceGuard.js ---
+import {
+  computeItemPiecesAndValue,
+  resolveVatPricePair,
+  isTestRecord,
+  isTrashedRecord,
+  isArchivedRecord
+} from './rmaHelpers.js';
+
+const ACCOUNTING_DISPOSITIONS = new Set([
+  'customer_credit',
+  'customer_exchange',
+  'supplier_credit',
+  'supplier_exchange',
+  'debit',
+  'replacement',
+  'credit_memo',
+  'debit_claim'
+]);
+
+/**
+ * Returns true if the given 4-Choice option ID or outcome descriptor
+ * releases an accounting form (Customer Credit Memo / Replacement, or
+ * Supplier Debit Claim / Replacement). Scrap and Restock return false.
+ */
+export function isAccountingFormDisposition(optionOrOutcome) {
+  if (!optionOrOutcome) return false;
+  if (typeof optionOrOutcome === 'object') {
+    if (optionOrOutcome.needsPickupForm === true) return true;
+    if (optionOrOutcome.formType === 'debit' || optionOrOutcome.formType === 'replacement') return true;
+    return isAccountingFormDisposition(
+      optionOrOutcome.id || optionOrOutcome.choiceKey || optionOrOutcome.disposition || ''
+    );
+  }
+  const normalized = String(optionOrOutcome).trim().toLowerCase();
+  if (!normalized) return false;
+  if (normalized === 'scrap' || normalized === 'restock_good' || normalized === 'restock') {
+    return false;
+  }
+  return ACCOUNTING_DISPOSITIONS.has(normalized);
+}
+
+/**
+ * Stable lookup key for a report row in inline price edit maps.
+ */
+export function getResolutionReportKey(report) {
+  if (!report) return '';
+  if (report.id !== undefined && report.id !== null && String(report.id).trim() !== '') {
+    return `id:${String(report.id).trim()}`;
+  }
+  const stream = report.rma_type === 'supplier_outbound' ? 'supplier' : 'customer';
+  const rma = String(report.rma_number || report.rmaNumber || '').trim();
+  const bc = String(report.barcode || '').trim();
+  return `${stream}:${rma}:${bc}`;
+}
+
+/**
+ * Computes the effective unit price (Non-VAT & With 12% VAT) for an RMA item,
+ * taking into account any unsaved inline override, the report row itself, and
+ * the matched catalog product (already loaded in memory).
+ */
+export function getEffectiveItemUnitPrice(item, catalogProducts = [], priceOverride = null) {
+  if (!item) {
+    return {
+      unitPriceNonVat: 0,
+      unitPriceWithVat: 0,
+      recordedUnitPrice: 0,
+      isValid: false
+    };
+  }
+
+  if (priceOverride && typeof priceOverride === 'object') {
+    const rawNonVat = priceOverride.price;
+    const rawWithVat = priceOverride.priceWithVat ?? priceOverride.price_with_vat;
+    const pair = resolveVatPricePair({
+      price: rawNonVat === '' || rawNonVat === null || rawNonVat === undefined ? 0 : Number(rawNonVat),
+      priceWithVat: rawWithVat === '' || rawWithVat === null || rawWithVat === undefined ? 0 : Number(rawWithVat)
+    });
+    const recorded = pair.unitPriceWithVat || pair.unitPriceNonVat || 0;
+    return {
+      unitPriceNonVat: pair.unitPriceNonVat,
+      unitPriceWithVat: pair.unitPriceWithVat,
+      recordedUnitPrice: recorded,
+      isValid: Number.isFinite(recorded) && recorded > 0
+    };
+  }
+
+  const calc = computeItemPiecesAndValue(item, catalogProducts);
+  const recorded = Number(calc.recordedUnitPrice || 0);
+  return {
+    unitPriceNonVat: Number(calc.unitPriceNonVat || 0),
+    unitPriceWithVat: Number(calc.unitPriceWithVat || 0),
+    recordedUnitPrice: recorded,
+    isValid: Number.isFinite(recorded) && recorded > 0
+  };
+}
+
+/**
+ * Detects any RMA items in the given batch whose effective unit price is
+ * missing, blank, NaN, or <= 0. Uses only already-loaded data (zero DB queries).
+ */
+export function findMissingUnitPriceItems(reports = [], catalogProducts = [], priceOverridesMap = {}) {
+  const list = Array.isArray(reports) ? reports.filter(Boolean) : (reports ? [reports] : []);
+  const missing = [];
+
+  for (const rep of list) {
+    const key = getResolutionReportKey(rep);
+    const override = key && priceOverridesMap && Object.prototype.hasOwnProperty.call(priceOverridesMap, key)
+      ? priceOverridesMap[key]
+      : null;
+    const priceInfo = getEffectiveItemUnitPrice(rep, catalogProducts, override);
+    if (!priceInfo.isValid) {
+      missing.push({
+        key,
+        report: rep,
+        id: rep.id ?? null,
+        rmaNumber: String(rep.rma_number || rep.rmaNumber || rep.id || 'N/A').trim(),
+        name: String(rep.name || rep.product_name || rep.productName || rep.barcode || 'Unnamed Item').trim(),
+        sku: String(rep.code || rep.sku || '').trim(),
+        barcode: String(rep.barcode || '').trim(),
+        quantity: Number(rep.quantity) || 1,
+        unitName: String(rep.unit_name || rep.unit || 'pc').trim() || 'pc',
+        recordedUnitPrice: priceInfo.recordedUnitPrice
+      });
+    }
+  }
+
+  return missing;
+}
+
+/**
+ * Given a Customer Hub or Supplier RTV report (or batch) and the already-loaded
+ * `allReports` list, resolves its active linked counterpart across streams
+ * (Customer Hub <-> Supplier RTV) with strict Live vs. Test isolation.
+ */
+export function resolveLinkedResolutionPair(reportOrList, allReports = []) {
+  const list = Array.isArray(reportOrList)
+    ? reportOrList.filter(Boolean)
+    : (reportOrList ? [reportOrList] : []);
+
+  if (list.length === 0) {
+    return {
+      hasLinkedPair: false,
+      sourceStream: 'customer',
+      customerReports: [],
+      supplierReports: [],
+      linkedRmaNumber: ''
+    };
+  }
+
+  const primary = list[0];
+  const sourceIsSupplier = primary.rma_type === 'supplier_outbound';
+  const activeAll = (Array.isArray(allReports) ? allReports : []).filter(
+    (r) => r && !isTrashedRecord(r) && !isArchivedRecord(r) && String(r.status || '').toLowerCase() !== 'deleted'
+  );
+
+  const findCounterpart = (rep, expectSupplier) => {
+    const repIsTest = Boolean(isTestRecord(rep));
+    const meta = (rep?.ai_document_metadata && typeof rep.ai_document_metadata === 'object')
+      ? rep.ai_document_metadata
+      : {};
+    const linkObj = expectSupplier ? meta.linked_supplier_rtv : meta.linked_customer_rma;
+    if (!linkObj || (!linkObj.id && !linkObj.rma_number)) return null;
+
+    const targetId = linkObj.id !== undefined && linkObj.id !== null ? String(linkObj.id) : '';
+    const targetRma = String(linkObj.rma_number || '').trim();
+
+    return activeAll.find((cand) => {
+      const candIsSupplier = cand.rma_type === 'supplier_outbound';
+      if (candIsSupplier !== expectSupplier) return false;
+      if (Boolean(isTestRecord(cand)) !== repIsTest) return false;
+      if (targetId && cand.id !== undefined && cand.id !== null && String(cand.id) === targetId) {
+        return true;
+      }
+      if (targetRma && String(cand.rma_number || '').trim() === targetRma) {
+        return true;
+      }
+      return false;
+    }) || null;
+  };
+
+  const dedupe = (arr) => {
+    const seen = new Set();
+    const out = [];
+    for (const r of arr) {
+      if (!r) continue;
+      const k = getResolutionReportKey(r);
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      out.push(r);
+    }
+    return out;
+  };
+
+  if (sourceIsSupplier) {
+    const linkedCustomers = dedupe(list.map((r) => findCounterpart(r, false)).filter(Boolean));
+    return {
+      hasLinkedPair: linkedCustomers.length > 0,
+      sourceStream: 'supplier',
+      customerReports: linkedCustomers,
+      supplierReports: dedupe(list),
+      linkedRmaNumber: linkedCustomers[0]?.rma_number || primary.rma_number || ''
+    };
+  }
+
+  const linkedSuppliers = dedupe(list.map((r) => findCounterpart(r, true)).filter(Boolean));
+  return {
+    hasLinkedPair: linkedSuppliers.length > 0,
+    sourceStream: 'customer',
+    customerReports: dedupe(list),
+    supplierReports: linkedSuppliers,
+    linkedRmaNumber: linkedSuppliers[0]?.rma_number || primary.rma_number || ''
+  };
+}
+
+--- END FILE: src/utils/resolutionPriceGuard.js ---
 
 --- START FILE: src/utils/rmaAlertXlsx.js ---
 import { escapeXml, colToLetter, buildStoredZip } from './exportXlsx.js';

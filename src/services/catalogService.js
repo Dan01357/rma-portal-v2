@@ -11,7 +11,8 @@ import {
   isTestRecord,
   getTrashDaysRemaining,
   getRealPhotos,
-  isRealSupplierName
+  isRealSupplierName,
+  resolveVatPricePair
 } from '../utils/rmaHelpers';
 import { isPlaceholderSupplier } from '../utils/followUpWorkflow';
 import { supplierDirectoryService } from './supplierDirectoryService';
@@ -4735,6 +4736,96 @@ export const catalogService = {
 
     this.notifyChange('triage-updated', { id: resolvedId, rmaNumber, status: savedRow?.status || updates.status });
     return savedRow || { ...existing, ...updates, id: resolvedId };
+  },
+
+  /**
+   * Lightweight, egress-safe unit price patch for 4-Choice Resolution & Accounting Form safeguards.
+   * Patches ONLY `price`, `price_with_vat`, and `audit_trail` on the changed `rma_reports` row(s)
+   * without triggering any full-table reloads.
+   */
+  async patchReportUnitPrices(edits = [], actorName = 'Staff') {
+    const list = Array.isArray(edits) ? edits.filter(Boolean) : [];
+    if (list.length === 0) return [];
+
+    const nowIso = new Date().toISOString();
+    const cleanActor = String(actorName || 'Staff').trim() || 'Staff';
+    const patchedRows = [];
+
+    for (const entry of list) {
+      const rep = entry.report;
+      if (!rep) continue;
+
+      const pair = resolveVatPricePair({
+        price: entry.price ?? 0,
+        priceWithVat: entry.price_with_vat ?? entry.priceWithVat ?? 0
+      });
+      if (!Number.isFinite(pair.unitPriceWithVat) || pair.unitPriceWithVat <= 0) {
+        throw new Error(`Unit price for ${rep.rma_number || rep.name || 'item'} must be greater than ₱0.00.`);
+      }
+
+      const prevPrice = Number(rep.price || 0);
+      const prevPriceWithVat = Number(rep.price_with_vat || 0);
+      if (
+        Math.abs(prevPrice - pair.unitPriceNonVat) < 0.005 &&
+        Math.abs(prevPriceWithVat - pair.unitPriceWithVat) < 0.005
+      ) {
+        patchedRows.push({
+          id: rep.id,
+          rma_number: rep.rma_number || rep.rmaNumber,
+          rma_type: rep.rma_type,
+          price: pair.unitPriceNonVat,
+          price_with_vat: pair.unitPriceWithVat,
+          audit_trail: Array.isArray(rep.audit_trail) ? rep.audit_trail : []
+        });
+        continue;
+      }
+
+      const existingAudit = Array.isArray(rep.audit_trail) ? rep.audit_trail : [];
+      const nextAudit = [
+        ...existingAudit,
+        {
+          timestamp: nowIso,
+          action: 'UNIT_PRICE_PATCHED_FOR_ACCOUNTING_FORM',
+          stage: String(rep.status || 'UNDER_INSPECTION').toUpperCase(),
+          actor: cleanActor,
+          note: `Updated unit price to ₱${pair.unitPriceWithVat.toFixed(2)} (w/ 12% VAT) / ₱${pair.unitPriceNonVat.toFixed(2)} (Non-VAT) before releasing accounting form.`
+        }
+      ];
+
+      const minimalUpdates = {
+        price: pair.unitPriceNonVat,
+        price_with_vat: pair.unitPriceWithVat,
+        audit_trail: nextAudit
+      };
+
+      const hasNumericOrUuidId = rep.id !== undefined && rep.id !== null && String(rep.id).trim() !== '';
+      let query = supabase.from('rma_reports').update(minimalUpdates);
+      if (hasNumericOrUuidId) {
+        query = query.eq('id', rep.id);
+      } else if (rep.rma_number) {
+        query = query.eq('rma_number', rep.rma_number);
+        if (rep.rma_type) query = query.eq('rma_type', rep.rma_type);
+      } else {
+        throw new Error('Cannot patch unit price: missing RMA record identifier.');
+      }
+
+      const { data: savedRow, error: patchErr } = await query
+        .select('id, rma_number, rma_type, price, price_with_vat, audit_trail')
+        .single();
+
+      if (patchErr) {
+        throw new Error(patchErr.message || `Failed updating unit price for ${rep.rma_number || 'item'}.`);
+      }
+
+      patchedRows.push(savedRow || {
+        id: rep.id,
+        rma_number: rep.rma_number || rep.rmaNumber,
+        rma_type: rep.rma_type,
+        ...minimalUpdates
+      });
+    }
+
+    return patchedRows;
   },
 
   /**

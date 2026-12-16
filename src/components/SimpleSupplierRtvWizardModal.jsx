@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   X, DollarSign, RefreshCw, Trash2, PackageCheck, Truck, Camera,
   Upload, CheckCircle2, AlertTriangle, Loader2, FileCheck2, Sparkles,
-  ArrowLeft, ArrowRight, Building2, UserCheck, Settings2, Clock, Mail,
+  ArrowLeft, ArrowRight, ArrowRightLeft, Building2, UserCheck, Settings2, Clock, Mail,
   Plus, Search
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
@@ -38,6 +38,12 @@ import EmailRecipientsEditor from './EmailRecipientsEditor';
 import EmailChipInput from './EmailChipInput';
 import FollowUpTimelineCard from './FollowUpTimelineCard';
 import PhotoQueueThumbnails from './PhotoQueueThumbnails';
+import MissingUnitPriceGuardCard from './MissingUnitPriceGuardCard';
+import {
+  findMissingUnitPriceItems,
+  isAccountingFormDisposition,
+  resolveLinkedResolutionPair
+} from '../utils/resolutionPriceGuard';
 
 function getFourOptions(isSupplierStream) {
   if (isSupplierStream) {
@@ -257,6 +263,8 @@ export default function SimpleSupplierRtvWizardModal({
   isAdmin = false,
   onSuccess,
   onOpenFullAdminModal,
+  onSwitchStream = null,
+  onUnitPricesPatched = null,
   initialMode = 'wizard'
 }) {
   const incomingNormalized = useMemo(() => {
@@ -274,7 +282,7 @@ export default function SimpleSupplierRtvWizardModal({
 
     return {
       reports: list,
-      rawSignature: list.map((r) => `${r?.id || r?.rma_number || ''}`).join('|')
+      rawSignature: list.map((r) => `${r?.id || ''}:${r?.rma_type || ''}:${r?.rma_number || ''}`).join('|')
     };
   }, [reports, report]);
 
@@ -853,6 +861,53 @@ export default function SimpleSupplierRtvWizardModal({
   const grandBatchPieces = batchSummary.items.reduce((s, it) => s + it.totalPieces, 0);
   const grandBatchValue = batchSummary.items.reduce((s, it) => s + it.lineTotal, 0);
 
+  const missingPriceItems = findMissingUnitPriceItems(activeBatchReports, catalogProducts);
+  const hasMissingPrices = missingPriceItems.length > 0;
+  const linkedStreamInfo = resolveLinkedResolutionPair(activeBatchReports, allReports);
+  const linkedCounterpartReports = isSupplierStream
+    ? linkedStreamInfo.customerReports
+    : linkedStreamInfo.supplierReports;
+  const activeAccountingFormLabel = !isSupplierStream
+    ? (selectedOption === 'customer_exchange' ? 'Customer Replacement Form' : 'Customer Credit Memo Form')
+    : (selectedOption === 'supplier_exchange' ? 'Supplier Replacement Form' : 'Supplier Debit Claim Form');
+
+  const handleInlinePricesPatched = (patchedRows = []) => {
+    const list = Array.isArray(patchedRows) ? patchedRows.filter(Boolean) : [];
+    if (list.length === 0) return;
+
+    const mergeList = (arr) => {
+      if (!Array.isArray(arr)) return arr;
+      return arr.map((r) => {
+        const match = list.find((p) => {
+          const idMatch = r?.id && p?.id && String(r.id) === String(p.id);
+          const rmaMatch = !p?.id && r?.rma_number && p?.rma_number && String(r.rma_number) === String(p.rma_number) && (!p.rma_type || r.rma_type === p.rma_type);
+          return idMatch || rmaMatch;
+        });
+        return match ? { ...r, price: match.price, price_with_vat: match.price_with_vat, audit_trail: match.audit_trail || r.audit_trail } : r;
+      });
+    };
+
+    setWizardReports((prev) => mergeList(prev.length > 0 ? prev : rawBatchReports));
+    setSavedBatchReports((prev) => (Array.isArray(prev) ? mergeList(prev) : prev));
+    setSavedReport((prev) => {
+      if (!prev) return prev;
+      const merged = mergeList([prev]);
+      return merged[0] || prev;
+    });
+    setErrorMsg('');
+    onUnitPricesPatched?.(list);
+  };
+
+  const handleOpenAccountingFormSafely = () => {
+    if (hasMissingPrices) {
+      const missingSummary = missingPriceItems.map((m) => `${m.rmaNumber} (${m.name})`).join(', ');
+      setErrorMsg(`Unit Price Required: Please enter a Unit Price greater than ₱0.00 before releasing the ${existingFormLabel} for: ${missingSummary}`);
+      return;
+    }
+    setErrorMsg('');
+    setShowA4Form(true);
+  };
+
   const currentOutcome = formatFourChoiceOutcome(activeReport);
   const isAlreadyPickedUp = currentOutcome.isPickedUp;
   const supplierMissing = isPendingSupplierName(supplierName);
@@ -1182,6 +1237,12 @@ export default function SimpleSupplierRtvWizardModal({
           ? `Single-Supplier Guard: Bundled RMAs come from different suppliers (${distinctSuppliersInBatch.join(', ')}). Check "Unify supplier across all bundled RMAs" or go back and filter to one supplier.`
           : `Single-Customer Guard: Bundled RMAs come from different customers/branches (${distinctSuppliersInBatch.join(', ')}). Check "Unify customer across all bundled RMAs" or go back and filter to one customer.`
       );
+      return;
+    }
+
+    if (hasMissingPrices) {
+      const missingSummary = missingPriceItems.map((m) => `${m.rmaNumber} (${m.name})`).join(', ');
+      setErrorMsg(`Unit Price Required: Enter a Unit Price greater than ₱0.00 before releasing the ${activeAccountingFormLabel} for: ${missingSummary}`);
       return;
     }
 
@@ -1596,6 +1657,58 @@ export default function SimpleSupplierRtvWizardModal({
           {/* Scrollable Body */}
           <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-3.5">
 
+            {/* Linked Stream Active-Flow Banner & Switcher (Customer Hub <-> Supplier RTV) */}
+            {linkedStreamInfo.hasLinkedPair && (
+              <div
+                data-testid="wizard-linked-stream-banner"
+                className={`p-3 rounded-xl border-2 flex flex-wrap items-center justify-between gap-2.5 ${
+                  isSupplierStream
+                    ? 'bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-purple-700'
+                    : 'bg-blue-50 dark:bg-blue-950/40 border-blue-300 dark:border-blue-700'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                        isSupplierStream
+                          ? 'bg-purple-600 text-white'
+                          : 'bg-blue-600 text-white'
+                      }`}
+                    >
+                      <ArrowRightLeft className="w-3 h-3" />
+                      {isSupplierStream ? 'Supplier RTV Resolution (Supplier Accounting)' : 'Customer Hub Resolution (Customer Accounting)'}
+                    </span>
+                    <span className="text-[11px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                      Linked RMA: {linkedStreamInfo.linkedRmaNumber || rmaNumber}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-700 dark:text-slate-300 mt-1">
+                    {isSupplierStream
+                      ? 'You are editing the Supplier RTV accounting flow (Debit Claim / Supplier Replacement). Switch if you meant to settle the Customer Hub return.'
+                      : 'You are editing the Customer Hub accounting flow (Credit Memo / Customer Replacement). Switch if you meant to process the Supplier RTV claim.'}
+                  </p>
+                </div>
+                {onSwitchStream && linkedCounterpartReports.length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="wizard-switch-stream-btn"
+                    onClick={() => onSwitchStream(linkedCounterpartReports)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer shrink-0 ${
+                      isSupplierStream
+                        ? 'bg-blue-600 hover:bg-blue-500 text-white'
+                        : 'bg-purple-600 hover:bg-purple-500 text-white'
+                    }`}
+                  >
+                    <ArrowRightLeft className="w-3.5 h-3.5" />
+                    <span>
+                      {isSupplierStream ? 'Switch to Customer Hub Resolution' : 'Switch to Supplier RTV Resolution'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Interactive Add / Bundle Another RMA to This Pickup */}
             {step !== 'done' && (
               <div className="p-2.5 sm:p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-2">
@@ -1793,7 +1906,8 @@ export default function SimpleSupplierRtvWizardModal({
                   {isAlreadyPickedUp && (
                     <button
                       type="button"
-                      onClick={() => setShowA4Form(true)}
+                      data-testid="wizard-open-existing-form-btn"
+                      onClick={handleOpenAccountingFormSafely}
                       className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer"
                     >
                       <FileCheck2 className="w-4 h-4" />
@@ -1996,6 +2110,19 @@ export default function SimpleSupplierRtvWizardModal({
             {/* STEP 1: 4 Simple Choices */}
             {step === 'choose' && (
               <div className="space-y-4">
+                {hasMissingPrices && (
+                  isAccountingFormDisposition(chosenOptionObj) ||
+                  (currentOutcome.hasDecision && isAccountingFormDisposition(currentOutcome))
+                ) && (
+                  <MissingUnitPriceGuardCard
+                    missingItems={missingPriceItems}
+                    formLabel={activeAccountingFormLabel}
+                    actorName={processedBy.trim() || activeUser?.name || 'Staff'}
+                    canEdit={true}
+                    onSavedPrices={handleInlinePricesPatched}
+                    testIdPrefix="wizard-missing-price"
+                  />
+                )}
                 <div>
                   <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
                     What do you want to do with this item?
@@ -2585,12 +2712,25 @@ export default function SimpleSupplierRtvWizardModal({
                   </div>
                 </label>
 
+                {/* Mandatory Unit Price Safeguard before releasing accounting form */}
+                {hasMissingPrices && (
+                  <MissingUnitPriceGuardCard
+                    missingItems={missingPriceItems}
+                    formLabel={activeAccountingFormLabel}
+                    actorName={processedBy.trim() || activeUser?.name || 'Staff'}
+                    canEdit={true}
+                    onSavedPrices={handleInlinePricesPatched}
+                    testIdPrefix="wizard-step2-missing-price"
+                  />
+                )}
+
                 {/* Final Confirm Button */}
                 <button
                   type="button"
-                  disabled={isSaving || isScanningId || isScanningPlate}
+                  data-testid="wizard-confirm-release-form-btn"
+                  disabled={isSaving || isScanningId || isScanningPlate || hasMissingPrices}
                   onClick={handleCompletePickupAndGenerateForm}
-                  className="w-full px-5 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black flex items-center justify-center gap-2 shadow-md transition-colors disabled:opacity-50 cursor-pointer"
+                  className="w-full px-5 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black flex items-center justify-center gap-2 shadow-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <FileCheck2 className="w-5 h-5" />}
                   <span>
@@ -2636,12 +2776,27 @@ export default function SimpleSupplierRtvWizardModal({
                   </div>
                 )}
 
+                {isAlreadyPickedUp && hasMissingPrices && (
+                  <div className="text-left">
+                    <MissingUnitPriceGuardCard
+                      missingItems={missingPriceItems}
+                      formLabel={existingFormLabel}
+                      actorName={processedBy.trim() || activeUser?.name || 'Staff'}
+                      canEdit={true}
+                      onSavedPrices={handleInlinePricesPatched}
+                      testIdPrefix="wizard-done-missing-price"
+                    />
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                   {isAlreadyPickedUp && (
                     <button
                       type="button"
-                      onClick={() => setShowA4Form(true)}
-                      className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-black flex items-center gap-2 cursor-pointer"
+                      data-testid="wizard-done-open-form-btn"
+                      disabled={hasMissingPrices}
+                      onClick={handleOpenAccountingFormSafely}
+                      className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-black flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <FileCheck2 className="w-4 h-4" />
                       <span>Open Letter {existingFormLabel}</span>
@@ -2699,6 +2854,9 @@ export default function SimpleSupplierRtvWizardModal({
         reports={activeBatchReports}
         allReports={allReports}
         catalogProducts={catalogProducts}
+        actorName={processedBy.trim() || activeUser?.name || 'Staff'}
+        canEditPrices={true}
+        onUnitPricesPatched={handleInlinePricesPatched}
       />
 
       {/* Live Watermarked Camera Modal for Pickup Slots */}

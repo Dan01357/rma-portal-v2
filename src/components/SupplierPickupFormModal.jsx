@@ -4,6 +4,8 @@ import { printIsolatedElement } from '../utils/printIsolatedElement';
 import { buildPickupFormCopiesList } from '../utils/pickupFormPdf';
 import { COMPANY_PROFILES, resolveCompanyProfile } from '../utils/companyProfiles';
 import { getSignatorySettings } from '../utils/signatorySettings';
+import MissingUnitPriceGuardCard from './MissingUnitPriceGuardCard';
+import { findMissingUnitPriceItems, getResolutionReportKey } from '../utils/resolutionPriceGuard';
 import {
   formatPeso,
   getConsolidatedPickupItems,
@@ -160,9 +162,14 @@ export default function SupplierPickupFormModal({
   catalogProducts = [],
   forceStream = null,
   claimNumber: claimNumberProp = '',
-  supplierName: supplierNameProp = ''
+  supplierName: supplierNameProp = '',
+  actorName = 'Staff',
+  canEditPrices = true,
+  onUnitPricesPatched = null
 }) {
-  const effectiveReports = useMemo(() => {
+  const [localPatchedPrices, setLocalPatchedPrices] = useState({});
+
+  const baseEffectiveReports = useMemo(() => {
     const rawFromReports = Array.isArray(reports) && reports.length > 0 ? reports : (report ? [report] : []);
     if (rawFromReports.length > 0) {
       const seen = new Set();
@@ -179,6 +186,17 @@ export default function SupplierPickupFormModal({
       : (creditMemo ? [creditMemo] : []);
     return normalizeCreditMemosToReports(rawMemos, allReports);
   }, [report, reports, creditMemo, creditMemos, allReports]);
+
+  const effectiveReports = useMemo(() => {
+    if (!localPatchedPrices || Object.keys(localPatchedPrices).length === 0) {
+      return baseEffectiveReports;
+    }
+    return baseEffectiveReports.map((r) => {
+      const k = getResolutionReportKey(r);
+      const patched = k ? localPatchedPrices[k] : null;
+      return patched ? { ...r, price: patched.price, price_with_vat: patched.price_with_vat } : r;
+    });
+  }, [baseEffectiveReports, localPatchedPrices]);
 
   const primaryReport = effectiveReports[0] || null;
 
@@ -210,6 +228,7 @@ export default function SupplierPickupFormModal({
 
   useEffect(() => {
     if (!isOpen || !primaryReport) return;
+    setLocalPatchedPrices({});
     setCombineIdentical(true);
     setOurCopyCount(1);
     setOtherCopyCount(1);
@@ -380,6 +399,30 @@ export default function SupplierPickupFormModal({
   const grandTotalNonVat = grandTotalValue / 1.12;
   const grandTotalVat12 = grandTotalValue - grandTotalNonVat;
 
+  const missingPriceItems = findMissingUnitPriceItems(effectiveReports, catalogProducts);
+  const hasMissingPrices = missingPriceItems.length > 0;
+  const isHistoricalCreditMemo = Boolean(creditMemo || (Array.isArray(creditMemos) && creditMemos.length > 0));
+
+  const handleFormPricesPatched = (patchedRows = []) => {
+    const list = Array.isArray(patchedRows) ? patchedRows.filter(Boolean) : [];
+    if (list.length === 0) return;
+    setLocalPatchedPrices((prev) => {
+      const next = { ...prev };
+      list.forEach((p) => {
+        const matchRep = baseEffectiveReports.find((r) =>
+          (r?.id && p?.id && String(r.id) === String(p.id)) ||
+          (r?.rma_number && p?.rma_number && String(r.rma_number) === String(p.rma_number) && (!p.rma_type || r.rma_type === p.rma_type))
+        );
+        const key = getResolutionReportKey(matchRep || p);
+        if (key) {
+          next[key] = { price: p.price, price_with_vat: p.price_with_vat };
+        }
+      });
+      return next;
+    });
+    onUnitPricesPatched?.(list);
+  };
+
   const copiesList = buildPickupFormCopiesList({
     ourCopyCount,
     otherCopyCount,
@@ -407,7 +450,7 @@ export default function SupplierPickupFormModal({
   };
 
   const handlePrintLetter = () => {
-    if (totalCopiesCount === 0) return;
+    if (totalCopiesCount === 0 || hasMissingPrices) return;
 
     const docSlug = isCustomerStream
       ? (isReplacementForm ? 'Customer-Replacement-Validation-Form' : 'Customer-Credit-Memo-Validation-Form')
@@ -1090,6 +1133,17 @@ export default function SupplierPickupFormModal({
             </div>
           )}
 
+          {hasMissingPrices && (
+            <MissingUnitPriceGuardCard
+              missingItems={missingPriceItems}
+              formLabel={modalTitleLabel}
+              actorName={preparedBy.trim() || actorName || 'Staff'}
+              canEdit={Boolean(canEditPrices && !isHistoricalCreditMemo)}
+              onSavedPrices={handleFormPricesPatched}
+              testIdPrefix="pickup-form-missing-price"
+            />
+          )}
+
           {totalCopiesCount === 0 && (
             <div className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-[11px] font-bold flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -1156,7 +1210,8 @@ export default function SupplierPickupFormModal({
           <div className="flex items-center gap-2.5 ml-auto">
             <button
               type="button"
-              disabled={totalCopiesCount === 0}
+              data-testid="pickup-form-print-btn"
+              disabled={totalCopiesCount === 0 || hasMissingPrices}
               onClick={handlePrintLetter}
               className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 dark:text-slate-900 text-white text-xs sm:text-sm font-black rounded-xl transition-colors flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >

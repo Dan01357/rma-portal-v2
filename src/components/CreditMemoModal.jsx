@@ -186,9 +186,12 @@ export default function CreditMemoModal({
   }, [isEditing, selectionMode, consolidatedLineItems]);
 
   const zeroPriceConsolidatedItems = useMemo(() => {
-    if (isEditing || selectionMode !== 'consolidated') return [];
-    return consolidatedLineItems.filter((it) => Number(it.unit_price || 0) <= 0);
-  }, [isEditing, selectionMode, consolidatedLineItems]);
+    if (selectionMode !== 'consolidated') return [];
+    return consolidatedLineItems.filter((it) => {
+      const val = Number(it.unit_price);
+      return !Number.isFinite(val) || val <= 0;
+    });
+  }, [selectionMode, consolidatedLineItems]);
 
   const isMissingSkuOrPriceSingle = useMemo(() => {
     if (isEditing || selectionMode !== 'single') return false;
@@ -200,8 +203,8 @@ export default function CreditMemoModal({
   // Only block submission when required selection/price/name is actually missing (NEVER hard-block on catalog SKU)
   const hasValidationBlocker =
     selectionMode === 'consolidated'
-      ? (!isEditing && (selectedConsolidatedReports.length === 0 || zeroPriceConsolidatedItems.length > 0))
-      : ((parseFloat(unitPrice) || 0) <= 0 || !String(productName || '').trim());
+      ? ((!isEditing && selectedConsolidatedReports.length === 0) || zeroPriceConsolidatedItems.length > 0)
+      : (!Number.isFinite(parseFloat(unitPrice)) || (parseFloat(unitPrice) || 0) <= 0 || !String(productName || '').trim());
 
   const filteredConsolidatedOptions = useMemo(() => {
     const q = consolidatedSearch.trim().toLowerCase();
@@ -428,8 +431,10 @@ export default function CreditMemoModal({
         return;
       }
       if (zeroPriceConsolidatedItems.length > 0) {
-        const listStr = zeroPriceConsolidatedItems.map((m) => m.rma_number || m.barcode).join(', ');
-        setErrorMessage(`Please enter a Unit Price greater than ₱0.00 directly in the table for: ${listStr}`);
+        const listStr = zeroPriceConsolidatedItems
+          .map((m) => `${m.rma_number || m.barcode} (${m.product_name || 'Item'})`)
+          .join(', ');
+        setErrorMessage(`Unit Price Required: Please enter a Unit Price greater than ₱0.00 before releasing this Credit Memo for: ${listStr}`);
         return;
       }
     } else {

@@ -952,3 +952,17 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
    - All live customer, supplier, AE, and issuer email addresses (including nested `ai_document_metadata` fields) and live Drive photo links are scrubbed before inserting cloned copies.
    - `api/send-email.js` enforces server-side auto-escalation whenever any subject, reference number (`RMA-TEST-`, `CM-TEST-`, `RTV-TEST-`, `BUF-TEST-`), or `[TEST_MODE]` marker is detected, guaranteeing real suppliers and customers are never emailed even if a caller omits `isTestMode: true`.
    - `api/_lib/dailyFollowUpHandler.js` blocks both Live Supplier Directory and Live Customer Directory addresses from receiving Test Mode cron dispatches.
+
+
+---
+
+## 2026-12-16C Operational Updates: Mandatory Unit Price Check & Explicit Linked 4-Choice Mode Selector
+1. **Mandatory Unit Price Check Before Releasing Accounting Forms (`resolutionPriceGuard.js`, `MissingUnitPriceGuardCard.jsx`, `SimpleSupplierRtvWizardModal.jsx`, `SupplierPickupFormModal.jsx`, `CreditMemoModal.jsx`):**
+   - Before releasing **Customer Credit Memo**, **Customer Replacement**, **Supplier Debit Claim**, or **Supplier Replacement** forms, the system validates every included RMA item using already-loaded report and catalog data.
+   - Any item with a missing, blank, `NaN`, or `<= ₱0.00` unit price is highlighted with its exact **RMA#**, **Product Name**, and **Qty**, and form release/printing is strictly blocked until valid unit prices are entered.
+   - Non-accounting dispositions (**Scrap** and **Restock Good**) and draft-only saves remain unblocked.
+   - Operators can enter valid VAT-aware unit prices (Non-VAT or With 12% VAT) inline and save immediately; `catalogService.patchReportUnitPrices()` patches **only** `price`, `price_with_vat`, and `audit_trail` on the changed `rma_reports` row(s) and updates local state in-place with zero full-table reloads.
+   - `CustomerHubTab` and `SupplierClaimsTab` display a compact **`Missing Price`** badge on rows with `₱0.00` unit price so operators spot missing prices early.
+2. **Explicit 4-Choice Mode Selector for Linked Customer RMAs (`ResolutionModeSelectorModal.jsx`, `SimpleSupplierRtvWizardModal.jsx`, `App.jsx`):**
+   - When opening 4-Choice Resolution on a Customer Hub RMA linked to an active Supplier RTV record, the portal opens **Choose 4-Choice Resolution Flow** presenting two distinct cards: **Customer Hub Resolution (Customer Accounting Flow)** vs. **Supplier RTV Resolution (Supplier Accounting Flow)**.
+   - Inside `SimpleSupplierRtvWizardModal`, linked RMAs display a color-coded **Active Flow Banner** and one-click **Switch to Supplier RTV / Customer Hub Resolution** button, and both tabs expose direct overflow menu shortcuts so operators never confuse customer vs. supplier accounting records.
