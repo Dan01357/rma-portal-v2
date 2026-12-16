@@ -3685,76 +3685,99 @@ export const catalogService = {
    * Get unique list of verified and recorded suppliers across catalog and returns,
    * strictly isolated between Test Mode and Live Mode.
    */
-  async getUniqueSuppliers({ isTestMode = false } = {}) {
+  async getUniqueSuppliers({ isTestMode = false, forceRefresh = false } = {}) {
     const modeIsTest = Boolean(isTestMode);
-    const defaultSuppliers = [
-      'Savemore',
-      'Walter Mart',
-      'SM Supermarket',
-      'Puregold',
-      'Robinsons Supermarket',
-      'Mondelez',
-      'Universal Robina Corporation (URC)',
-      'Bonita',
-      'Keysys',
-      'A2Z2GO',
-      'Pingcon Marketing'
-    ];
+    const modeKey = modeIsTest ? 'test' : 'live';
+    const now = Date.now();
+    this._uniqueSuppliersCache = this._uniqueSuppliersCache || { live: null, test: null };
+    this._uniqueSuppliersCacheAt = this._uniqueSuppliersCacheAt || { live: 0, test: 0 };
+    this._uniqueSuppliersInFlight = this._uniqueSuppliersInFlight || { live: null, test: null };
 
-    // Strict Test vs. Live isolation: never seed live default brands in Test Mode
-    const supplierSet = new Set(modeIsTest ? [] : defaultSuppliers);
-
-    try {
-      // 1. Live Mode only: fetch from live Supabase public.products master catalog
-      if (!modeIsTest) {
-        const { data: prodData } = await supabase
-          .from('products')
-          .select('supplier_name')
-          .limit(200);
-
-        if (prodData && Array.isArray(prodData)) {
-          prodData.forEach(p => {
-            if (p.supplier_name && p.supplier_name.trim() && p.supplier_name !== 'Pending Assignment') {
-              supplierSet.add(p.supplier_name.trim());
-            }
-          });
-        }
-      }
-
-      // 2. Fetch from mode-isolated Supplier Directory (rma_settings.test_supplier_directory vs supplier_directory)
-      try {
-        const dirEntries = await supplierDirectoryService.loadDirectory({ isTestMode: modeIsTest });
-        if (Array.isArray(dirEntries)) {
-          dirEntries.forEach(entry => {
-            const name = String(entry?.supplier_name || entry?.supplierName || '').trim();
-            if (name && isRealSupplierName(name)) {
-              supplierSet.add(name);
-            }
-          });
-        }
-      } catch (dirErr) {
-        console.warn('Notice loading supplier directory for unique suppliers:', dirErr);
-      }
-
-      // 3. Fetch from Supabase rma_reports — strictly filtered by Test vs Live mode
-      const { data: reportData } = await supabase
-        .from('rma_reports')
-        .select('supplier_name, rma_number, notes, ai_document_metadata')
-        .limit(300);
-
-      if (reportData && Array.isArray(reportData)) {
-        reportData.forEach(r => {
-          if (Boolean(isTestRecord(r)) !== modeIsTest) return;
-          if (r.supplier_name && r.supplier_name.trim() && r.supplier_name !== 'Pending Assignment') {
-            supplierSet.add(r.supplier_name.trim());
-          }
-        });
-      }
-    } catch (e) {
-      console.warn('Notice loading unique suppliers:', e);
+    if (!forceRefresh && Array.isArray(this._uniqueSuppliersCache[modeKey]) && now - this._uniqueSuppliersCacheAt[modeKey] < 120_000) {
+      return this._uniqueSuppliersCache[modeKey];
+    }
+    if (!forceRefresh && this._uniqueSuppliersInFlight[modeKey]) {
+      return this._uniqueSuppliersInFlight[modeKey];
     }
 
-    return Array.from(supplierSet).sort((a, b) => a.localeCompare(b));
+    const task = (async () => {
+      const defaultSuppliers = [
+        'Savemore',
+        'Walter Mart',
+        'SM Supermarket',
+        'Puregold',
+        'Robinsons Supermarket',
+        'Mondelez',
+        'Universal Robina Corporation (URC)',
+        'Bonita',
+        'Keysys',
+        'A2Z2GO',
+        'Pingcon Marketing'
+      ];
+
+      // Strict Test vs. Live isolation: never seed live default brands in Test Mode
+      const supplierSet = new Set(modeIsTest ? [] : defaultSuppliers);
+
+      try {
+        // 1. Live Mode only: fetch from live Supabase public.products master catalog
+        if (!modeIsTest) {
+          const { data: prodData } = await supabase
+            .from('products')
+            .select('supplier_name')
+            .limit(200);
+
+          if (prodData && Array.isArray(prodData)) {
+            prodData.forEach(p => {
+              if (p.supplier_name && p.supplier_name.trim() && p.supplier_name !== 'Pending Assignment') {
+                supplierSet.add(p.supplier_name.trim());
+              }
+            });
+          }
+        }
+
+        // 2. Fetch from mode-isolated Supplier Directory (rma_settings.test_supplier_directory vs supplier_directory)
+        try {
+          const dirEntries = await supplierDirectoryService.loadDirectory({ isTestMode: modeIsTest });
+          if (Array.isArray(dirEntries)) {
+            dirEntries.forEach(entry => {
+              const name = String(entry?.supplier_name || entry?.supplierName || '').trim();
+              if (name && isRealSupplierName(name)) {
+                supplierSet.add(name);
+              }
+            });
+          }
+        } catch (dirErr) {
+          console.warn('Notice loading supplier directory for unique suppliers:', dirErr);
+        }
+
+        // 3. Fetch from Supabase rma_reports — strictly filtered by Test vs Live mode
+        const { data: reportData } = await supabase
+          .from('rma_reports')
+          .select('supplier_name, rma_number, notes, ai_document_metadata')
+          .limit(300);
+
+        if (reportData && Array.isArray(reportData)) {
+          reportData.forEach(r => {
+            if (Boolean(isTestRecord(r)) !== modeIsTest) return;
+            if (r.supplier_name && r.supplier_name.trim() && r.supplier_name !== 'Pending Assignment') {
+              supplierSet.add(r.supplier_name.trim());
+            }
+          });
+        }
+      } catch (e) {
+        console.warn('Notice loading unique suppliers:', e);
+      } finally {
+        this._uniqueSuppliersInFlight[modeKey] = null;
+      }
+
+      const sorted = Array.from(supplierSet).sort((a, b) => a.localeCompare(b));
+      this._uniqueSuppliersCache[modeKey] = sorted;
+      this._uniqueSuppliersCacheAt[modeKey] = Date.now();
+      return sorted;
+    })();
+
+    this._uniqueSuppliersInFlight[modeKey] = task;
+    return task;
   },
 
   /**

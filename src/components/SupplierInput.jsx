@@ -31,6 +31,8 @@ export default function SupplierInput({
 
   useEffect(() => {
     let mounted = true;
+    let latestCatalogSuppliers = [];
+
     const mergeUniqueSuppliers = (dirList = [], catalogList = []) => {
       const seen = new Set();
       const merged = [];
@@ -47,23 +49,38 @@ export default function SupplierInput({
       return merged;
     };
 
+    const modeFlag = Boolean(isTestMode);
+    const cachedDir = supplierDirectoryService.getCachedDirectory({ isTestMode: modeFlag });
+    if (cachedDir.length > 0) {
+      setKnownSuppliers(mergeUniqueSuppliers(cachedDir, latestCatalogSuppliers));
+    }
+
     const loadAll = async () => {
       const [dirList, catalogList] = await Promise.all([
-        supplierDirectoryService.loadDirectory({ isTestMode: Boolean(isTestMode) }).catch(() => []),
-        catalogService.getUniqueSuppliers({ isTestMode: Boolean(isTestMode) }).catch(() => [])
+        supplierDirectoryService.loadDirectory({ isTestMode: modeFlag }).catch(() => []),
+        catalogService.getUniqueSuppliers({ isTestMode: modeFlag }).catch(() => [])
       ]);
       if (mounted) {
-        setKnownSuppliers(mergeUniqueSuppliers(dirList, catalogList));
+        latestCatalogSuppliers = Array.isArray(catalogList) ? catalogList : [];
+        setKnownSuppliers(mergeUniqueSuppliers(dirList, latestCatalogSuppliers));
       }
     };
     loadAll();
 
+    // Never re-fetch from Supabase inside this listener: loadDirectory() dispatches
+    // SUPPLIER_DIRECTORY_EVENT when updating local cache, so calling loadAll() here
+    // would create an exponential infinite request storm. Read local cache / event detail only.
     const onDirChange = (e) => {
       const detail = e?.detail;
-      if (detail && typeof detail === 'object' && !Array.isArray(detail) && Boolean(detail.isTestMode) !== Boolean(isTestMode)) {
+      if (detail && typeof detail === 'object' && !Array.isArray(detail) && Boolean(detail.isTestMode) !== modeFlag) {
         return;
       }
-      loadAll();
+      const nextDir = Array.isArray(detail?.list)
+        ? detail.list
+        : supplierDirectoryService.getCachedDirectory({ isTestMode: modeFlag });
+      if (mounted) {
+        setKnownSuppliers(mergeUniqueSuppliers(nextDir, latestCatalogSuppliers));
+      }
     };
     window.addEventListener(SUPPLIER_DIRECTORY_EVENT, onDirChange);
     return () => {

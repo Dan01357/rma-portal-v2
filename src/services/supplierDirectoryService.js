@@ -81,17 +81,32 @@ function normalizeDirectoryList(raw, { isTestMode = false } = {}) {
   return Array.from(map.values()).sort((a, b) => a.supplier_name.localeCompare(b.supplier_name));
 }
 
-function writeLocalCache(list, isTestMode = false) {
+const _directoryLoadCache = { live: null, test: null };
+const _directoryLoadAt = { live: 0, test: 0 };
+const _directoryInFlight = { live: null, test: null };
+const DIRECTORY_LOAD_TTL_MS = 60_000;
+
+function writeLocalCache(list, isTestMode = false, { forceDispatch = false } = {}) {
   const modeFlag = Boolean(isTestMode);
+  const modeKey = modeFlag ? 'test' : 'live';
   const storageKey = getSupplierDirectoryStorageKey(modeFlag);
+  _directoryLoadCache[modeKey] = Array.isArray(list) ? list : [];
+  _directoryLoadAt[modeKey] = Date.now();
   try {
     if (typeof window !== 'undefined') {
-      localStorage.setItem(storageKey, JSON.stringify(list));
-      window.dispatchEvent(
-        new CustomEvent(SUPPLIER_DIRECTORY_EVENT, {
-          detail: { isTestMode: modeFlag, list }
-        })
-      );
+      const nextJson = JSON.stringify(list);
+      const prevJson = localStorage.getItem(storageKey);
+      const changed = prevJson !== nextJson;
+      if (changed) {
+        localStorage.setItem(storageKey, nextJson);
+      }
+      if (changed || forceDispatch) {
+        window.dispatchEvent(
+          new CustomEvent(SUPPLIER_DIRECTORY_EVENT, {
+            detail: { isTestMode: modeFlag, list }
+          })
+        );
+      }
     }
   } catch (err) {
     console.warn('[supplierDirectoryService] Cache write warning:', err?.message || err);
@@ -153,18 +168,32 @@ export const supplierDirectoryService = {
     return [];
   },
 
-  async loadDirectory({ isTestMode = false } = {}) {
+  async loadDirectory({ isTestMode = false, forceRefresh = false } = {}) {
     const modeFlag = Boolean(isTestMode);
-    try {
-      const dbList = await fetchDirectoryFromDb(modeFlag);
-      if (Array.isArray(dbList)) {
-        writeLocalCache(dbList, modeFlag);
-        return dbList;
-      }
-    } catch (err) {
-      console.warn('[supplierDirectoryService] Load warning:', err?.message || err);
+    const modeKey = modeFlag ? 'test' : 'live';
+    const now = Date.now();
+    if (!forceRefresh && Array.isArray(_directoryLoadCache[modeKey]) && now - _directoryLoadAt[modeKey] < DIRECTORY_LOAD_TTL_MS) {
+      return _directoryLoadCache[modeKey];
     }
-    return this.getCachedDirectory({ isTestMode: modeFlag });
+    if (!forceRefresh && _directoryInFlight[modeKey]) {
+      return _directoryInFlight[modeKey];
+    }
+    const task = (async () => {
+      try {
+        const dbList = await fetchDirectoryFromDb(modeFlag);
+        if (Array.isArray(dbList)) {
+          writeLocalCache(dbList, modeFlag);
+          return dbList;
+        }
+      } catch (err) {
+        console.warn('[supplierDirectoryService] Load warning:', err?.message || err);
+      } finally {
+        _directoryInFlight[modeKey] = null;
+      }
+      return this.getCachedDirectory({ isTestMode: modeFlag });
+    })();
+    _directoryInFlight[modeKey] = task;
+    return task;
   },
 
   findBySupplierName(name, { isTestMode = false } = {}) {
