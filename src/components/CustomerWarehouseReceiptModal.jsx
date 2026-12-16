@@ -14,9 +14,12 @@ import {
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
+import { backgroundPhotoUploadService } from '../services/backgroundPhotoUploadService';
 import { resolveUnifiedReorderState } from '../utils/rmaHelpers';
+import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
 import EmailChipInput from './EmailChipInput';
 import CameraCaptureModal from './CameraCaptureModal';
+import PhotoQueueThumbnails from './PhotoQueueThumbnails';
 
 const MAX_WAREHOUSE_PHOTOS = 10;
 
@@ -47,8 +50,6 @@ export default function CustomerWarehouseReceiptModal({
 
   const [qtyById, setQtyById] = useState({});
   const [reorderById, setReorderById] = useState({});
-  const [warehousePhotos, setWarehousePhotos] = useState([]);
-  const [isUploading, setIsUploading] = useState(false);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [finalizeShortage, setFinalizeShortage] = useState(false);
   const [showAdminOverride, setShowAdminOverride] = useState(false);
@@ -63,6 +64,17 @@ export default function CustomerWarehouseReceiptModal({
   const [errorMsg, setErrorMsg] = useState('');
 
   const canUseAdminOverride = ['admin', 'super_admin'].includes(String(currentUser?.role || '').toLowerCase());
+
+  const photoQueue = usePhotoUploadQueue({
+    mode: 'upload',
+    concurrency: 3,
+    maxPerSlot: MAX_WAREHOUSE_PHOTOS,
+    maxTotal: MAX_WAREHOUSE_PHOTOS,
+    getStampOptions: () => ({
+      tagText: currentUser?.name || 'Warehouse Receiving'
+    }),
+    uploadFn: (file) => uploadWarehousePhoto(file, first?.rma_number)
+  });
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -90,7 +102,9 @@ export default function CustomerWarehouseReceiptModal({
     });
     setQtyById(initQty);
     setReorderById(initReorder);
-    setWarehousePhotos(Array.isArray(firstPickup.warehouse_received_photos) ? firstPickup.warehouse_received_photos : []);
+    photoQueue.resetQueue(
+      Array.isArray(firstPickup.warehouse_received_photos) ? firstPickup.warehouse_received_photos : []
+    );
     setDestinationName(
       String(firstPickup.destination_name || first?.store_branch || first?.reporter_name || '').trim()
     );
@@ -115,36 +129,29 @@ export default function CustomerWarehouseReceiptModal({
 
   if (!isOpen || list.length === 0) return null;
 
-  const handlePhotoSelect = async (fileList) => {
+  const handlePhotoSelect = (fileList) => {
     const files = Array.from(fileList || []).filter(Boolean);
     if (!files.length) return;
-    const remaining = MAX_WAREHOUSE_PHOTOS - warehousePhotos.length;
-    if (remaining <= 0) {
+    const { added, skipped } = photoQueue.enqueueFiles(files);
+    if (added.length === 0 && skipped > 0) {
       setErrorMsg(`Maximum ${MAX_WAREHOUSE_PHOTOS} warehouse arrival photos allowed.`);
-      return;
-    }
-    setIsUploading(true);
-    setErrorMsg('');
-    try {
-      const urls = [];
-      for (const f of files.slice(0, remaining)) {
-        const u = await uploadWarehousePhoto(f, first?.rma_number);
-        urls.push(u);
-      }
-      setWarehousePhotos((prev) => [...prev, ...urls]);
-    } catch (err) {
-      setErrorMsg(err?.message || 'Failed uploading warehouse photo.');
-    } finally {
-      setIsUploading(false);
+    } else if (skipped > 0) {
+      setErrorMsg(`Added ${added.length} photo(s). Maximum ${MAX_WAREHOUSE_PHOTOS} warehouse arrival photos allowed.`);
+    } else {
+      setErrorMsg('');
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setIsSubmitting(true);
     setErrorMsg('');
     try {
       const cleanDestName = destinationName.trim();
+      const receivedBy = currentUser?.name || currentUser?.email || 'Warehouse Staff';
+      const { readyUrls, pendingTasks } = photoQueue.detachPendingTasks();
+
       const { updatedReports, receiptSummary } = await catalogService.confirmCustomerWarehouseReceipt(
         list,
         {
@@ -153,35 +160,71 @@ export default function CustomerWarehouseReceiptModal({
           needsReorderById: Object.fromEntries(
             Object.entries(reorderById).map(([k, v]) => [k, v === 'needs_reorder'])
           ),
-          warehousePhotos,
+          warehousePhotos: readyUrls,
           finalizeShortage,
           notes,
           destination_name: cleanDestName,
           customer_email_to: customerEmailTo,
           customer_email_cc: customerEmailCc,
-          received_by: currentUser?.name || currentUser?.email || 'Warehouse Staff'
+          received_by: receivedBy
         },
         { isTestMode: Boolean(isTestMode), currentUser }
       );
 
-      await notificationService.sendCustomerWarehouseArrivalEmail({
-        reports: updatedReports,
-        receiptSummary,
-        dispatchInfo: {
-          ...firstPickup,
-          destination_name: cleanDestName || firstPickup.destination_name || first?.store_branch || '',
-          customer_email_to: customerEmailTo,
-          customer_email_cc: customerEmailCc,
-          received_by: currentUser?.name || currentUser?.email || 'Warehouse Staff',
-          receipt_notes: notes
-        },
-        warehousePhotos,
-        isTestMode: Boolean(isTestMode),
-        customerEmailTo,
-        customerEmailCc
-      }).catch((err) => console.warn('Non-blocking warehouse arrival email error:', err));
+      // Snapshot every modal detail for the arrival email so zero fields or photos are lost
+      const emailDispatchInfo = {
+        ...firstPickup,
+        destination_name: cleanDestName || firstPickup.destination_name || first?.store_branch || '',
+        customer_email_to: customerEmailTo,
+        customer_email_cc: customerEmailCc,
+        received_by: receivedBy,
+        receipt_notes: notes
+      };
+      const emailTestMode = Boolean(isTestMode);
+      const emailToSnapshot = customerEmailTo;
+      const emailCcSnapshot = customerEmailCc;
+      const rmaLabel =
+        list.length > 1
+          ? `${first?.rma_number || 'Batch'} (+${list.length - 1} RMAs)`
+          : (first?.rma_number || 'Warehouse Arrival');
 
-      onCompleted?.({ updatedReports, receiptSummary });
+      if (pendingTasks.length === 0) {
+        // All photos already uploaded (or none attached) — dispatch email immediately in background
+        notificationService.sendCustomerWarehouseArrivalEmail({
+          reports: updatedReports,
+          receiptSummary,
+          dispatchInfo: emailDispatchInfo,
+          warehousePhotos: readyUrls,
+          isTestMode: emailTestMode,
+          customerEmailTo: emailToSnapshot,
+          customerEmailCc: emailCcSnapshot
+        }).catch((err) => console.warn('Non-blocking warehouse arrival email error:', err));
+      } else {
+        // Detach in-flight/queued photos to resilient background manager:
+        // finishes Drive uploads, patches ONLY the affected record(s), then sends the complete arrival email with ALL photos & modal details.
+        backgroundPhotoUploadService.enqueueJob({
+          label: `Arrival Photos — ${rmaLabel}`,
+          existingUrls: readyUrls,
+          pendingTasks,
+          getStampOptions: () => ({ tagText: currentUser?.name || 'Warehouse Receiving' }),
+          uploadFn: (file) => uploadWarehousePhoto(file, first?.rma_number),
+          onPatchFn: async (allUrls) => catalogService.patchCustomerWarehousePhotos(updatedReports, allUrls),
+          onEmailFn: async (allUrls, patchedReports) => {
+            await notificationService.sendCustomerWarehouseArrivalEmail({
+              reports: Array.isArray(patchedReports) && patchedReports.length > 0 ? patchedReports : updatedReports,
+              receiptSummary,
+              dispatchInfo: emailDispatchInfo,
+              warehousePhotos: allUrls,
+              isTestMode: emailTestMode,
+              customerEmailTo: emailToSnapshot,
+              customerEmailCc: emailCcSnapshot
+            });
+          }
+        });
+      }
+
+      // Notify parent and auto-close modal immediately so slow internet never blocks the operator
+      onCompleted?.({ updatedReports, receiptSummary, pendingPhotoCount: pendingTasks.length });
       onClose();
     } catch (err) {
       setErrorMsg(err?.message || 'Failed confirming warehouse receipt.');
@@ -475,46 +518,41 @@ export default function CustomerWarehouseReceiptModal({
                 </div>
               </div>
               <span className="text-[10px] font-mono font-bold text-slate-500">
-                {warehousePhotos.length}/{MAX_WAREHOUSE_PHOTOS}
+                {photoQueue.items.length}/{MAX_WAREHOUSE_PHOTOS}
               </span>
             </div>
 
-            {warehousePhotos.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {warehousePhotos.map((u, idx) => (
-                  <div key={idx} className="relative w-14 h-14 rounded-xl overflow-hidden border border-slate-300">
-                    <img src={u} alt={`Warehouse item ${idx + 1}`} className="w-full h-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => setWarehousePhotos((prev) => prev.filter((_, i) => i !== idx))}
-                      className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-rose-600 text-white"
-                      title="Remove photo"
-                    >
-                      <Trash2 className="w-2.5 h-2.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+            <PhotoQueueThumbnails
+              items={photoQueue.items}
+              onRemove={photoQueue.removeItem}
+              onRetry={photoQueue.retryItem}
+              size="md"
+              testIdPrefix="warehouse-photo"
+            />
 
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={isUploading || warehousePhotos.length >= MAX_WAREHOUSE_PHOTOS}
+                disabled={photoQueue.items.length >= MAX_WAREHOUSE_PHOTOS}
                 onClick={() => setIsCameraOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-2xs cursor-pointer disabled:opacity-50 transition-colors"
               >
                 <Camera className="w-3.5 h-3.5" />
                 <span>Timestamp Camera</span>
               </button>
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer">
-                {isUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                <span>{isUploading ? 'Uploading...' : 'Upload Warehouse Item Photo(s)'}</span>
+              <label
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 ${
+                  photoQueue.items.length >= MAX_WAREHOUSE_PHOTOS ? 'opacity-50 pointer-events-none' : 'cursor-pointer'
+                }`}
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Upload Warehouse Item Photo(s)</span>
                 <input
                   type="file"
                   accept="image/*"
                   multiple
-                  disabled={isUploading || warehousePhotos.length >= MAX_WAREHOUSE_PHOTOS}
+                  data-testid="warehouse-photo-upload-input"
+                  disabled={photoQueue.items.length >= MAX_WAREHOUSE_PHOTOS}
                   onChange={(e) => {
                     handlePhotoSelect(e.target.files);
                     e.target.value = '';
@@ -522,6 +560,14 @@ export default function CustomerWarehouseReceiptModal({
                   className="hidden"
                 />
               </label>
+              {photoQueue.hasPending && (
+                <span
+                  data-testid="warehouse-nonblocking-upload-hint"
+                  className="text-[10.5px] font-semibold text-blue-700 dark:text-blue-300"
+                >
+                  {photoQueue.pendingCount} photo{photoQueue.pendingCount === 1 ? '' : 's'} uploading — you can confirm now and they will attach in the background.
+                </span>
+              )}
             </div>
           </div>
 
@@ -587,7 +633,7 @@ export default function CustomerWarehouseReceiptModal({
           </button>
           <button
             type="submit"
-            disabled={isSubmitting || isUploading}
+            disabled={isSubmitting}
             data-testid="confirm-warehouse-receipt-btn"
             className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-white text-xs font-black shadow-sm cursor-pointer disabled:opacity-50 transition-colors ${
               !analysis.allComplete && !finalizeShortage
@@ -613,8 +659,8 @@ export default function CustomerWarehouseReceiptModal({
         title="Timestamp Camera — Warehouse Arrival Proof"
         subtitle="Stamps live PHT date/time & warehouse receiving tag"
         tagName={currentUser?.name || 'Warehouse Receiving'}
+        multiple={true}
         onCapture={(files) => {
-          setIsCameraOpen(false);
           if (files) handlePhotoSelect(Array.isArray(files) ? files : [files]);
         }}
       />

@@ -12,8 +12,10 @@ import {
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
 import { getCustomerBranchKey } from '../utils/rmaHelpers';
+import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
 import EmailChipInput from './EmailChipInput';
 import CameraCaptureModal from './CameraCaptureModal';
+import PhotoQueueThumbnails from './PhotoQueueThumbnails';
 
 const PRESET_REJECTION_REASONS = [
   'Item not purchased from our company / Invalid SI or DR',
@@ -53,13 +55,22 @@ export default function CustomerRejectClaimModal({
   const [presetReason, setPresetReason] = useState(PRESET_REJECTION_REASONS[0]);
   const [customReason, setCustomReason] = useState('');
   const [notes, setNotes] = useState('');
-  const [proofPhotos, setProofPhotos] = useState([]);
-  const [isUploading, setIsUploading] = useState(false);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [customerEmailTo, setCustomerEmailTo] = useState('');
   const [customerEmailCc, setCustomerEmailCc] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const photoQueue = usePhotoUploadQueue({
+    mode: 'upload',
+    concurrency: 3,
+    maxPerSlot: MAX_PROOF_PHOTOS,
+    maxTotal: MAX_PROOF_PHOTOS,
+    getStampOptions: () => ({
+      tagText: currentUser?.name || 'Warehouse Inspection'
+    }),
+    uploadFn: (file) => uploadRejectProof(file, first?.rma_number)
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -67,7 +78,7 @@ export default function CustomerRejectClaimModal({
     setPresetReason(PRESET_REJECTION_REASONS[0]);
     setCustomReason('');
     setNotes('');
-    setProofPhotos([]);
+    photoQueue.resetQueue([]);
     setCustomerEmailTo(first?.ai_document_metadata?.customer_pickup?.customer_email_to || first?.ae_email || '');
     setCustomerEmailCc(first?.ai_document_metadata?.customer_pickup?.customer_email_cc || '');
   }, [isOpen, first?.id]);
@@ -81,27 +92,16 @@ export default function CustomerRejectClaimModal({
   );
   const hasMixedCustomers = list.length > 1 && uniqueCustomerBranches.length > 1;
 
-  const handlePhotoUpload = async (fileList) => {
+  const handlePhotoUpload = (fileList) => {
     const files = Array.from(fileList || []).filter(Boolean);
     if (!files.length) return;
-    const remaining = MAX_PROOF_PHOTOS - proofPhotos.length;
-    if (remaining <= 0) {
+    const { added, skipped } = photoQueue.enqueueFiles(files);
+    if (added.length === 0 && skipped > 0) {
       setErrorMsg(`Maximum ${MAX_PROOF_PHOTOS} proof photos allowed.`);
-      return;
-    }
-    setIsUploading(true);
-    setErrorMsg('');
-    try {
-      const urls = [];
-      for (const f of files.slice(0, remaining)) {
-        const u = await uploadRejectProof(f, first?.rma_number);
-        urls.push(u);
-      }
-      setProofPhotos((prev) => [...prev, ...urls]);
-    } catch (err) {
-      setErrorMsg(err?.message || 'Failed uploading proof photo.');
-    } finally {
-      setIsUploading(false);
+    } else if (skipped > 0) {
+      setErrorMsg(`Added ${added.length} photo(s). Maximum ${MAX_PROOF_PHOTOS} proof photos allowed.`);
+    } else {
+      setErrorMsg('');
     }
   };
 
@@ -118,12 +118,15 @@ export default function CustomerRejectClaimModal({
     setIsSubmitting(true);
     setErrorMsg('');
     try {
+      const settled = await photoQueue.waitForPending();
+      const uploadedProofUrls = settled.uploadedUrls;
+
       const updatedReports = await catalogService.rejectCustomerClaimBatch(
         list,
         {
           rejectionReason: effectiveReason,
           notes,
-          proofPhotos,
+          proofPhotos: uploadedProofUrls,
           customerEmailTo,
           customerEmailCc
         },
@@ -134,7 +137,7 @@ export default function CustomerRejectClaimModal({
         reports: updatedReports,
         rejectionReason: effectiveReason,
         notes,
-        proofPhotos,
+        proofPhotos: uploadedProofUrls,
         isTestMode: Boolean(isTestMode),
         customerEmailTo,
         customerEmailCc
@@ -269,42 +272,37 @@ export default function CustomerRejectClaimModal({
               <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
                 Inspection Proof Photos (Optional, Max 10)
               </span>
-              <span className="text-[10px] font-mono text-slate-500">{proofPhotos.length}/{MAX_PROOF_PHOTOS}</span>
+              <span className="text-[10px] font-mono text-slate-500">{photoQueue.items.length}/{MAX_PROOF_PHOTOS}</span>
             </div>
-            {proofPhotos.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {proofPhotos.map((u, idx) => (
-                  <div key={idx} className="relative w-12 h-12 rounded-lg overflow-hidden border border-slate-300">
-                    <img src={u} alt={`Proof ${idx + 1}`} className="w-full h-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => setProofPhotos((prev) => prev.filter((_, i) => i !== idx))}
-                      className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-rose-600 text-white"
-                    >
-                      <Trash2 className="w-2.5 h-2.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+            <PhotoQueueThumbnails
+              items={photoQueue.items}
+              onRemove={photoQueue.removeItem}
+              onRetry={photoQueue.retryItem}
+              size="sm"
+              testIdPrefix="reject-photo"
+            />
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={isUploading || proofPhotos.length >= MAX_PROOF_PHOTOS}
+                disabled={photoQueue.items.length >= MAX_PROOF_PHOTOS}
                 onClick={() => setIsCameraOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-2xs cursor-pointer disabled:opacity-50 transition-colors"
               >
                 <Camera className="w-3.5 h-3.5" />
                 <span>Timestamp Camera</span>
               </button>
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] font-bold cursor-pointer">
-                {isUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                <span>{isUploading ? 'Uploading...' : 'Upload Photo(s)'}</span>
+              <label
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] font-bold ${
+                  photoQueue.items.length >= MAX_PROOF_PHOTOS ? 'opacity-50 pointer-events-none' : 'cursor-pointer'
+                }`}
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Upload Photo(s)</span>
                 <input
                   type="file"
                   accept="image/*"
                   multiple
-                  disabled={isUploading || proofPhotos.length >= MAX_PROOF_PHOTOS}
+                  disabled={photoQueue.items.length >= MAX_PROOF_PHOTOS}
                   onChange={(e) => {
                     handlePhotoUpload(e.target.files);
                     e.target.value = '';
@@ -348,12 +346,16 @@ export default function CustomerRejectClaimModal({
           </button>
           <button
             type="submit"
-            disabled={isSubmitting || isUploading || hasMixedCustomers}
+            disabled={isSubmitting || hasMixedCustomers}
             data-testid="confirm-reject-claim-btn"
             className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-sm cursor-pointer disabled:opacity-50"
           >
             {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            <span>{isSubmitting ? 'Rejecting...' : 'Confirm Reject Claim & Send Email'}</span>
+            <span>
+              {isSubmitting
+                ? (photoQueue.hasPending ? 'Finishing photo uploads...' : 'Rejecting...')
+                : 'Confirm Reject Claim & Send Email'}
+            </span>
           </button>
         </div>
       </form>
@@ -364,8 +366,8 @@ export default function CustomerRejectClaimModal({
         title="Timestamp Camera — Rejection Inspection Proof"
         subtitle="Stamps live PHT date/time & inspector tag"
         tagName={currentUser?.name || 'Warehouse Inspection'}
+        multiple={true}
         onCapture={(files) => {
-          setIsCameraOpen(false);
           if (files) handlePhotoUpload(Array.isArray(files) ? files : [files]);
         }}
       />

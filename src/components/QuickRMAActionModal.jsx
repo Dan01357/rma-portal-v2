@@ -41,6 +41,8 @@ import {
 import { supabase } from '../supabaseClient';
 import { authService } from '../services/authService';
 import { catalogService } from '../services/catalogService';
+import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
+import PhotoQueueThumbnails from './PhotoQueueThumbnails';
 import { notificationService } from '../services/notificationService';
 import { supplierDirectoryService } from '../services/supplierDirectoryService';
 import SupplierFollowUpModal from './SupplierFollowUpModal';
@@ -218,9 +220,57 @@ export default function QuickRMAActionModal({
   const [reorderNotesInput, setReorderNotesInput] = useState('');
   const [isReorderBusy, setIsReorderBusy] = useState(false);
   const [reorderFeedback, setReorderFeedback] = useState(null);
-  const [isUploadingExtraPhotos, setIsUploadingExtraPhotos] = useState(false);
   const [extraPhotoFeedback, setExtraPhotoFeedback] = useState(null);
   const extraPhotoInputRef = useRef(null);
+  const reportRef = useRef(report);
+  reportRef.current = report;
+
+  const extraPhotoQueue = usePhotoUploadQueue({
+    mode: 'upload',
+    concurrency: 3,
+    maxPerSlot: 20,
+    maxTotal: 20,
+    primeFirstFolder: true,
+    uploadFn: async (file, _item, sharedCtx) => {
+      const rep = reportRef.current;
+      if (!rep) throw new Error('Report unavailable');
+      return catalogService.uploadPhotoWithDetails(
+        file,
+        rep.rma_number || 'GENERAL',
+        'damaged_items',
+        {
+          isTestMode: isTestRecord(rep),
+          targetFolderId: sharedCtx.folderId || rep.google_drive_folder_id || null,
+          itemName: rep.name || '',
+          supplierName: rep.supplier_name || ''
+        }
+      );
+    },
+    onItemComplete: async (completedItem) => {
+      const rep = reportRef.current;
+      if (!rep || !completedItem?.remoteUrl) return;
+      try {
+        const updated = await catalogService.appendReportPhotos(rep, [completedItem.remoteUrl], {
+          googleDriveFolderUrl: completedItem.driveFolderUrl || rep.google_drive_folder_url || null,
+          googleDriveFolderId: completedItem.driveFolderId || rep.google_drive_folder_id || null,
+          actorName: verifiedAdmin?.name || currentUser?.name || currentUser?.email || 'Admin'
+        });
+        setReport(updated);
+        onReportUpdated?.(updated);
+        onRefresh?.(updated);
+        extraPhotoQueue.removeItem(completedItem.id);
+        setExtraPhotoFeedback({
+          type: 'success',
+          text: `Photo attached to ${rep.rma_number}.`
+        });
+      } catch (err) {
+        setExtraPhotoFeedback({
+          type: 'error',
+          text: err?.message || 'Uploaded photo but failed to attach to report.'
+        });
+      }
+    }
+  });
 
   // Manual Resend Initial RMA Alert Email State
   const [isResendConfirmOpen, setIsResendConfirmOpen] = useState(false);
@@ -238,7 +288,7 @@ export default function QuickRMAActionModal({
       const timer = setTimeout(() => {
         try {
           resendEmailCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        } catch {}
+        } catch { }
       }, 120);
       return () => clearTimeout(timer);
     }
@@ -287,61 +337,19 @@ export default function QuickRMAActionModal({
     }
   };
 
-  const handleUploadAdditionalPhotos = async (event) => {
+  const handleUploadAdditionalPhotos = (event) => {
     const files = Array.from(event?.target?.files || []);
     if (event?.target) event.target.value = '';
-    if (!report || files.length === 0 || isUploadingExtraPhotos) return;
+    if (!report || files.length === 0) return;
 
-    setIsUploadingExtraPhotos(true);
     setExtraPhotoFeedback(null);
-    try {
-      const uploadedUrls = [];
-      let driveFolderUrl = report.google_drive_folder_url || null;
-      let driveFolderId = report.google_drive_folder_id || null;
-      const isTest = isTestRecord(report);
-      for (const file of files) {
-        const res = await catalogService.uploadPhotoWithDetails(
-          file,
-          report.rma_number || 'GENERAL',
-          'damaged_items',
-          {
-            isTestMode: isTest,
-            targetFolderId: driveFolderId || null,
-            itemName: report.name || '',
-            supplierName: report.supplier_name || ''
-          }
-        );
-        if (res?.url) uploadedUrls.push(res.url);
-        if (!driveFolderUrl && (res?.rmaFolderUrl || res?.folderUrl)) {
-          driveFolderUrl = res.rmaFolderUrl || res.folderUrl;
-        }
-        if (!driveFolderId && (res?.rmaFolderId || res?.folderId)) {
-          driveFolderId = res.rmaFolderId || res.folderId;
-        }
-      }
-      if (uploadedUrls.length === 0) {
-        throw new Error('No photos could be uploaded. Please try again.');
-      }
-      const updated = await catalogService.appendReportPhotos(report, uploadedUrls, {
-        googleDriveFolderUrl: driveFolderUrl,
-        googleDriveFolderId: driveFolderId,
-        actorName: verifiedAdmin?.name || currentUser?.name || currentUser?.email || 'Admin'
+    if (report.google_drive_folder_id || report.google_drive_folder_url) {
+      extraPhotoQueue.setSharedFolderContext({
+        folderId: report.google_drive_folder_id || null,
+        folderUrl: report.google_drive_folder_url || null
       });
-      setReport(updated);
-      onReportUpdated?.(updated);
-      onRefresh?.(updated);
-      setExtraPhotoFeedback({
-        type: 'success',
-        text: `Added ${uploadedUrls.length} photo${uploadedUrls.length === 1 ? '' : 's'} to ${report.rma_number}.`
-      });
-    } catch (err) {
-      setExtraPhotoFeedback({
-        type: 'error',
-        text: err?.message || 'Failed to upload additional photo(s).'
-      });
-    } finally {
-      setIsUploadingExtraPhotos(false);
     }
+    extraPhotoQueue.enqueueFiles(files);
   };
 
   useEffect(() => {
@@ -459,7 +467,7 @@ export default function QuickRMAActionModal({
         window.dispatchEvent(new CustomEvent('rma-data-changed', {
           detail: { type: 'report-updated', report: finalReport }
         }));
-      } catch {}
+      } catch { }
     } catch (err) {
       console.error('Failed to update RMA type:', err);
       const revertedReport = { ...report, rma_type: currentType };
@@ -707,7 +715,7 @@ export default function QuickRMAActionModal({
       try {
         const raw = localStorage.getItem('rma_portal_gate_session');
         if (raw) resolvedGate = JSON.parse(raw);
-      } catch {}
+      } catch { }
     }
 
     if (resolvedGate && (resolvedGate.authorized_email || resolvedGate.stream_type === 'supplier_outbound')) {
@@ -734,7 +742,7 @@ export default function QuickRMAActionModal({
           return;
         }
       }
-    } catch {}
+    } catch { }
 
     setVerifiedAdmin(null);
     setAuthStep('email');
@@ -775,7 +783,7 @@ export default function QuickRMAActionModal({
       if (!Array.isArray(list) || !cleanRma) return null;
       const target = cleanRma.toUpperCase();
       return list.find(r => (String(r.rma_number || '').toUpperCase() === target && !r.parent_rma_id) || String(r.id) === cleanRma)
-          || list.find(r => String(r.rma_number || '').toUpperCase() === target);
+        || list.find(r => String(r.rma_number || '').toUpperCase() === target);
     };
 
     const immediateMatch = findInReports(recentReportsList);
@@ -849,7 +857,7 @@ export default function QuickRMAActionModal({
     const cleanRma = String(rmaNumber).trim().toUpperCase();
     const match = recentReportsList.find(
       r => (String(r.rma_number || '').toUpperCase() === cleanRma && !r.parent_rma_id) ||
-           String(r.id) === cleanRma
+        String(r.id) === cleanRma
     ) || recentReportsList.find(
       r => String(r.rma_number || '').toUpperCase() === cleanRma
     );
@@ -1003,7 +1011,7 @@ export default function QuickRMAActionModal({
             setAdminSupplierEmailCc((prev) => prev.trim() ? prev : (refreshed.email_cc || ''));
           }
         }
-      }).catch(() => {});
+      }).catch(() => { });
       const rawExpiryVal = report.expiry_date || report.expiration_date;
       setAdminExpiryDate(rawExpiryVal ? String(rawExpiryVal).slice(0, 10) : '');
 
@@ -1400,7 +1408,7 @@ export default function QuickRMAActionModal({
             supplier_email_cc: cleanSupplierEmailCc
           },
           { isTestMode: saveIsTest }
-        ).catch(() => {});
+        ).catch(() => { });
       }
 
       setReport(updatedReport);
@@ -1416,7 +1424,7 @@ export default function QuickRMAActionModal({
         window.dispatchEvent(new CustomEvent('rma-data-changed', {
           detail: { type: 'report-updated', report: updatedReport }
         }));
-      } catch {}
+      } catch { }
     } catch (e) {
       console.error('Failed to update commercial document and AI details:', e);
       alert('Failed to save updated details: ' + (e?.message || e));
@@ -1558,11 +1566,10 @@ export default function QuickRMAActionModal({
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Workflow Stream:
                 </span>
-                <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
-                  isSupplierStream
+                <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${isSupplierStream
                     ? 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-200 dark:border-purple-800'
                     : 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
-                }`}>
+                  }`}>
                   {isSupplierStream ? 'Supplier RTV (Outbound)' : 'Customer Hub (Inbound)'}
                 </span>
               </div>
@@ -1711,17 +1718,14 @@ export default function QuickRMAActionModal({
                         />
                         <button
                           type="button"
-                          disabled={isUploadingExtraPhotos}
                           onClick={() => extraPhotoInputRef.current?.click()}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-200 border border-blue-200 dark:border-blue-800 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-200 border border-blue-200 dark:border-blue-800 text-xs font-bold transition-colors cursor-pointer"
                           title="Upload additional evidence photo(s) for this recorded RMA"
                         >
-                          {isUploadingExtraPhotos ? (
-                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <ImagePlus className="w-3.5 h-3.5" />
-                          )}
-                          <span>{isUploadingExtraPhotos ? 'Uploading...' : 'Add Photo'}</span>
+                          <ImagePlus className="w-3.5 h-3.5" />
+                          <span>
+                            {extraPhotoQueue.hasPending ? `Add Photo (${extraPhotoQueue.pendingCount} uploading)` : 'Add Photo'}
+                          </span>
                         </button>
                       </>
                     )}
@@ -1742,12 +1746,23 @@ export default function QuickRMAActionModal({
                   )}
                 </div>
 
+                {extraPhotoQueue.items.length > 0 && (
+                  <div className="pt-1">
+                    <PhotoQueueThumbnails
+                      items={extraPhotoQueue.items}
+                      onRemove={extraPhotoQueue.removeItem}
+                      onRetry={extraPhotoQueue.retryItem}
+                      size="sm"
+                      testIdPrefix="quick-rma-extra-photo"
+                    />
+                  </div>
+                )}
+
                 {extraPhotoFeedback && (
-                  <div className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 ${
-                    extraPhotoFeedback.type === 'success'
+                  <div className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 ${extraPhotoFeedback.type === 'success'
                       ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
                       : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
-                  }`}>
+                    }`}>
                     {extraPhotoFeedback.type === 'success' ? (
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                     ) : (
@@ -1828,25 +1843,22 @@ export default function QuickRMAActionModal({
 
                   <div className="flex-1 min-w-0 text-xs space-y-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className={`text-[10px] font-mono px-2 py-0.5 rounded-md font-bold ${
-                        (adminSiNumber || report.si_number)
+                      <span className={`text-[10px] font-mono px-2 py-0.5 rounded-md font-bold ${(adminSiNumber || report.si_number)
                           ? 'bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800'
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700'
-                      }`}>
+                        }`}>
                         SI #: {adminSiNumber || report.si_number || 'N/A'}
                       </span>
-                      <span className={`text-[10px] font-mono px-2 py-0.5 rounded-md font-bold ${
-                        (adminDrNumber || report.dr_number)
+                      <span className={`text-[10px] font-mono px-2 py-0.5 rounded-md font-bold ${(adminDrNumber || report.dr_number)
                           ? 'bg-violet-100 dark:bg-violet-950/70 text-violet-800 dark:text-violet-200 border border-violet-200 dark:border-violet-800'
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700'
-                      }`}>
+                        }`}>
                         DR #: {adminDrNumber || report.dr_number || 'N/A'}
                       </span>
-                      <span className={`text-[10px] font-mono px-2 py-0.5 rounded-md font-bold ${
-                        (adminPoNumber || report.po_number)
+                      <span className={`text-[10px] font-mono px-2 py-0.5 rounded-md font-bold ${(adminPoNumber || report.po_number)
                           ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800'
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700'
-                      }`}>
+                        }`}>
                         PO #: {adminPoNumber || report.po_number || 'N/A'}
                       </span>
                       {(adminDrNumber || report.dr_number || adminSiNumber || report.si_number || adminPoNumber || report.po_number) && (
@@ -1969,11 +1981,10 @@ export default function QuickRMAActionModal({
                             onChange={(val) => canEditBarcode && setAdminBarcode(val)}
                             onSelectProduct={(item) => handleAutoPopulateEditDetails(item, { fromBarcode: true })}
                             placeholder="Type barcode to match SKU..."
-                            className={`w-full px-2.5 py-1.5 border rounded-xl text-xs font-mono font-bold ${
-                              canEditBarcode
+                            className={`w-full px-2.5 py-1.5 border rounded-xl text-xs font-mono font-bold ${canEditBarcode
                                 ? 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-blue-600'
                                 : 'bg-slate-100 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 cursor-not-allowed'
-                            }`}
+                              }`}
                           />
                         </div>
                         <div>
@@ -2004,11 +2015,10 @@ export default function QuickRMAActionModal({
                                   setAdminQuantity(e.target.value);
                                 }
                               }}
-                              className={`w-20 px-2 py-1.5 border rounded-xl text-xs font-bold text-center ${
-                                isAdminOrSuper
+                              className={`w-20 px-2 py-1.5 border rounded-xl text-xs font-bold text-center ${isAdminOrSuper
                                   ? 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700'
                                   : 'bg-slate-100 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-500 cursor-not-allowed'
-                              }`}
+                                }`}
                             />
                             <input
                               type="text"
@@ -2231,22 +2241,20 @@ export default function QuickRMAActionModal({
                                 <button
                                   type="button"
                                   onClick={() => setAdminIsTest(true)}
-                                  className={`py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                                    adminIsTest
+                                  className={`py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${adminIsTest
                                       ? 'bg-amber-600 text-white shadow-sm'
                                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100'
-                                  }`}
+                                    }`}
                                 >
                                   <span>🧪 Test Mode Sandbox</span>
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setAdminIsTest(false)}
-                                  className={`py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                                    !adminIsTest
+                                  className={`py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${!adminIsTest
                                       ? 'bg-emerald-600 text-white shadow-sm'
                                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100'
-                                  }`}
+                                    }`}
                                 >
                                   <span>🟢 Live Production Hub</span>
                                 </button>
@@ -2332,11 +2340,10 @@ export default function QuickRMAActionModal({
                           return (
                             <div
                               key={label}
-                              className={`px-2 py-1.5 rounded-xl border text-[10.5px] font-bold text-center ${
-                                done
+                              className={`px-2 py-1.5 rounded-xl border text-[10.5px] font-bold text-center ${done
                                   ? 'bg-blue-600 text-white border-blue-600'
                                   : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-                              }`}
+                                }`}
                             >
                               {label}
                             </div>
@@ -2502,11 +2509,10 @@ export default function QuickRMAActionModal({
                         <span>{outcome.label}</span>
                       </span>
                       {outcome.choiceKey === 'scrap' && (
-                        <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${
-                          getItemNeedsReorder(report)
+                        <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${getItemNeedsReorder(report)
                             ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
                             : 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
-                        }`}>
+                          }`}>
                           {getItemNeedsReorder(report) ? 'Re-Order: YES' : 'Re-Order: NO'}
                         </span>
                       )}
@@ -2669,11 +2675,10 @@ export default function QuickRMAActionModal({
                 })()}
 
                 {followUpFeedback && (
-                  <div className={`p-2 rounded-xl border text-[11px] font-bold ${
-                    followUpFeedback.type === 'success'
+                  <div className={`p-2 rounded-xl border text-[11px] font-bold ${followUpFeedback.type === 'success'
                       ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
                       : 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-700 text-rose-900 dark:text-rose-200'
-                  }`}>
+                    }`}>
                     {followUpFeedback.text}
                   </div>
                 )}
@@ -2702,11 +2707,10 @@ export default function QuickRMAActionModal({
                             return (
                               <div
                                 key={label}
-                                className={`px-2 py-1.5 rounded-lg border text-[10.5px] font-bold text-center ${
-                                  done
+                                className={`px-2 py-1.5 rounded-lg border text-[10.5px] font-bold text-center ${done
                                     ? 'bg-blue-600 text-white border-blue-600'
                                     : 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-                                }`}
+                                  }`}
                               >
                                 {label}
                               </div>
@@ -2819,11 +2823,10 @@ export default function QuickRMAActionModal({
                     </div>
 
                     {reorderFeedback && (
-                      <div className={`p-2 rounded-xl border text-[11px] font-bold ${
-                        reorderFeedback.type === 'success'
+                      <div className={`p-2 rounded-xl border text-[11px] font-bold ${reorderFeedback.type === 'success'
                           ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
                           : 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-700 text-rose-900 dark:text-rose-200'
-                      }`}>
+                        }`}>
                         {reorderFeedback.text}
                       </div>
                     )}
@@ -2843,9 +2846,9 @@ export default function QuickRMAActionModal({
                 );
                 const parentTicket = isChild
                   ? recentReportsList.find(r => (
-                      (report?.parent_rma_id && (r.id === report.parent_rma_id || String(r.id) === String(report.parent_rma_id))) ||
-                      (report?.rma_number && r.rma_number === report.rma_number.replace(/-[B-Z]$/i, ''))
-                    ))
+                    (report?.parent_rma_id && (r.id === report.parent_rma_id || String(r.id) === String(report.parent_rma_id))) ||
+                    (report?.rma_number && r.rma_number === report.rma_number.replace(/-[B-Z]$/i, ''))
+                  ))
                   : null;
 
                 const canSplit = Number(report?.quantity) > 1;
@@ -2873,13 +2876,12 @@ export default function QuickRMAActionModal({
                           type="button"
                           disabled={!isSkuAssigned}
                           onClick={() => setIsSplitting(prev => !prev)}
-                          className={`px-3 py-1.5 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors ${
-                            !isSkuAssigned
+                          className={`px-3 py-1.5 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors ${!isSkuAssigned
                               ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed opacity-60'
                               : isSplitting
                                 ? 'bg-blue-700 text-white cursor-pointer'
                                 : 'bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 dark:bg-blue-950 dark:text-blue-300 cursor-pointer'
-                          }`}
+                            }`}
                           title={!isSkuAssigned ? 'Assign an official catalog SKU first before splitting.' : 'Split quantity into two tickets'}
                         >
                           <Scissors className="w-3.5 h-3.5" />
@@ -3148,10 +3150,10 @@ export default function QuickRMAActionModal({
                   : null;
                 const auditFallback = !emailMeta && Array.isArray(report?.audit_trail)
                   ? [...report.audit_trail].reverse().find((e) =>
-                      ['INITIAL_RMA_EMAIL_SENT', 'INITIAL_RMA_EMAIL_RESENT', 'INITIAL_RMA_EMAIL_FAILED', 'INITIAL_RMA_EMAIL_RESEND_FAILED'].includes(
-                        String(e?.action || '').toUpperCase()
-                      )
+                    ['INITIAL_RMA_EMAIL_SENT', 'INITIAL_RMA_EMAIL_RESENT', 'INITIAL_RMA_EMAIL_FAILED', 'INITIAL_RMA_EMAIL_RESEND_FAILED'].includes(
+                      String(e?.action || '').toUpperCase()
                     )
+                  )
                   : null;
 
                 const statusKey = emailMeta?.status
@@ -3174,23 +3176,23 @@ export default function QuickRMAActionModal({
 
                 const statusPill = statusKey === 'resent'
                   ? {
-                      label: `Resent ${lastSentAt ? formatDateTimeYmdHm(lastSentAt) : ''}${resendCount > 1 ? ` (${resendCount}×)` : ''}`.trim(),
-                      cls: 'bg-indigo-100 text-indigo-800 border-indigo-300 dark:bg-indigo-950/70 dark:text-indigo-200 dark:border-indigo-700'
-                    }
+                    label: `Resent ${lastSentAt ? formatDateTimeYmdHm(lastSentAt) : ''}${resendCount > 1 ? ` (${resendCount}×)` : ''}`.trim(),
+                    cls: 'bg-indigo-100 text-indigo-800 border-indigo-300 dark:bg-indigo-950/70 dark:text-indigo-200 dark:border-indigo-700'
+                  }
                   : statusKey === 'sent'
                     ? {
-                        label: `Sent ${lastSentAt ? formatDateTimeYmdHm(lastSentAt) : ''}`.trim(),
-                        cls: 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-700'
-                      }
+                      label: `Sent ${lastSentAt ? formatDateTimeYmdHm(lastSentAt) : ''}`.trim(),
+                      cls: 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-700'
+                    }
                     : statusKey === 'failed'
                       ? {
-                          label: `Last Send Failed${lastAttemptAt ? ` (${formatDateTimeYmdHm(lastAttemptAt)})` : ''}`,
-                          cls: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-700'
-                        }
+                        label: `Last Send Failed${lastAttemptAt ? ` (${formatDateTimeYmdHm(lastAttemptAt)})` : ''}`,
+                        cls: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-700'
+                      }
                       : {
-                          label: 'Not Recorded',
-                          cls: 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
-                        };
+                        label: 'Not Recorded',
+                        cls: 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                      };
 
                 return (
                   <div
@@ -3235,11 +3237,10 @@ export default function QuickRMAActionModal({
                           setResendEmailFeedback(null);
                           setIsResendConfirmOpen((prev) => !prev);
                         }}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${
-                          isResendConfirmOpen
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${isResendConfirmOpen
                             ? 'bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200'
                             : 'bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:hover:bg-indigo-900/70 text-indigo-700 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800'
-                        }`}
+                          }`}
                       >
                         <Send className="w-3.5 h-3.5" />
                         <span>{isResendConfirmOpen ? 'Hide Preview' : 'Resend Initial RMA Email'}</span>
@@ -3249,11 +3250,10 @@ export default function QuickRMAActionModal({
                     {isResendConfirmOpen && (
                       <div
                         data-testid="resend-initial-rma-confirm-panel"
-                        className={`p-3.5 rounded-xl border-2 space-y-2.5 text-xs ${
-                          preview.testActive
+                        className={`p-3.5 rounded-xl border-2 space-y-2.5 text-xs ${preview.testActive
                             ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700'
                             : 'bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-800'
-                        }`}
+                          }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[11px] font-black text-slate-900 dark:text-white">
@@ -3261,11 +3261,10 @@ export default function QuickRMAActionModal({
                           </span>
                           <span
                             data-testid="resend-initial-rma-mode-badge"
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                              preview.testActive
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${preview.testActive
                                 ? 'bg-amber-400 text-slate-950'
                                 : 'bg-blue-600 text-white'
-                            }`}
+                              }`}
                           >
                             {preview.testActive ? '🧪 Test Mode Sandbox' : 'Live Production'}
                           </span>
@@ -3330,11 +3329,10 @@ export default function QuickRMAActionModal({
                     {resendEmailFeedback && (
                       <div
                         data-testid="resend-initial-rma-feedback"
-                        className={`p-2.5 rounded-xl border text-[11px] font-bold flex items-start justify-between gap-2 ${
-                          resendEmailFeedback.type === 'success'
+                        className={`p-2.5 rounded-xl border text-[11px] font-bold flex items-start justify-between gap-2 ${resendEmailFeedback.type === 'success'
                             ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
                             : 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-700 text-rose-900 dark:text-rose-200'
-                        }`}
+                          }`}
                       >
                         <div className="flex items-start gap-1.5 min-w-0 flex-1 break-words">
                           {resendEmailFeedback.type === 'success'
@@ -3395,11 +3393,10 @@ export default function QuickRMAActionModal({
                             type="button"
                             disabled={isUpdatingType}
                             onClick={() => handleToggleRmaType('customer_inbound')}
-                            className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                              !isSupplierStream
+                            className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${!isSupplierStream
                                 ? 'bg-blue-600 text-white shadow-xs'
                                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                            }`}
+                              }`}
                           >
                             <Package className="w-3.5 h-3.5 shrink-0" />
                             <span>Customer Hub</span>
@@ -3408,11 +3405,10 @@ export default function QuickRMAActionModal({
                             type="button"
                             disabled={isUpdatingType}
                             onClick={() => handleToggleRmaType('supplier_outbound')}
-                            className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                              isSupplierStream
+                            className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${isSupplierStream
                                 ? 'bg-purple-600 text-white shadow-xs'
                                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                            }`}
+                              }`}
                           >
                             <Building2 className="w-3.5 h-3.5 shrink-0" />
                             <span>Supplier RTV</span>
@@ -3420,66 +3416,66 @@ export default function QuickRMAActionModal({
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="space-y-0.5 text-xs min-w-0 flex-1">
-                        <div className="font-bold text-slate-900 dark:text-white">
-                          {isSupplierStream
-                            ? 'Reset 4-Step Workflow & 10-Day Countdown'
-                            : 'Reset Customer Return Workflow to Pending'}
+                        <div className="space-y-0.5 text-xs min-w-0 flex-1">
+                          <div className="font-bold text-slate-900 dark:text-white">
+                            {isSupplierStream
+                              ? 'Reset 4-Step Workflow & 10-Day Countdown'
+                              : 'Reset Customer Return Workflow to Pending'}
+                          </div>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {isSupplierStream
+                              ? 'Clears disposition & pickup logs back to Pending while preserving supplier name and emails.'
+                              : 'Clears dispatch, arrival, and resolution logs back to Pending while preserving customer & branch details.'}
+                          </p>
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {isSupplierStream
-                            ? 'Clears disposition & pickup logs back to Pending while preserving supplier name and emails.'
-                            : 'Clears dispatch, arrival, and resolution logs back to Pending while preserving customer & branch details.'}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={isFollowUpBusy}
-                        onClick={async () => {
-                          if (!report) return;
-                          const confirmMsg = isSupplierStream
-                            ? `Reset the full 4-step workflow timeline, 10-calendar-day countdown, and disposition outcome for ${report.rma_number} back to Pending?`
-                            : `Reset the Customer Return workflow and resolution status for ${report.rma_number} back to Pending?`;
-                          if (
-                            typeof window !== 'undefined' &&
-                            !window.confirm(confirmMsg)
-                          ) {
-                            return;
-                          }
-                          setIsFollowUpBusy(true);
-                          setFollowUpFeedback(null);
-                          try {
-                            const updated = await catalogService.resetReportToPending(
-                              report.id,
-                              report.rma_number,
-                              verifiedAdmin?.name || currentUser?.name || 'Admin'
-                            );
-                            setReport(updated);
-                            onReportUpdated?.(updated);
-                            onRefresh?.(updated);
-                            setFollowUpFeedback({
-                              type: 'success',
-                              text: isSupplierStream
-                                ? `Timeline, 10-day countdown & disposition outcome reset to Pending for ${report.rma_number}.`
-                                : `Customer return workflow reset to Pending for ${report.rma_number}.`
-                            });
-                          } catch (e) {
-                            setFollowUpFeedback({
-                              type: 'error',
-                              text: e?.message || 'Failed resetting timeline to Pending.'
-                            });
-                          } finally {
-                            setIsFollowUpBusy(false);
-                          }
-                        }}
-                        className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
-                        title={isSupplierStream
-                          ? 'Reset full 4-step workflow timeline, 10-day countdown & disposition outcome back to Pending'
-                          : 'Reset Customer Return workflow and resolution back to Pending'}
-                      >
-                        <RefreshCw className={`w-3.5 h-3.5 ${isFollowUpBusy ? 'animate-spin' : ''}`} />
-                        <span>{isFollowUpBusy ? 'Resetting...' : (isSupplierStream ? 'Reset Timeline' : 'Reset to Pending')}</span>
-                      </button>
+                        <button
+                          type="button"
+                          disabled={isFollowUpBusy}
+                          onClick={async () => {
+                            if (!report) return;
+                            const confirmMsg = isSupplierStream
+                              ? `Reset the full 4-step workflow timeline, 10-calendar-day countdown, and disposition outcome for ${report.rma_number} back to Pending?`
+                              : `Reset the Customer Return workflow and resolution status for ${report.rma_number} back to Pending?`;
+                            if (
+                              typeof window !== 'undefined' &&
+                              !window.confirm(confirmMsg)
+                            ) {
+                              return;
+                            }
+                            setIsFollowUpBusy(true);
+                            setFollowUpFeedback(null);
+                            try {
+                              const updated = await catalogService.resetReportToPending(
+                                report.id,
+                                report.rma_number,
+                                verifiedAdmin?.name || currentUser?.name || 'Admin'
+                              );
+                              setReport(updated);
+                              onReportUpdated?.(updated);
+                              onRefresh?.(updated);
+                              setFollowUpFeedback({
+                                type: 'success',
+                                text: isSupplierStream
+                                  ? `Timeline, 10-day countdown & disposition outcome reset to Pending for ${report.rma_number}.`
+                                  : `Customer return workflow reset to Pending for ${report.rma_number}.`
+                              });
+                            } catch (e) {
+                              setFollowUpFeedback({
+                                type: 'error',
+                                text: e?.message || 'Failed resetting timeline to Pending.'
+                              });
+                            } finally {
+                              setIsFollowUpBusy(false);
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                          title={isSupplierStream
+                            ? 'Reset full 4-step workflow timeline, 10-day countdown & disposition outcome back to Pending'
+                            : 'Reset Customer Return workflow and resolution back to Pending'}
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${isFollowUpBusy ? 'animate-spin' : ''}`} />
+                          <span>{isFollowUpBusy ? 'Resetting...' : (isSupplierStream ? 'Reset Timeline' : 'Reset to Pending')}</span>
+                        </button>
                       </div>
                     </div>
                   )}

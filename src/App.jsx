@@ -112,7 +112,8 @@ import GatekeeperPinModal from './components/GatekeeperPinModal';
 import CustomerRMAInvitesModal from './components/CustomerRMAInvitesModal';
 import SupplierInput from './components/SupplierInput';
 import CameraCaptureModal from './components/CameraCaptureModal';
-import { stampWatermarkOnFiles } from './utils/cameraWatermark';
+import BackgroundUploadToast from './components/BackgroundUploadToast';
+import { stampWatermarkOnImage, stampWatermarkOnFilesConcurrent, isFileWatermarked } from './utils/cameraWatermark';
 import { getGpsAddressDisplay, getGpsMapUrl, getWarehouseLocations } from './utils/rmaHelpers';
 import {
   classifyRmasForCatalogSync,
@@ -2732,7 +2733,18 @@ export default function App() {
     // 1. Cross-tab & local event bus listener (rma_portal_sync_bus)
     const unsubscribeBus = catalogService.onDataChange((evt) => {
       console.log('[Realtime Event Bus] Event:', evt.type);
-      if (evt.payload?.report) {
+      if (Array.isArray(evt.payload?.reports) && evt.payload.reports.length > 0) {
+        const byId = new Map();
+        const byRma = new Map();
+        evt.payload.reports.forEach((rep) => {
+          if (rep?.id) byId.set(String(rep.id), rep);
+          if (rep?.rma_number && !rep.parent_rma_id) byRma.set(rep.rma_number, rep);
+        });
+        setRecentReportsList(prev => prev.map(r => {
+          const match = (r.id && byId.get(String(r.id))) || (r.rma_number && !r.parent_rma_id && byRma.get(r.rma_number));
+          return match ? { ...r, ...match } : r;
+        }));
+      } else if (evt.payload?.report) {
         const incoming = evt.payload.report;
         setRecentReportsList(prev => prev.map(r => (
           (r.id && incoming.id && String(r.id) === String(incoming.id)) ||
@@ -2741,7 +2753,7 @@ export default function App() {
             : r
         )));
       }
-      if (isAdminViewRef.current) {
+      if (isAdminViewRef.current && !evt.payload?.skipBackgroundRefresh) {
         scheduleBackgroundRefresh();
       }
 
@@ -3338,7 +3350,7 @@ export default function App() {
     setTimeout(() => setToastMessage(null), 5000);
   };
 
-  const appendStampedItemPhotos = async (incomingFiles) => {
+  const appendStampedItemPhotos = (incomingFiles) => {
     const files = Array.from(incomingFiles || []).filter(Boolean);
     if (!files.length) return;
 
@@ -3354,27 +3366,52 @@ export default function App() {
       showToast(`Added ${availableSlots} photo(s). Maximum 10 photos allowed.`, 'info');
     }
 
+    // Optimistic instant local previews — never block the UI while watermarking
+    const batchEntries = filesToProcess.map((file, idx) => {
+      const alreadyStamped = isFileWatermarked(file);
+      return {
+        id: `pub-item-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+        status: alreadyStamped ? 'ready' : 'stamping'
+      };
+    });
+
+    setPhotoFiles(prev => [...prev, ...batchEntries].slice(0, 10));
+
     const fallbackCoords = getGpsCoordinatesText(gpsLocation);
-    const stampedFiles = await stampWatermarkOnFiles(filesToProcess, {
+    const stampOpts = {
       addressText: gpsLocation?.address || (fallbackCoords ? `Coords: ${fallbackCoords}` : ''),
       addressLines: gpsLocation?.addressLines || [],
       tagText: currentUser?.name || reporterName.trim() || gateSession?.profileName || 'Reporter'
+    };
+
+    // Stamp any un-watermarked gallery files asynchronously in background
+    batchEntries.forEach((entry) => {
+      if (entry.status === 'ready') return;
+      stampWatermarkOnImage(entry.file, stampOpts)
+        .then((stampedFile) => {
+          const nextFile = stampedFile || entry.file;
+          const nextPreviewUrl = nextFile !== entry.file ? URL.createObjectURL(nextFile) : entry.previewUrl;
+          setPhotoFiles(prev => prev.map(p => {
+            if (p.id !== entry.id) return p;
+            if (nextPreviewUrl !== p.previewUrl && p.previewUrl) {
+              try { URL.revokeObjectURL(p.previewUrl); } catch {}
+            }
+            return { ...p, file: nextFile, previewUrl: nextPreviewUrl, status: 'ready' };
+          }));
+        })
+        .catch(() => {
+          setPhotoFiles(prev => prev.map(p => (p.id === entry.id ? { ...p, status: 'ready' } : p)));
+        });
     });
-
-    // Keep photos local in browser until final report submission (prevents orphan Google Drive uploads)
-    const newPhotos = stampedFiles.map(file => ({
-      file,
-      previewUrl: URL.createObjectURL(file)
-    }));
-
-    setPhotoFiles(prev => [...prev, ...newPhotos]);
   };
 
-  // Add photos selected by user - stamps Manila time/address watermark & keeps local until submit
-  const handlePhotoSelect = async (e) => {
+  // Add photos selected by user - stamps Manila time/address watermark asynchronously & keeps local until submit
+  const handlePhotoSelect = (e) => {
     const files = Array.from(e.target.files || []);
     if (e.target) e.target.value = ''; // Reset input value so subsequent snaps fire onChange reliably
-    await appendStampedItemPhotos(files);
+    appendStampedItemPhotos(files);
   };
 
   const removePhoto = (index) => {
@@ -3412,7 +3449,7 @@ export default function App() {
     }
 
     const fallbackPaperworkCoords = getGpsCoordinatesText(gpsLocation);
-    const filesToProcess = await stampWatermarkOnFiles(files.slice(0, availableSlots), {
+    const filesToProcess = await stampWatermarkOnFilesConcurrent(files.slice(0, availableSlots), {
       addressText: gpsLocation?.address || (fallbackPaperworkCoords ? `Coords: ${fallbackPaperworkCoords}` : ''),
       addressLines: gpsLocation?.addressLines || [],
       tagText: currentUser?.name || reporterName.trim() || gateSession?.profileName || 'Reporter'
@@ -5576,7 +5613,7 @@ export default function App() {
                                 <img src={item.previewUrl} alt="Damaged Item" className="w-full h-full object-cover" />
                               </button>
                               <span className="absolute bottom-1 left-1 px-1 py-0.2 rounded text-[8px] font-black bg-slate-900/80 text-white shadow-xs">
-                                #{idx + 1}
+                                {item.status === 'stamping' ? 'Stamping...' : `#${idx + 1}`}
                               </span>
                               <button
                                 type="button"
@@ -6869,13 +6906,19 @@ export default function App() {
         reports={qrWarehouseReceiptReports || []}
         isTestMode={Boolean(qrWarehouseReceiptReports?.[0] && isTestRecord(qrWarehouseReceiptReports[0]))}
         currentUser={currentUser}
-        onCompleted={({ receiptSummary }) => {
-          refreshAllData();
+        onCompleted={({ updatedReports = [], receiptSummary, pendingPhotoCount = 0 }) => {
+          if (Array.isArray(updatedReports) && updatedReports.length > 0) {
+            const byId = new Map(updatedReports.filter((r) => r?.id).map((r) => [String(r.id), r]));
+            setRecentReportsList((prev) => prev.map((r) => (r?.id && byId.has(String(r.id)) ? { ...r, ...byId.get(String(r.id)) } : r)));
+          }
           const incomplete = (receiptSummary || []).filter((s) => !s.isComplete).length;
+          const bgSuffix = pendingPhotoCount > 0
+            ? ` (${pendingPhotoCount} photo${pendingPhotoCount === 1 ? '' : 's'} attaching in background...)`
+            : '';
           showToast(
             incomplete > 0
-              ? `Warehouse receipt logged (${incomplete} incomplete RMA blocked until completed).`
-              : 'All scanned batch items confirmed Complete Received at Warehouse!',
+              ? `Warehouse receipt logged (${incomplete} incomplete RMA blocked until completed).${bgSuffix}`
+              : `All scanned batch items confirmed Complete Received at Warehouse!${bgSuffix}`,
             incomplete > 0 ? 'info' : 'success'
           );
         }}
@@ -6905,17 +6948,18 @@ export default function App() {
         gpsLocation={gpsLocation}
         tagName={currentUser?.name || reporterName.trim() || gateSession?.profileName || 'Reporter'}
         multiple={true}
-        onCapture={async (files) => {
-          const target = cameraCaptureTarget;
-          setCameraCaptureTarget(null);
+        onCapture={(files) => {
           if (!files?.length) return;
-          if (target === 'paperwork') {
-            await processPaperworkFiles(files);
+          if (cameraCaptureTarget === 'paperwork') {
+            processPaperworkFiles(files);
           } else {
-            await appendStampedItemPhotos(files);
+            appendStampedItemPhotos(files);
           }
         }}
       />
+
+      {/* Global Non-Blocking Background Photo Upload Toast */}
+      <BackgroundUploadToast />
 
       {/* Unified Printable RMA QR Card & Consolidated Multi-Select Studio */}
       <ReturnQRModal

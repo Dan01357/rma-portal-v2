@@ -170,6 +170,13 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
   const uploadWatermarkedProductFile = async (rawFile) => {
     if (!rawFile) return;
 
+    // Instant local preview so operator never waits on stamping/uploading
+    let localPreview = '';
+    try {
+      localPreview = URL.createObjectURL(rawFile);
+      setFormData(prev => ({ ...prev, imageUrl: localPreview }));
+    } catch {}
+
     setIsUploadingImage(true);
     try {
       const stamped = await stampWatermarkOnImage(rawFile, {
@@ -185,6 +192,9 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
     } catch (err) {
       console.warn('Image upload error:', err);
     } finally {
+      if (localPreview) {
+        try { URL.revokeObjectURL(localPreview); } catch {}
+      }
       setIsUploadingImage(false);
     }
   };
@@ -801,16 +811,15 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                     <button
                       type="button"
                       onClick={() => setIsCameraOpen(true)}
-                      disabled={isUploadingImage}
-                      className="flex-1 min-w-[120px] py-2 px-3 bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                      className="flex-1 min-w-[120px] py-2 px-3 bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
                     >
-                      {isUploadingImage ? <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-400" /> : <Camera className="w-3.5 h-3.5 text-emerald-400" />}
+                      <Camera className="w-3.5 h-3.5 text-emerald-400" />
                       <span>Take Photo</span>
                     </button>
 
                     <label className="flex-1 min-w-[130px] py-2 px-3 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 rounded-xl text-center cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 shadow-xs transition-colors">
-                      {isUploadingImage ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />}
-                      <span>{isUploadingImage ? 'Uploading...' : 'Upload from Gallery'}</span>
+                      {isUploadingImage ? <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" /> : <Upload className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />}
+                      <span>{isUploadingImage ? 'Uploading in background...' : 'Upload from Gallery'}</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -952,10 +961,9 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
         onClose={() => setIsCameraOpen(false)}
         title="Pending SKU Photo — Live Camera"
         tagName={currentUser?.name || 'Admin Catalog'}
-        onCapture={async (files) => {
+        onCapture={(files) => {
           if (files?.[0]) {
-            await uploadWatermarkedProductFile(files[0]);
-            setIsCameraOpen(false);
+            uploadWatermarkedProductFile(files[0]);
           }
         }}
       />

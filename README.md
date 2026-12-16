@@ -14,7 +14,7 @@ Enterprise wholesale return merchandise authorization and warehouse intake platf
 - **Direct Volume Controls**: Big `[ - ]` and `[ + ]` buttons plus editable numeric box (type large quantities e.g. `20` immediately).
 - **One-Click AI Defect Detection**: Generates structured technical defect diagnosis statements based on failure categories.
 - **GPS Dock Location Grabber**: Captures verified receiving dock coordinates via `navigator.geolocation`.
-- **Defect Photo Uploader**: Direct mobile camera or photo upload to Supabase bucket `rma-defect-photos`.
+- **Non-Blocking Rapid-Fire Photo Capture & Upload**: Live watermarked camera and gallery uploader with client-side optimistic upload queue (`Queued` / `Stamping` / `Uploading` / `Uploaded` / `Retry`) uploading strictly to Google Drive (`/api/upload-photo`), plus Instant Confirm Warehouse Arrival with background photo attachment and retry toast.
 
 ### 2. Automated Smart AE Routing & Outbound Dispatch
 - **Group 1 (KEYSYS & A2Z2GO)**:

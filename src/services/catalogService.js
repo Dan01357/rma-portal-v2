@@ -366,55 +366,9 @@ export const catalogService = {
         }
       }
 
-      // 3. Secondary Fallback: Supabase Storage ('rma-photos' bucket) — 2 attempts with 15s timeout, remote URL only
-      if (supabase) {
-        const cleanName = compressed.name ? compressed.name.replace(/[^a-zA-Z0-9._-]/g, '_') : 'photo.webp';
-        const folderPrefix = category === 'official_paperwork' ? 'paperwork' : 'reports';
-
-        for (let sbAttempt = 1; sbAttempt <= 2; sbAttempt++) {
-          const filePath = `${folderPrefix}/${Date.now()}-${Math.floor(Math.random() * 1000)}_${cleanName}`;
-          try {
-            const { error } = await withTimeout(
-              supabase.storage
-                .from('rma-photos')
-                .upload(filePath, compressed, {
-                  cacheControl: '3600',
-                  upsert: true,
-                  contentType: compressed.type || 'image/webp'
-                }),
-              15000,
-              'Supabase Storage photo upload'
-            );
-
-            if (!error) {
-              const { data: publicUrlData } = supabase.storage
-                .from('rma-photos')
-                .getPublicUrl(filePath);
-
-              const safePublicUrl = sanitizeRemoteImageUrl(publicUrlData?.publicUrl);
-              if (safePublicUrl) {
-                return {
-                  url: safePublicUrl,
-                  previewUrl: safePublicUrl,
-                  provider: 'supabase'
-                };
-              }
-              lastErrorMessage = 'Supabase Storage returned no public URL';
-            } else {
-              lastErrorMessage = error.message || lastErrorMessage;
-            }
-          } catch (sbErr) {
-            lastErrorMessage = sbErr?.message || lastErrorMessage;
-            console.warn(`Supabase Storage photo upload attempt ${sbAttempt} failed:`, lastErrorMessage);
-          }
-          if (sbAttempt < 2) {
-            await new Promise((r) => setTimeout(r, 900));
-          }
-        }
-      }
-
+      // Strictly Google Drive (/api/upload-photo) only — never fall back to Supabase Storage (Free-Tier Egress Guardrail)
       throw new Error(
-        `Photo upload failed (${lastErrorMessage || 'Google Drive and cloud storage unavailable'}). Please retry uploading this photo.`
+        `Photo upload failed (${lastErrorMessage || 'Google Drive upload unavailable'}). Please retry uploading this photo.`
       );
     } catch (err) {
       console.error('Photo upload failed (refusing to store raw base64 in Postgres):', err?.message || err);
@@ -5290,8 +5244,61 @@ export const catalogService = {
       });
     }
 
-    this.notifyChange('customer-warehouse-received', { count: updatedReports.length });
+    this.notifyChange('customer-warehouse-received', {
+      count: updatedReports.length,
+      reports: updatedReports,
+      skipBackgroundRefresh: true
+    });
     return { updatedReports, receiptSummary };
+  },
+
+  /**
+   * Egress-safe single-record patch: attaches background-uploaded Google Drive
+   * warehouse arrival photo URLs to `ai_document_metadata.customer_pickup.warehouse_received_photos`
+   * without triggering a full list refetch or polling loop.
+   */
+  async patchCustomerWarehousePhotos(reports = [], newPhotoUrls = []) {
+    const list = (Array.isArray(reports) ? reports : [reports]).filter((r) => r && r.id);
+    const cleanUrls = sanitizeRemotePhotoList(Array.isArray(newPhotoUrls) ? newPhotoUrls : [newPhotoUrls]);
+    if (list.length === 0 || cleanUrls.length === 0) return list;
+
+    const patchedReports = [];
+    for (const rep of list) {
+      const prevMeta = (rep?.ai_document_metadata && typeof rep.ai_document_metadata === 'object')
+        ? rep.ai_document_metadata
+        : {};
+      const prevPickup = (prevMeta.customer_pickup && typeof prevMeta.customer_pickup === 'object')
+        ? prevMeta.customer_pickup
+        : {};
+      const mergedPhotos = sanitizeRemotePhotoList([
+        ...(Array.isArray(prevPickup.warehouse_received_photos) ? prevPickup.warehouse_received_photos : []),
+        ...cleanUrls
+      ]);
+
+      const nextMeta = stripInlineBase64FromMetadata({
+        ...prevMeta,
+        customer_pickup: {
+          ...prevPickup,
+          warehouse_received_photos: mergedPhotos
+        }
+      });
+
+      const { data, error } = await supabase
+        .from('rma_reports')
+        .update({ ai_document_metadata: nextMeta })
+        .eq('id', rep.id)
+        .select();
+
+      if (error) throw error;
+      const saved = data?.[0] || { ...rep, ai_document_metadata: nextMeta };
+      patchedReports.push(saved);
+    }
+
+    this.notifyChange('report-photos-patched', {
+      reports: patchedReports,
+      skipBackgroundRefresh: true
+    });
+    return patchedReports;
   },
 
   /**

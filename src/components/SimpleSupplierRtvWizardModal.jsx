@@ -28,15 +28,16 @@ import {
   getGpsAddressDisplay,
   isRealSupplierName
 } from '../utils/rmaHelpers';
-import { stampWatermarkOnFiles } from '../utils/cameraWatermark';
 import {
   resolveReportPartyAndEmails
 } from '../utils/followUpWorkflow';
+import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
 import SupplierPickupFormModal from './SupplierPickupFormModal';
 import CameraCaptureModal from './CameraCaptureModal';
 import EmailRecipientsEditor from './EmailRecipientsEditor';
 import EmailChipInput from './EmailChipInput';
 import FollowUpTimelineCard from './FollowUpTimelineCard';
+import PhotoQueueThumbnails from './PhotoQueueThumbnails';
 
 function getFourOptions(isSupplierStream) {
   if (isSupplierStream) {
@@ -315,9 +316,49 @@ export default function SimpleSupplierRtvWizardModal({
   const [processedBy, setProcessedBy] = useState('');
   const [existingClaimNumber, setExistingClaimNumber] = useState(null);
 
-  // Photo slots: { [slotKey]: Array<{ id, file, previewUrl, existingUrl }> }
-  const [photoSlots, setPhotoSlots] = useState({});
+  // Eager optimistic photo upload queue across all 5 pickup photo slots
+  const photoQueue = usePhotoUploadQueue({
+    mode: 'upload',
+    concurrency: 3,
+    maxPerSlot: MAX_PHOTOS_PER_SLOT,
+    maxTotal: MAX_TOTAL_PICKUP_PHOTOS,
+    primeFirstFolder: true,
+    getStampOptions: () => ({
+      addressText: getGpsAddressDisplay(activeReport) || getGpsAddressDisplay(primaryInputReport),
+      tagText: processedBy.trim() || activeUser?.name || driverName.trim() || 'Warehouse Staff'
+    }),
+    uploadFn: async (file, item, sharedCtx) => {
+      const slotMeta = PICKUP_PHOTO_SLOTS.find((s) => s.key === item.slotKey);
+      const targetRma = activeReport?.rma_number || primaryInputReport?.rma_number || 'RTV';
+      const initialFolderId = sharedCtx.folderId || extractGoogleDriveFolderId(
+        activeReport?.google_drive_folder_id || activeReport?.google_drive_folder_url
+      );
+      const res = await catalogService.uploadPhotoWithDetails(
+        file,
+        targetRma,
+        slotMeta?.category || 'supplier_pickup',
+        {
+          targetFolderId: initialFolderId || null,
+          driverName: driverName.trim(),
+          truckPlate: truckPlate.trim(),
+          supplierName: supplierName.trim() || activeReport?.supplier_name || ''
+        }
+      );
+      if (!res?.url) {
+        throw new Error(`Photo upload failed for "${slotMeta?.title || item.slotKey}".`);
+      }
+      return res;
+    }
+  });
   const objectUrlsRef = useRef([]);
+
+  const photoSlots = useMemo(() => {
+    const map = {};
+    PICKUP_PHOTO_SLOTS.forEach((s) => {
+      map[s.key] = photoQueue.items.filter((it) => it.slotKey === s.key);
+    });
+    return map;
+  }, [photoQueue.items]);
 
   const [isScanningId, setIsScanningId] = useState(false);
   const [isScanningPlate, setIsScanningPlate] = useState(false);
@@ -528,21 +569,35 @@ export default function SimpleSupplierRtvWizardModal({
     setProcessedBy(savedProcessor);
 
     const hydratedPhotos = activeBatchSnapshot.find((r) => r?.ai_document_metadata?.supplier_pickup?.photos)?.ai_document_metadata?.supplier_pickup?.photos || pickup.photos || {};
-    const hydratedSlots = {};
+    const hydratedEntries = [];
     PICKUP_PHOTO_SLOTS.forEach((slot) => {
       const urlSet = new Set();
       const keysToCheck = Array.isArray(slot.legacyKeys) ? slot.legacyKeys : [slot.key];
       keysToCheck.forEach((k) => {
         normalizePhotoUrlArray(hydratedPhotos[k]).forEach((u) => urlSet.add(u));
       });
-      hydratedSlots[slot.key] = Array.from(urlSet).slice(0, MAX_PHOTOS_PER_SLOT).map((url, idx) => ({
-        id: `${slot.key}-existing-${idx}-${Math.random().toString(36).slice(2, 7)}`,
-        file: null,
-        previewUrl: url,
-        existingUrl: url
-      }));
+      Array.from(urlSet).slice(0, MAX_PHOTOS_PER_SLOT).forEach((url, idx) => {
+        hydratedEntries.push({
+          id: `${slot.key}-existing-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+          slotKey: slot.key,
+          file: null,
+          previewUrl: url,
+          remoteUrl: url,
+          status: 'uploaded',
+          isExisting: true
+        });
+      });
     });
-    setPhotoSlots(hydratedSlots);
+    photoQueue.resetQueue(hydratedEntries);
+    const existingDriveFolderId = extractGoogleDriveFolderId(
+      targetReport?.google_drive_folder_id || targetReport?.google_drive_folder_url
+    );
+    if (existingDriveFolderId || targetReport?.google_drive_folder_url) {
+      photoQueue.setSharedFolderContext({
+        folderId: existingDriveFolderId || null,
+        folderUrl: targetReport?.google_drive_folder_url || null
+      });
+    }
 
     const directClaimId = activeBatchSnapshot
       .map((r) => extractExistingClaimIdFromReport(r))
@@ -789,11 +844,11 @@ export default function SimpleSupplierRtvWizardModal({
 
   const batchSummary = activeBatchReports.length > 0
     ? getConsolidatedPickupItems({
-        report: activeReport,
-        reports: activeBatchReports,
-        catalogProducts,
-        combineIdentical: false
-      })
+      report: activeReport,
+      reports: activeBatchReports,
+      catalogProducts,
+      combineIdentical: false
+    })
     : { items: [], rawCount: 0, hasCombinableDuplicates: false };
   const grandBatchPieces = batchSummary.items.reduce((s, it) => s + it.totalPieces, 0);
   const grandBatchValue = batchSummary.items.reduce((s, it) => s + it.lineTotal, 0);
@@ -807,163 +862,116 @@ export default function SimpleSupplierRtvWizardModal({
     activeBatchReports.map((r) => extractExistingClaimIdFromReport(r)).find(Boolean) ||
     null;
 
-  const handleSelectPhotos = async (slotKey, filesInput) => {
+  const handleSelectPhotos = (slotKey, filesInput) => {
     const incomingFiles = filesInput instanceof File
       ? [filesInput]
       : Array.from(filesInput || []).filter((f) => Boolean(f));
     if (incomingFiles.length === 0) return;
 
     const slotObj = PICKUP_PHOTO_SLOTS.find((s) => s.key === slotKey);
-    const currentSlotList = Array.isArray(photoSlots[slotKey]) ? photoSlots[slotKey] : [];
-    const currentTotalCount = PICKUP_PHOTO_SLOTS.reduce(
-      (sum, s) => sum + (Array.isArray(photoSlots[s.key]) ? photoSlots[s.key].length : 0),
-      0
-    );
+    const wasSlotEmpty = photoQueue.getSlotItems(slotKey).length === 0;
+    const { added, skipped, limitReason } = photoQueue.enqueueFiles(incomingFiles, slotKey);
 
-    const slotRemaining = Math.max(0, MAX_PHOTOS_PER_SLOT - currentSlotList.length);
-    const totalRemaining = Math.max(0, MAX_TOTAL_PICKUP_PHOTOS - currentTotalCount);
-    const allowedCount = Math.min(slotRemaining, totalRemaining);
-
-    if (slotRemaining <= 0) {
-      setErrorMsg(`Maximum ${MAX_PHOTOS_PER_SLOT} photos allowed for "${slotObj?.title || slotKey}". Remove a photo to add another.`);
-      return;
-    }
-    if (totalRemaining <= 0) {
-      setErrorMsg(`Maximum ${MAX_TOTAL_PICKUP_PHOTOS} total pickup photos reached across all 5 categories. Remove a photo first.`);
-      return;
-    }
-
-    const acceptedFiles = incomingFiles.slice(0, allowedCount);
-    if (incomingFiles.length > allowedCount) {
+    if (added.length === 0 && skipped > 0) {
       setErrorMsg(
-        `Maximum ${MAX_PHOTOS_PER_SLOT} photos per slot (${MAX_TOTAL_PICKUP_PHOTOS} total). Added ${acceptedFiles.length} photo(s); ${incomingFiles.length - acceptedFiles.length} extra photo(s) were skipped.`
+        limitReason === 'slot_limit'
+          ? `Maximum ${MAX_PHOTOS_PER_SLOT} photos allowed for "${slotObj?.title || slotKey}". Remove a photo to add another.`
+          : `Maximum ${MAX_TOTAL_PICKUP_PHOTOS} total pickup photos reached across all 5 categories. Remove a photo first.`
+      );
+      return;
+    }
+    if (skipped > 0) {
+      setErrorMsg(
+        `Maximum ${MAX_PHOTOS_PER_SLOT} photos per slot (${MAX_TOTAL_PICKUP_PHOTOS} total). Added ${added.length} photo(s); ${skipped} extra photo(s) were skipped.`
       );
     } else {
       setErrorMsg('');
     }
 
-    const reportGeoAddr = getGpsAddressDisplay(activeReport) || getGpsAddressDisplay(primaryInputReport);
-    const stampedFiles = await stampWatermarkOnFiles(acceptedFiles, {
-      addressText: reportGeoAddr,
-      tagText: processedBy.trim() || activeUser?.name || driverName.trim() || 'Warehouse Staff'
-    });
+    const firstAcceptedFile = added[0]?.file;
+    if (!firstAcceptedFile) return;
 
-    const newEntries = stampedFiles.map((file, idx) => {
-      const previewUrl = URL.createObjectURL(file);
-      objectUrlsRef.current.push(previewUrl);
-      return {
-        id: `${slotKey}-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
-        file,
-        previewUrl,
-        existingUrl: ''
-      };
-    });
-
-    setPhotoSlots((prev) => {
-      const prevList = Array.isArray(prev[slotKey]) ? prev[slotKey] : [];
-      const prevTotal = PICKUP_PHOTO_SLOTS.reduce(
-        (sum, s) => sum + (Array.isArray(prev[s.key]) ? prev[s.key].length : 0),
-        0
-      );
-      const room = Math.max(0, Math.min(MAX_PHOTOS_PER_SLOT - prevList.length, MAX_TOTAL_PICKUP_PHOTOS - prevTotal));
-      if (room <= 0) return prev;
-      return {
-        ...prev,
-        [slotKey]: [...prevList, ...newEntries.slice(0, room)]
-      };
-    });
-
-    // Auto-read Driver's Valid Gov't / Legal ID Front with Gemini AI Vision on first ID photo when Driver Name & ID # are empty
+    // Non-blocking Gemini AI Vision OCR on first ID photo when Driver Name & ID # are empty
     if (
       slotKey === 'driver_license_front' &&
-      currentSlotList.length === 0 &&
+      wasSlotEmpty &&
       !driverName.trim() &&
       !driverLicenseNo.trim()
     ) {
       setIsScanningId(true);
       setOcrNotice({ type: 'info', text: 'Reading Driver Name, Valid ID Type & ID # from photo...' });
-      try {
-        const res = await catalogService.inspectDriverLicense(acceptedFiles[0]);
-        if (res?.id_type && res.id_type !== 'Unknown') {
-          setDriverIdType(String(res.id_type).trim());
-        }
-        if (res?.driver_name) {
-          setDriverName((prev) => prev.trim() || res.driver_name.trim());
-        }
-        if (res?.license_number) {
-          setDriverLicenseNo((prev) => prev.trim() || res.license_number.trim());
-        }
-        if (res?.driver_name || res?.license_number) {
-          const detectedLabel = res?.id_type && res.id_type !== 'Unknown' ? `${res.id_type}: ` : '';
-          setOcrNotice({
-            type: 'success',
-            text: `Auto-filled from ${detectedLabel}${res.driver_name || 'Name n/a'}${res.license_number ? ` • ID # ${res.license_number}` : ''}`
-          });
-        } else {
+      catalogService.inspectDriverLicense(firstAcceptedFile)
+        .then((res) => {
+          if (res?.id_type && res.id_type !== 'Unknown') {
+            setDriverIdType(String(res.id_type).trim());
+          }
+          if (res?.driver_name) {
+            setDriverName((prev) => prev.trim() || res.driver_name.trim());
+          }
+          if (res?.license_number) {
+            setDriverLicenseNo((prev) => prev.trim() || res.license_number.trim());
+          }
+          if (res?.driver_name || res?.license_number) {
+            const detectedLabel = res?.id_type && res.id_type !== 'Unknown' ? `${res.id_type}: ` : '';
+            setOcrNotice({
+              type: 'success',
+              text: `Auto-filled from ${detectedLabel}${res.driver_name || 'Name n/a'}${res.license_number ? ` • ID # ${res.license_number}` : ''}`
+            });
+          } else {
+            setOcrNotice({
+              type: 'warn',
+              text: res?.rejection_reason || 'Photo saved! Could not read ID text clearly — please select ID Type and enter Name & ID # below.'
+            });
+          }
+        })
+        .catch((err) => {
+          console.warn('Valid ID OCR warning:', err);
           setOcrNotice({
             type: 'warn',
-            text: res?.rejection_reason || 'Photo saved! Could not read ID text clearly — please select ID Type and enter Name & ID # below.'
+            text: 'Photo saved! Auto-read unavailable right now — please select Valid ID Type and enter Name & ID # below.'
           });
-        }
-      } catch (err) {
-        console.warn('Valid ID OCR warning:', err);
-        setOcrNotice({
-          type: 'warn',
-          text: 'Photo saved! Auto-read unavailable right now — please select Valid ID Type and enter Name & ID # below.'
-        });
-      } finally {
-        setIsScanningId(false);
-      }
+        })
+        .finally(() => setIsScanningId(false));
     }
 
-    // Auto-read Delivery Truck Plate Number with Gemini AI Vision on first Slot 3 photo when Truck Plate is empty
+    // Non-blocking Gemini AI Vision OCR on first Truck Plate photo when Truck Plate is empty
     if (
       slotKey === 'truck_plate' &&
-      currentSlotList.length === 0 &&
+      wasSlotEmpty &&
       !truckPlate.trim()
     ) {
       setIsScanningPlate(true);
       setOcrNotice({ type: 'info', text: 'Reading Delivery Truck Plate Number from photo...' });
-      try {
-        const res = await catalogService.inspectTruckPlate(acceptedFiles[0]);
-        if (res?.is_valid_plate !== false && res?.plate_number) {
-          const cleanPlate = String(res.plate_number).trim().toUpperCase();
-          setTruckPlate((prev) => prev.trim() || cleanPlate);
-          setOcrNotice({
-            type: 'success',
-            text: `Auto-filled Truck Plate #: ${cleanPlate}${res?.vehicle_type && res.vehicle_type !== 'Unknown' ? ` (${res.vehicle_type})` : ''}`
-          });
-        } else {
+      catalogService.inspectTruckPlate(firstAcceptedFile)
+        .then((res) => {
+          if (res?.is_valid_plate !== false && res?.plate_number) {
+            const cleanPlate = String(res.plate_number).trim().toUpperCase();
+            setTruckPlate((prev) => prev.trim() || cleanPlate);
+            setOcrNotice({
+              type: 'success',
+              text: `Auto-filled Truck Plate #: ${cleanPlate}${res?.vehicle_type && res.vehicle_type !== 'Unknown' ? ` (${res.vehicle_type})` : ''}`
+            });
+          } else {
+            setOcrNotice({
+              type: 'warn',
+              text: res?.rejection_reason || 'Photo saved! Could not read truck plate clearly — please enter Truck Plate Number manually below.'
+            });
+          }
+        })
+        .catch((err) => {
+          console.warn('Truck Plate OCR warning:', err);
           setOcrNotice({
             type: 'warn',
-            text: res?.rejection_reason || 'Photo saved! Could not read truck plate clearly — please enter Truck Plate Number manually below.'
+            text: 'Photo saved! Truck plate auto-read unavailable right now — please enter Truck Plate Number manually below.'
           });
-        }
-      } catch (err) {
-        console.warn('Truck Plate OCR warning:', err);
-        setOcrNotice({
-          type: 'warn',
-          text: 'Photo saved! Truck plate auto-read unavailable right now — please enter Truck Plate Number manually below.'
-        });
-      } finally {
-        setIsScanningPlate(false);
-      }
+        })
+        .finally(() => setIsScanningPlate(false));
     }
   };
 
-  const handleRemovePhoto = (slotKey, photoId) => {
+  const handleRemovePhoto = (_slotKey, photoId) => {
     setErrorMsg('');
-    setPhotoSlots((prev) => {
-      const prevList = Array.isArray(prev[slotKey]) ? prev[slotKey] : [];
-      const target = prevList.find((item) => item.id === photoId);
-      if (target?.previewUrl && !target?.existingUrl) {
-        try { URL.revokeObjectURL(target.previewUrl); } catch { }
-      }
-      return {
-        ...prev,
-        [slotKey]: prevList.filter((item) => item.id !== photoId)
-      };
-    });
+    photoQueue.removeItem(photoId);
   };
 
   const handleSaveSimpleDecision = async (optionId, waitOnly = false) => {
@@ -1055,18 +1063,18 @@ export default function SimpleSupplierRtvWizardModal({
             disposition_label: opt.title,
             ...(isSupplierStream
               ? {
-                  supplier_name: effectiveSupplier,
-                  supplier_email_to: supplierEmailTo.trim(),
-                  supplier_email_cc: supplierEmailCc.trim()
-                }
+                supplier_name: effectiveSupplier,
+                supplier_email_to: supplierEmailTo.trim(),
+                supplier_email_cc: supplierEmailCc.trim()
+              }
               : {
-                  supplier_name: '',
-                  customer_name: cleanSupplier || repPickup.customer_name || rep.store_branch || '',
-                  customer_email_to: supplierEmailTo.trim(),
-                  customer_email_cc: supplierEmailCc.trim(),
-                  supplier_email_to: '',
-                  supplier_email_cc: ''
-                }),
+                supplier_name: '',
+                customer_name: cleanSupplier || repPickup.customer_name || rep.store_branch || '',
+                customer_email_to: supplierEmailTo.trim(),
+                customer_email_cc: supplierEmailCc.trim(),
+                supplier_email_to: '',
+                supplier_email_cc: ''
+              }),
             ...(isConsolidatedBatch ? { consolidated_rma_numbers: batchRmaNumbers } : {}),
             picked_up_at: null,
             updated_at: nowIso,
@@ -1074,9 +1082,9 @@ export default function SimpleSupplierRtvWizardModal({
             ...(isSupplierStream
               ? {}
               : {
-                  finance_head: getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || isTestRecord(rep)) }).financeHead,
-                  warehouse_head: getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || isTestRecord(rep)) }).warehouseHead
-                })
+                finance_head: getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || isTestRecord(rep)) }).financeHead,
+                warehouse_head: getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || isTestRecord(rep)) }).warehouseHead
+              })
           }
           : undefined;
 
@@ -1214,83 +1222,29 @@ export default function SimpleSupplierRtvWizardModal({
       let currentFolderUrl = activeReport.google_drive_folder_url || '';
 
       const uploadedUrlMap = {};
-      const pendingUploads = [];
+      const newPhotoUrls = [];
       if (isSupplierStream) {
+        if (photoQueue.hasPending) {
+          setUploadProgress(`Finishing ${photoQueue.pendingCount} photo upload(s)...`);
+        }
+        const settled = await photoQueue.waitForPending();
+        if (settled.failedCount > 0) {
+          throw new Error(
+            `${settled.failedCount} photo(s) failed to upload. Tap "Retry" on the failed thumbnail(s) or remove them, then save again.`
+          );
+        }
+        if (!currentFolderId && settled.folderId) currentFolderId = settled.folderId;
+        if (!currentFolderUrl && settled.folderUrl) currentFolderUrl = settled.folderUrl;
+
         PICKUP_PHOTO_SLOTS.forEach((slot) => {
-          const entries = Array.isArray(photoSlots[slot.key]) ? photoSlots[slot.key] : [];
-          uploadedUrlMap[slot.key] = new Array(entries.length).fill('');
-          entries.forEach((entry, idx) => {
-            if (entry?.file) {
-              pendingUploads.push({ slot, idx, entry });
-            } else if (entry?.existingUrl) {
-              uploadedUrlMap[slot.key][idx] = entry.existingUrl;
+          const slotItems = settled.items.filter((it) => it.slotKey === slot.key && it.remoteUrl);
+          uploadedUrlMap[slot.key] = slotItems.map((it) => it.remoteUrl);
+          slotItems.forEach((it) => {
+            if (!it.isExisting && it.remoteUrl) {
+              newPhotoUrls.push(it.remoteUrl);
             }
           });
         });
-      }
-
-      const newPhotoUrls = [];
-      const totalToUpload = pendingUploads.length;
-      if (totalToUpload > 0) {
-        let completedUploads = 0;
-
-        // Upload the first new photo sequentially to obtain/reuse currentFolderId before batch concurrency
-        const firstTask = pendingUploads[0];
-        setUploadProgress(`Uploading 1 of ${totalToUpload} photos (${firstTask.slot.title})...`);
-        const firstRes = await catalogService.uploadPhotoWithDetails(
-          firstTask.entry.file,
-          rmaNumber,
-          firstTask.slot.category,
-          {
-            targetFolderId: currentFolderId || null,
-            driverName: driverName.trim(),
-            truckPlate: truckPlate.trim(),
-            supplierName: cleanSupplier
-          }
-        );
-        if (!firstRes?.url) {
-          throw new Error(`Photo upload failed for "${firstTask.slot.title}". Please check connection and retry.`);
-        }
-        uploadedUrlMap[firstTask.slot.key][firstTask.idx] = firstRes.url;
-        newPhotoUrls.push(firstRes.url);
-        completedUploads = 1;
-        if (!currentFolderId && firstRes.rmaFolderId) currentFolderId = firstRes.rmaFolderId;
-        if (!currentFolderUrl && firstRes.rmaFolderUrl) currentFolderUrl = firstRes.rmaFolderUrl;
-
-        // Upload remaining new photos in controlled batches of 4
-        const UPLOAD_BATCH_SIZE = 4;
-        const remainingTasks = pendingUploads.slice(1);
-        for (let b = 0; b < remainingTasks.length; b += UPLOAD_BATCH_SIZE) {
-          const chunk = remainingTasks.slice(b, b + UPLOAD_BATCH_SIZE);
-          setUploadProgress(`Uploading ${completedUploads + 1} of ${totalToUpload} photos...`);
-          const chunkResults = await Promise.all(
-            chunk.map(async (task) => {
-              const res = await catalogService.uploadPhotoWithDetails(
-                task.entry.file,
-                rmaNumber,
-                task.slot.category,
-                {
-                  targetFolderId: currentFolderId || null,
-                  driverName: driverName.trim(),
-                  truckPlate: truckPlate.trim(),
-                  supplierName: cleanSupplier
-                }
-              );
-              if (!res?.url) {
-                throw new Error(`Photo upload failed for "${task.slot.title}". Please check connection and retry.`);
-              }
-              completedUploads += 1;
-              setUploadProgress(`Uploading ${completedUploads} of ${totalToUpload} photos...`);
-              if (!currentFolderId && res.rmaFolderId) currentFolderId = res.rmaFolderId;
-              if (!currentFolderUrl && res.rmaFolderUrl) currentFolderUrl = res.rmaFolderUrl;
-              return { task, res };
-            })
-          );
-          chunkResults.forEach(({ task, res }) => {
-            uploadedUrlMap[task.slot.key][task.idx] = res.url;
-            newPhotoUrls.push(res.url);
-          });
-        }
       }
 
       PICKUP_PHOTO_SLOTS.forEach((slot) => {
@@ -1370,28 +1324,28 @@ export default function SimpleSupplierRtvWizardModal({
           consolidated_rma_numbers: batchRmaNumbers,
           ...(isSupplierStream
             ? {
-                supplier_name: cleanSupplier,
-                supplier_email_to: cleanEmailTo,
-                supplier_email_cc: cleanEmailCc,
-                driver_name: driverName.trim(),
-                driver_id_type: driverIdType.trim() || "Driver's License (LTO)",
-                driver_license_no: driverLicenseNo.trim(),
-                truck_plate: truckPlate.trim().toUpperCase(),
-                photos: uploadedUrlMap
-              }
+              supplier_name: cleanSupplier,
+              supplier_email_to: cleanEmailTo,
+              supplier_email_cc: cleanEmailCc,
+              driver_name: driverName.trim(),
+              driver_id_type: driverIdType.trim() || "Driver's License (LTO)",
+              driver_license_no: driverLicenseNo.trim(),
+              truck_plate: truckPlate.trim().toUpperCase(),
+              photos: uploadedUrlMap
+            }
             : {
-                supplier_name: '',
-                customer_name: cleanSupplier,
-                customer_email_to: cleanEmailTo,
-                customer_email_cc: cleanEmailCc,
-                supplier_email_to: '',
-                supplier_email_cc: '',
-                driver_name: '',
-                driver_id_type: '',
-                driver_license_no: '',
-                truck_plate: '',
-                photos: {}
-              }),
+              supplier_name: '',
+              customer_name: cleanSupplier,
+              customer_email_to: cleanEmailTo,
+              customer_email_cc: cleanEmailCc,
+              supplier_email_to: '',
+              supplier_email_cc: '',
+              driver_name: '',
+              driver_id_type: '',
+              driver_license_no: '',
+              truck_plate: '',
+              photos: {}
+            }),
           drive_folder_id: currentFolderId || null,
           drive_folder_url: currentFolderUrl || null,
           picked_up_at: repPickup.picked_up_at || pickedUpAtIso,
@@ -1400,9 +1354,9 @@ export default function SimpleSupplierRtvWizardModal({
           ...(isSupplierStream
             ? {}
             : {
-                finance_head: getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || isTestRecord(rep)) }).financeHead,
-                warehouse_head: getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || isTestRecord(rep)) }).warehouseHead
-              })
+              finance_head: getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || isTestRecord(rep)) }).financeHead,
+              warehouse_head: getSignatorySettings({ isTestMode: Boolean(wizardCurrentIsTest || isTestRecord(rep)) }).warehouseHead
+            })
         };
 
         const nextLocation = isSupplierStream ? 'Supplier Return Area (RTV)' : 'Customer Return Area';
@@ -1541,14 +1495,8 @@ export default function SimpleSupplierRtvWizardModal({
   };
 
   const completedPhotoCount = PICKUP_PHOTO_SLOTS.filter((s) => Array.isArray(photoSlots[s.key]) && photoSlots[s.key].length > 0).length;
-  const totalPhotoCount = PICKUP_PHOTO_SLOTS.reduce(
-    (sum, s) => sum + (Array.isArray(photoSlots[s.key]) ? photoSlots[s.key].length : 0),
-    0
-  );
-  const newPendingPhotoCount = PICKUP_PHOTO_SLOTS.reduce(
-    (sum, s) => sum + (Array.isArray(photoSlots[s.key]) ? photoSlots[s.key].filter((p) => p?.file).length : 0),
-    0
-  );
+  const totalPhotoCount = photoQueue.items.length;
+  const newPendingPhotoCount = photoQueue.pendingCount;
   const processedByMissing = !processedBy.trim();
   const chosenOptionObj = optionsList.find((o) => o.id === selectedOption);
   const existingFormLabel = !isSupplierStream
@@ -2366,125 +2314,96 @@ export default function SimpleSupplierRtvWizardModal({
 
                 {/* 5 Photo Checklist Grid (Supplier RTV Only — hidden for Customer Credit Memo & Replacement) */}
                 {isSupplierStream && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {PICKUP_PHOTO_SLOTS.map((slot, slotIdx) => {
-                    const slotPhotos = Array.isArray(photoSlots[slot.key]) ? photoSlots[slot.key] : [];
-                    const hasImage = slotPhotos.length > 0;
-                    const atSlotLimit = slotPhotos.length >= MAX_PHOTOS_PER_SLOT || totalPhotoCount >= MAX_TOTAL_PICKUP_PHOTOS;
-                    const isOddLastCard = slotIdx === PICKUP_PHOTO_SLOTS.length - 1 && PICKUP_PHOTO_SLOTS.length % 2 === 1;
-                    return (
-                      <div
-                        key={slot.key}
-                        className={`p-3 rounded-xl border-2 transition-colors flex flex-col gap-2.5 ${isOddLastCard ? 'sm:col-span-2' : ''} ${hasImage
-                          ? 'border-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20'
-                          : slot.ocrHighlight
-                            ? 'border-amber-300 bg-amber-50/30 dark:bg-amber-950/10'
-                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50'
-                          }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="w-5 h-5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-black flex items-center justify-center shrink-0">
-                                {slot.stepNum}
-                              </span>
-                              <span className="text-xs font-black text-slate-900 dark:text-white">
-                                {slot.title}{' '}
-                                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">(Optional)</span>
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                              {slot.hint}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <span className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-black ${hasImage
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
-                              }`}>
-                              ({slotPhotos.length}/{MAX_PHOTOS_PER_SLOT})
-                            </span>
-                            {hasImage && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
-                          </div>
-                        </div>
-
-                        {hasImage && (
-                          <div className="grid grid-cols-3 gap-1.5">
-                            {slotPhotos.map((entry, idx) => (
-                              <div
-                                key={entry.id || `${slot.key}-${idx}`}
-                                className="relative h-20 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 group"
-                              >
-                                <img
-                                  src={entry.previewUrl}
-                                  alt={`${slot.title} #${idx + 1}`}
-                                  onError={(e) => {
-                                    if (!e.currentTarget.dataset.err) {
-                                      e.currentTarget.dataset.err = '1';
-                                      e.currentTarget.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='1.75'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Ccircle cx='9' cy='9' r='2'/%3E%3Cpath d='m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21'/%3E%3C/svg%3E";
-                                    }
-                                  }}
-                                  className="w-full h-full object-cover"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemovePhoto(slot.key, entry.id)}
-                                  className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-950/85 hover:bg-rose-600 text-white flex items-center justify-center shadow transition-colors cursor-pointer"
-                                  aria-label={`Remove photo ${idx + 1} from ${slot.title}`}
-                                  title="Remove photo"
-                                >
-                                  <X className="w-3 h-3" />
-                                </button>
-                                {entry.existingUrl && !entry.file && (
-                                  <span className="absolute bottom-0.5 left-0.5 px-1 py-0.5 rounded bg-slate-900/80 text-white text-[8px] font-bold">
-                                    Drive
-                                  </span>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        <div className="grid grid-cols-2 gap-2 mt-auto">
-                          <button
-                            type="button"
-                            disabled={atSlotLimit}
-                            onClick={() => setCameraSlotKey(slot.key)}
-                            className={`px-2.5 py-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors ${
-                              atSlotLimit
-                                ? 'cursor-not-allowed bg-slate-300 dark:bg-slate-800 text-slate-500 opacity-60'
-                                : 'cursor-pointer bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white'
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {PICKUP_PHOTO_SLOTS.map((slot, slotIdx) => {
+                      const slotPhotos = Array.isArray(photoSlots[slot.key]) ? photoSlots[slot.key] : [];
+                      const hasImage = slotPhotos.length > 0;
+                      const atSlotLimit = slotPhotos.length >= MAX_PHOTOS_PER_SLOT || totalPhotoCount >= MAX_TOTAL_PICKUP_PHOTOS;
+                      const isOddLastCard = slotIdx === PICKUP_PHOTO_SLOTS.length - 1 && PICKUP_PHOTO_SLOTS.length % 2 === 1;
+                      return (
+                        <div
+                          key={slot.key}
+                          className={`p-3 rounded-xl border-2 transition-colors flex flex-col gap-2.5 ${isOddLastCard ? 'sm:col-span-2' : ''} ${hasImage
+                            ? 'border-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20'
+                            : slot.ocrHighlight
+                              ? 'border-amber-300 bg-amber-50/30 dark:bg-amber-950/10'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50'
                             }`}
-                            title="Open Live Watermarked Camera"
-                          >
-                            <Camera className="w-3.5 h-3.5 text-emerald-400" />
-                            <span>Take Photo</span>
-                          </button>
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="w-5 h-5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-black flex items-center justify-center shrink-0">
+                                  {slot.stepNum}
+                                </span>
+                                <span className="text-xs font-black text-slate-900 dark:text-white">
+                                  {slot.title}{' '}
+                                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">(Optional)</span>
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                                {slot.hint}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <span className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-black ${hasImage
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                                }`}>
+                                ({slotPhotos.length}/{MAX_PHOTOS_PER_SLOT})
+                              </span>
+                              {hasImage && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
+                            </div>
+                          </div>
 
-                          <label className={`px-2.5 py-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors ${
-                            atSlotLimit
-                              ? 'cursor-not-allowed bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-400 opacity-60'
-                              : 'cursor-pointer bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200'
-                          }`}>
-                            <Upload className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                            <span>Upload from Gallery</span>
-                            <input
-                              type="file"
-                              accept="image/*"
-                              multiple
-                              disabled={atSlotLimit}
-                              className="hidden"
-                              onChange={(e) => {
-                                handleSelectPhotos(slot.key, e.target.files);
-                                e.target.value = '';
-                              }}
+                          {hasImage && (
+                            <PhotoQueueThumbnails
+                              items={slotPhotos}
+                              onRemove={(photoId) => handleRemovePhoto(slot.key, photoId)}
+                              onRetry={photoQueue.retryItem}
+                              size="lg"
+                              testIdPrefix={`rtv-${slot.key}`}
                             />
-                          </label>
+                          )}
+
+                          <div className="grid grid-cols-2 gap-2 mt-auto">
+                            <button
+                              type="button"
+                              disabled={atSlotLimit}
+                              onClick={() => setCameraSlotKey(slot.key)}
+                              className={`px-2.5 py-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors ${atSlotLimit
+                                  ? 'cursor-not-allowed bg-slate-300 dark:bg-slate-800 text-slate-500 opacity-60'
+                                  : 'cursor-pointer bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white'
+                                }`}
+                              title="Open Live Watermarked Camera"
+                            >
+                              <Camera className="w-3.5 h-3.5 text-emerald-400" />
+                              <span>Take Photo</span>
+                            </button>
+
+                            <label className={`px-2.5 py-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors ${atSlotLimit
+                                ? 'cursor-not-allowed bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-400 opacity-60'
+                                : 'cursor-pointer bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200'
+                              }`}>
+                              <Upload className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                              <span>Upload from Gallery</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                disabled={atSlotLimit}
+                                className="hidden"
+                                onChange={(e) => {
+                                  handleSelectPhotos(slot.key, e.target.files);
+                                  e.target.value = '';
+                                }}
+                              />
+                            </label>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
                 )}
 
                 {/* Auto-filled Driver Info, Valid Gov't ID, Truck Plate (Supplier RTV Only) & Manual Processed By (Both Streams) */}
@@ -2506,61 +2425,61 @@ export default function SimpleSupplierRtvWizardModal({
                   </div>
 
                   {isSupplierStream && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                        Driver / Rep Full Name *
-                      </label>
-                      <input
-                        type="text"
-                        value={driverName}
-                        onChange={(e) => setDriverName(e.target.value)}
-                        placeholder="Auto-filled or type name"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white"
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                          Driver / Rep Full Name *
+                        </label>
+                        <input
+                          type="text"
+                          value={driverName}
+                          onChange={(e) => setDriverName(e.target.value)}
+                          placeholder="Auto-filled or type name"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                          Valid Gov’t / Legal ID Type
+                        </label>
+                        <select
+                          value={driverIdType}
+                          onChange={(e) => setDriverIdType(e.target.value)}
+                          className="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white"
+                        >
+                          {!PH_LEGAL_ID_TYPES.includes(driverIdType) && driverIdType && (
+                            <option value={driverIdType}>{driverIdType}</option>
+                          )}
+                          {PH_LEGAL_ID_TYPES.map((t) => (
+                            <option key={t} value={t}>{t}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                          Valid ID Number
+                        </label>
+                        <input
+                          type="text"
+                          value={driverLicenseNo}
+                          onChange={(e) => setDriverLicenseNo(e.target.value)}
+                          placeholder="ID # / License # from photo"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-slate-900 dark:text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                          Truck Plate Number *
+                        </label>
+                        <input
+                          type="text"
+                          value={truckPlate}
+                          onChange={(e) => setTruckPlate(e.target.value)}
+                          placeholder="e.g. NAA 1234"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-mono font-bold uppercase text-slate-900 dark:text-white"
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                        Valid Gov’t / Legal ID Type
-                      </label>
-                      <select
-                        value={driverIdType}
-                        onChange={(e) => setDriverIdType(e.target.value)}
-                        className="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white"
-                      >
-                        {!PH_LEGAL_ID_TYPES.includes(driverIdType) && driverIdType && (
-                          <option value={driverIdType}>{driverIdType}</option>
-                        )}
-                        {PH_LEGAL_ID_TYPES.map((t) => (
-                          <option key={t} value={t}>{t}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                        Valid ID Number
-                      </label>
-                      <input
-                        type="text"
-                        value={driverLicenseNo}
-                        onChange={(e) => setDriverLicenseNo(e.target.value)}
-                        placeholder="ID # / License # from photo"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                        Truck Plate Number *
-                      </label>
-                      <input
-                        type="text"
-                        value={truckPlate}
-                        onChange={(e) => setTruckPlate(e.target.value)}
-                        placeholder="e.g. NAA 1234"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-mono font-bold uppercase text-slate-900 dark:text-white"
-                      />
-                    </div>
-                  </div>
                   )}
 
                   <div className={`p-3 rounded-xl border ${processedByMissing
@@ -2638,11 +2557,10 @@ export default function SimpleSupplierRtvWizardModal({
                 </div>
 
                 {/* Email Notification Control (prevents accidental duplicate emails when editing an existing claim) */}
-                <label className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer select-none transition-colors ${
-                  sendPickupEmail
+                <label className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer select-none transition-colors ${sendPickupEmail
                     ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-300 dark:border-blue-700'
                     : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700'
-                }`}>
+                  }`}>
                   <input
                     type="checkbox"
                     data-testid="wizard-send-pickup-email-checkbox"
@@ -2808,11 +2726,9 @@ export default function SimpleSupplierRtvWizardModal({
         }}
         tagName={processedBy.trim() || activeUser?.name || driverName.trim() || 'Warehouse Staff'}
         multiple={true}
-        onCapture={async (files) => {
-          const targetSlot = cameraSlotKey;
-          setCameraSlotKey(null);
-          if (targetSlot && files?.length) {
-            await handleSelectPhotos(targetSlot, files);
+        onCapture={(files) => {
+          if (cameraSlotKey && files?.length) {
+            handleSelectPhotos(cameraSlotKey, files);
           }
         }}
       />

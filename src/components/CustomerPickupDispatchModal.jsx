@@ -26,9 +26,11 @@ import {
 } from '../services/customerDirectoryService';
 import { getRealPhotos, getGpsAddressDisplay } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
+import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
 import EmailChipInput from './EmailChipInput';
 import CameraCaptureModal from './CameraCaptureModal';
 import ImageLightboxModal from './ImageLightboxModal';
+import PhotoQueueThumbnails from './PhotoQueueThumbnails';
 
 const DISPATCH_PHOTO_SLOTS = [
   { key: 'driver_license_front', label: 'Driver / Worker Valid ID — Front', shortLabel: 'ID Front' },
@@ -75,17 +77,38 @@ export default function CustomerPickupDispatchModal({
   const [customerEmailCc, setCustomerEmailCc] = useState('');
 
   // Photo slots, Timestamp Camera & Lightbox preview
-  const [photosBySlot, setPhotosBySlot] = useState({
-    driver_license_front: [],
-    driver_license_back: [],
-    driver_handover: [],
-    truck_plate: []
-  });
-  const [uploadingSlot, setUploadingSlot] = useState('');
   const [cameraSlotKey, setCameraSlotKey] = useState(null);
   const [lightboxState, setLightboxState] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const photoQueue = usePhotoUploadQueue({
+    mode: 'upload',
+    concurrency: 3,
+    maxPerSlot: MAX_PHOTOS_PER_SLOT,
+    maxTotal: MAX_PHOTOS_PER_SLOT * DISPATCH_PHOTO_SLOTS.length,
+    getStampOptions: () => ({
+      addressText: getGpsAddressDisplay(first) || destinationAddress || '',
+      addressLines: first?.ai_document_metadata?.gps_address?.lines || [],
+      tagText: driverName.trim() || currentUser?.name || 'Dispatch Staff'
+    }),
+    uploadFn: async (file, item) => {
+      const url = await catalogService.uploadPhoto(
+        file,
+        first?.rma_number || 'PICKUP',
+        `customer_pickup_${item.slotKey}`,
+        {
+          rmaType: 'customer_inbound',
+          customerName: destinationName.trim() || first?.store_branch || null,
+          storeBranch: first?.store_branch || null
+        }
+      );
+      if (!url || typeof url !== 'string') {
+        throw new Error('Photo upload did not return a valid image URL.');
+      }
+      return url;
+    }
+  });
 
   // Keep directory in sync for current mode (Live vs. Test Mode isolated)
   useEffect(() => {
@@ -192,12 +215,7 @@ export default function CustomerPickupDispatchModal({
       setSaveToDirectory(true);
     }
 
-    setPhotosBySlot({
-      driver_license_front: [],
-      driver_license_back: [],
-      driver_handover: [],
-      truck_plate: []
-    });
+    photoQueue.resetQueue([]);
   }, [isOpen, first?.id, isTestMode]);
 
   const matchingCustomers = useMemo(() => {
@@ -235,52 +253,17 @@ export default function CustomerPickupDispatchModal({
     setDestinationDropdownOpen(false);
   };
 
-  const handleSlotFiles = async (slotKey, fileList) => {
+  const handleSlotFiles = (slotKey, fileList) => {
     const files = Array.from(fileList || []).filter(Boolean);
     if (!files.length) return;
-    const current = photosBySlot[slotKey] || [];
-    const remaining = MAX_PHOTOS_PER_SLOT - current.length;
-    if (remaining <= 0) {
+    const { added, skipped } = photoQueue.enqueueFiles(files, slotKey);
+    if (added.length === 0 && skipped > 0) {
       setErrorMsg(`Maximum ${MAX_PHOTOS_PER_SLOT} photos allowed per category.`);
-      return;
+    } else if (skipped > 0) {
+      setErrorMsg(`Added ${added.length} photo(s). Maximum ${MAX_PHOTOS_PER_SLOT} photos allowed per category.`);
+    } else {
+      setErrorMsg('');
     }
-    setUploadingSlot(slotKey);
-    setErrorMsg('');
-    try {
-      const uploadedUrls = [];
-      for (const f of files.slice(0, remaining)) {
-        const url = await catalogService.uploadPhoto(
-          f,
-          first?.rma_number || 'PICKUP',
-          `customer_pickup_${slotKey}`,
-          {
-            rmaType: 'customer_inbound',
-            customerName: destinationName.trim() || first?.store_branch || null,
-            storeBranch: first?.store_branch || null
-          }
-        );
-        if (url && typeof url === 'string') {
-          uploadedUrls.push(url);
-        } else {
-          throw new Error('Photo upload did not return a valid image URL.');
-        }
-      }
-      setPhotosBySlot((prev) => ({
-        ...prev,
-        [slotKey]: [...(prev[slotKey] || []), ...uploadedUrls]
-      }));
-    } catch (err) {
-      setErrorMsg(err?.message || 'Failed uploading photo.');
-    } finally {
-      setUploadingSlot('');
-    }
-  };
-
-  const handleRemovePhoto = (slotKey, idx) => {
-    setPhotosBySlot((prev) => ({
-      ...prev,
-      [slotKey]: (prev[slotKey] || []).filter((_, i) => i !== idx)
-    }));
   };
 
   const handleSubmit = async (e) => {
@@ -300,6 +283,20 @@ export default function CustomerPickupDispatchModal({
     setIsSubmitting(true);
     setErrorMsg('');
     try {
+      // Safely finish any in-flight slot uploads before dispatching so zero photos are lost
+      const settled = await photoQueue.waitForPending();
+      const resolvedPhotosBySlot = {
+        driver_license_front: [],
+        driver_license_back: [],
+        driver_handover: [],
+        truck_plate: []
+      };
+      settled.items.forEach((it) => {
+        if (it.remoteUrl && resolvedPhotosBySlot[it.slotKey]) {
+          resolvedPhotosBySlot[it.slotKey].push(it.remoteUrl);
+        }
+      });
+
       let resolvedCustomerDirId = selectedCustomerId || '';
 
       // Quick-save or update Customer Directory if requested
@@ -337,7 +334,7 @@ export default function CustomerPickupDispatchModal({
         notes: notes.trim(),
         customer_email_to: customerEmailTo,
         customer_email_cc: customerEmailCc,
-        photos: photosBySlot,
+        photos: resolvedPhotosBySlot,
         dispatched_by: currentUser?.name || currentUser?.email || 'Admin'
       };
 
@@ -744,9 +741,8 @@ export default function CustomerPickupDispatchModal({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {DISPATCH_PHOTO_SLOTS.map((slot) => {
-                  const urls = photosBySlot[slot.key] || [];
-                  const isUp = uploadingSlot === slot.key;
-                  const atLimit = urls.length >= MAX_PHOTOS_PER_SLOT;
+                  const slotItems = photoQueue.getSlotItems(slot.key);
+                  const atLimit = slotItems.length >= MAX_PHOTOS_PER_SLOT;
                   return (
                     <div
                       key={slot.key}
@@ -758,57 +754,30 @@ export default function CustomerPickupDispatchModal({
                           {slot.label}
                         </span>
                         <span className="text-[10px] font-mono font-bold text-slate-500 shrink-0">
-                          {urls.length}/{MAX_PHOTOS_PER_SLOT}
+                          {slotItems.length}/{MAX_PHOTOS_PER_SLOT}
                         </span>
                       </div>
 
-                      {urls.length > 0 && (
-                        <div className="flex flex-wrap gap-2">
-                          {urls.map((u, idx) => (
-                            <div
-                              key={`${slot.key}-${idx}`}
-                              className="group relative w-16 h-16 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800"
-                            >
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setLightboxState({
-                                    images: urls,
-                                    initialIndex: idx,
-                                    title: slot.label,
-                                    subtitle: `${destinationName || first?.store_branch || 'Customer Pickup'} • Photo ${idx + 1} of ${urls.length}`
-                                  })
-                                }
-                                className="w-full h-full block cursor-pointer relative"
-                                title="Click to preview photo"
-                              >
-                                <img
-                                  src={u}
-                                  alt={`${slot.shortLabel} ${idx + 1}`}
-                                  className="w-full h-full object-cover"
-                                />
-                                <span className="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/35 transition-colors flex items-center justify-center">
-                                  <Eye className="w-4 h-4 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
-                                </span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleRemovePhoto(slot.key, idx)}
-                                className="absolute top-0.5 right-0.5 p-1 rounded-full bg-rose-600 hover:bg-rose-700 text-white shadow cursor-pointer"
-                                title="Remove photo"
-                                aria-label={`Remove ${slot.shortLabel} photo ${idx + 1}`}
-                              >
-                                <Trash2 className="w-2.5 h-2.5" />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                      <PhotoQueueThumbnails
+                        items={slotItems}
+                        onRemove={photoQueue.removeItem}
+                        onRetry={photoQueue.retryItem}
+                        onPreview={(_, idx) =>
+                          setLightboxState({
+                            images: slotItems.map((it) => it.remoteUrl || it.previewUrl).filter(Boolean),
+                            initialIndex: idx,
+                            title: slot.label,
+                            subtitle: `${destinationName || first?.store_branch || 'Customer Pickup'} • Photo ${idx + 1} of ${slotItems.length}`
+                          })
+                        }
+                        size="md"
+                        testIdPrefix={`dispatch-${slot.key}`}
+                      />
 
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          disabled={isUp || atLimit}
+                          disabled={atLimit}
                           data-testid={`dispatch-camera-btn-${slot.key}`}
                           onClick={() => setCameraSlotKey(slot.key)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-xs cursor-pointer disabled:opacity-50"
@@ -819,21 +788,17 @@ export default function CustomerPickupDispatchModal({
 
                         <label
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 ${
-                            isUp || atLimit ? 'opacity-50 pointer-events-none' : 'cursor-pointer'
+                            atLimit ? 'opacity-50 pointer-events-none' : 'cursor-pointer'
                           }`}
                         >
-                          {isUp ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Upload className="w-3.5 h-3.5" />
-                          )}
-                          <span>{isUp ? 'Uploading...' : 'Upload Photo(s)'}</span>
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>Upload Photo(s)</span>
                           <input
                             type="file"
                             accept="image/*"
                             multiple
                             data-testid={`dispatch-upload-input-${slot.key}`}
-                            disabled={isUp || atLimit}
+                            disabled={atLimit}
                             onChange={(e) => {
                               handleSlotFiles(slot.key, e.target.files);
                               e.target.value = '';
@@ -896,12 +861,16 @@ export default function CustomerPickupDispatchModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || Boolean(uploadingSlot)}
+              disabled={isSubmitting}
               data-testid="confirm-dispatch-pickup-btn"
               className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm cursor-pointer disabled:opacity-50"
             >
               {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              <span>{isSubmitting ? 'Dispatching...' : 'Dispatch Pickup Team & Send Email'}</span>
+              <span>
+                {isSubmitting
+                  ? (photoQueue.hasPending ? 'Finishing photo uploads...' : 'Dispatching...')
+                  : 'Dispatch Pickup Team & Send Email'}
+              </span>
             </button>
           </div>
         </form>
@@ -922,11 +891,9 @@ export default function CustomerPickupDispatchModal({
         }}
         tagName={driverName.trim() || currentUser?.name || 'Dispatch Staff'}
         multiple={true}
-        onCapture={async (files) => {
-          const targetSlot = cameraSlotKey;
-          setCameraSlotKey(null);
-          if (targetSlot && files?.length) {
-            await handleSlotFiles(targetSlot, files);
+        onCapture={(files) => {
+          if (cameraSlotKey && files?.length) {
+            handleSlotFiles(cameraSlotKey, files);
           }
         }}
       />

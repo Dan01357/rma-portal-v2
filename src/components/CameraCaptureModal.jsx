@@ -22,7 +22,9 @@ export default function CameraCaptureModal({
   const [liveTime, setLiveTime] = useState(() => formatCameraTimestamp(new Date()));
   const [isStarting, setIsStarting] = useState(false);
   const [cameraError, setCameraError] = useState('');
-  const [isCapturing, setIsCapturing] = useState(false);
+  const [shutterFlash, setShutterFlash] = useState(false);
+  const [capturedThumbs, setCapturedThumbs] = useState([]);
+  const capturedUrlsRef = useRef([]);
   const [localGeo, setLocalGeo] = useState({
     address: gpsLocation?.address || '',
     addressParts: gpsLocation?.addressParts || null,
@@ -44,6 +46,18 @@ export default function CameraCaptureModal({
       longitude: gpsLocation?.longitude ?? prev.longitude
     }));
   }, [gpsLocation?.address, gpsLocation?.addressParts, gpsLocation?.latitude, gpsLocation?.longitude, gpsLocation?.addressLines]);
+
+  // Reset session capture strip & revoke temporary preview URLs when modal opens/closes
+  useEffect(() => {
+    if (!isOpen) {
+      capturedUrlsRef.current.forEach((u) => {
+        try { URL.revokeObjectURL(u); } catch {}
+      });
+      capturedUrlsRef.current = [];
+      setCapturedThumbs([]);
+      setShutterFlash(false);
+    }
+  }, [isOpen]);
 
   // Live ticking Asia/Manila clock while modal is open
   useEffect(() => {
@@ -216,11 +230,12 @@ export default function CameraCaptureModal({
   const resolvedAddressText = fullDisplayAddr || (coordFallback ? `Coords: ${coordFallback}` : 'GPS: Location not captured');
   const resolvedTag = String(tagName || 'Staff').trim();
 
-  const handleCaptureSnap = async () => {
+  const handleCaptureSnap = () => {
     const video = videoRef.current;
-    if (!video || !video.videoWidth || !video.videoHeight || isCapturing) return;
-    setIsCapturing(true);
+    if (!video || !video.videoWidth || !video.videoHeight || isStarting) return;
+
     try {
+      // Grab the current frame synchronously so subsequent taps are NEVER blocked
       const srcW = video.videoWidth;
       const srcH = video.videoHeight;
       const maxDim = Math.max(srcW, srcH);
@@ -231,48 +246,104 @@ export default function CameraCaptureModal({
       const ctx = canvas.getContext('2d');
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
+      // Brief tactile shutter flash feedback (non-blocking)
+      setShutterFlash(true);
+      setTimeout(() => setShutterFlash(false), 130);
+
+      // Stamp corner watermark onto this snapshot canvas immediately
+      const snapTimestamp = formatCameraTimestamp(new Date());
+      const snapAddress = resolvedAddressText;
+      const snapAddressLines = [...(localGeo.addressLines || [])];
+      const snapTag = resolvedTag;
+
       drawWatermarkOverlay(ctx, canvas.width, canvas.height, {
-        timestampText: formatCameraTimestamp(new Date()),
-        addressText: resolvedAddressText,
-        addressLines: localGeo.addressLines,
-        tagText: resolvedTag
+        timestampText: snapTimestamp,
+        addressText: snapAddress,
+        addressLines: snapAddressLines,
+        tagText: snapTag
       });
 
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
-      if (blob && onCapture) {
-        const file = new File([blob], `camera-capture-${Date.now()}.jpg`, {
-          type: 'image/jpeg',
-          lastModified: Date.now()
-        });
-        markFileWatermarked(file);
-        await onCapture([file]);
+      // Async JPEG encode + parent handoff (fire-and-forget so shutter stays instant)
+      const captureSeq = Date.now();
+      const singleMode = !multiple;
+      if (singleMode) {
+        onClose?.();
       }
+
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) return;
+          const file = new File([blob], `camera-capture-${captureSeq}.jpg`, {
+            type: 'image/jpeg',
+            lastModified: Date.now()
+          });
+          markFileWatermarked(file);
+
+          if (!singleMode) {
+            try {
+              const thumbUrl = URL.createObjectURL(file);
+              capturedUrlsRef.current.push(thumbUrl);
+              setCapturedThumbs((prev) => [...prev, { id: captureSeq, url: thumbUrl }]);
+            } catch {}
+          }
+
+          try {
+            const res = onCapture?.([file]);
+            if (res && typeof res.catch === 'function') {
+              res.catch((err) => console.warn('Non-blocking capture handoff warning:', err));
+            }
+          } catch (err) {
+            console.warn('Capture handoff error:', err);
+          }
+        },
+        'image/jpeg',
+        0.9
+      );
     } catch (err) {
       setCameraError(err?.message || 'Could not capture photo frame.');
-    } finally {
-      setIsCapturing(false);
     }
   };
 
-  const handleFallbackFiles = async (e) => {
+  const handleFallbackFiles = (e) => {
     const files = Array.from(e.target.files || []).filter(Boolean);
     if (e.target) e.target.value = '';
     if (files.length === 0 || !onCapture) return;
-    setIsCapturing(true);
-    try {
-      const stamped = [];
-      for (const file of files) {
-        stamped.push(await stampWatermarkOnImage(file, {
-          timestampText: formatCameraTimestamp(new Date()),
-          addressText: resolvedAddressText,
-          addressLines: localGeo.addressLines,
-          tagText: resolvedTag
-        }));
-      }
-      await onCapture(stamped);
-    } finally {
-      setIsCapturing(false);
+
+    const singleMode = !multiple;
+    if (singleMode) {
+      onClose?.();
+    } else {
+      const nextThumbs = files.map((f, idx) => {
+        const u = URL.createObjectURL(f);
+        capturedUrlsRef.current.push(u);
+        return { id: `${Date.now()}-${idx}`, url: u };
+      });
+      setCapturedThumbs((prev) => [...prev, ...nextThumbs]);
     }
+
+    // Stamp asynchronously in background and hand off without locking the UI
+    const snapTimestamp = formatCameraTimestamp(new Date());
+    const snapAddress = resolvedAddressText;
+    const snapAddressLines = [...(localGeo.addressLines || [])];
+    const snapTag = resolvedTag;
+
+    Promise.all(
+      files.map((file) =>
+        stampWatermarkOnImage(file, {
+          timestampText: snapTimestamp,
+          addressText: snapAddress,
+          addressLines: snapAddressLines,
+          tagText: snapTag
+        })
+      )
+    )
+      .then((stamped) => {
+        const res = onCapture(stamped);
+        if (res && typeof res.catch === 'function') {
+          res.catch((err) => console.warn('Non-blocking fallback capture warning:', err));
+        }
+      })
+      .catch((err) => console.warn('Fallback stamp warning:', err));
   };
 
   const modalContent = (
@@ -351,6 +422,10 @@ export default function CameraCaptureModal({
             </div>
           )}
 
+          {shutterFlash && (
+            <div className="absolute inset-0 bg-white/45 pointer-events-none transition-opacity duration-100" />
+          )}
+
           {isStarting && !cameraError && (
             <div className="absolute inset-0 bg-slate-950/70 flex items-center justify-center gap-2 text-xs font-bold text-slate-200">
               <RefreshCw className="w-4 h-4 animate-spin text-emerald-400" />
@@ -378,6 +453,28 @@ export default function CameraCaptureModal({
           </div>
         </div>
 
+        {/* Rapid-Fire Session Strip (Multi-Shot Mode) */}
+        {multiple && capturedThumbs.length > 0 && (
+          <div
+            data-testid="camera-captured-strip"
+            className="px-3.5 py-2 border-t border-slate-800 bg-slate-950/90 flex items-center gap-2 overflow-x-auto"
+          >
+            <span className="text-[10.5px] font-black text-emerald-400 whitespace-nowrap shrink-0">
+              {capturedThumbs.length} captured
+            </span>
+            <div className="flex items-center gap-1.5">
+              {capturedThumbs.slice(-6).map((thumb, idx) => (
+                <img
+                  key={thumb.id || idx}
+                  src={thumb.url}
+                  alt={`Captured ${idx + 1}`}
+                  className="w-9 h-9 rounded-lg object-cover border border-emerald-500/60 shrink-0"
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Footer Controls */}
         <div className="p-3.5 border-t border-slate-800 bg-slate-900 flex flex-wrap items-center justify-between gap-2">
           {cameraError ? (
@@ -394,27 +491,29 @@ export default function CameraCaptureModal({
             </label>
           ) : (
             <span className="text-[11px] font-semibold text-slate-400 hidden sm:inline">
-              Live watermarked viewfinder active
+              {multiple ? 'Rapid-fire capture ready — tap Done when finished' : 'Live watermarked viewfinder active'}
             </span>
           )}
 
           <div className="flex items-center gap-2 ml-auto">
             <button
               type="button"
+              data-testid="camera-done-btn"
               onClick={onClose}
-              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 cursor-pointer"
             >
-              Done
+              {multiple && capturedThumbs.length > 0 ? `Done (${capturedThumbs.length})` : 'Done'}
             </button>
             {!cameraError && (
               <button
                 type="button"
-                disabled={isStarting || isCapturing}
+                data-testid="camera-capture-btn"
+                disabled={isStarting}
                 onClick={handleCaptureSnap}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-lg shadow-emerald-600/25"
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 disabled:opacity-50 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-lg shadow-emerald-600/25 transition-transform"
               >
-                {isCapturing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                <span>{isCapturing ? 'Stamping...' : 'Capture Photo'}</span>
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Capture Photo</span>
               </button>
             )}
           </div>

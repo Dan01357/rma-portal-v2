@@ -294,20 +294,28 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
     }
   };
 
-  const applyWatermarkedProductFile = async (rawFile) => {
+  const applyWatermarkedProductFile = (rawFile) => {
     if (!rawFile) return;
-    const stamped = await stampWatermarkOnImage(rawFile, {
+    // Instant optimistic local preview while watermarking finishes asynchronously
+    setPhotoFile(rawFile);
+    setPhotoPreview(URL.createObjectURL(rawFile));
+    stampWatermarkOnImage(rawFile, {
       tagText: currentUser?.name || 'Admin Catalog'
-    });
-    setPhotoFile(stamped);
-    setPhotoPreview(URL.createObjectURL(stamped));
+    })
+      .then((stamped) => {
+        if (stamped && stamped !== rawFile) {
+          setPhotoFile(stamped);
+          setPhotoPreview(URL.createObjectURL(stamped));
+        }
+      })
+      .catch(() => {});
   };
 
-  const handlePhotoSelect = async (e) => {
+  const handlePhotoSelect = (e) => {
     const file = e.target.files?.[0];
     if (e.target) e.target.value = '';
     if (file) {
-      await applyWatermarkedProductFile(file);
+      applyWatermarkedProductFile(file);
     }
   };
 
@@ -1214,10 +1222,9 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
         onClose={() => setIsCameraOpen(false)}
         title="Product Photo — Live Camera"
         tagName={currentUser?.name || 'Admin Catalog'}
-        onCapture={async (files) => {
+        onCapture={(files) => {
           if (files?.[0]) {
-            await applyWatermarkedProductFile(files[0]);
-            setIsCameraOpen(false);
+            applyWatermarkedProductFile(files[0]);
           }
         }}
       />

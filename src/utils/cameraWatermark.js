@@ -213,3 +213,28 @@ export async function stampWatermarkOnFiles(filesInput, options = {}) {
   }
   return out;
 }
+
+/**
+ * Stamps multiple files concurrently (default concurrency = 3) while preserving input order.
+ */
+export async function stampWatermarkOnFilesConcurrent(filesInput, options = {}, concurrency = 3) {
+  const list = Array.from(filesInput || []).filter(Boolean);
+  if (list.length <= 1) {
+    return stampWatermarkOnFiles(list, options);
+  }
+  const results = new Array(list.length);
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < list.length) {
+      const idx = cursor;
+      cursor += 1;
+      const file = list[idx];
+      results[idx] = isFileWatermarked(file)
+        ? file
+        : await stampWatermarkOnImage(file, options);
+    }
+  };
+  const workers = Array.from({ length: Math.min(Math.max(1, concurrency), list.length) }, () => worker());
+  await Promise.all(workers);
+  return results;
+}

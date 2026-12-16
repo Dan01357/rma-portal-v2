@@ -2319,14 +2319,17 @@ export default function CustomerHubTab({
       reports={warehouseReceiptReports || []}
       isTestMode={isTestMode}
       currentUser={currentUser}
-      onCompleted={({ receiptSummary }) => {
+      onCompleted={({ receiptSummary, pendingPhotoCount = 0 }) => {
         clearReportsSelection();
         const incomplete = (receiptSummary || []).filter((s) => !s.isComplete).length;
+        const bgPhotoSuffix = pendingPhotoCount > 0
+          ? ` ${pendingPhotoCount} photo${pendingPhotoCount === 1 ? '' : 's'} uploading in background — email will send automatically once attached.`
+          : ' Email sent.';
         setHubActionBanner({
           type: incomplete > 0 ? 'info' : 'success',
           message: incomplete > 0
-            ? `Warehouse receipt logged (${incomplete} RMA incomplete — blocked until completed). Email sent.`
-            : 'All items confirmed Complete Received at Warehouse. Ready for resolution. Email sent.'
+            ? `Warehouse receipt logged (${incomplete} RMA incomplete — blocked until completed).${bgPhotoSuffix}`
+            : `All items confirmed Complete Received at Warehouse. Ready for resolution.${bgPhotoSuffix}`
         });
       }}
     />
