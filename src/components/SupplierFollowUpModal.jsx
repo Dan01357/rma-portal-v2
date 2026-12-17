@@ -478,7 +478,7 @@ export default function SupplierFollowUpModal({
             <div className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-[11px] text-sky-900 dark:text-sky-200 flex items-start gap-2">
               <Mail className="w-4 h-4 shrink-0 text-sky-600 mt-0.5" />
               <span>
-                <strong>Internal Employees Only (Supplier Email Pending):</strong> Daily follow-ups will still send reminders to your internal team until a Supplier Email (To) is added here or via <code>.xlsx</code> reply.
+                <strong>Internal Employees Only (Supplier Email Pending):</strong> The Step 2 pickup window notice will still send to your internal team until a Supplier Email (To) is added here or via <code>.xlsx</code> reply.
               </span>
             </div>
           )}
@@ -495,7 +495,7 @@ export default function SupplierFollowUpModal({
               <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 cursor-pointer">
                 <input
                   type="checkbox"
-                  aria-label="Auto Daily Follow-Up (10-Day SLA)"
+                  aria-label="10-Day Pickup Window & Auto-Dispose SLA"
                   checked={followUpEnabled}
                   onChange={(e) => setFollowUpEnabled(e.target.checked)}
                   className="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
@@ -503,10 +503,10 @@ export default function SupplierFollowUpModal({
                 <div className="space-y-0.5">
                   <div className="font-black text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-amber-600" />
-                    <span>Auto Daily Follow-Up (10-Day SLA): {followUpEnabled ? 'ON' : 'OFF'}</span>
+                    <span>10-Day Pickup Window &amp; Auto-Dispose SLA: {followUpEnabled ? 'ON' : 'OFF'}</span>
                   </div>
                   <p className="text-[11px] text-amber-900/80 dark:text-amber-300/80 leading-relaxed">
-                    Starts a <strong>10-calendar-day pickup countdown</strong> (Asia/Manila). Sends daily pickup reminder emails, stops immediately when Picked Up / Closed, and marks overdue items <strong>Scrapped / Disposed</strong> after Day 10 (notifying internal employees only).
+                    Starts a <strong>10-calendar-day pickup countdown</strong> (Asia/Manila). Sends the Step 2 pickup window notice <strong>once</strong> at Day 1 (not repeated daily), stops immediately when Picked Up / Closed, and marks overdue items <strong>Scrapped / Disposed</strong> after Day 10.
                   </p>
                 </div>
               </label>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
-  X, DollarSign, RefreshCw, Trash2, PackageCheck, Truck, Camera,
+  X, Banknote, RefreshCw, Trash2, PackageCheck, Truck, Camera,
   Upload, CheckCircle2, AlertTriangle, Loader2, FileCheck2, Sparkles,
   ArrowLeft, ArrowRight, ArrowRightLeft, Building2, UserCheck, Settings2, Clock, Mail,
   Plus, Search
@@ -53,7 +53,7 @@ function getFourOptions(isSupplierStream) {
         title: 'Return to supplier for Debit Claim',
         subtitle: 'We return these items to the supplier so we get our money back or lessen our next order balance.',
         badge: 'Money Back / Debit Claim',
-        icon: DollarSign,
+        icon: Banknote,
         needsPickupForm: true,
         formType: 'debit'
       },
@@ -93,7 +93,7 @@ function getFourOptions(isSupplierStream) {
       title: 'Customer Credit Memo / Return Handover',
       subtitle: 'Returned items accepted from customer for Credit Memo or account deduction with verification.',
       badge: 'Credit / Return',
-      icon: DollarSign,
+      icon: Banknote,
       needsPickupForm: true,
       formType: 'debit'
     },
@@ -1368,6 +1368,7 @@ export default function SimpleSupplierRtvWizardModal({
       const pickedUpAtIso = existingPickup.picked_up_at || nowIso;
 
       const dbUpdatedList = [];
+      const firstTimeSupplierPickupIds = new Set();
       for (let idx = 0; idx < targetsToSave.length; idx++) {
         const rep = targetsToSave[idx];
         const repMeta = (rep.ai_document_metadata && typeof rep.ai_document_metadata === 'object')
@@ -1376,6 +1377,18 @@ export default function SimpleSupplierRtvWizardModal({
         const repPickup = (repMeta.supplier_pickup && typeof repMeta.supplier_pickup === 'object')
           ? repMeta.supplier_pickup
           : {};
+        const repFollowUp = (repMeta.follow_up && typeof repMeta.follow_up === 'object')
+          ? repMeta.follow_up
+          : {};
+        const isFirstTimeSupplierPickup = Boolean(
+          isSupplierStream &&
+          sendPickupEmail &&
+          !repPickup.picked_up_at &&
+          !repFollowUp.case_closed_email_sent_at
+        );
+        if (isFirstTimeSupplierPickup) {
+          firstTimeSupplierPickupIds.add(rep.id);
+        }
 
         const pickupPayload = {
           ...repPickup,
@@ -1436,6 +1449,7 @@ export default function SimpleSupplierRtvWizardModal({
           appendPhotoUrls: newPhotoUrls,
           auditAction: repPickup.picked_up_at ? 'PICKUP_DETAILS_UPDATED' : (isSupplierStream ? 'SUPPLIER_DRIVER_PICKUP_VERIFIED' : 'CUSTOMER_RESOLUTION_FINALIZED'),
           auditNote: isSupplierStream ? supplierAuditNote : customerAuditNote,
+          markCaseClosedEmailSent: isFirstTimeSupplierPickup,
           metadataPatch: {
             simple_rtv_disposition: activeOpt.id,
             simple_rtv_label: activeOpt.title,
@@ -1537,6 +1551,26 @@ export default function SimpleSupplierRtvWizardModal({
           });
         } catch (mailErr) {
           console.warn('Non-blocking error sending pickup notification email:', mailErr);
+        }
+
+        // Step 4 (RMA Closed): Send Thank You / Case Closed email once on first-time Supplier RTV pickup
+        if (isSupplierStream && firstTimeSupplierPickupIds.size > 0) {
+          const newlyClosedReps = dbUpdatedList.filter((r) => firstTimeSupplierPickupIds.has(r.id));
+          for (const closedRep of newlyClosedReps) {
+            try {
+              await notificationService.sendCaseClosedThankYouEmail({
+                report: closedRep,
+                allReports,
+                catalogProducts,
+                actorName: cleanProcessedBy,
+                pickedUpBy: driverName.trim() || cleanProcessedBy,
+                closeReason: `${activeOpt.title}${resolvedClaimNumber ? ` (${resolvedClaimNumber})` : ''}`,
+                isTestMode: isTest
+              });
+            } catch (closeMailErr) {
+              console.warn('Non-blocking error sending Step 4 Case Closed Thank You email:', closeMailErr);
+            }
+          }
         }
       }
 
@@ -1661,7 +1695,7 @@ export default function SimpleSupplierRtvWizardModal({
             {linkedStreamInfo.hasLinkedPair && (
               <div
                 data-testid="wizard-linked-stream-banner"
-                className={`p-3 rounded-xl border-2 flex flex-wrap items-center justify-between gap-2.5 ${
+                className={`p-3 rounded-xl border-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
                   isSupplierStream
                     ? 'bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-purple-700'
                     : 'bg-blue-50 dark:bg-blue-950/40 border-blue-300 dark:border-blue-700'
@@ -1670,20 +1704,20 @@ export default function SimpleSupplierRtvWizardModal({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider leading-tight ${
                         isSupplierStream
                           ? 'bg-purple-600 text-white'
                           : 'bg-blue-600 text-white'
                       }`}
                     >
-                      <ArrowRightLeft className="w-3 h-3" />
-                      {isSupplierStream ? 'Supplier RTV Resolution (Supplier Accounting)' : 'Customer Hub Resolution (Customer Accounting)'}
+                      <ArrowRightLeft className="w-3 h-3 shrink-0" />
+                      <span>{isSupplierStream ? 'Supplier RTV Resolution (Supplier Accounting)' : 'Customer Hub Resolution (Customer Accounting)'}</span>
                     </span>
                     <span className="text-[11px] font-mono font-bold text-slate-600 dark:text-slate-300">
                       Linked RMA: {linkedStreamInfo.linkedRmaNumber || rmaNumber}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-700 dark:text-slate-300 mt-1">
+                  <p className="text-[11px] text-slate-700 dark:text-slate-300 mt-1 leading-relaxed">
                     {isSupplierStream
                       ? 'You are editing the Supplier RTV accounting flow (Debit Claim / Supplier Replacement). Switch if you meant to settle the Customer Hub return.'
                       : 'You are editing the Customer Hub accounting flow (Credit Memo / Customer Replacement). Switch if you meant to process the Supplier RTV claim.'}
@@ -1694,13 +1728,13 @@ export default function SimpleSupplierRtvWizardModal({
                     type="button"
                     data-testid="wizard-switch-stream-btn"
                     onClick={() => onSwitchStream(linkedCounterpartReports)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer shrink-0 ${
+                    className={`w-full sm:w-auto px-3 py-2 sm:py-1.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer shrink-0 ${
                       isSupplierStream
                         ? 'bg-blue-600 hover:bg-blue-500 text-white'
                         : 'bg-purple-600 hover:bg-purple-500 text-white'
                     }`}
                   >
-                    <ArrowRightLeft className="w-3.5 h-3.5" />
+                    <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
                     <span>
                       {isSupplierStream ? 'Switch to Customer Hub Resolution' : 'Switch to Supplier RTV Resolution'}
                     </span>
@@ -1994,6 +2028,7 @@ export default function SimpleSupplierRtvWizardModal({
                 report={activeReport}
                 catalogProducts={catalogProducts}
                 compact={true}
+                defaultCollapsed={true}
                 isResettingTimeline={isResettingTimeline}
                 onResetTimeline={async () => {
                   const targets = workingBatchReports.filter(Boolean);
@@ -2110,19 +2145,6 @@ export default function SimpleSupplierRtvWizardModal({
             {/* STEP 1: 4 Simple Choices */}
             {step === 'choose' && (
               <div className="space-y-4">
-                {hasMissingPrices && (
-                  isAccountingFormDisposition(chosenOptionObj) ||
-                  (currentOutcome.hasDecision && isAccountingFormDisposition(currentOutcome))
-                ) && (
-                  <MissingUnitPriceGuardCard
-                    missingItems={missingPriceItems}
-                    formLabel={activeAccountingFormLabel}
-                    actorName={processedBy.trim() || activeUser?.name || 'Staff'}
-                    canEdit={true}
-                    onSavedPrices={handleInlinePricesPatched}
-                    testIdPrefix="wizard-missing-price"
-                  />
-                )}
                 <div>
                   <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
                     What do you want to do with this item?
@@ -2173,6 +2195,21 @@ export default function SimpleSupplierRtvWizardModal({
                     );
                   })}
                 </div>
+
+                {/* Inline Missing Unit Price Blocker directly above Action Strip so 4 choices stay above the fold */}
+                {hasMissingPrices && (
+                  isAccountingFormDisposition(chosenOptionObj) ||
+                  (currentOutcome.hasDecision && isAccountingFormDisposition(currentOutcome))
+                ) && (
+                  <MissingUnitPriceGuardCard
+                    missingItems={missingPriceItems}
+                    formLabel={activeAccountingFormLabel}
+                    actorName={processedBy.trim() || activeUser?.name || 'Staff'}
+                    canEdit={true}
+                    onSavedPrices={handleInlinePricesPatched}
+                    testIdPrefix="wizard-missing-price"
+                  />
+                )}
 
                 {/* Action Strip once an Option is Selected */}
                 {chosenOptionObj && (
@@ -2336,6 +2373,18 @@ export default function SimpleSupplierRtvWizardModal({
                   </button>
                 </div>
 
+                {/* Mandatory Unit Price Safeguard at top of Step 2 so release blocker is immediately visible */}
+                {hasMissingPrices && (
+                  <MissingUnitPriceGuardCard
+                    missingItems={missingPriceItems}
+                    formLabel={activeAccountingFormLabel}
+                    actorName={processedBy.trim() || activeUser?.name || 'Staff'}
+                    canEdit={true}
+                    onSavedPrices={handleInlinePricesPatched}
+                    testIdPrefix="wizard-step2-missing-price"
+                  />
+                )}
+
                 {/* Party Name * + Party Email To + CC(s) */}
                 <div className={`p-4 rounded-xl border-2 space-y-3 ${supplierMissing
                   ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-400 dark:border-amber-600'
@@ -2416,6 +2465,15 @@ export default function SimpleSupplierRtvWizardModal({
                         defaultExpanded={false}
                         isTestMode={isTest}
                         title="Base Internal / Finance Email Recipients"
+                        description={
+                          isSupplierStream
+                            ? (selectedOption === 'supplier_exchange'
+                              ? 'Vendor pickup verification with signed Replacement / Exchange PDF attachment & photos.'
+                              : 'Vendor pickup verification with signed Debit Claim PDF attachment & photos.')
+                            : (selectedOption === 'customer_exchange'
+                              ? 'Customer return confirmation with Buffer Replacement / Exchange PDF attachment.'
+                              : 'Customer return confirmation with Credit Memo / Return Handover PDF attachment.')
+                        }
                         extraHint={
                           isSupplierStream
                             ? 'Any Supplier Email To / CC entered above merges cleanly with these base recipients.'
@@ -2711,18 +2769,6 @@ export default function SimpleSupplierRtvWizardModal({
                     </p>
                   </div>
                 </label>
-
-                {/* Mandatory Unit Price Safeguard before releasing accounting form */}
-                {hasMissingPrices && (
-                  <MissingUnitPriceGuardCard
-                    missingItems={missingPriceItems}
-                    formLabel={activeAccountingFormLabel}
-                    actorName={processedBy.trim() || activeUser?.name || 'Staff'}
-                    canEdit={true}
-                    onSavedPrices={handleInlinePricesPatched}
-                    testIdPrefix="wizard-step2-missing-price"
-                  />
-                )}
 
                 {/* Final Confirm Button */}
                 <button

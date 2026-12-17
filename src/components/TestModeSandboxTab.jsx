@@ -149,7 +149,7 @@ export default function TestModeSandboxTab({
       activeCount++;
       if (wf.isExpiredAfter10Days) {
         dueDisposeCount++;
-      } else if (wf.calendarDay >= 1 && !wf.alreadySentToday) {
+      } else if (wf.isStep2Due) {
         dueStepCount++;
       }
       if (!wf.isExpiredAfter10Days) {

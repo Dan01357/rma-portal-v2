@@ -82,7 +82,10 @@ export default function ExternalEmailDeliveryCard({
     const mapField = partyKind === 'supplier' ? 'supplierEmailTypes' : 'customerEmailTypes';
     const masterField = partyKind === 'supplier' ? 'supplierExternalEmailsEnabled' : 'customerExternalEmailsEnabled';
     const currentMap = config[mapField] || {};
-    const nextVal = currentMap[typeDef.id] === false;
+    const currentOn = typeof currentMap[typeDef.id] === 'boolean'
+      ? currentMap[typeDef.id]
+      : typeDef.defaultEnabled !== false;
+    const nextVal = !currentOn;
     const nextConfig = {
       ...config,
       [mapField]: {
@@ -95,7 +98,9 @@ export default function ExternalEmailDeliveryCard({
     await persistConfig(
       nextConfig,
       (saved) => {
-        const isEnabled = saved[mapField]?.[typeDef.id] !== false;
+        const isEnabled = typeof saved[mapField]?.[typeDef.id] === 'boolean'
+          ? saved[mapField][typeDef.id]
+          : typeDef.defaultEnabled !== false;
         const masterOn = Boolean(saved[masterField]);
         if (isEnabled && !masterOn) {
           return `"${typeDef.label}" set to Enabled for ${scopeLabel}. Turn ON "${masterLabel}" above to activate external delivery.`;
@@ -126,8 +131,9 @@ export default function ExternalEmailDeliveryCard({
 
   const supplierTypesMap = config.supplierEmailTypes || {};
   const customerTypesMap = config.customerEmailTypes || {};
-  const enabledSupplierTypeCount = SUPPLIER_EXTERNAL_EMAIL_TYPES.filter((t) => supplierTypesMap[t.id] !== false).length;
-  const enabledCustomerTypeCount = CUSTOMER_EXTERNAL_EMAIL_TYPES.filter((t) => customerTypesMap[t.id] !== false).length;
+  const isTypeOn = (map, def) => (typeof map[def.id] === 'boolean' ? map[def.id] : def.defaultEnabled !== false);
+  const enabledSupplierTypeCount = SUPPLIER_EXTERNAL_EMAIL_TYPES.filter((t) => isTypeOn(supplierTypesMap, t)).length;
+  const enabledCustomerTypeCount = CUSTOMER_EXTERNAL_EMAIL_TYPES.filter((t) => isTypeOn(customerTypesMap, t)).length;
 
   const renderTypeRows = (partyKind, typeDefs, typeMap, masterEnabled) => {
     const enabledCount = partyKind === 'supplier' ? enabledSupplierTypeCount : enabledCustomerTypeCount;
@@ -161,7 +167,7 @@ export default function ExternalEmailDeliveryCard({
 
         <div className="space-y-1.5">
           {typeDefs.map((typeDef) => {
-            const typeOn = typeMap[typeDef.id] !== false;
+            const typeOn = isTypeOn(typeMap, typeDef);
             const effectiveActive = masterEnabled && typeOn;
             const badgeText = effectiveActive
               ? 'Enabled'

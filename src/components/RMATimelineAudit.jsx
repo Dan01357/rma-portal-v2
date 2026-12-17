@@ -135,12 +135,12 @@ export default function RMATimelineAudit({
     if (action === 'FOLLOWUP_EMAIL_SENT') {
       events.push({
         id: `followup_${idx}_${entry.timestamp || ''}`,
-        title: '10-Day SLA Follow-Up Reminder Sent',
+        title: 'Step 2 — 10-Day Pickup Window Notice Sent',
         timestamp: entry.timestamp || report.updated_at,
-        actor: entry.actor || 'Daily Follow-Up Scheduler',
+        actor: entry.actor || '10-Day SLA Milestone Scheduler',
         icon: Mail,
         color: 'bg-amber-600 text-white',
-        details: entry.note || 'Follow-up email dispatched',
+        details: entry.note || 'Step 2 10-day pickup window notice dispatched',
         badge: 'FOLLOWUP_EMAIL_SENT'
       });
     } else if (action === 'AUTO_DISPOSED_AFTER_10_DAYS') {
@@ -148,7 +148,7 @@ export default function RMATimelineAudit({
         id: `autodisp_${idx}_${entry.timestamp || ''}`,
         title: 'Auto-Scrapped After 10 Calendar Days',
         timestamp: entry.timestamp || report.updated_at,
-        actor: entry.actor || 'Daily Follow-Up Scheduler',
+        actor: entry.actor || '10-Day SLA Milestone Scheduler',
         icon: AlertTriangle,
         color: 'bg-rose-600 text-white',
         details: entry.note || '10-day SLA expired without pickup; moved to Disposal / Scrap Area',

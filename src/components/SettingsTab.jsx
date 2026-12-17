@@ -2750,7 +2750,7 @@ export default function SettingsTab({
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Automated backend scheduler sends daily pickup reminders up to Day 10, stops on pickup/case close, and auto-scraps overdue unclaimed items after Day 10.
+                Automated backend scheduler sends a one-time Step 2 pickup window notice at Day 1 (not repeated daily), stops on pickup/case close, and auto-disposes overdue unclaimed items after Day 10.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -2789,7 +2789,7 @@ export default function SettingsTab({
             <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
-                aria-label="Auto Daily Follow-Up Enabled"
+                aria-label="Auto Step 2 & Auto-Dispose Enabled"
                 checked={followUpConfig.autoEnabled !== false}
                 onChange={(e) => {
                   followUpDirtyRef.current = true;
@@ -2797,7 +2797,7 @@ export default function SettingsTab({
                 }}
                 className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
               />
-              <span>Auto-Send Daily Follow-Ups (10-Day SLA)</span>
+              <span>Auto-Send Step 2 Window Notice &amp; Auto-Dispose (10-Day SLA)</span>
             </label>
             <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
@@ -2833,8 +2833,8 @@ export default function SettingsTab({
             compact={true}
             defaultExpanded={false}
             isTestMode={isTestMode}
-            title="10-Day Pickup Follow-Up — Extra Internal CCs"
-            description="Triggered daily (Day 1–Day 10) for unpicked RMAs. Primary TO is automatically the assigned Supplier email (from Supplier Directory); addresses here are added as extra internal CCs (or fallback TO when no supplier email is set)."
+            title="Step 2 (10-Day Pickup Window) — Extra Internal CCs"
+            description="Sent once at Day 1 (start of the 10-day pickup window; not repeated daily). Primary TO is automatically the assigned Supplier email (from Supplier Directory); addresses here are added as extra internal CCs (or fallback TO when no supplier email is set)."
           />
 
           <EmailRecipientsEditor
@@ -2842,8 +2842,8 @@ export default function SettingsTab({
             compact={true}
             defaultExpanded={false}
             isTestMode={isTestMode}
-            title="10-Day Auto-Dispose Alerts (Internal Only)"
-            description="Triggered automatically after Day 10 when an unclaimed RMA is auto-scrapped. Delivered to internal staff only — never emailed to external suppliers."
+            title="10-Day Auto-Dispose Alerts (Internal Default)"
+            description="Triggered automatically after Day 10 when an unclaimed Supplier RTV is auto-disposed. Sent to internal staff only by default; external supplier delivery is OFF unless explicitly enabled in External Email Delivery Controls."
           />
         </div>
 
@@ -2864,7 +2864,7 @@ export default function SettingsTab({
                   </span>
                 </div>
                 <p className="text-[11px] text-amber-900/90 dark:text-amber-300/90 mt-0.5">
-                  Accelerate simulated &ldquo;days&rdquo; into seconds/minutes so you can test Day 1 → Day 10 follow-up emails and Day 10 Auto-Dispose end-to-end in minutes. <strong>Strictly isolated to Test Mode Sandbox RMAs only — Live Production RMAs NEVER accelerate.</strong>
+                  Accelerate simulated &ldquo;days&rdquo; into seconds/minutes so you can test the one-time Step 2 notice (Day 1), Pickup → Step 4 Closed, and Day 10 Auto-Dispose end-to-end in minutes. <strong>Strictly isolated to Test Mode Sandbox RMAs only — Live Production RMAs NEVER accelerate.</strong>
                 </p>
               </div>
               <button
@@ -3149,7 +3149,7 @@ export default function SettingsTab({
           </div>
         </div>
 
-        {/* PANEL 2: Outbound 10-Day Daily Follow-Up & Auto-Dispose Scheduler Health & Logs */}
+        {/* PANEL 2: Outbound 10-Day Milestone SLA & Auto-Dispose Scheduler Health & Logs */}
         <div
           data-testid="followup-scheduler-logs-panel"
           className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 text-xs"
@@ -3158,13 +3158,13 @@ export default function SettingsTab({
             <div>
               <div className="font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-1.5 flex-wrap">
                 <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span>Outbound 10-Day Daily Follow-Up &amp; Auto-Dispose — Health &amp; Logs</span>
+                <span>Outbound 10-Day Milestone SLA &amp; Auto-Dispose — Health &amp; Logs</span>
                 <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 uppercase">
-                  Outgoing SLA Reminders
+                  Step 2 &amp; Auto-Dispose
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Monitors scheduled and manual outbound Day 1–Day 10 pickup follow-up emails and &gt;10-day Auto-Dispose closures (completely separate from incoming IMAP Excel reply updates above).
+                Monitors scheduled and manual outbound one-time Step 2 pickup window notices (Day 1) and &gt;10-day Auto-Dispose closures (completely separate from incoming IMAP Excel reply updates above).
               </p>
             </div>
             <button

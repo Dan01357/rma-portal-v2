@@ -171,10 +171,10 @@ test('handleDailyFollowUp: Pending Assignment RMA stays internal-only (NEVER ema
     quantity: 1,
     status: 'pending',
     photos: ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='],
-    created_at: '2026-12-09T02:00:00.000Z', // 1 hour old
+    created_at: '2026-12-08T02:00:00.000Z', // Day 1 (yesterday)
     ai_document_metadata: {
       media_upload_pending: false,
-      follow_up: { enabled: true, started_at: '2026-12-09T02:00:00.000Z' }
+      follow_up: { enabled: true, started_at: '2026-12-08T02:00:00.000Z' }
     }
   };
 

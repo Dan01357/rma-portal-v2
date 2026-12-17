@@ -536,6 +536,19 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
     ? (sameSimConfig && lastSentSimDay >= calendarDay)
     : (lastSentPhtDate === todayManila);
   const sentCount = Number(followUpMeta.sent_count || 0);
+  const step2EmailSentAt = followUpMeta.step2_email_sent_at || followUpMeta.last_sent_at || null;
+  const step2EmailSentDay =
+    followUpMeta.step2_email_sent_day !== undefined && followUpMeta.step2_email_sent_day !== null
+      ? Number(followUpMeta.step2_email_sent_day)
+      : (followUpMeta.last_sent_day !== undefined && followUpMeta.last_sent_day !== null
+          ? Number(followUpMeta.last_sent_day)
+          : (sameSimConfig && lastSentSimDay !== null ? lastSentSimDay : null));
+  const step2EmailSent = Boolean(
+    followUpMeta.step2_email_sent_at ||
+    sentCount > 0 ||
+    (isAcceleratedTestSla && Array.isArray(followUpMeta.sent_sim_days) && followUpMeta.sent_sim_days.length > 0)
+  );
+  const isStep2Due = Boolean(isCountdownActive && !isExpiredAfter10Days && calendarDay >= 1 && !step2EmailSent);
 
   const nextStepInSeconds = isAcceleratedTestSla && isCountdownActive && !isExpiredAfter10Days
     ? Math.max(0, (calendarDay + 1) * testStepIntervalSeconds - elapsedSeconds)
@@ -660,7 +673,7 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
         state = 'halted';
       } else if (wasPickedUpLater) {
         statusText = wasDispatched
-          ? (isAcceleratedTestSla ? 'No — Simulated follow-up dispatched' : 'No — Daily follow-up dispatched')
+          ? (isAcceleratedTestSla ? 'Step 2 Notice Sent (Simulated)' : 'Step 2 Notice Sent (10-Day Window Started)')
           : 'No — Not picked up yet';
         state = wasDispatched ? 'dispatched' : 'past';
       } else if (exceededAfter10) {
@@ -670,7 +683,7 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
           state = 'expired';
         } else {
           statusText = wasDispatched
-            ? (isAcceleratedTestSla ? 'No — Simulated follow-up dispatched' : 'No — Daily follow-up dispatched')
+            ? (isAcceleratedTestSla ? 'Step 2 Notice Sent (Simulated)' : 'Step 2 Notice Sent (10-Day Window Started)')
             : 'No — Not picked up';
           state = 'past';
         }
@@ -679,7 +692,7 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
         state = isScrapped ? 'expired' : 'picked_up';
       } else if (wasClosedNonPickupLater) {
         statusText = wasDispatched
-          ? (isAcceleratedTestSla ? 'No — Simulated follow-up dispatched' : 'No — Daily follow-up dispatched')
+          ? (isAcceleratedTestSla ? 'Step 2 Notice Sent (Simulated)' : 'Step 2 Notice Sent (10-Day Window Started)')
           : 'No — Not picked up';
         state = wasDispatched ? 'dispatched' : 'past';
       } else if (isClosed) {
@@ -687,7 +700,7 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
         state = 'halted';
       } else if (d <= currentDayFromReport) {
         if (wasDispatched) {
-          statusText = isAcceleratedTestSla ? 'No — Simulated follow-up dispatched' : 'No — Daily follow-up dispatched';
+          statusText = isAcceleratedTestSla ? 'Step 2 Notice Sent (Simulated)' : 'Step 2 Notice Sent (10-Day Window Started)';
           state = 'dispatched';
         } else {
           statusText = 'No — Waiting for pickup';
@@ -735,6 +748,10 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
     lastSentPhtDate,
     lastSentSimDay,
     sentCount,
+    step2EmailSent,
+    step2EmailSentAt,
+    step2EmailSentDay,
+    isStep2Due,
     isAcceleratedTestSla,
     testStepIntervalSeconds,
     elapsedSeconds,
@@ -828,6 +845,10 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
     lastSentSimDay,
     alreadySentToday,
     sentCount,
+    step2EmailSent,
+    step2EmailSentAt,
+    step2EmailSentDay,
+    isStep2Due,
     pickedUpAtIso,
     pickedUpAtYmd: step3.dateYmd,
     caseClosedAtIso,
@@ -981,7 +1002,7 @@ export function buildFollowUpEmailStatusLine({ report, calendarDay, now = new Da
   if (rawDay > FOLLOW_UP_MAX_DAYS) {
     return `${monthDayYr} - Day ${rawDay} of ${FOLLOW_UP_MAX_DAYS} ${actionPhrase} (SLA Window Exceeded)`;
   }
-  return `${monthDayYr} - Day ${clampedDay} of ${FOLLOW_UP_MAX_DAYS} ${actionPhrase}`;
+  return `${monthDayYr} - Step 2: 10-Day Pickup Window Started (Day ${clampedDay} of ${FOLLOW_UP_MAX_DAYS} ${actionPhrase})`;
 }
 
 export function buildFollowUpEmailSubject({ report, supplierName, prefix = 'RMA', isTestMode = false }) {
@@ -1094,7 +1115,7 @@ export function renderWorkflowStepsHtml(wf) {
     </table>
 
     ${days.length > 0 ? `
-    <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 14px 0 6px;">Step 2 Daily Pickup Tracker — Day 0 to Day 10 (Format: MMM DD, YYYY • HHMM)</div>
+    <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: #475569; margin: 14px 0 6px;">Step 2 — 10-Day Pickup Window Tracker — Day 0 to Day 10 (Format: MMM DD, YYYY • HHMM)</div>
     <table style="width: 100%; border-collapse: collapse; font-size: 11px; border: 1px solid #e2e8f0;">
       <thead>
         <tr>
@@ -1317,8 +1338,8 @@ export function buildFollowUpEmailContent({
     : '';
 
   const introHtml = wf.isSupplierStream
-    ? `This is a daily follow-up for RMA <strong>${escapeHtml(taggedRma)}</strong> (${daysRemaining} calendar day(s) remaining in the 10-day pickup window).`
-    : `This is a daily follow-up for RMA <strong>${escapeHtml(taggedRma)}</strong> (${daysRemaining} calendar day(s) remaining in the 10-day handover window).`;
+    ? `This is your <strong>Step 2 notice</strong> confirming the 10-calendar-day pickup window for RMA <strong>${escapeHtml(taggedRma)}</strong> (${daysRemaining} calendar day(s) remaining). This notice is sent once at the start of Step 2 and will not repeat daily.`
+    : `This is your <strong>Step 2 notice</strong> confirming the 10-calendar-day handover window for RMA <strong>${escapeHtml(taggedRma)}</strong> (${daysRemaining} calendar day(s) remaining). This notice is sent once at the start of Step 2 and will not repeat daily.`;
 
   const calloutHtml = `
     <div style="margin-bottom: 8px;"><strong>Status:</strong> ${escapeHtml(statusLine)}</div>
@@ -1392,6 +1413,7 @@ export function buildAutoDisposedEmailContent({
   workflow = null,
   actualRecipients = null,
   liveRecipientsPreview = null,
+  externalSupplierIncluded = false,
   isTestMode = false,
   sandboxEmail = DEFAULT_SANDBOX_EMAIL,
   now = new Date()
@@ -1399,9 +1421,10 @@ export function buildAutoDisposedEmailContent({
   const wf = workflow || computeFourStepWorkflow(report, catalogProducts, { now });
   const rmaNumber = report?.rma_number || report?.rmaNumber || 'RMA-PENDING';
   const partyName = wf.isSupplierStream ? wf.party.supplierName : (wf.party.supplierName !== 'Pending Assignment' ? wf.party.supplierName : wf.party.customerBranch);
+  const internalOnlySuffix = externalSupplierIncluded ? '' : ' — Internal Only';
   const rawSub = wf.isSupplierStream
-    ? `[Auto-Disposed >10 Days] ${rmaNumber}: Unclaimed Supplier Bad Order Disposed (${partyName}) — Internal Only`
-    : `[Auto-Closed >10 Days] ${rmaNumber}: 10-Day Handover Window Elapsed (${partyName}) — Internal Only`;
+    ? `[Auto-Disposed >10 Days] ${rmaNumber}: Unclaimed Supplier Bad Order Disposed (${partyName})${internalOnlySuffix}`
+    : `[Auto-Closed >10 Days] ${rmaNumber}: 10-Day Handover Window Elapsed (${partyName})${internalOnlySuffix}`;
   const subject = formatTestEmailSubject(rawSub, isTestMode);
 
   const { rows, photos, tableHtml, photosHtml } = renderItemsAndPhotosHtml(report, allReports, catalogProducts);
@@ -1415,6 +1438,16 @@ export function buildAutoDisposedEmailContent({
   const step1Mdy = formatMonthDayYear(wf.step1.dateYmd || wf.startedAtIso) || wf.step1.dateYmd;
   const step4Mdy = formatMonthDayYear(wf.step4.dateYmd || now) || getManilaDateYmd(now);
 
+  const badgeText = externalSupplierIncluded
+    ? (isTestMode ? '[TEST] 10-DAY SLA AUTO-DISPOSED & CLOSED' : '10-DAY SLA AUTO-DISPOSED & CASE CLOSED')
+    : (isTestMode ? '[TEST] 10-DAY SLA AUTO-DISPOSED • INTERNAL ONLY' : '10-DAY SLA AUTO-DISPOSED & CLOSED • INTERNAL ONLY');
+  const noticeLead = externalSupplierIncluded
+    ? '10-Day Pickup Window Expired — Auto-Disposed & Case Closed:'
+    : 'Internal Employees Only (External Supplier Auto-Dispose Emails Disabled):';
+  const footerLine = externalSupplierIncluded
+    ? 'Pingcon Marketing Operations • Official 10-Day SLA Auto-Dispose & Case Closed Notice'
+    : 'Pingcon Marketing Operations • Strictly Internal Employee Notice (External Supplier Auto-Dispose Emails Disabled)';
+
   const html = `
     <!DOCTYPE html>
     <html>
@@ -1423,7 +1456,7 @@ export function buildAutoDisposedEmailContent({
       <div style="max-width: 660px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden;">
         <div style="background: #9f1239; padding: 22px 26px; color: #ffffff;">
           <div style="display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: uppercase; background: rgba(255,255,255,0.2); margin-bottom: 8px;">
-            ${isTestMode ? '[TEST] 10-DAY SLA AUTO-DISPOSED • INTERNAL ONLY' : '10-DAY SLA AUTO-DISPOSED & CLOSED • INTERNAL ONLY'}
+            ${badgeText}
           </div>
           <h1 style="margin: 0; font-size: 19px; font-weight: 800;">${isTestMode ? '[TEST] ' : ''}RMA Auto-Disposed After 10 Calendar Days: ${escapeHtml(rmaNumber)}</h1>
           <div style="font-size: 12px; opacity: 0.9; margin-top: 4px;">
@@ -1433,12 +1466,12 @@ export function buildAutoDisposedEmailContent({
         <div style="padding: 24px;">
           ${isTestMode ? `
           <div style="background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 12px; font-weight: 700; line-height: 1.5;">
-            🧪 TEST MODE ACTIVE${wf.isAcceleratedTestSla ? ` (Accelerated SLA: 1 Simulated Day = ${escapeHtml(formatDurationCompact(wf.testStepIntervalSeconds))})` : ''} — Routed strictly to Test internal recipients: <span style="font-family: monospace;">${escapeHtml(routedToStr)}</span>${routedCcStr ? ` (CC: <span style="font-family: monospace;">${escapeHtml(routedCcStr)}</span>)` : ''}.
-            ${renderLivePreviewBlockHtml(liveRecipientsPreview, { internalOnlyScrap: true })}
+            🧪 TEST MODE ACTIVE${wf.isAcceleratedTestSla ? ` (Accelerated SLA: 1 Simulated Day = ${escapeHtml(formatDurationCompact(wf.testStepIntervalSeconds))})` : ''} — Routed safely to Test recipients: <span style="font-family: monospace;">${escapeHtml(routedToStr)}</span>${routedCcStr ? ` (CC: <span style="font-family: monospace;">${escapeHtml(routedCcStr)}</span>)` : ''}.
+            ${renderLivePreviewBlockHtml(liveRecipientsPreview, { internalOnlyScrap: !externalSupplierIncluded })}
           </div>` : ''}
 
           <div style="background: #fff1f2; border: 1px solid #fecdd3; color: #881337; padding: 14px 16px; border-radius: 12px; margin-bottom: 18px; font-size: 13px;">
-            <strong>Internal Employees Only (Never Sent to External Suppliers):</strong> The 10-calendar-day pickup window (<strong>${escapeHtml(step1Mdy)}</strong> to <strong>${escapeHtml(step4Mdy)}</strong> • Format: MMM DD, YYYY) expired with no pickup recorded. This item has been automatically marked <strong>Scrapped / Disposed</strong> (<strong>Disposal / Scrap Area</strong>) due to health and sanitation risks, and <strong>Step 4 – RMA Closed</strong> is now marked <strong>Case Closed</strong>.
+            <strong>${escapeHtml(noticeLead)}</strong> The 10-calendar-day pickup window (<strong>${escapeHtml(step1Mdy)}</strong> to <strong>${escapeHtml(step4Mdy)}</strong> • Format: MMM DD, YYYY) expired with no pickup recorded. This item has been automatically marked <strong>Scrapped / Disposed</strong> (<strong>Disposal / Scrap Area</strong>) due to health and sanitation risks, and <strong>Step 4 – RMA Closed</strong> is now marked <strong>Case Closed</strong>.
           </div>
 
           <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #475569; margin-bottom: 4px;">4-Step Workflow &amp; Closure Audit</div>
@@ -1449,7 +1482,7 @@ export function buildAutoDisposedEmailContent({
           ${photosHtml}
         </div>
         <div style="background: #f1f5f9; padding: 14px 24px; font-size: 11px; color: #64748b; text-align: center; border-top: 1px solid #e2e8f0;">
-          Pingcon Marketing Operations • Strictly Internal Employee Notice (Never Sent to Suppliers)
+          ${escapeHtml(footerLine)}
         </div>
       </div>
     </body>
@@ -1466,7 +1499,9 @@ export function buildAutoDisposedEmailContent({
 
   const text = [
     subject,
-    'INTERNAL OPERATIONS NOTICE — Employees Only (Never Sent to External Suppliers)',
+    externalSupplierIncluded
+      ? '10-DAY SLA AUTO-DISPOSED & CASE CLOSED NOTICE'
+      : 'INTERNAL OPERATIONS NOTICE — Employees Only (External Supplier Auto-Dispose Emails Disabled)',
     `Party: ${partyName}`,
     ...(isTestMode ? [
       `TEST MODE — Routed TO: ${routedToStr}${routedCcStr ? ` | CC: ${routedCcStr}` : ''}`,
@@ -1530,7 +1565,7 @@ export function buildCaseClosedThankYouEmailContent({
     <div style="margin-bottom: 6px;"><strong>${wf.isSupplierStream ? 'Supplier / Vendor' : 'Customer / Party'}:</strong> ${escapeHtml(partyName)}</div>
     <div style="margin-bottom: 10px;"><strong>Closure Details:</strong> ${escapeHtml(closureDetail)}</div>
     <div style="background: #ecfdf5; border: 1px solid #86efac; color: #065f46; border-radius: 6px; padding: 10px 12px; font-size: 12.5px;">
-      <strong>Thank you!</strong> Pickup is complete and <strong>Case Closed</strong> is now recorded. No further daily follow-up reminders will be sent for ${escapeHtml(taggedRma)}.
+      <strong>Thank you!</strong> Pickup is complete and <strong>Case Closed</strong> is now recorded. No further follow-up notices will be sent for ${escapeHtml(taggedRma)}.
     </div>
     ${renderIncidentWorkflowBulletsHtml(wf)}
   `;

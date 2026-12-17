@@ -4605,6 +4605,7 @@ export const catalogService = {
           enabled: false,
           picked_up_at: payload.metadataPatch?.supplier_pickup?.picked_up_at || prevFollowUp.picked_up_at || nowIso,
           case_closed_at: prevFollowUp.case_closed_at || nowIso,
+          ...(payload.markCaseClosedEmailSent ? { case_closed_email_sent_at: prevFollowUp.case_closed_email_sent_at || nowIso } : {}),
           case_status: 'picked_up_closed'
         };
       } else if (prevFollowUp.manually_disabled !== true && prevFollowUp.enabled !== false) {
@@ -5041,6 +5042,11 @@ export const catalogService = {
     delete cleanFollowUp.by_supplier;
     delete cleanFollowUp.item_emails;
 
+    const shouldSendCloseThankYou = Boolean(
+      markPickedUp &&
+      sendThankYouEmail !== false &&
+      !prevFollowUp.case_closed_email_sent_at
+    );
     const updatedMeta = {
       ...existingMeta,
       ...(recordIsTest ? { is_test: true, test_mode: true } : {}),
@@ -5055,6 +5061,7 @@ export const catalogService = {
         enabled: false,
         ...(pickedUpTimestamp ? { picked_up_at: pickedUpTimestamp } : {}),
         case_closed_at: nowIso,
+        ...(shouldSendCloseThankYou ? { case_closed_email_sent_at: nowIso } : {}),
         case_status: markPickedUp ? 'picked_up_closed' : 'manual_closed',
         close_reason: reason,
         closed_by: actorName
@@ -5107,7 +5114,7 @@ export const catalogService = {
 
     const savedRow = Array.isArray(savedRows) && savedRows.length > 0 ? savedRows[0] : null;
     const finalRecord = savedRow || { ...existing, ...updates, id: resolvedId };
-    if (markPickedUp && sendThankYouEmail !== false && typeof window !== 'undefined') {
+    if (shouldSendCloseThankYou && typeof window !== 'undefined') {
       notificationService.sendCaseClosedThankYouEmail({
         report: finalRecord,
         actorName,

@@ -249,7 +249,7 @@ export async function safeUpdateRmaReport(reportId, updates, db = supabase) {
       .from('rma_reports')
       .update(currentUpdates)
       .eq('id', reportId)
-      .select();
+      .select('id, status');
 
     if (!error) {
       return Array.isArray(data) && data.length > 0 ? data[0] : null;
@@ -596,10 +596,13 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     smtpUser = smtp.smtpUser || smtpUser;
   }
 
-  // 4. Fetch reports (targeted single-RMA lookup when rmaNumber/reportId is specified) + catalog products
-  // Explicit column list omits heavy unused blobs (audit_trail, paperwork_photos, items, condition_grade, gps_*)
+  // 4. Two-Phase Minimal-Egress Query Strategy (Supabase Free Tier Guardrail):
+  // Phase 1 scans ONLY lightweight eligibility columns (no photos, explanation, audit_trail, etc.).
+  // Phase 2 hydrates full email columns + audit_trail + targeted products ONLY for due RMAs.
+  const FOLLOWUP_SCAN_COLUMNS =
+    'id, rma_number, rma_type, status, disposition, supplier_name, store_branch, created_at, inspected_at, ai_document_metadata, notes, ae_email';
   const FOLLOWUP_REPORT_COLUMNS =
-    'id, rma_number, rma_type, barcode, code, name, quantity, supplier_name, price, price_with_vat, unit_name, status, reason, explanation, photos, si_number, dr_number, po_number, invoice_dr_number, store_branch, expiry_date, batch_lot_number, ai_document_metadata, google_drive_folder_url, google_drive_folder_id, reporter_name, reporter_contact, reported_by, notes, disposition, warehouse_location, inspected_by, inspected_at, ae_name, ae_email, company, created_at';
+    'id, rma_number, rma_type, barcode, code, name, quantity, supplier_name, price, price_with_vat, unit_name, status, reason, explanation, photos, si_number, dr_number, po_number, invoice_dr_number, store_branch, expiry_date, batch_lot_number, ai_document_metadata, google_drive_folder_url, google_drive_folder_id, reporter_name, reporter_contact, reported_by, notes, disposition, warehouse_location, inspected_by, inspected_at, ae_name, ae_email, company, created_at, audit_trail';
   const CLOSED_OR_DELETED_STATUSES_IN =
     '(deleted,resolved,closed,scrapped,disposed,restocked,rejected,picked_up,picked_up_by_supplier,buffer_replacement_dispatched,buffer_dispatched,trashed,archived)';
 
@@ -627,8 +630,9 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
 
   const targetReportId = body?.reportId || body?.report_id || req.query?.reportId || null;
   const targetRmaType = String(body?.rmaType || body?.rma_type || req.query?.rmaType || '').trim() || null;
+  const isTargetedSingleLookup = Boolean((targetReportId && /^\d+$/.test(String(targetReportId))) || targetRmaNumber);
   const buildReportsQuery = () => {
-    let q = db.from('rma_reports').select(FOLLOWUP_REPORT_COLUMNS);
+    let q = db.from('rma_reports').select(isTargetedSingleLookup ? FOLLOWUP_REPORT_COLUMNS : FOLLOWUP_SCAN_COLUMNS);
     if (targetReportId && /^\d+$/.test(String(targetReportId))) {
       if (typeof q.not === 'function') q = q.not('status', 'eq', 'deleted');
       return q.eq('id', Number(targetReportId));
@@ -662,12 +666,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     return q;
   };
 
-  const [reportsRes, productsRes] = await Promise.all([
-    buildReportsQuery(),
-    db
-      .from('products')
-      .select('id, barcode, code, name, supplier_name')
-  ]);
+  const reportsRes = await buildReportsQuery();
 
   if (reportsRes.error) {
     return res.status(500).json({
@@ -677,9 +676,80 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   }
 
   const allRows = Array.isArray(reportsRes.data) ? reportsRes.data : [];
-  const catalogProducts = Array.isArray(productsRes.data) ? productsRes.data : [];
+  let activeRows = allRows.filter((r) => !isTrashedRecord(r) && !isArchivedRecord(r));
 
-  const activeRows = allRows.filter((r) => !isTrashedRecord(r) && !isArchivedRecord(r));
+  // Phase 1 pre-scan: identify strictly which candidate IDs are actually due for Step 2 notice or Auto-Dispose
+  const dueReportIds = new Set();
+  const checkLaneDue = (laneIsTestMode) => {
+    const laneStepSeconds = laneIsTestMode ? testStepIntervalSeconds : 0;
+    for (const r of activeRows) {
+      if (targetRmaNumber) {
+        if (String(r.rma_number || '').trim().toUpperCase() !== targetRmaNumber.toUpperCase()) continue;
+        if (auth.callerType === 'cron' && Boolean(isTestRecord(r)) !== Boolean(laneIsTestMode)) continue;
+      } else if (Boolean(isTestRecord(r)) !== Boolean(laneIsTestMode)) {
+        continue;
+      }
+      const effectiveTest = Boolean(laneIsTestMode || isTestRecord(r));
+      const activeDirRaw = settingsMap.get(effectiveTest ? TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY : SUPPLIER_DIRECTORY_KEY);
+      const wf = computeFourStepWorkflow(r, [], {
+        now: nowDate,
+        customerFollowUpDefaultEnabled,
+        testStepIntervalSeconds: effectiveTest ? laneStepSeconds : 0,
+        directory: activeDirRaw
+      });
+      if (wf.isClosed) continue;
+      const shouldDispose = !wf.isAutoDisposed && wf.isExpiredAfter10Days;
+      const shouldStep2 = operation !== 'check_dispose_only' && wf.isCountdownActive && !wf.isExpiredAfter10Days && (
+        force || (wf.calendarDay >= 1 && !wf.step2EmailSent)
+      );
+      if (shouldDispose || shouldStep2) {
+        if (r.id !== undefined && r.id !== null) dueReportIds.add(r.id);
+      }
+    }
+  };
+  if (runLiveLane) checkLaneDue(false);
+  if (runTestLane) checkLaneDue(true);
+
+  // Phase 2 targeted hydration: fetch full columns & matching products ONLY when >= 1 RMA is actually due
+  let catalogProducts = [];
+  if (dueReportIds.size > 0) {
+    const dueIdList = Array.from(dueReportIds);
+    const needsDetailHydration = !isTargetedSingleLookup && activeRows.some(
+      (r) => dueReportIds.has(r.id) && r.name === undefined && r.barcode === undefined
+    );
+    if (needsDetailHydration) {
+      try {
+        const detailSel = db.from('rma_reports').select(FOLLOWUP_REPORT_COLUMNS);
+        if (detailSel && typeof detailSel.in === 'function') {
+          const detailRes = await detailSel.in('id', dueIdList);
+          if (!detailRes?.error && Array.isArray(detailRes?.data) && detailRes.data.length > 0) {
+            const detailMap = new Map(detailRes.data.map((row) => [row.id, row]));
+            activeRows = activeRows.map((row) => detailMap.get(row.id) || row);
+          }
+        }
+      } catch (hydrateErr) {
+        console.warn('[dailyFollowUpHandler] Phase 2 detail hydration fallback:', hydrateErr?.message || hydrateErr);
+      }
+    }
+
+    const dueBarcodes = Array.from(new Set(
+      activeRows
+        .filter((r) => dueReportIds.has(r.id))
+        .map((r) => String(r.barcode || '').trim())
+        .filter(Boolean)
+    ));
+    try {
+      const prodSel = db.from('products').select('id, barcode, code, name, supplier_name');
+      const prodRes = (dueBarcodes.length > 0 && prodSel && typeof prodSel.in === 'function')
+        ? await prodSel.in('barcode', dueBarcodes)
+        : await prodSel;
+      if (!prodRes?.error && Array.isArray(prodRes?.data)) {
+        catalogProducts = prodRes.data;
+      }
+    } catch (prodErr) {
+      console.warn('[dailyFollowUpHandler] Targeted products lookup warning:', prodErr?.message || prodErr);
+    }
+  }
 
   const followUpsSent = [];
   const autoDisposed = [];
@@ -767,7 +837,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           updated_at: nowIso
         };
 
-        // Strictly internal employee recipients ONLY — never send Auto-Dispose / Scrap notices to external suppliers
+        // External supplier delivery for Auto-Dispose is governed by External Email Delivery Controls
+        // (`rma_auto_disposed` defaults to DISABLED / internal-only unless explicitly enabled by admin).
         const blockedSupplierEmails = collectReportSupplierEmailsSet(report, activeRows, catalogProducts, activeDirMap);
         const testAutoDisposeProf = effectiveTestRecord ? (testRecipientsByType?.rma_auto_disposed || {}) : {};
         const testHasCustomAutoDispose = effectiveTestRecord && Boolean(
@@ -803,15 +874,64 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
             ...(wf.party.aeEmail ? [wf.party.aeEmail] : [])
           ]));
 
-        const safeToFiltered = rawDisposeTo.filter((e) => !blockedSupplierEmails.has(e));
-        const finalTo = safeToFiltered.length > 0
-          ? safeToFiltered
+        const internalDisposeToFiltered = rawDisposeTo.filter((e) => !blockedSupplierEmails.has(e));
+        const internalDisposeTo = internalDisposeToFiltered.length > 0
+          ? internalDisposeToFiltered
           : (effectiveTestRecord
             ? [sandboxEmail].filter((e) => !blockedSupplierEmails.has(e) || e === sandboxEmail)
             : (newRmaToList.filter((e) => !blockedSupplierEmails.has(e)).length > 0
               ? newRmaToList.filter((e) => !blockedSupplierEmails.has(e))
               : defaultTo.filter((e) => !blockedSupplierEmails.has(e))));
-        const finalCc = rawDisposeCc.filter((e) => !blockedSupplierEmails.has(e) && !finalTo.includes(e));
+        const internalDisposeCc = rawDisposeCc.filter((e) => !blockedSupplierEmails.has(e) && !internalDisposeTo.includes(e));
+
+        const disposeSupplierName = wf.party?.hasValidSupplier ? wf.party.supplierName : 'Pending Assignment';
+        const disposeSupplierKey = normalizeSupplierGroupKey(disposeSupplierName);
+        const disposeIsUnassigned = !wf.party?.hasValidSupplier || disposeSupplierKey === '__unassigned__';
+        const disposeDirContact = (!disposeIsUnassigned && activeDirMap.get(normalizeDirKey(disposeSupplierName))) || null;
+        const disposeSupplierTo = disposeIsUnassigned
+          ? []
+          : Array.from(new Set([
+            ...(wf.party?.toEmails || []),
+            ...(disposeDirContact?.emailToList || [])
+          ]));
+        const disposeSupplierCc = disposeIsUnassigned
+          ? []
+          : Array.from(new Set([
+            ...(wf.party?.ccEmails || []),
+            ...(disposeDirContact?.emailCcList || [])
+          ])).filter((e) => !disposeSupplierTo.includes(e));
+
+        const activeDisposeExtCfg = effectiveTestRecord ? testExternalEmailCfg : liveExternalEmailCfg;
+        const activeDisposeCustDirRaw = effectiveTestRecord ? testCustomerDirRaw : liveCustomerDirRaw;
+        const candidateDisposeTo = disposeSupplierTo.length > 0 ? disposeSupplierTo : internalDisposeTo;
+        const candidateDisposeCc = disposeSupplierTo.length > 0
+          ? Array.from(new Set([...disposeSupplierCc, ...internalDisposeTo, ...internalDisposeCc])).filter((e) => !candidateDisposeTo.includes(e))
+          : internalDisposeCc;
+
+        const extDisposePolicy = classifyAndFilterExternalRecipients({
+          toList: candidateDisposeTo,
+          ccList: candidateDisposeCc,
+          emailType: 'rma_auto_disposed',
+          partyType: 'supplier',
+          partyName: disposeSupplierName,
+          explicitExternalTo: disposeSupplierTo,
+          explicitExternalCc: disposeSupplierCc,
+          globalConfig: activeDisposeExtCfg,
+          supplierDirectory: activeDirRaw,
+          customerDirectory: activeDisposeCustDirRaw,
+          internalEmailAllowList: [...internalDisposeTo, ...internalDisposeCc, ...(effectiveTestRecord ? [sandboxEmail] : [])],
+          internalFallbackTo: internalDisposeTo,
+          internalFallbackCc: internalDisposeCc,
+          sandboxEmail: effectiveTestRecord ? sandboxEmail : ''
+        });
+
+        const finalTo = extDisposePolicy.finalTo;
+        const finalCc = extDisposePolicy.finalCc;
+        const externalSupplierIncluded = Boolean(
+          disposeSupplierTo.length > 0 &&
+          !extDisposePolicy.hasSuppressedExternal &&
+          finalTo.some((e) => disposeSupplierTo.includes(e))
+        );
 
         const liveDisposeTo = liveBaseDisposeTo.filter((e) => !blockedSupplierEmails.has(e));
         const liveDisposeToFinal = liveDisposeTo.length > 0
@@ -831,7 +951,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           directory: activeDirRaw
         });
 
-        const emailPayload = buildAutoDisposedEmailContent({
+        const rawDisposePayload = buildAutoDisposedEmailContent({
           report: updatedReportPreview,
           allReports: activeRows,
           catalogProducts,
@@ -840,10 +960,21 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           liveRecipientsPreview: effectiveTestRecord
             ? { toList: liveDisposeToFinal, ccList: liveDisposeCcFinal }
             : null,
+          externalSupplierIncluded,
           isTestMode: effectiveTestRecord,
           sandboxEmail,
           now: nowDate
         });
+        const injectedDispose = injectSuppressedExternalBanner(
+          rawDisposePayload.html,
+          rawDisposePayload.text,
+          extDisposePolicy
+        );
+        const emailPayload = {
+          ...rawDisposePayload,
+          html: injectedDispose.html,
+          text: injectedDispose.text
+        };
 
         try {
           if (!dryRun) {
@@ -883,6 +1014,9 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
             calendarDay: wf.calendarDay,
             isAcceleratedTestSla: wf.isAcceleratedTestSla,
             testStepIntervalSeconds: wf.testStepIntervalSeconds,
+            externalSupplierIncluded,
+            externalSuppressed: Boolean(extDisposePolicy?.hasSuppressedExternal),
+            suppressedExternalRecipients: extDisposePolicy?.suppressedExternalEmails || [],
             to: finalTo,
             cc: finalCc,
             subject: emailPayload.subject,
@@ -973,21 +1107,24 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         }
       }
 
-      if (wf.isAcceleratedTestSla && wf.calendarDay === 0 && !force) {
+      // Milestone Cadence: Step 2 (10-Day Pickup Window) email is sent ONCE at Day 1 (not on Day 0 and not repeated daily Days 2–10).
+      if (wf.calendarDay < 1 && !force) {
         skippedItems.push({
           rmaNumber,
           supplierName,
-          reason: 'WAITING_FOR_SIMULATED_DAY_1',
+          reason: wf.isAcceleratedTestSla ? 'WAITING_FOR_SIMULATED_DAY_1' : 'WAITING_FOR_DAY_1',
           nextStepInSeconds: wf.nextStepInSeconds
         });
         continue;
       }
 
-      if (wf.alreadySentToday && !force) {
+      if (wf.step2EmailSent && !force) {
         skippedItems.push({
           rmaNumber,
           supplierName,
-          reason: wf.isAcceleratedTestSla ? 'ALREADY_SENT_SIMULATED_STEP' : 'ALREADY_SENT_TODAY',
+          reason: 'STEP2_ALREADY_SENT',
+          step2EmailSentAt: wf.step2EmailSentAt,
+          step2EmailSentDay: wf.step2EmailSentDay,
           lastSentPhtDate: wf.lastSentPhtDate,
           lastSentSimDay: wf.lastSentSimDay
         });
@@ -1183,6 +1320,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
               supplier_email_cc: supplierCc.join(', '),
               enabled: true,
               started_at: wf.startedAtIso,
+              step2_email_sent_at: prevFollowUp.step2_email_sent_at || nowIso,
+              step2_email_sent_day: prevFollowUp.step2_email_sent_day ?? wf.calendarDay,
               last_sent_at: nowIso,
               last_sent_pht_date: todayManila,
               last_sent_day: wf.calendarDay,
@@ -1205,8 +1344,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
               timestamp: nowIso,
               action: 'FOLLOWUP_EMAIL_SENT',
               stage: 'FOLLOW_UP',
-              actor: auth.actor || 'Daily Follow-Up Scheduler',
-              note: `Sent Day ${wf.calendarDay} of ${FOLLOW_UP_MAX_DAYS} follow-up (${supplierName}${internalOnly ? ' — Internal Reminder' : ''}) to ${finalTo.join(', ')}${finalCc.length ? ` (CC: ${finalCc.join(', ')})` : ''}${simNoteTag}`
+              actor: auth.actor || '10-Day SLA Milestone Scheduler',
+              note: `Sent Step 2 10-Day Pickup Window notice (Day ${wf.calendarDay} of ${FOLLOW_UP_MAX_DAYS}, ${supplierName}${internalOnly ? ' — Internal Reminder' : ''}) to ${finalTo.join(', ')}${finalCc.length ? ` (CC: ${finalCc.join(', ')})` : ''}${simNoteTag}`
             }
           ];
 
@@ -1266,23 +1405,38 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           : followUpsSent.length > 0
             ? 'dispatched'
             : 'idle';
-    await persistFollowUpRunOutcome({
-      db,
-      nowIso,
-      durationMs: Math.max(0, Date.now() - startedWallMs),
-      triggerSource: triggerSourceLabel,
-      caller: auth.actor || auth.callerType || 'system',
-      modeLabel,
-      runStatus,
-      scannedCount: candidatesScanned,
-      followUpsSent,
-      autoDisposed,
-      skippedItems,
-      errors
-    });
+    // Free-Tier Egress Guardrail: skip rma_settings read/upsert on idle automated cron ticks
+    const isIdleCronTick =
+      triggerSourceLabel === 'cron_auto_sweep' &&
+      followUpsSent.length === 0 &&
+      autoDisposed.length === 0 &&
+      errors.length === 0;
+    if (!isIdleCronTick) {
+      await persistFollowUpRunOutcome({
+        db,
+        nowIso,
+        durationMs: Math.max(0, Date.now() - startedWallMs),
+        triggerSource: triggerSourceLabel,
+        caller: auth.actor || auth.callerType || 'system',
+        modeLabel,
+        runStatus,
+        scannedCount: candidatesScanned,
+        followUpsSent,
+        autoDisposed,
+        skippedItems,
+        errors
+      });
+    }
 
-    // Record daily live-sweep completion so subsequent 15-min cron ticks exit early without full-table scans
-    if (runLiveLane && operation === 'run_all' && !targetRmaNumber && !targetReportId && errors.length === 0) {
+    // Record daily live-sweep completion once per PHT day so subsequent cron ticks exit early without scanning
+    if (
+      runLiveLane &&
+      operation === 'run_all' &&
+      !targetRmaNumber &&
+      !targetReportId &&
+      errors.length === 0 &&
+      lastCompletedPhtDate !== todayManila
+    ) {
       try {
         await db.from('rma_settings').upsert({
           key: DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY,

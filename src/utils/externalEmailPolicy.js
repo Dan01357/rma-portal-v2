@@ -32,8 +32,8 @@ export const SUPPLIER_EXTERNAL_EMAIL_TYPES = [
   },
   {
     id: 'supplier_followup',
-    label: 'Daily 10-Day Pickup Follow-Ups',
-    description: 'Automated and manual daily pickup reminders (Day 1–Day 10 SLA).'
+    label: 'Step 2 — 10-Day Pickup Window Notice',
+    description: 'Sent once at the start of Step 2 (Day 1 of the 10-day pickup window; not repeated daily).'
   },
   {
     id: 'pickup_debit_claim',
@@ -49,6 +49,12 @@ export const SUPPLIER_EXTERNAL_EMAIL_TYPES = [
     id: 'followup_closed',
     label: 'Case Closed / Thank You Notices',
     description: 'Closure confirmation sent when a supplier RMA pickup or claim is completed.'
+  },
+  {
+    id: 'rma_auto_disposed',
+    label: '10-Day Auto-Dispose / Case Closed Notices',
+    description: 'Sent when an unclaimed Supplier RTV expires after Day 10 and is auto-disposed. Defaults to OFF (internal staff only unless explicitly enabled).',
+    defaultEnabled: false
   },
   {
     id: 'supplier_invite',
@@ -94,11 +100,11 @@ const SUPPLIER_TYPE_LABEL_MAP = new Map(SUPPLIER_EXTERNAL_EMAIL_TYPES.map((t) =>
 const CUSTOMER_TYPE_LABEL_MAP = new Map(CUSTOMER_EXTERNAL_EMAIL_TYPES.map((t) => [t.id, t.label]));
 
 export const DEFAULT_SUPPLIER_EMAIL_TYPES = Object.freeze(
-  Object.fromEntries(SUPPLIER_EXTERNAL_EMAIL_TYPES.map((t) => [t.id, true]))
+  Object.fromEntries(SUPPLIER_EXTERNAL_EMAIL_TYPES.map((t) => [t.id, t.defaultEnabled !== false]))
 );
 
 export const DEFAULT_CUSTOMER_EMAIL_TYPES = Object.freeze(
-  Object.fromEntries(CUSTOMER_EXTERNAL_EMAIL_TYPES.map((t) => [t.id, true]))
+  Object.fromEntries(CUSTOMER_EXTERNAL_EMAIL_TYPES.map((t) => [t.id, t.defaultEnabled !== false]))
 );
 
 export const DEFAULT_EXTERNAL_EMAIL_CONFIG = {
@@ -128,6 +134,7 @@ const SUPPLIER_FACING_EMAIL_TYPES = new Set([
   'pickup_replacement',
   'supplier_followup',
   'followup_closed',
+  'rma_auto_disposed',
   'weekly_supplier_report',
   'rma_status'
 ]);
@@ -152,7 +159,8 @@ function parseTypeToggleMap(rawMap, typeDefs) {
   const src = rawMap && typeof rawMap === 'object' ? rawMap : {};
   const out = {};
   for (const def of typeDefs) {
-    out[def.id] = src[def.id] !== false;
+    const fallback = def.defaultEnabled !== false;
+    out[def.id] = typeof src[def.id] === 'boolean' ? src[def.id] : fallback;
   }
   return out;
 }
@@ -167,6 +175,7 @@ export function normalizeExternalEmailTypeKey(emailType = '', partyKind = '') {
     if (clean === 'pickup_replacement') return 'pickup_replacement';
     if (clean === 'supplier_followup' || clean === 'rma_status') return 'supplier_followup';
     if (clean === 'followup_closed') return 'followup_closed';
+    if (clean === 'rma_auto_disposed' || clean === 'auto_disposed' || clean === 'auto_dispose') return 'rma_auto_disposed';
     if (clean === 'weekly_supplier_report') return 'weekly_supplier_report';
     if (clean === 'invite_email' || clean === 'supplier_invite') return 'supplier_invite';
     return '';

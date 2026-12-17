@@ -19,10 +19,12 @@ export default function FollowUpTimelineCard({
   testStepIntervalSeconds = undefined,
   compact = false,
   defaultExpanded = false,
+  defaultCollapsed = false,
   onResetTimeline = null,
   isResettingTimeline = false,
   directory = null
 }) {
+  const [isCardExpanded, setIsCardExpanded] = useState(!defaultCollapsed);
   const [isDaysExpanded, setIsDaysExpanded] = useState(Boolean(defaultExpanded));
   const [cfg, setCfg] = useState(() => notificationService.getDailyFollowUpConfig());
   const [nowTick, setNowTick] = useState(() => new Date());
@@ -106,7 +108,7 @@ export default function FollowUpTimelineCard({
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900/70 p-3.5 space-y-2.5 text-xs">
+    <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900/70 p-3 space-y-2.5 text-xs">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-1.5 font-black uppercase tracking-wider text-[11px] text-slate-700 dark:text-slate-200">
           <Calendar className="w-3.5 h-3.5 text-amber-600 shrink-0" />
@@ -119,18 +121,6 @@ export default function FollowUpTimelineCard({
           )}
         </div>
         <div className="flex items-center gap-1.5 flex-wrap">
-          {typeof onResetTimeline === 'function' && (
-            <button
-              type="button"
-              disabled={isResettingTimeline}
-              onClick={onResetTimeline}
-              className="px-2 py-0.5 rounded-lg bg-slate-200/80 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-600 text-[10px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-50"
-              title="Reset full 4-step workflow timeline, 10-day countdown & disposition outcome back to Pending"
-            >
-              <RotateCcw className="w-3 h-3" />
-              <span>{isResettingTimeline ? 'Resetting...' : 'Reset Timeline'}</span>
-            </button>
-          )}
           <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
             wf.isClosed
               ? (wf.isAutoDisposed ? 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-700' : 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-700')
@@ -140,8 +130,22 @@ export default function FollowUpTimelineCard({
           }`}>
             {wf.step4.done ? wf.step4.dateDisplay : `Step ${wf.activeStepNumber} of 4 • ${wf.step2.text}`}
           </span>
+          {defaultCollapsed && (
+            <button
+              type="button"
+              onClick={() => setIsCardExpanded((v) => !v)}
+              aria-expanded={isCardExpanded}
+              className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-[10px] font-black text-blue-600 dark:text-blue-400 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>{isCardExpanded ? 'Hide' : 'Details'}</span>
+              {isCardExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
+          )}
         </div>
       </div>
+
+      {isCardExpanded && (
+        <>
 
       {/* Active Follow-Up Email Routing Indicator */}
       <div className={`px-2.5 py-1.5 rounded-xl border text-[10.5px] font-semibold flex flex-wrap items-center justify-between gap-2 ${
@@ -169,7 +173,11 @@ export default function FollowUpTimelineCard({
             <span>
               {wf.isExpiredAfter10Days
                 ? 'Simulated Day 10 window elapsed — ready for Auto-Dispose on next tick.'
-                : `Next simulated Day ${wf.calendarDay + 1} in ${formatDurationCompact(wf.nextStepInSeconds)}`}
+                : wf.step2EmailSent
+                  ? `Step 2 notice sent — silent countdown (Day ${wf.calendarDay} of ${wf.maxDays})`
+                  : wf.calendarDay >= 1
+                    ? 'Step 2 notice due now (Simulated Day 1) — ready on next tick.'
+                    : `Step 2 notice due in ${formatDurationCompact(wf.nextStepInSeconds)} (Simulated Day 1)`}
             </span>
           </span>
           <span className="font-mono text-[10px] text-amber-800 dark:text-amber-300">
@@ -233,7 +241,7 @@ export default function FollowUpTimelineCard({
             <span className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-left min-w-0">
               <span>{isDaysExpanded ? 'Hide' : 'Show'} Day 0 – Day 10 Schedule ({days.length} steps)</span>
               <span className="font-mono text-[9.5px] font-bold text-slate-500 dark:text-slate-400 normal-case whitespace-nowrap shrink-0">
-                • Follow-Up Sent: {wf.sentCount}{wf.lastSentPhtDate ? ` (Last: ${wf.lastSentPhtDate})` : ''}
+                • Step 2 Notice: {wf.step2EmailSent ? `Sent${wf.lastSentPhtDate ? ` (${wf.lastSentPhtDate})` : ''}` : 'Pending (Day 1)'}
               </span>
             </span>
             <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 shrink-0 whitespace-nowrap">
@@ -269,6 +277,32 @@ export default function FollowUpTimelineCard({
             </div>
           )}
         </div>
+      )}
+
+      {/* Collapsed-by-default Danger Zone for Timeline Reset */}
+      {typeof onResetTimeline === 'function' && (
+        <details className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-950/60 px-3 py-2">
+          <summary className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 cursor-pointer select-none">
+            Advanced / Danger Zone — Reset Pickup Timeline
+          </summary>
+          <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] text-slate-600 dark:text-slate-400">
+              Clears the 10-day pickup countdown and reverts this RMA back to Pending.
+            </span>
+            <button
+              type="button"
+              disabled={isResettingTimeline}
+              onClick={onResetTimeline}
+              className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 text-[10.5px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              title="Reset full 4-step workflow timeline, 10-day countdown & disposition outcome back to Pending"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>{isResettingTimeline ? 'Resetting...' : 'Reset Timeline to Pending'}</span>
+            </button>
+          </div>
+        </details>
+      )}
+        </>
       )}
     </div>
   );

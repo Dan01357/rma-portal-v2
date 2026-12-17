@@ -353,8 +353,7 @@ export default async function handler(req, res) {
       const previewLiveCustCc = previewInput ? normalizeEmailArrayForPreview(previewInput.customerCcList) : [];
       const isScrapTypePreview =
         cleanTypeKey.toLowerCase() === 'rma_scrapped' ||
-        cleanTypeKey.toLowerCase() === 'rma_auto_disposed' ||
-        /\[(?:rma scrapped|auto-disposed)\b/i.test(String(finalSubject || ''));
+        /\[rma scrapped\b/i.test(String(finalSubject || ''));
 
       finalTo = testToList.join(', ');
       finalCc = testCcList;
@@ -394,11 +393,11 @@ export default async function handler(req, res) {
       console.log(`🧪 [TEST MODE] Dispatched safely via SMTP to ${finalTo} (CC: ${finalCc.join(', ') || 'none'})`);
     }
 
-    // Strict defense-in-depth guard: Scrap / Auto-Dispose emails must NEVER go to external suppliers
+    // Strict defense-in-depth guard: Manual Scrap emails must NEVER go to external suppliers
+    // (10-Day Auto-Dispose is governed by External Email Delivery Controls below, where rma_auto_disposed defaults to OFF).
     const isScrapDispatch =
       String(emailType || '').trim().toLowerCase() === 'rma_scrapped' ||
-      String(emailType || '').trim().toLowerCase() === 'rma_auto_disposed' ||
-      /\[(?:rma scrapped|auto-disposed)\b/i.test(String(finalSubject || ''));
+      /\[rma scrapped\b/i.test(String(finalSubject || ''));
     if (isScrapDispatch) {
       const blockedSupplierSet = new Set(normalizeEmailArray(excludedSupplierEmails));
       try {
@@ -537,7 +536,7 @@ export default async function handler(req, res) {
     const isSupplierFacingEmail = Boolean(
       payload?.skipXlsxEncryption === true ||
       payload?.isSupplierEmail === true ||
-      ['pickup_debit_claim', 'pickup_replacement', 'supplier_followup', 'rma_status'].includes(normalizedEmailType) ||
+      ['pickup_debit_claim', 'pickup_replacement', 'supplier_followup', 'rma_status', 'rma_auto_disposed'].includes(normalizedEmailType) ||
       /\bRMASTATUS\b/i.test(String(finalSubject || '')) ||
       hasExternalRecipient
     );

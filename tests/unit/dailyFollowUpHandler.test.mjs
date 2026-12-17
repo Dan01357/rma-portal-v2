@@ -292,10 +292,10 @@ test('handleDailyFollowUp non-dryRun sends Day 1 accelerated email via smtp.tran
   assert.equal(sentEmails[0].to, 'sandbox-qa@pingconmarketing.com');
   assert.doesNotMatch(sentEmails[0].to, /real-live-vendor@suysing\.com/);
   assert.equal(sentEmails[0].subject, '[TEST] RMASTATUS-TEST-2026-0999-ABCD');
-  assert.match(sentEmails[0].html, /Status:<\/strong>\s*[A-Za-z]{3}\s+\d{1,2},\s+\d{4}\s+-\s+Day\s+1\s+of\s+10\s+Waiting for Supplier Pickup/i);
+  assert.match(sentEmails[0].html, /Status:<\/strong>\s*[A-Za-z]{3}\s+\d{1,2},\s+\d{4}\s+-\s+Step 2:\s+10-Day Pickup Window Started\s+\(Day\s+1\s+of\s+10\s+Waiting for Supplier Pickup\)/i);
   assert.match(sentEmails[0].html, /border-left:\s*3px solid #2563eb/i);
   assert.match(sentEmails[0].html, /Each succeeding step may begin earlier/i);
-  assert.match(sentEmails[0].text, /Status:\s*[A-Za-z]{3}\s+\d{1,2},\s+\d{4}\s+-\s+Day\s+1\s+of\s+10\s+Waiting for Supplier Pickup/i);
+  assert.match(sentEmails[0].text, /Status:\s*[A-Za-z]{3}\s+\d{1,2},\s+\d{4}\s+-\s+Step 2:\s+10-Day Pickup Window Started\s+\(Day\s+1\s+of\s+10\s+Waiting for Supplier Pickup\)/i);
   assert.equal(Array.isArray(sentEmails[0].attachments) ? sentEmails[0].attachments.length : 0, 1);
   assert.match(sentEmails[0].attachments[0].filename, /\.xlsx$/i);
 

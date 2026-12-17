@@ -172,7 +172,7 @@ test('per-type supplier toggles allow enabling ONLY Weekly Consolidated Supplier
   assert.equal(followUp.hasSuppressedExternal, true);
   assert.deepEqual(followUp.suppressedSupplierTo, ['rtv@vendor.com']);
   assert.deepEqual(followUp.finalTo, ['azgodev@gmail.com']);
-  assert.ok(followUp.suppressionReasons.some((r) => r.includes('Daily 10-Day Pickup Follow-Ups')));
+  assert.ok(followUp.suppressionReasons.some((r) => r.includes('Step 2 — 10-Day Pickup Window Notice')));
 });
 
 test('master toggle OFF overrides individual per-type toggles for both suppliers and customers', () => {
@@ -191,7 +191,7 @@ test('normalizes customer resolution aliases (pickup_debit_claim -> customer_cre
   assert.equal(normalizeExternalEmailTypeKey('pickup_replacement', 'customer'), 'customer_replacement');
   assert.equal(normalizeExternalEmailTypeKey('invite_email', 'supplier'), 'supplier_invite');
   assert.equal(normalizeExternalEmailTypeKey('invite_email', 'customer'), 'customer_invite');
-  assert.equal(SUPPLIER_EXTERNAL_EMAIL_TYPES.length, 6);
+  assert.equal(SUPPLIER_EXTERNAL_EMAIL_TYPES.length, 7);
   assert.equal(CUSTOMER_EXTERNAL_EMAIL_TYPES.length, 6);
 
   const cfg = parseExternalEmailConfig({
