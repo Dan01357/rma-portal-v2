@@ -78,23 +78,32 @@ export default function PhotoQueueThumbnails({
 
             {/* Status overlays */}
             {status === 'queued' && (
-              <div className="absolute inset-x-0 bottom-0 bg-slate-900/85 text-slate-100 text-[9px] font-black py-0.5 px-1 flex items-center justify-center gap-0.5 pointer-events-none">
+              <div
+                title="Queued for upload"
+                className="absolute inset-x-0 bottom-0 bg-slate-900/90 text-slate-100 text-[8.5px] leading-none font-black py-1 px-1 flex items-center justify-center gap-0.5 pointer-events-none"
+              >
                 <Clock className="w-2.5 h-2.5 shrink-0" />
-                <span className="truncate">Queued</span>
+                <span>Queue</span>
               </div>
             )}
 
             {status === 'stamping' && (
-              <div className="absolute inset-x-0 bottom-0 bg-indigo-700/90 text-white text-[9px] font-black py-0.5 px-1 flex items-center justify-center gap-0.5 pointer-events-none">
+              <div
+                title="Stamping timestamp watermark"
+                className="absolute inset-x-0 bottom-0 bg-indigo-700/95 text-white text-[8.5px] leading-none font-black py-1 px-1 flex items-center justify-center gap-0.5 pointer-events-none"
+              >
                 <Loader2 className="w-2.5 h-2.5 animate-spin shrink-0" />
-                <span className="truncate">Stamping</span>
+                <span>Stamp</span>
               </div>
             )}
 
             {status === 'uploading' && (
-              <div className="absolute inset-x-0 bottom-0 bg-blue-700/90 text-white text-[9px] font-black py-0.5 px-1 flex items-center justify-center gap-0.5 pointer-events-none">
+              <div
+                title="Uploading to Google Drive"
+                className="absolute inset-x-0 bottom-0 bg-blue-700/95 text-white text-[8.5px] leading-none font-black py-1 px-1 flex items-center justify-center gap-0.5 pointer-events-none"
+              >
                 <Loader2 className="w-2.5 h-2.5 animate-spin shrink-0" />
-                <span className="truncate">Uploading</span>
+                <span>Saving</span>
               </div>
             )}
 

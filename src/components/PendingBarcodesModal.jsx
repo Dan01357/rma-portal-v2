@@ -415,7 +415,7 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                         setSearchQuery(e.target.value);
                         setCurrentPage(1);
                       }}
-                      placeholder="Filter pending by barcode or SN..."
+                      placeholder="Filter pending by barcode, RMA#, or item..."
                       className="w-full pl-9 pr-8 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 shadow-xs"
                     />
                     {searchQuery && (
@@ -444,9 +444,9 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                       setCurrentPage(1);
                     }}
                     className="px-2.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors shrink-0 border border-slate-200/80 dark:border-slate-700"
-                    title="Toggle SN sorting"
+                    title="Toggle sort order (Newest / Oldest)"
                   >
-                    <span className="font-mono text-[11px]">SN</span>
+                    <span className="text-[11px]">{sortDirection === 'desc' ? 'Newest' : 'Oldest'}</span>
                     {sortField === 'id' && (sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-blue-600 dark:text-blue-400" /> : <ArrowDown className="w-3 h-3 text-blue-600 dark:text-blue-400" />)}
                   </button>
                 </div>
@@ -666,7 +666,7 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
 
               {/* CUSTOMER AE SELECTOR */}
               <div className="p-3 bg-blue-50/60 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 rounded-2xl space-y-2 relative">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2">
                   <label className="block text-xs font-black text-blue-950 dark:text-blue-300">
                     Customer Account Executive (AE) <span className="text-slate-500 dark:text-slate-400 font-semibold">(Optional)</span>
                   </label>
@@ -831,7 +831,7 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1">SKU / Item Code</label>
                   <ProductAutoSuggest
@@ -852,7 +852,7 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                 <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1">Supplier Name</label>
                   <SupplierInput
-                    placeholder="e.g. Savemore, Walter Mart, Mondelez"
+                    placeholder="e.g. Liwayway (Oishi), Mondelez, Nestle"
                     value={formData.supplierName}
                     onChange={(val) => setFormData({ ...formData, supplierName: val })}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-slate-800 text-xs sm:text-sm"
@@ -901,7 +901,15 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
                   Confirm Batch Update ({matchingPendingRmas.length} RMAs)
                 </div>
                 <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-300 leading-relaxed">
-                  You are about to assign <strong className="font-mono">{formData.code?.trim() || 'no SKU'}</strong> ({formData.name.trim()}) to all <strong>{matchingPendingRmas.length} pending RMAs</strong> sharing exact barcode <strong className="font-mono">{selectedBarcode.barcode}</strong>.
+                  {formData.code?.trim() ? (
+                    <>
+                      You are about to assign SKU <strong className="font-mono">{formData.code.trim()}</strong> ({formData.name.trim()}) to all <strong>{matchingPendingRmas.length} pending RMAs</strong> sharing exact barcode <strong className="font-mono">{selectedBarcode.barcode}</strong>.
+                    </>
+                  ) : (
+                    <>
+                      You are about to save product details for <strong>{formData.name.trim()}</strong> <em>(no SKU code entered)</em> to all <strong>{matchingPendingRmas.length} pending RMAs</strong> sharing exact barcode <strong className="font-mono">{selectedBarcode.barcode}</strong>.
+                    </>
+                  )}
                 </p>
               </div>
             )}

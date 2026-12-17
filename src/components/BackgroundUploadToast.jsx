@@ -18,7 +18,7 @@ export default function BackgroundUploadToast() {
   return (
     <div
       data-testid="background-upload-toast-container"
-      className="fixed bottom-4 right-4 z-[180] flex flex-col gap-2 max-w-[calc(100vw-2rem)] sm:max-w-sm pointer-events-none"
+      className="fixed top-16 right-4 z-[180] flex flex-col gap-2 max-w-[calc(100vw-2rem)] sm:max-w-sm pointer-events-none"
       aria-live="polite"
     >
       {jobs.map((job) => {

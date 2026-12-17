@@ -145,9 +145,9 @@ export default function ResolutionModeSelectorModal({
                 data-testid="mode-selector-customer-btn"
                 disabled={customerReports.length === 0}
                 onClick={() => onSelectCustomer?.(customerReports)}
-                className="w-full px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-black flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black flex items-center justify-center gap-1.5 whitespace-nowrap shadow-sm transition-colors cursor-pointer disabled:opacity-50"
               >
-                <span>Open Customer Hub Resolution</span>
+                <span>Open Customer Hub</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
             </div>
@@ -198,9 +198,9 @@ export default function ResolutionModeSelectorModal({
                 data-testid="mode-selector-supplier-btn"
                 disabled={supplierReports.length === 0}
                 onClick={() => onSelectSupplier?.(supplierReports)}
-                className="w-full px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-black flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black flex items-center justify-center gap-1.5 whitespace-nowrap shadow-sm transition-colors cursor-pointer disabled:opacity-50"
               >
-                <span>Open Supplier RTV Resolution</span>
+                <span>Open Supplier RTV</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
             </div>

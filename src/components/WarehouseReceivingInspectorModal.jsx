@@ -264,8 +264,23 @@ export default function WarehouseReceivingInspectorModal({
             </div>
           )}
 
+          {/* Upstream API error notice */}
+          {result && result.configured !== false && result.success === false && !result.rate_limited && (
+            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-200 text-xs flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+              <div className="space-y-0.5">
+                <div>
+                  <strong>Warehouse Receiving API Error:</strong>{' '}
+                  {result.upstream_status
+                    ? `Upstream returned HTTP ${result.upstream_status} (verify RECEIVING_API_KEY & RECEIVING_API_BASE_URL in Vercel).`
+                    : `${result.error || 'UPSTREAM_ERROR'}${result.error_detail ? ` — ${result.error_detail}` : ''}`}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* SKU Search Results */}
-          {result && result.mode === 'sku' && result.configured !== false && (
+          {result && result.mode === 'sku' && result.configured !== false && result.success !== false && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
                 <div className="flex flex-wrap items-center gap-3">
@@ -378,7 +393,7 @@ export default function WarehouseReceivingInspectorModal({
           )}
 
           {/* Reference # Search Results */}
-          {result && result.mode === 'reference' && result.configured !== false && (
+          {result && result.mode === 'reference' && result.configured !== false && result.success !== false && (
             <div className="space-y-3">
               {result.data ? (
                 <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-3" data-testid="receiving-inspector-slip-detail">

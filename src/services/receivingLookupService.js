@@ -75,6 +75,9 @@ export const receivingLookupService = {
           configured: data?.configured !== false,
           cached: Boolean(data?.cached),
           rate_limited: Boolean(data?.rate_limited),
+          upstream_status: data?.upstream_status ?? null,
+          error: data?.error || null,
+          error_detail: data?.error_detail || null,
           matched: suppliers.length > 0,
           sku: cleanSku,
           suppliers,
@@ -130,6 +133,9 @@ export const receivingLookupService = {
           configured: payload?.configured !== false,
           cached: Boolean(payload?.cached),
           rate_limited: Boolean(payload?.rate_limited),
+          upstream_status: payload?.upstream_status ?? null,
+          error: payload?.error || null,
+          error_detail: payload?.error_detail || null,
           reference: cleanRef,
           data: payload?.data ?? null
         };

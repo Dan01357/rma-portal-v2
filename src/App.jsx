@@ -6202,14 +6202,26 @@ export default function App() {
                             <span className="sm:hidden">Test Mode</span>
                             <span className="hidden sm:inline">{activeRouteTitle}</span>
                           </>
+                        ) : normalizedTab === 'pending_barcodes' ? (
+                          <>
+                            <span className="sm:hidden">Awaiting SKU</span>
+                            <span className="hidden sm:inline">{activeRouteTitle}</span>
+                          </>
                         ) : (
                           activeRouteTitle
                         )}
                       </h1>
-                      <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 shrink-0 whitespace-nowrap">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        <span>Live Auto-Sync</span>
-                      </span>
+                      {isTestMode ? (
+                        <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 shrink-0 whitespace-nowrap">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                          <span>Test Mode Active</span>
+                        </span>
+                      ) : (
+                        <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 shrink-0 whitespace-nowrap">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          <span>Live Auto-Sync</span>
+                        </span>
+                      )}
                       {normalizedTab === 'sandbox' && (
                         <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 shrink-0 whitespace-nowrap">
                           🧪 Sandbox

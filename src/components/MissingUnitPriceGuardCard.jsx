@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { AlertTriangle, CheckCircle2, Loader2, DollarSign } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2, Banknote } from 'lucide-react';
 import VatPriceInput from './VatPriceInput';
 import { catalogService } from '../services/catalogService';
 import { formatQuantityWithPackSize, resolveVatPricePair } from '../utils/rmaHelpers';
@@ -136,7 +136,7 @@ export default function MissingUnitPriceGuardCard({
                   </div>
                 </div>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 text-[10px] font-black shrink-0">
-                  <DollarSign className="w-3 h-3" />
+                  <Banknote className="w-3 h-3 shrink-0" />
                   Current: ₱0.00
                 </span>
               </div>

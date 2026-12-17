@@ -16,12 +16,45 @@ const _skuCache = new Map(); // normalizedSku -> { data, expiresAt }
 const _inFlight = new Map(); // normalizedSku -> Promise
 let _upstreamCallTimestamps = [];
 
+function stripWrappingQuotes(raw) {
+  let s = String(raw || '').replace(/[\r\n]+/g, '').trim();
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'")) || (s.startsWith('`') && s.endsWith('`'))) {
+    s = s.slice(1, -1).trim();
+  }
+  return s;
+}
+
 function getReceivingConfig() {
-  const baseUrl = String(process.env.RECEIVING_API_BASE_URL || DEFAULT_RECEIVING_API_BASE_URL)
-    .trim()
-    .replace(/\/+$/, '');
-  const apiKey = String(process.env.RECEIVING_API_KEY || '').trim();
-  return { baseUrl, apiKey };
+  let rawBase = stripWrappingQuotes(process.env.RECEIVING_API_BASE_URL || '');
+  if (!rawBase) {
+    rawBase = DEFAULT_RECEIVING_API_BASE_URL;
+  } else {
+    if (!/^https?:\/\//i.test(rawBase)) {
+      rawBase = `https://${rawBase}`;
+    }
+    rawBase = rawBase
+      .replace(/\/+$/, '')
+      .replace(/\/api\/v1\/receiving$/i, '')
+      .replace(/\/api\/v1$/i, '')
+      .replace(/\/+$/, '');
+    try {
+      new URL(rawBase);
+    } catch {
+      rawBase = DEFAULT_RECEIVING_API_BASE_URL;
+    }
+  }
+
+  let apiKey = stripWrappingQuotes(process.env.RECEIVING_API_KEY || '');
+  apiKey = apiKey.replace(/^bearer\s+/i, '').replace(/[\r\n\t]+/g, '').trim();
+  return { baseUrl: rawBase, apiKey };
+}
+
+function sanitizeUpstreamError(err, apiKey) {
+  let msg = String(err?.cause?.message || err?.message || err || 'Unknown error');
+  if (apiKey && apiKey.length >= 6) {
+    msg = msg.split(apiKey).join('[REDACTED]');
+  }
+  return msg.slice(0, 220);
 }
 
 function pruneRateWindow(now = Date.now()) {
@@ -180,9 +213,11 @@ export async function lookupReceivingBySku(rawSku, { fetchImpl = fetch } = {}) {
         cached: false,
         fallback: true,
         error: err?.name === 'AbortError' ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_ERROR',
+        error_detail: sanitizeUpstreamError(err, apiKey),
         sku: cleanSku,
         matched: false,
-        suppliers: []
+        suppliers: [],
+        records: []
       };
     } finally {
       clearTimeout(timer);
@@ -258,6 +293,7 @@ export async function lookupReceivingByReference(rawReference, { fetchImpl = fet
       configured: true,
       cached: false,
       error: err?.name === 'AbortError' ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_ERROR',
+      error_detail: sanitizeUpstreamError(err, apiKey),
       reference: cleanRef,
       data: null
     };

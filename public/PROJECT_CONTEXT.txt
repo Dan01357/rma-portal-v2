@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-17T02:53:07.836Z
+Generated At: 2026-12-17T03:23:51.365Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -195,7 +195,6 @@ rma-portal-v2/
 │   │   ├── .graphify_labels.pending.json
 │   │   ├── .graphify_partition_cache.json
 │   │   ├── .graphify_root
-│   │   ├── .rebuild.lock
 │   │   ├── GRAPH_REPORT.md
 │   │   ├── graph.html
 │   │   ├── graph.json
@@ -19642,12 +19641,45 @@ const _skuCache = new Map(); // normalizedSku -> { data, expiresAt }
 const _inFlight = new Map(); // normalizedSku -> Promise
 let _upstreamCallTimestamps = [];
 
+function stripWrappingQuotes(raw) {
+  let s = String(raw || '').replace(/[\r\n]+/g, '').trim();
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'")) || (s.startsWith('`') && s.endsWith('`'))) {
+    s = s.slice(1, -1).trim();
+  }
+  return s;
+}
+
 function getReceivingConfig() {
-  const baseUrl = String(process.env.RECEIVING_API_BASE_URL || DEFAULT_RECEIVING_API_BASE_URL)
-    .trim()
-    .replace(/\/+$/, '');
-  const apiKey = String(process.env.RECEIVING_API_KEY || '').trim();
-  return { baseUrl, apiKey };
+  let rawBase = stripWrappingQuotes(process.env.RECEIVING_API_BASE_URL || '');
+  if (!rawBase) {
+    rawBase = DEFAULT_RECEIVING_API_BASE_URL;
+  } else {
+    if (!/^https?:\/\//i.test(rawBase)) {
+      rawBase = `https://${rawBase}`;
+    }
+    rawBase = rawBase
+      .replace(/\/+$/, '')
+      .replace(/\/api\/v1\/receiving$/i, '')
+      .replace(/\/api\/v1$/i, '')
+      .replace(/\/+$/, '');
+    try {
+      new URL(rawBase);
+    } catch {
+      rawBase = DEFAULT_RECEIVING_API_BASE_URL;
+    }
+  }
+
+  let apiKey = stripWrappingQuotes(process.env.RECEIVING_API_KEY || '');
+  apiKey = apiKey.replace(/^bearer\s+/i, '').replace(/[\r\n\t]+/g, '').trim();
+  return { baseUrl: rawBase, apiKey };
+}
+
+function sanitizeUpstreamError(err, apiKey) {
+  let msg = String(err?.cause?.message || err?.message || err || 'Unknown error');
+  if (apiKey && apiKey.length >= 6) {
+    msg = msg.split(apiKey).join('[REDACTED]');
+  }
+  return msg.slice(0, 220);
 }
 
 function pruneRateWindow(now = Date.now()) {
@@ -19806,9 +19838,11 @@ export async function lookupReceivingBySku(rawSku, { fetchImpl = fetch } = {}) {
         cached: false,
         fallback: true,
         error: err?.name === 'AbortError' ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_ERROR',
+        error_detail: sanitizeUpstreamError(err, apiKey),
         sku: cleanSku,
         matched: false,
-        suppliers: []
+        suppliers: [],
+        records: []
       };
     } finally {
       clearTimeout(timer);
@@ -19884,6 +19918,7 @@ export async function lookupReceivingByReference(rawReference, { fetchImpl = fet
       configured: true,
       cached: false,
       error: err?.name === 'AbortError' ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_ERROR',
+      error_detail: sanitizeUpstreamError(err, apiKey),
       reference: cleanRef,
       data: null
     };
@@ -84964,8 +84999,23 @@ export default function WarehouseReceivingInspectorModal({
             </div>
           )}
 
+          {/* Upstream API error notice */}
+          {result && result.configured !== false && result.success === false && !result.rate_limited && (
+            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-200 text-xs flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+              <div className="space-y-0.5">
+                <div>
+                  <strong>Warehouse Receiving API Error:</strong>{' '}
+                  {result.upstream_status
+                    ? `Upstream returned HTTP ${result.upstream_status} (verify RECEIVING_API_KEY & RECEIVING_API_BASE_URL in Vercel).`
+                    : `${result.error || 'UPSTREAM_ERROR'}${result.error_detail ? ` — ${result.error_detail}` : ''}`}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* SKU Search Results */}
-          {result && result.mode === 'sku' && result.configured !== false && (
+          {result && result.mode === 'sku' && result.configured !== false && result.success !== false && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
                 <div className="flex flex-wrap items-center gap-3">
@@ -85078,7 +85128,7 @@ export default function WarehouseReceivingInspectorModal({
           )}
 
           {/* Reference # Search Results */}
-          {result && result.mode === 'reference' && result.configured !== false && (
+          {result && result.mode === 'reference' && result.configured !== false && result.success !== false && (
             <div className="space-y-3">
               {result.data ? (
                 <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-3" data-testid="receiving-inspector-slip-detail">
@@ -103208,6 +103258,9 @@ export const receivingLookupService = {
           configured: data?.configured !== false,
           cached: Boolean(data?.cached),
           rate_limited: Boolean(data?.rate_limited),
+          upstream_status: data?.upstream_status ?? null,
+          error: data?.error || null,
+          error_detail: data?.error_detail || null,
           matched: suppliers.length > 0,
           sku: cleanSku,
           suppliers,
@@ -103263,6 +103316,9 @@ export const receivingLookupService = {
           configured: payload?.configured !== false,
           cached: Boolean(payload?.cached),
           rate_limited: Boolean(payload?.rate_limited),
+          upstream_status: payload?.upstream_status ?? null,
+          error: payload?.error || null,
+          error_detail: payload?.error_detail || null,
           reference: cleanRef,
           data: payload?.data ?? null
         };
