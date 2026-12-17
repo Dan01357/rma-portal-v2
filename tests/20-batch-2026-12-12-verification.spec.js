@@ -1329,7 +1329,7 @@ test.describe('Pending Playwright Verification Queue (Item #70, Batch 2026-12-11
       });
       await expect(page.getByText('1/10 photos')).toBeVisible({ timeout: 10_000 });
       await page.locator('input[placeholder="Your Full Name *"]').fill('PW Batch12 Reporter');
-      await page.locator('input[placeholder="Phone No. or Email *"]').fill('pw-batch12@pingcon.local');
+      await page.locator('input[placeholder="Email Address *"]').fill('pw-batch12@pingcon.local');
       await page.getByRole('button', { name: /Submit Return Report/i }).click();
       await expect(page.getByText('Printable QR Ready')).toBeVisible({ timeout: 60_000 });
       await expect(page.getByText('Confirmed saved to records')).toBeVisible({ timeout: 30_000 });

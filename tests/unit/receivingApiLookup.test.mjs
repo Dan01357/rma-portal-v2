@@ -121,27 +121,41 @@ await test('selectInitialReceivingSupplier handles 0, 1, and N unique suppliers 
   assert.equal(single.po_number, 'PO-900');
   assert.equal(single.receiving_lookup.matched_suppliers.length, 1);
 
+  // Unsorted multi-supplier list: older delivery first, newest delivery second
   const multiList = [
-    { supplier_id: 1, supplier_name: 'Supplier One', delivered_at: '2026-12-12T02:00:00Z', po_number: 'PO-1', reference_number: 'RCV-1', sales_invoice_number: null, delivery_count: 1 },
-    { supplier_id: 2, supplier_name: 'Supplier Two', delivered_at: '2026-12-11T02:00:00Z', po_number: 'PO-2', reference_number: 'RCV-2', sales_invoice_number: null, delivery_count: 1 }
+    { supplier_id: 2, supplier_name: 'Supplier Older', delivered_at: '2026-12-11T02:00:00Z', po_number: 'PO-OLD', reference_number: 'RCV-OLD', sales_invoice_number: null, delivery_count: 1 },
+    { supplier_id: 1, supplier_name: 'Supplier Newest', delivered_at: '2026-12-14T09:30:00Z', po_number: 'PO-NEW', reference_number: 'RCV-NEW', sales_invoice_number: null, delivery_count: 2 },
+    { supplier_id: 3, supplier_name: 'Supplier Middle', delivered_at: '2026-12-12T05:00:00Z', po_number: 'PO-MID', reference_number: 'RCV-MID', sales_invoice_number: null, delivery_count: 1 }
   ];
-  const multiPick2 = selectInitialReceivingSupplier(multiList, 'SKU-MULTI', () => 0.75);
-  assert.equal(multiPick2.matched, true);
-  assert.equal(multiPick2.supplier_name, 'Supplier Two');
-  assert.equal(multiPick2.po_number, 'PO-2');
-  assert.equal(multiPick2.selection_mode, 'random_multi');
-  assert.equal(multiPick2.receiving_lookup.matched_suppliers.length, 2);
+  const multiPick = selectInitialReceivingSupplier(multiList, 'SKU-MULTI');
+  assert.equal(multiPick.matched, true);
+  assert.equal(multiPick.supplier_name, 'Supplier Newest', 'Must deterministically pick supplier with most recent delivered_at');
+  assert.equal(multiPick.po_number, 'PO-NEW');
+  assert.equal(multiPick.delivered_at, '2026-12-14T09:30:00Z');
+  assert.equal(multiPick.selection_mode, 'latest_multi');
+  assert.equal(multiPick.receiving_lookup.matched_suppliers.length, 3);
+  assert.equal(multiPick.receiving_lookup.matched_suppliers[0].supplier_name, 'Supplier Newest');
+  assert.equal(multiPick.receiving_lookup.matched_suppliers[2].supplier_name, 'Supplier Older');
+
+  // Tie-break on identical delivered_at should be deterministic alphabetical by supplier_name
+  const tieList = [
+    { supplier_id: 20, supplier_name: 'Zeta Corp', delivered_at: '2026-12-15T00:00:00Z', po_number: 'PO-Z', reference_number: 'RCV-Z', sales_invoice_number: null, delivery_count: 1 },
+    { supplier_id: 10, supplier_name: 'Alpha Corp', delivered_at: '2026-12-15T00:00:00Z', po_number: 'PO-A', reference_number: 'RCV-A', sales_invoice_number: null, delivery_count: 1 }
+  ];
+  const tiePick = selectInitialReceivingSupplier(tieList, 'SKU-TIE');
+  assert.equal(tiePick.supplier_name, 'Alpha Corp');
+  assert.equal(tiePick.selection_mode, 'latest_multi');
 
   // Verify helper readers & switching lookup
   const fakeReport = {
-    supplier_name: multiPick2.supplier_name,
-    ai_document_metadata: { receiving_lookup: multiPick2.receiving_lookup }
+    supplier_name: multiPick.supplier_name,
+    ai_document_metadata: { receiving_lookup: multiPick.receiving_lookup }
   };
-  assert.equal(getReceivingDeliveredAt(fakeReport), '2026-12-11T02:00:00Z');
-  assert.equal(formatReceivingDeliveredDateYmd(getReceivingDeliveredAt(fakeReport)), '2026-12-11');
-  assert.equal(getReceivingMatchedSuppliers(fakeReport).length, 2);
-  const switched = findMatchedReceivingSupplier(fakeReport, 'supplier one');
-  assert.equal(switched?.po_number, 'PO-1');
+  assert.equal(getReceivingDeliveredAt(fakeReport), '2026-12-14T09:30:00Z');
+  assert.equal(formatReceivingDeliveredDateYmd(getReceivingDeliveredAt(fakeReport)), '2026-12-14');
+  assert.equal(getReceivingMatchedSuppliers(fakeReport).length, 3);
+  const switched = findMatchedReceivingSupplier(fakeReport, 'supplier older');
+  assert.equal(switched?.po_number, 'PO-OLD');
 });
 
 await test('lookupReceivingBySku caches results, deduplicates concurrent calls, and fails open without key or on upstream error', async () => {

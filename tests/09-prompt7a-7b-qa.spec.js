@@ -563,7 +563,7 @@ test.describe('Suite 09: Serial No. Exports, Admin-Only Test Recipients, Pinpoin
         });
         await expect(page.getByText('1/10 photos')).toBeVisible({ timeout: 10_000 });
         await page.locator('input[placeholder="Your Full Name *"]').fill('Playwright MultiQR Tester');
-        await page.locator('input[placeholder="Phone No. or Email *"]').fill('multiqr@pingcon.local');
+        await page.locator('input[placeholder="Email Address *"]').fill('multiqr@pingcon.local');
         const postPromise = page.waitForResponse(
           (res) => res.url().includes('/rest/v1/rma_reports') && res.request().method() === 'POST',
           { timeout: 35_000 }

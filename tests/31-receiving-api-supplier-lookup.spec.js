@@ -70,7 +70,7 @@ function setupReceivingLookupMocks(page) {
         ai_document_metadata: {
           receiving_lookup: {
             matched_sku: 'SKU-MULTI-01',
-            selection_mode: 'random_multi',
+            selection_mode: 'latest_multi',
             selected_supplier_name: 'Acme Commercial Corp',
             delivered_at: '2026-12-10T02:00:00Z',
             po_number: 'PO-2026-100',

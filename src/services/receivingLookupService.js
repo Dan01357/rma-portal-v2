@@ -157,15 +157,16 @@ export const receivingLookupService = {
   },
 
   /**
-   * Convenience helper: queries by SKU and applies the 0/1/N initial selection rule.
+   * Convenience helper: queries by SKU and applies the 0/1/N initial selection rule
+   * (picking the supplier with the most recent delivery date when multiple suppliers match).
    */
-  async resolveInitialSupplierForSku(rawSku, { rng = Math.random, forceRefresh = false } = {}) {
+  async resolveInitialSupplierForSku(rawSku, { forceRefresh = false } = {}) {
     const cleanSku = String(rawSku || '').trim();
     if (!cleanSku) {
       return selectInitialReceivingSupplier([], '');
     }
     const res = await this.lookupBySku(cleanSku, { forceRefresh });
-    return selectInitialReceivingSupplier(res?.suppliers || [], cleanSku, rng);
+    return selectInitialReceivingSupplier(res?.suppliers || [], cleanSku);
   }
 };
 

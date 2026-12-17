@@ -36,7 +36,7 @@ async function submitQuickCustomerPortalRma(page, { isTestMode, reporterName }) 
 
   await page.locator('input[placeholder="Your Full Name *"]').fill(reporterName);
   await page
-    .locator('input[placeholder="Phone No. or Email *"]')
+    .locator('input[placeholder="Email Address *"]')
     .fill(isTestMode ? 'playwright-qr-test@pingcon.local' : 'playwright-qr-live@pingcon.local');
 
   const insertResponsePromise = page.waitForResponse(

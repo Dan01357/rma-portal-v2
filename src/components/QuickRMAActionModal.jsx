@@ -1954,7 +1954,11 @@ export default function QuickRMAActionModal({
                                       data-testid="quick-rma-multi-supplier-pill"
                                       className="inline-flex items-center px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[10px] font-bold"
                                     >
-                                      {rl?.selection_mode === 'random_multi' ? 'Auto-assigned' : 'Matched'} (1 of {matchedList.length} receiving suppliers)
+                                      {rl?.selection_mode === 'latest_multi'
+                                        ? 'Latest Delivery'
+                                        : rl?.selection_mode === 'random_multi'
+                                          ? 'Auto-assigned'
+                                          : 'Matched'} (1 of {matchedList.length} receiving suppliers)
                                     </span>
                                   )}
                                 </>

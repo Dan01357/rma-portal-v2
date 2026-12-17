@@ -52,7 +52,7 @@ async function seedTestModeManifestCustomerRma(page) {
   await expect(page.getByText(/Queued Return Manifest \(2 Items\)/i)).toBeVisible();
 
   await page.locator('input[placeholder="Your Full Name *"]').fill('Playwright Manifest Seeder');
-  await page.locator('input[placeholder="Phone No. or Email *"]').fill('playwright-mf@pingcon.local');
+  await page.locator('input[placeholder="Email Address *"]').fill('playwright-mf@pingcon.local');
 
   const submitPostPromise = page.waitForResponse(
     (res) => res.url().includes('/rest/v1/rma_reports') && res.request().method() === 'POST',

@@ -31,6 +31,10 @@ import {
   isTransientNetworkError,
   retryWithBackoff
 } from '../utils/networkRetry';
+import {
+  applyReportScopeFilters,
+  classifyReportScope
+} from '../utils/reportScopeHelpers';
 
 // Serialize Trash / Archive / Restore / Hard-Delete DB read-modify-write operations in FIFO order
 // so rapid consecutive clicks (e.g., Archive -> Restore) never overwrite newer state on Postgres.
@@ -2065,7 +2069,7 @@ export const catalogService = {
       throw new Error('Your name is required.');
     }
     if (!reporterContact || !reporterContact.trim()) {
-      throw new Error('Your contact info (phone number or email) is required.');
+      throw new Error('Your email address is required.');
     }
 
     let rmaNumber = explicitRmaNumber;
@@ -3517,25 +3521,30 @@ export const catalogService = {
 
   /**
    * Get recent RMA reports (excluding deleted ones) using explicit lightweight columns + bounded pagination/limit.
+   * Supports Postgres-level lifecycle scoping (`scope: 'live_active' | 'test_active' | 'archive_trash' | 'all'`)
+   * so Test Mode, Archived, and Trashed records NEVER evict Live Active rows from the loaded window.
+   * When `withCount: true`, returns `{ rows, totalCount }` using the same HTTP request (zero extra egress).
    */
   async getRecentReports(limitOrOptions = 200) {
     const isObj = limitOrOptions && typeof limitOrOptions === 'object';
     const rawLimit = isObj ? limitOrOptions.limit : limitOrOptions;
     const limit = Math.min(Math.max(Number(rawLimit) || 200, 1), 1500);
     const offset = isObj ? Math.max(Number(limitOrOptions.offset) || 0, 0) : 0;
+    const scope = isObj && limitOrOptions.scope ? String(limitOrOptions.scope) : 'all';
+    const withCount = Boolean(isObj && limitOrOptions.withCount);
 
     try {
       const buildQuery = (columns) => {
         let q = supabase
           .from('rma_reports')
-          .select(columns)
-          .not('status', 'eq', 'deleted')
-          .order('created_at', { ascending: false });
+          .select(columns, withCount ? { count: 'exact' } : undefined);
+        q = applyReportScopeFilters(q, scope);
+        q = q.order('created_at', { ascending: false });
         return offset > 0 ? q.range(offset, offset + limit - 1) : q.limit(limit);
       };
 
       let cols = RMA_REPORTS_LIST_SELECT_COLUMNS;
-      let { data, error } = await buildQuery(cols);
+      let { data, error, count } = await buildQuery(cols);
 
       // Graceful fallback if an optional migration column isn't present yet on the target DB
       for (let attempt = 0; attempt < 4 && error && /column|does not exist/i.test(String(error.message || '')); attempt++) {
@@ -3551,6 +3560,7 @@ export const catalogService = {
           const retry = await buildQuery(cols);
           data = retry.data;
           error = retry.error;
+          count = retry.count;
         } else {
           break;
         }
@@ -3558,18 +3568,60 @@ export const catalogService = {
 
       if (error) {
         console.warn('Error fetching reports from Supabase:', error.message);
-        return [];
+        return withCount ? { rows: [], totalCount: null } : [];
       }
-      return (data || []).map((row) => ({
+
+      let rows = (data || []).map((row) => ({
         ...row,
         photos: Array.isArray(row.photos) ? sanitizeRemotePhotoList(row.photos) : row.photos,
         ...(Array.isArray(row.paperwork_photos)
           ? { paperwork_photos: sanitizeRemotePhotoList(row.paperwork_photos) }
           : {})
       }));
+
+      // Defense-in-depth client-side scope alignment (protects against mocks or legacy rows)
+      if (scope !== 'all') {
+        rows = rows.filter((r) => classifyReportScope(r) === scope);
+      }
+
+      if (withCount) {
+        return {
+          rows,
+          totalCount: typeof count === 'number' ? count : null
+        };
+      }
+      return rows;
     } catch (e) {
       console.warn('Error fetching reports:', e.message);
-      return [];
+      return withCount ? { rows: [], totalCount: null } : [];
+    }
+  },
+
+  /**
+   * Zero-egress exact row count (`HEAD` request, 0 row bytes transferred) for a lifecycle bucket.
+   * Used to populate sidebar badges (`Archive & Trash`, `Test Mode Sandbox`) and overflow KPI counts
+   * without downloading archived, trashed, or test row payloads on routine Live loads.
+   */
+  async getReportBucketCount(scope = 'live_active', { rmaType = null } = {}) {
+    try {
+      let q = supabase
+        .from('rma_reports')
+        .select('id', { count: 'exact', head: true });
+      q = applyReportScopeFilters(q, scope);
+      if (rmaType === 'supplier_outbound') {
+        q = q.eq('rma_type', 'supplier_outbound');
+      } else if (rmaType === 'customer_inbound') {
+        q = q.or('rma_type.is.null,rma_type.eq.customer_inbound');
+      }
+      const { count, error } = await q;
+      if (error) {
+        console.warn(`Error counting ${scope} reports:`, error.message);
+        return null;
+      }
+      return typeof count === 'number' ? count : null;
+    } catch (e) {
+      console.warn(`Error counting ${scope} reports:`, e?.message || e);
+      return null;
     }
   },
 

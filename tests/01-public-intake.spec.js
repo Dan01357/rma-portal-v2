@@ -153,7 +153,7 @@ test.describe('Suite 01: Public Intake, Gatekeeper Lock, Identity Verification, 
       });
       await expect(page.getByText(/Link expires in:/i).first()).toBeVisible({ timeout: 10_000 });
 
-      const contactInput = page.locator('input[placeholder="Phone No. or Email *"]');
+      const contactInput = page.locator('input[placeholder="Email Address *"]');
       await expect(contactInput).toHaveValue('pw-authorized@pingcon.local');
       await expect(contactInput).toHaveAttribute('readonly', '');
       // Strictly hidden for external invited customers for security
@@ -497,7 +497,7 @@ test.describe('Suite 01: Public Intake, Gatekeeper Lock, Identity Verification, 
       }
 
       await page.locator('input[placeholder="Your Full Name *"]').fill('Playwright Public Tester');
-      await page.locator('input[placeholder="Phone No. or Email *"]').fill('playwright-test@pingcon.local');
+      await page.locator('input[placeholder="Email Address *"]').fill('playwright-test@pingcon.local');
 
       // Check Reporter persistence saved in localStorage
       const savedReporter = await page.evaluate(() => ({
@@ -749,7 +749,7 @@ test.describe('Suite 01: Public Intake, Gatekeeper Lock, Identity Verification, 
       });
       await expect(page.getByText('1/10 photos')).toBeVisible();
       await page.locator('input[placeholder="Your Full Name *"]').fill('PW Invite Staff');
-      const contactField = page.locator('input[placeholder="Phone No. or Email *"]');
+      const contactField = page.locator('input[placeholder="Email Address *"]');
       if ((await contactField.inputValue()).trim() === '') {
         await contactField.fill('pw-invite-print@pingcon.local');
       }

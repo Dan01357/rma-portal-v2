@@ -303,7 +303,7 @@ test.describe('Suite 07: Emails (Intake + 4 Lifecycle Events w/ PDF), mgan@pingc
       });
       await expect(page.getByText('1/10 photos')).toBeVisible();
       await page.locator('input[placeholder="Your Full Name *"]').fill('Playwright Live Email Tester');
-      await page.locator('input[placeholder="Phone No. or Email *"]').fill('playwright-live@pingcon.local');
+      await page.locator('input[placeholder="Email Address *"]').fill('playwright-live@pingcon.local');
 
       await page.getByRole('button', { name: /Submit Return Report/i }).click();
       await expect(page.getByText('Printable QR Ready')).toBeVisible({ timeout: 20_000 });
@@ -354,7 +354,7 @@ test.describe('Suite 07: Emails (Intake + 4 Lifecycle Events w/ PDF), mgan@pingc
         buffer: PNG_BUFFER
       });
       await page.locator('input[placeholder="Your Full Name *"]').fill('Playwright Lifecycle Tester');
-      await page.locator('input[placeholder="Phone No. or Email *"]').fill('playwright-lc@pingcon.local');
+      await page.locator('input[placeholder="Email Address *"]').fill('playwright-lc@pingcon.local');
 
       const countBeforeTestSubmit = capturedEmails.length;
       await page.getByRole('button', { name: /Submit Return Report/i }).click();

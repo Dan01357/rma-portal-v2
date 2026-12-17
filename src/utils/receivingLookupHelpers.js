@@ -184,11 +184,13 @@ export function extractMatchedReceivingRecordsFromPayload(payload, requestedSku)
 
 /**
  * Selects the initial supplier from a list of matched unique receiving suppliers.
- * - 0 matches -> Pending Assignment (no receiving_lookup metadata)
- * - 1 match   -> deterministic single auto-assignment (`selection_mode: 'single'`)
- * - 2+ matches -> random initial pick (`selection_mode: 'random_multi'`) with all matched suppliers preserved
+ * - 0 matches  -> Pending Assignment (no receiving_lookup metadata)
+ * - 1 match    -> deterministic single auto-assignment (`selection_mode: 'single'`)
+ * - 2+ matches -> deterministic pick of the supplier with the most recent `delivered_at`
+ *                 (`selection_mode: 'latest_multi'`), preserving all matched suppliers sorted newest-first
+ *                 so admins can still override via the multi-supplier switcher.
  */
-export function selectInitialReceivingSupplier(suppliers = [], sku = '', rng = Math.random) {
+export function selectInitialReceivingSupplier(suppliers = [], sku = '') {
   const list = Array.isArray(suppliers)
     ? suppliers.filter((s) => s && !isPlaceholderSupplierName(s.supplier_name))
     : [];
@@ -204,16 +206,14 @@ export function selectInitialReceivingSupplier(suppliers = [], sku = '', rng = M
     };
   }
 
-  let selected = list[0];
-  let selectionMode = 'single';
+  const sorted = [...list].sort((a, b) => {
+    const msDiff = parseTimestampMs(b.delivered_at) - parseTimestampMs(a.delivered_at);
+    if (msDiff !== 0) return msDiff;
+    return String(a.supplier_name || '').localeCompare(String(b.supplier_name || ''));
+  });
 
-  if (list.length > 1) {
-    selectionMode = 'random_multi';
-    const rawRand = typeof rng === 'function' ? Number(rng()) : Math.random();
-    const safeRand = Number.isFinite(rawRand) ? Math.min(Math.max(rawRand, 0), 0.999999) : 0;
-    const idx = Math.floor(safeRand * list.length);
-    selected = list[idx] || list[0];
-  }
+  const selected = sorted[0];
+  const selectionMode = sorted.length > 1 ? 'latest_multi' : 'single';
 
   return {
     matched: true,
@@ -224,7 +224,7 @@ export function selectInitialReceivingSupplier(suppliers = [], sku = '', rng = M
     receiving_lookup: buildReceivingLookupMetadata({
       sku,
       selected,
-      suppliers: list,
+      suppliers: sorted,
       selectionMode
     })
   };

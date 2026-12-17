@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-17T03:39:58.225Z
+Generated At: 2026-12-17T06:21:47.516Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -90,6 +90,8 @@ rma-portal-v2/
 │   │   ├── 00readme notes attn Danilo Alvaro Jr a2z2go 2026-12Dec-01 0800.docx
 │   │   ├── EXCEL_REPORTS_COLUMN_GUIDE.md
 │   │   ├── EXCEL_REPORTS_COLUMN_GUIDE.pdf
+│   │   ├── form downloaded from email.pdf
+│   │   ├── from save as pdf in print.pdf
 │   │   ├── MANUAL_QA_TESTING_CHECKLIST.md
 │   │   ├── PLAYWRIGHT_VERIFICATION_QUEUE.md
 │   │   ├── sample debit claim form.pdf
@@ -334,6 +336,7 @@ rma-portal-v2/
 │   │   │   │   ├── productVersioning.js
 │   │   │   │   ├── qrDownload.js
 │   │   │   │   ├── receivingLookupHelpers.js
+│   │   │   │   ├── reportScopeHelpers.js
 │   │   │   │   ├── resolutionPriceGuard.js
 │   │   │   │   ├── rmaAlertXlsx.js
 │   │   │   │   ├── rmaHelpers.js
@@ -370,6 +373,7 @@ rma-portal-v2/
 │   │   │   │   ├── rmaFixes20261205.test.mjs
 │   │   │   │   ├── rmaFixes20261209.test.mjs
 │   │   │   │   ├── rmaSubmissionReliability.test.mjs
+│   │   │   │   ├── scopedReportsAndEmailContact.test.mjs
 │   │   │   │   ├── signatoryAndPdfLayout.test.mjs
 │   │   │   │   ├── skuSearchAndCatalogSync.test.mjs
 │   │   │   │   ├── smsHelpersAndHandler.test.mjs
@@ -409,6 +413,7 @@ rma-portal-v2/
 │   │   ├── 29-resolution-price-guard-and-mode-selector.spec.js
 │   │   ├── 30-milestone-followup-and-auto-dispose-toggle.spec.js
 │   │   ├── 31-receiving-api-supplier-lookup.spec.js
+│   │   ├── 32-email-contact-latest-supplier-and-scoped-counts.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -5839,8 +5844,14 @@ Each test scenario defines:
 
 ## Batch 2026-12-17C: Warehouse Receiving System API SKU → Supplier Auto-Assignment
 - [ ] **TC-RCV-01 (Single-Supplier SKU Auto-Assignment — Live & Test Mode):** File a new Supplier RTV RMA with a SKU delivered by 1 supplier in the Warehouse Receiving System; confirm `supplier_name`, `Delivered: YYYY-MM-DD` badge, and `PO` auto-populate, Supplier Email auto-fills from the active mode's Supplier Directory (or registers a stub entry in the active mode's directory only), and the RMA alert email displays Supplier Name, Delivered Date, and PO Number.
-- [ ] **TC-RCV-02 (Multi-Supplier Random Pick & Editable Switcher):** File/open a Supplier RTV RMA whose SKU was delivered by 2+ unique suppliers; confirm `1 of N suppliers` badge appears, open the RMA modal, switch to another matched supplier via **Switch Receiving Supplier** (or **Edit RMA Details**), and confirm `supplier_name`, `Delivered Date`, `PO Number`, and Supplier Directory emails update immediately via a single minimal `PATCH` with zero Live/Test cross-contamination.
+- [ ] **TC-RCV-02 (Multi-Supplier Latest-Delivery Pick & Editable Switcher):** File/open a Supplier RTV RMA whose SKU was delivered by 2+ unique suppliers; confirm the supplier with the **most recent `delivered_at`** is deterministically selected (`Latest Delivery (1 of N receiving suppliers)` badge), open the RMA modal, switch to another matched supplier via **Switch Receiving Supplier** (or **Edit RMA Details**), and confirm `supplier_name`, `Delivered Date`, `PO Number`, and Supplier Directory emails update immediately via a single minimal `PATCH` with zero Live/Test cross-contamination.
 - [ ] **TC-RCV-03 (No-SKU / Unmatched Fallback):** File a Supplier RTV RMA with no SKU or an unmatched SKU; confirm it retains `"Pending Assignment"` with no Delivered Date badge in the UI and no Delivered Date row in the RMA alert email.
+
+---
+
+## Batch 2026-12-17D: Email-Only Reporter Contact, Latest-Delivery Supplier Auto-Assignment & Egress-Safe Scoped Report Counts
+- [ ] **TC-EMAIL-01 (Public Portal Email-Only Contact & `Mail` Icon):** Open Public Portal → verify Section 3/4 reporter contact displays the **`Mail`** icon (no `Phone` icon), `type="email"`, and `"Email Address *"` placeholder. Enter a phone number (e.g., `09171234567`) → confirm inline error appears, `localStorage` does not persist it, and submission is blocked until a valid email address is entered.
+- [ ] **TC-SCOPE-01 (Stable `Supplier RTVs` KPI & Lazy-Loaded Archive/Trash + Sandbox):** Open Admin in Live Mode → verify the **Supplier RTVs** KPI count stays stable even after creating new Test Mode RMAs or archiving/trashing records. Confirm **Archive & Trash** and **Test Mode Sandbox** sidebar badges display accurate counts immediately (via zero-byte `HEAD` queries) while their row payloads only fetch when those tabs are clicked.
 
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
@@ -6907,6 +6918,21 @@ Each test scenario defines:
   4. **Sandbox Immediate Display & `Linked from Live` Badge Parity (Desktop & Mobile):**
      - Assert the cloned record renders immediately in `TestModeSandboxTab` with `[data-testid="linked-from-live-badge"]` (`Linked from Live: <sourceRef>`) on both Desktop table rows and Mobile card views without mid-ID line breaks.
 
+---
+
+## ✅ VERIFIED — Batch 2026-12-17D (Public Portal Email-Only Contact, Latest-Delivery Supplier Auto-Assignment & Egress-Safe Scoped Report Loading)
+- **Status:** ✅ Verified via Playwright (`tests/31-receiving-api-supplier-lookup.spec.js` & `tests/32-email-contact-latest-supplier-and-scoped-counts.spec.js` — 3/3 passed, zero live Supabase egress), Unit Tests (`tests/unit/receivingApiLookup.test.mjs` — 4/4 passed; `tests/unit/scopedReportsAndEmailContact.test.mjs` — 4/4 passed), `npm run lint:undef` (0 errors), and `npm run build`
+- **Files Changed:** `src/App.jsx`, `src/services/catalogService.js`, `src/utils/reportScopeHelpers.js`, `src/utils/receivingLookupHelpers.js`, `src/services/receivingLookupService.js`, `src/components/QuickRMAActionModal.jsx`, `api/_lib/openapiRegistry.js`, `tests/unit/receivingApiLookup.test.mjs`, `tests/unit/scopedReportsAndEmailContact.test.mjs`, `tests/31-receiving-api-supplier-lookup.spec.js`, `tests/32-email-contact-latest-supplier-and-scoped-counts.spec.js`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`
+- **What Was Verified with Playwright:**
+  1. **Public Portal Email-Only Contact & `Mail` Icon:**
+     - Stale phone numbers cached in `localStorage.rma_reporter_contact` are automatically cleared on load.
+     - `[data-testid="public-reporter-email-input"]` renders with `type="email"`, `"Email Address *"` placeholder, and `lucide-mail` icon (zero `lucide-phone` icon).
+     - Entering a phone number shows `[data-testid="public-reporter-email-error"]` and does not persist to `localStorage`; entering a valid email clears the error and persists.
+  2. **Deterministic Latest-Delivery Supplier Auto-Assignment (`latest_multi`):**
+     - Multi-supplier receiving lookups deterministically select the supplier with the most recent `delivered_at` (with alphabetical tie-break) and render `Latest Delivery (1 of N receiving suppliers)` in `QuickRMAActionModal` while keeping the multi-supplier switcher dropdown editable.
+  3. **Egress-Safe Scoped Report Queries & Stable `Supplier RTVs` Count:**
+     - Seeded 287 reports (167 Live Supplier RTVs + 20 Live Customer Inbound + 60 Test Mode + 40 Archive/Trash > 200 window): routine Live Admin load fetches ONLY `scope='live_active'` rows plus zero-byte `HEAD` counts (`archive_trash: 40`, `test_active: 60`), keeping `[data-testid="kpi-supplier-rtvs-count"]` at exact `167` with zero `GET` requests for Test Mode or Archive/Trash until those tabs are clicked.
+
 --- END FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
 
 --- START FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
@@ -7112,7 +7138,7 @@ When a delivery truck, return pallet, or customer shipment arrives at the wareho
    * **Instant Serverless OCR (`/api/v1/ai/inspect-paperwork`)**: Invokes Google Gemini Flash (`gemini-2.5-flash`) to validate document authenticity and extract `invoice_dr_number`, `store_branch`, `vendor_name`, and `detected_date`.
    * **Anti-Fraud Rejection Gate**: If a user uploads non-paperwork (food, floor, face, or unrelated item), the card shakes (`animate-shake`), the input clears, and a warning alert instructs the user to provide an official logistics receipt.
    * **Unbiased Store / Branch Location**: Manual input field with zero supplier bias (no hardcoded favoritism or preset dropdowns). If Gemini Flash detects the store/branch from the attached paperwork, it automatically populates the field with an *"Auto-filled from Paperwork"* indicator, while allowing the user to freely type or modify.
-   * **Persistent Local Contact Info**: Reporter name and contact phone/email are cached in `localStorage` (`rma_reporter_name`, `rma_reporter_contact`), saving repeat drivers and warehouse clerks from ever having to re-type contact info.
+   * **Persistent Local Email Contact Info**: Reporter name and validated email address are cached in `localStorage` (`rma_reporter_name`, `rma_reporter_contact`), saving repeat drivers and warehouse clerks from ever having to re-type contact info. The Public Portal reporter contact field strictly enforces valid email addresses (`type="email"`, `Mail` icon, `"Email Address *"` placeholder) and automatically clears any stale non-email/phone values stored on the device.
 
 5. **Accurate Dock GPS Geofencing Threshold Check**:
    * The portal invokes `navigator.geolocation.getCurrentPosition()` with `{ enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }`.
@@ -7903,7 +7929,11 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
    - **0 / 1 / N Supplier Assignment Rules:**
      - **0 matches or no SKU:** Retains `"Pending Assignment"` with no Delivered Date.
      - **1 unique supplier:** Automatically assigns `supplier_name`, `delivered_at`, and `po_number` (when non-null).
-     - **Multiple unique suppliers:** Picks one randomly as the initial assignment and saves all matched suppliers inside compact `ai_document_metadata.receiving_lookup.matched_suppliers[]` so operators can switch anytime via the inline switcher or Edit RMA Details dropdown in `QuickRMAActionModal` (automatically syncing `delivered_at`, `po_number`, and Supplier Directory email).
+     - **Multiple unique suppliers:** Deterministically selects the supplier with the **most recent delivery date (`delivered_at`)** (`selection_mode: 'latest_multi'`, alphabetical tie-break on identical timestamps) and saves all matched suppliers (sorted newest-first) inside compact `ai_document_metadata.receiving_lookup.matched_suppliers[]` so operators can still switch anytime via the inline switcher or Edit RMA Details dropdown in `QuickRMAActionModal` (automatically syncing `delivered_at`, `po_number`, and Supplier Directory email).
+4. **Scoped Report Loading & Zero-Egress `HEAD` Bucket Counts (`src/utils/reportScopeHelpers.js`, `src/services/catalogService.js`, `src/App.jsx`):**
+   - `catalogService.getRecentReports({ scope, limit, withCount })` filters `rma_reports` directly in Postgres into three disjoint operational scopes (`live_active`, `test_active`, `archive_trash`) using NULL-safe PostgREST `isdistinct` / `or` predicates.
+   - Routine Live Admin loads fetch **only** `live_active` rows (up to 500) plus zero-byte `HEAD` exact-count queries (`select('id', { count: 'exact', head: true })`) for the **Archive & Trash** and **Test Mode Sandbox** sidebar badges.
+   - **Archive & Trash** and **Test Mode Sandbox** row payloads are lazy-loaded strictly on demand when their tabs/modes are opened, guaranteeing that newly created Test Mode or Archived/Trashed records can **never** evict Live Supplier RTVs or shrink the `Supplier RTVs` KPI count while reducing routine Supabase Free-Tier egress.
 2. **Supplier Directory Auto-Population & Live/Test Isolation (`supplierDirectoryService.js`):**
    - Matched suppliers automatically populate `supplier_email_to` / `supplier_email_cc` from the active mode's Supplier Directory (strictly isolated Live vs. Test).
    - Newly discovered suppliers not yet in the directory are auto-registered as a stub entry in the active mode's Supplier Directory (or saved via `+ Save to Supplier Directory` in `QuickRMAActionModal`) so once an email is stored, all future RMAs auto-populate it.
@@ -19574,7 +19604,7 @@ Retained for backwards-compatible REST API clients only; the streamlined portal 
 - **Warehouse Receiving System API Proxy & SKU-to-Supplier Auto-Assignment (\`GET /api/receiving?sku=<SKU>\`, \`?reference=<REF>\`)**:
   - Multiplexed via \`api/_lib/receivingLookupHandler.js\` inside \`api/v1/products/[id].js\` (\`vercel.json\` rewrite \`/api/receiving\` -> \`/api/v1/products/[id]?id=receiving\`) so total Vercel serverless functions remain strictly at **12/12**.
   - Server-side only credentials (\`RECEIVING_API_BASE_URL\`, \`RECEIVING_API_KEY\` — never \`VITE_\`); enforces exact case-insensitive trimmed \`items[].sku\` matching, excludes voided/freebie entries, deduplicates deliveries by supplier (retaining latest \`received_at\` + \`po_number\`), caches results in-memory for 5 minutes (LRU 250 SKUs + in-flight dedupe), and enforces a 50 req/min sliding-window guard (safely below the 60 req/min upstream cap) with 4s fail-open timeout.
-  - Zero Supabase bulk sync or new tables: saves only compact \`ai_document_metadata.receiving_lookup\` metadata onto \`supplier_outbound\` RMAs. 1 unique supplier auto-assigns; multiple suppliers pick randomly initially and expose all matched suppliers in an editable dropdown (updating \`delivered_at\`, \`po_number\`, and active Live/Test Supplier Directory email on switch); unmatched / no-SKU RMAs retain \`"Pending Assignment"\` with no Delivered Date.
+  - Zero Supabase bulk sync or new tables: saves only compact \`ai_document_metadata.receiving_lookup\` metadata onto \`supplier_outbound\` RMAs. 1 unique supplier auto-assigns; multiple suppliers deterministically select the supplier with the **most recent delivery date (\`delivered_at\`)** (\`selection_mode: 'latest_multi'\`) and expose all matched suppliers in an editable dropdown (updating \`delivered_at\`, \`po_number\`, and active Live/Test Supplier Directory email on switch); unmatched / no-SKU RMAs retain \`"Pending Assignment"\` with no Delivered Date.
 
 Click **Authorize** on the top right to test live endpoints directly from this interactive documentation.
       `,
@@ -24039,7 +24069,6 @@ import {
   ChevronRight,
   ChevronDown,
   User,
-  Phone,
   Mail,
   Lock,
   Unlock,
@@ -24185,6 +24214,10 @@ import {
   getCreditMemoRmaNumbers,
   getCustomerRmaStage
 } from './utils/rmaHelpers';
+import {
+  isValidReporterEmail,
+  mergeScopedReports
+} from './utils/reportScopeHelpers';
 
 /**
  * Universal Lifecycle Stage Formatter & Color Resolver supporting 4-Pillar Resolutions
@@ -26343,7 +26376,17 @@ export default function App() {
     try { return localStorage.getItem('rma_reporter_name') || ''; } catch { return ''; }
   });
   const [reporterContact, setReporterContact] = useState(() => {
-    try { return localStorage.getItem('rma_reporter_contact') || ''; } catch { return ''; }
+    try {
+      const stored = (localStorage.getItem('rma_reporter_contact') || '').trim();
+      if (!stored) return '';
+      if (!isValidReporterEmail(stored)) {
+        localStorage.removeItem('rma_reporter_contact');
+        return '';
+      }
+      return stored;
+    } catch {
+      return '';
+    }
   });
   const [customStoreBranch, setCustomStoreBranch] = useState('');
   const [photoFiles, setPhotoFiles] = useState([]); // Array of { file, previewUrl }
@@ -26378,6 +26421,22 @@ export default function App() {
   const realtimeConnectedRef = useRef(false);
   const isAdminViewRef = useRef(isAdminView);
   isAdminViewRef.current = isAdminView;
+  const adminActiveTabRef = useRef(adminActiveTab);
+  adminActiveTabRef.current = adminActiveTab;
+  const isTestModeRef = useRef(isTestMode);
+  isTestModeRef.current = isTestMode;
+  const currentUserRef = useRef(currentUser);
+  currentUserRef.current = currentUser;
+  const loadedReportScopesRef = useRef({ live_active: false, test_active: false, archive_trash: false });
+  const [loadedReportScopes, setLoadedReportScopes] = useState({ live_active: false, test_active: false, archive_trash: false });
+  const scopeFetchInFlightRef = useRef({});
+  const [reportBucketCounts, setReportBucketCounts] = useState({
+    liveActiveTotal: null,
+    liveSupplierRtv: null,
+    liveCustomerInbound: null,
+    archiveTrash: null,
+    sandbox: null
+  });
   const mutationEpochRef = useRef(0);
   const [bgSyncJobs, setBgSyncJobs] = useState([]);
   const bgSyncJobsRef = useRef([]);
@@ -26572,8 +26631,8 @@ export default function App() {
   }, [reporterName]);
 
   useEffect(() => {
-    if (reporterContact) {
-      try { localStorage.setItem('rma_reporter_contact', reporterContact); } catch { }
+    if (reporterContact && isValidReporterEmail(reporterContact)) {
+      try { localStorage.setItem('rma_reporter_contact', reporterContact.trim()); } catch { }
     }
   }, [reporterContact]);
 
@@ -27320,6 +27379,55 @@ export default function App() {
     }
   }, []);
 
+  const loadScopedReportsOnDemand = React.useCallback(async (scope, { limit = 200, force = false } = {}) => {
+    if (!isAdminViewRef.current) return [];
+    if (!force && loadedReportScopesRef.current[scope]) return [];
+    if (scopeFetchInFlightRef.current[scope]) return scopeFetchInFlightRef.current[scope];
+
+    const task = (async () => {
+      try {
+        const rows = await catalogService.getRecentReports({ scope, limit });
+        const safeRows = Array.isArray(rows) ? rows : [];
+        loadedReportScopesRef.current = { ...loadedReportScopesRef.current, [scope]: true };
+        setLoadedReportScopes((prev) => (prev[scope] ? prev : { ...prev, [scope]: true }));
+        setRecentReportsList((prev) => mergeScopedReports(prev, safeRows, scope));
+
+        if (scope === 'archive_trash' && safeRows.length > 0) {
+          const nowMs = Date.now();
+          if (nowMs - lastAutoPurgeRef.current > 60_000) {
+            lastAutoPurgeRef.current = nowMs;
+            catalogService.autoPurgeExpiredTrash(safeRows).catch(() => { });
+          }
+        }
+        return safeRows;
+      } catch (e) {
+        console.warn(`Scoped report load (${scope}) notice:`, e?.message || e);
+        return [];
+      } finally {
+        delete scopeFetchInFlightRef.current[scope];
+      }
+    })();
+
+    scopeFetchInFlightRef.current[scope] = task;
+    return task;
+  }, []);
+
+  // Lazy-load Archive & Trash rows only when the Archive & Trash tab is opened (zero egress on routine Live loads)
+  useEffect(() => {
+    if (!isAdminView) return;
+    if (adminActiveTab === 'archive_trash' && !loadedReportScopesRef.current.archive_trash) {
+      loadScopedReportsOnDemand('archive_trash', { limit: 200 });
+    }
+  }, [isAdminView, adminActiveTab, loadScopedReportsOnDemand]);
+
+  // Lazy-load Test Mode Sandbox rows only when Test Mode is enabled or Sandbox tab is opened
+  useEffect(() => {
+    if (!isAdminView) return;
+    if ((isTestMode || adminActiveTab === 'sandbox') && !loadedReportScopesRef.current.test_active) {
+      loadScopedReportsOnDemand('test_active', { limit: 200 });
+    }
+  }, [isAdminView, isTestMode, adminActiveTab, loadScopedReportsOnDemand]);
+
   const executeRefreshBatch = async () => {
     const batchEpoch = mutationEpochRef.current;
     lastRefreshAtRef.current = Date.now();
@@ -27331,23 +27439,33 @@ export default function App() {
       return;
     }
 
-    // Fetch primary datasets once and share them in-memory to eliminate duplicate full-table scans
-    // (previously getPendingBarcodes re-scanned rma_reports + products and getCreditMemos ran LIKE '%credit_memo_number%').
-    let fetchedReports = [];
+    const activeTabNow = adminActiveTabRef.current;
+    const shouldFetchTestScope = Boolean(isTestModeRef.current || activeTabNow === 'sandbox');
+    const shouldFetchArchiveScope = Boolean(activeTabNow === 'archive_trash');
+    const isSuperAdminNow = currentUserRef.current?.role === 'super_admin';
+
+    // Fetch primary datasets once and share them in-memory to eliminate duplicate full-table scans.
+    // Live Active, Test Mode Sandbox, and Archive/Trash are strictly scoped in Postgres so newly created
+    // Test Mode or Archived/Trashed rows can NEVER evict Live Supplier RTVs from the active window.
+    let fetchedLiveReports = [];
+    let fetchedTestReports = [];
+    let fetchedLiveTotalCount = null;
+    let fetchedArchiveTrashCount = null;
+    let fetchedSandboxCount = null;
     let fetchedProducts = [];
 
-    await Promise.allSettled([
-      catalogService.getRecentReports(200).then(reports => {
-        fetchedReports = reports || [];
+    const firstWaveTasks = [
+      catalogService.getRecentReports({ scope: 'live_active', limit: 500, withCount: true }).then((result) => {
+        const rows = Array.isArray(result?.rows) ? result.rows : [];
+        fetchedLiveReports = rows;
+        fetchedLiveTotalCount = typeof result?.totalCount === 'number' ? result.totalCount : null;
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
-        setRecentReportsList(fetchedReports);
-        if (Array.isArray(fetchedReports) && fetchedReports.length > 0) {
-          const nowMs = Date.now();
-          if (nowMs - lastAutoPurgeRef.current > 60_000) {
-            lastAutoPurgeRef.current = nowMs;
-            catalogService.autoPurgeExpiredTrash(fetchedReports).catch(() => { });
-          }
-        }
+        loadedReportScopesRef.current = { ...loadedReportScopesRef.current, live_active: true };
+        setLoadedReportScopes((prev) => (prev.live_active ? prev : { ...prev, live_active: true }));
+        setRecentReportsList((prev) => mergeScopedReports(prev, rows, 'live_active'));
+      }),
+      catalogService.getReportBucketCount('archive_trash').then((cnt) => {
+        fetchedArchiveTrashCount = cnt;
       }),
       catalogService.getSavedProducts().then(saved => {
         fetchedProducts = saved || [];
@@ -27362,7 +27480,77 @@ export default function App() {
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
         setSupplierDebitClaimsList(Array.isArray(claims) ? claims : []);
       }).catch(() => { })
-    ]);
+    ];
+
+    if (isSuperAdminNow) {
+      firstWaveTasks.push(
+        catalogService.getReportBucketCount('test_active').then((cnt) => {
+          fetchedSandboxCount = cnt;
+        })
+      );
+    }
+
+    if (shouldFetchTestScope) {
+      firstWaveTasks.push(
+        catalogService.getRecentReports({ scope: 'test_active', limit: 200 }).then((rows) => {
+          fetchedTestReports = Array.isArray(rows) ? rows : [];
+          if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
+          loadedReportScopesRef.current = { ...loadedReportScopesRef.current, test_active: true };
+          setLoadedReportScopes((prev) => (prev.test_active ? prev : { ...prev, test_active: true }));
+          setRecentReportsList((prev) => mergeScopedReports(prev, fetchedTestReports, 'test_active'));
+        })
+      );
+    }
+
+    if (shouldFetchArchiveScope) {
+      firstWaveTasks.push(
+        catalogService.getRecentReports({ scope: 'archive_trash', limit: 200 }).then((rows) => {
+          const safeRows = Array.isArray(rows) ? rows : [];
+          if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
+          loadedReportScopesRef.current = { ...loadedReportScopesRef.current, archive_trash: true };
+          setLoadedReportScopes((prev) => (prev.archive_trash ? prev : { ...prev, archive_trash: true }));
+          setRecentReportsList((prev) => mergeScopedReports(prev, safeRows, 'archive_trash'));
+          if (safeRows.length > 0) {
+            const nowMs = Date.now();
+            if (nowMs - lastAutoPurgeRef.current > 60_000) {
+              lastAutoPurgeRef.current = nowMs;
+              catalogService.autoPurgeExpiredTrash(safeRows).catch(() => { });
+            }
+          }
+        })
+      );
+    }
+
+    await Promise.allSettled(firstWaveTasks);
+
+    // Only if active live rows ever exceed the 500-row loaded window, run 2 zero-byte HEAD count queries
+    // so the Customer Inbound and Supplier RTVs KPI cards remain exact at any scale.
+    let liveSupplierRtvExact = null;
+    let liveCustomerInboundExact = null;
+    if (fetchedLiveTotalCount !== null && fetchedLiveTotalCount > fetchedLiveReports.length) {
+      const [supCnt, custCnt] = await Promise.all([
+        catalogService.getReportBucketCount('live_active', { rmaType: 'supplier_outbound' }),
+        catalogService.getReportBucketCount('live_active', { rmaType: 'customer_inbound' })
+      ]);
+      liveSupplierRtvExact = supCnt;
+      liveCustomerInboundExact = custCnt;
+    }
+
+    if (mutationEpochRef.current === batchEpoch) {
+      setReportBucketCounts((prev) => ({
+        liveActiveTotal: fetchedLiveTotalCount,
+        liveSupplierRtv: liveSupplierRtvExact,
+        liveCustomerInbound: liveCustomerInboundExact,
+        archiveTrash: fetchedArchiveTrashCount !== null ? fetchedArchiveTrashCount : prev.archiveTrash,
+        sandbox: isSuperAdminNow
+          ? (fetchedSandboxCount !== null ? fetchedSandboxCount : prev.sandbox)
+          : prev.sandbox
+      }));
+    }
+
+    const fetchedReports = shouldFetchTestScope
+      ? [...fetchedLiveReports, ...fetchedTestReports]
+      : fetchedLiveReports;
 
     // Second wave: reuse fetchedReports & fetchedProducts in-memory (zero extra rma_reports/products scans)
     // and reuse cached voided claim numbers populated by supplierClaimService.getClaims() above.
@@ -27714,7 +27902,11 @@ export default function App() {
     const effectiveContact = (gateSession?.authorized_email || reporterContact || '').trim();
 
     if (!reporterName.trim() || !effectiveContact) {
-      showToast('Please provide your name and contact information.', 'warning');
+      showToast('Please provide your name and email address.', 'warning');
+      return;
+    }
+    if (!isValidReporterEmail(effectiveContact)) {
+      showToast('Please enter a valid email address (e.g. name@company.com).', 'warning');
       return;
     }
 
@@ -30047,10 +30239,13 @@ export default function App() {
                         />
                       </div>
                       <div className="relative">
-                        <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                        <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                         <input
-                          type="text"
+                          type="email"
+                          inputMode="email"
+                          autoComplete="email"
                           required
+                          data-testid="public-reporter-email-input"
                           value={gateSession?.authorized_email || reporterContact}
                           onChange={(e) => {
                             if (!gateSession?.authorized_email) {
@@ -30058,12 +30253,19 @@ export default function App() {
                             }
                           }}
                           readOnly={Boolean(gateSession?.authorized_email)}
-                          placeholder="Phone No. or Email *"
+                          placeholder="Email Address *"
                           className={`w-full pl-10 pr-3.5 py-2.5 border rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none shadow-2xs ${gateSession?.authorized_email
                             ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 cursor-not-allowed text-emerald-950 dark:text-emerald-200'
-                            : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:border-blue-600'
+                            : (reporterContact.trim() && !isValidReporterEmail(reporterContact))
+                              ? 'bg-white dark:bg-slate-800 border-rose-400 dark:border-rose-600 focus:border-rose-600'
+                              : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:border-blue-600'
                             }`}
                         />
+                        {!gateSession?.authorized_email && reporterContact.trim() && !isValidReporterEmail(reporterContact) && (
+                          <div data-testid="public-reporter-email-error" className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                            Enter a valid email address (phone numbers are not accepted).
+                          </div>
+                        )}
                         {gateSession?.authorized_email && (
                           <div className="mt-1 flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                             <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -30166,8 +30368,12 @@ export default function App() {
                 userRole={currentUser?.role || ''}
                 isTestMode={Boolean(isTestMode || normalizedTab === 'sandbox')}
                 counts={{
-                  customerInbound: customerInboundReports.length,
-                  supplierClaims: supplierOutboundReports.length,
+                  customerInbound: reportBucketCounts.liveCustomerInbound != null
+                    ? Math.max(customerInboundReports.length, reportBucketCounts.liveCustomerInbound)
+                    : customerInboundReports.length,
+                  supplierClaims: reportBucketCounts.liveSupplierRtv != null
+                    ? Math.max(supplierOutboundReports.length, reportBucketCounts.liveSupplierRtv)
+                    : supplierOutboundReports.length,
                   debitClaims: liveDebitClaimsCount,
                   creditMemos: liveCreditMemosList.length,
                   customerReplacements: buildReplacementLedgerRows({
@@ -30184,13 +30390,19 @@ export default function App() {
                   }).length,
                   pendingBarcodes: pendingBarcodesList.length,
                   products: savedProductsList.length,
-                  allLiveReports: liveReportsList.length,
-                  archiveTrash: archivedReportsList.length + trashedReportsList.length,
+                  allLiveReports: reportBucketCounts.liveActiveTotal != null
+                    ? Math.max(liveReportsList.length, reportBucketCounts.liveActiveTotal)
+                    : liveReportsList.length,
+                  archiveTrash: loadedReportScopes.archive_trash
+                    ? (archivedReportsList.length + trashedReportsList.length)
+                    : (reportBucketCounts.archiveTrash ?? (archivedReportsList.length + trashedReportsList.length)),
                   customerContacts: (customerDirSyncTick >= 0 ? customerDirectoryService.getCachedDirectory({ isTestMode }).length : 0),
                   supplierContacts: (supplierDirSyncTick >= 0 ? supplierDirectoryService.getCachedDirectory({ isTestMode }).length : 0),
                   locations: getWarehouseLocations().length,
                   staff: staffList.length || 25,
-                  sandbox: testReportsList.length
+                  sandbox: loadedReportScopes.test_active
+                    ? testReportsList.length
+                    : (reportBucketCounts.sandbox ?? testReportsList.length)
                 }}
               />
 
@@ -30324,7 +30536,11 @@ export default function App() {
                     >
                       <div className="min-w-0">
                         <div className="text-[10px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400">Customer Inbound</div>
-                        <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-mono leading-tight mt-0.5">{customerInboundReports.length}</div>
+                        <div data-testid="kpi-customer-inbound-count" className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-mono leading-tight mt-0.5">
+                          {reportBucketCounts.liveCustomerInbound != null
+                            ? Math.max(customerInboundReports.length, reportBucketCounts.liveCustomerInbound)
+                            : customerInboundReports.length}
+                        </div>
                         <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
                           Customer returns queue
                         </div>
@@ -30339,7 +30555,11 @@ export default function App() {
                     >
                       <div className="min-w-0">
                         <div className="text-[10px] font-black uppercase tracking-wider text-purple-600 dark:text-purple-400">Supplier RTVs</div>
-                        <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-mono leading-tight">{supplierOutboundReports.length}</div>
+                        <div data-testid="kpi-supplier-rtvs-count" className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-mono leading-tight">
+                          {reportBucketCounts.liveSupplierRtv != null
+                            ? Math.max(supplierOutboundReports.length, reportBucketCounts.liveSupplierRtv)
+                            : supplierOutboundReports.length}
+                        </div>
                         <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate">Vendor claims queued</div>
                       </div>
                       <Building2 className="w-5 h-5 text-purple-500/80 shrink-0" />
@@ -60185,7 +60405,11 @@ export default function QuickRMAActionModal({
                                       data-testid="quick-rma-multi-supplier-pill"
                                       className="inline-flex items-center px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[10px] font-bold"
                                     >
-                                      {rl?.selection_mode === 'random_multi' ? 'Auto-assigned' : 'Matched'} (1 of {matchedList.length} receiving suppliers)
+                                      {rl?.selection_mode === 'latest_multi'
+                                        ? 'Latest Delivery'
+                                        : rl?.selection_mode === 'random_multi'
+                                          ? 'Auto-assigned'
+                                          : 'Matched'} (1 of {matchedList.length} receiving suppliers)
                                     </span>
                                   )}
                                 </>
@@ -88783,6 +89007,10 @@ import {
   isTransientNetworkError,
   retryWithBackoff
 } from '../utils/networkRetry';
+import {
+  applyReportScopeFilters,
+  classifyReportScope
+} from '../utils/reportScopeHelpers';
 
 // Serialize Trash / Archive / Restore / Hard-Delete DB read-modify-write operations in FIFO order
 // so rapid consecutive clicks (e.g., Archive -> Restore) never overwrite newer state on Postgres.
@@ -90817,7 +91045,7 @@ export const catalogService = {
       throw new Error('Your name is required.');
     }
     if (!reporterContact || !reporterContact.trim()) {
-      throw new Error('Your contact info (phone number or email) is required.');
+      throw new Error('Your email address is required.');
     }
 
     let rmaNumber = explicitRmaNumber;
@@ -92269,25 +92497,30 @@ export const catalogService = {
 
   /**
    * Get recent RMA reports (excluding deleted ones) using explicit lightweight columns + bounded pagination/limit.
+   * Supports Postgres-level lifecycle scoping (`scope: 'live_active' | 'test_active' | 'archive_trash' | 'all'`)
+   * so Test Mode, Archived, and Trashed records NEVER evict Live Active rows from the loaded window.
+   * When `withCount: true`, returns `{ rows, totalCount }` using the same HTTP request (zero extra egress).
    */
   async getRecentReports(limitOrOptions = 200) {
     const isObj = limitOrOptions && typeof limitOrOptions === 'object';
     const rawLimit = isObj ? limitOrOptions.limit : limitOrOptions;
     const limit = Math.min(Math.max(Number(rawLimit) || 200, 1), 1500);
     const offset = isObj ? Math.max(Number(limitOrOptions.offset) || 0, 0) : 0;
+    const scope = isObj && limitOrOptions.scope ? String(limitOrOptions.scope) : 'all';
+    const withCount = Boolean(isObj && limitOrOptions.withCount);
 
     try {
       const buildQuery = (columns) => {
         let q = supabase
           .from('rma_reports')
-          .select(columns)
-          .not('status', 'eq', 'deleted')
-          .order('created_at', { ascending: false });
+          .select(columns, withCount ? { count: 'exact' } : undefined);
+        q = applyReportScopeFilters(q, scope);
+        q = q.order('created_at', { ascending: false });
         return offset > 0 ? q.range(offset, offset + limit - 1) : q.limit(limit);
       };
 
       let cols = RMA_REPORTS_LIST_SELECT_COLUMNS;
-      let { data, error } = await buildQuery(cols);
+      let { data, error, count } = await buildQuery(cols);
 
       // Graceful fallback if an optional migration column isn't present yet on the target DB
       for (let attempt = 0; attempt < 4 && error && /column|does not exist/i.test(String(error.message || '')); attempt++) {
@@ -92303,6 +92536,7 @@ export const catalogService = {
           const retry = await buildQuery(cols);
           data = retry.data;
           error = retry.error;
+          count = retry.count;
         } else {
           break;
         }
@@ -92310,18 +92544,60 @@ export const catalogService = {
 
       if (error) {
         console.warn('Error fetching reports from Supabase:', error.message);
-        return [];
+        return withCount ? { rows: [], totalCount: null } : [];
       }
-      return (data || []).map((row) => ({
+
+      let rows = (data || []).map((row) => ({
         ...row,
         photos: Array.isArray(row.photos) ? sanitizeRemotePhotoList(row.photos) : row.photos,
         ...(Array.isArray(row.paperwork_photos)
           ? { paperwork_photos: sanitizeRemotePhotoList(row.paperwork_photos) }
           : {})
       }));
+
+      // Defense-in-depth client-side scope alignment (protects against mocks or legacy rows)
+      if (scope !== 'all') {
+        rows = rows.filter((r) => classifyReportScope(r) === scope);
+      }
+
+      if (withCount) {
+        return {
+          rows,
+          totalCount: typeof count === 'number' ? count : null
+        };
+      }
+      return rows;
     } catch (e) {
       console.warn('Error fetching reports:', e.message);
-      return [];
+      return withCount ? { rows: [], totalCount: null } : [];
+    }
+  },
+
+  /**
+   * Zero-egress exact row count (`HEAD` request, 0 row bytes transferred) for a lifecycle bucket.
+   * Used to populate sidebar badges (`Archive & Trash`, `Test Mode Sandbox`) and overflow KPI counts
+   * without downloading archived, trashed, or test row payloads on routine Live loads.
+   */
+  async getReportBucketCount(scope = 'live_active', { rmaType = null } = {}) {
+    try {
+      let q = supabase
+        .from('rma_reports')
+        .select('id', { count: 'exact', head: true });
+      q = applyReportScopeFilters(q, scope);
+      if (rmaType === 'supplier_outbound') {
+        q = q.eq('rma_type', 'supplier_outbound');
+      } else if (rmaType === 'customer_inbound') {
+        q = q.or('rma_type.is.null,rma_type.eq.customer_inbound');
+      }
+      const { count, error } = await q;
+      if (error) {
+        console.warn(`Error counting ${scope} reports:`, error.message);
+        return null;
+      }
+      return typeof count === 'number' ? count : null;
+    } catch (e) {
+      console.warn(`Error counting ${scope} reports:`, e?.message || e);
+      return null;
     }
   },
 
@@ -103515,15 +103791,16 @@ export const receivingLookupService = {
   },
 
   /**
-   * Convenience helper: queries by SKU and applies the 0/1/N initial selection rule.
+   * Convenience helper: queries by SKU and applies the 0/1/N initial selection rule
+   * (picking the supplier with the most recent delivery date when multiple suppliers match).
    */
-  async resolveInitialSupplierForSku(rawSku, { rng = Math.random, forceRefresh = false } = {}) {
+  async resolveInitialSupplierForSku(rawSku, { forceRefresh = false } = {}) {
     const cleanSku = String(rawSku || '').trim();
     if (!cleanSku) {
       return selectInitialReceivingSupplier([], '');
     }
     const res = await this.lookupBySku(cleanSku, { forceRefresh });
-    return selectInitialReceivingSupplier(res?.suppliers || [], cleanSku, rng);
+    return selectInitialReceivingSupplier(res?.suppliers || [], cleanSku);
   }
 };
 
@@ -116843,11 +117120,13 @@ export function extractMatchedReceivingRecordsFromPayload(payload, requestedSku)
 
 /**
  * Selects the initial supplier from a list of matched unique receiving suppliers.
- * - 0 matches -> Pending Assignment (no receiving_lookup metadata)
- * - 1 match   -> deterministic single auto-assignment (`selection_mode: 'single'`)
- * - 2+ matches -> random initial pick (`selection_mode: 'random_multi'`) with all matched suppliers preserved
+ * - 0 matches  -> Pending Assignment (no receiving_lookup metadata)
+ * - 1 match    -> deterministic single auto-assignment (`selection_mode: 'single'`)
+ * - 2+ matches -> deterministic pick of the supplier with the most recent `delivered_at`
+ *                 (`selection_mode: 'latest_multi'`), preserving all matched suppliers sorted newest-first
+ *                 so admins can still override via the multi-supplier switcher.
  */
-export function selectInitialReceivingSupplier(suppliers = [], sku = '', rng = Math.random) {
+export function selectInitialReceivingSupplier(suppliers = [], sku = '') {
   const list = Array.isArray(suppliers)
     ? suppliers.filter((s) => s && !isPlaceholderSupplierName(s.supplier_name))
     : [];
@@ -116863,16 +117142,14 @@ export function selectInitialReceivingSupplier(suppliers = [], sku = '', rng = M
     };
   }
 
-  let selected = list[0];
-  let selectionMode = 'single';
+  const sorted = [...list].sort((a, b) => {
+    const msDiff = parseTimestampMs(b.delivered_at) - parseTimestampMs(a.delivered_at);
+    if (msDiff !== 0) return msDiff;
+    return String(a.supplier_name || '').localeCompare(String(b.supplier_name || ''));
+  });
 
-  if (list.length > 1) {
-    selectionMode = 'random_multi';
-    const rawRand = typeof rng === 'function' ? Number(rng()) : Math.random();
-    const safeRand = Number.isFinite(rawRand) ? Math.min(Math.max(rawRand, 0), 0.999999) : 0;
-    const idx = Math.floor(safeRand * list.length);
-    selected = list[idx] || list[0];
-  }
+  const selected = sorted[0];
+  const selectionMode = sorted.length > 1 ? 'latest_multi' : 'single';
 
   return {
     matched: true,
@@ -116883,7 +117160,7 @@ export function selectInitialReceivingSupplier(suppliers = [], sku = '', rng = M
     receiving_lookup: buildReceivingLookupMetadata({
       sku,
       selected,
-      suppliers: list,
+      suppliers: sorted,
       selectionMode
     })
   };
@@ -116993,6 +117270,130 @@ export function formatReceivingDeliveredDateYmd(rawDate) {
 }
 
 --- END FILE: src/utils/receivingLookupHelpers.js ---
+
+--- START FILE: src/utils/reportScopeHelpers.js ---
+import { isArchivedRecord, isTestRecord, isTrashedRecord } from './rmaHelpers.js';
+
+/**
+ * Validates that a Public Portal reporter contact value is a properly formatted email address
+ * (strictly rejecting phone numbers or plain non-email strings).
+ */
+export function isValidReporterEmail(value) {
+  const clean = String(value || '').trim();
+  if (!clean) return false;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean);
+}
+
+/**
+ * Classifies an RMA report into one of three disjoint operational lifecycle buckets:
+ * - 'archive_trash' : soft-trashed (30-day bin) or archived (Enterprise Vault)
+ * - 'test_active'   : active Test Mode Sandbox record
+ * - 'live_active'   : active Live Production record
+ */
+export function classifyReportScope(report) {
+  if (!report) return 'live_active';
+  if (isTrashedRecord(report) || isArchivedRecord(report)) return 'archive_trash';
+  if (isTestRecord(report)) return 'test_active';
+  return 'live_active';
+}
+
+/**
+ * Applies NULL-safe PostgREST scope filters onto a Supabase `rma_reports` query builder
+ * so Live Active, Test Mode Sandbox, and Archive/Trash queries never evict each other
+ * from bounded result windows.
+ */
+export function applyReportScopeFilters(query, scope = 'all') {
+  if (!query) return query;
+  let q = query.not('status', 'eq', 'deleted');
+
+  if (scope === 'live_active') {
+    q = q
+      .filter('ai_document_metadata->>is_trashed', 'isdistinct', 'true')
+      .filter('ai_document_metadata->>is_archived', 'isdistinct', 'true')
+      .filter('ai_document_metadata->>is_test', 'isdistinct', 'true')
+      .filter('ai_document_metadata->>test_mode', 'isdistinct', 'true')
+      .or('rma_number.is.null,rma_number.not.ilike.RMA-TEST-%')
+      .or('notes.is.null,notes.not.ilike.%[TEST_MODE]%')
+      .or('notes.is.null,notes.not.ilike.%[TRASHED]%')
+      .or('notes.is.null,notes.not.ilike.%[ARCHIVED]%');
+  } else if (scope === 'test_active') {
+    q = q
+      .filter('ai_document_metadata->>is_trashed', 'isdistinct', 'true')
+      .filter('ai_document_metadata->>is_archived', 'isdistinct', 'true')
+      .or('notes.is.null,notes.not.ilike.%[TRASHED]%')
+      .or('notes.is.null,notes.not.ilike.%[ARCHIVED]%')
+      .or('rma_number.ilike.RMA-TEST-%,ai_document_metadata->>is_test.eq.true,ai_document_metadata->>test_mode.eq.true,notes.ilike.%[TEST_MODE]%');
+  } else if (scope === 'archive_trash') {
+    q = q.or('ai_document_metadata->>is_trashed.eq.true,ai_document_metadata->>is_archived.eq.true,notes.ilike.%[TRASHED]%,notes.ilike.%[ARCHIVED]%');
+  }
+
+  return q;
+}
+
+function getReportDedupKey(row) {
+  if (!row) return '';
+  if (row.id !== undefined && row.id !== null && String(row.id).trim() !== '') {
+    return `id:${String(row.id).trim()}`;
+  }
+  const rmaNum = String(row.rma_number || row.rmaNumber || '').trim().toUpperCase();
+  return rmaNum ? `rma:${rmaNum}` : '';
+}
+
+function getCreatedAtMs(row) {
+  const ms = Date.parse(String(row?.created_at || ''));
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+/**
+ * Merges a scoped fetch result into the existing in-memory `recentReportsList` without
+ * disturbing rows belonging to other lifecycle scopes.
+ */
+export function mergeScopedReports(prevReports = [], incomingReports = [], scope = 'all') {
+  const prev = Array.isArray(prevReports) ? prevReports : [];
+  const incomingRaw = Array.isArray(incomingReports) ? incomingReports : [];
+
+  const incoming = scope === 'all'
+    ? incomingRaw
+    : incomingRaw.filter((r) => classifyReportScope(r) === scope);
+
+  if (scope === 'all') {
+    const byKey = new Map();
+    for (const r of incoming) {
+      const k = getReportDedupKey(r);
+      if (k) byKey.set(k, r);
+    }
+    return Array.from(byKey.values()).sort((a, b) => getCreatedAtMs(b) - getCreatedAtMs(a));
+  }
+
+  const incomingIds = new Set();
+  const incomingRmas = new Set();
+  for (const r of incoming) {
+    if (r?.id !== undefined && r?.id !== null) incomingIds.add(String(r.id));
+    const rma = String(r?.rma_number || r?.rmaNumber || '').trim().toUpperCase();
+    if (rma) incomingRmas.add(rma);
+  }
+
+  const retainedOtherScopes = prev.filter((r) => {
+    if (!r) return false;
+    if (classifyReportScope(r) === scope) return false;
+    if (r.id !== undefined && r.id !== null && incomingIds.has(String(r.id))) return false;
+    const rma = String(r.rma_number || r.rmaNumber || '').trim().toUpperCase();
+    if (rma && incomingRmas.has(rma)) return false;
+    return true;
+  });
+
+  const merged = new Map();
+  for (const r of [...incoming, ...retainedOtherScopes]) {
+    const k = getReportDedupKey(r);
+    if (k && !merged.has(k)) {
+      merged.set(k, r);
+    }
+  }
+
+  return Array.from(merged.values()).sort((a, b) => getCreatedAtMs(b) - getCreatedAtMs(a));
+}
+
+--- END FILE: src/utils/reportScopeHelpers.js ---
 
 --- START FILE: src/utils/resolutionPriceGuard.js ---
 import {

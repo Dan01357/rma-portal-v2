@@ -23,7 +23,6 @@ import {
   ChevronRight,
   ChevronDown,
   User,
-  Phone,
   Mail,
   Lock,
   Unlock,
@@ -169,6 +168,10 @@ import {
   getCreditMemoRmaNumbers,
   getCustomerRmaStage
 } from './utils/rmaHelpers';
+import {
+  isValidReporterEmail,
+  mergeScopedReports
+} from './utils/reportScopeHelpers';
 
 /**
  * Universal Lifecycle Stage Formatter & Color Resolver supporting 4-Pillar Resolutions
@@ -2327,7 +2330,17 @@ export default function App() {
     try { return localStorage.getItem('rma_reporter_name') || ''; } catch { return ''; }
   });
   const [reporterContact, setReporterContact] = useState(() => {
-    try { return localStorage.getItem('rma_reporter_contact') || ''; } catch { return ''; }
+    try {
+      const stored = (localStorage.getItem('rma_reporter_contact') || '').trim();
+      if (!stored) return '';
+      if (!isValidReporterEmail(stored)) {
+        localStorage.removeItem('rma_reporter_contact');
+        return '';
+      }
+      return stored;
+    } catch {
+      return '';
+    }
   });
   const [customStoreBranch, setCustomStoreBranch] = useState('');
   const [photoFiles, setPhotoFiles] = useState([]); // Array of { file, previewUrl }
@@ -2362,6 +2375,22 @@ export default function App() {
   const realtimeConnectedRef = useRef(false);
   const isAdminViewRef = useRef(isAdminView);
   isAdminViewRef.current = isAdminView;
+  const adminActiveTabRef = useRef(adminActiveTab);
+  adminActiveTabRef.current = adminActiveTab;
+  const isTestModeRef = useRef(isTestMode);
+  isTestModeRef.current = isTestMode;
+  const currentUserRef = useRef(currentUser);
+  currentUserRef.current = currentUser;
+  const loadedReportScopesRef = useRef({ live_active: false, test_active: false, archive_trash: false });
+  const [loadedReportScopes, setLoadedReportScopes] = useState({ live_active: false, test_active: false, archive_trash: false });
+  const scopeFetchInFlightRef = useRef({});
+  const [reportBucketCounts, setReportBucketCounts] = useState({
+    liveActiveTotal: null,
+    liveSupplierRtv: null,
+    liveCustomerInbound: null,
+    archiveTrash: null,
+    sandbox: null
+  });
   const mutationEpochRef = useRef(0);
   const [bgSyncJobs, setBgSyncJobs] = useState([]);
   const bgSyncJobsRef = useRef([]);
@@ -2556,8 +2585,8 @@ export default function App() {
   }, [reporterName]);
 
   useEffect(() => {
-    if (reporterContact) {
-      try { localStorage.setItem('rma_reporter_contact', reporterContact); } catch { }
+    if (reporterContact && isValidReporterEmail(reporterContact)) {
+      try { localStorage.setItem('rma_reporter_contact', reporterContact.trim()); } catch { }
     }
   }, [reporterContact]);
 
@@ -3304,6 +3333,55 @@ export default function App() {
     }
   }, []);
 
+  const loadScopedReportsOnDemand = React.useCallback(async (scope, { limit = 200, force = false } = {}) => {
+    if (!isAdminViewRef.current) return [];
+    if (!force && loadedReportScopesRef.current[scope]) return [];
+    if (scopeFetchInFlightRef.current[scope]) return scopeFetchInFlightRef.current[scope];
+
+    const task = (async () => {
+      try {
+        const rows = await catalogService.getRecentReports({ scope, limit });
+        const safeRows = Array.isArray(rows) ? rows : [];
+        loadedReportScopesRef.current = { ...loadedReportScopesRef.current, [scope]: true };
+        setLoadedReportScopes((prev) => (prev[scope] ? prev : { ...prev, [scope]: true }));
+        setRecentReportsList((prev) => mergeScopedReports(prev, safeRows, scope));
+
+        if (scope === 'archive_trash' && safeRows.length > 0) {
+          const nowMs = Date.now();
+          if (nowMs - lastAutoPurgeRef.current > 60_000) {
+            lastAutoPurgeRef.current = nowMs;
+            catalogService.autoPurgeExpiredTrash(safeRows).catch(() => { });
+          }
+        }
+        return safeRows;
+      } catch (e) {
+        console.warn(`Scoped report load (${scope}) notice:`, e?.message || e);
+        return [];
+      } finally {
+        delete scopeFetchInFlightRef.current[scope];
+      }
+    })();
+
+    scopeFetchInFlightRef.current[scope] = task;
+    return task;
+  }, []);
+
+  // Lazy-load Archive & Trash rows only when the Archive & Trash tab is opened (zero egress on routine Live loads)
+  useEffect(() => {
+    if (!isAdminView) return;
+    if (adminActiveTab === 'archive_trash' && !loadedReportScopesRef.current.archive_trash) {
+      loadScopedReportsOnDemand('archive_trash', { limit: 200 });
+    }
+  }, [isAdminView, adminActiveTab, loadScopedReportsOnDemand]);
+
+  // Lazy-load Test Mode Sandbox rows only when Test Mode is enabled or Sandbox tab is opened
+  useEffect(() => {
+    if (!isAdminView) return;
+    if ((isTestMode || adminActiveTab === 'sandbox') && !loadedReportScopesRef.current.test_active) {
+      loadScopedReportsOnDemand('test_active', { limit: 200 });
+    }
+  }, [isAdminView, isTestMode, adminActiveTab, loadScopedReportsOnDemand]);
+
   const executeRefreshBatch = async () => {
     const batchEpoch = mutationEpochRef.current;
     lastRefreshAtRef.current = Date.now();
@@ -3315,23 +3393,33 @@ export default function App() {
       return;
     }
 
-    // Fetch primary datasets once and share them in-memory to eliminate duplicate full-table scans
-    // (previously getPendingBarcodes re-scanned rma_reports + products and getCreditMemos ran LIKE '%credit_memo_number%').
-    let fetchedReports = [];
+    const activeTabNow = adminActiveTabRef.current;
+    const shouldFetchTestScope = Boolean(isTestModeRef.current || activeTabNow === 'sandbox');
+    const shouldFetchArchiveScope = Boolean(activeTabNow === 'archive_trash');
+    const isSuperAdminNow = currentUserRef.current?.role === 'super_admin';
+
+    // Fetch primary datasets once and share them in-memory to eliminate duplicate full-table scans.
+    // Live Active, Test Mode Sandbox, and Archive/Trash are strictly scoped in Postgres so newly created
+    // Test Mode or Archived/Trashed rows can NEVER evict Live Supplier RTVs from the active window.
+    let fetchedLiveReports = [];
+    let fetchedTestReports = [];
+    let fetchedLiveTotalCount = null;
+    let fetchedArchiveTrashCount = null;
+    let fetchedSandboxCount = null;
     let fetchedProducts = [];
 
-    await Promise.allSettled([
-      catalogService.getRecentReports(200).then(reports => {
-        fetchedReports = reports || [];
+    const firstWaveTasks = [
+      catalogService.getRecentReports({ scope: 'live_active', limit: 500, withCount: true }).then((result) => {
+        const rows = Array.isArray(result?.rows) ? result.rows : [];
+        fetchedLiveReports = rows;
+        fetchedLiveTotalCount = typeof result?.totalCount === 'number' ? result.totalCount : null;
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
-        setRecentReportsList(fetchedReports);
-        if (Array.isArray(fetchedReports) && fetchedReports.length > 0) {
-          const nowMs = Date.now();
-          if (nowMs - lastAutoPurgeRef.current > 60_000) {
-            lastAutoPurgeRef.current = nowMs;
-            catalogService.autoPurgeExpiredTrash(fetchedReports).catch(() => { });
-          }
-        }
+        loadedReportScopesRef.current = { ...loadedReportScopesRef.current, live_active: true };
+        setLoadedReportScopes((prev) => (prev.live_active ? prev : { ...prev, live_active: true }));
+        setRecentReportsList((prev) => mergeScopedReports(prev, rows, 'live_active'));
+      }),
+      catalogService.getReportBucketCount('archive_trash').then((cnt) => {
+        fetchedArchiveTrashCount = cnt;
       }),
       catalogService.getSavedProducts().then(saved => {
         fetchedProducts = saved || [];
@@ -3346,7 +3434,77 @@ export default function App() {
         if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
         setSupplierDebitClaimsList(Array.isArray(claims) ? claims : []);
       }).catch(() => { })
-    ]);
+    ];
+
+    if (isSuperAdminNow) {
+      firstWaveTasks.push(
+        catalogService.getReportBucketCount('test_active').then((cnt) => {
+          fetchedSandboxCount = cnt;
+        })
+      );
+    }
+
+    if (shouldFetchTestScope) {
+      firstWaveTasks.push(
+        catalogService.getRecentReports({ scope: 'test_active', limit: 200 }).then((rows) => {
+          fetchedTestReports = Array.isArray(rows) ? rows : [];
+          if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
+          loadedReportScopesRef.current = { ...loadedReportScopesRef.current, test_active: true };
+          setLoadedReportScopes((prev) => (prev.test_active ? prev : { ...prev, test_active: true }));
+          setRecentReportsList((prev) => mergeScopedReports(prev, fetchedTestReports, 'test_active'));
+        })
+      );
+    }
+
+    if (shouldFetchArchiveScope) {
+      firstWaveTasks.push(
+        catalogService.getRecentReports({ scope: 'archive_trash', limit: 200 }).then((rows) => {
+          const safeRows = Array.isArray(rows) ? rows : [];
+          if (mutationEpochRef.current !== batchEpoch) { sawStaleMutation = true; return; }
+          loadedReportScopesRef.current = { ...loadedReportScopesRef.current, archive_trash: true };
+          setLoadedReportScopes((prev) => (prev.archive_trash ? prev : { ...prev, archive_trash: true }));
+          setRecentReportsList((prev) => mergeScopedReports(prev, safeRows, 'archive_trash'));
+          if (safeRows.length > 0) {
+            const nowMs = Date.now();
+            if (nowMs - lastAutoPurgeRef.current > 60_000) {
+              lastAutoPurgeRef.current = nowMs;
+              catalogService.autoPurgeExpiredTrash(safeRows).catch(() => { });
+            }
+          }
+        })
+      );
+    }
+
+    await Promise.allSettled(firstWaveTasks);
+
+    // Only if active live rows ever exceed the 500-row loaded window, run 2 zero-byte HEAD count queries
+    // so the Customer Inbound and Supplier RTVs KPI cards remain exact at any scale.
+    let liveSupplierRtvExact = null;
+    let liveCustomerInboundExact = null;
+    if (fetchedLiveTotalCount !== null && fetchedLiveTotalCount > fetchedLiveReports.length) {
+      const [supCnt, custCnt] = await Promise.all([
+        catalogService.getReportBucketCount('live_active', { rmaType: 'supplier_outbound' }),
+        catalogService.getReportBucketCount('live_active', { rmaType: 'customer_inbound' })
+      ]);
+      liveSupplierRtvExact = supCnt;
+      liveCustomerInboundExact = custCnt;
+    }
+
+    if (mutationEpochRef.current === batchEpoch) {
+      setReportBucketCounts((prev) => ({
+        liveActiveTotal: fetchedLiveTotalCount,
+        liveSupplierRtv: liveSupplierRtvExact,
+        liveCustomerInbound: liveCustomerInboundExact,
+        archiveTrash: fetchedArchiveTrashCount !== null ? fetchedArchiveTrashCount : prev.archiveTrash,
+        sandbox: isSuperAdminNow
+          ? (fetchedSandboxCount !== null ? fetchedSandboxCount : prev.sandbox)
+          : prev.sandbox
+      }));
+    }
+
+    const fetchedReports = shouldFetchTestScope
+      ? [...fetchedLiveReports, ...fetchedTestReports]
+      : fetchedLiveReports;
 
     // Second wave: reuse fetchedReports & fetchedProducts in-memory (zero extra rma_reports/products scans)
     // and reuse cached voided claim numbers populated by supplierClaimService.getClaims() above.
@@ -3698,7 +3856,11 @@ export default function App() {
     const effectiveContact = (gateSession?.authorized_email || reporterContact || '').trim();
 
     if (!reporterName.trim() || !effectiveContact) {
-      showToast('Please provide your name and contact information.', 'warning');
+      showToast('Please provide your name and email address.', 'warning');
+      return;
+    }
+    if (!isValidReporterEmail(effectiveContact)) {
+      showToast('Please enter a valid email address (e.g. name@company.com).', 'warning');
       return;
     }
 
@@ -6031,10 +6193,13 @@ export default function App() {
                         />
                       </div>
                       <div className="relative">
-                        <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                        <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                         <input
-                          type="text"
+                          type="email"
+                          inputMode="email"
+                          autoComplete="email"
                           required
+                          data-testid="public-reporter-email-input"
                           value={gateSession?.authorized_email || reporterContact}
                           onChange={(e) => {
                             if (!gateSession?.authorized_email) {
@@ -6042,12 +6207,19 @@ export default function App() {
                             }
                           }}
                           readOnly={Boolean(gateSession?.authorized_email)}
-                          placeholder="Phone No. or Email *"
+                          placeholder="Email Address *"
                           className={`w-full pl-10 pr-3.5 py-2.5 border rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none shadow-2xs ${gateSession?.authorized_email
                             ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 cursor-not-allowed text-emerald-950 dark:text-emerald-200'
-                            : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:border-blue-600'
+                            : (reporterContact.trim() && !isValidReporterEmail(reporterContact))
+                              ? 'bg-white dark:bg-slate-800 border-rose-400 dark:border-rose-600 focus:border-rose-600'
+                              : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:border-blue-600'
                             }`}
                         />
+                        {!gateSession?.authorized_email && reporterContact.trim() && !isValidReporterEmail(reporterContact) && (
+                          <div data-testid="public-reporter-email-error" className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                            Enter a valid email address (phone numbers are not accepted).
+                          </div>
+                        )}
                         {gateSession?.authorized_email && (
                           <div className="mt-1 flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                             <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -6150,8 +6322,12 @@ export default function App() {
                 userRole={currentUser?.role || ''}
                 isTestMode={Boolean(isTestMode || normalizedTab === 'sandbox')}
                 counts={{
-                  customerInbound: customerInboundReports.length,
-                  supplierClaims: supplierOutboundReports.length,
+                  customerInbound: reportBucketCounts.liveCustomerInbound != null
+                    ? Math.max(customerInboundReports.length, reportBucketCounts.liveCustomerInbound)
+                    : customerInboundReports.length,
+                  supplierClaims: reportBucketCounts.liveSupplierRtv != null
+                    ? Math.max(supplierOutboundReports.length, reportBucketCounts.liveSupplierRtv)
+                    : supplierOutboundReports.length,
                   debitClaims: liveDebitClaimsCount,
                   creditMemos: liveCreditMemosList.length,
                   customerReplacements: buildReplacementLedgerRows({
@@ -6168,13 +6344,19 @@ export default function App() {
                   }).length,
                   pendingBarcodes: pendingBarcodesList.length,
                   products: savedProductsList.length,
-                  allLiveReports: liveReportsList.length,
-                  archiveTrash: archivedReportsList.length + trashedReportsList.length,
+                  allLiveReports: reportBucketCounts.liveActiveTotal != null
+                    ? Math.max(liveReportsList.length, reportBucketCounts.liveActiveTotal)
+                    : liveReportsList.length,
+                  archiveTrash: loadedReportScopes.archive_trash
+                    ? (archivedReportsList.length + trashedReportsList.length)
+                    : (reportBucketCounts.archiveTrash ?? (archivedReportsList.length + trashedReportsList.length)),
                   customerContacts: (customerDirSyncTick >= 0 ? customerDirectoryService.getCachedDirectory({ isTestMode }).length : 0),
                   supplierContacts: (supplierDirSyncTick >= 0 ? supplierDirectoryService.getCachedDirectory({ isTestMode }).length : 0),
                   locations: getWarehouseLocations().length,
                   staff: staffList.length || 25,
-                  sandbox: testReportsList.length
+                  sandbox: loadedReportScopes.test_active
+                    ? testReportsList.length
+                    : (reportBucketCounts.sandbox ?? testReportsList.length)
                 }}
               />
 
@@ -6308,7 +6490,11 @@ export default function App() {
                     >
                       <div className="min-w-0">
                         <div className="text-[10px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400">Customer Inbound</div>
-                        <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-mono leading-tight mt-0.5">{customerInboundReports.length}</div>
+                        <div data-testid="kpi-customer-inbound-count" className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-mono leading-tight mt-0.5">
+                          {reportBucketCounts.liveCustomerInbound != null
+                            ? Math.max(customerInboundReports.length, reportBucketCounts.liveCustomerInbound)
+                            : customerInboundReports.length}
+                        </div>
                         <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
                           Customer returns queue
                         </div>
@@ -6323,7 +6509,11 @@ export default function App() {
                     >
                       <div className="min-w-0">
                         <div className="text-[10px] font-black uppercase tracking-wider text-purple-600 dark:text-purple-400">Supplier RTVs</div>
-                        <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-mono leading-tight">{supplierOutboundReports.length}</div>
+                        <div data-testid="kpi-supplier-rtvs-count" className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-mono leading-tight">
+                          {reportBucketCounts.liveSupplierRtv != null
+                            ? Math.max(supplierOutboundReports.length, reportBucketCounts.liveSupplierRtv)
+                            : supplierOutboundReports.length}
+                        </div>
                         <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate">Vendor claims queued</div>
                       </div>
                       <Building2 className="w-5 h-5 text-purple-500/80 shrink-0" />

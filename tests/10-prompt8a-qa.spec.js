@@ -115,7 +115,7 @@ test.describe('Suite 10: Prompt 8A Comprehensive QA (QR Toggle & Print Isolation
       await expect(page.getByText('1/10 photos')).toBeVisible({ timeout: 10_000 });
 
       await page.locator('input[placeholder="Your Full Name *"]').fill('Playwright Batch Reporter');
-      await page.locator('input[placeholder="Phone No. or Email *"]').fill('pw8a-batch@pingcon.local');
+      await page.locator('input[placeholder="Email Address *"]').fill('pw8a-batch@pingcon.local');
 
       const batchPostPromise = page.waitForResponse(
         (res) => res.url().includes('/rest/v1/rma_reports') && res.request().method() === 'POST',
@@ -228,7 +228,7 @@ test.describe('Suite 10: Prompt 8A Comprehensive QA (QR Toggle & Print Isolation
       await expect(page.getByText('1/10 photos')).toBeVisible({ timeout: 10_000 });
 
       await page.locator('input[placeholder="Your Full Name *"]').fill('Playwright RTV Staff');
-      await page.locator('input[placeholder="Phone No. or Email *"]').fill('pw8a-rtv@pingcon.local');
+      await page.locator('input[placeholder="Email Address *"]').fill('pw8a-rtv@pingcon.local');
 
       const postCountBeforeRtv = postedRmaPayloads.length;
       const rtvPostPromise = page.waitForResponse(
@@ -939,7 +939,7 @@ test.describe('Suite 10: Prompt 8A Comprehensive QA (QR Toggle & Print Isolation
       await expect(page.getByText('1/10 photos')).toBeVisible({ timeout: 10_000 });
 
       await page.locator('input[placeholder="Your Full Name *"]').fill('Playwright Mixed Reporter');
-      await page.locator('input[placeholder="Phone No. or Email *"]').fill('pw-mixed@pingcon.local');
+      await page.locator('input[placeholder="Email Address *"]').fill('pw-mixed@pingcon.local');
 
       const mixedPostPromise = page.waitForResponse(
         (res) => res.url().includes('/rest/v1/rma_reports') && res.request().method() === 'POST',

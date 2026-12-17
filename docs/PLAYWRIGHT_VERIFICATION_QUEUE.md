@@ -1059,3 +1059,18 @@
      - Inside `TestModeSandboxTab`, click `[data-testid="sandbox-import-from-live-btn"]` (`Import from Live`), switch across all 5 categories, clone a record, and confirm on Mobile (`390×844`) zero horizontal overflow and that the `Done` button is immediately clickable (never blocked by the floating toast).
   4. **Sandbox Immediate Display & `Linked from Live` Badge Parity (Desktop & Mobile):**
      - Assert the cloned record renders immediately in `TestModeSandboxTab` with `[data-testid="linked-from-live-badge"]` (`Linked from Live: <sourceRef>`) on both Desktop table rows and Mobile card views without mid-ID line breaks.
+
+---
+
+## ✅ VERIFIED — Batch 2026-12-17D (Public Portal Email-Only Contact, Latest-Delivery Supplier Auto-Assignment & Egress-Safe Scoped Report Loading)
+- **Status:** ✅ Verified via Playwright (`tests/31-receiving-api-supplier-lookup.spec.js` & `tests/32-email-contact-latest-supplier-and-scoped-counts.spec.js` — 3/3 passed, zero live Supabase egress), Unit Tests (`tests/unit/receivingApiLookup.test.mjs` — 4/4 passed; `tests/unit/scopedReportsAndEmailContact.test.mjs` — 4/4 passed), `npm run lint:undef` (0 errors), and `npm run build`
+- **Files Changed:** `src/App.jsx`, `src/services/catalogService.js`, `src/utils/reportScopeHelpers.js`, `src/utils/receivingLookupHelpers.js`, `src/services/receivingLookupService.js`, `src/components/QuickRMAActionModal.jsx`, `api/_lib/openapiRegistry.js`, `tests/unit/receivingApiLookup.test.mjs`, `tests/unit/scopedReportsAndEmailContact.test.mjs`, `tests/31-receiving-api-supplier-lookup.spec.js`, `tests/32-email-contact-latest-supplier-and-scoped-counts.spec.js`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`
+- **What Was Verified with Playwright:**
+  1. **Public Portal Email-Only Contact & `Mail` Icon:**
+     - Stale phone numbers cached in `localStorage.rma_reporter_contact` are automatically cleared on load.
+     - `[data-testid="public-reporter-email-input"]` renders with `type="email"`, `"Email Address *"` placeholder, and `lucide-mail` icon (zero `lucide-phone` icon).
+     - Entering a phone number shows `[data-testid="public-reporter-email-error"]` and does not persist to `localStorage`; entering a valid email clears the error and persists.
+  2. **Deterministic Latest-Delivery Supplier Auto-Assignment (`latest_multi`):**
+     - Multi-supplier receiving lookups deterministically select the supplier with the most recent `delivered_at` (with alphabetical tie-break) and render `Latest Delivery (1 of N receiving suppliers)` in `QuickRMAActionModal` while keeping the multi-supplier switcher dropdown editable.
+  3. **Egress-Safe Scoped Report Queries & Stable `Supplier RTVs` Count:**
+     - Seeded 287 reports (167 Live Supplier RTVs + 20 Live Customer Inbound + 60 Test Mode + 40 Archive/Trash > 200 window): routine Live Admin load fetches ONLY `scope='live_active'` rows plus zero-byte `HEAD` counts (`archive_trash: 40`, `test_active: 60`), keeping `[data-testid="kpi-supplier-rtvs-count"]` at exact `167` with zero `GET` requests for Test Mode or Archive/Trash until those tabs are clicked.

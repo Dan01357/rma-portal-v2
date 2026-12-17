@@ -87,7 +87,7 @@ async function seedCustomerTestRma(page, { storeBranch, quantity = 2, reporterNa
   });
   await expect(page.getByText('1/10 photos')).toBeVisible({ timeout: 10_000 });
   await page.locator('input[placeholder="Your Full Name *"]').fill(reporterName);
-  await page.locator('input[placeholder="Phone No. or Email *"]').fill('playwright-batch11@pingcon.local');
+  await page.locator('input[placeholder="Email Address *"]').fill('playwright-batch11@pingcon.local');
   await page.getByRole('button', { name: /Submit Return Report/i }).click();
   await expect(page.getByText('Printable QR Ready')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText('Confirmed saved to records')).toBeVisible({ timeout: 30_000 });
