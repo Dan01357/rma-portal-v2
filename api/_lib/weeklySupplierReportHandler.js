@@ -674,7 +674,9 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
               {
                 periodLabel: groupDateWindow?.periodLabel || 'Weekly',
                 totalRmas: group.allItems.length,
-                pendingPickupCount: group.pendingPickup.length
+                pendingPickupCount: group.pendingPickup.length,
+                resolvedCount: group.completedResolved.length,
+                totalAmount: group.totalValueWithVat || group.totalValueNonVat || 0
               },
               { isTestMode }
             );

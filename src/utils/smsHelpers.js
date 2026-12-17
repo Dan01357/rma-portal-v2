@@ -69,6 +69,7 @@ export function formatPhMobileDisplay(raw) {
  */
 export function sanitizeGsm7SmsText(rawText, maxLen = MAX_SINGLE_SMS_CHARS) {
   let clean = String(rawText || '')
+    .replace(/\u20B1/g, 'PHP ')
     .replace(/[\u2018\u2019\u2032]/g, "'")
     .replace(/[\u201C\u201D\u2033]/g, '"')
     .replace(/[\u2013\u2014\u2212]/g, '-')
@@ -86,78 +87,90 @@ export function sanitizeGsm7SmsText(rawText, maxLen = MAX_SINGLE_SMS_CHARS) {
 }
 
 /**
- * Builds a concise, <= 160-character GSM-7 SMS message for ALL 7 supplier-facing and
+ * Builds a detailed, <= 160-character GSM-7 SMS message for ALL 7 supplier-facing and
  * 6 customer-facing RMA workflow events (plus test_ping & generic status_update).
- * Always prepends `[TEST] ` when `isTestMode` is true and guarantees `result.length <= 160`.
+ * Packs maximum operational context (ref/claim #, qty, amount, driver/plate, product, status)
+ * while strictly guaranteeing `result.length <= 160` (1 Semaphore Standard credit) even with `[TEST] `.
  */
 export function buildRmaSmsTemplate(eventType, data = {}, { isTestMode = false } = {}) {
   const prefix = isTestMode ? '[TEST] ' : '';
   const rmaRef = String(data.rmaNumber || data.batchId || 'RMA').trim();
   const count = Number(data.itemCount || 0);
   const refLabel = count > 1 ? `${rmaRef} (+${count - 1} more)` : rmaRef;
-  const driver = String(data.driverName || 'Pickup Team').trim();
+  const driver = String(data.driverName || '').trim();
   const plate = String(data.truckPlate || '').trim();
-  const driverPart = plate ? `${driver} (${plate})` : driver;
+  const driverPart = driver
+    ? (plate ? `${driver} (${plate})` : driver)
+    : (plate ? `Plate ${plate}` : 'Pickup Team');
   const qtySummary = String(data.qtySummary || '').trim();
   const claimRef = String(data.claimNumber || data.creditMemoNumber || '').trim();
-  const partyName = String(data.partyName || data.supplierName || data.customerName || '').trim();
-  const periodLabel = String(data.periodLabel || 'Weekly').trim();
+  const rawAmt = Number(data.totalAmount || 0);
+  const amountPart = Number.isFinite(rawAmt) && rawAmt > 0
+    ? `PHP ${rawAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : '';
+  const partyShort = String(data.partyName || data.supplierName || data.customerName || '').trim().slice(0, 22);
+  const productShort = String(data.productName || '').trim().slice(0, 28);
+  const periodLabel = String(data.periodLabel || 'Weekly').trim().slice(0, 24);
   const totalRmas = Number(data.totalRmas || 0);
   const pendingCount = Number(data.pendingPickupCount ?? data.pendingCount ?? 0);
-  const closeReason = String(data.closeReason || '').trim().slice(0, 40);
-  const rejectReason = String(data.rejectionReason || '').trim().slice(0, 48);
+  const resolvedCount = Number(data.resolvedCount ?? data.completedResolvedCount ?? 0);
+  const completeness = String(data.completeness || '').trim();
+  const closeReason = String(data.closeReason || '').trim().slice(0, 32);
+  const rejectReason = String(data.rejectionReason || '').trim().slice(0, 44);
   const inviteUrl = String(data.inviteUrl || '').trim();
   const statusLabel = String(data.statusLabel || 'Updated').trim();
   const actionNote = String(data.actionNote || '').trim();
+
+  const detailBits = [refLabel, qtySummary, amountPart].filter(Boolean).join(', ');
 
   let body = '';
   switch (String(eventType || '').trim().toLowerCase()) {
     // --- 7 Supplier External Notification Types ---
     case 'weekly_supplier_report':
-      body = `Pingcon RMA: Weekly summary (${periodLabel}) - ${totalRmas} RMA(s), ${pendingCount} pending pickup. Please coordinate with Pingcon RMA.`;
+      body = `Pingcon RMA Weekly (${periodLabel}): ${totalRmas} RMA(s) - ${pendingCount} pending pickup, ${resolvedCount} resolved${amountPart ? ` (${amountPart})` : ''}. Coordinate pickup w/ Pingcon.`;
       break;
     case 'supplier_followup':
     case 'rma_status':
-      body = `Pingcon RMA: ${refLabel}${qtySummary ? ` (${qtySummary})` : ''} ready for supplier pickup. Please schedule pickup within 10 days.`;
+      body = `Pingcon RMA ${refLabel}: ${productShort || 'Damaged item'}${qtySummary ? ` (${qtySummary})` : ''} ready for supplier pickup. Please schedule within 10 days to avoid auto-disposal.`;
       break;
     case 'pickup_debit_claim':
-      body = `Pingcon RMA: Pickup confirmed for ${refLabel}${claimRef ? ` (${claimRef})` : ''}. Debit Claim recorded. Thank you.`;
+      body = `Pingcon RMA: Debit Claim${claimRef ? ` ${claimRef}` : ''} (${detailBits}) picked up by ${driverPart}. Case closed - thank you!`;
       break;
     case 'pickup_replacement':
-      body = `Pingcon RMA: Exchange pickup confirmed for ${refLabel}${claimRef ? ` (${claimRef})` : ''}. Replacement recorded. Thank you.`;
+      body = `Pingcon RMA: Replacement${claimRef ? ` ${claimRef}` : ''} (${detailBits}) exchanged via ${driverPart}. Handover complete & case closed - thank you!`;
       break;
     case 'followup_closed':
-      body = `Pingcon RMA: ${refLabel} case closed${closeReason ? ` (${closeReason})` : ''}. Thank you for coordinating with Pingcon.`;
+      body = `Pingcon RMA ${refLabel}: Picked up & Case Closed${closeReason ? ` (${closeReason})` : ''}${qtySummary ? `, ${qtySummary}` : ''}. Thank you for coordinating with Pingcon!`;
       break;
     case 'rma_auto_disposed':
     case 'auto_disposed':
     case 'auto_dispose':
-      body = `Pingcon RMA: ${refLabel} unclaimed past 10-day window and auto-disposed per policy. Case closed.`;
+      body = `Pingcon RMA ${refLabel}: ${productShort || 'Item'}${qtySummary ? ` (${qtySummary})` : ''} unclaimed past 10-day pickup window & auto-disposed per Pingcon RMA policy. Case closed.`;
       break;
     case 'supplier_invite':
-      body = `Pingcon Supplier RTV Portal${partyName ? ` (${partyName.slice(0, 24)})` : ''}: ${inviteUrl || 'Portal access ready. Contact Pingcon RMA.'}`;
+      body = `Pingcon Supplier RTV Portal${partyShort ? ` (${partyShort})` : ''}: ${inviteUrl || 'Portal access ready. Please coordinate with Pingcon RMA.'}`;
       break;
 
     // --- 6 Customer External Notification Types ---
     case 'customer_pickup_dispatch':
     case 'customer_pickup_dispatched':
-      body = `Pingcon RMA: Pickup team ${driverPart} dispatched for ${refLabel}. Please prepare items for handover.`;
+      body = `Pingcon RMA: Driver ${driverPart} dispatched for ${refLabel}${qtySummary ? ` (${qtySummary})` : ''}${partyShort ? ` - ${partyShort}` : ''}. Please prepare return items for handover.`;
       break;
     case 'customer_warehouse_arrival':
     case 'customer_warehouse_arrived':
-      body = `Pingcon RMA: ${refLabel} arrived at Pingcon warehouse${qtySummary ? ` (${qtySummary})` : ''}. We will update you on resolution.`;
+      body = `Pingcon RMA: ${refLabel} arrived at Pingcon Warehouse (${[qtySummary, completeness].filter(Boolean).join(', ') || 'received'}). Inspection underway; resolution update follows.`;
       break;
     case 'customer_credit_memo':
-      body = `Pingcon RMA: Credit Memo issued for ${refLabel}${claimRef ? ` (${claimRef})` : ''}. Case resolved. Thank you.`;
+      body = `Pingcon RMA: Credit Memo${claimRef ? ` ${claimRef}` : ''} issued for ${detailBits}. Return resolved - thank you for partnering with Pingcon!`;
       break;
     case 'customer_replacement':
-      body = `Pingcon RMA: Replacement dispatched for ${refLabel}${claimRef ? ` (${claimRef})` : ''}. Case resolved. Thank you.`;
+      body = `Pingcon RMA: Stock Replacement${claimRef ? ` ${claimRef}` : ''} dispatched for ${detailBits}. Return resolved - thank you for partnering with Pingcon!`;
       break;
     case 'customer_claim_rejected':
-      body = `Pingcon RMA: Return claim ${refLabel} rejected${rejectReason ? ` (${rejectReason})` : ''}. Please contact Pingcon RMA.`;
+      body = `Pingcon RMA: Return claim ${refLabel}${qtySummary ? ` (${qtySummary})` : ''} rejected${rejectReason ? ` - ${rejectReason}` : ''}. Contact Pingcon RMA team for details.`;
       break;
     case 'customer_invite':
-      body = `Pingcon Return Portal${partyName ? ` (${partyName.slice(0, 24)})` : ''}: ${inviteUrl || 'Portal access ready. Contact Pingcon RMA.'}`;
+      body = `Pingcon Return Portal${partyShort ? ` (${partyShort})` : ''}: ${inviteUrl || 'Portal access ready. Please coordinate with Pingcon RMA.'}`;
       break;
 
     // --- Utility / Diagnostic ---

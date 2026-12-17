@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-17T07:51:58.780Z
+Generated At: 2026-12-17T08:22:47.824Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -13402,7 +13402,11 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
               try {
                 const smsMsg = buildRmaSmsTemplate(
                   'rma_auto_disposed',
-                  { rmaNumber },
+                  {
+                    rmaNumber,
+                    productName: report.name || '',
+                    qtySummary: `${report.quantity || 1} ${report.unit_name || 'pc'}`
+                  },
                   { isTestMode: effectiveTestRecord }
                 );
                 disposeSmsResult = await sendSmsFn(
@@ -13776,6 +13780,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
               'supplier_followup',
               {
                 rmaNumber,
+                productName: report.name || '',
+                partyName: supplierName,
                 qtySummary: `${report.quantity || 1} ${report.unit_name || 'pc'}`
               },
               { isTestMode: effectiveTestRecord }
@@ -24147,7 +24153,9 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
               {
                 periodLabel: groupDateWindow?.periodLabel || 'Weekly',
                 totalRmas: group.allItems.length,
-                pendingPickupCount: group.pendingPickup.length
+                pendingPickupCount: group.pendingPickup.length,
+                resolvedCount: group.completedResolved.length,
+                totalAmount: group.totalValueWithVat || group.totalValueNonVat || 0
               },
               { isTestMode }
             );
@@ -74188,7 +74196,17 @@ export default function SimpleSupplierRtvWizardModal({
             simple_rtv_updated_at: pickupPayload.picked_up_at,
             simple_rtv_updated_by: cleanProcessedBy,
             needs_reorder: false,
-            supplier_pickup: pickupPayload
+            supplier_pickup: pickupPayload,
+            ...(isSupplierStream ? {
+              follow_up: {
+                ...(repMeta.follow_up && typeof repMeta.follow_up === 'object' ? repMeta.follow_up : {}),
+                supplier_name: cleanSupplier,
+                supplier_email_to: cleanEmailTo,
+                supplier_email_cc: cleanEmailCc,
+                supplier_phone: cleanPartyPhone,
+                supplier_email_cleared: !cleanEmailTo && !cleanEmailCc
+              }
+            } : {})
           }
         });
         dbUpdatedList.push(updatedRep);
@@ -74305,7 +74323,11 @@ export default function SimpleSupplierRtvWizardModal({
             actorName: cleanProcessedBy,
             isTestMode: isTest,
             customRecipients: wizardCustomRecipients,
-            customRecipientsIsTest: isTest
+            customRecipientsIsTest: isTest,
+            explicitExternalTo: cleanEmailTo,
+            explicitExternalCc: cleanEmailCc,
+            explicitContactPhone: cleanPartyPhone,
+            hasExplicitExternalOverride: true
           });
           if (pickupEmailRes?.smsResult) {
             setSmsOutcome(pickupEmailRes.smsResult);
@@ -74338,7 +74360,11 @@ export default function SimpleSupplierRtvWizardModal({
                 pickedUpBy: driverName.trim() || cleanProcessedBy,
                 closeReason: `${activeOpt.title}${resolvedClaimNumber ? ` (${resolvedClaimNumber})` : ''}`,
                 isTestMode: isTest,
-                skipSmsFallback: pickupSmsDispatched
+                skipSmsFallback: pickupSmsDispatched,
+                explicitExternalTo: cleanEmailTo,
+                explicitExternalCc: cleanEmailCc,
+                explicitContactPhone: cleanPartyPhone,
+                hasExplicitExternalOverride: true
               });
               if (!pickupSmsDispatched && closeRes?.smsResult && !closeRes.smsResult.skipped) {
                 catalogService.appendSmsAuditEntry(closedRep, closeRes.smsResult, cleanProcessedBy).catch(() => {});
@@ -101560,7 +101586,11 @@ export const notificationService = {
     catalogProducts = [],
     actorName = '',
     isTestMode = false,
-    customRecipients = null
+    customRecipients = null,
+    explicitExternalTo = undefined,
+    explicitExternalCc = undefined,
+    explicitContactPhone = '',
+    hasExplicitExternalOverride = false
   }) {
     const effectiveReports = Array.isArray(reports) && reports.length > 0
       ? reports
@@ -101593,24 +101623,32 @@ export const notificationService = {
       const isLiveRecordInGlobalTest = testActive && !effectiveReports.some((r) => isTestRecord(r));
       const isScrapEvent = eventType === 'scrapped' || profileKey === 'rma_scrapped';
       const isPickupEvent = !isScrapEvent && (isDebitClaimEvent || eventType === 'pickup_replacement');
-      const followUpCollected = (isPickupEvent && !isCustomerStream && !isLiveRecordInGlobalTest)
+      const followUpCollected = (isPickupEvent && !isCustomerStream && !isLiveRecordInGlobalTest && !hasExplicitExternalOverride)
         ? this._collectFollowUpSupplierEmails(effectiveReports, allReports, catalogProducts, { isTestMode: testActive })
         : { toList: [], ccList: [] };
       const customerHandoverTo = (isPickupEvent && isCustomerStream && !isLiveRecordInGlobalTest)
-        ? splitEmailListPreserveSynthetic(pickup.customer_email_to || meta?.customer_pickup?.customer_email_to || '')
+        ? (hasExplicitExternalOverride
+            ? splitEmailListPreserveSynthetic(explicitExternalTo || '')
+            : splitEmailListPreserveSynthetic(pickup.customer_email_to || meta?.customer_pickup?.customer_email_to || ''))
         : [];
       const customerHandoverCc = (isPickupEvent && isCustomerStream && !isLiveRecordInGlobalTest)
-        ? splitEmailListPreserveSynthetic(pickup.customer_email_cc || meta?.customer_pickup?.customer_email_cc || '')
+        ? (hasExplicitExternalOverride
+            ? splitEmailListPreserveSynthetic(explicitExternalCc || '')
+            : splitEmailListPreserveSynthetic(pickup.customer_email_cc || meta?.customer_pickup?.customer_email_cc || ''))
         : [];
       const supplierToList = isCustomerStream
         ? customerHandoverTo
         : ((isPickupEvent && !isLiveRecordInGlobalTest)
-            ? Array.from(new Set([...splitEmailList(pickup.supplier_email_to), ...followUpCollected.toList]))
+            ? (hasExplicitExternalOverride
+                ? splitEmailListPreserveSynthetic(explicitExternalTo || '')
+                : Array.from(new Set([...splitEmailList(pickup.supplier_email_to), ...followUpCollected.toList])))
             : []);
       const supplierCcList = isCustomerStream
         ? customerHandoverCc.filter((e) => !supplierToList.includes(e))
         : ((isPickupEvent && !isLiveRecordInGlobalTest)
-            ? Array.from(new Set([...splitEmailList(pickup.supplier_email_cc), ...followUpCollected.ccList])).filter((e) => !supplierToList.includes(e))
+            ? (hasExplicitExternalOverride
+                ? splitEmailListPreserveSynthetic(explicitExternalCc || '').filter((e) => !supplierToList.includes(e))
+                : Array.from(new Set([...splitEmailList(pickup.supplier_email_cc), ...followUpCollected.ccList])).filter((e) => !supplierToList.includes(e)))
             : []);
 
       const blockedSupplierEmails = new Set();
@@ -101940,37 +101978,49 @@ export const notificationService = {
         })
       });
 
+      let emailResult = null;
       if (!res.ok) {
         const errorText = await res.text();
         console.warn(`Lifecycle email (${eventType}) response not ok:`, res.status, errorText);
-        return { success: false, error: errorText };
+        emailResult = { success: false, error: errorText };
+      } else {
+        emailResult = await res.json();
       }
-
-      const emailResult = await res.json();
 
       // Semaphore SMS fallback for external Supplier/Customer resolution & pickup events ONLY
       // (Never for internal-only scrap/restock; strictly obeys email-primary + External Delivery Controls).
+      // Runs even if SMTP returned an error so a transient email hiccup never drops SMS fallback.
       let smsResult = null;
       if (isPickupEvent && !isScrapEvent && !isLiveRecordInGlobalTest) {
         const canonicalSmsType = isCustomerStream
           ? (isDebitClaimEvent ? 'customer_credit_memo' : 'customer_replacement')
           : (isDebitClaimEvent ? 'pickup_debit_claim' : 'pickup_replacement');
+        const totalPcs = itemsTable.reduce((sum, it) => sum + (Number(it.totalPieces) || 0), 0);
+        const totalAmt = itemsTable.reduce((sum, it) => sum + (Number(it.lineTotal) || 0), 0);
+        const qtySummary = totalPcs > 0
+          ? `${totalPcs} pcs`
+          : `${effectiveReports.length} item${effectiveReports.length > 1 ? 's' : ''}`;
         smsResult = await this._attemptExternalSmsFallback({
           partyType: isCustomerStream ? 'customer' : 'supplier',
           partyName: partyDisplay,
           emailType: canonicalSmsType,
           externalTo: supplierToList,
           externalCc: supplierCcList,
-          phone: isCustomerStream
+          phone: explicitContactPhone || (isCustomerStream
             ? (pickup.customer_phone || meta?.customer_pickup?.destination_contact_phone || '')
-            : (pickup.supplier_phone || meta?.follow_up?.supplier_phone || ''),
+            : (pickup.supplier_phone || meta?.follow_up?.supplier_phone || '')),
           reports: effectiveReports,
           eventType: canonicalSmsType,
           templateData: {
             rmaNumber,
             itemCount: effectiveReports.length,
             claimNumber: claimNo,
-            partyName: partyDisplay
+            partyName: partyDisplay,
+            qtySummary,
+            totalAmount: totalAmt,
+            driverName: pickup.driver_name || '',
+            truckPlate: pickup.truck_plate || '',
+            productName: primaryReport?.name || ''
           },
           rmaNumber,
           isTestMode: testActive
@@ -102227,7 +102277,11 @@ export const notificationService = {
     pickedUpBy = '',
     closeReason = '',
     isTestMode = false,
-    skipSmsFallback = false
+    skipSmsFallback = false,
+    explicitExternalTo = undefined,
+    explicitExternalCc = undefined,
+    explicitContactPhone = '',
+    hasExplicitExternalOverride = false
   } = {}) {
     if (!report) return { success: false, error: 'Missing report' };
     try {
@@ -102242,8 +102296,16 @@ export const notificationService = {
         directory: this._readCachedSupplierDirectory(testActive)
       });
       const isLiveRecordInGlobalTest = testActive && !isTestRecord(report);
-      const partyTo = !isLiveRecordInGlobalTest && Array.isArray(wf?.party?.toEmails) ? wf.party.toEmails : [];
-      const partyCc = !isLiveRecordInGlobalTest && Array.isArray(wf?.party?.ccEmails) ? wf.party.ccEmails : [];
+      const partyTo = isLiveRecordInGlobalTest
+        ? []
+        : (hasExplicitExternalOverride
+            ? splitEmailListPreserveSynthetic(explicitExternalTo || '')
+            : (Array.isArray(wf?.party?.toEmails) ? wf.party.toEmails : []));
+      const partyCc = isLiveRecordInGlobalTest
+        ? []
+        : (hasExplicitExternalOverride
+            ? splitEmailListPreserveSynthetic(explicitExternalCc || '').filter((e) => !partyTo.includes(e))
+            : (Array.isArray(wf?.party?.ccEmails) ? wf.party.ccEmails : []));
       const toList = Array.from(new Set([...partyTo, ...(config.toList || [])].filter(Boolean)));
       const finalToList = toList.length > 0 ? toList : [sandboxEmail];
       const toSet = new Set(finalToList);
@@ -102306,9 +102368,9 @@ export const notificationService = {
         })
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        return { success: false, error: data?.message || data?.error || `HTTP ${res.status}` };
-      }
+      const baseRes = res.ok
+        ? (data || { success: true })
+        : { success: false, error: data?.message || data?.error || `HTTP ${res.status}` };
 
       let smsResult = null;
       if (!skipSmsFallback && !isLiveRecordInGlobalTest) {
@@ -102316,25 +102378,27 @@ export const notificationService = {
         const closedPartyName = closedPartyType === 'supplier'
           ? (wf?.party?.supplierName || report?.supplier_name || '')
           : (report?.store_branch || report?.reporter_name || '');
+        const qtySummary = `${report?.quantity || report?.total_quantity || 1} ${report?.unit_name || 'pc'}`;
         smsResult = await this._attemptExternalSmsFallback({
           partyType: closedPartyType,
           partyName: closedPartyName,
           emailType: 'followup_closed',
           externalTo: partyTo,
           externalCc: partyCc,
-          phone: wf?.party?.contactPhone || '',
+          phone: explicitContactPhone || wf?.party?.contactPhone || '',
           reports: [report],
           eventType: 'followup_closed',
           templateData: {
             rmaNumber: report?.rma_number || report?.id || 'RMA',
-            closeReason: closeReason || 'Completed'
+            closeReason: closeReason || 'Completed',
+            qtySummary,
+            driverName: pickedUpBy || actorName || ''
           },
           rmaNumber: report?.rma_number || '',
           isTestMode: testActive
         });
       }
 
-      const baseRes = data || { success: true };
       return smsResult ? { ...baseRes, smsResult } : baseRes;
     } catch (err) {
       return { success: false, error: err.message };
@@ -102849,8 +102913,9 @@ export const notificationService = {
     dispatchInfo = {},
     isTestMode = false,
     customRecipients = null,
-    customerEmailTo = '',
-    customerEmailCc = ''
+    customerEmailTo = undefined,
+    customerEmailCc = undefined,
+    hasExplicitExternalOverride = false
   } = {}) {
     const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
     if (list.length === 0) return { success: false, error: 'No RMAs provided.' };
@@ -102860,24 +102925,26 @@ export const notificationService = {
       list.some((r) => isTestRecord(r))
     );
     const first = list[0];
-    const resolvedCustomerTo =
-      customerEmailTo ||
-      dispatchInfo.customer_email_to ||
-      first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
-      first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
-      '';
-    const resolvedCustomerCc =
-      customerEmailCc ||
-      dispatchInfo.customer_email_cc ||
-      first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
-      '';
+    const resolvedCustomerTo = hasExplicitExternalOverride
+      ? String(customerEmailTo || '').trim()
+      : (customerEmailTo ||
+          dispatchInfo.customer_email_to ||
+          first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
+          first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
+          '');
+    const resolvedCustomerCc = hasExplicitExternalOverride
+      ? String(customerEmailCc || '').trim()
+      : (customerEmailCc ||
+          dispatchInfo.customer_email_cc ||
+          first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
+          '');
     const resolvedContactPhone = normalizePhMobileNumber(
       dispatchInfo.destination_contact_phone ||
       first?.ai_document_metadata?.customer_pickup?.destination_contact_phone ||
       ''
     );
     // Backward-compatible read fallback: only use legacy destination_contact_email when customer_email_to is blank
-    const legacySiteContactEmail = !String(resolvedCustomerTo || '').trim()
+    const legacySiteContactEmail = (!hasExplicitExternalOverride && !String(resolvedCustomerTo || '').trim())
       ? String(
           dispatchInfo.destination_contact_email ||
           first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
@@ -102992,6 +103059,7 @@ export const notificationService = {
     const emailResult = await res.json().catch(() => ({ success: res.ok }));
 
     // Semaphore SMS fallback ONLY when customer has NO email (TO or CC), valid PH mobile, AND External Delivery Controls ON
+    const totalDispatchQty = list.reduce((sum, r) => sum + (Number(r?.quantity || r?.total_quantity) || 1), 0);
     const smsResult = await this._attemptExternalSmsFallback({
       partyType: 'customer',
       partyName: customerLabel,
@@ -103005,6 +103073,8 @@ export const notificationService = {
         rmaNumber: first?.rma_number || batchId,
         batchId,
         itemCount: list.length,
+        qtySummary: `${totalDispatchQty} pcs`,
+        partyName: customerLabel,
         driverName: dispatchInfo.driver_name || 'Pickup Team',
         truckPlate: dispatchInfo.truck_plate || ''
       },
@@ -103087,7 +103157,8 @@ export const notificationService = {
         dispatchInfo: grp.dispatchInfo,
         isTestMode,
         customerEmailTo: grp.customerEmailTo,
-        customerEmailCc: grp.customerEmailCc
+        customerEmailCc: grp.customerEmailCc,
+        hasExplicitExternalOverride: true
       });
       results.push(r);
     }
@@ -103109,8 +103180,8 @@ export const notificationService = {
     dispatchInfo = {},
     warehousePhotos = [],
     isTestMode = false,
-    customerEmailTo = '',
-    customerEmailCc = ''
+    customerEmailTo = undefined,
+    customerEmailCc = undefined
   } = {}) {
     const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
     if (list.length === 0) return { success: false, results: [] };
@@ -103135,7 +103206,8 @@ export const notificationService = {
         warehousePhotos,
         isTestMode,
         customerEmailTo,
-        customerEmailCc
+        customerEmailCc,
+        hasExplicitExternalOverride: customerEmailTo !== undefined || customerEmailCc !== undefined
       });
       return { success: singleRes?.success !== false, sentCount: 1, results: [singleRes] };
     }
@@ -103194,8 +103266,9 @@ export const notificationService = {
     warehousePhotos = [],
     isTestMode = false,
     customRecipients = null,
-    customerEmailTo = '',
-    customerEmailCc = ''
+    customerEmailTo = undefined,
+    customerEmailCc = undefined,
+    hasExplicitExternalOverride = false
   } = {}) {
     const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
     if (list.length === 0) return { success: false, error: 'No RMAs provided.' };
@@ -103205,17 +103278,19 @@ export const notificationService = {
       list.some((r) => isTestRecord(r))
     );
     const first = list[0];
-    const resolvedCustomerTo =
-      customerEmailTo ||
-      dispatchInfo.customer_email_to ||
-      first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
-      first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
-      '';
-    const resolvedCustomerCc =
-      customerEmailCc ||
-      dispatchInfo.customer_email_cc ||
-      first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
-      '';
+    const resolvedCustomerTo = hasExplicitExternalOverride
+      ? String(customerEmailTo || '').trim()
+      : (customerEmailTo ||
+          dispatchInfo.customer_email_to ||
+          first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
+          first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
+          '');
+    const resolvedCustomerCc = hasExplicitExternalOverride
+      ? String(customerEmailCc || '').trim()
+      : (customerEmailCc ||
+          dispatchInfo.customer_email_cc ||
+          first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
+          '');
     const resolvedContactPhone = normalizePhMobileNumber(
       dispatchInfo.destination_contact_phone ||
       first?.ai_document_metadata?.customer_pickup?.destination_contact_phone ||
@@ -103367,7 +103442,8 @@ export const notificationService = {
         rmaNumber: first?.rma_number || batchId,
         batchId,
         itemCount: list.length,
-        qtySummary
+        qtySummary,
+        completeness: allComplete ? 'Complete' : 'Incomplete/Short'
       },
       rmaNumber: first?.rma_number || batchId,
       isTestMode: testActive
@@ -103497,6 +103573,7 @@ export const notificationService = {
     });
     const emailResult = await res.json().catch(() => ({ success: res.ok }));
 
+    const totalRejectQty = list.reduce((sum, r) => sum + (Number(r?.quantity || r?.total_quantity) || 1), 0);
     const smsResult = await this._attemptExternalSmsFallback({
       partyType: 'customer',
       partyName: customerLabel,
@@ -103509,6 +103586,7 @@ export const notificationService = {
       templateData: {
         rmaNumber: first?.rma_number || 'RMA',
         itemCount: list.length,
+        qtySummary: `${totalRejectQty} pcs`,
         rejectionReason
       },
       rmaNumber: first?.rma_number || '',
@@ -122623,6 +122701,7 @@ export function formatPhMobileDisplay(raw) {
  */
 export function sanitizeGsm7SmsText(rawText, maxLen = MAX_SINGLE_SMS_CHARS) {
   let clean = String(rawText || '')
+    .replace(/\u20B1/g, 'PHP ')
     .replace(/[\u2018\u2019\u2032]/g, "'")
     .replace(/[\u201C\u201D\u2033]/g, '"')
     .replace(/[\u2013\u2014\u2212]/g, '-')
@@ -122640,78 +122719,90 @@ export function sanitizeGsm7SmsText(rawText, maxLen = MAX_SINGLE_SMS_CHARS) {
 }
 
 /**
- * Builds a concise, <= 160-character GSM-7 SMS message for ALL 7 supplier-facing and
+ * Builds a detailed, <= 160-character GSM-7 SMS message for ALL 7 supplier-facing and
  * 6 customer-facing RMA workflow events (plus test_ping & generic status_update).
- * Always prepends `[TEST] ` when `isTestMode` is true and guarantees `result.length <= 160`.
+ * Packs maximum operational context (ref/claim #, qty, amount, driver/plate, product, status)
+ * while strictly guaranteeing `result.length <= 160` (1 Semaphore Standard credit) even with `[TEST] `.
  */
 export function buildRmaSmsTemplate(eventType, data = {}, { isTestMode = false } = {}) {
   const prefix = isTestMode ? '[TEST] ' : '';
   const rmaRef = String(data.rmaNumber || data.batchId || 'RMA').trim();
   const count = Number(data.itemCount || 0);
   const refLabel = count > 1 ? `${rmaRef} (+${count - 1} more)` : rmaRef;
-  const driver = String(data.driverName || 'Pickup Team').trim();
+  const driver = String(data.driverName || '').trim();
   const plate = String(data.truckPlate || '').trim();
-  const driverPart = plate ? `${driver} (${plate})` : driver;
+  const driverPart = driver
+    ? (plate ? `${driver} (${plate})` : driver)
+    : (plate ? `Plate ${plate}` : 'Pickup Team');
   const qtySummary = String(data.qtySummary || '').trim();
   const claimRef = String(data.claimNumber || data.creditMemoNumber || '').trim();
-  const partyName = String(data.partyName || data.supplierName || data.customerName || '').trim();
-  const periodLabel = String(data.periodLabel || 'Weekly').trim();
+  const rawAmt = Number(data.totalAmount || 0);
+  const amountPart = Number.isFinite(rawAmt) && rawAmt > 0
+    ? `PHP ${rawAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : '';
+  const partyShort = String(data.partyName || data.supplierName || data.customerName || '').trim().slice(0, 22);
+  const productShort = String(data.productName || '').trim().slice(0, 28);
+  const periodLabel = String(data.periodLabel || 'Weekly').trim().slice(0, 24);
   const totalRmas = Number(data.totalRmas || 0);
   const pendingCount = Number(data.pendingPickupCount ?? data.pendingCount ?? 0);
-  const closeReason = String(data.closeReason || '').trim().slice(0, 40);
-  const rejectReason = String(data.rejectionReason || '').trim().slice(0, 48);
+  const resolvedCount = Number(data.resolvedCount ?? data.completedResolvedCount ?? 0);
+  const completeness = String(data.completeness || '').trim();
+  const closeReason = String(data.closeReason || '').trim().slice(0, 32);
+  const rejectReason = String(data.rejectionReason || '').trim().slice(0, 44);
   const inviteUrl = String(data.inviteUrl || '').trim();
   const statusLabel = String(data.statusLabel || 'Updated').trim();
   const actionNote = String(data.actionNote || '').trim();
+
+  const detailBits = [refLabel, qtySummary, amountPart].filter(Boolean).join(', ');
 
   let body = '';
   switch (String(eventType || '').trim().toLowerCase()) {
     // --- 7 Supplier External Notification Types ---
     case 'weekly_supplier_report':
-      body = `Pingcon RMA: Weekly summary (${periodLabel}) - ${totalRmas} RMA(s), ${pendingCount} pending pickup. Please coordinate with Pingcon RMA.`;
+      body = `Pingcon RMA Weekly (${periodLabel}): ${totalRmas} RMA(s) - ${pendingCount} pending pickup, ${resolvedCount} resolved${amountPart ? ` (${amountPart})` : ''}. Coordinate pickup w/ Pingcon.`;
       break;
     case 'supplier_followup':
     case 'rma_status':
-      body = `Pingcon RMA: ${refLabel}${qtySummary ? ` (${qtySummary})` : ''} ready for supplier pickup. Please schedule pickup within 10 days.`;
+      body = `Pingcon RMA ${refLabel}: ${productShort || 'Damaged item'}${qtySummary ? ` (${qtySummary})` : ''} ready for supplier pickup. Please schedule within 10 days to avoid auto-disposal.`;
       break;
     case 'pickup_debit_claim':
-      body = `Pingcon RMA: Pickup confirmed for ${refLabel}${claimRef ? ` (${claimRef})` : ''}. Debit Claim recorded. Thank you.`;
+      body = `Pingcon RMA: Debit Claim${claimRef ? ` ${claimRef}` : ''} (${detailBits}) picked up by ${driverPart}. Case closed - thank you!`;
       break;
     case 'pickup_replacement':
-      body = `Pingcon RMA: Exchange pickup confirmed for ${refLabel}${claimRef ? ` (${claimRef})` : ''}. Replacement recorded. Thank you.`;
+      body = `Pingcon RMA: Replacement${claimRef ? ` ${claimRef}` : ''} (${detailBits}) exchanged via ${driverPart}. Handover complete & case closed - thank you!`;
       break;
     case 'followup_closed':
-      body = `Pingcon RMA: ${refLabel} case closed${closeReason ? ` (${closeReason})` : ''}. Thank you for coordinating with Pingcon.`;
+      body = `Pingcon RMA ${refLabel}: Picked up & Case Closed${closeReason ? ` (${closeReason})` : ''}${qtySummary ? `, ${qtySummary}` : ''}. Thank you for coordinating with Pingcon!`;
       break;
     case 'rma_auto_disposed':
     case 'auto_disposed':
     case 'auto_dispose':
-      body = `Pingcon RMA: ${refLabel} unclaimed past 10-day window and auto-disposed per policy. Case closed.`;
+      body = `Pingcon RMA ${refLabel}: ${productShort || 'Item'}${qtySummary ? ` (${qtySummary})` : ''} unclaimed past 10-day pickup window & auto-disposed per Pingcon RMA policy. Case closed.`;
       break;
     case 'supplier_invite':
-      body = `Pingcon Supplier RTV Portal${partyName ? ` (${partyName.slice(0, 24)})` : ''}: ${inviteUrl || 'Portal access ready. Contact Pingcon RMA.'}`;
+      body = `Pingcon Supplier RTV Portal${partyShort ? ` (${partyShort})` : ''}: ${inviteUrl || 'Portal access ready. Please coordinate with Pingcon RMA.'}`;
       break;
 
     // --- 6 Customer External Notification Types ---
     case 'customer_pickup_dispatch':
     case 'customer_pickup_dispatched':
-      body = `Pingcon RMA: Pickup team ${driverPart} dispatched for ${refLabel}. Please prepare items for handover.`;
+      body = `Pingcon RMA: Driver ${driverPart} dispatched for ${refLabel}${qtySummary ? ` (${qtySummary})` : ''}${partyShort ? ` - ${partyShort}` : ''}. Please prepare return items for handover.`;
       break;
     case 'customer_warehouse_arrival':
     case 'customer_warehouse_arrived':
-      body = `Pingcon RMA: ${refLabel} arrived at Pingcon warehouse${qtySummary ? ` (${qtySummary})` : ''}. We will update you on resolution.`;
+      body = `Pingcon RMA: ${refLabel} arrived at Pingcon Warehouse (${[qtySummary, completeness].filter(Boolean).join(', ') || 'received'}). Inspection underway; resolution update follows.`;
       break;
     case 'customer_credit_memo':
-      body = `Pingcon RMA: Credit Memo issued for ${refLabel}${claimRef ? ` (${claimRef})` : ''}. Case resolved. Thank you.`;
+      body = `Pingcon RMA: Credit Memo${claimRef ? ` ${claimRef}` : ''} issued for ${detailBits}. Return resolved - thank you for partnering with Pingcon!`;
       break;
     case 'customer_replacement':
-      body = `Pingcon RMA: Replacement dispatched for ${refLabel}${claimRef ? ` (${claimRef})` : ''}. Case resolved. Thank you.`;
+      body = `Pingcon RMA: Stock Replacement${claimRef ? ` ${claimRef}` : ''} dispatched for ${detailBits}. Return resolved - thank you for partnering with Pingcon!`;
       break;
     case 'customer_claim_rejected':
-      body = `Pingcon RMA: Return claim ${refLabel} rejected${rejectReason ? ` (${rejectReason})` : ''}. Please contact Pingcon RMA.`;
+      body = `Pingcon RMA: Return claim ${refLabel}${qtySummary ? ` (${qtySummary})` : ''} rejected${rejectReason ? ` - ${rejectReason}` : ''}. Contact Pingcon RMA team for details.`;
       break;
     case 'customer_invite':
-      body = `Pingcon Return Portal${partyName ? ` (${partyName.slice(0, 24)})` : ''}: ${inviteUrl || 'Portal access ready. Contact Pingcon RMA.'}`;
+      body = `Pingcon Return Portal${partyShort ? ` (${partyShort})` : ''}: ${inviteUrl || 'Portal access ready. Please coordinate with Pingcon RMA.'}`;
       break;
 
     // --- Utility / Diagnostic ---

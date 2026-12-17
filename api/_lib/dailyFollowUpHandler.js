@@ -1002,7 +1002,11 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
               try {
                 const smsMsg = buildRmaSmsTemplate(
                   'rma_auto_disposed',
-                  { rmaNumber },
+                  {
+                    rmaNumber,
+                    productName: report.name || '',
+                    qtySummary: `${report.quantity || 1} ${report.unit_name || 'pc'}`
+                  },
                   { isTestMode: effectiveTestRecord }
                 );
                 disposeSmsResult = await sendSmsFn(
@@ -1376,6 +1380,8 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
               'supplier_followup',
               {
                 rmaNumber,
+                productName: report.name || '',
+                partyName: supplierName,
                 qtySummary: `${report.quantity || 1} ${report.unit_name || 'pc'}`
               },
               { isTestMode: effectiveTestRecord }

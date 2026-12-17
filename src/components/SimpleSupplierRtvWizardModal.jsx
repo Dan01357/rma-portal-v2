@@ -1501,7 +1501,17 @@ export default function SimpleSupplierRtvWizardModal({
             simple_rtv_updated_at: pickupPayload.picked_up_at,
             simple_rtv_updated_by: cleanProcessedBy,
             needs_reorder: false,
-            supplier_pickup: pickupPayload
+            supplier_pickup: pickupPayload,
+            ...(isSupplierStream ? {
+              follow_up: {
+                ...(repMeta.follow_up && typeof repMeta.follow_up === 'object' ? repMeta.follow_up : {}),
+                supplier_name: cleanSupplier,
+                supplier_email_to: cleanEmailTo,
+                supplier_email_cc: cleanEmailCc,
+                supplier_phone: cleanPartyPhone,
+                supplier_email_cleared: !cleanEmailTo && !cleanEmailCc
+              }
+            } : {})
           }
         });
         dbUpdatedList.push(updatedRep);
@@ -1618,7 +1628,11 @@ export default function SimpleSupplierRtvWizardModal({
             actorName: cleanProcessedBy,
             isTestMode: isTest,
             customRecipients: wizardCustomRecipients,
-            customRecipientsIsTest: isTest
+            customRecipientsIsTest: isTest,
+            explicitExternalTo: cleanEmailTo,
+            explicitExternalCc: cleanEmailCc,
+            explicitContactPhone: cleanPartyPhone,
+            hasExplicitExternalOverride: true
           });
           if (pickupEmailRes?.smsResult) {
             setSmsOutcome(pickupEmailRes.smsResult);
@@ -1651,7 +1665,11 @@ export default function SimpleSupplierRtvWizardModal({
                 pickedUpBy: driverName.trim() || cleanProcessedBy,
                 closeReason: `${activeOpt.title}${resolvedClaimNumber ? ` (${resolvedClaimNumber})` : ''}`,
                 isTestMode: isTest,
-                skipSmsFallback: pickupSmsDispatched
+                skipSmsFallback: pickupSmsDispatched,
+                explicitExternalTo: cleanEmailTo,
+                explicitExternalCc: cleanEmailCc,
+                explicitContactPhone: cleanPartyPhone,
+                hasExplicitExternalOverride: true
               });
               if (!pickupSmsDispatched && closeRes?.smsResult && !closeRes.smsResult.skipped) {
                 catalogService.appendSmsAuditEntry(closedRep, closeRes.smsResult, cleanProcessedBy).catch(() => {});

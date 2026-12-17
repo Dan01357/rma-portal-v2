@@ -2937,7 +2937,11 @@ export const notificationService = {
     catalogProducts = [],
     actorName = '',
     isTestMode = false,
-    customRecipients = null
+    customRecipients = null,
+    explicitExternalTo = undefined,
+    explicitExternalCc = undefined,
+    explicitContactPhone = '',
+    hasExplicitExternalOverride = false
   }) {
     const effectiveReports = Array.isArray(reports) && reports.length > 0
       ? reports
@@ -2970,24 +2974,32 @@ export const notificationService = {
       const isLiveRecordInGlobalTest = testActive && !effectiveReports.some((r) => isTestRecord(r));
       const isScrapEvent = eventType === 'scrapped' || profileKey === 'rma_scrapped';
       const isPickupEvent = !isScrapEvent && (isDebitClaimEvent || eventType === 'pickup_replacement');
-      const followUpCollected = (isPickupEvent && !isCustomerStream && !isLiveRecordInGlobalTest)
+      const followUpCollected = (isPickupEvent && !isCustomerStream && !isLiveRecordInGlobalTest && !hasExplicitExternalOverride)
         ? this._collectFollowUpSupplierEmails(effectiveReports, allReports, catalogProducts, { isTestMode: testActive })
         : { toList: [], ccList: [] };
       const customerHandoverTo = (isPickupEvent && isCustomerStream && !isLiveRecordInGlobalTest)
-        ? splitEmailListPreserveSynthetic(pickup.customer_email_to || meta?.customer_pickup?.customer_email_to || '')
+        ? (hasExplicitExternalOverride
+            ? splitEmailListPreserveSynthetic(explicitExternalTo || '')
+            : splitEmailListPreserveSynthetic(pickup.customer_email_to || meta?.customer_pickup?.customer_email_to || ''))
         : [];
       const customerHandoverCc = (isPickupEvent && isCustomerStream && !isLiveRecordInGlobalTest)
-        ? splitEmailListPreserveSynthetic(pickup.customer_email_cc || meta?.customer_pickup?.customer_email_cc || '')
+        ? (hasExplicitExternalOverride
+            ? splitEmailListPreserveSynthetic(explicitExternalCc || '')
+            : splitEmailListPreserveSynthetic(pickup.customer_email_cc || meta?.customer_pickup?.customer_email_cc || ''))
         : [];
       const supplierToList = isCustomerStream
         ? customerHandoverTo
         : ((isPickupEvent && !isLiveRecordInGlobalTest)
-            ? Array.from(new Set([...splitEmailList(pickup.supplier_email_to), ...followUpCollected.toList]))
+            ? (hasExplicitExternalOverride
+                ? splitEmailListPreserveSynthetic(explicitExternalTo || '')
+                : Array.from(new Set([...splitEmailList(pickup.supplier_email_to), ...followUpCollected.toList])))
             : []);
       const supplierCcList = isCustomerStream
         ? customerHandoverCc.filter((e) => !supplierToList.includes(e))
         : ((isPickupEvent && !isLiveRecordInGlobalTest)
-            ? Array.from(new Set([...splitEmailList(pickup.supplier_email_cc), ...followUpCollected.ccList])).filter((e) => !supplierToList.includes(e))
+            ? (hasExplicitExternalOverride
+                ? splitEmailListPreserveSynthetic(explicitExternalCc || '').filter((e) => !supplierToList.includes(e))
+                : Array.from(new Set([...splitEmailList(pickup.supplier_email_cc), ...followUpCollected.ccList])).filter((e) => !supplierToList.includes(e)))
             : []);
 
       const blockedSupplierEmails = new Set();
@@ -3317,37 +3329,49 @@ export const notificationService = {
         })
       });
 
+      let emailResult = null;
       if (!res.ok) {
         const errorText = await res.text();
         console.warn(`Lifecycle email (${eventType}) response not ok:`, res.status, errorText);
-        return { success: false, error: errorText };
+        emailResult = { success: false, error: errorText };
+      } else {
+        emailResult = await res.json();
       }
-
-      const emailResult = await res.json();
 
       // Semaphore SMS fallback for external Supplier/Customer resolution & pickup events ONLY
       // (Never for internal-only scrap/restock; strictly obeys email-primary + External Delivery Controls).
+      // Runs even if SMTP returned an error so a transient email hiccup never drops SMS fallback.
       let smsResult = null;
       if (isPickupEvent && !isScrapEvent && !isLiveRecordInGlobalTest) {
         const canonicalSmsType = isCustomerStream
           ? (isDebitClaimEvent ? 'customer_credit_memo' : 'customer_replacement')
           : (isDebitClaimEvent ? 'pickup_debit_claim' : 'pickup_replacement');
+        const totalPcs = itemsTable.reduce((sum, it) => sum + (Number(it.totalPieces) || 0), 0);
+        const totalAmt = itemsTable.reduce((sum, it) => sum + (Number(it.lineTotal) || 0), 0);
+        const qtySummary = totalPcs > 0
+          ? `${totalPcs} pcs`
+          : `${effectiveReports.length} item${effectiveReports.length > 1 ? 's' : ''}`;
         smsResult = await this._attemptExternalSmsFallback({
           partyType: isCustomerStream ? 'customer' : 'supplier',
           partyName: partyDisplay,
           emailType: canonicalSmsType,
           externalTo: supplierToList,
           externalCc: supplierCcList,
-          phone: isCustomerStream
+          phone: explicitContactPhone || (isCustomerStream
             ? (pickup.customer_phone || meta?.customer_pickup?.destination_contact_phone || '')
-            : (pickup.supplier_phone || meta?.follow_up?.supplier_phone || ''),
+            : (pickup.supplier_phone || meta?.follow_up?.supplier_phone || '')),
           reports: effectiveReports,
           eventType: canonicalSmsType,
           templateData: {
             rmaNumber,
             itemCount: effectiveReports.length,
             claimNumber: claimNo,
-            partyName: partyDisplay
+            partyName: partyDisplay,
+            qtySummary,
+            totalAmount: totalAmt,
+            driverName: pickup.driver_name || '',
+            truckPlate: pickup.truck_plate || '',
+            productName: primaryReport?.name || ''
           },
           rmaNumber,
           isTestMode: testActive
@@ -3604,7 +3628,11 @@ export const notificationService = {
     pickedUpBy = '',
     closeReason = '',
     isTestMode = false,
-    skipSmsFallback = false
+    skipSmsFallback = false,
+    explicitExternalTo = undefined,
+    explicitExternalCc = undefined,
+    explicitContactPhone = '',
+    hasExplicitExternalOverride = false
   } = {}) {
     if (!report) return { success: false, error: 'Missing report' };
     try {
@@ -3619,8 +3647,16 @@ export const notificationService = {
         directory: this._readCachedSupplierDirectory(testActive)
       });
       const isLiveRecordInGlobalTest = testActive && !isTestRecord(report);
-      const partyTo = !isLiveRecordInGlobalTest && Array.isArray(wf?.party?.toEmails) ? wf.party.toEmails : [];
-      const partyCc = !isLiveRecordInGlobalTest && Array.isArray(wf?.party?.ccEmails) ? wf.party.ccEmails : [];
+      const partyTo = isLiveRecordInGlobalTest
+        ? []
+        : (hasExplicitExternalOverride
+            ? splitEmailListPreserveSynthetic(explicitExternalTo || '')
+            : (Array.isArray(wf?.party?.toEmails) ? wf.party.toEmails : []));
+      const partyCc = isLiveRecordInGlobalTest
+        ? []
+        : (hasExplicitExternalOverride
+            ? splitEmailListPreserveSynthetic(explicitExternalCc || '').filter((e) => !partyTo.includes(e))
+            : (Array.isArray(wf?.party?.ccEmails) ? wf.party.ccEmails : []));
       const toList = Array.from(new Set([...partyTo, ...(config.toList || [])].filter(Boolean)));
       const finalToList = toList.length > 0 ? toList : [sandboxEmail];
       const toSet = new Set(finalToList);
@@ -3683,9 +3719,9 @@ export const notificationService = {
         })
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        return { success: false, error: data?.message || data?.error || `HTTP ${res.status}` };
-      }
+      const baseRes = res.ok
+        ? (data || { success: true })
+        : { success: false, error: data?.message || data?.error || `HTTP ${res.status}` };
 
       let smsResult = null;
       if (!skipSmsFallback && !isLiveRecordInGlobalTest) {
@@ -3693,25 +3729,27 @@ export const notificationService = {
         const closedPartyName = closedPartyType === 'supplier'
           ? (wf?.party?.supplierName || report?.supplier_name || '')
           : (report?.store_branch || report?.reporter_name || '');
+        const qtySummary = `${report?.quantity || report?.total_quantity || 1} ${report?.unit_name || 'pc'}`;
         smsResult = await this._attemptExternalSmsFallback({
           partyType: closedPartyType,
           partyName: closedPartyName,
           emailType: 'followup_closed',
           externalTo: partyTo,
           externalCc: partyCc,
-          phone: wf?.party?.contactPhone || '',
+          phone: explicitContactPhone || wf?.party?.contactPhone || '',
           reports: [report],
           eventType: 'followup_closed',
           templateData: {
             rmaNumber: report?.rma_number || report?.id || 'RMA',
-            closeReason: closeReason || 'Completed'
+            closeReason: closeReason || 'Completed',
+            qtySummary,
+            driverName: pickedUpBy || actorName || ''
           },
           rmaNumber: report?.rma_number || '',
           isTestMode: testActive
         });
       }
 
-      const baseRes = data || { success: true };
       return smsResult ? { ...baseRes, smsResult } : baseRes;
     } catch (err) {
       return { success: false, error: err.message };
@@ -4226,8 +4264,9 @@ export const notificationService = {
     dispatchInfo = {},
     isTestMode = false,
     customRecipients = null,
-    customerEmailTo = '',
-    customerEmailCc = ''
+    customerEmailTo = undefined,
+    customerEmailCc = undefined,
+    hasExplicitExternalOverride = false
   } = {}) {
     const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
     if (list.length === 0) return { success: false, error: 'No RMAs provided.' };
@@ -4237,24 +4276,26 @@ export const notificationService = {
       list.some((r) => isTestRecord(r))
     );
     const first = list[0];
-    const resolvedCustomerTo =
-      customerEmailTo ||
-      dispatchInfo.customer_email_to ||
-      first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
-      first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
-      '';
-    const resolvedCustomerCc =
-      customerEmailCc ||
-      dispatchInfo.customer_email_cc ||
-      first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
-      '';
+    const resolvedCustomerTo = hasExplicitExternalOverride
+      ? String(customerEmailTo || '').trim()
+      : (customerEmailTo ||
+          dispatchInfo.customer_email_to ||
+          first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
+          first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
+          '');
+    const resolvedCustomerCc = hasExplicitExternalOverride
+      ? String(customerEmailCc || '').trim()
+      : (customerEmailCc ||
+          dispatchInfo.customer_email_cc ||
+          first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
+          '');
     const resolvedContactPhone = normalizePhMobileNumber(
       dispatchInfo.destination_contact_phone ||
       first?.ai_document_metadata?.customer_pickup?.destination_contact_phone ||
       ''
     );
     // Backward-compatible read fallback: only use legacy destination_contact_email when customer_email_to is blank
-    const legacySiteContactEmail = !String(resolvedCustomerTo || '').trim()
+    const legacySiteContactEmail = (!hasExplicitExternalOverride && !String(resolvedCustomerTo || '').trim())
       ? String(
           dispatchInfo.destination_contact_email ||
           first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
@@ -4369,6 +4410,7 @@ export const notificationService = {
     const emailResult = await res.json().catch(() => ({ success: res.ok }));
 
     // Semaphore SMS fallback ONLY when customer has NO email (TO or CC), valid PH mobile, AND External Delivery Controls ON
+    const totalDispatchQty = list.reduce((sum, r) => sum + (Number(r?.quantity || r?.total_quantity) || 1), 0);
     const smsResult = await this._attemptExternalSmsFallback({
       partyType: 'customer',
       partyName: customerLabel,
@@ -4382,6 +4424,8 @@ export const notificationService = {
         rmaNumber: first?.rma_number || batchId,
         batchId,
         itemCount: list.length,
+        qtySummary: `${totalDispatchQty} pcs`,
+        partyName: customerLabel,
         driverName: dispatchInfo.driver_name || 'Pickup Team',
         truckPlate: dispatchInfo.truck_plate || ''
       },
@@ -4464,7 +4508,8 @@ export const notificationService = {
         dispatchInfo: grp.dispatchInfo,
         isTestMode,
         customerEmailTo: grp.customerEmailTo,
-        customerEmailCc: grp.customerEmailCc
+        customerEmailCc: grp.customerEmailCc,
+        hasExplicitExternalOverride: true
       });
       results.push(r);
     }
@@ -4486,8 +4531,8 @@ export const notificationService = {
     dispatchInfo = {},
     warehousePhotos = [],
     isTestMode = false,
-    customerEmailTo = '',
-    customerEmailCc = ''
+    customerEmailTo = undefined,
+    customerEmailCc = undefined
   } = {}) {
     const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
     if (list.length === 0) return { success: false, results: [] };
@@ -4512,7 +4557,8 @@ export const notificationService = {
         warehousePhotos,
         isTestMode,
         customerEmailTo,
-        customerEmailCc
+        customerEmailCc,
+        hasExplicitExternalOverride: customerEmailTo !== undefined || customerEmailCc !== undefined
       });
       return { success: singleRes?.success !== false, sentCount: 1, results: [singleRes] };
     }
@@ -4571,8 +4617,9 @@ export const notificationService = {
     warehousePhotos = [],
     isTestMode = false,
     customRecipients = null,
-    customerEmailTo = '',
-    customerEmailCc = ''
+    customerEmailTo = undefined,
+    customerEmailCc = undefined,
+    hasExplicitExternalOverride = false
   } = {}) {
     const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
     if (list.length === 0) return { success: false, error: 'No RMAs provided.' };
@@ -4582,17 +4629,19 @@ export const notificationService = {
       list.some((r) => isTestRecord(r))
     );
     const first = list[0];
-    const resolvedCustomerTo =
-      customerEmailTo ||
-      dispatchInfo.customer_email_to ||
-      first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
-      first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
-      '';
-    const resolvedCustomerCc =
-      customerEmailCc ||
-      dispatchInfo.customer_email_cc ||
-      first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
-      '';
+    const resolvedCustomerTo = hasExplicitExternalOverride
+      ? String(customerEmailTo || '').trim()
+      : (customerEmailTo ||
+          dispatchInfo.customer_email_to ||
+          first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
+          first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
+          '');
+    const resolvedCustomerCc = hasExplicitExternalOverride
+      ? String(customerEmailCc || '').trim()
+      : (customerEmailCc ||
+          dispatchInfo.customer_email_cc ||
+          first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
+          '');
     const resolvedContactPhone = normalizePhMobileNumber(
       dispatchInfo.destination_contact_phone ||
       first?.ai_document_metadata?.customer_pickup?.destination_contact_phone ||
@@ -4744,7 +4793,8 @@ export const notificationService = {
         rmaNumber: first?.rma_number || batchId,
         batchId,
         itemCount: list.length,
-        qtySummary
+        qtySummary,
+        completeness: allComplete ? 'Complete' : 'Incomplete/Short'
       },
       rmaNumber: first?.rma_number || batchId,
       isTestMode: testActive
@@ -4874,6 +4924,7 @@ export const notificationService = {
     });
     const emailResult = await res.json().catch(() => ({ success: res.ok }));
 
+    const totalRejectQty = list.reduce((sum, r) => sum + (Number(r?.quantity || r?.total_quantity) || 1), 0);
     const smsResult = await this._attemptExternalSmsFallback({
       partyType: 'customer',
       partyName: customerLabel,
@@ -4886,6 +4937,7 @@ export const notificationService = {
       templateData: {
         rmaNumber: first?.rma_number || 'RMA',
         itemCount: list.length,
+        qtySummary: `${totalRejectQty} pcs`,
         rejectionReason
       },
       rmaNumber: first?.rma_number || '',
