@@ -406,7 +406,7 @@ export default function CustomerDirectoryModal({
                   isEmbeddedPage ? 'text-slate-500 dark:text-slate-400' : 'text-slate-300'
                 }`}
               >
-                Stores customer/store pickup destinations, exact addresses, site contacts, and To / CC emails for Dispatch Pickup Team auto-fill.
+                Stores customer/store pickup destinations, exact addresses, site contacts, Mobile # (SMS), and To / CC emails for Dispatch &amp; Warehouse auto-fill.
               </p>
             </div>
           </div>
@@ -474,7 +474,7 @@ export default function CustomerDirectoryModal({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search customer/store name, pickup address, contact person, or email..."
+              placeholder="Search customer/store name, pickup address, contact person, mobile #, or email..."
               className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500"
             />
             {searchTerm && (
@@ -722,10 +722,11 @@ export default function CustomerDirectoryModal({
               <table className="w-full text-left border-collapse">
                 <thead className="bg-slate-100 dark:bg-slate-800 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                   <tr>
-                    <th className="py-2.5 px-3 min-w-[180px]">Customer / Store &amp; Contact</th>
-                    <th className="py-2.5 px-3 min-w-[220px]">Pickup Address / Destination</th>
-                    <th className="py-2.5 px-3 min-w-[180px]">Main Email(s) (TO)</th>
-                    <th className="py-2.5 px-3 min-w-[160px]">CC Email(s)</th>
+                    <th className="py-2.5 px-3 min-w-[170px]">Customer / Store &amp; Contact</th>
+                    <th className="py-2.5 px-3 min-w-[200px]">Pickup Address / Destination</th>
+                    <th className="py-2.5 px-3 min-w-[170px]">Main Email(s) (TO)</th>
+                    <th className="py-2.5 px-3 min-w-[140px]">CC Email(s)</th>
+                    <th className="py-2.5 px-3 min-w-[135px] whitespace-nowrap">Mobile # (SMS)</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">External Email</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">Last Updated</th>
                     <th className="py-2.5 px-3 text-right whitespace-nowrap">Actions</th>
@@ -745,12 +746,6 @@ export default function CustomerDirectoryModal({
                           <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
                             <User className="w-3 h-3 shrink-0" />
                             <span>{c.contact_person}</span>
-                          </div>
-                        )}
-                        {c.contact_phone && !String(c.contact_phone).includes('@') && (
-                          <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-mono flex items-center gap-1 mt-0.5">
-                            <Smartphone className="w-3 h-3 shrink-0" />
-                            <span>SMS: {formatPhMobileDisplay(c.contact_phone)}</span>
                           </div>
                         )}
                         {c.notes && (
@@ -774,6 +769,16 @@ export default function CustomerDirectoryModal({
                       </td>
                       <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300 align-top break-words">
                         {c.email_cc || <span className="text-slate-400 italic">None</span>}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] align-top whitespace-nowrap">
+                        {c.contact_phone && !String(c.contact_phone).includes('@') ? (
+                          <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-bold">
+                            <Smartphone className="w-3 h-3 shrink-0" />
+                            <span>{formatPhMobileDisplay(c.contact_phone)}</span>
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 italic">None</span>
+                        )}
                       </td>
                       <td className="py-2.5 px-3 align-top whitespace-nowrap">
                         <button

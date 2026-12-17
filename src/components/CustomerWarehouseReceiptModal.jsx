@@ -14,6 +14,7 @@ import {
   Smartphone
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
+import { customerDirectoryService } from '../services/customerDirectoryService';
 import { notificationService } from '../services/notificationService';
 import { backgroundPhotoUploadService } from '../services/backgroundPhotoUploadService';
 import { resolveUnifiedReorderState } from '../utils/rmaHelpers';
@@ -90,6 +91,7 @@ export default function CustomerWarehouseReceiptModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    let active = true;
     setErrorMsg('');
     setFinalizeShortage(false);
     setShowAdminOverride(false);
@@ -108,16 +110,51 @@ export default function CustomerWarehouseReceiptModal({
     photoQueue.resetQueue(
       Array.isArray(firstPickup.warehouse_received_photos) ? firstPickup.warehouse_received_photos : []
     );
-    setDestinationName(
-      String(firstPickup.destination_name || first?.store_branch || first?.reporter_name || '').trim()
-    );
-    const rawPhone = String(firstPickup.destination_contact_phone || '').trim();
+    const initDestName = String(
+      firstPickup.destination_name || first?.store_branch || first?.reporter_name || ''
+    ).trim();
+    const dirMatch = initDestName
+      ? customerDirectoryService.findByCustomerName(initDestName, { isTestMode: Boolean(isTestMode) })
+      : null;
+    setDestinationName(initDestName);
+    const rawPhone = String(firstPickup.destination_contact_phone || dirMatch?.contact_phone || '').trim();
     setCustomerPhone(rawPhone.includes('@') ? '' : rawPhone);
     setCustomerEmailTo(
-      firstPickup.customer_email_to || firstPickup.destination_contact_email || first?.ae_email || ''
+      firstPickup.customer_email_to ||
+      firstPickup.destination_contact_email ||
+      dirMatch?.email_to ||
+      first?.ae_email ||
+      ''
     );
-    setCustomerEmailCc(firstPickup.customer_email_cc || '');
-  }, [isOpen, first?.id, list.length]);
+    setCustomerEmailCc(firstPickup.customer_email_cc || dirMatch?.email_cc || '');
+
+    if (initDestName) {
+      customerDirectoryService
+        .loadDirectory({ isTestMode: Boolean(isTestMode) })
+        .then(() => {
+          if (!active) return;
+          const freshMatch = customerDirectoryService.findByCustomerName(initDestName, {
+            isTestMode: Boolean(isTestMode)
+          });
+          if (!freshMatch) return;
+          const freshPhone = String(freshMatch.contact_phone || '').trim();
+          if (freshPhone && !freshPhone.includes('@')) {
+            setCustomerPhone((prev) => (prev.trim() ? prev : freshPhone));
+          }
+          if (freshMatch.email_to) {
+            setCustomerEmailTo((prev) => (prev.trim() ? prev : freshMatch.email_to));
+          }
+          if (freshMatch.email_cc) {
+            setCustomerEmailCc((prev) => (prev.trim() ? prev : freshMatch.email_cc));
+          }
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, first?.id, list.length, isTestMode]);
 
   const analysis = useMemo(() => {
     let completeCount = 0;
@@ -196,6 +233,20 @@ export default function CustomerWarehouseReceiptModal({
         receipt_notes: notes
       };
       const emailTestMode = Boolean(isTestMode);
+      if (cleanDestName && (normalizedPhone || customerEmailTo.trim() || customerEmailCc.trim())) {
+        customerDirectoryService
+          .upsertFromSubmission(
+            {
+              customer_name: cleanDestName,
+              pickup_address: firstPickup.destination_address || '',
+              contact_phone: normalizedPhone,
+              email_to: customerEmailTo,
+              email_cc: customerEmailCc
+            },
+            { isTestMode: emailTestMode }
+          )
+          .catch(() => {});
+      }
       const emailToSnapshot = customerEmailTo;
       const emailCcSnapshot = customerEmailCc;
       const rmaLabel =

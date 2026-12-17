@@ -437,7 +437,15 @@ export const supplierDirectoryService = {
         meta?.supplier_pickup?.supplier_email_cc ||
         ''
       );
-      if (!emailTo && !emailCc) continue;
+      const rawPhone = String(
+        meta?.follow_up?.supplier_contact_phone ||
+        meta?.supplier_pickup?.contact_phone ||
+        ''
+      ).trim();
+      const contactPhone = rawPhone.includes('@')
+        ? ''
+        : (normalizePhMobileNumber(rawPhone) || rawPhone);
+      if (!emailTo && !emailCc && !contactPhone) continue;
       if (!modeFlag && isBlockedLiveDirectoryContact(supName, emailTo, emailCc)) continue;
 
       const key = normalizeSupplierKey(supName);
@@ -450,16 +458,18 @@ export const supplierDirectoryService = {
           email_to: emailTo,
           email_cc: emailCc,
           contact_person: '',
+          contact_phone: contactPhone,
           notes: 'Auto-synced from existing RMA records',
           created_at: nowIso,
           updated_at: nowIso
         });
         added += 1;
-      } else if ((!prev.email_to && emailTo) || (!prev.email_cc && emailCc)) {
+      } else if ((!prev.email_to && emailTo) || (!prev.email_cc && emailCc) || (!prev.contact_phone && contactPhone)) {
         byKey.set(key, {
           ...prev,
           email_to: prev.email_to || emailTo,
           email_cc: prev.email_cc || emailCc,
+          contact_phone: prev.contact_phone || contactPhone,
           updated_at: nowIso
         });
         updated += 1;

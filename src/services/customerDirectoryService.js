@@ -343,6 +343,36 @@ export const customerDirectoryService = {
     );
   },
 
+  async upsertFromSubmission(
+    {
+      customer_name,
+      pickup_address,
+      contact_person,
+      contact_email,
+      contact_phone,
+      email_to,
+      email_cc,
+      customer_email_to,
+      customer_email_cc,
+      notes
+    } = {},
+    { isTestMode = false } = {}
+  ) {
+    return this.upsertFromDispatch(
+      {
+        customer_name,
+        pickup_address,
+        contact_person,
+        contact_email,
+        contact_phone,
+        customer_email_to: email_to ?? customer_email_to ?? '',
+        customer_email_cc: email_cc ?? customer_email_cc ?? '',
+        notes
+      },
+      { isTestMode }
+    );
+  },
+
   /**
    * Batched upsert for multi-stop dispatches: performs 1 DB read + 1 DB write
    * for all customer stops instead of N separate Supabase round-trips.
@@ -539,13 +569,22 @@ export const customerDirectoryService = {
       ).trim();
       if (isPlaceholderCustomerName(custName)) continue;
 
-      const pickupAddress = String(pickupMeta.destination_address || '').trim();
+      const pickupAddress = String(pickupMeta.destination_address || meta?.supplier_pickup?.customer_address || '').trim();
       const contactPerson = String(pickupMeta.destination_contact_person || '').trim();
       const contactEmail = String(pickupMeta.destination_contact_email || '').trim();
-      const contactPhone = String(pickupMeta.destination_contact_phone || '').trim();
-      const emailTo = normalizeEmailString(pickupMeta.customer_email_to || row.ae_email || '');
-      const emailCc = normalizeEmailString(pickupMeta.customer_email_cc || '');
-      if (!pickupAddress && !contactEmail && !emailTo && !emailCc) continue;
+      const rawContactPhone = String(
+        pickupMeta.destination_contact_phone || meta?.supplier_pickup?.contact_phone || ''
+      ).trim();
+      const contactPhone = rawContactPhone.includes('@')
+        ? ''
+        : (normalizePhMobileNumber(rawContactPhone) || rawContactPhone);
+      const emailTo = normalizeEmailString(
+        pickupMeta.customer_email_to || meta?.supplier_pickup?.customer_email_to || row.ae_email || ''
+      );
+      const emailCc = normalizeEmailString(
+        pickupMeta.customer_email_cc || meta?.supplier_pickup?.customer_email_cc || ''
+      );
+      if (!pickupAddress && !contactEmail && !contactPhone && !emailTo && !emailCc) continue;
       if (!modeFlag && isBlockedLiveCustomerContact(custName, emailTo, emailCc, contactEmail)) continue;
 
       const key = normalizeCustomerKey(custName);

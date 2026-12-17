@@ -203,6 +203,7 @@ export default function SupplierFollowUpModal({
     return list.filter((c) =>
       String(c.customer_name || '').toLowerCase().includes(q) ||
       String(c.pickup_address || '').toLowerCase().includes(q) ||
+      String(c.contact_phone || '').toLowerCase().includes(q) ||
       String(c.email_to || '').toLowerCase().includes(q)
     ).slice(0, 8);
   }, [isSupplierStream, customerDirList, supplierName]);
@@ -233,12 +234,33 @@ export default function SupplierFollowUpModal({
   const handleSelectCustomerDirectoryEntry = (entry) => {
     if (!entry) return;
     setSupplierName(entry.customer_name || '');
-    if (entry.pickup_address) setCustomerAddress(entry.pickup_address);
-    if (entry.contact_phone) setCustomerPhone(entry.contact_phone);
+    setCustomerAddress(entry.pickup_address || '');
+    setCustomerPhone(entry.contact_phone || '');
     setSupplierEmailTo(entry.email_to || '');
     setSupplierEmailCc(entry.email_cc || '');
     userEditedEmailRef.current = false;
     setShowCustomerDropdown(false);
+  };
+
+  const handleCustomerNameChange = (nextVal) => {
+    const prevKey = normalizeSupplierGroupKey(supplierName);
+    const nextKey = normalizeSupplierGroupKey(nextVal);
+    setSupplierName(nextVal);
+    setShowCustomerDropdown(true);
+    const custMatch = customerDirectoryService.findByCustomerName(nextVal, { isTestMode: recordIsTest });
+    if (custMatch) {
+      if (!userEditedEmailRef.current || prevKey !== nextKey) {
+        setCustomerAddress(custMatch.pickup_address || '');
+        setCustomerPhone(custMatch.contact_phone || '');
+        setSupplierEmailTo(custMatch.email_to || '');
+        setSupplierEmailCc(custMatch.email_cc || '');
+      }
+    } else if (prevKey !== nextKey && !userEditedEmailRef.current) {
+      setCustomerAddress('');
+      setCustomerPhone('');
+      setSupplierEmailTo('');
+      setSupplierEmailCc('');
+    }
   };
 
   const handleSave = async () => {
@@ -362,6 +384,31 @@ export default function SupplierFollowUpModal({
     setIsSendingSms(true);
     setFeedback(null);
     try {
+      const cleanParty = supplierName.trim();
+      if (cleanParty) {
+        if (isSupplierStream) {
+          supplierDirectoryService.upsertFromSubmission(
+            {
+              supplier_name: cleanParty,
+              supplier_email_to: supplierEmailTo.trim(),
+              supplier_email_cc: supplierEmailCc.trim(),
+              contact_phone: normalizedPhone
+            },
+            { isTestMode: recordIsTest }
+          ).catch(() => { });
+        } else {
+          customerDirectoryService.upsertFromSubmission(
+            {
+              customer_name: cleanParty,
+              pickup_address: customerAddress.trim(),
+              contact_phone: normalizedPhone,
+              email_to: supplierEmailTo.trim(),
+              email_cc: supplierEmailCc.trim()
+            },
+            { isTestMode: recordIsTest }
+          ).catch(() => { });
+        }
+      }
       const res = await notificationService.sendSmsNotification({
         to: normalizedPhone,
         message: smsPreviewText,
@@ -493,10 +540,7 @@ export default function SupplierFollowUpModal({
                   value={supplierName}
                   onFocus={() => setShowCustomerDropdown(true)}
                   onBlur={() => setTimeout(() => setShowCustomerDropdown(false), 180)}
-                  onChange={(e) => {
-                    setSupplierName(e.target.value);
-                    setShowCustomerDropdown(true);
-                  }}
+                  onChange={(e) => handleCustomerNameChange(e.target.value)}
                   placeholder="Search Customer Directory or type customer / store branch..."
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
                 />
@@ -514,7 +558,13 @@ export default function SupplierFollowUpModal({
                       >
                         <div className="font-bold text-slate-900 dark:text-white">{c.customer_name}</div>
                         <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                          {[c.pickup_address, c.email_to].filter(Boolean).join(' • ') || 'Customer Directory'}
+                          {[
+                            c.pickup_address,
+                            c.email_to,
+                            c.contact_phone && !String(c.contact_phone).includes('@')
+                              ? `SMS: ${formatPhMobileDisplay(c.contact_phone)}`
+                              : ''
+                          ].filter(Boolean).join(' • ') || 'Customer Directory'}
                         </div>
                       </button>
                     ))}

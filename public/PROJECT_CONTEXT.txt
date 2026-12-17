@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-17T03:23:51.365Z
+Generated At: 2026-12-17T03:39:58.225Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -19651,6 +19651,8 @@ function stripWrappingQuotes(raw) {
 
 function getReceivingConfig() {
   let rawBase = stripWrappingQuotes(process.env.RECEIVING_API_BASE_URL || '');
+  rawBase = rawBase.replace(/^RECEIVING_API_BASE_URL\s*=\s*/i, '').trim();
+  rawBase = stripWrappingQuotes(rawBase);
   if (!rawBase) {
     rawBase = DEFAULT_RECEIVING_API_BASE_URL;
   } else {
@@ -19663,13 +19665,18 @@ function getReceivingConfig() {
       .replace(/\/api\/v1$/i, '')
       .replace(/\/+$/, '');
     try {
-      new URL(rawBase);
+      const parsed = new URL(rawBase);
+      if (!parsed.hostname || !parsed.hostname.includes('.')) {
+        rawBase = DEFAULT_RECEIVING_API_BASE_URL;
+      }
     } catch {
       rawBase = DEFAULT_RECEIVING_API_BASE_URL;
     }
   }
 
   let apiKey = stripWrappingQuotes(process.env.RECEIVING_API_KEY || '');
+  apiKey = apiKey.replace(/^RECEIVING_API_KEY\s*=\s*/i, '').trim();
+  apiKey = stripWrappingQuotes(apiKey);
   apiKey = apiKey.replace(/^bearer\s+/i, '').replace(/[\r\n\t]+/g, '').trim();
   return { baseUrl: rawBase, apiKey };
 }
@@ -38501,7 +38508,7 @@ export default function CustomerDirectoryModal({
                   isEmbeddedPage ? 'text-slate-500 dark:text-slate-400' : 'text-slate-300'
                 }`}
               >
-                Stores customer/store pickup destinations, exact addresses, site contacts, and To / CC emails for Dispatch Pickup Team auto-fill.
+                Stores customer/store pickup destinations, exact addresses, site contacts, Mobile # (SMS), and To / CC emails for Dispatch &amp; Warehouse auto-fill.
               </p>
             </div>
           </div>
@@ -38569,7 +38576,7 @@ export default function CustomerDirectoryModal({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search customer/store name, pickup address, contact person, or email..."
+              placeholder="Search customer/store name, pickup address, contact person, mobile #, or email..."
               className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500"
             />
             {searchTerm && (
@@ -38817,10 +38824,11 @@ export default function CustomerDirectoryModal({
               <table className="w-full text-left border-collapse">
                 <thead className="bg-slate-100 dark:bg-slate-800 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                   <tr>
-                    <th className="py-2.5 px-3 min-w-[180px]">Customer / Store &amp; Contact</th>
-                    <th className="py-2.5 px-3 min-w-[220px]">Pickup Address / Destination</th>
-                    <th className="py-2.5 px-3 min-w-[180px]">Main Email(s) (TO)</th>
-                    <th className="py-2.5 px-3 min-w-[160px]">CC Email(s)</th>
+                    <th className="py-2.5 px-3 min-w-[170px]">Customer / Store &amp; Contact</th>
+                    <th className="py-2.5 px-3 min-w-[200px]">Pickup Address / Destination</th>
+                    <th className="py-2.5 px-3 min-w-[170px]">Main Email(s) (TO)</th>
+                    <th className="py-2.5 px-3 min-w-[140px]">CC Email(s)</th>
+                    <th className="py-2.5 px-3 min-w-[135px] whitespace-nowrap">Mobile # (SMS)</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">External Email</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">Last Updated</th>
                     <th className="py-2.5 px-3 text-right whitespace-nowrap">Actions</th>
@@ -38840,12 +38848,6 @@ export default function CustomerDirectoryModal({
                           <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
                             <User className="w-3 h-3 shrink-0" />
                             <span>{c.contact_person}</span>
-                          </div>
-                        )}
-                        {c.contact_phone && !String(c.contact_phone).includes('@') && (
-                          <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-mono flex items-center gap-1 mt-0.5">
-                            <Smartphone className="w-3 h-3 shrink-0" />
-                            <span>SMS: {formatPhMobileDisplay(c.contact_phone)}</span>
                           </div>
                         )}
                         {c.notes && (
@@ -38869,6 +38871,16 @@ export default function CustomerDirectoryModal({
                       </td>
                       <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300 align-top break-words">
                         {c.email_cc || <span className="text-slate-400 italic">None</span>}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] align-top whitespace-nowrap">
+                        {c.contact_phone && !String(c.contact_phone).includes('@') ? (
+                          <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-bold">
+                            <Smartphone className="w-3 h-3 shrink-0" />
+                            <span>{formatPhMobileDisplay(c.contact_phone)}</span>
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 italic">None</span>
+                        )}
                       </td>
                       <td className="py-2.5 px-3 align-top whitespace-nowrap">
                         <button
@@ -44639,6 +44651,7 @@ import {
   Smartphone
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
+import { customerDirectoryService } from '../services/customerDirectoryService';
 import { notificationService } from '../services/notificationService';
 import { backgroundPhotoUploadService } from '../services/backgroundPhotoUploadService';
 import { resolveUnifiedReorderState } from '../utils/rmaHelpers';
@@ -44715,6 +44728,7 @@ export default function CustomerWarehouseReceiptModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    let active = true;
     setErrorMsg('');
     setFinalizeShortage(false);
     setShowAdminOverride(false);
@@ -44733,16 +44747,51 @@ export default function CustomerWarehouseReceiptModal({
     photoQueue.resetQueue(
       Array.isArray(firstPickup.warehouse_received_photos) ? firstPickup.warehouse_received_photos : []
     );
-    setDestinationName(
-      String(firstPickup.destination_name || first?.store_branch || first?.reporter_name || '').trim()
-    );
-    const rawPhone = String(firstPickup.destination_contact_phone || '').trim();
+    const initDestName = String(
+      firstPickup.destination_name || first?.store_branch || first?.reporter_name || ''
+    ).trim();
+    const dirMatch = initDestName
+      ? customerDirectoryService.findByCustomerName(initDestName, { isTestMode: Boolean(isTestMode) })
+      : null;
+    setDestinationName(initDestName);
+    const rawPhone = String(firstPickup.destination_contact_phone || dirMatch?.contact_phone || '').trim();
     setCustomerPhone(rawPhone.includes('@') ? '' : rawPhone);
     setCustomerEmailTo(
-      firstPickup.customer_email_to || firstPickup.destination_contact_email || first?.ae_email || ''
+      firstPickup.customer_email_to ||
+      firstPickup.destination_contact_email ||
+      dirMatch?.email_to ||
+      first?.ae_email ||
+      ''
     );
-    setCustomerEmailCc(firstPickup.customer_email_cc || '');
-  }, [isOpen, first?.id, list.length]);
+    setCustomerEmailCc(firstPickup.customer_email_cc || dirMatch?.email_cc || '');
+
+    if (initDestName) {
+      customerDirectoryService
+        .loadDirectory({ isTestMode: Boolean(isTestMode) })
+        .then(() => {
+          if (!active) return;
+          const freshMatch = customerDirectoryService.findByCustomerName(initDestName, {
+            isTestMode: Boolean(isTestMode)
+          });
+          if (!freshMatch) return;
+          const freshPhone = String(freshMatch.contact_phone || '').trim();
+          if (freshPhone && !freshPhone.includes('@')) {
+            setCustomerPhone((prev) => (prev.trim() ? prev : freshPhone));
+          }
+          if (freshMatch.email_to) {
+            setCustomerEmailTo((prev) => (prev.trim() ? prev : freshMatch.email_to));
+          }
+          if (freshMatch.email_cc) {
+            setCustomerEmailCc((prev) => (prev.trim() ? prev : freshMatch.email_cc));
+          }
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, first?.id, list.length, isTestMode]);
 
   const analysis = useMemo(() => {
     let completeCount = 0;
@@ -44821,6 +44870,20 @@ export default function CustomerWarehouseReceiptModal({
         receipt_notes: notes
       };
       const emailTestMode = Boolean(isTestMode);
+      if (cleanDestName && (normalizedPhone || customerEmailTo.trim() || customerEmailCc.trim())) {
+        customerDirectoryService
+          .upsertFromSubmission(
+            {
+              customer_name: cleanDestName,
+              pickup_address: firstPickup.destination_address || '',
+              contact_phone: normalizedPhone,
+              email_to: customerEmailTo,
+              email_cc: customerEmailCc
+            },
+            { isTestMode: emailTestMode }
+          )
+          .catch(() => {});
+      }
       const emailToSnapshot = customerEmailTo;
       const emailCcSnapshot = customerEmailCc;
       const rmaLabel =
@@ -78075,6 +78138,7 @@ export default function SupplierDirectoryModal({
         String(c.email_to || '').toLowerCase().includes(q) ||
         String(c.email_cc || '').toLowerCase().includes(q) ||
         String(c.contact_person || '').toLowerCase().includes(q) ||
+        String(c.contact_phone || '').toLowerCase().includes(q) ||
         String(c.notes || '').toLowerCase().includes(q)
       );
     });
@@ -78263,7 +78327,7 @@ export default function SupplierDirectoryModal({
                 </span>
               </div>
               <p className={`text-[11px] leading-snug ${isEmbeddedPage ? 'text-slate-500 dark:text-slate-400' : 'text-slate-300'}`}>
-                Auto-populates To / CC emails everywhere a Supplier Name is typed or selected, and feeds automated follow-ups.
+                Auto-populates To / CC emails and Mobile # (SMS) everywhere a Supplier Name is typed or selected, and feeds automated follow-ups.
               </p>
             </div>
           </div>
@@ -78328,7 +78392,7 @@ export default function SupplierDirectoryModal({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search supplier name, To email, CC email, or contact person..."
+              placeholder="Search supplier name, To email, CC email, mobile #, or contact person..."
               className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
             />
             {searchTerm && (
@@ -78535,8 +78599,9 @@ export default function SupplierDirectoryModal({
                   <thead className="bg-slate-100 dark:bg-slate-800 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                     <tr>
                       <th className="py-2.5 px-3 min-w-[160px]">Supplier / Contact</th>
-                      <th className="py-2.5 px-3 min-w-[200px]">Primary Email(s) (TO)</th>
-                      <th className="py-2.5 px-3 min-w-[180px]">CC Email(s)</th>
+                      <th className="py-2.5 px-3 min-w-[190px]">Primary Email(s) (TO)</th>
+                      <th className="py-2.5 px-3 min-w-[150px]">CC Email(s)</th>
+                      <th className="py-2.5 px-3 min-w-[135px] whitespace-nowrap">Mobile # (SMS)</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">External Email</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">Last Updated</th>
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">Actions</th>
@@ -78553,12 +78618,6 @@ export default function SupplierDirectoryModal({
                               <span>{c.contact_person}</span>
                             </div>
                           )}
-                          {c.contact_phone && (
-                            <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-mono flex items-center gap-1 mt-0.5">
-                              <Smartphone className="w-3 h-3 shrink-0" />
-                              <span>SMS: {formatPhMobileDisplay(c.contact_phone)}</span>
-                            </div>
-                          )}
                           {c.notes && (
                             <div className="text-[10px] text-slate-500 dark:text-slate-400 italic mt-0.5">{c.notes}</div>
                           )}
@@ -78568,6 +78627,16 @@ export default function SupplierDirectoryModal({
                         </td>
                         <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300 align-top break-words">
                           {c.email_cc || <span className="text-slate-400 italic">None</span>}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11px] align-top whitespace-nowrap">
+                          {c.contact_phone && !String(c.contact_phone).includes('@') ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-bold">
+                              <Smartphone className="w-3 h-3 shrink-0" />
+                              <span>{formatPhMobileDisplay(c.contact_phone)}</span>
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 italic">None</span>
+                          )}
                         </td>
                         <td className="py-2.5 px-3 align-top whitespace-nowrap">
                           <button
@@ -78682,6 +78751,16 @@ export default function SupplierDirectoryModal({
                       <div>
                         <span className="text-[10px] font-black uppercase text-slate-400 mr-1.5">CC:</span>
                         <span className="font-mono text-slate-600 dark:text-slate-300 break-all">{c.email_cc || 'None'}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-black uppercase text-slate-400 mr-1.5">SMS:</span>
+                        {c.contact_phone && !String(c.contact_phone).includes('@') ? (
+                          <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                            {formatPhMobileDisplay(c.contact_phone)}
+                          </span>
+                        ) : (
+                          <span className="font-mono text-slate-400 italic">None</span>
+                        )}
                       </div>
                       {c.notes && (
                         <div className="text-[10px] text-slate-500 dark:text-slate-400 italic">{c.notes}</div>
@@ -78923,6 +79002,7 @@ export default function SupplierFollowUpModal({
     return list.filter((c) =>
       String(c.customer_name || '').toLowerCase().includes(q) ||
       String(c.pickup_address || '').toLowerCase().includes(q) ||
+      String(c.contact_phone || '').toLowerCase().includes(q) ||
       String(c.email_to || '').toLowerCase().includes(q)
     ).slice(0, 8);
   }, [isSupplierStream, customerDirList, supplierName]);
@@ -78953,12 +79033,33 @@ export default function SupplierFollowUpModal({
   const handleSelectCustomerDirectoryEntry = (entry) => {
     if (!entry) return;
     setSupplierName(entry.customer_name || '');
-    if (entry.pickup_address) setCustomerAddress(entry.pickup_address);
-    if (entry.contact_phone) setCustomerPhone(entry.contact_phone);
+    setCustomerAddress(entry.pickup_address || '');
+    setCustomerPhone(entry.contact_phone || '');
     setSupplierEmailTo(entry.email_to || '');
     setSupplierEmailCc(entry.email_cc || '');
     userEditedEmailRef.current = false;
     setShowCustomerDropdown(false);
+  };
+
+  const handleCustomerNameChange = (nextVal) => {
+    const prevKey = normalizeSupplierGroupKey(supplierName);
+    const nextKey = normalizeSupplierGroupKey(nextVal);
+    setSupplierName(nextVal);
+    setShowCustomerDropdown(true);
+    const custMatch = customerDirectoryService.findByCustomerName(nextVal, { isTestMode: recordIsTest });
+    if (custMatch) {
+      if (!userEditedEmailRef.current || prevKey !== nextKey) {
+        setCustomerAddress(custMatch.pickup_address || '');
+        setCustomerPhone(custMatch.contact_phone || '');
+        setSupplierEmailTo(custMatch.email_to || '');
+        setSupplierEmailCc(custMatch.email_cc || '');
+      }
+    } else if (prevKey !== nextKey && !userEditedEmailRef.current) {
+      setCustomerAddress('');
+      setCustomerPhone('');
+      setSupplierEmailTo('');
+      setSupplierEmailCc('');
+    }
   };
 
   const handleSave = async () => {
@@ -79082,6 +79183,31 @@ export default function SupplierFollowUpModal({
     setIsSendingSms(true);
     setFeedback(null);
     try {
+      const cleanParty = supplierName.trim();
+      if (cleanParty) {
+        if (isSupplierStream) {
+          supplierDirectoryService.upsertFromSubmission(
+            {
+              supplier_name: cleanParty,
+              supplier_email_to: supplierEmailTo.trim(),
+              supplier_email_cc: supplierEmailCc.trim(),
+              contact_phone: normalizedPhone
+            },
+            { isTestMode: recordIsTest }
+          ).catch(() => { });
+        } else {
+          customerDirectoryService.upsertFromSubmission(
+            {
+              customer_name: cleanParty,
+              pickup_address: customerAddress.trim(),
+              contact_phone: normalizedPhone,
+              email_to: supplierEmailTo.trim(),
+              email_cc: supplierEmailCc.trim()
+            },
+            { isTestMode: recordIsTest }
+          ).catch(() => { });
+        }
+      }
       const res = await notificationService.sendSmsNotification({
         to: normalizedPhone,
         message: smsPreviewText,
@@ -79213,10 +79339,7 @@ export default function SupplierFollowUpModal({
                   value={supplierName}
                   onFocus={() => setShowCustomerDropdown(true)}
                   onBlur={() => setTimeout(() => setShowCustomerDropdown(false), 180)}
-                  onChange={(e) => {
-                    setSupplierName(e.target.value);
-                    setShowCustomerDropdown(true);
-                  }}
+                  onChange={(e) => handleCustomerNameChange(e.target.value)}
                   placeholder="Search Customer Directory or type customer / store branch..."
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
                 />
@@ -79234,7 +79357,13 @@ export default function SupplierFollowUpModal({
                       >
                         <div className="font-bold text-slate-900 dark:text-white">{c.customer_name}</div>
                         <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                          {[c.pickup_address, c.email_to].filter(Boolean).join(' • ') || 'Customer Directory'}
+                          {[
+                            c.pickup_address,
+                            c.email_to,
+                            c.contact_phone && !String(c.contact_phone).includes('@')
+                              ? `SMS: ${formatPhMobileDisplay(c.contact_phone)}`
+                              : ''
+                          ].filter(Boolean).join(' • ') || 'Customer Directory'}
                         </div>
                       </button>
                     ))}
@@ -93422,15 +93551,17 @@ export const catalogService = {
       const supForDir = updates.supplier_name || existing?.supplier_name;
       const toForDir = updatedMeta?.supplier_pickup?.supplier_email_to;
       const ccForDir = updatedMeta?.supplier_pickup?.supplier_email_cc;
+      const phoneForDir = updatedMeta?.supplier_pickup?.contact_phone || updatedMeta?.follow_up?.supplier_contact_phone || '';
       const effectiveStream = updates.rma_type || existing?.rma_type || '';
       const dispLower = String(updates.disposition || payload?.disposition || '').toLowerCase();
       const isSupplierRtvAction = effectiveStream === 'supplier_outbound' && !dispLower.startsWith('customer_');
-      if (isSupplierRtvAction && supForDir && (toForDir || ccForDir)) {
+      if (isSupplierRtvAction && supForDir && (toForDir || ccForDir || phoneForDir)) {
         supplierDirectoryService.upsertFromSubmission(
           {
             supplier_name: supForDir,
             supplier_email_to: toForDir,
-            supplier_email_cc: ccForDir
+            supplier_email_cc: ccForDir,
+            contact_phone: phoneForDir
           },
           { isTestMode: recordIsTest }
         ).catch(() => { });
@@ -93628,9 +93759,14 @@ export const catalogService = {
     const savedRow = Array.isArray(savedRows) && savedRows.length > 0 ? savedRows[0] : null;
     try {
       const effectiveSup = cleanSupplier || existing?.supplier_name || '';
-      if (effectiveSup && !this._isPlaceholderSupplier(effectiveSup) && (toEmailStr || ccEmailStr)) {
+      if (effectiveSup && !this._isPlaceholderSupplier(effectiveSup) && (toEmailStr || ccEmailStr || phoneStr)) {
         supplierDirectoryService.upsertFromSubmission(
-          { supplier_name: effectiveSup, supplier_email_to: toEmailStr, supplier_email_cc: ccEmailStr },
+          {
+            supplier_name: effectiveSup,
+            supplier_email_to: toEmailStr,
+            supplier_email_cc: ccEmailStr,
+            contact_phone: phoneStr
+          },
           { isTestMode: recordIsTest }
         ).catch(() => { });
       }
@@ -96116,6 +96252,36 @@ export const customerDirectoryService = {
     );
   },
 
+  async upsertFromSubmission(
+    {
+      customer_name,
+      pickup_address,
+      contact_person,
+      contact_email,
+      contact_phone,
+      email_to,
+      email_cc,
+      customer_email_to,
+      customer_email_cc,
+      notes
+    } = {},
+    { isTestMode = false } = {}
+  ) {
+    return this.upsertFromDispatch(
+      {
+        customer_name,
+        pickup_address,
+        contact_person,
+        contact_email,
+        contact_phone,
+        customer_email_to: email_to ?? customer_email_to ?? '',
+        customer_email_cc: email_cc ?? customer_email_cc ?? '',
+        notes
+      },
+      { isTestMode }
+    );
+  },
+
   /**
    * Batched upsert for multi-stop dispatches: performs 1 DB read + 1 DB write
    * for all customer stops instead of N separate Supabase round-trips.
@@ -96312,13 +96478,22 @@ export const customerDirectoryService = {
       ).trim();
       if (isPlaceholderCustomerName(custName)) continue;
 
-      const pickupAddress = String(pickupMeta.destination_address || '').trim();
+      const pickupAddress = String(pickupMeta.destination_address || meta?.supplier_pickup?.customer_address || '').trim();
       const contactPerson = String(pickupMeta.destination_contact_person || '').trim();
       const contactEmail = String(pickupMeta.destination_contact_email || '').trim();
-      const contactPhone = String(pickupMeta.destination_contact_phone || '').trim();
-      const emailTo = normalizeEmailString(pickupMeta.customer_email_to || row.ae_email || '');
-      const emailCc = normalizeEmailString(pickupMeta.customer_email_cc || '');
-      if (!pickupAddress && !contactEmail && !emailTo && !emailCc) continue;
+      const rawContactPhone = String(
+        pickupMeta.destination_contact_phone || meta?.supplier_pickup?.contact_phone || ''
+      ).trim();
+      const contactPhone = rawContactPhone.includes('@')
+        ? ''
+        : (normalizePhMobileNumber(rawContactPhone) || rawContactPhone);
+      const emailTo = normalizeEmailString(
+        pickupMeta.customer_email_to || meta?.supplier_pickup?.customer_email_to || row.ae_email || ''
+      );
+      const emailCc = normalizeEmailString(
+        pickupMeta.customer_email_cc || meta?.supplier_pickup?.customer_email_cc || ''
+      );
+      if (!pickupAddress && !contactEmail && !contactPhone && !emailTo && !emailCc) continue;
       if (!modeFlag && isBlockedLiveCustomerContact(custName, emailTo, emailCc, contactEmail)) continue;
 
       const key = normalizeCustomerKey(custName);
@@ -104684,7 +104859,15 @@ export const supplierDirectoryService = {
         meta?.supplier_pickup?.supplier_email_cc ||
         ''
       );
-      if (!emailTo && !emailCc) continue;
+      const rawPhone = String(
+        meta?.follow_up?.supplier_contact_phone ||
+        meta?.supplier_pickup?.contact_phone ||
+        ''
+      ).trim();
+      const contactPhone = rawPhone.includes('@')
+        ? ''
+        : (normalizePhMobileNumber(rawPhone) || rawPhone);
+      if (!emailTo && !emailCc && !contactPhone) continue;
       if (!modeFlag && isBlockedLiveDirectoryContact(supName, emailTo, emailCc)) continue;
 
       const key = normalizeSupplierKey(supName);
@@ -104697,16 +104880,18 @@ export const supplierDirectoryService = {
           email_to: emailTo,
           email_cc: emailCc,
           contact_person: '',
+          contact_phone: contactPhone,
           notes: 'Auto-synced from existing RMA records',
           created_at: nowIso,
           updated_at: nowIso
         });
         added += 1;
-      } else if ((!prev.email_to && emailTo) || (!prev.email_cc && emailCc)) {
+      } else if ((!prev.email_to && emailTo) || (!prev.email_cc && emailCc) || (!prev.contact_phone && contactPhone)) {
         byKey.set(key, {
           ...prev,
           email_to: prev.email_to || emailTo,
           email_cc: prev.email_cc || emailCc,
+          contact_phone: prev.contact_phone || contactPhone,
           updated_at: nowIso
         });
         updated += 1;

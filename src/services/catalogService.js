@@ -4799,15 +4799,17 @@ export const catalogService = {
       const supForDir = updates.supplier_name || existing?.supplier_name;
       const toForDir = updatedMeta?.supplier_pickup?.supplier_email_to;
       const ccForDir = updatedMeta?.supplier_pickup?.supplier_email_cc;
+      const phoneForDir = updatedMeta?.supplier_pickup?.contact_phone || updatedMeta?.follow_up?.supplier_contact_phone || '';
       const effectiveStream = updates.rma_type || existing?.rma_type || '';
       const dispLower = String(updates.disposition || payload?.disposition || '').toLowerCase();
       const isSupplierRtvAction = effectiveStream === 'supplier_outbound' && !dispLower.startsWith('customer_');
-      if (isSupplierRtvAction && supForDir && (toForDir || ccForDir)) {
+      if (isSupplierRtvAction && supForDir && (toForDir || ccForDir || phoneForDir)) {
         supplierDirectoryService.upsertFromSubmission(
           {
             supplier_name: supForDir,
             supplier_email_to: toForDir,
-            supplier_email_cc: ccForDir
+            supplier_email_cc: ccForDir,
+            contact_phone: phoneForDir
           },
           { isTestMode: recordIsTest }
         ).catch(() => { });
@@ -5005,9 +5007,14 @@ export const catalogService = {
     const savedRow = Array.isArray(savedRows) && savedRows.length > 0 ? savedRows[0] : null;
     try {
       const effectiveSup = cleanSupplier || existing?.supplier_name || '';
-      if (effectiveSup && !this._isPlaceholderSupplier(effectiveSup) && (toEmailStr || ccEmailStr)) {
+      if (effectiveSup && !this._isPlaceholderSupplier(effectiveSup) && (toEmailStr || ccEmailStr || phoneStr)) {
         supplierDirectoryService.upsertFromSubmission(
-          { supplier_name: effectiveSup, supplier_email_to: toEmailStr, supplier_email_cc: ccEmailStr },
+          {
+            supplier_name: effectiveSup,
+            supplier_email_to: toEmailStr,
+            supplier_email_cc: ccEmailStr,
+            contact_phone: phoneStr
+          },
           { isTestMode: recordIsTest }
         ).catch(() => { });
       }
