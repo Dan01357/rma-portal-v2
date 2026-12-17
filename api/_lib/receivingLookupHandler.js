@@ -26,6 +26,8 @@ function stripWrappingQuotes(raw) {
 
 function getReceivingConfig() {
   let rawBase = stripWrappingQuotes(process.env.RECEIVING_API_BASE_URL || '');
+  rawBase = rawBase.replace(/^RECEIVING_API_BASE_URL\s*=\s*/i, '').trim();
+  rawBase = stripWrappingQuotes(rawBase);
   if (!rawBase) {
     rawBase = DEFAULT_RECEIVING_API_BASE_URL;
   } else {
@@ -38,13 +40,18 @@ function getReceivingConfig() {
       .replace(/\/api\/v1$/i, '')
       .replace(/\/+$/, '');
     try {
-      new URL(rawBase);
+      const parsed = new URL(rawBase);
+      if (!parsed.hostname || !parsed.hostname.includes('.')) {
+        rawBase = DEFAULT_RECEIVING_API_BASE_URL;
+      }
     } catch {
       rawBase = DEFAULT_RECEIVING_API_BASE_URL;
     }
   }
 
   let apiKey = stripWrappingQuotes(process.env.RECEIVING_API_KEY || '');
+  apiKey = apiKey.replace(/^RECEIVING_API_KEY\s*=\s*/i, '').trim();
+  apiKey = stripWrappingQuotes(apiKey);
   apiKey = apiKey.replace(/^bearer\s+/i, '').replace(/[\r\n\t]+/g, '').trim();
   return { baseUrl: rawBase, apiKey };
 }
