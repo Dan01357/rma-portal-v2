@@ -68,6 +68,11 @@ import { generatePickupFormPdfAttachments } from '../utils/pickupFormPdf';
 import { getSignatorySettings } from '../utils/signatorySettings';
 import { buildRmaAlertXlsxAttachment } from '../utils/rmaAlertXlsx';
 import {
+  getReceivingDeliveredAt,
+  getReceivingLookupMeta,
+  formatReceivingDeliveredDateYmd
+} from '../utils/receivingLookupHelpers';
+import {
   EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
   TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
   getExternalEmailConfigSettingsKey,
@@ -1800,6 +1805,11 @@ export const notificationService = {
 
     const isSupplierReport = report?.rma_type === 'supplier_outbound';
     const statusDate = formatMonthDayYear(report.created_at || new Date());
+    const receivingMeta = getReceivingLookupMeta(report);
+    const receivingDeliveredYmd = isSupplierReport
+      ? formatReceivingDeliveredDateYmd(getReceivingDeliveredAt(report))
+      : '';
+    const effectivePoNumber = String(report.po_number || (isSupplierReport && isRealSupplierName(report.supplier_name || report.supplierName) ? receivingMeta?.po_number : '') || '').trim();
     const greetingTarget = isSupplierReport
       ? (report.supplier_name && isRealSupplierName(report.supplier_name) ? report.supplier_name : (config.companyName || 'Team'))
       : (report.store_branch || config.companyName || 'Team');
@@ -1816,11 +1826,17 @@ export const notificationService = {
       ['Return Quantity', `<strong>${escapeEmailHtml(String(report.quantity || 1))} ${escapeEmailHtml(report.unit_name || report.unit || 'pc')}</strong>`],
       ['Expiry Date (YYYY-MM-DD)', expiryInfo.html],
       ...(isSupplierReport ? [['Supplier / Brand', escapeEmailHtml(report.supplier_name || report.supplierName || 'Pending Assignment')]] : []),
-      ...((report.si_number || report.dr_number || report.po_number)
+      ...(isSupplierReport && receivingDeliveredYmd
+        ? [['Delivered Date (YYYY-MM-DD)', `<span style="font-family: monospace; font-weight: 700; color: #0f766e;">${escapeEmailHtml(receivingDeliveredYmd)}</span>`]]
+        : []),
+      ...(isSupplierReport && effectivePoNumber
+        ? [['PO Number', `<span style="font-family: monospace; font-weight: 700; color: #92400e;">${escapeEmailHtml(effectivePoNumber)}</span>`]]
+        : []),
+      ...((report.si_number || report.dr_number || effectivePoNumber)
         ? [['Commercial Docs', `<span style="font-family: monospace; font-size: 12px;">${[
             report.si_number ? `SI: ${escapeEmailHtml(report.si_number)}` : '',
             report.dr_number ? `DR: ${escapeEmailHtml(report.dr_number)}` : '',
-            report.po_number ? `PO: ${escapeEmailHtml(report.po_number)}` : ''
+            effectivePoNumber ? `PO: ${escapeEmailHtml(effectivePoNumber)}` : ''
           ].filter(Boolean).join(' • ')}</span>`]]
         : []),
       ...(report.rma_type !== 'supplier_outbound' && report.store_branch
@@ -2062,6 +2078,13 @@ export const notificationService = {
       console.log(`[RMA Email Dispatch] (TestMode: ${testActive}) Sending from "${config.senderEmail}" to "${toEmail}", CC: [${finalCcList.join(', ')}] with ${attachments.length} attachments`);
 
       const expiryInfo = this.formatExpiryForEmail(report);
+      const isSupplierForText = report?.rma_type === 'supplier_outbound';
+      const textSupplierName = isSupplierForText ? (report.supplier_name || report.supplierName || 'Pending Assignment') : '';
+      const textDeliveredYmd = isSupplierForText ? formatReceivingDeliveredDateYmd(getReceivingDeliveredAt(report)) : '';
+      const textPoNum = String(report.po_number || (isSupplierForText && isRealSupplierName(textSupplierName) ? getReceivingLookupMeta(report)?.po_number : '') || '').trim();
+      const supplierTextSegment = isSupplierForText
+        ? ` Supplier: ${textSupplierName}.${textDeliveredYmd ? ` Delivered Date: ${textDeliveredYmd}.` : ''}${textPoNum ? ` PO Number: ${textPoNum}.` : ''}`
+        : '';
 
       const emailPayloadJson = JSON.stringify({
         from: config.senderEmail,
@@ -2082,7 +2105,7 @@ export const notificationService = {
         emailType: 'new_rma',
         sandboxEmail,
         attachments,
-        text: `${testActive ? '[TEST] ' : ''}New RMA Return: ${report.rma_number || 'RMA-PENDING'} for ${report.name || report.barcode || 'Item'}. Reason: ${report.reason || 'Damaged / Defective'}. Expiry Date (YYYY-MM-DD): ${expiryInfo.text}. Reported by: ${report.reporter_name || report.reported_by || 'Warehouse Staff'}. Customer AE: ${report.ae_name || 'N/A'}${editUrl ? `\n\nEdit RMA Details & Documents (${editorAuthorizedEmails.join(', ')} • No Expiry): ${editUrl}` : ''}`
+        text: `${testActive ? '[TEST] ' : ''}New RMA Return: ${report.rma_number || 'RMA-PENDING'} for ${report.name || report.barcode || 'Item'}.${supplierTextSegment} Reason: ${report.reason || 'Damaged / Defective'}. Expiry Date (YYYY-MM-DD): ${expiryInfo.text}. Reported by: ${report.reporter_name || report.reported_by || 'Warehouse Staff'}. Customer AE: ${report.ae_name || 'N/A'}${editUrl ? `\n\nEdit RMA Details & Documents (${editorAuthorizedEmails.join(', ')} • No Expiry): ${editUrl}` : ''}`
       });
 
       const baseMeta = {
@@ -2556,6 +2579,20 @@ export const notificationService = {
                   <div class="col-label">${isCustomerStream ? 'Customer / Outlet:' : 'Supplier / Vendor:'}</div>
                   <div class="col-val">${escapeEmailHtml(partyDisplayName)}</div>
                 </div>
+                ${(() => {
+                  if (isCustomerStream) return '';
+                  const lcDelivered = formatReceivingDeliveredDateYmd(getReceivingDeliveredAt(primaryReport));
+                  const lcPo = String(primaryReport.po_number || (isRealSupplierName(partyDisplayName) ? getReceivingLookupMeta(primaryReport)?.po_number : '') || '').trim();
+                  return `${lcDelivered ? `
+                <div class="row">
+                  <div class="col-label">Delivered Date (YYYY-MM-DD):</div>
+                  <div class="col-val" style="font-family: monospace; color: #0f766e;">${escapeEmailHtml(lcDelivered)}</div>
+                </div>` : ''}${lcPo ? `
+                <div class="row">
+                  <div class="col-label">PO Number:</div>
+                  <div class="col-val" style="font-family: monospace; color: #92400e;">${escapeEmailHtml(lcPo)}</div>
+                </div>` : ''}`;
+                })()}
                 ${(!isDebitClaimEvent && primaryReport.rma_type !== 'supplier_outbound') ? `
                 <div class="row">
                   <div class="col-label">Store / Branch:</div>

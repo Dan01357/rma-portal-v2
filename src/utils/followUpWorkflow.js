@@ -18,6 +18,11 @@ import {
   isRealSupplierName,
   formatPeso
 } from './rmaHelpers.js';
+import {
+  getReceivingDeliveredAt,
+  getReceivingLookupMeta,
+  formatReceivingDeliveredDateYmd
+} from './receivingLookupHelpers.js';
 
 export const FOLLOW_UP_MAX_DAYS = 10;
 export const DEFAULT_SANDBOX_EMAIL = 'mgan@pingconmarketing.com';
@@ -1341,9 +1346,18 @@ export function buildFollowUpEmailContent({
     ? `This is your <strong>Step 2 notice</strong> confirming the 10-calendar-day pickup window for RMA <strong>${escapeHtml(taggedRma)}</strong> (${daysRemaining} calendar day(s) remaining). This notice is sent once at the start of Step 2 and will not repeat daily.`
     : `This is your <strong>Step 2 notice</strong> confirming the 10-calendar-day handover window for RMA <strong>${escapeHtml(taggedRma)}</strong> (${daysRemaining} calendar day(s) remaining). This notice is sent once at the start of Step 2 and will not repeat daily.`;
 
+  const fuDeliveredYmd = wf.isSupplierStream
+    ? formatReceivingDeliveredDateYmd(getReceivingDeliveredAt(report))
+    : '';
+  const fuPoNumber = wf.isSupplierStream
+    ? String(report?.po_number || (isRealSupplierName(partyName) ? getReceivingLookupMeta(report)?.po_number : '') || '').trim()
+    : '';
+
   const calloutHtml = `
     <div style="margin-bottom: 8px;"><strong>Status:</strong> ${escapeHtml(statusLine)}</div>
     <div style="margin-bottom: 6px;"><strong>${wf.isSupplierStream ? 'Supplier / Vendor' : 'Customer / Party'}:</strong> ${escapeHtml(partyName)}</div>
+    ${fuDeliveredYmd ? `<div style="margin-bottom: 6px;"><strong>Delivered Date (YYYY-MM-DD):</strong> <span style="font-family: monospace; color: #0f766e;">${escapeHtml(fuDeliveredYmd)}</span></div>` : ''}
+    ${fuPoNumber ? `<div style="margin-bottom: 6px;"><strong>PO Number:</strong> <span style="font-family: monospace; color: #92400e;">${escapeHtml(fuPoNumber)}</span></div>` : ''}
     <div style="margin-bottom: 10px;"><strong>RMA Reference:</strong> <span style="font-family: monospace;">${escapeHtml(taggedRma)}</span></div>
     <div style="color: #881337; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 6px; padding: 10px 12px; font-size: 12.5px;">
       <strong>10-Calendar-Day Health &amp; Sanitation Notice:</strong> ${escapeHtml(warningText)}
@@ -1392,6 +1406,8 @@ export function buildFollowUpEmailContent({
     subject,
     `Status: ${statusLine}`,
     `${wf.isSupplierStream ? 'Supplier' : 'Party'}: ${partyName}${isInternalReminder ? ' [Internal Reminder — Supplier Email Pending]' : ''}`,
+    ...(fuDeliveredYmd ? [`Delivered Date (YYYY-MM-DD): ${fuDeliveredYmd}`] : []),
+    ...(fuPoNumber ? [`PO Number: ${fuPoNumber}`] : []),
     ...(isTestMode ? [
       `TEST MODE — Routed TO: ${routedToList.join(', ')}${routedCcList.length > 0 ? ` | CC: ${routedCcList.join(', ')}` : ''}`,
       ...formatLivePreviewPlainText(liveRecipientsPreview)

@@ -297,6 +297,36 @@ export const supplierDirectoryService = {
     );
   },
 
+  /**
+   * Idempotently ensures a supplier name exists in the active mode's Supplier Directory
+   * (Live vs. Test strictly isolated). If already present, performs zero DB writes.
+   * If absent, registers a stub entry (blank email) so admins can store its email once
+   * and future RMAs will auto-populate it.
+   */
+  async ensureSupplierEntry(supplierName, { isTestMode = false, notes = 'Auto-discovered from Warehouse Receiving System' } = {}) {
+    const modeFlag = Boolean(isTestMode);
+    const cleanName = String(supplierName || '').trim();
+    if (isPlaceholderSupplierName(cleanName)) return null;
+    if (!modeFlag && isBlockedLiveDirectoryContact(cleanName, '', '')) return null;
+
+    await this.loadDirectory({ isTestMode: modeFlag }).catch(() => { });
+    const existing = this.findBySupplierName(cleanName, { isTestMode: modeFlag });
+    if (existing) {
+      return { saved: existing, created: false };
+    }
+
+    const res = await this.upsertContact(
+      {
+        supplier_name: cleanName,
+        email_to: '',
+        email_cc: '',
+        notes
+      },
+      { explicitEdit: false, isTestMode: modeFlag }
+    );
+    return res ? { saved: res.saved, created: true, directory: res.directory } : null;
+  },
+
   async deleteContact(idOrName, { isTestMode = false } = {}) {
     const modeFlag = Boolean(isTestMode);
     const rawKey = normalizeSupplierKey(idOrName);

@@ -113,6 +113,9 @@ export default defineConfig(({ mode }) => {
               if (pathname === '/api/v1/products/lookup') {
                 return await invokeHandler(() => import('./api/_lib/lookupHandler.js'));
               }
+              if (pathname === '/api/receiving' || pathname === '/api/v1/products/receiving') {
+                return await invokeHandler(() => import('./api/_lib/receivingLookupHandler.js'));
+              }
               if (pathname === '/api/send-email') {
                 return await invokeHandler(() => import('./api/send-email.js'));
               }

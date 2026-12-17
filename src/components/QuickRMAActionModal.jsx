@@ -45,6 +45,13 @@ import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
 import PhotoQueueThumbnails from './PhotoQueueThumbnails';
 import { notificationService } from '../services/notificationService';
 import { supplierDirectoryService } from '../services/supplierDirectoryService';
+import { receivingLookupService } from '../services/receivingLookupService';
+import {
+  getReceivingLookupMeta,
+  getReceivingMatchedSuppliers,
+  findMatchedReceivingSupplier,
+  formatReceivingDeliveredDateYmd
+} from '../utils/receivingLookupHelpers';
 import SupplierFollowUpModal from './SupplierFollowUpModal';
 import FollowUpTimelineCard from './FollowUpTimelineCard';
 import EmailChipInput from './EmailChipInput';
@@ -193,6 +200,9 @@ export default function QuickRMAActionModal({
   const [adminSupplierEmailTo, setAdminSupplierEmailTo] = useState('');
   const [adminSupplierEmailCc, setAdminSupplierEmailCc] = useState('');
   const [adminExpiryDate, setAdminExpiryDate] = useState('');
+  const [adminReceivingLookup, setAdminReceivingLookup] = useState(null);
+  const [isQuickSwitchingSupplier, setIsQuickSwitchingSupplier] = useState(false);
+  const [dirSaveFeedback, setDirSaveFeedback] = useState('');
 
   // Super Admin Silent Override & Product Details Hooks
   const [adminRmaNumber, setAdminRmaNumber] = useState('');
@@ -996,6 +1006,8 @@ export default function QuickRMAActionModal({
       setAdminAeEmail(String(report.ae_email || '').trim());
       setAdminStoreBranch(report.store_branch || '');
       setAdminSupplierName(resolvedInitSupplier);
+      setAdminReceivingLookup(getReceivingLookupMeta(report));
+      setDirSaveFeedback('');
       const modeIsTest = Boolean(isTestRecord(report));
       const followUpMeta = (meta.follow_up && typeof meta.follow_up === 'object') ? meta.follow_up : {};
       const dirMatch = resolvedInitSupplier
@@ -1280,16 +1292,45 @@ export default function QuickRMAActionModal({
         updates.price = safeNetPrice;
         updates.price_with_vat = safeVatPrice;
       }
+      let effectiveCleanSupplier = cleanSupplier;
+      let nextReceivingLookup = adminReceivingLookup ? { ...adminReceivingLookup } : (baseMeta.receiving_lookup ? { ...baseMeta.receiving_lookup } : null);
+
+      // Late SKU assignment fallback: if SKU was added/edited and supplier is still blank/Pending Assignment, query Receiving API
+      if (isSupplierEditStream && adminSku.trim() && !isRealSupplierName(effectiveCleanSupplier)) {
+        try {
+          const rcvSel = await receivingLookupService.resolveInitialSupplierForSku(adminSku.trim());
+          if (rcvSel?.matched && isRealSupplierName(rcvSel.supplier_name)) {
+            effectiveCleanSupplier = rcvSel.supplier_name;
+            nextReceivingLookup = rcvSel.receiving_lookup;
+            if (!cleanPo && rcvSel.po_number) {
+              updates.po_number = rcvSel.po_number;
+            }
+          }
+        } catch { }
+      }
+
       if (isSupplierEditStream) {
-        if (cleanSupplier) {
-          updates.supplier_name = cleanSupplier;
+        if (effectiveCleanSupplier) {
+          updates.supplier_name = effectiveCleanSupplier;
+        }
+        if (nextReceivingLookup) {
+          const matchedEntry = findMatchedReceivingSupplier(nextReceivingLookup.matched_suppliers || [], effectiveCleanSupplier);
+          baseMeta.receiving_lookup = {
+            ...nextReceivingLookup,
+            selected_supplier_name: effectiveCleanSupplier || nextReceivingLookup.selected_supplier_name || null,
+            delivered_at: matchedEntry ? (matchedEntry.delivered_at || null) : (normalizeSupplierGroupKey(effectiveCleanSupplier) === normalizeSupplierGroupKey(nextReceivingLookup.selected_supplier_name) ? nextReceivingLookup.delivered_at : null),
+            po_number: matchedEntry ? (matchedEntry.po_number || null) : (cleanPo || null),
+            reference_number: matchedEntry ? (matchedEntry.reference_number || null) : null,
+            sales_invoice_number: matchedEntry ? (matchedEntry.sales_invoice_number || null) : null,
+            selection_mode: 'manual'
+          };
         }
         const cleanFu = { ...prevFu };
         delete cleanFu.by_supplier;
         delete cleanFu.item_emails;
         baseMeta.follow_up = {
           ...cleanFu,
-          ...(cleanSupplier ? { supplier_name: cleanSupplier } : {}),
+          ...(effectiveCleanSupplier ? { supplier_name: effectiveCleanSupplier } : {}),
           supplier_email_to: cleanSupplierEmailTo,
           supplier_email_cc: cleanSupplierEmailCc,
           supplier_email_cleared: !cleanSupplierEmailTo
@@ -1297,7 +1338,7 @@ export default function QuickRMAActionModal({
         if (Object.keys(prevPu).length > 0 || cleanSupplierEmailTo || cleanSupplierEmailCc) {
           baseMeta.supplier_pickup = {
             ...prevPu,
-            ...(cleanSupplier ? { supplier_name: cleanSupplier } : {}),
+            ...(effectiveCleanSupplier ? { supplier_name: effectiveCleanSupplier } : {}),
             supplier_email_to: cleanSupplierEmailTo,
             supplier_email_cc: cleanSupplierEmailCc
           };
@@ -1881,11 +1922,155 @@ export default function QuickRMAActionModal({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 text-[11px]">
                       {isSupplierStream && (
-                        <div className="flex items-start gap-1.5 min-w-0">
-                          <span className="text-slate-400 text-[10px] uppercase font-bold shrink-0">Supplier:</span>
-                          <strong className={`break-words ${adminSupplierName || report.supplier_name ? 'text-slate-800 dark:text-slate-200' : 'text-amber-600 dark:text-amber-400'}`}>
-                            {adminSupplierName || report.supplier_name || 'Pending Assignment'}
-                          </strong>
+                        <div className="flex flex-col gap-1 min-w-0 sm:col-span-2">
+                          <div className="flex items-center flex-wrap gap-1.5 min-w-0">
+                            <span className="text-slate-400 text-[10px] uppercase font-bold shrink-0">Supplier:</span>
+                            <strong
+                              data-testid="quick-rma-supplier-display"
+                              className={`break-words ${adminSupplierName || report.supplier_name ? 'text-slate-800 dark:text-slate-200' : 'text-amber-600 dark:text-amber-400'}`}
+                            >
+                              {adminSupplierName || report.supplier_name || 'Pending Assignment'}
+                            </strong>
+                            {(() => {
+                              const rl = adminReceivingLookup || getReceivingLookupMeta(report);
+                              const matchedList = Array.isArray(rl?.matched_suppliers) ? rl.matched_suppliers : [];
+                              const deliveredYmd = isRealSupplierName(adminSupplierName || report.supplier_name)
+                                ? formatReceivingDeliveredDateYmd(rl?.delivered_at)
+                                : '';
+                              return (
+                                <>
+                                  {deliveredYmd && (
+                                    <span
+                                      data-testid="quick-rma-delivered-date"
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[10px] font-bold"
+                                    >
+                                      Delivered: {deliveredYmd}
+                                    </span>
+                                  )}
+                                  {matchedList.length > 1 && (
+                                    <span
+                                      data-testid="quick-rma-multi-supplier-pill"
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[10px] font-bold"
+                                    >
+                                      {rl?.selection_mode === 'random_multi' ? 'Auto-assigned' : 'Matched'} (1 of {matchedList.length} receiving suppliers)
+                                    </span>
+                                  )}
+                                </>
+                              );
+                            })()}
+                          </div>
+                          {(() => {
+                            const rl = adminReceivingLookup || getReceivingLookupMeta(report);
+                            const matchedList = Array.isArray(rl?.matched_suppliers) ? rl.matched_suppliers : [];
+                            if (matchedList.length <= 1 || isEditingAiDetails) return null;
+                            const currentSup = adminSupplierName || report.supplier_name || '';
+                            const currentMatched = findMatchedReceivingSupplier(matchedList, currentSup);
+                            return (
+                              <div className="flex items-center flex-wrap gap-1.5 mt-0.5">
+                                <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
+                                  Switch Receiving Supplier:
+                                </label>
+                                <select
+                                  data-testid="quick-rma-matched-supplier-select"
+                                  disabled={isQuickSwitchingSupplier}
+                                  value={currentMatched ? currentMatched.supplier_name : ''}
+                                  onChange={async (e) => {
+                                    const nextSupName = e.target.value;
+                                    const chosen = findMatchedReceivingSupplier(matchedList, nextSupName);
+                                    if (!chosen || !report?.id) return;
+                                    setIsQuickSwitchingSupplier(true);
+                                    try {
+                                      const modeIsTest = Boolean(isTestRecord(report));
+                                      await supplierDirectoryService.loadDirectory({ isTestMode: modeIsTest }).catch(() => { });
+                                      const dirMatch = supplierDirectoryService.findBySupplierName(chosen.supplier_name, { isTestMode: modeIsTest });
+                                      const prevMeta = (report.ai_document_metadata && typeof report.ai_document_metadata === 'object')
+                                        ? { ...report.ai_document_metadata }
+                                        : {};
+                                      const nextRl = {
+                                        ...(rl || {}),
+                                        selected_supplier_name: chosen.supplier_name,
+                                        delivered_at: chosen.delivered_at || null,
+                                        po_number: chosen.po_number || null,
+                                        reference_number: chosen.reference_number || null,
+                                        sales_invoice_number: chosen.sales_invoice_number || null,
+                                        selection_mode: 'manual'
+                                      };
+                                      const prevFu = (prevMeta.follow_up && typeof prevMeta.follow_up === 'object') ? prevMeta.follow_up : {};
+                                      const nextEmailTo = dirMatch?.email_to || '';
+                                      const nextEmailCc = dirMatch?.email_cc || '';
+                                      const nextMeta = {
+                                        ...prevMeta,
+                                        receiving_lookup: nextRl,
+                                        follow_up: {
+                                          ...prevFu,
+                                          supplier_name: chosen.supplier_name,
+                                          supplier_email_to: nextEmailTo,
+                                          supplier_email_cc: nextEmailCc,
+                                          supplier_email_cleared: !nextEmailTo
+                                        }
+                                      };
+                                      const nextPo = chosen.po_number || null;
+                                      const patchPayload = {
+                                        supplier_name: chosen.supplier_name,
+                                        po_number: nextPo,
+                                        ai_document_metadata: nextMeta
+                                      };
+                                      const { error: swErr } = await supabase
+                                        .from('rma_reports')
+                                        .update(patchPayload)
+                                        .eq('id', report.id);
+                                      if (swErr) throw swErr;
+
+                                      if (!dirMatch) {
+                                        supplierDirectoryService.ensureSupplierEntry(chosen.supplier_name, {
+                                          isTestMode: modeIsTest,
+                                          notes: 'Auto-discovered from Warehouse Receiving System'
+                                        }).catch(() => { });
+                                      }
+
+                                      const updatedRep = {
+                                        ...report,
+                                        ...patchPayload,
+                                        supplier: chosen.supplier_name
+                                      };
+                                      setAdminSupplierName(chosen.supplier_name);
+                                      setAdminPoNumber(nextPo || '');
+                                      setAdminReceivingLookup(nextRl);
+                                      setAdminSupplierEmailTo(nextEmailTo);
+                                      setAdminSupplierEmailCc(nextEmailCc);
+                                      setReport(updatedRep);
+                                      if (typeof onRefresh === 'function') onRefresh(updatedRep);
+                                      if (typeof onReportUpdated === 'function') onReportUpdated(updatedRep);
+                                      try {
+                                        window.dispatchEvent(new CustomEvent('rma-data-changed', {
+                                          detail: { type: 'report-updated', report: updatedRep }
+                                        }));
+                                      } catch { }
+                                    } catch (swCatch) {
+                                      console.error('Failed to switch receiving supplier:', swCatch);
+                                      alert('Failed to switch supplier: ' + (swCatch?.message || swCatch));
+                                    } finally {
+                                      setIsQuickSwitchingSupplier(false);
+                                    }
+                                  }}
+                                  className="min-w-[220px] max-w-full px-2 py-1 bg-white dark:bg-slate-900 border border-sky-300 dark:border-sky-700 rounded-lg text-[11px] font-bold text-slate-800 dark:text-slate-100"
+                                >
+                                  {!currentMatched && (
+                                    <option value="">Other: {currentSup || 'Custom Supplier'}</option>
+                                  )}
+                                  {matchedList.map((ms) => {
+                                    const dt = formatReceivingDeliveredDateYmd(ms.delivered_at);
+                                    const poTag = ms.po_number ? ` • PO: ${ms.po_number}` : '';
+                                    return (
+                                      <option key={ms.supplier_name} value={ms.supplier_name}>
+                                        {ms.supplier_name}{dt ? ` — Delivered ${dt}` : ''}{poTag}
+                                      </option>
+                                    );
+                                  })}
+                                </select>
+                              </div>
+                            );
+                          })()}
                         </div>
                       )}
                       {report.rma_type !== 'supplier_outbound' && (adminStoreBranch || (report.store_branch && report.store_branch !== 'Direct Return')) && (
@@ -2118,31 +2303,118 @@ export default function QuickRMAActionModal({
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {isSupplierStream && (
-                          <div>
-                            <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Supplier Name</label>
-                            <input
-                              type="text"
-                              list="admin-supplier-suggestions"
-                              value={adminSupplierName}
-                              onChange={(e) => {
-                                const nextVal = e.target.value;
-                                const prevKey = normalizeSupplierGroupKey(adminSupplierName);
-                                const nextKey = normalizeSupplierGroupKey(nextVal);
-                                setAdminSupplierName(nextVal);
-                                const dirMatch = supplierDirectoryService.findBySupplierName(nextVal, { isTestMode: Boolean(report && isTestRecord(report)) });
-                                if (dirMatch) {
-                                  if (prevKey !== nextKey || !adminSupplierEmailTo.trim()) {
-                                    setAdminSupplierEmailTo(dirMatch.email_to || '');
-                                    setAdminSupplierEmailCc(dirMatch.email_cc || '');
+                          <div className="space-y-1.5">
+                            {Array.isArray(adminReceivingLookup?.matched_suppliers) && adminReceivingLookup.matched_suppliers.length > 0 && (
+                              <div>
+                                <label className="text-[10px] font-bold text-sky-700 dark:text-sky-300 block mb-0.5">
+                                  Matched Receiving Suppliers ({adminReceivingLookup.matched_suppliers.length})
+                                </label>
+                                <select
+                                  data-testid="edit-rma-matched-supplier-select"
+                                  value={findMatchedReceivingSupplier(adminReceivingLookup.matched_suppliers, adminSupplierName)?.supplier_name || ''}
+                                  onChange={(e) => {
+                                    const chosen = findMatchedReceivingSupplier(adminReceivingLookup.matched_suppliers, e.target.value);
+                                    if (!chosen) return;
+                                    setAdminSupplierName(chosen.supplier_name);
+                                    setAdminPoNumber(chosen.po_number || '');
+                                    setAdminReceivingLookup((prev) => ({
+                                      ...(prev || {}),
+                                      selected_supplier_name: chosen.supplier_name,
+                                      delivered_at: chosen.delivered_at || null,
+                                      po_number: chosen.po_number || null,
+                                      reference_number: chosen.reference_number || null,
+                                      sales_invoice_number: chosen.sales_invoice_number || null,
+                                      selection_mode: 'manual'
+                                    }));
+                                    const dirMatch = supplierDirectoryService.findBySupplierName(chosen.supplier_name, { isTestMode: Boolean(report && isTestRecord(report)) });
+                                    setAdminSupplierEmailTo(dirMatch?.email_to || '');
+                                    setAdminSupplierEmailCc(dirMatch?.email_cc || '');
+                                  }}
+                                  className="w-full px-2.5 py-1.5 bg-sky-50/70 dark:bg-sky-950/40 border border-sky-300 dark:border-sky-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100"
+                                >
+                                  <option value="">-- Pick matched supplier or type below --</option>
+                                  {adminReceivingLookup.matched_suppliers.map((ms) => {
+                                    const dt = formatReceivingDeliveredDateYmd(ms.delivered_at);
+                                    const poTag = ms.po_number ? ` (PO: ${ms.po_number})` : '';
+                                    return (
+                                      <option key={ms.supplier_name} value={ms.supplier_name}>
+                                        {ms.supplier_name}{dt ? ` — Delivered ${dt}` : ''}{poTag}
+                                      </option>
+                                    );
+                                  })}
+                                </select>
+                              </div>
+                            )}
+                            <div>
+                              <div className="flex items-center justify-between gap-2 mb-0.5">
+                                <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block">Supplier Name</label>
+                                {isRealSupplierName(adminSupplierName) && !supplierDirectoryService.findBySupplierName(adminSupplierName, { isTestMode: Boolean(report && isTestRecord(report)) }) && (
+                                  <button
+                                    type="button"
+                                    data-testid="quick-rma-save-supplier-dir-btn"
+                                    onClick={async () => {
+                                      try {
+                                        const modeIsTest = Boolean(report && isTestRecord(report));
+                                        await supplierDirectoryService.upsertContact(
+                                          {
+                                            supplier_name: adminSupplierName.trim(),
+                                            email_to: adminSupplierEmailTo.trim(),
+                                            email_cc: adminSupplierEmailCc.trim()
+                                          },
+                                          { explicitEdit: false, isTestMode: modeIsTest }
+                                        );
+                                        setDirSaveFeedback(`Saved "${adminSupplierName.trim()}" to ${modeIsTest ? 'Test' : 'Live'} Supplier Directory.`);
+                                      } catch (err) {
+                                        setDirSaveFeedback(err?.message || 'Could not save to directory.');
+                                      }
+                                    }}
+                                    className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                                  >
+                                    + Save to Supplier Directory
+                                  </button>
+                                )}
+                              </div>
+                              <input
+                                type="text"
+                                list="admin-supplier-suggestions"
+                                value={adminSupplierName}
+                                onChange={(e) => {
+                                  const nextVal = e.target.value;
+                                  const prevKey = normalizeSupplierGroupKey(adminSupplierName);
+                                  const nextKey = normalizeSupplierGroupKey(nextVal);
+                                  setAdminSupplierName(nextVal);
+                                  setDirSaveFeedback('');
+                                  const matchedRcv = findMatchedReceivingSupplier(adminReceivingLookup?.matched_suppliers || [], nextVal);
+                                  if (matchedRcv) {
+                                    setAdminPoNumber(matchedRcv.po_number || '');
+                                    setAdminReceivingLookup((prev) => ({
+                                      ...(prev || {}),
+                                      selected_supplier_name: matchedRcv.supplier_name,
+                                      delivered_at: matchedRcv.delivered_at || null,
+                                      po_number: matchedRcv.po_number || null,
+                                      reference_number: matchedRcv.reference_number || null,
+                                      sales_invoice_number: matchedRcv.sales_invoice_number || null,
+                                      selection_mode: 'manual'
+                                    }));
                                   }
-                                } else if (prevKey !== nextKey) {
-                                  setAdminSupplierEmailTo('');
-                                  setAdminSupplierEmailCc('');
-                                }
-                              }}
-                              placeholder="e.g. Suy Sing Commercial Corp"
-                              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
-                            />
+                                  const dirMatch = supplierDirectoryService.findBySupplierName(nextVal, { isTestMode: Boolean(report && isTestRecord(report)) });
+                                  if (dirMatch) {
+                                    if (prevKey !== nextKey || !adminSupplierEmailTo.trim()) {
+                                      setAdminSupplierEmailTo(dirMatch.email_to || '');
+                                      setAdminSupplierEmailCc(dirMatch.email_cc || '');
+                                    }
+                                  } else if (prevKey !== nextKey) {
+                                    setAdminSupplierEmailTo('');
+                                    setAdminSupplierEmailCc('');
+                                  }
+                                }}
+                                placeholder="e.g. Suy Sing Commercial Corp"
+                                className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
+                              />
+                              {dirSaveFeedback && (
+                                <p className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">{dirSaveFeedback}</p>
+                              )}
+                            </div>
                           </div>
                         )}
                         <div>

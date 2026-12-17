@@ -41,6 +41,11 @@ import SupplierDirectoryModal from './SupplierDirectoryModal';
 import { supplierClaimService } from '../services/supplierClaimService';
 import { supplierDirectoryService } from '../services/supplierDirectoryService';
 import {
+  getReceivingDeliveredAt,
+  getReceivingMatchedSuppliers,
+  formatReceivingDeliveredDateYmd
+} from '../utils/receivingLookupHelpers';
+import {
   getCleanHumanWorkflowStatus,
   resolveReportPartyAndEmails,
   isPlaceholderSupplier
@@ -1250,6 +1255,34 @@ export default function SupplierClaimsTab({
                               )}
                             </div>
                           )}
+                          {(() => {
+                            const deliveredAt = getReceivingDeliveredAt(r);
+                            const deliveredYmd = formatReceivingDeliveredDateYmd(deliveredAt);
+                            const matchedSups = getReceivingMatchedSuppliers(r);
+                            if (!deliveredYmd && matchedSups.length <= 1) return null;
+                            return (
+                              <div className="flex items-center gap-1 flex-wrap mt-1 text-[9px] font-mono leading-tight">
+                                {deliveredYmd && (
+                                  <span
+                                    data-testid={`rma-delivered-date-badge-${r.rma_number}`}
+                                    className="px-1.5 py-0.2 rounded bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 font-bold"
+                                    title={`Warehouse Receiving Delivery Date: ${deliveredYmd}`}
+                                  >
+                                    Delivered: {deliveredYmd}
+                                  </span>
+                                )}
+                                {matchedSups.length > 1 && (
+                                  <span
+                                    data-testid={`rma-multi-supplier-badge-${r.rma_number}`}
+                                    className="px-1.5 py-0.2 rounded bg-sky-50 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-bold"
+                                    title={`${matchedSups.length} suppliers delivered this SKU — click RMA to switch supplier`}
+                                  >
+                                    1 of {matchedSups.length} suppliers
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
                           {(() => {
                             const claimId = outcome.claimNumber || existingClaim?.claimNumber || existingClaim?.claim_number;
                             const batchReports = findConsolidatedRtvBatchReports(r, reportsList);

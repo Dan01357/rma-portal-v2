@@ -980,3 +980,23 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
    - Accepts and normalizes Philippine mobile numbers (`09XXXXXXXXX` / `+639XXXXXXXXX`) across Customer Directory, Supplier Directory, Dispatch Pickup, Warehouse Arrival, and Supplier/Customer Follow-Up modals.
    - Automatically sends a 1-credit SMS on Customer Pickup Dispatch / Warehouse Arrival **only when no email is set**, plus an optional **"Send SMS Update (1 credit)"** button in Follow-Up when no email is set.
    - **Strict Test Mode Isolation:** Configured via `Test Mode Sandbox Phone Number` (`rma_settings.test_sandbox_phone`, piggybacked into the existing settings load with zero new tables/polling). When blank, Test Mode SMS runs as a **0-credit dry-run**; when set, Test Mode SMS routes **exclusively** to the sandbox phone with `[TEST] ` prefix and never texts real customers or suppliers.
+
+
+---
+
+## 2026-12-17C Operational Updates: Warehouse Receiving System API SKU → Supplier Auto-Assignment
+1. **Automatic Supplier Resolution on New Supplier RTV RMAs (`api/_lib/receivingLookupHandler.js`, `src/utils/receivingLookupHelpers.js`, `src/services/receivingLookupService.js`, `src/services/catalogService.js`, `api/v1/rma/index.js`):**
+   - Newly filed Supplier RTV (`supplier_outbound`) RMAs (direct filing, Customer Hub → Supplier RTV forwarding, external `POST /api/v1/rma`, and late SKU assignment on `Pending Assignment` Supplier RTV RMAs) with a SKU automatically query our server-side proxy `GET /api/receiving?sku=<SKU>` (multiplexed through `api/v1/products/[id].js` to stay at **12/12** Vercel functions).
+   - **Exact SKU Verification & Deduplication:** Confirms exact case-insensitive `items[].sku` matches, excludes voided/freebies, and deduplicates multiple deliveries per supplier keeping the most recent `received_at` (`delivered_at`) and `po_number`.
+   - **0 / 1 / N Supplier Assignment Rules:**
+     - **0 matches or no SKU:** Retains `"Pending Assignment"` with no Delivered Date.
+     - **1 unique supplier:** Automatically assigns `supplier_name`, `delivered_at`, and `po_number` (when non-null).
+     - **Multiple unique suppliers:** Picks one randomly as the initial assignment and saves all matched suppliers inside compact `ai_document_metadata.receiving_lookup.matched_suppliers[]` so operators can switch anytime via the inline switcher or Edit RMA Details dropdown in `QuickRMAActionModal` (automatically syncing `delivered_at`, `po_number`, and Supplier Directory email).
+2. **Supplier Directory Auto-Population & Live/Test Isolation (`supplierDirectoryService.js`):**
+   - Matched suppliers automatically populate `supplier_email_to` / `supplier_email_cc` from the active mode's Supplier Directory (strictly isolated Live vs. Test).
+   - Newly discovered suppliers not yet in the directory are auto-registered as a stub entry in the active mode's Supplier Directory (or saved via `+ Save to Supplier Directory` in `QuickRMAActionModal`) so once an email is stored, all future RMAs auto-populate it.
+3. **RMA Email Templates (`notificationService.js`, `followUpWorkflow.js`):**
+   - SKU-matched Supplier RTV emails (Initial RMA Alert, Lifecycle, and Step 2 Follow-Up) display **Supplier Name**, **Delivered Date (YYYY-MM-DD)**, and **PO Number** (when present). Unmatched / no-SKU RMAs continue showing `"Pending Assignment"` without a delivery date.
+4. **Supabase Free-Tier Egress & Security Guardrails:**
+   - `RECEIVING_API_BASE_URL` and `RECEIVING_API_KEY` are stored strictly in server-side env vars (`.env.local` + Vercel Environment Variables — never `VITE_*`).
+   - Zero bulk sync and zero new Supabase tables: on-demand lookup with 5-minute in-memory LRU cache (250 SKUs), in-flight deduplication, 50 req/min rate-limit guard, and 4s fail-open timeout.

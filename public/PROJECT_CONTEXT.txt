@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-17T02:14:12.552Z
+Generated At: 2026-12-17T02:41:48.013Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -60,6 +60,7 @@ rma-portal-v2/
 │   │   │   │   ├── mockProducts.js
 │   │   │   │   ├── openapiRegistry.js
 │   │   │   │   ├── productVersioning.js
+│   │   │   │   ├── receivingLookupHandler.js
 │   │   │   │   ├── rmaApiSerializer.js
 │   │   │   │   ├── rmaEmailEditHandler.js
 │   │   │   │   ├── semaphoreSmsHandler.js
@@ -100,9 +101,11 @@ rma-portal-v2/
 │   │   │   │   │   │   └── v0.9.129-s66-g8e49138c4a55/
 │   │   │   │   │   │           ├── 00200f225bfe1b34e733a61830e88c7524f2ecde6bb3cf87b2598ab24b4f69dd.json
 │   │   │   │   │   │           ├── 01d4f7767f2bf432bf34506e5ff5e6d82d79949d2b130c0fefce2b023e85cd1e.json
+│   │   │   │   │   │           ├── 02486f3d21184f5e4a1dffaee9de57087631ad6fc7bd6eaa9101f3c4145b9b37.json
 │   │   │   │   │   │           ├── 074b8894989d8723b7cbb1e02c0da3cffda33e2cc3ae59622dfbb6581466cab8.json
 │   │   │   │   │   │           ├── 0a97c1cbdbb1ec2128ee6302d32e46d5058c6792bc04b7289accab76449a2523.json
 │   │   │   │   │   │           ├── 0cffa121ad78c6b1b517fbcf20eca9b7ccfe24fea06746895bc5403f833d71ef.json
+│   │   │   │   │   │           ├── 10726783cca475cc24e2e751f258f84a13721a30cef453445632304c3e8e6802.json
 │   │   │   │   │   │           ├── 13b5da7a35c036e8f2c9d5c9add7167ab1fe1c96c86dfbed298b72921f3c3e91.json
 │   │   │   │   │   │           ├── 157349525b5c8508c70a751f24ae573def50b644197ce34774e339b6445b369a.json
 │   │   │   │   │   │           ├── 15cf121c1c5b829d189b0a6122af69ec0278905fd5e6127d91bb78f1c2796638.json
@@ -132,6 +135,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 67dec1826565474f3fa0f13097030921d9760a7ca4d05a9fb2ebedf5cbaa3878.json
 │   │   │   │   │   │           ├── 6996eca1b35b0a38baac65e4f82f7ccfe62a26d751c005a5c2152ac1d36dc1d3.json
 │   │   │   │   │   │           ├── 790a054181a30141c5efac604cf91593bab40be7e4af809cc4bb089c30f9f0e6.json
+│   │   │   │   │   │           ├── 791e96b3b305f16d58caa3d4ecb96c764b5e874a7d1e1e3c34d48a59b2a8ffd5.json
 │   │   │   │   │   │           ├── 7c259196613fd839a816616cf4b82b993282ff1cc770fa827e428e9385624d3e.json
 │   │   │   │   │   │           ├── 7fcebc7bceb7a6e2d368d87aa5f14429b57b45eac874f0ec449dab490e2e1b21.json
 │   │   │   │   │   │           ├── 802eda122218fa3ce35c89506a58de270635e42e2c4d2d1173b624a4580c4835.json
@@ -297,6 +301,7 @@ rma-portal-v2/
 │   │   │   │   ├── notificationService.js
 │   │   │   │   ├── pinRequestService.js
 │   │   │   │   ├── purchaseOrdersApi.js
+│   │   │   │   ├── receivingLookupService.js
 │   │   │   │   ├── replacementLedgerService.js
 │   │   │   │   ├── supplierClaimService.js
 │   │   │   │   └── supplierDirectoryService.js
@@ -324,6 +329,7 @@ rma-portal-v2/
 │   │   │   │   ├── printIsolatedElement.js
 │   │   │   │   ├── productVersioning.js
 │   │   │   │   ├── qrDownload.js
+│   │   │   │   ├── receivingLookupHelpers.js
 │   │   │   │   ├── resolutionPriceGuard.js
 │   │   │   │   ├── rmaAlertXlsx.js
 │   │   │   │   ├── rmaHelpers.js
@@ -354,6 +360,7 @@ rma-portal-v2/
 │   │   │   │   ├── externalEmailPolicy.test.mjs
 │   │   │   │   ├── milestoneFollowUpAndEgress.test.mjs
 │   │   │   │   ├── productVersioning.test.mjs
+│   │   │   │   ├── receivingApiLookup.test.mjs
 │   │   │   │   ├── resendInitialRmaEmail.test.mjs
 │   │   │   │   ├── resolutionSafeguards.test.mjs
 │   │   │   │   ├── rmaFixes20261205.test.mjs
@@ -397,6 +404,7 @@ rma-portal-v2/
 │   │   ├── 28-multi-rma-dispatch-and-directory.spec.js
 │   │   ├── 29-resolution-price-guard-and-mode-selector.spec.js
 │   │   ├── 30-milestone-followup-and-auto-dispose-toggle.spec.js
+│   │   ├── 31-receiving-api-supplier-lookup.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -2927,6 +2935,7 @@ LIMIT 5;
     { "source": "/api/openapi.json", "destination": "/api/docs?format=json" },
     { "source": "/api/context", "destination": "/api/docs?format=context" },
     { "source": "/api/project-context", "destination": "/api/docs?format=context" },
+    { "source": "/api/receiving", "destination": "/api/v1/products/[id]?id=receiving" },
     { "source": "/api/v1/ai/inspect-paperwork", "destination": "/api/upload-photo?action=inspect-paperwork" },
     { "source": "/api/v1/auth/verify-pin", "destination": "/api/v1/api-keys?action=verify-pin" },
     { "source": "/api/v1/auth/clear-cooldown", "destination": "/api/v1/api-keys?action=clear-cooldown" },
@@ -3056,6 +3065,9 @@ export default defineConfig(({ mode }) => {
               }
               if (pathname === '/api/v1/products/lookup') {
                 return await invokeHandler(() => import('./api/_lib/lookupHandler.js'));
+              }
+              if (pathname === '/api/receiving' || pathname === '/api/v1/products/receiving') {
+                return await invokeHandler(() => import('./api/_lib/receivingLookupHandler.js'));
               }
               if (pathname === '/api/send-email') {
                 return await invokeHandler(() => import('./api/send-email.js'));
@@ -5818,6 +5830,14 @@ Each test scenario defines:
 - [ ] **TC-SMS-02 (No-Email SMS Fallback & Follow-Up On-Demand SMS):** On a Customer/Supplier stop with **no Email TO** and a valid PH mobile #, confirm the inline SMS Fallback notice appears in **Dispatch Pickup**, **Warehouse Arrival**, and **Follow-Up** (`<= 160` GSM-7 chars = 1 Standard credit) and triggers `POST /api/send-email?action=send-sms` without spamming stops that already have an email.
 - [ ] **TC-SMS-03 (Strict Test Mode SMS Sandbox Isolation):** In **Settings → Test Mode, Diagnostics & Portal**, confirm **Test Mode Sandbox Phone Number** runs as a **0-credit Dry-Run** when blank, routes exclusively to the saved Sandbox Phone with `[TEST] ` prefix when set, and never texts real customer/supplier numbers.
 
+
+---
+
+## Batch 2026-12-17C: Warehouse Receiving System API SKU → Supplier Auto-Assignment
+- [ ] **TC-RCV-01 (Single-Supplier SKU Auto-Assignment — Live & Test Mode):** File a new Supplier RTV RMA with a SKU delivered by 1 supplier in the Warehouse Receiving System; confirm `supplier_name`, `Delivered: YYYY-MM-DD` badge, and `PO` auto-populate, Supplier Email auto-fills from the active mode's Supplier Directory (or registers a stub entry in the active mode's directory only), and the RMA alert email displays Supplier Name, Delivered Date, and PO Number.
+- [ ] **TC-RCV-02 (Multi-Supplier Random Pick & Editable Switcher):** File/open a Supplier RTV RMA whose SKU was delivered by 2+ unique suppliers; confirm `1 of N suppliers` badge appears, open the RMA modal, switch to another matched supplier via **Switch Receiving Supplier** (or **Edit RMA Details**), and confirm `supplier_name`, `Delivered Date`, `PO Number`, and Supplier Directory emails update immediately via a single minimal `PATCH` with zero Live/Test cross-contamination.
+- [ ] **TC-RCV-03 (No-SKU / Unmatched Fallback):** File a Supplier RTV RMA with no SKU or an unmatched SKU; confirm it retains `"Pending Assignment"` with no Delivered Date badge in the UI and no Delivered Date row in the RMA alert email.
+
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
 --- START FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
@@ -5846,6 +5866,18 @@ Each test scenario defines:
 > - **Item #79 (2026-12-16):** **✅ FINISHED / COMPLETED** — Resolution & Accounting Safeguards: (1) Mandatory Unit Price Check Before Releasing Accounting Forms (Customer Hub Credit Memo / Replacement & Supplier RTV Debit Claim / Replacement) with inline VAT-aware quick price entry patching only `price`, `price_with_vat`, and `audit_trail` in-place (zero full-table reloads), defense-in-depth print guard in `SupplierPickupFormModal`, and `Missing Price` badges across `CustomerHubTab` & `SupplierClaimsTab`; (2) Explicit 4-Choice Mode Selector (`ResolutionModeSelectorModal`) for Customer RMAs linked to Supplier RTV + in-wizard active-flow banner & stream switcher — verified with zero-egress Playwright (`tests/29-resolution-price-guard-and-mode-selector.spec.js`, 3/3 passed), full unit suite (`tests/unit/*.test.mjs`, 111/111 passed), `npm run lint:undef` (0/154 errors), and `npm run build`.
 > - **Item #80 (2026-12-17):** **✅ FINISHED / COMPLETED** — Supplier RTV Milestone-Based 4-Step Email Workflow (Step 2 sent once at Day 1, silent Days 2–10, Step 3 Pickup + Step 4 Case Closed Thank You, or Day 11 Auto-Dispose), Default-OFF External Supplier Email Toggle for Auto-Dispose (`rma_auto_disposed`), Test Mode Accelerated Sandbox E2E Parity, and Supabase Free-Tier Egress Guardrails (two-phase minimal column scan + idle-cron write suppression) — verified with zero-egress Playwright (`tests/30-milestone-followup-and-auto-dispose-toggle.spec.js`, 1/1 passed), full unit suite (`tests/unit/*.test.mjs` + `tests/unit-test-sla-timer.mjs`, 117/117 passed), `npm run lint:undef` (0/154 errors), and `npm run build`.
 > - **Item #81 (2026-12-17):** **✅ FINISHED / COMPLETED** — Removed `Site Contact Email` UI & duplicate-email clutter across Customer Directory, Customer Pickup Dispatch, and Excel alert exports (retaining backward-compatible legacy read fallback), and added optional **Semaphore Standard-Tier SMS** fallback (`POST https://api.semaphore.co/api/v4/messages`, 1 credit per <= 160-char GSM-7 SMS, multiplexed into `api/send-email.js` to stay at 12/12 Vercel functions) with PH mobile normalization (`09XXXXXXXXX` / `+639XXXXXXXXX`), strict **Test Mode Sandbox Phone Number** isolation (0-credit dry-run when blank), and zero extra Supabase tables/polling — verified with zero-egress Playwright (`tests/28-multi-rma-dispatch-and-directory.spec.js`, 3/3 passed + Desktop/Mobile UX visual check), full unit suite (`tests/unit/*.test.mjs`, 119/119 passed), `npm run lint:undef` (0/156 errors), and `npm run build`.
+> - **Item #82 (2026-12-17):** **✅ FINISHED / COMPLETED** — Warehouse Receiving System API Integration (`GET /api/receiving?sku=<SKU>` multiplexed into `api/v1/products/[id].js` to stay at 12/12 Vercel functions, server-side only `RECEIVING_API_KEY` + 5-min in-memory LRU cache + 50 req/min rate-limit guard + 4s fail-open timeout, zero Supabase bulk sync): exact `items[].sku` supplier matching & deduplication, 1-supplier auto-assign + multi-supplier random initial pick with editable switcher (`QuickRMAActionModal` & `SupplierClaimsTab`) syncing `delivered_at`, `po_number`, and strictly isolated Live/Test Supplier Directory emails (auto-registering new supplier stubs), late-SKU lookup, and RMA email templates displaying Supplier Name, Delivered Date, and PO Number (retaining `"Pending Assignment"` without delivery date for unmatched / no-SKU RMAs) — verified with zero-egress Playwright (`tests/31-receiving-api-supplier-lookup.spec.js`, 1/1 passed), full unit suite (`tests/unit/*.test.mjs`, 0 failed suites including 4/4 in `receivingApiLookup.test.mjs`), `npm run lint:undef`, and `npm run build`.
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-17 (Item #82 — SKIP)
+- **Status:** ✅ Verified via zero-egress Playwright (`tests/31-receiving-api-supplier-lookup.spec.js`, 1/1 passed), Unit Tests (`tests/unit/receivingApiLookup.test.mjs` 4/4 + full `tests/unit/*.test.mjs`, 0 failed suites), `npm run lint:undef`, and production build (`npm run build`)
+
+### 82. Warehouse Receiving System API SKU → Supplier Auto-Assignment, Multi-Supplier Switcher & Email Delivery Metadata
+- **Files Changed:** `src/utils/receivingLookupHelpers.js`, `api/_lib/receivingLookupHandler.js`, `api/v1/products/[id].js`, `vercel.json`, `vite.config.js`, `.env.example`, `src/services/receivingLookupService.js`, `src/services/supplierDirectoryService.js`, `src/services/catalogService.js`, `api/v1/rma/index.js`, `src/components/QuickRMAActionModal.jsx`, `src/components/SupplierClaimsTab.jsx`, `src/services/notificationService.js`, `src/utils/followUpWorkflow.js`, `api/_lib/openapiRegistry.js`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`, `docs/PLAYWRIGHT_VERIFICATION_QUEUE.md`, `tests/unit/receivingApiLookup.test.mjs`, `tests/31-receiving-api-supplier-lookup.spec.js`
+- **What to Verify with Playwright:**
+  1. **Badges & Unmatched Preservation (`SupplierClaimsTab`):** Confirm SKU-matched multi-supplier RMA displays `[data-testid="rma-delivered-date-badge-<rma>"]` (`Delivered: YYYY-MM-DD`) and `[data-testid="rma-multi-supplier-badge-<rma>"]` (`1 of N suppliers`), while unmatched / no-SKU `"Pending Assignment"` RMAs render zero Delivered Date badges.
+  2. **Multi-Supplier Inline Switcher & Directory Auto-Population (`QuickRMAActionModal`):** Open the matched RMA, verify `[data-testid="quick-rma-delivered-date"]` and `[data-testid="quick-rma-matched-supplier-select"]`, switch suppliers, and assert a single minimal `PATCH /rest/v1/rma_reports` updates `supplier_name`, `po_number`, `ai_document_metadata.receiving_lookup.delivered_at`, and auto-populates `follow_up.supplier_email_to`/`cc` from the active mode's Supplier Directory with zero Live/Test cross-contamination.
 
 ---
 
@@ -7856,6 +7888,26 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
    - Accepts and normalizes Philippine mobile numbers (`09XXXXXXXXX` / `+639XXXXXXXXX`) across Customer Directory, Supplier Directory, Dispatch Pickup, Warehouse Arrival, and Supplier/Customer Follow-Up modals.
    - Automatically sends a 1-credit SMS on Customer Pickup Dispatch / Warehouse Arrival **only when no email is set**, plus an optional **"Send SMS Update (1 credit)"** button in Follow-Up when no email is set.
    - **Strict Test Mode Isolation:** Configured via `Test Mode Sandbox Phone Number` (`rma_settings.test_sandbox_phone`, piggybacked into the existing settings load with zero new tables/polling). When blank, Test Mode SMS runs as a **0-credit dry-run**; when set, Test Mode SMS routes **exclusively** to the sandbox phone with `[TEST] ` prefix and never texts real customers or suppliers.
+
+
+---
+
+## 2026-12-17C Operational Updates: Warehouse Receiving System API SKU → Supplier Auto-Assignment
+1. **Automatic Supplier Resolution on New Supplier RTV RMAs (`api/_lib/receivingLookupHandler.js`, `src/utils/receivingLookupHelpers.js`, `src/services/receivingLookupService.js`, `src/services/catalogService.js`, `api/v1/rma/index.js`):**
+   - Newly filed Supplier RTV (`supplier_outbound`) RMAs (direct filing, Customer Hub → Supplier RTV forwarding, external `POST /api/v1/rma`, and late SKU assignment on `Pending Assignment` Supplier RTV RMAs) with a SKU automatically query our server-side proxy `GET /api/receiving?sku=<SKU>` (multiplexed through `api/v1/products/[id].js` to stay at **12/12** Vercel functions).
+   - **Exact SKU Verification & Deduplication:** Confirms exact case-insensitive `items[].sku` matches, excludes voided/freebies, and deduplicates multiple deliveries per supplier keeping the most recent `received_at` (`delivered_at`) and `po_number`.
+   - **0 / 1 / N Supplier Assignment Rules:**
+     - **0 matches or no SKU:** Retains `"Pending Assignment"` with no Delivered Date.
+     - **1 unique supplier:** Automatically assigns `supplier_name`, `delivered_at`, and `po_number` (when non-null).
+     - **Multiple unique suppliers:** Picks one randomly as the initial assignment and saves all matched suppliers inside compact `ai_document_metadata.receiving_lookup.matched_suppliers[]` so operators can switch anytime via the inline switcher or Edit RMA Details dropdown in `QuickRMAActionModal` (automatically syncing `delivered_at`, `po_number`, and Supplier Directory email).
+2. **Supplier Directory Auto-Population & Live/Test Isolation (`supplierDirectoryService.js`):**
+   - Matched suppliers automatically populate `supplier_email_to` / `supplier_email_cc` from the active mode's Supplier Directory (strictly isolated Live vs. Test).
+   - Newly discovered suppliers not yet in the directory are auto-registered as a stub entry in the active mode's Supplier Directory (or saved via `+ Save to Supplier Directory` in `QuickRMAActionModal`) so once an email is stored, all future RMAs auto-populate it.
+3. **RMA Email Templates (`notificationService.js`, `followUpWorkflow.js`):**
+   - SKU-matched Supplier RTV emails (Initial RMA Alert, Lifecycle, and Step 2 Follow-Up) display **Supplier Name**, **Delivered Date (YYYY-MM-DD)**, and **PO Number** (when present). Unmatched / no-SKU RMAs continue showing `"Pending Assignment"` without a delivery date.
+4. **Supabase Free-Tier Egress & Security Guardrails:**
+   - `RECEIVING_API_BASE_URL` and `RECEIVING_API_KEY` are stored strictly in server-side env vars (`.env.local` + Vercel Environment Variables — never `VITE_*`).
+   - Zero bulk sync and zero new Supabase tables: on-demand lookup with 5-minute in-memory LRU cache (250 SKUs), in-flight deduplication, 50 req/min rate-limit guard, and 4s fail-open timeout.
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -10626,6 +10678,7 @@ export default async function handler(req, res) {
 import { supabase } from '../../_lib/supabase.js';
 import { requireApiKey, sendJson, setCorsHeaders } from '../../_lib/auth.js';
 import lookupHandler from '../../_lib/lookupHandler.js';
+import receivingLookupHandler from '../../_lib/receivingLookupHandler.js';
 import {
   applyDefaultVersionToProduct,
   mergeProductVersionOnSave,
@@ -10642,6 +10695,11 @@ export default async function handler(req, res) {
   // Gracefully route /api/v1/products/lookup to lookupHandler if invoked by dynamic router
   if (req.query?.id === 'lookup' || req.url?.includes('/lookup')) {
     return lookupHandler(req, res);
+  }
+
+  // Gracefully route /api/receiving (and /api/v1/products/receiving) to receivingLookupHandler
+  if (req.query?.id === 'receiving' || req.url?.includes('/receiving')) {
+    return receivingLookupHandler(req, res);
   }
 
   const client = await requireApiKey(req, res);
@@ -10851,6 +10909,8 @@ export default async function handler(req, res) {
 import { supabase } from '../../_lib/supabase.js';
 import { requireApiKey, sendJson, setCorsHeaders } from '../../_lib/auth.js';
 import { handleRmaEmailEdit } from '../../_lib/rmaEmailEditHandler.js';
+import { lookupReceivingBySku } from '../../_lib/receivingLookupHandler.js';
+import { selectInitialReceivingSupplier } from '../../../src/utils/receivingLookupHelpers.js';
 import {
   parseItemsArray,
   resolveApiReorderStatus,
@@ -11348,11 +11408,29 @@ export default async function handler(req, res) {
       const rawSupCandidate = String(singleFallbackItem?.supplier_name || supplier_name || '').trim();
       const supLower = rawSupCandidate.toLowerCase();
       // Customer Hub (customer_inbound) RMAs must NEVER save a supplier_name
-      const singleSupplier = effRmaType === 'supplier_outbound'
+      let singleSupplier = effRmaType === 'supplier_outbound'
         ? ((!rawSupCandidate || ['pending assignment', 'pending', 'unassigned', 'unknown', 'warehouse', 'n/a', 'direct return'].includes(supLower))
             ? 'Pending Assignment'
             : rawSupCandidate)
         : null;
+      let resolvedApiPoNumber = po_number ? String(po_number).trim() : null;
+      let apiReceivingLookupMeta = null;
+
+      if (effRmaType === 'supplier_outbound' && singleCode && singleSupplier === 'Pending Assignment') {
+        try {
+          const rcvLookup = await lookupReceivingBySku(String(singleCode).trim());
+          const rcvSel = selectInitialReceivingSupplier(rcvLookup?.suppliers || [], String(singleCode).trim());
+          if (rcvSel.matched) {
+            singleSupplier = rcvSel.supplier_name;
+            apiReceivingLookupMeta = rcvSel.receiving_lookup;
+            if (!resolvedApiPoNumber && rcvSel.po_number) {
+              resolvedApiPoNumber = rcvSel.po_number;
+            }
+          }
+        } catch (rcvErr) {
+          console.warn('[API v1 RMA POST] Non-blocking Receiving lookup fallback:', rcvErr?.message || rcvErr);
+        }
+      }
 
       const reportPayload = {
         rma_number: rmaNumber,
@@ -11387,11 +11465,12 @@ export default async function handler(req, res) {
         invoice_dr_number: invoice_dr_number ? String(invoice_dr_number).trim() : null,
         si_number: si_number ? String(si_number).trim() : null,
         dr_number: dr_number ? String(dr_number).trim() : null,
-        po_number: po_number ? String(po_number).trim() : null,
+        po_number: resolvedApiPoNumber,
         expiry_date: effExpiry || null,
         batch_lot_number: batch_lot_number ? String(batch_lot_number).trim() : null,
         ai_document_metadata: {
           ...(body.ai_document_metadata || {}),
+          ...(apiReceivingLookupMeta ? { receiving_lookup: apiReceivingLookupMeta } : {}),
           ...(isTestMode ? { is_test: true } : {})
         },
         notes: isTestMode ? `[TEST_MODE] ${notes || ''}`.trim() : (notes ? String(notes).trim() : `Reported via REST API by ${client.name}`),
@@ -19488,6 +19567,10 @@ Retained for backwards-compatible REST API clients only; the streamlined portal 
   - Resolves coordinates using Priority 1 **Known Warehouse / Dock Geofence Anchors** (\`rma_settings.known_gps_locations\`, seeded \`Pingcon Warehouse\`: \`64 Mendez Rd, Baesa, Quezon City, Metro Manila 1106\` within \`250m\`), Priority 2 **Google Maps Geocoding API**, and Priority 3 **Nominatim (\`zoom=18\`)** prioritizing Street+ZIP resolution, anchoring Google Maps pins via \`/maps/place/{address}/@{lat},{lon},18z\`.
   - Unified live timestamped camera capture everywhere (\`Take Photo\` -> full-bleed \`object-cover\` \`CameraCaptureModal\` + \`Upload from Gallery\`, removing old 3-way \`Capture Mode\` switchers and un-watermarked \`capture="environment"\` triggers) and single bordered stream-aware Section 3 input (\`3. Supplier Name (Optional)\` via \`<SupplierInput />\` on Supplier RTV vs \`3. Company / Store Name (Optional)\` on Customer Hub).
   - Scheduled via GitHub Actions (\`.github/workflows/rma-scheduler.yml\`) + Vercel Cron + Admin browser scheduler under Vercel's \`API_ROUTE_COUNT === 12\` limit; Test Mode enforces \`[TEST] \` as the very first subject word and routes to customizable Admin Test Mode recipients (defaulting to Sandbox \`mgan@pingconmarketing.com\`).
+- **Warehouse Receiving System API Proxy & SKU-to-Supplier Auto-Assignment (\`GET /api/receiving?sku=<SKU>\`, \`?reference=<REF>\`)**:
+  - Multiplexed via \`api/_lib/receivingLookupHandler.js\` inside \`api/v1/products/[id].js\` (\`vercel.json\` rewrite \`/api/receiving\` -> \`/api/v1/products/[id]?id=receiving\`) so total Vercel serverless functions remain strictly at **12/12**.
+  - Server-side only credentials (\`RECEIVING_API_BASE_URL\`, \`RECEIVING_API_KEY\` — never \`VITE_\`); enforces exact case-insensitive trimmed \`items[].sku\` matching, excludes voided/freebie entries, deduplicates deliveries by supplier (retaining latest \`received_at\` + \`po_number\`), caches results in-memory for 5 minutes (LRU 250 SKUs + in-flight dedupe), and enforces a 50 req/min sliding-window guard (safely below the 60 req/min upstream cap) with 4s fail-open timeout.
+  - Zero Supabase bulk sync or new tables: saves only compact \`ai_document_metadata.receiving_lookup\` metadata onto \`supplier_outbound\` RMAs. 1 unique supplier auto-assigns; multiple suppliers pick randomly initially and expose all matched suppliers in an editable dropdown (updating \`delivered_at\`, \`po_number\`, and active Live/Test Supplier Directory email on switch); unmatched / no-SKU RMAs retain \`"Pending Assignment"\` with no Delivered Date.
 
 Click **Authorize** on the top right to test live endpoints directly from this interactive documentation.
       `,
@@ -19534,6 +19617,312 @@ export {
 } from '../../src/utils/productVersioning.js';
 
 --- END FILE: api/_lib/productVersioning.js ---
+
+--- START FILE: api/_lib/receivingLookupHandler.js ---
+import { sendJson, setCorsHeaders } from './auth.js';
+import {
+  normalizeSkuForReceiving,
+  extractMatchedSuppliersFromReceivingPayload
+} from '../../src/utils/receivingLookupHelpers.js';
+
+const DEFAULT_RECEIVING_API_BASE_URL = 'https://procurement-center-pingcon.laravel.cloud';
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const CACHE_MAX_ENTRIES = 250;
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_MAX_CALLS = 50; // Stay safely under upstream 60 req/min limit
+const UPSTREAM_TIMEOUT_MS = 4000;
+
+const _skuCache = new Map(); // normalizedSku -> { data, expiresAt }
+const _inFlight = new Map(); // normalizedSku -> Promise
+let _upstreamCallTimestamps = [];
+
+function getReceivingConfig() {
+  const baseUrl = String(process.env.RECEIVING_API_BASE_URL || DEFAULT_RECEIVING_API_BASE_URL)
+    .trim()
+    .replace(/\/+$/, '');
+  const apiKey = String(process.env.RECEIVING_API_KEY || '').trim();
+  return { baseUrl, apiKey };
+}
+
+function pruneRateWindow(now = Date.now()) {
+  const cutoff = now - RATE_LIMIT_WINDOW_MS;
+  _upstreamCallTimestamps = _upstreamCallTimestamps.filter((ts) => ts > cutoff);
+}
+
+function canCallUpstream(now = Date.now()) {
+  pruneRateWindow(now);
+  return _upstreamCallTimestamps.length < RATE_LIMIT_MAX_CALLS;
+}
+
+function recordUpstreamCall(now = Date.now()) {
+  pruneRateWindow(now);
+  _upstreamCallTimestamps.push(now);
+}
+
+function readCache(key, now = Date.now()) {
+  const entry = _skuCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= now) {
+    _skuCache.delete(key);
+    return null;
+  }
+  // Refresh LRU order
+  _skuCache.delete(key);
+  _skuCache.set(key, entry);
+  return entry.data;
+}
+
+function writeCache(key, data, now = Date.now()) {
+  if (_skuCache.has(key)) {
+    _skuCache.delete(key);
+  }
+  _skuCache.set(key, { data, expiresAt: now + CACHE_TTL_MS });
+  while (_skuCache.size > CACHE_MAX_ENTRIES) {
+    const oldestKey = _skuCache.keys().next().value;
+    _skuCache.delete(oldestKey);
+  }
+}
+
+/**
+ * Test-only cache & rate-limit reset helper.
+ */
+export function _resetReceivingLookupCacheForTests() {
+  _skuCache.clear();
+  _inFlight.clear();
+  _upstreamCallTimestamps = [];
+}
+
+/**
+ * In-process helper usable by both the HTTP proxy handler and `api/v1/rma/index.js` POST.
+ * Queries the Warehouse Receiving System API on-demand by SKU with in-memory TTL cache,
+ * in-flight deduplication, and 50 req/min sliding-window rate-limit guard.
+ */
+export async function lookupReceivingBySku(rawSku, { fetchImpl = fetch } = {}) {
+  const cleanSku = String(rawSku || '').trim();
+  const normalizedSku = normalizeSkuForReceiving(cleanSku);
+  if (!normalizedSku) {
+    return {
+      success: true,
+      configured: true,
+      cached: false,
+      sku: '',
+      matched: false,
+      suppliers: []
+    };
+  }
+
+  const cached = readCache(normalizedSku);
+  if (cached) {
+    return { ...cached, cached: true };
+  }
+
+  const { baseUrl, apiKey } = getReceivingConfig();
+  if (!apiKey) {
+    return {
+      success: true,
+      configured: false,
+      cached: false,
+      sku: cleanSku,
+      matched: false,
+      suppliers: []
+    };
+  }
+
+  if (_inFlight.has(normalizedSku)) {
+    return _inFlight.get(normalizedSku);
+  }
+
+  if (!canCallUpstream()) {
+    return {
+      success: true,
+      configured: true,
+      cached: false,
+      rate_limited: true,
+      sku: cleanSku,
+      matched: false,
+      suppliers: []
+    };
+  }
+
+  const task = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+    try {
+      recordUpstreamCall();
+      const url = `${baseUrl}/api/v1/receiving?sku=${encodeURIComponent(cleanSku)}&per_page=25`;
+      const response = await fetchImpl(url, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'X-API-Key': apiKey,
+          Accept: 'application/json'
+        },
+        signal: controller.signal
+      });
+
+      if (!response.ok) {
+        return {
+          success: false,
+          configured: true,
+          cached: false,
+          fallback: true,
+          upstream_status: response.status,
+          sku: cleanSku,
+          matched: false,
+          suppliers: []
+        };
+      }
+
+      const payload = await response.json();
+      const suppliers = extractMatchedSuppliersFromReceivingPayload(payload, cleanSku);
+      const result = {
+        success: true,
+        configured: true,
+        cached: false,
+        sku: cleanSku,
+        matched: suppliers.length > 0,
+        suppliers,
+        meta: {
+          upstream_total: Number(payload?.meta?.total || 0),
+          matched_supplier_count: suppliers.length
+        }
+      };
+
+      writeCache(normalizedSku, result);
+      return result;
+    } catch (err) {
+      return {
+        success: false,
+        configured: true,
+        cached: false,
+        fallback: true,
+        error: err?.name === 'AbortError' ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_ERROR',
+        sku: cleanSku,
+        matched: false,
+        suppliers: []
+      };
+    } finally {
+      clearTimeout(timer);
+      _inFlight.delete(normalizedSku);
+    }
+  })();
+
+  _inFlight.set(normalizedSku, task);
+  return task;
+}
+
+/**
+ * Optional reference lookup: GET /api/v1/receiving/{reference}
+ */
+export async function lookupReceivingByReference(rawReference, { fetchImpl = fetch } = {}) {
+  const cleanRef = String(rawReference || '').trim();
+  if (!cleanRef) {
+    return { success: false, error: 'VALIDATION_ERROR', message: 'reference is required.' };
+  }
+
+  const cacheKey = `REF:${cleanRef.toUpperCase()}`;
+  const cached = readCache(cacheKey);
+  if (cached) {
+    return { ...cached, cached: true };
+  }
+
+  const { baseUrl, apiKey } = getReceivingConfig();
+  if (!apiKey) {
+    return { success: true, configured: false, cached: false, reference: cleanRef, data: null };
+  }
+
+  if (!canCallUpstream()) {
+    return { success: true, configured: true, cached: false, rate_limited: true, reference: cleanRef, data: null };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  try {
+    recordUpstreamCall();
+    const url = `${baseUrl}/api/v1/receiving/${encodeURIComponent(cleanRef)}`;
+    const response = await fetchImpl(url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'X-API-Key': apiKey,
+        Accept: 'application/json'
+      },
+      signal: controller.signal
+    });
+    if (!response.ok) {
+      return {
+        success: false,
+        configured: true,
+        cached: false,
+        upstream_status: response.status,
+        reference: cleanRef,
+        data: null
+      };
+    }
+    const payload = await response.json();
+    const result = {
+      success: true,
+      configured: true,
+      cached: false,
+      reference: cleanRef,
+      data: payload?.data ?? payload ?? null
+    };
+    writeCache(cacheKey, result);
+    return result;
+  } catch (err) {
+    return {
+      success: false,
+      configured: true,
+      cached: false,
+      error: err?.name === 'AbortError' ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_ERROR',
+      reference: cleanRef,
+      data: null
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * HTTP handler multiplexed via `api/v1/products/[id].js` (`id=receiving`) and rewritten from `/api/receiving`.
+ * Keeps total Vercel serverless functions strictly within the 12-function cap.
+ */
+export default async function receivingLookupHandler(req, res) {
+  setCorsHeaders(res);
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+
+  if (req.method !== 'GET') {
+    return sendJson(res, 405, {
+      success: false,
+      error: 'METHOD_NOT_ALLOWED',
+      message: 'Only GET is supported for Receiving API lookups.'
+    });
+  }
+
+  const sku = String(req.query?.sku || '').trim();
+  const reference = String(req.query?.reference || '').trim();
+
+  if (!sku && !reference) {
+    return sendJson(res, 400, {
+      success: false,
+      error: 'VALIDATION_ERROR',
+      message: 'Query parameter "sku" or "reference" is required.'
+    });
+  }
+
+  if (reference && !sku) {
+    const refResult = await lookupReceivingByReference(reference);
+    return sendJson(res, 200, refResult);
+  }
+
+  const result = await lookupReceivingBySku(sku);
+  return sendJson(res, 200, result);
+}
+
+--- END FILE: api/_lib/receivingLookupHandler.js ---
 
 --- START FILE: api/_lib/rmaApiSerializer.js ---
 export function parseItemsArray(rawItems) {
@@ -57780,6 +58169,13 @@ import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
 import PhotoQueueThumbnails from './PhotoQueueThumbnails';
 import { notificationService } from '../services/notificationService';
 import { supplierDirectoryService } from '../services/supplierDirectoryService';
+import { receivingLookupService } from '../services/receivingLookupService';
+import {
+  getReceivingLookupMeta,
+  getReceivingMatchedSuppliers,
+  findMatchedReceivingSupplier,
+  formatReceivingDeliveredDateYmd
+} from '../utils/receivingLookupHelpers';
 import SupplierFollowUpModal from './SupplierFollowUpModal';
 import FollowUpTimelineCard from './FollowUpTimelineCard';
 import EmailChipInput from './EmailChipInput';
@@ -57928,6 +58324,9 @@ export default function QuickRMAActionModal({
   const [adminSupplierEmailTo, setAdminSupplierEmailTo] = useState('');
   const [adminSupplierEmailCc, setAdminSupplierEmailCc] = useState('');
   const [adminExpiryDate, setAdminExpiryDate] = useState('');
+  const [adminReceivingLookup, setAdminReceivingLookup] = useState(null);
+  const [isQuickSwitchingSupplier, setIsQuickSwitchingSupplier] = useState(false);
+  const [dirSaveFeedback, setDirSaveFeedback] = useState('');
 
   // Super Admin Silent Override & Product Details Hooks
   const [adminRmaNumber, setAdminRmaNumber] = useState('');
@@ -58731,6 +59130,8 @@ export default function QuickRMAActionModal({
       setAdminAeEmail(String(report.ae_email || '').trim());
       setAdminStoreBranch(report.store_branch || '');
       setAdminSupplierName(resolvedInitSupplier);
+      setAdminReceivingLookup(getReceivingLookupMeta(report));
+      setDirSaveFeedback('');
       const modeIsTest = Boolean(isTestRecord(report));
       const followUpMeta = (meta.follow_up && typeof meta.follow_up === 'object') ? meta.follow_up : {};
       const dirMatch = resolvedInitSupplier
@@ -59015,16 +59416,45 @@ export default function QuickRMAActionModal({
         updates.price = safeNetPrice;
         updates.price_with_vat = safeVatPrice;
       }
+      let effectiveCleanSupplier = cleanSupplier;
+      let nextReceivingLookup = adminReceivingLookup ? { ...adminReceivingLookup } : (baseMeta.receiving_lookup ? { ...baseMeta.receiving_lookup } : null);
+
+      // Late SKU assignment fallback: if SKU was added/edited and supplier is still blank/Pending Assignment, query Receiving API
+      if (isSupplierEditStream && adminSku.trim() && !isRealSupplierName(effectiveCleanSupplier)) {
+        try {
+          const rcvSel = await receivingLookupService.resolveInitialSupplierForSku(adminSku.trim());
+          if (rcvSel?.matched && isRealSupplierName(rcvSel.supplier_name)) {
+            effectiveCleanSupplier = rcvSel.supplier_name;
+            nextReceivingLookup = rcvSel.receiving_lookup;
+            if (!cleanPo && rcvSel.po_number) {
+              updates.po_number = rcvSel.po_number;
+            }
+          }
+        } catch { }
+      }
+
       if (isSupplierEditStream) {
-        if (cleanSupplier) {
-          updates.supplier_name = cleanSupplier;
+        if (effectiveCleanSupplier) {
+          updates.supplier_name = effectiveCleanSupplier;
+        }
+        if (nextReceivingLookup) {
+          const matchedEntry = findMatchedReceivingSupplier(nextReceivingLookup.matched_suppliers || [], effectiveCleanSupplier);
+          baseMeta.receiving_lookup = {
+            ...nextReceivingLookup,
+            selected_supplier_name: effectiveCleanSupplier || nextReceivingLookup.selected_supplier_name || null,
+            delivered_at: matchedEntry ? (matchedEntry.delivered_at || null) : (normalizeSupplierGroupKey(effectiveCleanSupplier) === normalizeSupplierGroupKey(nextReceivingLookup.selected_supplier_name) ? nextReceivingLookup.delivered_at : null),
+            po_number: matchedEntry ? (matchedEntry.po_number || null) : (cleanPo || null),
+            reference_number: matchedEntry ? (matchedEntry.reference_number || null) : null,
+            sales_invoice_number: matchedEntry ? (matchedEntry.sales_invoice_number || null) : null,
+            selection_mode: 'manual'
+          };
         }
         const cleanFu = { ...prevFu };
         delete cleanFu.by_supplier;
         delete cleanFu.item_emails;
         baseMeta.follow_up = {
           ...cleanFu,
-          ...(cleanSupplier ? { supplier_name: cleanSupplier } : {}),
+          ...(effectiveCleanSupplier ? { supplier_name: effectiveCleanSupplier } : {}),
           supplier_email_to: cleanSupplierEmailTo,
           supplier_email_cc: cleanSupplierEmailCc,
           supplier_email_cleared: !cleanSupplierEmailTo
@@ -59032,7 +59462,7 @@ export default function QuickRMAActionModal({
         if (Object.keys(prevPu).length > 0 || cleanSupplierEmailTo || cleanSupplierEmailCc) {
           baseMeta.supplier_pickup = {
             ...prevPu,
-            ...(cleanSupplier ? { supplier_name: cleanSupplier } : {}),
+            ...(effectiveCleanSupplier ? { supplier_name: effectiveCleanSupplier } : {}),
             supplier_email_to: cleanSupplierEmailTo,
             supplier_email_cc: cleanSupplierEmailCc
           };
@@ -59616,11 +60046,155 @@ export default function QuickRMAActionModal({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 text-[11px]">
                       {isSupplierStream && (
-                        <div className="flex items-start gap-1.5 min-w-0">
-                          <span className="text-slate-400 text-[10px] uppercase font-bold shrink-0">Supplier:</span>
-                          <strong className={`break-words ${adminSupplierName || report.supplier_name ? 'text-slate-800 dark:text-slate-200' : 'text-amber-600 dark:text-amber-400'}`}>
-                            {adminSupplierName || report.supplier_name || 'Pending Assignment'}
-                          </strong>
+                        <div className="flex flex-col gap-1 min-w-0 sm:col-span-2">
+                          <div className="flex items-center flex-wrap gap-1.5 min-w-0">
+                            <span className="text-slate-400 text-[10px] uppercase font-bold shrink-0">Supplier:</span>
+                            <strong
+                              data-testid="quick-rma-supplier-display"
+                              className={`break-words ${adminSupplierName || report.supplier_name ? 'text-slate-800 dark:text-slate-200' : 'text-amber-600 dark:text-amber-400'}`}
+                            >
+                              {adminSupplierName || report.supplier_name || 'Pending Assignment'}
+                            </strong>
+                            {(() => {
+                              const rl = adminReceivingLookup || getReceivingLookupMeta(report);
+                              const matchedList = Array.isArray(rl?.matched_suppliers) ? rl.matched_suppliers : [];
+                              const deliveredYmd = isRealSupplierName(adminSupplierName || report.supplier_name)
+                                ? formatReceivingDeliveredDateYmd(rl?.delivered_at)
+                                : '';
+                              return (
+                                <>
+                                  {deliveredYmd && (
+                                    <span
+                                      data-testid="quick-rma-delivered-date"
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[10px] font-bold"
+                                    >
+                                      Delivered: {deliveredYmd}
+                                    </span>
+                                  )}
+                                  {matchedList.length > 1 && (
+                                    <span
+                                      data-testid="quick-rma-multi-supplier-pill"
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[10px] font-bold"
+                                    >
+                                      {rl?.selection_mode === 'random_multi' ? 'Auto-assigned' : 'Matched'} (1 of {matchedList.length} receiving suppliers)
+                                    </span>
+                                  )}
+                                </>
+                              );
+                            })()}
+                          </div>
+                          {(() => {
+                            const rl = adminReceivingLookup || getReceivingLookupMeta(report);
+                            const matchedList = Array.isArray(rl?.matched_suppliers) ? rl.matched_suppliers : [];
+                            if (matchedList.length <= 1 || isEditingAiDetails) return null;
+                            const currentSup = adminSupplierName || report.supplier_name || '';
+                            const currentMatched = findMatchedReceivingSupplier(matchedList, currentSup);
+                            return (
+                              <div className="flex items-center flex-wrap gap-1.5 mt-0.5">
+                                <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
+                                  Switch Receiving Supplier:
+                                </label>
+                                <select
+                                  data-testid="quick-rma-matched-supplier-select"
+                                  disabled={isQuickSwitchingSupplier}
+                                  value={currentMatched ? currentMatched.supplier_name : ''}
+                                  onChange={async (e) => {
+                                    const nextSupName = e.target.value;
+                                    const chosen = findMatchedReceivingSupplier(matchedList, nextSupName);
+                                    if (!chosen || !report?.id) return;
+                                    setIsQuickSwitchingSupplier(true);
+                                    try {
+                                      const modeIsTest = Boolean(isTestRecord(report));
+                                      await supplierDirectoryService.loadDirectory({ isTestMode: modeIsTest }).catch(() => { });
+                                      const dirMatch = supplierDirectoryService.findBySupplierName(chosen.supplier_name, { isTestMode: modeIsTest });
+                                      const prevMeta = (report.ai_document_metadata && typeof report.ai_document_metadata === 'object')
+                                        ? { ...report.ai_document_metadata }
+                                        : {};
+                                      const nextRl = {
+                                        ...(rl || {}),
+                                        selected_supplier_name: chosen.supplier_name,
+                                        delivered_at: chosen.delivered_at || null,
+                                        po_number: chosen.po_number || null,
+                                        reference_number: chosen.reference_number || null,
+                                        sales_invoice_number: chosen.sales_invoice_number || null,
+                                        selection_mode: 'manual'
+                                      };
+                                      const prevFu = (prevMeta.follow_up && typeof prevMeta.follow_up === 'object') ? prevMeta.follow_up : {};
+                                      const nextEmailTo = dirMatch?.email_to || '';
+                                      const nextEmailCc = dirMatch?.email_cc || '';
+                                      const nextMeta = {
+                                        ...prevMeta,
+                                        receiving_lookup: nextRl,
+                                        follow_up: {
+                                          ...prevFu,
+                                          supplier_name: chosen.supplier_name,
+                                          supplier_email_to: nextEmailTo,
+                                          supplier_email_cc: nextEmailCc,
+                                          supplier_email_cleared: !nextEmailTo
+                                        }
+                                      };
+                                      const nextPo = chosen.po_number || null;
+                                      const patchPayload = {
+                                        supplier_name: chosen.supplier_name,
+                                        po_number: nextPo,
+                                        ai_document_metadata: nextMeta
+                                      };
+                                      const { error: swErr } = await supabase
+                                        .from('rma_reports')
+                                        .update(patchPayload)
+                                        .eq('id', report.id);
+                                      if (swErr) throw swErr;
+
+                                      if (!dirMatch) {
+                                        supplierDirectoryService.ensureSupplierEntry(chosen.supplier_name, {
+                                          isTestMode: modeIsTest,
+                                          notes: 'Auto-discovered from Warehouse Receiving System'
+                                        }).catch(() => { });
+                                      }
+
+                                      const updatedRep = {
+                                        ...report,
+                                        ...patchPayload,
+                                        supplier: chosen.supplier_name
+                                      };
+                                      setAdminSupplierName(chosen.supplier_name);
+                                      setAdminPoNumber(nextPo || '');
+                                      setAdminReceivingLookup(nextRl);
+                                      setAdminSupplierEmailTo(nextEmailTo);
+                                      setAdminSupplierEmailCc(nextEmailCc);
+                                      setReport(updatedRep);
+                                      if (typeof onRefresh === 'function') onRefresh(updatedRep);
+                                      if (typeof onReportUpdated === 'function') onReportUpdated(updatedRep);
+                                      try {
+                                        window.dispatchEvent(new CustomEvent('rma-data-changed', {
+                                          detail: { type: 'report-updated', report: updatedRep }
+                                        }));
+                                      } catch { }
+                                    } catch (swCatch) {
+                                      console.error('Failed to switch receiving supplier:', swCatch);
+                                      alert('Failed to switch supplier: ' + (swCatch?.message || swCatch));
+                                    } finally {
+                                      setIsQuickSwitchingSupplier(false);
+                                    }
+                                  }}
+                                  className="min-w-[220px] max-w-full px-2 py-1 bg-white dark:bg-slate-900 border border-sky-300 dark:border-sky-700 rounded-lg text-[11px] font-bold text-slate-800 dark:text-slate-100"
+                                >
+                                  {!currentMatched && (
+                                    <option value="">Other: {currentSup || 'Custom Supplier'}</option>
+                                  )}
+                                  {matchedList.map((ms) => {
+                                    const dt = formatReceivingDeliveredDateYmd(ms.delivered_at);
+                                    const poTag = ms.po_number ? ` • PO: ${ms.po_number}` : '';
+                                    return (
+                                      <option key={ms.supplier_name} value={ms.supplier_name}>
+                                        {ms.supplier_name}{dt ? ` — Delivered ${dt}` : ''}{poTag}
+                                      </option>
+                                    );
+                                  })}
+                                </select>
+                              </div>
+                            );
+                          })()}
                         </div>
                       )}
                       {report.rma_type !== 'supplier_outbound' && (adminStoreBranch || (report.store_branch && report.store_branch !== 'Direct Return')) && (
@@ -59853,31 +60427,118 @@ export default function QuickRMAActionModal({
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {isSupplierStream && (
-                          <div>
-                            <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">Supplier Name</label>
-                            <input
-                              type="text"
-                              list="admin-supplier-suggestions"
-                              value={adminSupplierName}
-                              onChange={(e) => {
-                                const nextVal = e.target.value;
-                                const prevKey = normalizeSupplierGroupKey(adminSupplierName);
-                                const nextKey = normalizeSupplierGroupKey(nextVal);
-                                setAdminSupplierName(nextVal);
-                                const dirMatch = supplierDirectoryService.findBySupplierName(nextVal, { isTestMode: Boolean(report && isTestRecord(report)) });
-                                if (dirMatch) {
-                                  if (prevKey !== nextKey || !adminSupplierEmailTo.trim()) {
-                                    setAdminSupplierEmailTo(dirMatch.email_to || '');
-                                    setAdminSupplierEmailCc(dirMatch.email_cc || '');
+                          <div className="space-y-1.5">
+                            {Array.isArray(adminReceivingLookup?.matched_suppliers) && adminReceivingLookup.matched_suppliers.length > 0 && (
+                              <div>
+                                <label className="text-[10px] font-bold text-sky-700 dark:text-sky-300 block mb-0.5">
+                                  Matched Receiving Suppliers ({adminReceivingLookup.matched_suppliers.length})
+                                </label>
+                                <select
+                                  data-testid="edit-rma-matched-supplier-select"
+                                  value={findMatchedReceivingSupplier(adminReceivingLookup.matched_suppliers, adminSupplierName)?.supplier_name || ''}
+                                  onChange={(e) => {
+                                    const chosen = findMatchedReceivingSupplier(adminReceivingLookup.matched_suppliers, e.target.value);
+                                    if (!chosen) return;
+                                    setAdminSupplierName(chosen.supplier_name);
+                                    setAdminPoNumber(chosen.po_number || '');
+                                    setAdminReceivingLookup((prev) => ({
+                                      ...(prev || {}),
+                                      selected_supplier_name: chosen.supplier_name,
+                                      delivered_at: chosen.delivered_at || null,
+                                      po_number: chosen.po_number || null,
+                                      reference_number: chosen.reference_number || null,
+                                      sales_invoice_number: chosen.sales_invoice_number || null,
+                                      selection_mode: 'manual'
+                                    }));
+                                    const dirMatch = supplierDirectoryService.findBySupplierName(chosen.supplier_name, { isTestMode: Boolean(report && isTestRecord(report)) });
+                                    setAdminSupplierEmailTo(dirMatch?.email_to || '');
+                                    setAdminSupplierEmailCc(dirMatch?.email_cc || '');
+                                  }}
+                                  className="w-full px-2.5 py-1.5 bg-sky-50/70 dark:bg-sky-950/40 border border-sky-300 dark:border-sky-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100"
+                                >
+                                  <option value="">-- Pick matched supplier or type below --</option>
+                                  {adminReceivingLookup.matched_suppliers.map((ms) => {
+                                    const dt = formatReceivingDeliveredDateYmd(ms.delivered_at);
+                                    const poTag = ms.po_number ? ` (PO: ${ms.po_number})` : '';
+                                    return (
+                                      <option key={ms.supplier_name} value={ms.supplier_name}>
+                                        {ms.supplier_name}{dt ? ` — Delivered ${dt}` : ''}{poTag}
+                                      </option>
+                                    );
+                                  })}
+                                </select>
+                              </div>
+                            )}
+                            <div>
+                              <div className="flex items-center justify-between gap-2 mb-0.5">
+                                <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block">Supplier Name</label>
+                                {isRealSupplierName(adminSupplierName) && !supplierDirectoryService.findBySupplierName(adminSupplierName, { isTestMode: Boolean(report && isTestRecord(report)) }) && (
+                                  <button
+                                    type="button"
+                                    data-testid="quick-rma-save-supplier-dir-btn"
+                                    onClick={async () => {
+                                      try {
+                                        const modeIsTest = Boolean(report && isTestRecord(report));
+                                        await supplierDirectoryService.upsertContact(
+                                          {
+                                            supplier_name: adminSupplierName.trim(),
+                                            email_to: adminSupplierEmailTo.trim(),
+                                            email_cc: adminSupplierEmailCc.trim()
+                                          },
+                                          { explicitEdit: false, isTestMode: modeIsTest }
+                                        );
+                                        setDirSaveFeedback(`Saved "${adminSupplierName.trim()}" to ${modeIsTest ? 'Test' : 'Live'} Supplier Directory.`);
+                                      } catch (err) {
+                                        setDirSaveFeedback(err?.message || 'Could not save to directory.');
+                                      }
+                                    }}
+                                    className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                                  >
+                                    + Save to Supplier Directory
+                                  </button>
+                                )}
+                              </div>
+                              <input
+                                type="text"
+                                list="admin-supplier-suggestions"
+                                value={adminSupplierName}
+                                onChange={(e) => {
+                                  const nextVal = e.target.value;
+                                  const prevKey = normalizeSupplierGroupKey(adminSupplierName);
+                                  const nextKey = normalizeSupplierGroupKey(nextVal);
+                                  setAdminSupplierName(nextVal);
+                                  setDirSaveFeedback('');
+                                  const matchedRcv = findMatchedReceivingSupplier(adminReceivingLookup?.matched_suppliers || [], nextVal);
+                                  if (matchedRcv) {
+                                    setAdminPoNumber(matchedRcv.po_number || '');
+                                    setAdminReceivingLookup((prev) => ({
+                                      ...(prev || {}),
+                                      selected_supplier_name: matchedRcv.supplier_name,
+                                      delivered_at: matchedRcv.delivered_at || null,
+                                      po_number: matchedRcv.po_number || null,
+                                      reference_number: matchedRcv.reference_number || null,
+                                      sales_invoice_number: matchedRcv.sales_invoice_number || null,
+                                      selection_mode: 'manual'
+                                    }));
                                   }
-                                } else if (prevKey !== nextKey) {
-                                  setAdminSupplierEmailTo('');
-                                  setAdminSupplierEmailCc('');
-                                }
-                              }}
-                              placeholder="e.g. Suy Sing Commercial Corp"
-                              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
-                            />
+                                  const dirMatch = supplierDirectoryService.findBySupplierName(nextVal, { isTestMode: Boolean(report && isTestRecord(report)) });
+                                  if (dirMatch) {
+                                    if (prevKey !== nextKey || !adminSupplierEmailTo.trim()) {
+                                      setAdminSupplierEmailTo(dirMatch.email_to || '');
+                                      setAdminSupplierEmailCc(dirMatch.email_cc || '');
+                                    }
+                                  } else if (prevKey !== nextKey) {
+                                    setAdminSupplierEmailTo('');
+                                    setAdminSupplierEmailCc('');
+                                  }
+                                }}
+                                placeholder="e.g. Suy Sing Commercial Corp"
+                                className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
+                              />
+                              {dirSaveFeedback && (
+                                <p className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">{dirSaveFeedback}</p>
+                              )}
+                            </div>
                           </div>
                         )}
                         <div>
@@ -75073,6 +75734,11 @@ import SupplierDirectoryModal from './SupplierDirectoryModal';
 import { supplierClaimService } from '../services/supplierClaimService';
 import { supplierDirectoryService } from '../services/supplierDirectoryService';
 import {
+  getReceivingDeliveredAt,
+  getReceivingMatchedSuppliers,
+  formatReceivingDeliveredDateYmd
+} from '../utils/receivingLookupHelpers';
+import {
   getCleanHumanWorkflowStatus,
   resolveReportPartyAndEmails,
   isPlaceholderSupplier
@@ -76282,6 +76948,34 @@ export default function SupplierClaimsTab({
                               )}
                             </div>
                           )}
+                          {(() => {
+                            const deliveredAt = getReceivingDeliveredAt(r);
+                            const deliveredYmd = formatReceivingDeliveredDateYmd(deliveredAt);
+                            const matchedSups = getReceivingMatchedSuppliers(r);
+                            if (!deliveredYmd && matchedSups.length <= 1) return null;
+                            return (
+                              <div className="flex items-center gap-1 flex-wrap mt-1 text-[9px] font-mono leading-tight">
+                                {deliveredYmd && (
+                                  <span
+                                    data-testid={`rma-delivered-date-badge-${r.rma_number}`}
+                                    className="px-1.5 py-0.2 rounded bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 font-bold"
+                                    title={`Warehouse Receiving Delivery Date: ${deliveredYmd}`}
+                                  >
+                                    Delivered: {deliveredYmd}
+                                  </span>
+                                )}
+                                {matchedSups.length > 1 && (
+                                  <span
+                                    data-testid={`rma-multi-supplier-badge-${r.rma_number}`}
+                                    className="px-1.5 py-0.2 rounded bg-sky-50 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-bold"
+                                    title={`${matchedSups.length} suppliers delivered this SKU — click RMA to switch supplier`}
+                                  >
+                                    1 of {matchedSups.length} suppliers
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
                           {(() => {
                             const claimId = outcome.claimNumber || existingClaim?.claimNumber || existingClaim?.claim_number;
                             const batchReports = findConsolidatedRtvBatchReports(r, reportsList);
@@ -87370,6 +88064,7 @@ import {
 } from '../utils/rmaHelpers';
 import { isPlaceholderSupplier } from '../utils/followUpWorkflow';
 import { supplierDirectoryService } from './supplierDirectoryService';
+import { receivingLookupService } from './receivingLookupService';
 import {
   applyDefaultVersionToProduct,
   mergeProductVersionOnSave,
@@ -89494,12 +90189,37 @@ export const catalogService = {
     const effectiveGrade = condition_grade || mapReasonToConditionGrade(reason);
 
     const isSupplierOutbound = effectiveRmaType === 'supplier_outbound';
+    const resolvedCode =
+      (code && code !== finalBarcode ? code : null) ||
+      (sku && sku !== finalBarcode ? sku : null) ||
+      (isKnown ? ((resolvedProduct.code && resolvedProduct.code !== finalBarcode) ? resolvedProduct.code : (resolvedProduct.sku && resolvedProduct.sku !== finalBarcode ? resolvedProduct.sku : null)) : null);
+
     // Strict Customer Hub vs. Supplier RTV separation:
     // - Customer Hub (customer_inbound) RMAs MUST save with NO supplier_name (null) and ZERO Supplier Directory linkage.
-    // - Supplier RTV (supplier_outbound) RMAs default to "Pending Assignment" unless an explicit supplier was provided.
-    const resolvedSupplierName = isSupplierOutbound
+    // - Supplier RTV (supplier_outbound) RMAs auto-resolve supplier(s) from the Warehouse Receiving System API by SKU
+    //   when no explicit supplier was provided, falling back to "Pending Assignment" if no SKU or no match.
+    let resolvedSupplierName = isSupplierOutbound
       ? this._pickRealSupplier(supplier_name, supplier)
       : null;
+    let resolvedPoNumber = po_number ? String(po_number).trim() : null;
+    let receivingLookupMeta = (ai_document_metadata?.receiving_lookup && typeof ai_document_metadata.receiving_lookup === 'object')
+      ? ai_document_metadata.receiving_lookup
+      : null;
+
+    if (isSupplierOutbound && resolvedCode && isPlaceholderSupplier(resolvedSupplierName)) {
+      try {
+        const rcvSelection = await receivingLookupService.resolveInitialSupplierForSku(resolvedCode);
+        if (rcvSelection?.matched && !isPlaceholderSupplier(rcvSelection.supplier_name)) {
+          resolvedSupplierName = rcvSelection.supplier_name;
+          receivingLookupMeta = rcvSelection.receiving_lookup;
+          if (!resolvedPoNumber && rcvSelection.po_number) {
+            resolvedPoNumber = rcvSelection.po_number;
+          }
+        }
+      } catch (rcvErr) {
+        console.warn('[submitReport] Non-blocking Receiving API lookup fallback:', rcvErr?.message || rcvErr);
+      }
+    }
 
     const nowIso = new Date().toISOString();
     const existingFollowUpMeta = (ai_document_metadata?.follow_up && typeof ai_document_metadata.follow_up === 'object')
@@ -89515,7 +90235,7 @@ export const catalogService = {
         existingFollowUpMeta.started_at = nowIso;
       }
       // Auto-populate known Supplier Directory emails when available (strictly isolated Live vs Test)
-      if (!existingFollowUpMeta.supplier_email_to && !isPlaceholderSupplier(resolvedSupplierName)) {
+      if (!isPlaceholderSupplier(resolvedSupplierName)) {
         try {
           const submissionIsTest = isTestRecord({
             rma_number: rmaNumber,
@@ -89530,11 +90250,19 @@ export const catalogService = {
             'Supplier directory load'
           ).catch(() => { });
           const match = supplierDirectoryService.findBySupplierName(resolvedSupplierName, { isTestMode: submissionIsTest });
-          if (match?.email_to) {
-            existingFollowUpMeta.supplier_email_to = String(match.email_to).trim();
-          }
-          if (match?.email_cc) {
-            existingFollowUpMeta.supplier_email_cc = String(match.email_cc).trim();
+          if (match) {
+            if (!existingFollowUpMeta.supplier_email_to && match.email_to) {
+              existingFollowUpMeta.supplier_email_to = String(match.email_to).trim();
+            }
+            if (!existingFollowUpMeta.supplier_email_cc && match.email_cc) {
+              existingFollowUpMeta.supplier_email_cc = String(match.email_cc).trim();
+            }
+          } else if (receivingLookupMeta) {
+            // Auto-register newly discovered Receiving API supplier in active Live/Test directory (non-blocking)
+            supplierDirectoryService.ensureSupplierEntry(resolvedSupplierName, {
+              isTestMode: submissionIsTest,
+              notes: 'Auto-discovered from Warehouse Receiving System'
+            }).catch(() => { });
           }
         } catch { }
       }
@@ -89551,6 +90279,7 @@ export const catalogService = {
 
     const mergedMetadata = {
       ...(ai_document_metadata || {}),
+      ...(receivingLookupMeta ? { receiving_lookup: receivingLookupMeta } : {}),
       ...(isUnlabeled ? { is_unlabeled: true, provisional_barcode: finalBarcode } : {}),
       ...(isAccurateGps && (gps?.address || gps?.addressParts)
         ? {
@@ -89563,11 +90292,6 @@ export const catalogService = {
         : {}),
       follow_up: existingFollowUpMeta
     };
-
-    const resolvedCode =
-      (code && code !== finalBarcode ? code : null) ||
-      (sku && sku !== finalBarcode ? sku : null) ||
-      (isKnown ? ((resolvedProduct.code && resolvedProduct.code !== finalBarcode) ? resolvedProduct.code : (resolvedProduct.sku && resolvedProduct.sku !== finalBarcode ? resolvedProduct.sku : null)) : null);
 
     const resolvedPiecesPerCase = pieces_per_case ?? piecesPerCase ?? (isKnown ? (resolvedProduct.pieces_per_case || resolvedProduct.piecesPerCase) : null);
 
@@ -89592,7 +90316,7 @@ export const catalogService = {
       paperwork_photos: sanitizeRemotePhotoList(Array.isArray(paperwork_photos) ? paperwork_photos : (paperwork_photos ? [paperwork_photos] : [])),
       si_number: si_number ? String(si_number).trim() : null,
       dr_number: dr_number ? String(dr_number).trim() : null,
-      po_number: po_number ? String(po_number).trim() : null,
+      po_number: resolvedPoNumber,
       invoice_dr_number: invoice_dr_number || (dr_number ? String(dr_number).trim() : null) || null,
       store_branch: store_branch || null,
       expiry_date: expiry_date || null,
@@ -90687,22 +91411,71 @@ export const catalogService = {
         else customerActiveIds.push(rep.id);
       }
 
-      const batchUpdates = [];
-      if (supplierPendingIds.length > 0) {
-        batchUpdates.push(
-          supabase
-            .from('rma_reports')
-            .update({ ...commonFields, supplier_name: updates.supplier_name, status: 'pending' })
-            .in('id', supplierPendingIds)
-        );
+      // If a SKU was assigned and no explicit supplier was provided, resolve via Warehouse Receiving API
+      let lateReceivingSel = null;
+      if (updates.code && isPlaceholderSupplier(updates.supplier_name) && (supplierPendingIds.length > 0 || supplierActiveIds.length > 0)) {
+        try {
+          const rcvSel = await receivingLookupService.resolveInitialSupplierForSku(updates.code);
+          if (rcvSel?.matched && !isPlaceholderSupplier(rcvSel.supplier_name)) {
+            lateReceivingSel = rcvSel;
+            updates.supplier_name = rcvSel.supplier_name;
+            supplierDirectoryService.ensureSupplierEntry(rcvSel.supplier_name, {
+              isTestMode: false,
+              notes: 'Auto-discovered from Warehouse Receiving System'
+            }).catch(() => { });
+          }
+        } catch { }
       }
-      if (supplierActiveIds.length > 0) {
-        batchUpdates.push(
-          supabase
-            .from('rma_reports')
-            .update({ ...commonFields, supplier_name: updates.supplier_name })
-            .in('id', supplierActiveIds)
-        );
+
+      const batchUpdates = [];
+      if (lateReceivingSel && (supplierPendingIds.length > 0 || supplierActiveIds.length > 0)) {
+        // Patch each supplier RMA individually so existing ai_document_metadata and po_number are preserved safely
+        const supplierTargets = eligibleReports.filter((rep) => rep && rep.rma_type === 'supplier_outbound' && rep.id != null);
+        for (const rep of supplierTargets) {
+          const isPendingAdmin = rep.status === 'pending_admin_details';
+          const prevMeta = (rep.ai_document_metadata && typeof rep.ai_document_metadata === 'object') ? rep.ai_document_metadata : {};
+          const repIsTest = isTestRecord(rep);
+          const dirMatch = supplierDirectoryService.findBySupplierName(lateReceivingSel.supplier_name, { isTestMode: repIsTest });
+          const nextMeta = {
+            ...prevMeta,
+            receiving_lookup: lateReceivingSel.receiving_lookup,
+            follow_up: {
+              ...(prevMeta.follow_up || {}),
+              supplier_name: lateReceivingSel.supplier_name,
+              ...(!prevMeta.follow_up?.supplier_email_to && dirMatch?.email_to ? { supplier_email_to: dirMatch.email_to } : {}),
+              ...(!prevMeta.follow_up?.supplier_email_cc && dirMatch?.email_cc ? { supplier_email_cc: dirMatch.email_cc } : {})
+            }
+          };
+          batchUpdates.push(
+            supabase
+              .from('rma_reports')
+              .update({
+                ...commonFields,
+                supplier_name: lateReceivingSel.supplier_name,
+                ...(!rep.po_number && lateReceivingSel.po_number ? { po_number: lateReceivingSel.po_number } : {}),
+                ai_document_metadata: nextMeta,
+                ...(isPendingAdmin ? { status: 'pending' } : {})
+              })
+              .eq('id', rep.id)
+          );
+        }
+      } else {
+        if (supplierPendingIds.length > 0) {
+          batchUpdates.push(
+            supabase
+              .from('rma_reports')
+              .update({ ...commonFields, supplier_name: updates.supplier_name, status: 'pending' })
+              .in('id', supplierPendingIds)
+          );
+        }
+        if (supplierActiveIds.length > 0) {
+          batchUpdates.push(
+            supabase
+              .from('rma_reports')
+              .update({ ...commonFields, supplier_name: updates.supplier_name })
+              .in('id', supplierActiveIds)
+          );
+        }
       }
       if (customerPendingIds.length > 0) {
         batchUpdates.push(
@@ -93004,8 +93777,23 @@ export const catalogService = {
       const verifiedQty = Number(prevMeta?.customer_pickup?.received_quantity || custRep.quantity || custRep.total_quantity || 1);
 
       // Only when explicitly forwarded to Supplier RTV should the resulting supplier_outbound record
-      // resolve a supplier_name (from the product catalog if available, otherwise 'Pending Assignment').
+      // resolve a supplier_name (prioritizing Warehouse Receiving System SKU lookup, then catalog, else 'Pending Assignment').
       let resolvedRtvSupplier = isRealSupplierName(custRep.supplier_name) ? custRep.supplier_name.trim() : '';
+      let rtvReceivingLookupMeta = null;
+      let resolvedRtvPoNumber = custRep.po_number || null;
+
+      if (!resolvedRtvSupplier && custRep.code) {
+        try {
+          const rcvSel = await receivingLookupService.resolveInitialSupplierForSku(custRep.code);
+          if (rcvSel?.matched && isRealSupplierName(rcvSel.supplier_name)) {
+            resolvedRtvSupplier = rcvSel.supplier_name.trim();
+            rtvReceivingLookupMeta = rcvSel.receiving_lookup;
+            if (!resolvedRtvPoNumber && rcvSel.po_number) {
+              resolvedRtvPoNumber = rcvSel.po_number;
+            }
+          }
+        } catch { }
+      }
       if (!resolvedRtvSupplier && custRep.barcode && !isUnlabeledBarcode(custRep.barcode)) {
         try {
           const matchedProd = await this.findProduct(custRep.barcode);
@@ -93016,6 +93804,32 @@ export const catalogService = {
         } catch { }
       }
       const finalRtvSupplier = resolvedRtvSupplier || 'Pending Assignment';
+
+      let rtvFollowUpMeta = null;
+      if (isRealSupplierName(finalRtvSupplier)) {
+        try {
+          await withTimeout(
+            supplierDirectoryService.loadDirectory({ isTestMode: recordIsTest }),
+            2000,
+            'Supplier directory load'
+          ).catch(() => { });
+          const dirMatch = supplierDirectoryService.findBySupplierName(finalRtvSupplier, { isTestMode: recordIsTest });
+          if (dirMatch) {
+            rtvFollowUpMeta = {
+              enabled: true,
+              started_at: nowIso,
+              supplier_name: finalRtvSupplier,
+              ...(dirMatch.email_to ? { supplier_email_to: String(dirMatch.email_to).trim() } : {}),
+              ...(dirMatch.email_cc ? { supplier_email_cc: String(dirMatch.email_cc).trim() } : {})
+            };
+          } else if (rtvReceivingLookupMeta) {
+            supplierDirectoryService.ensureSupplierEntry(finalRtvSupplier, {
+              isTestMode: recordIsTest,
+              notes: 'Auto-discovered from Warehouse Receiving System'
+            }).catch(() => { });
+          }
+        } catch { }
+      }
 
       const supplierPayload = {
         rma_number: newRtvNumber,
@@ -93039,7 +93853,7 @@ export const catalogService = {
         paperwork_photos: custRep.paperwork_photos || [],
         si_number: custRep.si_number || null,
         dr_number: custRep.dr_number || null,
-        po_number: custRep.po_number || null,
+        po_number: resolvedRtvPoNumber,
         invoice_dr_number: custRep.invoice_dr_number || null,
         expiry_date: custRep.expiry_date || null,
         batch_lot_number: custRep.batch_lot_number || null,
@@ -93055,6 +93869,8 @@ export const catalogService = {
         ai_document_metadata: {
           ...(recordIsTest ? { is_test: true, test_mode: true } : {}),
           ...(prevMeta.gps_address ? { gps_address: prevMeta.gps_address } : {}),
+          ...(rtvReceivingLookupMeta ? { receiving_lookup: rtvReceivingLookupMeta } : {}),
+          ...(rtvFollowUpMeta ? { follow_up: rtvFollowUpMeta } : {}),
           linked_customer_rma: {
             id: custRep.id,
             rma_number: custRep.rma_number,
@@ -96018,6 +96834,11 @@ import { generatePickupFormPdfAttachments } from '../utils/pickupFormPdf';
 import { getSignatorySettings } from '../utils/signatorySettings';
 import { buildRmaAlertXlsxAttachment } from '../utils/rmaAlertXlsx';
 import {
+  getReceivingDeliveredAt,
+  getReceivingLookupMeta,
+  formatReceivingDeliveredDateYmd
+} from '../utils/receivingLookupHelpers';
+import {
   EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
   TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
   getExternalEmailConfigSettingsKey,
@@ -97750,6 +98571,11 @@ export const notificationService = {
 
     const isSupplierReport = report?.rma_type === 'supplier_outbound';
     const statusDate = formatMonthDayYear(report.created_at || new Date());
+    const receivingMeta = getReceivingLookupMeta(report);
+    const receivingDeliveredYmd = isSupplierReport
+      ? formatReceivingDeliveredDateYmd(getReceivingDeliveredAt(report))
+      : '';
+    const effectivePoNumber = String(report.po_number || (isSupplierReport && isRealSupplierName(report.supplier_name || report.supplierName) ? receivingMeta?.po_number : '') || '').trim();
     const greetingTarget = isSupplierReport
       ? (report.supplier_name && isRealSupplierName(report.supplier_name) ? report.supplier_name : (config.companyName || 'Team'))
       : (report.store_branch || config.companyName || 'Team');
@@ -97766,11 +98592,17 @@ export const notificationService = {
       ['Return Quantity', `<strong>${escapeEmailHtml(String(report.quantity || 1))} ${escapeEmailHtml(report.unit_name || report.unit || 'pc')}</strong>`],
       ['Expiry Date (YYYY-MM-DD)', expiryInfo.html],
       ...(isSupplierReport ? [['Supplier / Brand', escapeEmailHtml(report.supplier_name || report.supplierName || 'Pending Assignment')]] : []),
-      ...((report.si_number || report.dr_number || report.po_number)
+      ...(isSupplierReport && receivingDeliveredYmd
+        ? [['Delivered Date (YYYY-MM-DD)', `<span style="font-family: monospace; font-weight: 700; color: #0f766e;">${escapeEmailHtml(receivingDeliveredYmd)}</span>`]]
+        : []),
+      ...(isSupplierReport && effectivePoNumber
+        ? [['PO Number', `<span style="font-family: monospace; font-weight: 700; color: #92400e;">${escapeEmailHtml(effectivePoNumber)}</span>`]]
+        : []),
+      ...((report.si_number || report.dr_number || effectivePoNumber)
         ? [['Commercial Docs', `<span style="font-family: monospace; font-size: 12px;">${[
             report.si_number ? `SI: ${escapeEmailHtml(report.si_number)}` : '',
             report.dr_number ? `DR: ${escapeEmailHtml(report.dr_number)}` : '',
-            report.po_number ? `PO: ${escapeEmailHtml(report.po_number)}` : ''
+            effectivePoNumber ? `PO: ${escapeEmailHtml(effectivePoNumber)}` : ''
           ].filter(Boolean).join(' • ')}</span>`]]
         : []),
       ...(report.rma_type !== 'supplier_outbound' && report.store_branch
@@ -98012,6 +98844,13 @@ export const notificationService = {
       console.log(`[RMA Email Dispatch] (TestMode: ${testActive}) Sending from "${config.senderEmail}" to "${toEmail}", CC: [${finalCcList.join(', ')}] with ${attachments.length} attachments`);
 
       const expiryInfo = this.formatExpiryForEmail(report);
+      const isSupplierForText = report?.rma_type === 'supplier_outbound';
+      const textSupplierName = isSupplierForText ? (report.supplier_name || report.supplierName || 'Pending Assignment') : '';
+      const textDeliveredYmd = isSupplierForText ? formatReceivingDeliveredDateYmd(getReceivingDeliveredAt(report)) : '';
+      const textPoNum = String(report.po_number || (isSupplierForText && isRealSupplierName(textSupplierName) ? getReceivingLookupMeta(report)?.po_number : '') || '').trim();
+      const supplierTextSegment = isSupplierForText
+        ? ` Supplier: ${textSupplierName}.${textDeliveredYmd ? ` Delivered Date: ${textDeliveredYmd}.` : ''}${textPoNum ? ` PO Number: ${textPoNum}.` : ''}`
+        : '';
 
       const emailPayloadJson = JSON.stringify({
         from: config.senderEmail,
@@ -98032,7 +98871,7 @@ export const notificationService = {
         emailType: 'new_rma',
         sandboxEmail,
         attachments,
-        text: `${testActive ? '[TEST] ' : ''}New RMA Return: ${report.rma_number || 'RMA-PENDING'} for ${report.name || report.barcode || 'Item'}. Reason: ${report.reason || 'Damaged / Defective'}. Expiry Date (YYYY-MM-DD): ${expiryInfo.text}. Reported by: ${report.reporter_name || report.reported_by || 'Warehouse Staff'}. Customer AE: ${report.ae_name || 'N/A'}${editUrl ? `\n\nEdit RMA Details & Documents (${editorAuthorizedEmails.join(', ')} • No Expiry): ${editUrl}` : ''}`
+        text: `${testActive ? '[TEST] ' : ''}New RMA Return: ${report.rma_number || 'RMA-PENDING'} for ${report.name || report.barcode || 'Item'}.${supplierTextSegment} Reason: ${report.reason || 'Damaged / Defective'}. Expiry Date (YYYY-MM-DD): ${expiryInfo.text}. Reported by: ${report.reporter_name || report.reported_by || 'Warehouse Staff'}. Customer AE: ${report.ae_name || 'N/A'}${editUrl ? `\n\nEdit RMA Details & Documents (${editorAuthorizedEmails.join(', ')} • No Expiry): ${editUrl}` : ''}`
       });
 
       const baseMeta = {
@@ -98506,6 +99345,20 @@ export const notificationService = {
                   <div class="col-label">${isCustomerStream ? 'Customer / Outlet:' : 'Supplier / Vendor:'}</div>
                   <div class="col-val">${escapeEmailHtml(partyDisplayName)}</div>
                 </div>
+                ${(() => {
+                  if (isCustomerStream) return '';
+                  const lcDelivered = formatReceivingDeliveredDateYmd(getReceivingDeliveredAt(primaryReport));
+                  const lcPo = String(primaryReport.po_number || (isRealSupplierName(partyDisplayName) ? getReceivingLookupMeta(primaryReport)?.po_number : '') || '').trim();
+                  return `${lcDelivered ? `
+                <div class="row">
+                  <div class="col-label">Delivered Date (YYYY-MM-DD):</div>
+                  <div class="col-val" style="font-family: monospace; color: #0f766e;">${escapeEmailHtml(lcDelivered)}</div>
+                </div>` : ''}${lcPo ? `
+                <div class="row">
+                  <div class="col-label">PO Number:</div>
+                  <div class="col-val" style="font-family: monospace; color: #92400e;">${escapeEmailHtml(lcPo)}</div>
+                </div>` : ''}`;
+                })()}
                 ${(!isDebitClaimEvent && primaryReport.rma_type !== 'supplier_outbound') ? `
                 <div class="row">
                   <div class="col-label">Store / Branch:</div>
@@ -101752,6 +102605,119 @@ export const purchaseOrdersApi = {
 
 --- END FILE: src/services/purchaseOrdersApi.js ---
 
+--- START FILE: src/services/receivingLookupService.js ---
+import {
+  normalizeSkuForReceiving,
+  selectInitialReceivingSupplier
+} from '../utils/receivingLookupHelpers';
+
+const CLIENT_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
+const CLIENT_CACHE_MAX = 150;
+const CLIENT_TIMEOUT_MS = 4500;
+
+const _clientSkuCache = new Map();
+const _clientInFlight = new Map();
+
+function readClientCache(key, now = Date.now()) {
+  const entry = _clientSkuCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= now) {
+    _clientSkuCache.delete(key);
+    return null;
+  }
+  _clientSkuCache.delete(key);
+  _clientSkuCache.set(key, entry);
+  return entry.data;
+}
+
+function writeClientCache(key, data, now = Date.now()) {
+  if (_clientSkuCache.has(key)) _clientSkuCache.delete(key);
+  _clientSkuCache.set(key, { data, expiresAt: now + CLIENT_CACHE_TTL_MS });
+  while (_clientSkuCache.size > CLIENT_CACHE_MAX) {
+    const oldest = _clientSkuCache.keys().next().value;
+    _clientSkuCache.delete(oldest);
+  }
+}
+
+export const receivingLookupService = {
+  clearCache() {
+    _clientSkuCache.clear();
+    _clientInFlight.clear();
+  },
+
+  /**
+   * Queries our server-side Receiving API proxy (`GET /api/receiving?sku=<SKU>`).
+   * Fail-open: returns `{ matched: false, suppliers: [] }` on network/timeout/server error
+   * so RMA submission is never blocked.
+   */
+  async lookupBySku(rawSku, { forceRefresh = false } = {}) {
+    const cleanSku = String(rawSku || '').trim();
+    const key = normalizeSkuForReceiving(cleanSku);
+    if (!key) {
+      return { success: true, matched: false, sku: '', suppliers: [] };
+    }
+
+    if (!forceRefresh) {
+      const cached = readClientCache(key);
+      if (cached) return { ...cached, cached: true };
+      if (_clientInFlight.has(key)) return _clientInFlight.get(key);
+    }
+
+    const task = (async () => {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS) : null;
+      try {
+        const res = await fetch(`/api/receiving?sku=${encodeURIComponent(cleanSku)}`, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          ...(controller ? { signal: controller.signal } : {})
+        });
+        if (!res.ok) {
+          return { success: false, matched: false, sku: cleanSku, suppliers: [], fallback: true };
+        }
+        const data = await res.json();
+        const suppliers = Array.isArray(data?.suppliers) ? data.suppliers : [];
+        const result = {
+          success: data?.success !== false,
+          configured: data?.configured !== false,
+          matched: suppliers.length > 0,
+          sku: cleanSku,
+          suppliers
+        };
+        if (result.success && result.configured !== false) {
+          writeClientCache(key, result);
+        }
+        return result;
+      } catch (err) {
+        console.warn('[receivingLookupService] Non-blocking fallback:', err?.message || err);
+        return { success: false, matched: false, sku: cleanSku, suppliers: [], fallback: true };
+      } finally {
+        if (timer) clearTimeout(timer);
+        _clientInFlight.delete(key);
+      }
+    })();
+
+    _clientInFlight.set(key, task);
+    return task;
+  },
+
+  /**
+   * Convenience helper: queries by SKU and applies the 0/1/N initial selection rule.
+   */
+  async resolveInitialSupplierForSku(rawSku, { rng = Math.random, forceRefresh = false } = {}) {
+    const cleanSku = String(rawSku || '').trim();
+    if (!cleanSku) {
+      return selectInitialReceivingSupplier([], '');
+    }
+    const res = await this.lookupBySku(cleanSku, { forceRefresh });
+    return selectInitialReceivingSupplier(res?.suppliers || [], cleanSku, rng);
+  }
+};
+
+export default receivingLookupService;
+
+--- END FILE: src/services/receivingLookupService.js ---
+
 --- START FILE: src/services/replacementLedgerService.js ---
 import { supabase } from '../supabaseClient';
 import {
@@ -102938,6 +103904,36 @@ export const supplierDirectoryService = {
       },
       { explicitEdit: false, isTestMode: modeFlag }
     );
+  },
+
+  /**
+   * Idempotently ensures a supplier name exists in the active mode's Supplier Directory
+   * (Live vs. Test strictly isolated). If already present, performs zero DB writes.
+   * If absent, registers a stub entry (blank email) so admins can store its email once
+   * and future RMAs will auto-populate it.
+   */
+  async ensureSupplierEntry(supplierName, { isTestMode = false, notes = 'Auto-discovered from Warehouse Receiving System' } = {}) {
+    const modeFlag = Boolean(isTestMode);
+    const cleanName = String(supplierName || '').trim();
+    if (isPlaceholderSupplierName(cleanName)) return null;
+    if (!modeFlag && isBlockedLiveDirectoryContact(cleanName, '', '')) return null;
+
+    await this.loadDirectory({ isTestMode: modeFlag }).catch(() => { });
+    const existing = this.findBySupplierName(cleanName, { isTestMode: modeFlag });
+    if (existing) {
+      return { saved: existing, created: false };
+    }
+
+    const res = await this.upsertContact(
+      {
+        supplier_name: cleanName,
+        email_to: '',
+        email_cc: '',
+        notes
+      },
+      { explicitEdit: false, isTestMode: modeFlag }
+    );
+    return res ? { saved: res.saved, created: true, directory: res.directory } : null;
   },
 
   async deleteContact(idOrName, { isTestMode = false } = {}) {
@@ -109761,6 +110757,11 @@ import {
   isRealSupplierName,
   formatPeso
 } from './rmaHelpers.js';
+import {
+  getReceivingDeliveredAt,
+  getReceivingLookupMeta,
+  formatReceivingDeliveredDateYmd
+} from './receivingLookupHelpers.js';
 
 export const FOLLOW_UP_MAX_DAYS = 10;
 export const DEFAULT_SANDBOX_EMAIL = 'mgan@pingconmarketing.com';
@@ -111084,9 +112085,18 @@ export function buildFollowUpEmailContent({
     ? `This is your <strong>Step 2 notice</strong> confirming the 10-calendar-day pickup window for RMA <strong>${escapeHtml(taggedRma)}</strong> (${daysRemaining} calendar day(s) remaining). This notice is sent once at the start of Step 2 and will not repeat daily.`
     : `This is your <strong>Step 2 notice</strong> confirming the 10-calendar-day handover window for RMA <strong>${escapeHtml(taggedRma)}</strong> (${daysRemaining} calendar day(s) remaining). This notice is sent once at the start of Step 2 and will not repeat daily.`;
 
+  const fuDeliveredYmd = wf.isSupplierStream
+    ? formatReceivingDeliveredDateYmd(getReceivingDeliveredAt(report))
+    : '';
+  const fuPoNumber = wf.isSupplierStream
+    ? String(report?.po_number || (isRealSupplierName(partyName) ? getReceivingLookupMeta(report)?.po_number : '') || '').trim()
+    : '';
+
   const calloutHtml = `
     <div style="margin-bottom: 8px;"><strong>Status:</strong> ${escapeHtml(statusLine)}</div>
     <div style="margin-bottom: 6px;"><strong>${wf.isSupplierStream ? 'Supplier / Vendor' : 'Customer / Party'}:</strong> ${escapeHtml(partyName)}</div>
+    ${fuDeliveredYmd ? `<div style="margin-bottom: 6px;"><strong>Delivered Date (YYYY-MM-DD):</strong> <span style="font-family: monospace; color: #0f766e;">${escapeHtml(fuDeliveredYmd)}</span></div>` : ''}
+    ${fuPoNumber ? `<div style="margin-bottom: 6px;"><strong>PO Number:</strong> <span style="font-family: monospace; color: #92400e;">${escapeHtml(fuPoNumber)}</span></div>` : ''}
     <div style="margin-bottom: 10px;"><strong>RMA Reference:</strong> <span style="font-family: monospace;">${escapeHtml(taggedRma)}</span></div>
     <div style="color: #881337; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 6px; padding: 10px 12px; font-size: 12.5px;">
       <strong>10-Calendar-Day Health &amp; Sanitation Notice:</strong> ${escapeHtml(warningText)}
@@ -111135,6 +112145,8 @@ export function buildFollowUpEmailContent({
     subject,
     `Status: ${statusLine}`,
     `${wf.isSupplierStream ? 'Supplier' : 'Party'}: ${partyName}${isInternalReminder ? ' [Internal Reminder — Supplier Email Pending]' : ''}`,
+    ...(fuDeliveredYmd ? [`Delivered Date (YYYY-MM-DD): ${fuDeliveredYmd}`] : []),
+    ...(fuPoNumber ? [`PO Number: ${fuPoNumber}`] : []),
     ...(isTestMode ? [
       `TEST MODE — Routed TO: ${routedToList.join(', ')}${routedCcList.length > 0 ? ` | CC: ${routedCcList.join(', ')}` : ''}`,
       ...formatLivePreviewPlainText(liveRecipientsPreview)
@@ -114820,6 +115832,285 @@ export function downloadQrSvg(svgElementOrId, filename = 'rma-qr-code.svg') {
 
 
 --- END FILE: src/utils/qrDownload.js ---
+
+--- START FILE: src/utils/receivingLookupHelpers.js ---
+import { isPlaceholderSupplierName, normalizeSupplierDirectoryKey } from './supplierDirectoryHelpers.js';
+
+export const RECEIVING_MAX_MATCHED_SUPPLIERS = 25;
+
+/**
+ * Normalizes a SKU for case-insensitive exact comparison.
+ */
+export function normalizeSkuForReceiving(rawSku) {
+  return String(rawSku || '').trim().toUpperCase();
+}
+
+/**
+ * Checks whether a receiving record status is voided or cancelled.
+ */
+function isVoidedReceivingStatus(status) {
+  const s = String(status || '').trim().toLowerCase();
+  return s === 'void' || s === 'voided' || s === 'cancelled' || s === 'canceled' || s === 'deleted';
+}
+
+/**
+ * Safely parses a date/timestamp string into epoch ms for sorting (0 if invalid).
+ */
+function parseTimestampMs(raw) {
+  if (!raw) return 0;
+  const ms = Date.parse(String(raw));
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+/**
+ * Extracts unique matched suppliers from a Warehouse Receiving System API payload
+ * (`{ data: [ { id, reference_number, status, received_at, supplier_id, supplier_name, sales_invoice_number, po_number, items: [...] } ] }`).
+ *
+ * Defense-in-depth rules:
+ * 1. Excludes voided/cancelled receiving records.
+ * 2. Requires an exact (case-insensitive, trimmed) SKU match against `record.items[].sku`
+ *    so partial/substring API matches never produce false-positive supplier assignments.
+ * 3. Deduplicates multiple deliveries from the same supplier (by normalized supplier name),
+ *    keeping the most recent `received_at` delivery metadata and tracking `delivery_count`.
+ * 4. Caps the returned array at `RECEIVING_MAX_MATCHED_SUPPLIERS` (25) to keep RMA JSONB compact.
+ */
+export function extractMatchedSuppliersFromReceivingPayload(payload, requestedSku) {
+  const targetSku = normalizeSkuForReceiving(requestedSku);
+  if (!targetSku) return [];
+
+  const records = Array.isArray(payload?.data)
+    ? payload.data
+    : (Array.isArray(payload) ? payload : []);
+
+  if (records.length === 0) return [];
+
+  const bySupplier = new Map();
+
+  for (const rec of records) {
+    if (!rec || typeof rec !== 'object') continue;
+    if (isVoidedReceivingStatus(rec.status)) continue;
+
+    const rawSupplierName = String(rec.supplier_name || '').trim();
+    if (isPlaceholderSupplierName(rawSupplierName)) continue;
+
+    const items = Array.isArray(rec.items) ? rec.items : [];
+    const hasExactSku = items.some((it) => {
+      if (!it || typeof it !== 'object') return false;
+      if (it.is_freebie === true || it.freebie === true) return false;
+      return normalizeSkuForReceiving(it.sku) === targetSku;
+    });
+    if (!hasExactSku) continue;
+
+    const key = normalizeSupplierDirectoryKey(rawSupplierName);
+    if (!key) continue;
+
+    const receivedAt = rec.received_at ? String(rec.received_at).trim() : null;
+    const receivedMs = parseTimestampMs(receivedAt);
+    const poNumber = rec.po_number != null && String(rec.po_number).trim()
+      ? String(rec.po_number).trim()
+      : null;
+    const referenceNumber = rec.reference_number != null && String(rec.reference_number).trim()
+      ? String(rec.reference_number).trim()
+      : null;
+    const salesInvoiceNumber = rec.sales_invoice_number != null && String(rec.sales_invoice_number).trim()
+      ? String(rec.sales_invoice_number).trim()
+      : null;
+
+    const candidate = {
+      supplier_id: rec.supplier_id ?? null,
+      supplier_name: rawSupplierName,
+      delivered_at: receivedAt,
+      po_number: poNumber,
+      reference_number: referenceNumber,
+      sales_invoice_number: salesInvoiceNumber,
+      delivery_count: 1,
+      _received_ms: receivedMs
+    };
+
+    const existing = bySupplier.get(key);
+    if (!existing) {
+      bySupplier.set(key, candidate);
+    } else {
+      const nextCount = (existing.delivery_count || 1) + 1;
+      if (receivedMs > existing._received_ms) {
+        bySupplier.set(key, {
+          ...candidate,
+          po_number: candidate.po_number || existing.po_number || null,
+          sales_invoice_number: candidate.sales_invoice_number || existing.sales_invoice_number || null,
+          delivery_count: nextCount
+        });
+      } else {
+        bySupplier.set(key, {
+          ...existing,
+          po_number: existing.po_number || candidate.po_number || null,
+          sales_invoice_number: existing.sales_invoice_number || candidate.sales_invoice_number || null,
+          delivery_count: nextCount
+        });
+      }
+    }
+  }
+
+  return Array.from(bySupplier.values())
+    .sort((a, b) => {
+      if (b._received_ms !== a._received_ms) return b._received_ms - a._received_ms;
+      return a.supplier_name.localeCompare(b.supplier_name);
+    })
+    .slice(0, RECEIVING_MAX_MATCHED_SUPPLIERS)
+    .map(({ _received_ms, ...clean }) => clean);
+}
+
+/**
+ * Selects the initial supplier from a list of matched unique receiving suppliers.
+ * - 0 matches -> Pending Assignment (no receiving_lookup metadata)
+ * - 1 match   -> deterministic single auto-assignment (`selection_mode: 'single'`)
+ * - 2+ matches -> random initial pick (`selection_mode: 'random_multi'`) with all matched suppliers preserved
+ */
+export function selectInitialReceivingSupplier(suppliers = [], sku = '', rng = Math.random) {
+  const list = Array.isArray(suppliers)
+    ? suppliers.filter((s) => s && !isPlaceholderSupplierName(s.supplier_name))
+    : [];
+
+  if (list.length === 0) {
+    return {
+      matched: false,
+      supplier_name: 'Pending Assignment',
+      po_number: null,
+      delivered_at: null,
+      selection_mode: 'none',
+      receiving_lookup: null
+    };
+  }
+
+  let selected = list[0];
+  let selectionMode = 'single';
+
+  if (list.length > 1) {
+    selectionMode = 'random_multi';
+    const rawRand = typeof rng === 'function' ? Number(rng()) : Math.random();
+    const safeRand = Number.isFinite(rawRand) ? Math.min(Math.max(rawRand, 0), 0.999999) : 0;
+    const idx = Math.floor(safeRand * list.length);
+    selected = list[idx] || list[0];
+  }
+
+  return {
+    matched: true,
+    supplier_name: selected.supplier_name,
+    po_number: selected.po_number || null,
+    delivered_at: selected.delivered_at || null,
+    selection_mode: selectionMode,
+    receiving_lookup: buildReceivingLookupMetadata({
+      sku,
+      selected,
+      suppliers: list,
+      selectionMode
+    })
+  };
+}
+
+/**
+ * Constructs the compact JSONB object persisted at `rma_reports.ai_document_metadata.receiving_lookup`.
+ */
+export function buildReceivingLookupMetadata({
+  sku = '',
+  selected = null,
+  suppliers = [],
+  selectionMode = 'single',
+  lookedUpAt = new Date().toISOString()
+} = {}) {
+  const cleanSuppliers = (Array.isArray(suppliers) ? suppliers : [])
+    .filter((s) => s && !isPlaceholderSupplierName(s.supplier_name))
+    .slice(0, RECEIVING_MAX_MATCHED_SUPPLIERS)
+    .map((s) => ({
+      supplier_id: s.supplier_id ?? null,
+      supplier_name: String(s.supplier_name).trim(),
+      delivered_at: s.delivered_at || null,
+      po_number: s.po_number || null,
+      reference_number: s.reference_number || null,
+      sales_invoice_number: s.sales_invoice_number || null,
+      delivery_count: Number(s.delivery_count || 1)
+    }));
+
+  return {
+    matched_sku: String(sku || '').trim() || null,
+    selection_mode: selectionMode,
+    selected_supplier_name: selected?.supplier_name ? String(selected.supplier_name).trim() : null,
+    delivered_at: selected?.delivered_at || null,
+    po_number: selected?.po_number || null,
+    reference_number: selected?.reference_number || null,
+    sales_invoice_number: selected?.sales_invoice_number || null,
+    matched_suppliers: cleanSuppliers,
+    looked_up_at: lookedUpAt
+  };
+}
+
+/**
+ * Returns the receiving_lookup object from an RMA report (or null).
+ */
+export function getReceivingLookupMeta(report) {
+  const meta = report?.ai_document_metadata;
+  if (!meta || typeof meta !== 'object') return null;
+  const rl = meta.receiving_lookup;
+  return rl && typeof rl === 'object' ? rl : null;
+}
+
+/**
+ * Returns the delivered_at ISO string for a SKU-matched RMA (null for unmatched / Pending Assignment).
+ */
+export function getReceivingDeliveredAt(report) {
+  if (!report) return null;
+  if (isPlaceholderSupplierName(report.supplier_name || report.supplierName)) return null;
+  const rl = getReceivingLookupMeta(report);
+  return rl?.delivered_at || null;
+}
+
+/**
+ * Returns the array of matched suppliers stored on an RMA report.
+ */
+export function getReceivingMatchedSuppliers(report) {
+  const rl = getReceivingLookupMeta(report);
+  return Array.isArray(rl?.matched_suppliers) ? rl.matched_suppliers : [];
+}
+
+/**
+ * Finds a matched supplier entry on an RMA by supplier name (case-insensitive normalized).
+ */
+export function findMatchedReceivingSupplier(reportOrList, supplierName) {
+  const key = normalizeSupplierDirectoryKey(supplierName);
+  if (!key) return null;
+  const list = Array.isArray(reportOrList)
+    ? reportOrList
+    : getReceivingMatchedSuppliers(reportOrList);
+  return list.find((s) => normalizeSupplierDirectoryKey(s?.supplier_name) === key) || null;
+}
+
+/**
+ * Formats a receiving delivered_at timestamp as YYYY-MM-DD in Asia/Manila timezone.
+ * Returns '' if missing or invalid.
+ */
+export function formatReceivingDeliveredDateYmd(rawDate) {
+  if (!rawDate) return '';
+  const str = String(rawDate).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  const dt = new Date(str);
+  if (Number.isNaN(dt.getTime())) return '';
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Manila',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(dt);
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {
+    // fallback below
+  }
+  return dt.toISOString().slice(0, 10);
+}
+
+--- END FILE: src/utils/receivingLookupHelpers.js ---
 
 --- START FILE: src/utils/resolutionPriceGuard.js ---
 import {

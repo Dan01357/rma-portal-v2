@@ -1,6 +1,8 @@
 import { supabase } from '../../_lib/supabase.js';
 import { requireApiKey, sendJson, setCorsHeaders } from '../../_lib/auth.js';
 import { handleRmaEmailEdit } from '../../_lib/rmaEmailEditHandler.js';
+import { lookupReceivingBySku } from '../../_lib/receivingLookupHandler.js';
+import { selectInitialReceivingSupplier } from '../../../src/utils/receivingLookupHelpers.js';
 import {
   parseItemsArray,
   resolveApiReorderStatus,
@@ -498,11 +500,29 @@ export default async function handler(req, res) {
       const rawSupCandidate = String(singleFallbackItem?.supplier_name || supplier_name || '').trim();
       const supLower = rawSupCandidate.toLowerCase();
       // Customer Hub (customer_inbound) RMAs must NEVER save a supplier_name
-      const singleSupplier = effRmaType === 'supplier_outbound'
+      let singleSupplier = effRmaType === 'supplier_outbound'
         ? ((!rawSupCandidate || ['pending assignment', 'pending', 'unassigned', 'unknown', 'warehouse', 'n/a', 'direct return'].includes(supLower))
             ? 'Pending Assignment'
             : rawSupCandidate)
         : null;
+      let resolvedApiPoNumber = po_number ? String(po_number).trim() : null;
+      let apiReceivingLookupMeta = null;
+
+      if (effRmaType === 'supplier_outbound' && singleCode && singleSupplier === 'Pending Assignment') {
+        try {
+          const rcvLookup = await lookupReceivingBySku(String(singleCode).trim());
+          const rcvSel = selectInitialReceivingSupplier(rcvLookup?.suppliers || [], String(singleCode).trim());
+          if (rcvSel.matched) {
+            singleSupplier = rcvSel.supplier_name;
+            apiReceivingLookupMeta = rcvSel.receiving_lookup;
+            if (!resolvedApiPoNumber && rcvSel.po_number) {
+              resolvedApiPoNumber = rcvSel.po_number;
+            }
+          }
+        } catch (rcvErr) {
+          console.warn('[API v1 RMA POST] Non-blocking Receiving lookup fallback:', rcvErr?.message || rcvErr);
+        }
+      }
 
       const reportPayload = {
         rma_number: rmaNumber,
@@ -537,11 +557,12 @@ export default async function handler(req, res) {
         invoice_dr_number: invoice_dr_number ? String(invoice_dr_number).trim() : null,
         si_number: si_number ? String(si_number).trim() : null,
         dr_number: dr_number ? String(dr_number).trim() : null,
-        po_number: po_number ? String(po_number).trim() : null,
+        po_number: resolvedApiPoNumber,
         expiry_date: effExpiry || null,
         batch_lot_number: batch_lot_number ? String(batch_lot_number).trim() : null,
         ai_document_metadata: {
           ...(body.ai_document_metadata || {}),
+          ...(apiReceivingLookupMeta ? { receiving_lookup: apiReceivingLookupMeta } : {}),
           ...(isTestMode ? { is_test: true } : {})
         },
         notes: isTestMode ? `[TEST_MODE] ${notes || ''}`.trim() : (notes ? String(notes).trim() : `Reported via REST API by ${client.name}`),

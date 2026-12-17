@@ -16,6 +16,7 @@ import {
 } from '../utils/rmaHelpers';
 import { isPlaceholderSupplier } from '../utils/followUpWorkflow';
 import { supplierDirectoryService } from './supplierDirectoryService';
+import { receivingLookupService } from './receivingLookupService';
 import {
   applyDefaultVersionToProduct,
   mergeProductVersionOnSave,
@@ -2140,12 +2141,37 @@ export const catalogService = {
     const effectiveGrade = condition_grade || mapReasonToConditionGrade(reason);
 
     const isSupplierOutbound = effectiveRmaType === 'supplier_outbound';
+    const resolvedCode =
+      (code && code !== finalBarcode ? code : null) ||
+      (sku && sku !== finalBarcode ? sku : null) ||
+      (isKnown ? ((resolvedProduct.code && resolvedProduct.code !== finalBarcode) ? resolvedProduct.code : (resolvedProduct.sku && resolvedProduct.sku !== finalBarcode ? resolvedProduct.sku : null)) : null);
+
     // Strict Customer Hub vs. Supplier RTV separation:
     // - Customer Hub (customer_inbound) RMAs MUST save with NO supplier_name (null) and ZERO Supplier Directory linkage.
-    // - Supplier RTV (supplier_outbound) RMAs default to "Pending Assignment" unless an explicit supplier was provided.
-    const resolvedSupplierName = isSupplierOutbound
+    // - Supplier RTV (supplier_outbound) RMAs auto-resolve supplier(s) from the Warehouse Receiving System API by SKU
+    //   when no explicit supplier was provided, falling back to "Pending Assignment" if no SKU or no match.
+    let resolvedSupplierName = isSupplierOutbound
       ? this._pickRealSupplier(supplier_name, supplier)
       : null;
+    let resolvedPoNumber = po_number ? String(po_number).trim() : null;
+    let receivingLookupMeta = (ai_document_metadata?.receiving_lookup && typeof ai_document_metadata.receiving_lookup === 'object')
+      ? ai_document_metadata.receiving_lookup
+      : null;
+
+    if (isSupplierOutbound && resolvedCode && isPlaceholderSupplier(resolvedSupplierName)) {
+      try {
+        const rcvSelection = await receivingLookupService.resolveInitialSupplierForSku(resolvedCode);
+        if (rcvSelection?.matched && !isPlaceholderSupplier(rcvSelection.supplier_name)) {
+          resolvedSupplierName = rcvSelection.supplier_name;
+          receivingLookupMeta = rcvSelection.receiving_lookup;
+          if (!resolvedPoNumber && rcvSelection.po_number) {
+            resolvedPoNumber = rcvSelection.po_number;
+          }
+        }
+      } catch (rcvErr) {
+        console.warn('[submitReport] Non-blocking Receiving API lookup fallback:', rcvErr?.message || rcvErr);
+      }
+    }
 
     const nowIso = new Date().toISOString();
     const existingFollowUpMeta = (ai_document_metadata?.follow_up && typeof ai_document_metadata.follow_up === 'object')
@@ -2161,7 +2187,7 @@ export const catalogService = {
         existingFollowUpMeta.started_at = nowIso;
       }
       // Auto-populate known Supplier Directory emails when available (strictly isolated Live vs Test)
-      if (!existingFollowUpMeta.supplier_email_to && !isPlaceholderSupplier(resolvedSupplierName)) {
+      if (!isPlaceholderSupplier(resolvedSupplierName)) {
         try {
           const submissionIsTest = isTestRecord({
             rma_number: rmaNumber,
@@ -2176,11 +2202,19 @@ export const catalogService = {
             'Supplier directory load'
           ).catch(() => { });
           const match = supplierDirectoryService.findBySupplierName(resolvedSupplierName, { isTestMode: submissionIsTest });
-          if (match?.email_to) {
-            existingFollowUpMeta.supplier_email_to = String(match.email_to).trim();
-          }
-          if (match?.email_cc) {
-            existingFollowUpMeta.supplier_email_cc = String(match.email_cc).trim();
+          if (match) {
+            if (!existingFollowUpMeta.supplier_email_to && match.email_to) {
+              existingFollowUpMeta.supplier_email_to = String(match.email_to).trim();
+            }
+            if (!existingFollowUpMeta.supplier_email_cc && match.email_cc) {
+              existingFollowUpMeta.supplier_email_cc = String(match.email_cc).trim();
+            }
+          } else if (receivingLookupMeta) {
+            // Auto-register newly discovered Receiving API supplier in active Live/Test directory (non-blocking)
+            supplierDirectoryService.ensureSupplierEntry(resolvedSupplierName, {
+              isTestMode: submissionIsTest,
+              notes: 'Auto-discovered from Warehouse Receiving System'
+            }).catch(() => { });
           }
         } catch { }
       }
@@ -2197,6 +2231,7 @@ export const catalogService = {
 
     const mergedMetadata = {
       ...(ai_document_metadata || {}),
+      ...(receivingLookupMeta ? { receiving_lookup: receivingLookupMeta } : {}),
       ...(isUnlabeled ? { is_unlabeled: true, provisional_barcode: finalBarcode } : {}),
       ...(isAccurateGps && (gps?.address || gps?.addressParts)
         ? {
@@ -2209,11 +2244,6 @@ export const catalogService = {
         : {}),
       follow_up: existingFollowUpMeta
     };
-
-    const resolvedCode =
-      (code && code !== finalBarcode ? code : null) ||
-      (sku && sku !== finalBarcode ? sku : null) ||
-      (isKnown ? ((resolvedProduct.code && resolvedProduct.code !== finalBarcode) ? resolvedProduct.code : (resolvedProduct.sku && resolvedProduct.sku !== finalBarcode ? resolvedProduct.sku : null)) : null);
 
     const resolvedPiecesPerCase = pieces_per_case ?? piecesPerCase ?? (isKnown ? (resolvedProduct.pieces_per_case || resolvedProduct.piecesPerCase) : null);
 
@@ -2238,7 +2268,7 @@ export const catalogService = {
       paperwork_photos: sanitizeRemotePhotoList(Array.isArray(paperwork_photos) ? paperwork_photos : (paperwork_photos ? [paperwork_photos] : [])),
       si_number: si_number ? String(si_number).trim() : null,
       dr_number: dr_number ? String(dr_number).trim() : null,
-      po_number: po_number ? String(po_number).trim() : null,
+      po_number: resolvedPoNumber,
       invoice_dr_number: invoice_dr_number || (dr_number ? String(dr_number).trim() : null) || null,
       store_branch: store_branch || null,
       expiry_date: expiry_date || null,
@@ -3333,22 +3363,71 @@ export const catalogService = {
         else customerActiveIds.push(rep.id);
       }
 
-      const batchUpdates = [];
-      if (supplierPendingIds.length > 0) {
-        batchUpdates.push(
-          supabase
-            .from('rma_reports')
-            .update({ ...commonFields, supplier_name: updates.supplier_name, status: 'pending' })
-            .in('id', supplierPendingIds)
-        );
+      // If a SKU was assigned and no explicit supplier was provided, resolve via Warehouse Receiving API
+      let lateReceivingSel = null;
+      if (updates.code && isPlaceholderSupplier(updates.supplier_name) && (supplierPendingIds.length > 0 || supplierActiveIds.length > 0)) {
+        try {
+          const rcvSel = await receivingLookupService.resolveInitialSupplierForSku(updates.code);
+          if (rcvSel?.matched && !isPlaceholderSupplier(rcvSel.supplier_name)) {
+            lateReceivingSel = rcvSel;
+            updates.supplier_name = rcvSel.supplier_name;
+            supplierDirectoryService.ensureSupplierEntry(rcvSel.supplier_name, {
+              isTestMode: false,
+              notes: 'Auto-discovered from Warehouse Receiving System'
+            }).catch(() => { });
+          }
+        } catch { }
       }
-      if (supplierActiveIds.length > 0) {
-        batchUpdates.push(
-          supabase
-            .from('rma_reports')
-            .update({ ...commonFields, supplier_name: updates.supplier_name })
-            .in('id', supplierActiveIds)
-        );
+
+      const batchUpdates = [];
+      if (lateReceivingSel && (supplierPendingIds.length > 0 || supplierActiveIds.length > 0)) {
+        // Patch each supplier RMA individually so existing ai_document_metadata and po_number are preserved safely
+        const supplierTargets = eligibleReports.filter((rep) => rep && rep.rma_type === 'supplier_outbound' && rep.id != null);
+        for (const rep of supplierTargets) {
+          const isPendingAdmin = rep.status === 'pending_admin_details';
+          const prevMeta = (rep.ai_document_metadata && typeof rep.ai_document_metadata === 'object') ? rep.ai_document_metadata : {};
+          const repIsTest = isTestRecord(rep);
+          const dirMatch = supplierDirectoryService.findBySupplierName(lateReceivingSel.supplier_name, { isTestMode: repIsTest });
+          const nextMeta = {
+            ...prevMeta,
+            receiving_lookup: lateReceivingSel.receiving_lookup,
+            follow_up: {
+              ...(prevMeta.follow_up || {}),
+              supplier_name: lateReceivingSel.supplier_name,
+              ...(!prevMeta.follow_up?.supplier_email_to && dirMatch?.email_to ? { supplier_email_to: dirMatch.email_to } : {}),
+              ...(!prevMeta.follow_up?.supplier_email_cc && dirMatch?.email_cc ? { supplier_email_cc: dirMatch.email_cc } : {})
+            }
+          };
+          batchUpdates.push(
+            supabase
+              .from('rma_reports')
+              .update({
+                ...commonFields,
+                supplier_name: lateReceivingSel.supplier_name,
+                ...(!rep.po_number && lateReceivingSel.po_number ? { po_number: lateReceivingSel.po_number } : {}),
+                ai_document_metadata: nextMeta,
+                ...(isPendingAdmin ? { status: 'pending' } : {})
+              })
+              .eq('id', rep.id)
+          );
+        }
+      } else {
+        if (supplierPendingIds.length > 0) {
+          batchUpdates.push(
+            supabase
+              .from('rma_reports')
+              .update({ ...commonFields, supplier_name: updates.supplier_name, status: 'pending' })
+              .in('id', supplierPendingIds)
+          );
+        }
+        if (supplierActiveIds.length > 0) {
+          batchUpdates.push(
+            supabase
+              .from('rma_reports')
+              .update({ ...commonFields, supplier_name: updates.supplier_name })
+              .in('id', supplierActiveIds)
+          );
+        }
       }
       if (customerPendingIds.length > 0) {
         batchUpdates.push(
@@ -5650,8 +5729,23 @@ export const catalogService = {
       const verifiedQty = Number(prevMeta?.customer_pickup?.received_quantity || custRep.quantity || custRep.total_quantity || 1);
 
       // Only when explicitly forwarded to Supplier RTV should the resulting supplier_outbound record
-      // resolve a supplier_name (from the product catalog if available, otherwise 'Pending Assignment').
+      // resolve a supplier_name (prioritizing Warehouse Receiving System SKU lookup, then catalog, else 'Pending Assignment').
       let resolvedRtvSupplier = isRealSupplierName(custRep.supplier_name) ? custRep.supplier_name.trim() : '';
+      let rtvReceivingLookupMeta = null;
+      let resolvedRtvPoNumber = custRep.po_number || null;
+
+      if (!resolvedRtvSupplier && custRep.code) {
+        try {
+          const rcvSel = await receivingLookupService.resolveInitialSupplierForSku(custRep.code);
+          if (rcvSel?.matched && isRealSupplierName(rcvSel.supplier_name)) {
+            resolvedRtvSupplier = rcvSel.supplier_name.trim();
+            rtvReceivingLookupMeta = rcvSel.receiving_lookup;
+            if (!resolvedRtvPoNumber && rcvSel.po_number) {
+              resolvedRtvPoNumber = rcvSel.po_number;
+            }
+          }
+        } catch { }
+      }
       if (!resolvedRtvSupplier && custRep.barcode && !isUnlabeledBarcode(custRep.barcode)) {
         try {
           const matchedProd = await this.findProduct(custRep.barcode);
@@ -5662,6 +5756,32 @@ export const catalogService = {
         } catch { }
       }
       const finalRtvSupplier = resolvedRtvSupplier || 'Pending Assignment';
+
+      let rtvFollowUpMeta = null;
+      if (isRealSupplierName(finalRtvSupplier)) {
+        try {
+          await withTimeout(
+            supplierDirectoryService.loadDirectory({ isTestMode: recordIsTest }),
+            2000,
+            'Supplier directory load'
+          ).catch(() => { });
+          const dirMatch = supplierDirectoryService.findBySupplierName(finalRtvSupplier, { isTestMode: recordIsTest });
+          if (dirMatch) {
+            rtvFollowUpMeta = {
+              enabled: true,
+              started_at: nowIso,
+              supplier_name: finalRtvSupplier,
+              ...(dirMatch.email_to ? { supplier_email_to: String(dirMatch.email_to).trim() } : {}),
+              ...(dirMatch.email_cc ? { supplier_email_cc: String(dirMatch.email_cc).trim() } : {})
+            };
+          } else if (rtvReceivingLookupMeta) {
+            supplierDirectoryService.ensureSupplierEntry(finalRtvSupplier, {
+              isTestMode: recordIsTest,
+              notes: 'Auto-discovered from Warehouse Receiving System'
+            }).catch(() => { });
+          }
+        } catch { }
+      }
 
       const supplierPayload = {
         rma_number: newRtvNumber,
@@ -5685,7 +5805,7 @@ export const catalogService = {
         paperwork_photos: custRep.paperwork_photos || [],
         si_number: custRep.si_number || null,
         dr_number: custRep.dr_number || null,
-        po_number: custRep.po_number || null,
+        po_number: resolvedRtvPoNumber,
         invoice_dr_number: custRep.invoice_dr_number || null,
         expiry_date: custRep.expiry_date || null,
         batch_lot_number: custRep.batch_lot_number || null,
@@ -5701,6 +5821,8 @@ export const catalogService = {
         ai_document_metadata: {
           ...(recordIsTest ? { is_test: true, test_mode: true } : {}),
           ...(prevMeta.gps_address ? { gps_address: prevMeta.gps_address } : {}),
+          ...(rtvReceivingLookupMeta ? { receiving_lookup: rtvReceivingLookupMeta } : {}),
+          ...(rtvFollowUpMeta ? { follow_up: rtvFollowUpMeta } : {}),
           linked_customer_rma: {
             id: custRep.id,
             rma_number: custRep.rma_number,
