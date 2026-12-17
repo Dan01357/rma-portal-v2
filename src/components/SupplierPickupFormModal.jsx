@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X, Printer, Scissors, CheckCircle2, FileCheck2, FolderOpen, Layers, AlertTriangle } from 'lucide-react';
 import { printIsolatedElement } from '../utils/printIsolatedElement';
 import { buildPickupFormCopiesList } from '../utils/pickupFormPdf';
+import { formatDriverIdDisplay, getCutLineLabel } from '../utils/pickupFormDescriptors';
 import { COMPANY_PROFILES, resolveCompanyProfile } from '../utils/companyProfiles';
 import { getSignatorySettings } from '../utils/signatorySettings';
 import MissingUnitPriceGuardCard from './MissingUnitPriceGuardCard';
@@ -349,9 +350,7 @@ export default function SupplierPickupFormModal({
   const driverName = pickup.driver_name || customerPickup.driver_name || primaryReport.driver_name || '';
   const driverIdType = pickup.driver_id_type || '';
   const driverLicense = pickup.driver_license_no || '';
-  const formattedDriverIdDisplay = driverLicense
-    ? (driverIdType ? `${driverIdType}: ${driverLicense}` : driverLicense)
-    : (driverIdType ? `${driverIdType}: ___________________` : '__________________________');
+  const formattedDriverIdDisplay = formatDriverIdDisplay(driverIdType, driverLicense);
   const truckPlate = pickup.truck_plate || customerPickup.truck_plate || '';
   const customerPlateAndIdDisplay = [
     truckPlate ? `Plate: ${truckPlate}` : '',
@@ -1173,9 +1172,7 @@ export default function SupplierPickupFormModal({
                 <div className="flex-1 border-t-[1.5px] border-dashed border-black" />
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 border border-dashed border-black bg-white text-[8.5px] font-black uppercase tracking-widest text-black shrink-0">
                   <Scissors className="w-3 h-3" />
-                  {isCustomerStream
-                    ? '✂ Cut Here (50%) — Separate Company & Customer Copies'
-                    : '✂ Cut Here (50%) — Separate Company & Supplier Copies'}
+                  {getCutLineLabel(isCustomerStream)}
                 </span>
                 <div className="flex-1 border-t-[1.5px] border-dashed border-black" />
               </div>

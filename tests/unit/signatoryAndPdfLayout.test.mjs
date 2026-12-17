@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
-  buildPickupFormSignatureBoxes
+  buildPickupFormSignatureBoxes,
+  formatDriverIdDisplay,
+  getCutLineLabel
 } from '../../src/utils/pickupFormDescriptors.js';
 
 const ROOT = process.cwd();
@@ -133,12 +135,206 @@ test('Operational modals & email service remove conflated Head of Warehouse / Pr
   assert.doesNotMatch(cmTabSrc, /credit_issued_by:\s*pu\.finance_head\s*\|\|\s*pu\.processed_by/);
 });
 
-test('pickupFormPdf.js restores canvas state in drawBadge and measures compact overflow before rendering', () => {
+test('pickupFormPdf.js uses pure Vector PDF 1.4 engine without raster Canvas-to-JPEG rendering', () => {
   const pdfSrc = readSrc('src/utils/pickupFormPdf.js');
-  assert.match(pdfSrc, /function drawBadge[\s\S]*?ctx\.save\(\)[\s\S]*?ctx\.restore\(\)/);
+  assert.match(pdfSrc, /export function buildVectorPdfDocument/);
   assert.match(pdfSrc, /function canFitCompactDualCopy/);
   assert.match(pdfSrc, /function drawPageNumberFooter/);
   assert.match(pdfSrc, /export function generatePickupFormPdfAttachments/);
+  assert.doesNotMatch(pdfSrc, /toDataURL\(['"]image\/jpeg['"]/);
+});
+
+test('formatDriverIdDisplay & getCutLineLabel match printed form reference across streams', () => {
+  assert.equal(formatDriverIdDisplay("Driver's License (LTO)", ''), "Driver's License (LTO): ___________________");
+  assert.equal(formatDriverIdDisplay("Driver's License (LTO)", 'N01-23-456789'), "Driver's License (LTO): N01-23-456789");
+  assert.equal(formatDriverIdDisplay('', 'N01-23-456789'), 'N01-23-456789');
+  assert.equal(formatDriverIdDisplay('', ''), '__________________________');
+  assert.equal(getCutLineLabel(false), 'CUT HERE (50%) — SEPARATE COMPANY & SUPPLIER COPIES');
+  assert.equal(getCutLineLabel(true), 'CUT HERE (50%) — SEPARATE COMPANY & CUSTOMER COPIES');
+});
+
+test('Vector PDF engine generates crisp US Letter dual-copy & multi-page PDFs across all 4 form types', async () => {
+  const { build } = await import('esbuild');
+  const os = await import('node:os');
+  const tmpOut = path.join(os.tmpdir(), `pickup-form-pdf-test-${Date.now()}.mjs`);
+  try {
+    await build({
+      entryPoints: [path.join(ROOT, 'src/utils/pickupFormPdf.js')],
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      outfile: tmpOut,
+      define: { 'import.meta.env': '{}' }
+    });
+    const { pathToFileURL } = await import('node:url');
+    const { generatePickupFormPdfAttachments, MAX_PDF_BASE64_CHARS } = await import(pathToFileURL(tmpOut).href);
+
+    const baseSupplierReport = {
+      id: 'sup-1',
+      rma_number: 'RMA-TEST-2026-00287-RHY2P',
+      rma_type: 'supplier_outbound',
+      is_test_mode: true,
+      supplier_name: 'Super Shopping Market, Inc.',
+      product_name: "SS1235P UFC Swak'to Pack (Spaghetti Pasta 350g + Sweet Filipino with Parmesan Cheese Sauce 500g) x1",
+      sku: 'SS1235P',
+      quantity: 1,
+      unit_name: 'pc',
+      price: 72.69,
+      price_with_vat: 72.69,
+      expiry_date: '2026-12-17',
+      ai_document_metadata: {
+        our_company_name: 'PINGCON MARKETING CORPORATION',
+        supplier_pickup: {
+          disposition: 'supplier_debit',
+          claim_number: 'RTV-TEST-2026-0045-YLAT',
+          supplier_name: 'Super Shopping Market, Inc.',
+          truck_plate: 'TEST',
+          driver_name: 'test',
+          driver_id_type: "Driver's License (LTO)",
+          driver_license_no: '',
+          processed_by: 'Danilo Alvaro Jr.',
+          updated_at: '2026-12-17T05:54:00.000Z',
+          photos: {}
+        }
+      }
+    };
+
+    // 1. Single-item Supplier Debit Claim -> 1-page compact dual-copy vector PDF
+    const debitAttachments = generatePickupFormPdfAttachments({
+      report: baseSupplierReport,
+      isTestMode: true,
+      preparedByOverride: 'Danilo Alvaro Jr.'
+    });
+    assert.equal(debitAttachments.length, 1);
+    assert.equal(debitAttachments[0].pageCount, 1);
+    assert.ok(debitAttachments[0].filename.startsWith('Debit-Claim-Form-RTV-TEST-2026-0045-YLAT'));
+    assert.ok(debitAttachments[0].content.length < 60_000, 'Single-page vector PDF should stay compact');
+    assert.ok(debitAttachments[0].content.length < MAX_PDF_BASE64_CHARS);
+
+    const debitPdfText = Buffer.from(debitAttachments[0].content, 'base64').toString('latin1');
+    assert.ok(debitPdfText.startsWith('%PDF-1.4\n'));
+    assert.ok(debitPdfText.endsWith('%%EOF\n'));
+    assert.match(debitPdfText, /\/MediaBox \[0 0 612 792\]/);
+    assert.match(debitPdfText, /\/Count 1/);
+    assert.match(debitPdfText, /\/BaseFont \/Helvetica-Bold/);
+    assert.match(debitPdfText, /\/BaseFont \/ZapfDingbats/);
+    assert.doesNotMatch(debitPdfText, /\/DCTDecode/, 'Must emit crisp vector PDF, not rasterized JPEG');
+    assert.match(debitPdfText, /Driver's License \\\(LTO\\\): ___________________/);
+    assert.doesNotMatch(debitPdfText, /\[Driver's License \(LTO\)\]/);
+    assert.match(debitPdfText, /SEPARATE COMPANY & SUPPLIER COPIES/);
+
+    // 2. Supplier Replacement -> Replacement-Form-*.pdf
+    const supRepAttachments = generatePickupFormPdfAttachments({
+      report: {
+        ...baseSupplierReport,
+        ai_document_metadata: {
+          ...baseSupplierReport.ai_document_metadata,
+          supplier_pickup: {
+            ...baseSupplierReport.ai_document_metadata.supplier_pickup,
+            disposition: 'supplier_exchange',
+            claim_number: 'REP-TEST-2026-0012'
+          }
+        }
+      },
+      isTestMode: true
+    });
+    assert.equal(supRepAttachments.length, 1);
+    assert.ok(supRepAttachments[0].filename.startsWith('Replacement-Form-REP-TEST-2026-0012'));
+    const supRepText = Buffer.from(supRepAttachments[0].content, 'base64').toString('latin1');
+    assert.match(supRepText, /SUPPLIER REPLACEMENT \/ EXCHANGE & PICKUP FORM/);
+
+    // 3. Customer Credit Memo -> 1-page dual-copy with Finance Head, Warehouse Head & VAT breakdown
+    const custCreditReport = {
+      id: 'cust-1',
+      rma_number: 'RMA-2026-00501-CUST',
+      rma_type: 'customer_inbound',
+      store_branch: 'SM Hypermarket North EDSA',
+      customer_name: 'Super Shopping Market, Inc.',
+      product_name: 'Century Tuna Flakes in Oil 180g x 48',
+      sku: 'CT-180-48',
+      quantity: 2,
+      unit_name: 'cs',
+      pieces_per_case: 48,
+      price: 2150.4,
+      price_with_vat: 2150.4,
+      expiry_date: '2027-06-30',
+      ai_document_metadata: {
+        customer_pickup: {
+          destination_name: 'Super Shopping Market, Inc.',
+          destination_address: 'SM Hypermarket North EDSA, Quezon City'
+        },
+        supplier_pickup: {
+          disposition: 'customer_credit',
+          claim_number: 'CM-2026-0099',
+          processed_by: 'Maria Santos',
+          updated_at: '2026-12-17T06:15:00.000Z',
+          picked_up_at: '2026-12-17T06:15:00.000Z'
+        }
+      }
+    };
+    const custCreditAttachments = generatePickupFormPdfAttachments({
+      report: custCreditReport,
+      isTestMode: false,
+      financeHeadOverride: 'Analiza B. Benoza',
+      warehouseHeadOverride: 'Roberto Reyes'
+    });
+    assert.equal(custCreditAttachments.length, 1);
+    assert.equal(custCreditAttachments[0].pageCount, 1);
+    assert.ok(custCreditAttachments[0].filename.startsWith('Customer-Credit-Handover-Form-CM-2026-0099'));
+    const custCreditText = Buffer.from(custCreditAttachments[0].content, 'base64').toString('latin1');
+    assert.match(custCreditText, /CUSTOMER CREDIT MEMO & RETURN VALIDATION FORM/);
+    assert.match(custCreditText, /FINANCE HEAD/);
+    assert.match(custCreditText, /WAREHOUSE HEAD/);
+    assert.match(custCreditText, /Non-VAT Base:/);
+    assert.match(custCreditText, /SEPARATE COMPANY & CUSTOMER COPIES/);
+
+    // 4. Customer Replacement -> Customer-Buffer-Replacement-Form-*.pdf
+    const custRepAttachments = generatePickupFormPdfAttachments({
+      report: {
+        ...custCreditReport,
+        ai_document_metadata: {
+          ...custCreditReport.ai_document_metadata,
+          supplier_pickup: {
+            ...custCreditReport.ai_document_metadata.supplier_pickup,
+            disposition: 'customer_exchange',
+            claim_number: 'REP-2026-0088'
+          }
+        }
+      },
+      isTestMode: false
+    });
+    assert.equal(custRepAttachments.length, 1);
+    assert.ok(custRepAttachments[0].filename.startsWith('Customer-Buffer-Replacement-Form-REP-2026-0088'));
+    const custRepText = Buffer.from(custRepAttachments[0].content, 'base64').toString('latin1');
+    assert.match(custRepText, /CUSTOMER REPLACEMENT & HANDOVER VALIDATION FORM/);
+
+    // 5. Multi-item (20 items) overflow -> clean multi-page pagination with (Continued) & Page X of Y
+    const multiReports = Array.from({ length: 20 }, (_, i) => ({
+      ...baseSupplierReport,
+      id: `multi-${i + 1}`,
+      rma_number: `RMA-TEST-2026-${String(300 + i).padStart(5, '0')}-M${i + 1}`,
+      product_name: `SKU-${String(i + 1).padStart(3, '0')} Wholesale Sample Product Item #${i + 1} (Family Size Pack 500g x 12)`,
+      sku: `SKU-${String(i + 1).padStart(3, '0')}`,
+      quantity: (i % 5) + 1,
+      price: 125.5 + i * 10,
+      price_with_vat: 125.5 + i * 10,
+      expiry_date: `2027-0${(i % 9) + 1}-15`
+    }));
+    const multiAttachments = generatePickupFormPdfAttachments({
+      reports: multiReports,
+      isTestMode: true,
+      preparedByOverride: 'Danilo Alvaro Jr.'
+    });
+    assert.equal(multiAttachments.length, 1);
+    assert.ok(multiAttachments[0].pageCount >= 4, `Expected >=4 US Letter pages for 2 copies of 20 items, got ${multiAttachments[0].pageCount}`);
+    assert.ok(multiAttachments[0].content.length < MAX_PDF_BASE64_CHARS);
+    const multiText = Buffer.from(multiAttachments[0].content, 'base64').toString('latin1');
+    assert.match(multiText, /\\\(Continued\\\)/);
+    assert.match(multiText, /Page 1 of /);
+    assert.match(multiText, /TOTAL SUMMARY \\\(20 LINES\\\):/);
+  } finally {
+    if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut);
+  }
 });
 
 test('planPdfAttachmentChunks keeps single multi-page PDF when under limit and splits by copy/part on overflow', () => {

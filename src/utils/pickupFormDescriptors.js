@@ -64,6 +64,29 @@ export function resolvePickupFormDescriptor({
 }
 
 /**
+ * Shared Driver / Representative Valid PH Gov't ID formatter used by both
+ * `SupplierPickupFormModal.jsx` (browser print) and `pickupFormPdf.js` (emailed vector PDF)
+ * so both always render identical text (e.g. `Driver's License (LTO): ___________________`).
+ */
+export function formatDriverIdDisplay(driverIdType = '', driverLicense = '') {
+  const idType = String(driverIdType || '').trim();
+  const license = String(driverLicense || '').trim();
+  if (license) {
+    return idType ? `${idType}: ${license}` : license;
+  }
+  return idType ? `${idType}: ___________________` : '__________________________';
+}
+
+/**
+ * Shared 50% cut-line banner label for dual-copy US Letter sheets.
+ */
+export function getCutLineLabel(isCustomerStream = false) {
+  return isCustomerStream
+    ? 'CUT HERE (50%) — SEPARATE COMPANY & CUSTOMER COPIES'
+    : 'CUT HERE (50%) — SEPARATE COMPANY & SUPPLIER COPIES';
+}
+
+/**
  * Pure 3-column signature boxes builder for both Customer Hub and Supplier RTV forms.
  * - Customer Hub:
  *   1. FINANCE HEAD — Settings-managed read-only signatory (`customerSigners.financeHead`)

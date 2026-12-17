@@ -2343,3 +2343,17 @@ Each test scenario defines:
 - [ ] **TC-SMS-04 (Strict Test Mode Sandbox Phone Isolation)**
   * **Action**: In Test Mode with `Test Mode Sandbox Phone Number` blank, trigger an SMS fallback; then configure a sandbox number and trigger again.
   * **Expected Behavior**: Blank sandbox phone runs as a **0-credit dry-run** (Semaphore API not called). Configured sandbox phone routes strictly to the sandbox number with `[TEST] ` prefix and **never** texts any Live directory mobile number.
+
+---
+
+## Section: Vector PDF Email Attachment Parity & Multi-Page Pagination (Item #84)
+
+- [ ] **TC-PDF-01 (Single-Item Dual-Copy Visual Parity — All 4 Form Types)**
+  * **Action**: Trigger a pickup/resolution email for Supplier Debit Claim, Supplier Replacement, Customer Credit Memo, and Customer Replacement with 1 item and download the emailed `.pdf` attachment.
+  * **Expected Behavior**:
+    1. PDF opens at exact US Letter (`8.5" × 11"`) with razor-sharp selectable vector text (no fuzzy rasterized JPEG), crisp `₱` peso symbols, and compact file size (~10–20 KB).
+    2. Layout matches printed Save-as-PDF (`SupplierPickupFormModal`): centered letterhead/title, side-by-side badges, `Driver's License (LTO): ___________________` (never `[Driver's License (LTO)]`), centered 50% dashed scissors cut-line pill (`✂ CUT HERE (50%) — SEPARATE COMPANY & SUPPLIER COPIES` / `CUSTOMER COPIES`), and **zero awkward empty gap** between the item table and the 3-column signature boxes.
+
+- [ ] **TC-PDF-02 (Multi-Item Multi-Page Overflow Pagination)**
+  * **Action**: Process a consolidated batch with 15–20+ line items and download the emailed `.pdf` attachment.
+  * **Expected Behavior**: Automatically paginates cleanly across multiple US Letter pages per copy with `(Continued)` header strips, repeated 6-column table headers on overflow pages, `Page X of Y` footers, intact Totals + 3-Column Signatures block (never clipped or split), and compact file size well within SMTP / Vercel limits.

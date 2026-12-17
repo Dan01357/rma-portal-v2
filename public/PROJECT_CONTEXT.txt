@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-17T06:54:34.376Z
+Generated At: 2026-12-17T07:16:46.684Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -117,6 +117,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 245b6fe5c196d951d7f37befd424eb0b0d15dd161e7b9dfce15decfd3a3de7be.json
 │   │   │   │   │   │           ├── 27075ce1378be2aac03210dd216e5789121e1a72086a13275df210cfff2ec384.json
 │   │   │   │   │   │           ├── 2af226cef85410d643462ef6acdc5fdaf20be00dcf24fc86056da991deb698a5.json
+│   │   │   │   │   │           ├── 2b0d367137866b35b1e216de1da1ec58d7aa330e973e9a9f5eb97ef57b67c99a.json
 │   │   │   │   │   │           ├── 2bdc99db7a823cbdf1d4ffd7d5e9965f928f6a92f4e24f12043c5628c343a72a.json
 │   │   │   │   │   │           ├── 2f7c78eee1e0941fdfe8403d60cd3bd7ea411416f7827cc7a3ace700204de1f8.json
 │   │   │   │   │   │           ├── 343edba45815c2cdfab2cb7d325171fbebfb0fdb8834107f5560bfdcc39db4af.json
@@ -154,6 +155,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 90f82717b0a3865474e3414f5fd5c010e9cf5842faa3bd782acde2294220a311.json
 │   │   │   │   │   │           ├── 9154d2a3a5ccd1792747786b72f432ddbe19accc6251f4c9654601500cf4e140.json
 │   │   │   │   │   │           ├── 92fe0ed44821c2de15ad7e6e25307d59bb8186e9585a6aceb2c820beb474425e.json
+│   │   │   │   │   │           ├── 9533c23ded46b50091ba4864366a75b0a79c5f49229c3babf67d4471aa9168b1.json
 │   │   │   │   │   │           ├── 9578d90cac0803b7343d6965349fbf22dc4d07c0f7617db261447e14a129a5f9.json
 │   │   │   │   │   │           ├── 97c22503ab72af9ead31405e0c2a0721171f06caf5a68d209867579f49035f52.json
 │   │   │   │   │   │           ├── 97ea3cce4d9045d69d59aac9715987aff25549665a84b111203e07bce8efe533.json
@@ -175,6 +177,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── d7f73ff865760afaa1e4c6b625b23d5281a65f299ca24a6e4b00c1128996a4f7.json
 │   │   │   │   │   │           ├── d88cb003cc2dda07999acc336a3cd6cf6b20549cff3632a32a186ec7a31a65a4.json
 │   │   │   │   │   │           ├── d960d477cd485fa6f2b98bcb56ad199bf780a3926289f33bfcfeb6f5d329efa7.json
+│   │   │   │   │   │           ├── dc3fa470331c4eb9e57d2be2d9fde3373fd38e6ea078cdb1acbac454014033dd.json
 │   │   │   │   │   │           ├── de5f215a4b7905cb539d7e4d7ec20133104a1f9852b7674dc09139a507f75694.json
 │   │   │   │   │   │           ├── df49224805b1d7158f4638af787d8e586972bad791dfb5436957ecd25e956366.json
 │   │   │   │   │   │           ├── e0217a77e8e30f40cced217042dc56e9857bbb15b15741e8f751000ba21cd8da.json
@@ -419,6 +422,7 @@ rma-portal-v2/
 │   │   ├── 31-receiving-api-supplier-lookup.spec.js
 │   │   ├── 32-email-contact-latest-supplier-and-scoped-counts.spec.js
 │   │   ├── 32-sms-fallback-all-flows.spec.js
+│   │   ├── 33-vector-pdf-attachment-parity.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -5858,6 +5862,41 @@ Each test scenario defines:
 - [ ] **TC-EMAIL-01 (Public Portal Email-Only Contact & `Mail` Icon):** Open Public Portal → verify Section 3/4 reporter contact displays the **`Mail`** icon (no `Phone` icon), `type="email"`, and `"Email Address *"` placeholder. Enter a phone number (e.g., `09171234567`) → confirm inline error appears, `localStorage` does not persist it, and submission is blocked until a valid email address is entered.
 - [ ] **TC-SCOPE-01 (Stable `Supplier RTVs` KPI & Lazy-Loaded Archive/Trash + Sandbox):** Open Admin in Live Mode → verify the **Supplier RTVs** KPI count stays stable even after creating new Test Mode RMAs or archiving/trashing records. Confirm **Archive & Trash** and **Test Mode Sandbox** sidebar badges display accurate counts immediately (via zero-byte `HEAD` queries) while their row payloads only fetch when those tabs are clicked.
 
+
+---
+
+## Section: System-Wide Semaphore SMS Fallback Verification (Item #83)
+
+- [ ] **TC-SMS-01 (Email-Primary Cost Guard — No Double-Spend)**
+  * **Action**: Trigger any external supplier or customer notification (e.g., Customer Claim Rejected, Dispatch Pickup, Supplier Pickup, Weekly Report) for a contact that has BOTH a valid email address and a valid PH mobile (`09XXXXXXXXX`).
+  * **Expected Behavior**: Email is dispatched normally; **zero** Semaphore SMS requests are fired (0 credits spent).
+
+- [ ] **TC-SMS-02 (No-Email + Valid PH Mobile + External Toggles ON)**
+  * **Action**: Clear email for a contact with a valid PH mobile (`+63 917-XXX-XXXX` normalized to `0917XXXXXXX`), ensure Global party toggle, per-type toggle, and Directory contact toggle are ON, and trigger the workflow.
+  * **Expected Behavior**: Internal staff email sends normally AND a concise `<= 160`-char pure GSM-7 ASCII SMS is dispatched (1 Semaphore Standard credit) with an audit trail entry recorded on the RMA.
+
+- [ ] **TC-SMS-03 (External Delivery Controls Enforcement — Toggle OFF)**
+  * **Action**: Turn OFF either the Global Supplier/Customer switch, the specific notification type toggle (e.g. `rma_auto_disposed` default OFF or `customer_claim_rejected`), or the per-contact toggle in Supplier/Customer Directory.
+  * **Expected Behavior**: External SMS is strictly blocked (0 Semaphore calls, 0 credits) and modals display the exact policy block reason.
+
+- [ ] **TC-SMS-04 (Strict Test Mode Sandbox Phone Isolation)**
+  * **Action**: In Test Mode with `Test Mode Sandbox Phone Number` blank, trigger an SMS fallback; then configure a sandbox number and trigger again.
+  * **Expected Behavior**: Blank sandbox phone runs as a **0-credit dry-run** (Semaphore API not called). Configured sandbox phone routes strictly to the sandbox number with `[TEST] ` prefix and **never** texts any Live directory mobile number.
+
+---
+
+## Section: Vector PDF Email Attachment Parity & Multi-Page Pagination (Item #84)
+
+- [ ] **TC-PDF-01 (Single-Item Dual-Copy Visual Parity — All 4 Form Types)**
+  * **Action**: Trigger a pickup/resolution email for Supplier Debit Claim, Supplier Replacement, Customer Credit Memo, and Customer Replacement with 1 item and download the emailed `.pdf` attachment.
+  * **Expected Behavior**:
+    1. PDF opens at exact US Letter (`8.5" × 11"`) with razor-sharp selectable vector text (no fuzzy rasterized JPEG), crisp `₱` peso symbols, and compact file size (~10–20 KB).
+    2. Layout matches printed Save-as-PDF (`SupplierPickupFormModal`): centered letterhead/title, side-by-side badges, `Driver's License (LTO): ___________________` (never `[Driver's License (LTO)]`), centered 50% dashed scissors cut-line pill (`✂ CUT HERE (50%) — SEPARATE COMPANY & SUPPLIER COPIES` / `CUSTOMER COPIES`), and **zero awkward empty gap** between the item table and the 3-column signature boxes.
+
+- [ ] **TC-PDF-02 (Multi-Item Multi-Page Overflow Pagination)**
+  * **Action**: Process a consolidated batch with 15–20+ line items and download the emailed `.pdf` attachment.
+  * **Expected Behavior**: Automatically paginates cleanly across multiple US Letter pages per copy with `(Continued)` header strips, repeated 6-column table headers on overflow pages, `Page X of Y` footers, intact Totals + 3-Column Signatures block (never clipped or split), and compact file size well within SMTP / Vercel limits.
+
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
 --- START FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
@@ -5887,6 +5926,31 @@ Each test scenario defines:
 > - **Item #80 (2026-12-17):** **✅ FINISHED / COMPLETED** — Supplier RTV Milestone-Based 4-Step Email Workflow (Step 2 sent once at Day 1, silent Days 2–10, Step 3 Pickup + Step 4 Case Closed Thank You, or Day 11 Auto-Dispose), Default-OFF External Supplier Email Toggle for Auto-Dispose (`rma_auto_disposed`), Test Mode Accelerated Sandbox E2E Parity, and Supabase Free-Tier Egress Guardrails (two-phase minimal column scan + idle-cron write suppression) — verified with zero-egress Playwright (`tests/30-milestone-followup-and-auto-dispose-toggle.spec.js`, 1/1 passed), full unit suite (`tests/unit/*.test.mjs` + `tests/unit-test-sla-timer.mjs`, 117/117 passed), `npm run lint:undef` (0/154 errors), and `npm run build`.
 > - **Item #81 (2026-12-17):** **✅ FINISHED / COMPLETED** — Removed `Site Contact Email` UI & duplicate-email clutter across Customer Directory, Customer Pickup Dispatch, and Excel alert exports (retaining backward-compatible legacy read fallback), and added optional **Semaphore Standard-Tier SMS** fallback (`POST https://api.semaphore.co/api/v4/messages`, 1 credit per <= 160-char GSM-7 SMS, multiplexed into `api/send-email.js` to stay at 12/12 Vercel functions) with PH mobile normalization (`09XXXXXXXXX` / `+639XXXXXXXXX`), strict **Test Mode Sandbox Phone Number** isolation (0-credit dry-run when blank), and zero extra Supabase tables/polling — verified with zero-egress Playwright (`tests/28-multi-rma-dispatch-and-directory.spec.js`, 3/3 passed + Desktop/Mobile UX visual check), full unit suite (`tests/unit/*.test.mjs`, 119/119 passed), `npm run lint:undef` (0/156 errors), and `npm run build`.
 > - **Item #82 (2026-12-17):** **✅ FINISHED / COMPLETED** — Warehouse Receiving System API Integration (`GET /api/receiving?sku=<SKU>` multiplexed into `api/v1/products/[id].js` to stay at 12/12 Vercel functions, server-side only `RECEIVING_API_KEY` + 5-min in-memory LRU cache + 50 req/min rate-limit guard + 4s fail-open timeout, zero Supabase bulk sync): exact `items[].sku` supplier matching & deduplication, 1-supplier auto-assign + multi-supplier random initial pick with editable switcher (`QuickRMAActionModal` & `SupplierClaimsTab`) syncing `delivered_at`, `po_number`, and strictly isolated Live/Test Supplier Directory emails (auto-registering new supplier stubs), late-SKU lookup, and RMA email templates displaying Supplier Name, Delivered Date, and PO Number (retaining `"Pending Assignment"` without delivery date for unmatched / no-SKU RMAs) — verified with zero-egress Playwright (`tests/31-receiving-api-supplier-lookup.spec.js`, 1/1 passed), full unit suite (`tests/unit/*.test.mjs`, 0 failed suites including 4/4 in `receivingApiLookup.test.mjs`), `npm run lint:undef`, and `npm run build`.
+> - **Item #83 (2026-12-17):** **✅ FINISHED / COMPLETED** — System-Wide Semaphore Standard-Tier SMS Fallback across ALL 7 Supplier-facing and 6 Customer-facing external notification flows (Email-Primary rule: valid email + mobile → EMAIL ONLY / 0 SMS credits; no email + valid PH mobile → <= 160-char GSM-7 1-credit SMS fallback; unified 3-layer External Delivery Controls enforcement in `externalEmailPolicy.js` & `semaphoreSmsHandler.js`; strict Test Mode sandbox phone isolation with 0-credit dry-run when blank; double-SMS prevention on Supplier RTV pickup; zero new Supabase tables/queries; 12/12 Vercel functions preserved) — verified with zero-egress Playwright (`tests/32-sms-fallback-all-flows.spec.js`, 2/2 passed), full unit suite (`tests/unit/*.test.mjs`, 0 failed suites including 7/7 in `smsHelpersAndHandler.test.mjs`), `npm run lint:undef` (0/161 errors), and `npm run build`.
+> - **Item #84 (2026-12-17):** **✅ FINISHED / COMPLETED** — Pure-JS Vector PDF 1.4 Engine & Print/Email Visual Parity across all 4 emailed PDF form types (Supplier Debit Claim, Supplier Replacement, Customer Credit Memo, Customer Replacement) in `src/utils/pickupFormPdf.js` & `src/utils/pickupFormDescriptors.js`: replaces blurry Canvas-to-JPEG rasterization with razor-sharp US Letter (`612×792 pt`) vector typography, inline vector `₱` glyph, ZapfDingbats `✂` dashed cut-line pill, shared `Driver's License (LTO): ___________________` formatting, zero awkward whitespace gap above signature boxes, clean multi-page pagination with `(Continued)` + repeated table headers + `Page X of Y` footers + intact signature blocks, and ~95% smaller payloads (~12 KB single-page dual-copy, ~61 KB 6-page 20-item batch; 0 Supabase egress, 0 new npm dependencies, 12/12 Vercel functions) — visually verified against `docs/from save as pdf in print.pdf`, verified with zero-egress Playwright (`tests/33-vector-pdf-attachment-parity.spec.js`, 1/1 passed), full unit suite (`tests/unit/*.test.mjs`, 125/125 passed including 9/9 in `signatoryAndPdfLayout.test.mjs`), `npm run lint:undef` (0/161 errors), and `npm run build`.
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-17 (Item #84 — SKIP)
+- **Status:** ✅ Visually verified against `docs/from save as pdf in print.pdf` + verified via zero-egress Playwright (`tests/33-vector-pdf-attachment-parity.spec.js`, 1/1 passed), full Unit Suite (`tests/unit/*.test.mjs`, 125/125 passed including 9/9 in `signatoryAndPdfLayout.test.mjs`), `npm run lint:undef` (0/161 errors), and production build (`npm run build`)
+
+### 84. Pure-JS Vector PDF 1.4 Engine & Print/Email Layout Parity (All 4 Form Streams + Clean Multi-Page Pagination)
+- **Files Changed:** `src/utils/pickupFormPdf.js`, `src/utils/pickupFormDescriptors.js`, `src/components/SupplierPickupFormModal.jsx`, `tests/unit/signatoryAndPdfLayout.test.mjs`, `tests/33-vector-pdf-attachment-parity.spec.js`, `docs/PLAYWRIGHT_VERIFICATION_QUEUE.md`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`
+- **What to Verify with Playwright:**
+  1. **Single-Item Dual-Copy Vector PDF:** Confirm `generatePickupFormPdfAttachments()` emits a valid 1-page `%PDF-1.4` US Letter (`/MediaBox [0 0 612 792]`) vector document (`/Helvetica-Bold`, `/Courier-Bold`, `/ZapfDingbats`, zero `/DCTDecode` raster images), `< 60 KB` base64 payload, `Driver's License (LTO): ___________________` formatting, dashed scissors cut-line (`SEPARATE COMPANY & SUPPLIER COPIES` / `CUSTOMER COPIES`), and zero awkward empty whitespace gap above the 3-column signature block.
+  2. **Multi-Item Multi-Page Overflow Pagination:** Confirm an 18–20 item consolidated batch automatically promotes to separated US Letter full pages with `(Continued)` banners, repeated 6-column table headers, `Page X of Y` footers, intact Totals + Signatures block, and stays well within `MAX_PDF_BASE64_CHARS`.
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-17 (Item #83 — SKIP)
+- **Status:** ✅ Verified via zero-egress Playwright (`tests/32-sms-fallback-all-flows.spec.js`, 2/2 passed), full Unit Suite (`tests/unit/smsHelpersAndHandler.test.mjs` 7/7 + all `tests/unit/*.test.mjs`, 0 failed suites), `npm run lint:undef` (0/161 errors), and production build (`npm run build`)
+
+### 83. System-Wide Semaphore Standard-Tier SMS Fallback (All 7 Supplier & 6 Customer External Flows)
+- **Files Changed:** `src/utils/externalEmailPolicy.js`, `src/utils/smsHelpers.js`, `src/utils/followUpWorkflow.js`, `api/_lib/semaphoreSmsHandler.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/weeklySupplierReportHandler.js`, `src/services/notificationService.js`, `src/services/inviteService.js`, `src/components/ExternalEmailDeliveryCard.jsx`, `src/components/CustomerRejectClaimModal.jsx`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/components/SupplierFollowUpModal.jsx`, `src/components/SettingsTab.jsx`, `tests/unit/smsHelpersAndHandler.test.mjs`, `tests/28-multi-rma-dispatch-and-directory.spec.js`, `tests/32-sms-fallback-all-flows.spec.js`, `docs/PLAYWRIGHT_VERIFICATION_QUEUE.md`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`
+- **What to Verify with Playwright:**
+  1. **Email-Primary Cost Guard:** Reject a Customer Hub RMA whose customer has BOTH an email and valid PH mobile (`09181111111`) → assert `[data-testid="reject-sms-fallback-notice"]` is hidden, email fires (`customer_claim_rejected`), and `POST /api/send-email?action=send-sms` is **NOT** called (0 credits).
+  2. **No-Email + Valid PH Mobile + Toggles ON:** Reject a Customer Hub RMA with blank email and valid PH mobile (`09182222222`) → assert `[data-testid="reject-sms-fallback-notice"]` shows `1-Credit SMS Fallback Ready`, and submitting fires `POST /api/send-email?action=send-sms` with `<= 160`-char GSM-7 payload, `partyType: 'customer'`, and `emailType: 'customer_claim_rejected'`.
+  3. **External Delivery Control Toggle OFF:** With `customer_claim_rejected` toggled OFF in `ExternalEmailDeliveryCard`, assert `[data-testid="reject-sms-fallback-notice"]` displays `SMS Fallback Blocked` and submitting fires 0 SMS calls (0 credits) while internal email still sends.
 
 ---
 
@@ -7947,6 +8011,42 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 4. **Supabase Free-Tier Egress & Security Guardrails:**
    - `RECEIVING_API_BASE_URL` and `RECEIVING_API_KEY` are stored strictly in server-side env vars (`.env.local` + Vercel Environment Variables — never `VITE_*`).
    - Zero bulk sync and zero new Supabase tables: on-demand lookup with 5-minute in-memory LRU cache (250 SKUs), in-flight deduplication, 50 req/min rate-limit guard, and 4s fail-open timeout.
+
+
+---
+
+## Appendix: System-Wide Semaphore Standard-Tier SMS Fallback (Item #83)
+
+To ensure suppliers and customers without email addresses still receive timely RMA notifications while strictly minimizing SMS credit costs, Semaphore Standard-Tier SMS fallback (`POST https://api.semaphore.co/api/v4/messages`, 1 credit per `<= 160`-char GSM-7 ASCII message) is enforced across **all 7 Supplier-facing and 6 Customer-facing external notification flows**:
+
+1. **Email-Primary Cost-Saving Rule:**
+   - **Valid external email present + mobile number present** → **Email ONLY** (0 SMS credits spent).
+   - **No external email + valid PH mobile (`09XXXXXXXXX` / `+639XXXXXXXXX`)** → **1-credit SMS fallback** alongside normal internal staff email.
+   - **Neither email nor valid PH mobile** → no external SMS; internal staff emails still send normally.
+2. **Unified External Delivery Controls (`Settings → External Email Delivery Controls`):**
+   - External SMS strictly obeys the exact same 3-layer gate as external email: Global party master switch (`supplierExternalEmailsEnabled` / `customerExternalEmailsEnabled`), Per-notification-type toggle (including default-OFF `rma_auto_disposed`), and Per-contact `email_enabled` toggle in Supplier/Customer Directory.
+3. **Strict Test Mode Isolation:**
+   - In Test Mode, live supplier/customer mobile numbers are **never** texted. SMS routes exclusively to `test_sandbox_phone` with `[TEST] ` prefix, or runs as a **0-credit dry-run** when `test_sandbox_phone` is blank.
+4. **Covered Flows:**
+   - **7 Supplier Types:** `weekly_supplier_report`, `supplier_followup`, `pickup_debit_claim`, `pickup_replacement`, `followup_closed` (deduplicated against pickup SMS on same handover), `rma_auto_disposed` (default OFF), `supplier_invite`.
+   - **6 Customer Types:** `customer_pickup_dispatch`, `customer_warehouse_arrival`, `customer_credit_memo`, `customer_replacement`, `customer_claim_rejected`, `customer_invite`.
+
+
+---
+
+## Appendix: Pure-JS Vector PDF 1.4 Email Attachments & Print Parity (Item #84)
+
+All emailed PDF attachments across the system — **Supplier Debit Claim** (`Debit-Claim-Form-*.pdf`), **Supplier Replacement** (`Replacement-Form-*.pdf`), **Customer Credit Memo** (`Customer-Credit-Handover-Form-*.pdf`), and **Customer Replacement** (`Customer-Buffer-Replacement-Form-*.pdf`) — are generated by a zero-dependency pure-JS **Vector PDF 1.4 engine** (`src/utils/pickupFormPdf.js` + shared formatting helpers in `src/utils/pickupFormDescriptors.js`):
+
+1. **Exact Visual Parity with Printed US Letter Forms (`8.5" × 11"` / `612 × 792 pt`):**
+   - Crisp selectable vector typography (`Helvetica`, `Helvetica-Bold`, `Courier`, `Courier-Bold`, `ZapfDingbats`) with an inline vector `₱` (Peso) glyph — eliminating blurry rasterized Canvas-to-JPEG output.
+   - Tight, proportionate outer copy frames with signatures positioned cleanly below the item summary table (zero awkward empty whitespace voids).
+   - Shared `formatDriverIdDisplay()` (`Driver's License (LTO): ___________________`) and dashed 50% scissors cut-line pill (`✂ CUT HERE (50%) — SEPARATE COMPANY & SUPPLIER COPIES` / `CUSTOMER COPIES`).
+2. **Automatic Clean Multi-Page Pagination:**
+   - 2-copy forms that fit comfortably within half-sheet bounds render on **1 US Letter dual-copy page** with the centered 50% cut-line.
+   - Multi-item or multi-copy batches that exceed half-sheet bounds automatically paginate across full US Letter pages with `(Continued)` header strips, repeated 6-column table headers, `Page X of Y` footers, and an atomic Totals + 3-Column Signatures block that never splits or clips.
+3. **Compact Payloads & Infrastructure Limits:**
+   - Typical single-item dual-copy PDFs are **~12 KB** (~95% smaller than prior JPEG PDFs) and 20-item 6-page batches are **~61 KB**, staying far below `MAX_PDF_BASE64_CHARS` (2.4M chars), Vercel's 4.5 MB body limit, and Gmail SMTP limits with **0 Supabase egress** and **12/12 Vercel functions**.
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -80474,6 +80574,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X, Printer, Scissors, CheckCircle2, FileCheck2, FolderOpen, Layers, AlertTriangle } from 'lucide-react';
 import { printIsolatedElement } from '../utils/printIsolatedElement';
 import { buildPickupFormCopiesList } from '../utils/pickupFormPdf';
+import { formatDriverIdDisplay, getCutLineLabel } from '../utils/pickupFormDescriptors';
 import { COMPANY_PROFILES, resolveCompanyProfile } from '../utils/companyProfiles';
 import { getSignatorySettings } from '../utils/signatorySettings';
 import MissingUnitPriceGuardCard from './MissingUnitPriceGuardCard';
@@ -80821,9 +80922,7 @@ export default function SupplierPickupFormModal({
   const driverName = pickup.driver_name || customerPickup.driver_name || primaryReport.driver_name || '';
   const driverIdType = pickup.driver_id_type || '';
   const driverLicense = pickup.driver_license_no || '';
-  const formattedDriverIdDisplay = driverLicense
-    ? (driverIdType ? `${driverIdType}: ${driverLicense}` : driverLicense)
-    : (driverIdType ? `${driverIdType}: ___________________` : '__________________________');
+  const formattedDriverIdDisplay = formatDriverIdDisplay(driverIdType, driverLicense);
   const truckPlate = pickup.truck_plate || customerPickup.truck_plate || '';
   const customerPlateAndIdDisplay = [
     truckPlate ? `Plate: ${truckPlate}` : '',
@@ -81645,9 +81744,7 @@ export default function SupplierPickupFormModal({
                 <div className="flex-1 border-t-[1.5px] border-dashed border-black" />
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 border border-dashed border-black bg-white text-[8.5px] font-black uppercase tracking-widest text-black shrink-0">
                   <Scissors className="w-3 h-3" />
-                  {isCustomerStream
-                    ? '✂ Cut Here (50%) — Separate Company & Customer Copies'
-                    : '✂ Cut Here (50%) — Separate Company & Supplier Copies'}
+                  {getCutLineLabel(isCustomerStream)}
                 </span>
                 <div className="flex-1 border-t-[1.5px] border-dashed border-black" />
               </div>
@@ -114696,6 +114793,29 @@ export function resolvePickupFormDescriptor({
 }
 
 /**
+ * Shared Driver / Representative Valid PH Gov't ID formatter used by both
+ * `SupplierPickupFormModal.jsx` (browser print) and `pickupFormPdf.js` (emailed vector PDF)
+ * so both always render identical text (e.g. `Driver's License (LTO): ___________________`).
+ */
+export function formatDriverIdDisplay(driverIdType = '', driverLicense = '') {
+  const idType = String(driverIdType || '').trim();
+  const license = String(driverLicense || '').trim();
+  if (license) {
+    return idType ? `${idType}: ${license}` : license;
+  }
+  return idType ? `${idType}: ___________________` : '__________________________';
+}
+
+/**
+ * Shared 50% cut-line banner label for dual-copy US Letter sheets.
+ */
+export function getCutLineLabel(isCustomerStream = false) {
+  return isCustomerStream
+    ? 'CUT HERE (50%) — SEPARATE COMPANY & CUSTOMER COPIES'
+    : 'CUT HERE (50%) — SEPARATE COMPANY & SUPPLIER COPIES';
+}
+
+/**
  * Pure 3-column signature boxes builder for both Customer Hub and Supplier RTV forms.
  * - Customer Hub:
  *   1. FINANCE HEAD — Settings-managed read-only signatory (`customerSigners.financeHead`)
@@ -114779,22 +114899,66 @@ import { resolveCompanyProfile } from './companyProfiles.js';
 import { getSignatorySettings } from './signatorySettings.js';
 import {
   resolvePickupFormDescriptor,
-  buildPickupFormSignatureBoxes
+  buildPickupFormSignatureBoxes,
+  formatDriverIdDisplay,
+  getCutLineLabel
 } from './pickupFormDescriptors.js';
 
-export { resolvePickupFormDescriptor, buildPickupFormSignatureBoxes };
+export {
+  resolvePickupFormDescriptor,
+  buildPickupFormSignatureBoxes,
+  formatDriverIdDisplay,
+  getCutLineLabel
+};
 
-const PAGE_W = 1700; // 8.5 in * 200 dpi
-const PAGE_H = 2200; // 11.0 in * 200 dpi
-const PDF_W = 612;   // 8.5 in * 72 pt
-const PDF_H = 792;   // 11.0 in * 72 pt
+// Strict US Letter Portrait (8.5" x 11.0") in PostScript points (72 pt = 1 in)
+export const PDF_W = 612;
+export const PDF_H = 792;
+const PAGE_W = 1700; // Legacy pixel constant preserved for buildPdfFromJpegPages backward compatibility
+const PAGE_H = 2200;
 
-const MARGIN_X = 76;
-const CONTENT_W = PAGE_W - MARGIN_X * 2; // 1548 px
+const MARGIN_X = 28.8; // 0.4 in
+const CONTENT_W = PDF_W - MARGIN_X * 2; // 554.4 pt (7.7 in)
+const COMPACT_TOP_START_Y = 26;
+const COMPACT_CUT_Y = PDF_H / 2; // 396 pt (exact 50% of 11" US Letter)
+const COMPACT_HALF_MAX_H = 342; // 4.75 in max per compact copy (leaves 28 pt around cut line + 26 pt page margin)
+const COMPACT_BOTTOM_START_Y = COMPACT_CUT_Y + 28; // 424 pt
 
 // Safe Base64 cap per PDF (~1.8 MB binary) to stay well within Vercel 4.5 MB JSON body & SMTP limits
 export const MAX_PDF_BASE64_CHARS = 2_400_000;
-const ADAPTIVE_JPEG_QUALITIES = [0.82, 0.72, 0.62];
+const ADAPTIVE_JPEG_QUALITIES = [1.0];
+
+// Standard Adobe AFM glyph widths (1/1000 em) for ASCII 32..126
+const HELVETICA_WIDTHS = [
+  278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+  1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+  667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+  333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+  556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584
+];
+
+const HELVETICA_BOLD_WIDTHS = [
+  278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,
+  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
+  975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778,
+  667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
+  333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611,
+  611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584
+];
+
+// Unicode -> WinAnsiEncoding byte map for characters above 0x7E
+const UNICODE_TO_WINANSI = {
+  0x2014: 0x97, // em dash —
+  0x2013: 0x96, // en dash –
+  0x2022: 0x95, // bullet •
+  0x2018: 0x91, // left single quote ‘
+  0x2019: 0x92, // right single quote ’
+  0x201c: 0x93, // left double quote “
+  0x201d: 0x94, // right double quote ”
+  0x2026: 0x85, // ellipsis …
+  0x2122: 0x99  // trademark ™
+};
 
 const isPlaceholderSupplier = (val) => {
   const s = String(val || '').trim().toLowerCase();
@@ -114865,6 +115029,9 @@ export function buildPickupFormCopiesList({
 }
 
 function uint8ToBase64(bytes) {
+  if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
+    return Buffer.from(bytes).toString('base64');
+  }
   const chunkSize = 0x8000;
   let binary = '';
   for (let i = 0; i < bytes.length; i += chunkSize) {
@@ -114874,19 +115041,308 @@ function uint8ToBase64(bytes) {
   return btoa(binary);
 }
 
-function base64ToUint8(b64) {
-  const bin = atob(b64);
-  const len = bin.length;
+function asciiToBytes(str) {
+  const len = str.length;
   const out = new Uint8Array(len);
   for (let i = 0; i < len; i++) {
-    out[i] = bin.charCodeAt(i);
+    out[i] = str.charCodeAt(i) & 0xff;
+  }
+  return out;
+}
+
+function fmtNum(n) {
+  if (!Number.isFinite(n)) return '0';
+  const rounded = Math.round(n * 100) / 100;
+  return Object.is(rounded, -0) ? '0' : String(rounded);
+}
+
+// Convert top-down Y (0 = top of US Letter page) to PDF bottom-up Y
+function py(topY) {
+  return PDF_H - topY;
+}
+
+function getCharWidth1000(code, fontKey) {
+  if (fontKey === 'F3' || fontKey === 'F4') return 600; // Courier / Courier-Bold monospace
+  if (fontKey === 'F5') return 790; // ZapfDingbats scissors glyph
+  const table = fontKey === 'F2' ? HELVETICA_BOLD_WIDTHS : HELVETICA_WIDTHS;
+  if (code >= 32 && code <= 126) return table[code - 32];
+  if (code === 0x20b1) return (fontKey === 'F2' ? 667 : 667) + 40; // Vector Peso ₱
+  if (code === 0x2014) return 1000; // —
+  if (code === 0x2013) return 556;  // –
+  if (code === 0x2022) return 350;  // •
+  if (code === 0x00d7) return 584;  // ×
+  if (code === 0x2018 || code === 0x2019) return fontKey === 'F2' ? 278 : 222;
+  if (code === 0x201c || code === 0x201d) return fontKey === 'F2' ? 500 : 333;
+  if (code === 0x00f1) return fontKey === 'F2' ? 611 : 556; // ñ
+  if (code === 0x00d1) return 722; // Ñ
+  return 556;
+}
+
+function measureVectorText(text, fontKey = 'F1', fontSize = 10) {
+  const str = String(text ?? '');
+  let total = 0;
+  for (let i = 0; i < str.length; i++) {
+    total += getCharWidth1000(str.charCodeAt(i), fontKey);
+  }
+  return (total / 1000) * fontSize;
+}
+
+function wrapVectorText(text, fontKey, fontSize, maxWidth) {
+  const str = String(text ?? '');
+  if (!str) return [''];
+  const paragraphs = str.split(/\r?\n/);
+  const lines = [];
+
+  for (const para of paragraphs) {
+    const words = para.split(/\s+/).filter(Boolean);
+    if (words.length === 0) {
+      lines.push('');
+      continue;
+    }
+    let current = '';
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (measureVectorText(candidate, fontKey, fontSize) <= maxWidth) {
+        current = candidate;
+      } else {
+        if (current) lines.push(current);
+        if (measureVectorText(word, fontKey, fontSize) <= maxWidth) {
+          current = word;
+        } else {
+          let chunk = '';
+          for (const ch of word) {
+            if (measureVectorText(chunk + ch, fontKey, fontSize) > maxWidth && chunk) {
+              lines.push(chunk);
+              chunk = ch;
+            } else {
+              chunk += ch;
+            }
+          }
+          current = chunk;
+        }
+      }
+    }
+    if (current) lines.push(current);
+  }
+  return lines.length > 0 ? lines : [''];
+}
+
+function encodePdfWinAnsiLiteral(str) {
+  let out = '(';
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i);
+    let b;
+    if (code >= 0x20 && code <= 0x7e) {
+      b = code;
+    } else if (UNICODE_TO_WINANSI[code] !== undefined) {
+      b = UNICODE_TO_WINANSI[code];
+    } else if (code >= 0xa0 && code <= 0xff) {
+      b = code;
+    } else {
+      b = 0x3f; // '?'
+    }
+    if (b === 0x28 || b === 0x29 || b === 0x5c) {
+      out += '\\' + String.fromCharCode(b);
+    } else if (b >= 0x20 && b <= 0x7e) {
+      out += String.fromCharCode(b);
+    } else {
+      out += '\\' + b.toString(8).padStart(3, '0');
+    }
+  }
+  out += ')';
+  return out;
+}
+
+/**
+ * Draws crisp vector text at top-down coordinates (x, topY).
+ * Handles alignment ('left' | 'center' | 'right'), optional horizontal auto-fit (`maxWidth`),
+ * and renders `₱` (U+20B1) as a razor-sharp vector P with dual horizontal crossbars.
+ */
+function drawVectorText(ops, text, x, topY, {
+  font = 'F1',
+  size = 9,
+  align = 'left',
+  maxWidth = null
+} = {}) {
+  const str = String(text ?? '');
+  if (!str) return;
+
+  let effectiveSize = size;
+  let measuredW = measureVectorText(str, font, effectiveSize);
+  if (maxWidth && measuredW > maxWidth && measuredW > 0) {
+    effectiveSize = Math.max(4.5, size * (maxWidth / measuredW));
+    measuredW = measureVectorText(str, font, effectiveSize);
+  }
+
+  let drawX = x;
+  if (align === 'center') drawX = x - measuredW / 2;
+  else if (align === 'right') drawX = x - measuredW;
+
+  // Baseline sits ~0.78 * fontSize below topY for standard Helvetica/Courier cap-height alignment
+  const baselineY = py(topY + effectiveSize * 0.78);
+
+  if (!str.includes('\u20B1')) {
+    ops.push(`BT /${font} ${fmtNum(effectiveSize)} Tf 1 0 0 1 ${fmtNum(drawX)} ${fmtNum(baselineY)} Tm ${encodePdfWinAnsiLiteral(str)} Tj ET`);
+    return;
+  }
+
+  // Split around Philippine Peso sign ₱ (U+20B1) and draw crisp vector P + dual crossbars inline
+  const segments = str.split('\u20B1');
+  const isBold = font === 'F2' || font === 'F4';
+  const pGlyphW = (getCharWidth1000(80, font) / 1000) * effectiveSize; // 'P'
+  const pesoAdvance = (getCharWidth1000(0x20b1, font) / 1000) * effectiveSize;
+  const barThickness = Math.max(0.42, effectiveSize * (isBold ? 0.078 : 0.062));
+  let curX = drawX;
+
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    if (seg) {
+      ops.push(`BT /${font} ${fmtNum(effectiveSize)} Tf 1 0 0 1 ${fmtNum(curX)} ${fmtNum(baselineY)} Tm ${encodePdfWinAnsiLiteral(seg)} Tj ET`);
+      curX += measureVectorText(seg, font, effectiveSize);
+    }
+    if (i < segments.length - 1) {
+      ops.push(`BT /${font} ${fmtNum(effectiveSize)} Tf 1 0 0 1 ${fmtNum(curX)} ${fmtNum(baselineY)} Tm (P) Tj ET`);
+      const barX1 = curX - effectiveSize * 0.05;
+      const barX2 = curX + pGlyphW + effectiveSize * 0.03;
+      const bar1Y = baselineY + effectiveSize * 0.56;
+      const bar2Y = baselineY + effectiveSize * 0.42;
+      ops.push(
+        `q ${fmtNum(barThickness)} w 0 G ` +
+        `${fmtNum(barX1)} ${fmtNum(bar1Y)} m ${fmtNum(barX2)} ${fmtNum(bar1Y)} l S ` +
+        `${fmtNum(barX1)} ${fmtNum(bar2Y)} m ${fmtNum(barX2)} ${fmtNum(bar2Y)} l S Q`
+      );
+      curX += pesoAdvance;
+    }
+  }
+}
+
+function drawRect(ops, x, topY, w, h, lineWidth = 1.0, fillWhite = false) {
+  const bottomY = py(topY + h);
+  if (fillWhite) {
+    ops.push(`q 1 g ${fmtNum(x)} ${fmtNum(bottomY)} ${fmtNum(w)} ${fmtNum(h)} re f Q`);
+  }
+  if (lineWidth > 0) {
+    ops.push(`q ${fmtNum(lineWidth)} w 0 G ${fmtNum(x)} ${fmtNum(bottomY)} ${fmtNum(w)} ${fmtNum(h)} re S Q`);
+  }
+}
+
+function drawDashedRect(ops, x, topY, w, h, lineWidth = 0.9, dash = [3, 2], fillWhite = true) {
+  const bottomY = py(topY + h);
+  if (fillWhite) {
+    ops.push(`q 1 g ${fmtNum(x)} ${fmtNum(bottomY)} ${fmtNum(w)} ${fmtNum(h)} re f Q`);
+  }
+  ops.push(`q ${fmtNum(lineWidth)} w [${dash.join(' ')}] 0 d 0 G ${fmtNum(x)} ${fmtNum(bottomY)} ${fmtNum(w)} ${fmtNum(h)} re S Q`);
+}
+
+function drawLine(ops, x1, topY1, x2, topY2, lineWidth = 1.0) {
+  ops.push(`q ${fmtNum(lineWidth)} w 0 G ${fmtNum(x1)} ${fmtNum(py(topY1))} m ${fmtNum(x2)} ${fmtNum(py(topY2))} l S Q`);
+}
+
+function drawDashedLine(ops, x1, topY1, x2, topY2, lineWidth = 1.1, dash = [4, 3]) {
+  ops.push(`q ${fmtNum(lineWidth)} w [${dash.join(' ')}] 0 d 0 G ${fmtNum(x1)} ${fmtNum(py(topY1))} m ${fmtNum(x2)} ${fmtNum(py(topY2))} l S Q`);
+}
+
+/**
+ * Assemble valid PDF 1.4 vector document bytes from an array of PDF content streams (612x792 US Letter).
+ * Uses built-in Type 1 vector fonts (/F1 Helvetica, /F2 Helvetica-Bold, /F3 Courier, /F4 Courier-Bold, /F5 ZapfDingbats).
+ * Exported for deterministic unit verification in Node.
+ */
+export function buildVectorPdfDocument(pageStreams = []) {
+  if (!Array.isArray(pageStreams) || pageStreams.length === 0) {
+    return new Uint8Array(0);
+  }
+
+  const parts = [];
+  let byteLen = 0;
+  const pushBytes = (u8) => {
+    parts.push(u8);
+    byteLen += u8.length;
+  };
+  const pushStr = (str) => pushBytes(asciiToBytes(str));
+
+  // Header + binary marker recommended by PDF 1.4 specification
+  pushStr('%PDF-1.4\n');
+  pushBytes(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+
+  // Object allocation:
+  // 1 = Catalog, 2 = Pages, 3..7 = Shared Fonts (/F1../F5)
+  // For each page i: pageObjId = 8 + i*2, contentObjId = 9 + i*2
+  const pageCount = pageStreams.length;
+  const totalObjs = 7 + pageCount * 2;
+  const offsets = new Array(totalObjs + 1).fill(0);
+
+  const pageKidsRefs = [];
+  for (let i = 0; i < pageCount; i++) {
+    pageKidsRefs.push(`${8 + i * 2} 0 R`);
+  }
+
+  offsets[1] = byteLen;
+  pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+  offsets[2] = byteLen;
+  pushStr(`2 0 obj\n<< /Type /Pages /Kids [ ${pageKidsRefs.join(' ')} ] /Count ${pageCount} >>\nendobj\n`);
+
+  offsets[3] = byteLen;
+  pushStr('3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n');
+
+  offsets[4] = byteLen;
+  pushStr('4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n');
+
+  offsets[5] = byteLen;
+  pushStr('5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>\nendobj\n');
+
+  offsets[6] = byteLen;
+  pushStr('6 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>\nendobj\n');
+
+  offsets[7] = byteLen;
+  pushStr('7 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>\nendobj\n');
+
+  const fontResDict = '/Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R >>';
+
+  for (let i = 0; i < pageCount; i++) {
+    const streamStr = String(pageStreams[i] || '');
+    const streamBytes = asciiToBytes(streamStr);
+    const pageObjId = 8 + i * 2;
+    const contentObjId = 9 + i * 2;
+
+    offsets[pageObjId] = byteLen;
+    pushStr(
+      `${pageObjId} 0 obj\n` +
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF_W} ${PDF_H}] ` +
+      `/Resources << ${fontResDict} >> ` +
+      `/Contents ${contentObjId} 0 R >>\nendobj\n`
+    );
+
+    offsets[contentObjId] = byteLen;
+    pushStr(`${contentObjId} 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n`);
+    pushBytes(streamBytes);
+    pushStr('\nendstream\nendobj\n');
+  }
+
+  const xrefOffset = byteLen;
+  pushStr(`xref\n0 ${totalObjs + 1}\n`);
+  pushStr('0000000000 65535 f \n');
+  for (let id = 1; id <= totalObjs; id++) {
+    const offStr = String(offsets[id]).padStart(10, '0');
+    pushStr(`${offStr} 00000 n \n`);
+  }
+
+  pushStr(
+    `trailer\n<< /Size ${totalObjs + 1} /Root 1 0 R >>\n` +
+    `startxref\n${xrefOffset}\n%%EOF\n`
+  );
+
+  const out = new Uint8Array(byteLen);
+  let pos = 0;
+  for (let i = 0; i < parts.length; i++) {
+    out.set(parts[i], pos);
+    pos += parts[i].length;
   }
   return out;
 }
 
 /**
- * Assemble valid PDF 1.4 binary bytes from JPEG page buffers (612x792 US Letter pt).
- * Exported for deterministic unit verification in Node.
+ * Legacy helper preserved for backward compatibility with existing unit tests.
  */
 export function buildPdfFromJpegPages(jpegBytePages = [], widthPx = PAGE_W, heightPx = PAGE_H) {
   if (!Array.isArray(jpegBytePages) || jpegBytePages.length === 0) {
@@ -114902,13 +115358,9 @@ export function buildPdfFromJpegPages(jpegBytePages = [], widthPx = PAGE_W, heig
   };
   const pushStr = (str) => pushBytes(encoder.encode(str));
 
-  // Header + 4-byte binary marker recommended by PDF 1.4 spec
   pushStr('%PDF-1.4\n');
   pushBytes(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
 
-  // Object ID allocation:
-  // 1 = Catalog, 2 = Pages
-  // For each page i: pageObjId = 3 + i*3, imgObjId = 4 + i*3, contentObjId = 5 + i*3
   const pageCount = jpegBytePages.length;
   const totalObjs = 2 + pageCount * 3;
   const offsets = new Array(totalObjs + 1).fill(0);
@@ -115058,204 +115510,159 @@ export function planPdfAttachmentChunks(copyGroups = [], encodePagesFn, maxBase6
   return chunks;
 }
 
-function wrapTextLines(ctx, text, maxWidth) {
-  const str = String(text ?? '');
-  if (!str) return [''];
-  const paragraphs = str.split(/\r?\n/);
-  const lines = [];
-
-  for (const para of paragraphs) {
-    const words = para.split(/\s+/).filter(Boolean);
-    if (words.length === 0) {
-      lines.push('');
-      continue;
-    }
-    let current = '';
-    for (const word of words) {
-      const candidate = current ? `${current} ${word}` : word;
-      if (ctx.measureText(candidate).width <= maxWidth) {
-        current = candidate;
-      } else {
-        if (current) lines.push(current);
-        if (ctx.measureText(word).width <= maxWidth) {
-          current = word;
-        } else {
-          let chunk = '';
-          for (const ch of word) {
-            if (ctx.measureText(chunk + ch).width > maxWidth && chunk) {
-              lines.push(chunk);
-              chunk = ch;
-            } else {
-              chunk += ch;
-            }
-          }
-          current = chunk;
-        }
-      }
-    }
-    if (current) lines.push(current);
-  }
-  return lines.length > 0 ? lines : [''];
+function measureBadgeWidth(text, fontSize = 7.5, compact = false) {
+  const padX = compact ? 4.5 : 6.0;
+  return measureVectorText(text, 'F2', fontSize) + padX * 2;
 }
 
-function createBlankPageCanvas() {
-  const canvas = document.createElement('canvas');
-  canvas.width = PAGE_W;
-  canvas.height = PAGE_H;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, PAGE_W, PAGE_H);
-  ctx.strokeStyle = '#000000';
-  ctx.fillStyle = '#000000';
-  ctx.textBaseline = 'top';
-  ctx.textAlign = 'left';
-  return { canvas, ctx };
-}
-
-function measureBadgeWidth(ctx, text, fontSize = 15, compact = false) {
-  ctx.save();
-  ctx.font = `900 ${fontSize}px Arial, Helvetica, sans-serif`;
-  const padX = compact ? 10 : 12;
-  const w = Math.ceil(ctx.measureText(text).width) + padX * 2;
-  ctx.restore();
-  return w;
-}
-
-function drawBadge(ctx, x, y, text, fontSize = 15, compact = false) {
-  ctx.save();
-  ctx.font = `900 ${fontSize}px Arial, Helvetica, sans-serif`;
-  const padX = compact ? 10 : 12;
-  const h = compact ? 26 : 30;
-  const w = Math.ceil(ctx.measureText(text).width) + padX * 2;
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(x, y, w, h);
-  ctx.lineWidth = 2.2;
-  ctx.strokeStyle = '#000000';
-  ctx.strokeRect(x, y, w, h);
-  ctx.fillStyle = '#000000';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + padX, y + h / 2 + 0.5);
-  ctx.restore();
+function drawBadge(ops, x, topY, text, fontSize = 7.5, compact = false) {
+  const padX = compact ? 4.5 : 6.0;
+  const h = compact ? 12.5 : 14.5;
+  const w = measureVectorText(text, 'F2', fontSize) + padX * 2;
+  drawRect(ops, x, topY, w, h, 1.05, true);
+  drawVectorText(ops, text, x + w / 2, topY + (h - fontSize) / 2 - 0.3, {
+    font: 'F2',
+    size: fontSize,
+    align: 'center'
+  });
   return { w, h };
 }
 
 /**
- * Computes exact layout geometry for the Header + Party/Meta block so both drawing and
+ * Computes exact point-level geometry for the Header + Party/Meta block so both drawing and
  * compact-vs-full-page overflow detection share one exact source of truth.
  */
-function measureHeaderAndMetaLayout(ctx, width, copyTitle, info, compact = false) {
-  const pad = compact ? 18 : 24;
-  const innerW = width - pad * 2;
-  const leftMaxW = innerW * 0.62;
+function measureHeaderAndMetaLayout(boxWidth, copyTitle, info, compact = false) {
+  const padX = compact ? 12 : 14;
+  const padY = compact ? 9 : 12;
+  const innerW = boxWidth - padX * 2;
+  const leftMaxW = innerW * 0.67;
+  const rightMaxW = innerW * 0.32;
   const colHalf = innerW / 2;
 
   const fallbackProfile = resolveCompanyProfile(info.ourCompanyName);
   const companyName = info.ourCompanyName || fallbackProfile.name;
   const companyAddress = info.ourCompanyAddress || fallbackProfile.address;
 
-  ctx.save();
-  ctx.font = `600 ${compact ? 12 : 13.5}px Arial, Helvetica, sans-serif`;
-  const addressLines = wrapTextLines(ctx, companyAddress, leftMaxW).slice(0, 2);
-  const addressLineH = compact ? 15 : 17;
-  const companyBlockH = (compact ? 21 : 25) + addressLines.length * addressLineH;
+  const companyFontSize = compact ? 9.5 : 11;
+  const addressFontSize = compact ? 6.8 : 7.8;
+  const addressLines = wrapVectorText(companyAddress, 'F1', addressFontSize, leftMaxW).slice(0, 2);
+  const addressLineH = compact ? 8.2 : 10;
+  const companyBlockH = (compact ? 11 : 13.5) + addressLines.length * addressLineH;
 
-  const badgeFontSize = compact ? 13.5 : 15;
-  const badgeH = compact ? 26 : 30;
-  const badgeGapX = 8;
-  const badgeGapY = 6;
+  const badgeFontSize = compact ? 6.6 : 7.6;
+  const badgeH = compact ? 12.5 : 14.5;
+  const badgeGapX = 4;
+  const badgeGapY = 3;
   const badgeTexts = [copyTitle.toUpperCase()];
   if (info.batchCount > 1) badgeTexts.push(`BATCH (${info.batchCount} RMAs)`);
   if (info.isTest) badgeTexts.push('[TEST MODE RECORD]');
 
-  const badgePlacements = [];
-  let bx = 0;
-  let by = 0;
+  const badgeRows = [];
+  let currentRow = [];
+  let rowW = 0;
   for (const text of badgeTexts) {
-    const bw = measureBadgeWidth(ctx, text, badgeFontSize, compact);
-    if (bx > 0 && bx + bw > leftMaxW) {
-      bx = 0;
-      by += badgeH + badgeGapY;
+    const bw = measureBadgeWidth(text, badgeFontSize, compact);
+    if (currentRow.length > 0 && rowW + badgeGapX + bw > leftMaxW) {
+      badgeRows.push({ items: currentRow, totalW: rowW });
+      currentRow = [];
+      rowW = 0;
     }
-    badgePlacements.push({ text, xOffset: bx, yOffset: by, w: bw, h: badgeH });
-    bx += bw + badgeGapX;
+    currentRow.push({ text, w: bw, h: badgeH });
+    rowW = currentRow.length === 1 ? bw : rowW + badgeGapX + bw;
   }
-  const badgesTotalH = by + badgeH;
+  if (currentRow.length > 0) {
+    badgeRows.push({ items: currentRow, totalW: rowW });
+  }
+  const badgesTotalH = badgeRows.length * badgeH + Math.max(0, badgeRows.length - 1) * badgeGapY;
 
-  ctx.font = `900 ${compact ? 20 : 25}px Arial, Helvetica, sans-serif`;
-  const titleLines = wrapTextLines(ctx, info.formHeaderTitle, leftMaxW);
-  const titleLineH = compact ? 24 : 30;
+  const titleFontSize = compact ? 9.8 : 11.5;
+  const titleLines = wrapVectorText(info.formHeaderTitle, 'F2', titleFontSize, leftMaxW);
+  const titleLineH = compact ? 12 : 14;
   const titleBlockH = titleLines.length * titleLineH;
 
-  ctx.font = `700 ${compact ? 14.5 : 16.5}px Arial, Helvetica, sans-serif`;
-  const purposeLines = wrapTextLines(ctx, `Purpose: ${info.claimPurposeLabel}`, leftMaxW).slice(0, 2);
-  const purposeLineH = compact ? 18 : 21;
+  const purposeFontSize = compact ? 7.8 : 8.8;
+  const purposeLines = wrapVectorText(`Purpose: ${info.claimPurposeLabel}`, 'F2', purposeFontSize, leftMaxW).slice(0, 2);
+  const purposeLineH = compact ? 9.8 : 11.2;
   const purposeBlockH = purposeLines.length * purposeLineH;
 
   const leftHeaderH =
     companyBlockH +
-    (compact ? 8 : 10) +
+    (compact ? 4 : 5) +
     badgesTotalH +
-    (compact ? 10 : 12) +
+    (compact ? 5 : 6) +
     titleBlockH +
-    (compact ? 4 : 6) +
+    (compact ? 2.5 : 3.5) +
     purposeBlockH;
-  const rightHeaderH = compact ? 70 : 84;
-  const headerH = Math.max(leftHeaderH, rightHeaderH) + (compact ? 10 : 12);
+  const rightHeaderH = compact ? 38 : 44;
+  const headerH = Math.max(leftHeaderH, rightHeaderH) + (compact ? 6 : 8);
 
-  // Meta box measurements
+  // Meta box measurements (centered columns matching docs/from save as pdf in print.pdf)
   const emailSummary = [
     info.supplierEmailTo ? `To: ${info.supplierEmailTo}` : '',
     info.supplierEmailCc ? `CC: ${info.supplierEmailCc}` : ''
   ].filter(Boolean).join(' • ');
 
-  ctx.font = `900 ${compact ? 18 : 21}px Arial, Helvetica, sans-serif`;
-  const partyNameLines = wrapTextLines(ctx, info.supplierName, colHalf - 24).slice(0, 2);
-  const partyLineH = compact ? 21 : 25;
+  const labelFontSize = compact ? 6.8 : 7.5;
+  const partyFontSize = compact ? 9.5 : 10.8;
+  const partyNameLines = wrapVectorText(info.supplierName, 'F2', partyFontSize, colHalf - 16).slice(0, 2);
+  const partyLineH = compact ? 11.2 : 13;
 
-  ctx.font = `600 ${compact ? 12.5 : 13.5}px "Courier New", Courier, monospace`;
-  const emailLines = emailSummary ? wrapTextLines(ctx, emailSummary, colHalf - 24).slice(0, 2) : [];
-  const emailLineH = compact ? 15 : 17;
+  const emailFontSize = compact ? 6.5 : 7.2;
+  const emailLines = emailSummary ? wrapVectorText(emailSummary, 'F3', emailFontSize, colHalf - 16).slice(0, 2) : [];
+  const emailLineH = compact ? 8.2 : 9.2;
 
-  ctx.font = `700 ${compact ? 15.5 : 17.5}px Arial, Helvetica, sans-serif`;
+  const addrFontSize = compact ? 8.2 : 9.2;
   const addrLines = info.isCustomerStream
-    ? wrapTextLines(ctx, info.customerAddress || '________________________', colHalf - 24).slice(0, 2)
+    ? wrapVectorText(info.customerAddress || '_______________________________', 'F2', addrFontSize, colHalf - 16).slice(0, 2)
     : [];
-  const addrLineH = compact ? 19 : 22;
+  const addrLineH = compact ? 10 : 11.5;
 
-  const leftRow1ContentH = 26 + partyNameLines.length * partyLineH + (emailLines.length > 0 ? 4 + emailLines.length * emailLineH : 0) + 8;
+  const leftRow1ContentH = 13 + partyNameLines.length * partyLineH + (emailLines.length > 0 ? 2 + emailLines.length * emailLineH : 0) + 4;
   const rightRow1ContentH = info.isCustomerStream
-    ? (26 + addrLines.length * addrLineH + 8)
-    : (compact ? 54 : 62);
-  const row1H = Math.max(compact ? 56 : 66, leftRow1ContentH, rightRow1ContentH);
-  const row2H = compact ? 44 : 52;
-  const row3H = compact ? 52 : 62;
+    ? (13 + addrLines.length * addrLineH + 4)
+    : (compact ? 25 : 30);
+  const row1H = Math.max(compact ? 25 : 32, leftRow1ContentH, rightRow1ContentH);
+  const row2H = compact ? 23.5 : 29;
+  const row3H = compact ? 24.5 : 31;
   const metaBoxH = info.isCustomerStream ? (row1H + row3H) : (row1H + row2H + row3H);
-  const afterDividerGap = compact ? 10 : 14;
-  const afterMetaGap = compact ? 10 : 14;
-  ctx.restore();
+  const afterDividerGap = compact ? 6 : 9;
+  const afterMetaGap = compact ? 6 : 10;
 
   return {
-    pad,
+    padX,
+    padY,
     innerW,
     leftMaxW,
+    rightMaxW,
     colHalf,
     companyName,
+    companyFontSize,
+    addressFontSize,
     addressLines,
     addressLineH,
     companyBlockH,
     badgeFontSize,
-    badgePlacements,
+    badgeH,
+    badgeGapX,
+    badgeGapY,
+    badgeRows,
     badgesTotalH,
+    titleFontSize,
     titleLines,
     titleLineH,
+    purposeFontSize,
     purposeLines,
     purposeLineH,
     headerH,
+    labelFontSize,
+    partyFontSize,
     partyNameLines,
     partyLineH,
+    emailFontSize,
     emailLines,
     emailLineH,
+    addrFontSize,
     addrLines,
     addrLineH,
     row1H,
@@ -115268,66 +115675,91 @@ function measureHeaderAndMetaLayout(ctx, width, copyTitle, info, compact = false
   };
 }
 
-function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, compact = false) {
-  const layout = measureHeaderAndMetaLayout(ctx, width, copyTitle, info, compact);
+function drawCopyHeaderAndMeta(ops, startX, startY, boxWidth, copyTitle, info, compact = false) {
+  const layout = measureHeaderAndMetaLayout(boxWidth, copyTitle, info, compact);
   const {
-    pad,
+    padX,
     innerW,
     leftMaxW,
+    rightMaxW,
     colHalf,
     companyName,
+    companyFontSize,
+    addressFontSize,
     addressLines,
     addressLineH,
     companyBlockH,
     badgeFontSize,
-    badgePlacements,
+    badgeH,
+    badgeGapX,
+    badgeGapY,
+    badgeRows,
     badgesTotalH,
+    titleFontSize,
     titleLines,
     titleLineH,
+    purposeFontSize,
     purposeLines,
     purposeLineH,
     headerH,
+    labelFontSize,
+    partyFontSize,
     partyNameLines,
     partyLineH,
+    emailFontSize,
     emailLines,
     emailLineH,
+    addrFontSize,
     addrLines,
     addrLineH,
     row1H,
     row2H,
+    row3H,
     metaBoxH,
     afterDividerGap,
     afterMetaGap
   } = layout;
 
-  const innerX = startX + pad;
-  let y = startY;
+  const innerX = startX + padX;
+  const leftCenterX = innerX + leftMaxW / 2;
+  const y = startY;
 
-  // Company Name & Address at top-left
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = '#000000';
-  ctx.font = `900 ${compact ? 17 : 20}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(companyName.toUpperCase(), innerX, y, leftMaxW);
-  ctx.font = `600 ${compact ? 12 : 13.5}px Arial, Helvetica, sans-serif`;
+  // Company letterhead centered in left block (matching docs/from save as pdf in print.pdf)
+  drawVectorText(ops, companyName.toUpperCase(), leftCenterX, y, {
+    font: 'F2',
+    size: companyFontSize,
+    align: 'center',
+    maxWidth: leftMaxW
+  });
   addressLines.forEach((line, idx) => {
-    ctx.fillText(line, innerX, y + (compact ? 21 : 25) + idx * addressLineH, leftMaxW);
+    drawVectorText(ops, line, leftCenterX, y + (compact ? 11.5 : 13.5) + idx * addressLineH, {
+      font: 'F1',
+      size: addressFontSize,
+      align: 'center',
+      maxWidth: leftMaxW
+    });
   });
 
-  // Right column info (aligned with top-right)
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = '#000000';
-  ctx.font = `900 ${compact ? 16.5 : 19}px "Courier New", Courier, monospace`;
-  ctx.fillText(info.refLineLabel, innerX + innerW, y, innerW * 0.36);
-  ctx.font = `900 ${compact ? 19.5 : 23}px "Courier New", Courier, monospace`;
-  ctx.fillText(
-    info.batchCount > 1 ? `BATCH: ${info.batchCount} RMAs` : `RMA #: ${info.rmaNumber}`,
-    innerX + innerW,
-    y + (compact ? 22 : 26),
-    innerW * 0.36
+  // Top-right metadata block (right-aligned)
+  const rightEdgeX = innerX + innerW;
+  drawVectorText(ops, info.refLineLabel, rightEdgeX, y, {
+    font: 'F4',
+    size: compact ? 7.8 : 8.8,
+    align: 'right',
+    maxWidth: rightMaxW
+  });
+  drawVectorText(
+    ops,
+    info.batchCount > 1 ? `Batch (${info.batchCount} RMAs)` : `RMA #: ${info.rmaNumber}`,
+    rightEdgeX,
+    y + (compact ? 11.5 : 13),
+    {
+      font: 'F4',
+      size: compact ? 9.5 : 11,
+      align: 'right',
+      maxWidth: rightMaxW
+    }
   );
-  ctx.font = `600 ${compact ? 13.5 : 15}px Arial, Helvetica, sans-serif`;
   const slotCount = info.photoSlotCount ?? info.photoCount ?? 0;
   const totalPhotos = info.photoTotalCount ?? slotCount;
   const photoSummaryLabel = totalPhotos > 0 && totalPhotos !== slotCount
@@ -115336,146 +115768,206 @@ function drawCopyHeaderAndMeta(ctx, startX, startY, width, copyTitle, info, comp
   const statusLine = info.isCustomerStream
     ? (info.formattedTime || info.preparedDateTime || '')
     : `${info.formattedTime ? `${info.formattedTime} • ` : ''}${photoSummaryLabel}`;
-  ctx.fillText(statusLine, innerX + innerW, y + (compact ? 47 : 54), innerW * 0.36);
-
-  // Badges row below company letterhead (auto-wraps within leftMaxW; drawBadge restores canvas state)
-  const badgesStartY = y + companyBlockH + (compact ? 8 : 10);
-  badgePlacements.forEach((bp) => {
-    drawBadge(ctx, innerX + bp.xOffset, badgesStartY + bp.yOffset, bp.text, badgeFontSize, compact);
+  drawVectorText(ops, statusLine, rightEdgeX, y + (compact ? 24 : 27.5), {
+    font: 'F2',
+    size: compact ? 6.8 : 7.6,
+    align: 'right',
+    maxWidth: rightMaxW
   });
 
-  // Form Title & Purpose strictly below badges with explicit textBaseline = 'top'
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = '#000000';
-  let titleY = badgesStartY + badgesTotalH + (compact ? 10 : 12);
-  ctx.font = `900 ${compact ? 20 : 25}px Arial, Helvetica, sans-serif`;
+  // Badges row (left-aligned starting at innerX, matching docs/from save as pdf in print.pdf)
+  let badgeY = y + companyBlockH + (compact ? 4 : 5);
+  badgeRows.forEach((row) => {
+    let bx = innerX;
+    row.items.forEach((item) => {
+      drawBadge(ops, bx, badgeY, item.text, badgeFontSize, compact);
+      bx += item.w + badgeGapX;
+    });
+    badgeY += badgeH + badgeGapY;
+  });
+
+  // Form Title & Purpose centered under left column
+  const titleStartY = y + companyBlockH + (compact ? 4 : 5) + badgesTotalH + (compact ? 5 : 6);
   titleLines.forEach((line, idx) => {
-    ctx.fillText(line, innerX, titleY + idx * titleLineH, leftMaxW);
+    drawVectorText(ops, line, leftCenterX, titleStartY + idx * titleLineH, {
+      font: 'F2',
+      size: titleFontSize,
+      align: 'center',
+      maxWidth: leftMaxW
+    });
   });
-  let purposeY = titleY + titleLines.length * titleLineH + (compact ? 4 : 6);
-  ctx.font = `700 ${compact ? 14.5 : 16.5}px Arial, Helvetica, sans-serif`;
+  const purposeStartY = titleStartY + titleLines.length * titleLineH + (compact ? 2.5 : 3.5);
   purposeLines.forEach((line, idx) => {
-    ctx.fillText(line, innerX, purposeY + idx * purposeLineH, leftMaxW);
+    drawVectorText(ops, line, leftCenterX, purposeStartY + idx * purposeLineH, {
+      font: 'F2',
+      size: purposeFontSize,
+      align: 'center',
+      maxWidth: leftMaxW
+    });
   });
 
-  // Horizontal header divider
+  // Solid 1.5 pt horizontal header divider
   const dividerY = startY + headerH;
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = '#000000';
-  ctx.beginPath();
-  ctx.moveTo(innerX, dividerY);
-  ctx.lineTo(innerX + innerW, dividerY);
-  ctx.stroke();
+  drawLine(ops, innerX, dividerY, innerX + innerW, dividerY, 1.4);
 
-  // Party & Logistics Meta Box
+  // Party & Logistics Meta Box (1 pt solid black border, centered 2-column grid matching print reference)
   const boxX = innerX;
   const boxY = dividerY + afterDividerGap;
   const boxW = innerW;
+  const leftColCenter = boxX + colHalf / 2;
+  const rightColCenter = boxX + colHalf + colHalf / 2;
 
-  ctx.lineWidth = 1.6;
-  ctx.strokeRect(boxX, boxY, boxW, metaBoxH);
+  drawRect(ops, boxX, boxY, boxW, metaBoxH, 0.9, false);
 
-  // Row 1: Party Name | Customer Address / Branch (Customer Hub) OR Truck Plate # (Supplier RTV)
-  ctx.fillStyle = '#000000';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.font = `700 ${compact ? 12.5 : 14}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(
+  // Row 1 Labels
+  drawVectorText(
+    ops,
     info.partyFieldLabel || (info.isCustomerStream ? 'CUSTOMER / STORE / ORGANIZATION NAME' : 'SUPPLIER COMPANY NAME'),
-    boxX + 12,
-    boxY + 8
+    leftColCenter,
+    boxY + 4,
+    { font: 'F2', size: labelFontSize, align: 'center', maxWidth: colHalf - 12 }
   );
-  ctx.fillText(
+  drawVectorText(
+    ops,
     info.isCustomerStream ? 'CUSTOMER ADDRESS / BRANCH' : 'TRUCK PLATE #',
-    boxX + colHalf + 12,
-    boxY + 8
+    rightColCenter,
+    boxY + 4,
+    { font: 'F2', size: labelFontSize, align: 'center', maxWidth: colHalf - 12 }
   );
 
-  ctx.font = `900 ${compact ? 18 : 21}px Arial, Helvetica, sans-serif`;
+  // Row 1 Left Value: Party Name + optional emails
   partyNameLines.forEach((line, idx) => {
-    ctx.fillText(line, boxX + 12, boxY + 26 + idx * partyLineH, colHalf - 24);
+    drawVectorText(ops, line, leftColCenter, boxY + 13.5 + idx * partyLineH, {
+      font: 'F2',
+      size: partyFontSize,
+      align: 'center',
+      maxWidth: colHalf - 14
+    });
   });
   if (emailLines.length > 0) {
-    const emailStartY = boxY + 26 + partyNameLines.length * partyLineH + 4;
-    ctx.font = `600 ${compact ? 12.5 : 13.5}px "Courier New", Courier, monospace`;
+    const emailStartY = boxY + 13.5 + partyNameLines.length * partyLineH + 1.5;
     emailLines.forEach((line, idx) => {
-      ctx.fillText(line, boxX + 12, emailStartY + idx * emailLineH, colHalf - 24);
+      drawVectorText(ops, line, leftColCenter, emailStartY + idx * emailLineH, {
+        font: 'F3',
+        size: emailFontSize,
+        align: 'center',
+        maxWidth: colHalf - 14
+      });
     });
   }
 
   if (info.isCustomerStream) {
-    ctx.font = `700 ${compact ? 15.5 : 17.5}px Arial, Helvetica, sans-serif`;
+    // Row 1 Right Value: Customer Address / Branch
     addrLines.forEach((line, idx) => {
-      ctx.fillText(line, boxX + colHalf + 12, boxY + 26 + idx * addrLineH, colHalf - 24);
+      drawVectorText(ops, line, rightColCenter, boxY + 13.5 + idx * addrLineH, {
+        font: 'F2',
+        size: addrFontSize,
+        align: 'center',
+        maxWidth: colHalf - 14
+      });
     });
 
-    // Customer Stream Row 2: Date & Time | Processed By (Staff)
+    // Horizontal divider before Row 2
     const custR2Y = boxY + row1H;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(boxX, custR2Y);
-    ctx.lineTo(boxX + boxW, custR2Y);
-    ctx.stroke();
+    drawLine(ops, boxX, custR2Y, boxX + boxW, custR2Y, 0.75);
 
-    ctx.font = `700 ${compact ? 12.5 : 14}px Arial, Helvetica, sans-serif`;
-    ctx.fillText('DATE & TIME (YYYY-MM-DD HH:mm)', boxX + 12, custR2Y + 7);
-    ctx.fillText('PROCESSED BY', boxX + colHalf + 12, custR2Y + 7);
+    drawVectorText(ops, 'DATE & TIME (YYYY-MM-DD HH:MM)', leftColCenter, custR2Y + 4, {
+      font: 'F2',
+      size: labelFontSize,
+      align: 'center',
+      maxWidth: colHalf - 12
+    });
+    drawVectorText(ops, 'PROCESSED BY', rightColCenter, custR2Y + 4, {
+      font: 'F2',
+      size: labelFontSize,
+      align: 'center',
+      maxWidth: colHalf - 12
+    });
 
-    const custDateText = info.handoverDateTime || info.preparedDateTime || '';
-    ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
-    ctx.fillText(custDateText || '________________________', boxX + 12, custR2Y + (compact ? 26 : 31), colHalf - 24);
-    ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
-    ctx.fillText(info.preparedBy || '________________________', boxX + colHalf + 12, custR2Y + (compact ? 26 : 31), colHalf - 24);
+    const custDateText = info.handoverDateTime || info.preparedDateTime || '________________________';
+    drawVectorText(ops, custDateText, leftColCenter, custR2Y + 14.5, {
+      font: 'F4',
+      size: compact ? 8.2 : 9.2,
+      align: 'center',
+      maxWidth: colHalf - 14
+    });
+    drawVectorText(ops, info.preparedBy || '_______________________________', rightColCenter, custR2Y + 14.5, {
+      font: 'F2',
+      size: compact ? 8.5 : 9.5,
+      align: 'center',
+      maxWidth: colHalf - 14
+    });
 
     return boxY + metaBoxH + afterMetaGap;
   }
 
-  ctx.font = `700 ${compact ? 18 : 20}px "Courier New", Courier, monospace`;
-  ctx.fillText(info.truckPlate || '________________________', boxX + colHalf + 12, boxY + 27, colHalf - 24);
+  // Supplier RTV Row 1 Right Value: Truck Plate #
+  drawVectorText(ops, info.truckPlate || '__________________________', rightColCenter, boxY + 14, {
+    font: 'F4',
+    size: compact ? 8.5 : 9.5,
+    align: 'center',
+    maxWidth: colHalf - 14
+  });
 
-  // Row 2: Driver / Representative Name | Valid Gov't ID (Supplier RTV)
+  // Supplier RTV Row 2: Driver Name | Valid PH Gov't / Legal ID #
   const r2Y = boxY + row1H;
-  ctx.font = `700 ${compact ? 12.5 : 14}px Arial, Helvetica, sans-serif`;
-  ctx.fillText('DRIVER / REPRESENTATIVE NAME', boxX + 12, r2Y + 4);
-  ctx.fillText("VALID PH GOV'T / LEGAL ID #", boxX + colHalf + 12, r2Y + 4);
-  ctx.font = `700 ${compact ? 17 : 19}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(info.driverName || '___________________________', boxX + 12, r2Y + 21, colHalf - 24);
-  const idDisplay = info.driverLicense
-    ? (info.driverIdType ? `[${info.driverIdType}] ${info.driverLicense}` : info.driverLicense)
-    : (info.driverIdType ? `[${info.driverIdType}] ________________` : '___________________________');
-  ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
-  ctx.fillText(idDisplay, boxX + colHalf + 12, r2Y + 21, colHalf - 24);
+  drawVectorText(ops, 'DRIVER / REPRESENTATIVE NAME', leftColCenter, r2Y + 3, {
+    font: 'F2',
+    size: labelFontSize,
+    align: 'center',
+    maxWidth: colHalf - 12
+  });
+  drawVectorText(ops, "VALID PH GOV'T / LEGAL ID #", rightColCenter, r2Y + 3, {
+    font: 'F2',
+    size: labelFontSize,
+    align: 'center',
+    maxWidth: colHalf - 12
+  });
+  drawVectorText(ops, info.driverName || '_______________________________', leftColCenter, r2Y + 12.5, {
+    font: 'F2',
+    size: compact ? 8.5 : 9.5,
+    align: 'center',
+    maxWidth: colHalf - 14
+  });
+  const idDisplay = formatDriverIdDisplay(info.driverIdType, info.driverLicense);
+  drawVectorText(ops, idDisplay, rightColCenter, r2Y + 12.5, {
+    font: 'F4',
+    size: compact ? 8.2 : 9.0,
+    align: 'center',
+    maxWidth: colHalf - 14
+  });
 
-  // Row 3: Pickup Date & Time | Driver Contact # (Supplier RTV)
+  // Supplier RTV Row 3: Pickup Date & Time | Driver Contact # (write-in lines)
   const r3Y = r2Y + row2H;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(boxX, r3Y);
-  ctx.lineTo(boxX + boxW, r3Y);
-  ctx.stroke();
+  drawLine(ops, boxX + 8, r3Y, boxX + colHalf - 8, r3Y, 0.75);
+  drawLine(ops, boxX + colHalf + 8, r3Y, boxX + boxW - 8, r3Y, 0.75);
 
-  ctx.font = `700 ${compact ? 12.5 : 14}px Arial, Helvetica, sans-serif`;
-  ctx.fillText('PICKUP DATE & TIME (YYYY-MM-DD HH:mm) (DRIVER WRITES)', boxX + 12, r3Y + 7);
-  ctx.fillText('DRIVER CONTACT # (DRIVER WRITES)', boxX + colHalf + 12, r3Y + 7);
+  drawVectorText(ops, 'PICKUP DATE & TIME (YYYY-MM-DD HH:MM) (DRIVER WRITES)', leftColCenter, r3Y + 4, {
+    font: 'F2',
+    size: labelFontSize,
+    align: 'center',
+    maxWidth: colHalf - 14
+  });
+  drawVectorText(ops, 'DRIVER CONTACT # (DRIVER WRITES)', rightColCenter, r3Y + 4, {
+    font: 'F2',
+    size: labelFontSize,
+    align: 'center',
+    maxWidth: colHalf - 14
+  });
 
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(boxX + 12, r3Y + metaBoxH - row1H - row2H - 10);
-  ctx.lineTo(boxX + colHalf - 16, r3Y + metaBoxH - row1H - row2H - 10);
-  ctx.moveTo(boxX + colHalf + 12, r3Y + metaBoxH - row1H - row2H - 10);
-  ctx.lineTo(boxX + boxW - 12, r3Y + metaBoxH - row1H - row2H - 10);
-  ctx.stroke();
+  const writeLineY = r3Y + row3H - 5;
+  drawLine(ops, boxX + 8, writeLineY, boxX + colHalf - 8, writeLineY, 0.8);
+  drawLine(ops, boxX + colHalf + 8, writeLineY, boxX + boxW - 8, writeLineY, 0.8);
 
   return boxY + metaBoxH + afterMetaGap;
 }
 
 function getTableColumns(width) {
-  const w0 = 48;
-  const w2 = 225;
-  const w3 = 270;
-  const w4 = 175;
-  const w5 = 185;
+  const w0 = 20;
+  const w2 = 96;
+  const w3 = 104;
+  const w4 = 84;
+  const w5 = 84;
   const w1 = width - (w0 + w2 + w3 + w4 + w5);
   return [
     { x: 0, w: w0, label: '#', align: 'center' },
@@ -115487,185 +115979,222 @@ function getTableColumns(width) {
   ];
 }
 
-function drawTableHeader(ctx, tableX, y, tableW, cols, compact = false) {
-  const h = compact ? 32 : 38;
-  ctx.save();
-  ctx.lineWidth = 1.8;
-  ctx.strokeStyle = '#000000';
-  ctx.strokeRect(tableX, y, tableW, h);
-  ctx.font = `900 ${compact ? 12.5 : 13.5}px Arial, Helvetica, sans-serif`;
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#000000';
+function drawTableHeader(ops, tableX, topY, tableW, cols, compact = false) {
+  const h = compact ? 18 : 21;
+  const fontSize = compact ? 6.6 : 7.2;
+  drawRect(ops, tableX, topY, tableW, h, 0.9, false);
+  // Stronger bottom header border matching print reference
+  drawLine(ops, tableX, topY + h, tableX + tableW, topY + h, 1.3);
 
   cols.forEach((c, idx) => {
     const cx = tableX + c.x;
     if (idx > 0) {
-      ctx.beginPath();
-      ctx.moveTo(cx, y);
-      ctx.lineTo(cx, y + h);
-      ctx.stroke();
+      drawLine(ops, cx, topY, cx, topY + h, 0.75);
     }
-    ctx.textAlign = c.align;
-    const textX = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 8 : cx + 8);
-    ctx.fillText(c.label, textX, y + h / 2 + 1, c.w - 14);
+    const textX = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 4 : cx + 4);
+    drawVectorText(ops, c.label, textX, topY + (h - fontSize) / 2 - 0.2, {
+      font: 'F2',
+      size: fontSize,
+      align: c.align,
+      maxWidth: c.w - 7
+    });
   });
-  ctx.restore();
 
-  return y + h;
+  return topY + h;
 }
 
-function measureItemRowHeight(ctx, it, cols, compact = false, showRmaLine = false) {
-  ctx.save();
-  ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
-  const nameLines = wrapTextLines(ctx, it.name, cols[1].w - 16);
-  const lineH = compact ? 20 : 23;
+function measureItemRowHeight(it, cols, compact = false, showRmaLine = false) {
+  const nameFontSize = compact ? 8.2 : 9.0;
+  const lineH = compact ? 10.2 : 11.4;
+  const nameLines = wrapVectorText(it.name, 'F2', nameFontSize, cols[1].w - 9);
+  const skuH = compact ? 9.5 : 10.5;
+
   let extraRmaH = 0;
   if (showRmaLine && Array.isArray(it.rmaNumbers) && it.rmaNumbers.length > 0) {
-    ctx.font = `700 ${compact ? 12 : 13}px "Courier New", Courier, monospace`;
-    const rmaLines = wrapTextLines(ctx, `RMAs: ${it.rmaNumbers.join(', ')}`, cols[1].w - 16);
-    extraRmaH = rmaLines.length * (compact ? 15 : 17);
+    const rmaText = it.rmaNumbers.length > 1 ? `RMAs: ${it.rmaNumbers.join(', ')}` : `RMA: ${it.rmaNumbers[0]}`;
+    const rmaLines = wrapVectorText(rmaText, 'F4', compact ? 6.6 : 7.2, cols[1].w - 9);
+    extraRmaH = rmaLines.length * (compact ? 8.5 : 9.5);
   }
-  ctx.restore();
-  return Math.max(compact ? 42 : 48, 12 + nameLines.length * lineH + (compact ? 16 : 19) + extraRmaH);
+  return Math.max(compact ? 24 : 28, 7 + nameLines.length * lineH + skuH + extraRmaH + 3);
 }
 
-function drawItemRow(ctx, tableX, y, tableW, cols, it, rowH, compact = false, showRmaLine = false) {
-  ctx.save();
-  ctx.lineWidth = 1.4;
-  ctx.strokeStyle = '#000000';
-  ctx.strokeRect(tableX, y, tableW, rowH);
-  ctx.fillStyle = '#000000';
-  ctx.textBaseline = 'top';
+function drawItemRow(ops, tableX, topY, tableW, cols, it, rowH, compact = false, showRmaLine = false) {
+  drawRect(ops, tableX, topY, tableW, rowH, 0.75, false);
 
   cols.forEach((c, idx) => {
     if (idx > 0) {
-      ctx.beginPath();
-      ctx.moveTo(tableX + c.x, y);
-      ctx.lineTo(tableX + c.x, y + rowH);
-      ctx.stroke();
+      drawLine(ops, tableX + c.x, topY, tableX + c.x, topY + rowH, 0.75);
     }
   });
 
-  // Col 0: #
-  ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
-  ctx.textAlign = 'center';
-  ctx.fillText(String(it.idx), tableX + cols[0].x + cols[0].w / 2, y + 8);
+  const cellTopY = topY + 4;
+  const numFontSize = compact ? 8.0 : 8.8;
 
-  // Col 1: Description + SKU + Consolidated RMAs
-  ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
-  ctx.textAlign = 'left';
-  const nameLines = wrapTextLines(ctx, it.name, cols[1].w - 16);
-  const lineH = compact ? 20 : 23;
-  nameLines.forEach((ln, i) => {
-    ctx.fillText(ln, tableX + cols[1].x + 8, y + 7 + i * lineH, cols[1].w - 14);
+  // Col 0: #
+  drawVectorText(ops, String(it.idx), tableX + cols[0].x + cols[0].w / 2, cellTopY, {
+    font: 'F3',
+    size: numFontSize,
+    align: 'center',
+    maxWidth: cols[0].w - 4
   });
-  let subY = y + 7 + nameLines.length * lineH;
-  ctx.font = `600 ${compact ? 13 : 14}px "Courier New", Courier, monospace`;
-  ctx.fillText(`SKU: ${it.sku}`, tableX + cols[1].x + 8, subY, cols[1].w - 14);
+
+  // Col 1: Description + SKU + optional RMAs
+  const nameFontSize = compact ? 8.2 : 9.0;
+  const lineH = compact ? 10.2 : 11.4;
+  const nameLines = wrapVectorText(it.name, 'F2', nameFontSize, cols[1].w - 9);
+  nameLines.forEach((ln, i) => {
+    drawVectorText(ops, ln, tableX + cols[1].x + 4.5, cellTopY + i * lineH, {
+      font: 'F2',
+      size: nameFontSize,
+      align: 'left',
+      maxWidth: cols[1].w - 8
+    });
+  });
+
+  let subY = cellTopY + nameLines.length * lineH + 1;
+  drawVectorText(ops, `SKU: ${it.sku}`, tableX + cols[1].x + 4.5, subY, {
+    font: 'F3',
+    size: compact ? 6.8 : 7.4,
+    align: 'left',
+    maxWidth: cols[1].w - 8
+  });
+
   if (showRmaLine && Array.isArray(it.rmaNumbers) && it.rmaNumbers.length > 0) {
-    subY += compact ? 16 : 18;
-    ctx.font = `700 ${compact ? 12 : 13}px "Courier New", Courier, monospace`;
-    const rmaLines = wrapTextLines(ctx, `RMAs: ${it.rmaNumbers.join(', ')}`, cols[1].w - 16);
+    subY += compact ? 8.8 : 9.8;
+    const rmaText = it.rmaNumbers.length > 1 ? `RMAs: ${it.rmaNumbers.join(', ')}` : `RMA: ${it.rmaNumbers[0]}`;
+    const rmaLines = wrapVectorText(rmaText, 'F4', compact ? 6.6 : 7.2, cols[1].w - 9);
     rmaLines.forEach((ln, idx) => {
-      ctx.fillText(ln, tableX + cols[1].x + 8, subY + idx * (compact ? 15 : 17), cols[1].w - 14);
+      drawVectorText(ops, ln, tableX + cols[1].x + 4.5, subY + idx * (compact ? 8.5 : 9.5), {
+        font: 'F4',
+        size: compact ? 6.6 : 7.2,
+        align: 'left',
+        maxWidth: cols[1].w - 8
+      });
     });
   }
 
   // Col 2: Expiry Date
-  ctx.font = `600 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
-  ctx.textAlign = 'center';
-  ctx.fillText(it.expiry, tableX + cols[2].x + cols[2].w / 2, y + 8, cols[2].w - 12);
+  drawVectorText(ops, it.expiry, tableX + cols[2].x + cols[2].w / 2, cellTopY, {
+    font: 'F3',
+    size: numFontSize,
+    align: 'center',
+    maxWidth: cols[2].w - 6
+  });
 
-  // Col 3: Qty
+  // Col 3: Qty (Converted to Pcs)
   const qtyText = it.isCaseUnit && it.piecesPerCase > 1
     ? `${it.totalPieces.toLocaleString()} pcs (${it.rawQty} ${it.unitName} × ${it.piecesPerCase})`
     : `${it.totalPieces.toLocaleString()} ${it.unitName === 'pc' || it.totalPieces === 1 ? 'pc' : 'pcs'}`;
-  ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
-  ctx.textAlign = 'right';
-  ctx.fillText(qtyText, tableX + cols[3].x + cols[3].w - 8, y + 8, cols[3].w - 14);
+  drawVectorText(ops, qtyText, tableX + cols[3].x + cols[3].w - 4.5, cellTopY, {
+    font: 'F4',
+    size: numFontSize,
+    align: 'right',
+    maxWidth: cols[3].w - 8
+  });
 
-  // Col 4: Unit Price
+  // Col 4: Unit Price (w/ 12% VAT)
   const unitPrice = it.isCaseUnit && it.piecesPerCase > 1 ? it.pricePerPiece : it.recordedUnitPrice;
-  ctx.font = `600 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
-  ctx.fillText(`${formatPeso(unitPrice)}/pc`, tableX + cols[4].x + cols[4].w - 8, y + 8, cols[4].w - 14);
+  drawVectorText(ops, `${formatPeso(unitPrice)}/pc`, tableX + cols[4].x + cols[4].w - 4.5, cellTopY, {
+    font: 'F3',
+    size: numFontSize,
+    align: 'right',
+    maxWidth: cols[4].w - 8
+  });
 
-  // Col 5: Line Total
-  ctx.font = `700 ${compact ? 15 : 17}px "Courier New", Courier, monospace`;
-  ctx.fillText(formatPeso(it.lineTotal), tableX + cols[5].x + cols[5].w - 8, y + 8, cols[5].w - 14);
+  // Col 5: Line Total (w/ 12% VAT)
+  drawVectorText(ops, formatPeso(it.lineTotal), tableX + cols[5].x + cols[5].w - 4.5, cellTopY, {
+    font: 'F4',
+    size: numFontSize,
+    align: 'right',
+    maxWidth: cols[5].w - 8
+  });
 
-  ctx.restore();
-  return y + rowH;
+  return topY + rowH;
 }
 
 function getTotalBlockHeight(isCustomerStream, compact = false) {
-  const mainH = compact ? 36 : 42;
-  const vatSubH = isCustomerStream ? (compact ? 26 : 30) : 0;
+  const mainH = compact ? 18 : 21;
+  const vatSubH = isCustomerStream ? (compact ? 14 : 16) : 0;
   return mainH + vatSubH;
 }
 
-function drawTotalRow(ctx, tableX, y, tableW, cols, info, compact = false) {
-  const h = compact ? 36 : 42;
-  ctx.save();
-  ctx.lineWidth = 2.0;
-  ctx.strokeStyle = '#000000';
-  ctx.strokeRect(tableX, y, tableW, h);
-  ctx.fillStyle = '#000000';
-  ctx.textBaseline = 'middle';
+function drawTotalRow(ops, tableX, topY, tableW, cols, info, compact = false) {
+  const h = compact ? 18 : 21;
+  drawRect(ops, tableX, topY, tableW, h, 0.9, false);
+  // Stronger top border matching print reference
+  drawLine(ops, tableX, topY, tableX + tableW, topY, 1.3);
 
   const col3X = tableX + cols[3].x;
   const col4X = tableX + cols[4].x;
   const col5X = tableX + cols[5].x;
 
   [col3X, col4X, col5X].forEach((vx) => {
-    ctx.beginPath();
-    ctx.moveTo(vx, y);
-    ctx.lineTo(vx, y + h);
-    ctx.stroke();
+    drawLine(ops, vx, topY, vx, topY + h, 0.75);
   });
 
-  ctx.textAlign = 'right';
-  ctx.font = `900 ${compact ? 14 : 16}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(
+  const labelSize = compact ? 7.4 : 8.2;
+  const valSize = compact ? 8.2 : 9.2;
+  const labelY = topY + (h - labelSize) / 2 - 0.2;
+  const valY = topY + (h - valSize) / 2 - 0.2;
+
+  drawVectorText(
+    ops,
     `TOTAL SUMMARY (${info.normalizedItems.length} LINE${info.normalizedItems.length > 1 ? 'S' : ''}):`,
-    col3X - 10,
-    y + h / 2 + 1
+    col3X - 5,
+    labelY,
+    { font: 'F2', size: labelSize, align: 'right', maxWidth: cols[0].w + cols[1].w + cols[2].w - 10 }
   );
 
-  ctx.font = `900 ${compact ? 16 : 18}px "Courier New", Courier, monospace`;
-  ctx.fillText(`${info.grandTotalPieces.toLocaleString()} pcs`, col4X - 8, y + h / 2 + 1, cols[3].w - 14);
+  drawVectorText(ops, `${info.grandTotalPieces.toLocaleString()} pcs`, col4X - 4.5, valY, {
+    font: 'F4',
+    size: valSize,
+    align: 'right',
+    maxWidth: cols[3].w - 8
+  });
 
-  ctx.font = `700 ${compact ? 13.5 : 14.5}px Arial, Helvetica, sans-serif`;
-  ctx.fillText(info.isCustomerStream ? 'Grand Total (w/ 12% VAT):' : 'Total Value:', col5X - 8, y + h / 2 + 1, cols[4].w - 14);
+  drawVectorText(
+    ops,
+    info.isCustomerStream ? 'Grand Total (w/ 12% VAT):' : 'Total Value:',
+    col5X - 4.5,
+    labelY,
+    { font: 'F2', size: compact ? 7.0 : 7.8, align: 'right', maxWidth: cols[4].w - 8 }
+  );
 
-  ctx.font = `900 ${compact ? 17 : 19}px "Courier New", Courier, monospace`;
-  ctx.fillText(formatPeso(info.grandTotalValue), tableX + tableW - 8, y + h / 2 + 1, cols[5].w - 14);
+  drawVectorText(ops, formatPeso(info.grandTotalValue), tableX + tableW - 4.5, valY, {
+    font: 'F4',
+    size: compact ? 8.6 : 9.5,
+    align: 'right',
+    maxWidth: cols[5].w - 8
+  });
 
-  let nextY = y + h;
+  let nextY = topY + h;
   if (info.isCustomerStream) {
-    const vatSubH = compact ? 26 : 30;
+    const vatSubH = compact ? 14 : 16;
     const netNonVat = Number(info.grandTotalValue || 0) / 1.12;
     const vat12 = Number(info.grandTotalValue || 0) - netNonVat;
-    ctx.lineWidth = 1.4;
-    ctx.strokeRect(tableX, nextY, tableW, vatSubH);
-    ctx.textAlign = 'right';
-    ctx.font = `700 ${compact ? 12.5 : 14}px "Courier New", Courier, monospace`;
-    ctx.fillText(
+    drawRect(ops, tableX, nextY, tableW, vatSubH, 0.75, false);
+    const vatFontSize = compact ? 7.0 : 7.8;
+    drawVectorText(
+      ops,
       `Non-VAT Base: ${formatPeso(netNonVat)}   |   12% VAT: ${formatPeso(vat12)}   |   Grand Total (w/ 12% VAT): ${formatPeso(info.grandTotalValue)}`,
-      tableX + tableW - 10,
-      nextY + vatSubH / 2 + 1,
-      tableW - 20
+      tableX + tableW - 5,
+      nextY + (vatSubH - vatFontSize) / 2 - 0.2,
+      { font: 'F4', size: vatFontSize, align: 'right', maxWidth: tableW - 10 }
     );
     nextY += vatSubH;
   }
 
-  ctx.restore();
   return nextY;
 }
 
-function drawSignatures(ctx, innerX, y, innerW, preparedBy, compact = false, isCustomerStream = false, preparedDateTime = '', customerSigners = {}) {
-  const gap = 20;
+function getSignatureBlockHeight(compact = false) {
+  return compact ? 60 : 74;
+}
+
+function drawSignatures(ops, innerX, topY, innerW, preparedBy, compact = false, isCustomerStream = false, preparedDateTime = '', customerSigners = {}) {
+  const gap = 8;
   const boxW = (innerW - gap * 2) / 3;
-  const boxH = compact ? 112 : 134;
+  const boxH = getSignatureBlockHeight(compact);
 
   const boxes = buildPickupFormSignatureBoxes({
     isCustomerStream,
@@ -115674,81 +116203,103 @@ function drawSignatures(ctx, innerX, y, innerW, preparedBy, compact = false, isC
     customerSigners
   });
 
-  ctx.save();
   boxes.forEach((b, idx) => {
     const bx = innerX + idx * (boxW + gap);
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = '#000000';
-    ctx.strokeRect(bx, y, boxW, boxH);
+    const centerX = bx + boxW / 2;
+    drawRect(ops, bx, topY, boxW, boxH, 0.85, false);
 
-    ctx.fillStyle = '#000000';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.font = `700 ${compact ? 12.5 : 13.5}px Arial, Helvetica, sans-serif`;
-    ctx.fillText(b.title, bx + boxW / 2, y + (compact ? 9 : 11), boxW - 14);
-
-    if (b.name) {
-      ctx.font = `700 ${compact ? 16 : 18}px Arial, Helvetica, sans-serif`;
-      ctx.fillText(b.name, bx + boxW / 2, y + (compact ? 30 : 38), boxW - 20);
-    }
+    // Box Title
+    drawVectorText(ops, b.title, centerX, topY + (compact ? 6 : 7), {
+      font: 'F2',
+      size: compact ? 6.8 : 7.5,
+      align: 'center',
+      maxWidth: boxW - 8
+    });
 
     const hasSecondFooterLine = Boolean(b.preparedDateTime || b.subFooter);
-    const lineY = hasSecondFooterLine ? (y + boxH - (compact ? 42 : 48)) : (y + boxH - (compact ? 30 : 34));
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(bx + 18, lineY);
-    ctx.lineTo(bx + boxW - 18, lineY);
-    ctx.stroke();
+    const lineY = hasSecondFooterLine
+      ? (topY + boxH - (compact ? 25 : 28))
+      : (topY + boxH - (compact ? 20 : 23));
 
-    ctx.font = `500 ${compact ? 11.5 : 12.5}px Arial, Helvetica, sans-serif`;
-    ctx.fillText(b.footer, bx + boxW / 2, lineY + 5, boxW - 14);
+    // Name (placed cleanly above the signature line)
+    if (b.name) {
+      drawVectorText(ops, b.name, centerX, lineY - (compact ? 11.5 : 13), {
+        font: 'F2',
+        size: compact ? 8.8 : 9.8,
+        align: 'center',
+        maxWidth: boxW - 12
+      });
+    }
+
+    // Signature underline
+    drawLine(ops, bx + 8, lineY, bx + boxW - 8, lineY, 0.85);
+
+    // Footer caption
+    drawVectorText(ops, b.footer, centerX, lineY + 3.5, {
+      font: 'F1',
+      size: compact ? 6.8 : 7.4,
+      align: 'center',
+      maxWidth: boxW - 8
+    });
 
     if (b.preparedDateTime) {
-      ctx.font = `700 ${compact ? 11.5 : 12.5}px "Courier New", Courier, monospace`;
-      ctx.fillText(`Prepared: ${b.preparedDateTime}`, bx + boxW / 2, lineY + (compact ? 21 : 24), boxW - 14);
+      drawVectorText(ops, `Prepared: ${b.preparedDateTime}`, centerX, lineY + (compact ? 13 : 14.5), {
+        font: 'F4',
+        size: compact ? 6.5 : 7.2,
+        align: 'center',
+        maxWidth: boxW - 8
+      });
     } else if (b.subFooter) {
-      ctx.font = `600 ${compact ? 11 : 12}px Arial, Helvetica, sans-serif`;
-      ctx.fillText(b.subFooter, bx + boxW / 2, lineY + (compact ? 20 : 23), boxW - 14);
+      drawVectorText(ops, b.subFooter, centerX, lineY + (compact ? 13 : 14.5), {
+        font: 'F1',
+        size: compact ? 6.5 : 7.2,
+        align: 'center',
+        maxWidth: boxW - 8
+      });
     }
   });
-  ctx.restore();
 
-  return y + boxH;
+  return topY + boxH;
 }
 
-function canFitCompactDualCopy(ctx, info, copiesList = []) {
-  if (copiesList.length !== 2) return false;
-  const boxH = 950;
-  const pad = 18;
-  const innerW = CONTENT_W - pad * 2;
-  const cols = getTableColumns(innerW);
+/**
+ * Measures natural height of a single copy in compact mode so dual-copy 1-page mode is only
+ * used when BOTH copies fit cleanly without clipping, overlapping, or awkward voids.
+ */
+function measureCompactCopyNaturalHeight(info, copyTitle) {
+  const headerMeta = measureHeaderAndMetaLayout(CONTENT_W, copyTitle, info, true);
+  const cols = getTableColumns(headerMeta.innerW);
   const showRmaSub = info.batchCount > 1;
-  const sigH = 112;
-  const sigGap = 14;
-  const tableHeaderH = 32;
+  const tableHeaderH = 18;
   const totalBlockH = getTotalBlockHeight(info.isCustomerStream, true);
+  const sigGap = 8;
+  const sigH = getSignatureBlockHeight(true);
 
   let itemsH = 0;
   for (const it of info.normalizedItems) {
-    itemsH += measureItemRowHeight(ctx, it, cols, true, showRmaSub || (it.rmaNumbers?.length > 1));
+    itemsH += measureItemRowHeight(it, cols, true, showRmaSub || (it.rmaNumbers?.length > 1));
   }
 
+  return headerMeta.padY * 2 + headerMeta.totalHeight + tableHeaderH + itemsH + totalBlockH + sigGap + sigH;
+}
+
+function canFitCompactDualCopy(info, copiesList = []) {
+  if (copiesList.length !== 2) return false;
   for (const cp of copiesList) {
-    const headerMeta = measureHeaderAndMetaLayout(ctx, CONTENT_W, cp.title, info, true);
-    const totalNeeded = pad * 2 + headerMeta.totalHeight + tableHeaderH + itemsH + totalBlockH + sigGap + sigH;
-    if (totalNeeded > boxH - 4) {
+    const needed = measureCompactCopyNaturalHeight(info, cp.title);
+    if (needed > COMPACT_HALF_MAX_H) {
       return false;
     }
   }
   return true;
 }
 
+/**
+ * Renders 2 copies onto a single US Letter page with a dead-center 50% dashed scissors cut-line.
+ * Outer frames wrap tightly around each copy's natural content height (eliminating awkward empty gaps).
+ */
 function renderCompactDualCopyPage(info, copiesList = []) {
-  const { canvas, ctx } = createBlankPageCanvas();
-  const topBoxY = 64;
-  const boxH = 950;
-  const bottomBoxY = 1186;
-
+  const ops = [];
   const copy1Title = copiesList[0]?.title || 'COPY 1 OF 2 — OUR COMPANY COPY (PINGCON RETAIN)';
   const copy2Title = copiesList[1]?.title || (
     info.isCustomerStream
@@ -115756,164 +116307,213 @@ function renderCompactDualCopyPage(info, copiesList = []) {
       : 'COPY 2 OF 2 — SUPPLIER COPY (HAND TO DRIVER)'
   );
 
+  const copy1NaturalH = measureCompactCopyNaturalHeight(info, copy1Title);
+  const copy2NaturalH = measureCompactCopyNaturalHeight(info, copy2Title);
+  const sharedBoxH = Math.min(COMPACT_HALF_MAX_H, Math.max(copy1NaturalH, copy2NaturalH));
+
+  // Position top & bottom copies symmetrically above and below the 50% cut-line
+  const topBoxY = COMPACT_TOP_START_Y + Math.max(0, Math.min(18, (COMPACT_HALF_MAX_H - sharedBoxH) / 2));
+  const bottomBoxY = COMPACT_BOTTOM_START_Y + Math.max(0, Math.min(18, (COMPACT_HALF_MAX_H - sharedBoxH) / 2));
+
   [
     { title: copy1Title, y: topBoxY },
     { title: copy2Title, y: bottomBoxY }
   ].forEach(({ title, y }) => {
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#000000';
-    ctx.strokeRect(MARGIN_X, y, CONTENT_W, boxH);
+    const padX = 12;
+    const padY = 9;
+    const innerX = MARGIN_X + padX;
+    const innerW = CONTENT_W - padX * 2;
 
-    const pad = 18;
-    const innerX = MARGIN_X + pad;
-    const innerW = CONTENT_W - pad * 2;
-    let curY = drawCopyHeaderAndMeta(ctx, MARGIN_X, y + pad, CONTENT_W, title, info, true);
+    let curY = drawCopyHeaderAndMeta(ops, MARGIN_X, y + padY, CONTENT_W, title, info, true);
 
     const cols = getTableColumns(innerW);
-    curY = drawTableHeader(ctx, innerX, curY, innerW, cols, true);
+    curY = drawTableHeader(ops, innerX, curY, innerW, cols, true);
     const showRmaSub = info.batchCount > 1;
     for (const it of info.normalizedItems) {
-      const rh = measureItemRowHeight(ctx, it, cols, true, showRmaSub || (it.rmaNumbers?.length > 1));
-      curY = drawItemRow(ctx, innerX, curY, innerW, cols, it, rh, true, showRmaSub || (it.rmaNumbers?.length > 1));
+      const showRowRma = showRmaSub || (it.rmaNumbers?.length > 1);
+      const rh = measureItemRowHeight(it, cols, true, showRowRma);
+      curY = drawItemRow(ops, innerX, curY, innerW, cols, it, rh, true, showRowRma);
     }
-    drawTotalRow(ctx, innerX, curY, innerW, cols, info, true);
+    curY = drawTotalRow(ops, innerX, curY, innerW, cols, info, true);
 
-    drawSignatures(ctx, innerX, y + boxH - pad - 112, innerW, info.preparedBy, true, info.isCustomerStream, info.preparedDateTime, {
-      financeHead: info.financeHead,
-      warehouseHead: info.warehouseHead
-    });
+    // Draw signatures directly below the item table with clean compact spacing (NO giant empty void!)
+    const sigEndY = drawSignatures(
+      ops,
+      innerX,
+      curY + 8,
+      innerW,
+      info.preparedBy,
+      true,
+      info.isCustomerStream,
+      info.preparedDateTime,
+      {
+        financeHead: info.financeHead,
+        warehouseHead: info.warehouseHead
+      }
+    );
+
+    const actualBoxH = Math.max(sharedBoxH, (sigEndY - y) + padY);
+    drawRect(ops, MARGIN_X, y, CONTENT_W, actualBoxH, 1.3, false);
   });
 
-  // Dead-center cut line
-  const cutY = 1100;
-  ctx.save();
-  ctx.setLineDash([12, 10]);
-  ctx.lineWidth = 2.2;
-  ctx.strokeStyle = '#000000';
-  ctx.beginPath();
-  ctx.moveTo(MARGIN_X, cutY);
-  ctx.lineTo(MARGIN_X + CONTENT_W, cutY);
-  ctx.stroke();
-  ctx.restore();
+  // Centered 50% Scissors Cut-Line matching docs/from save as pdf in print.pdf
+  const cutY = COMPACT_CUT_Y;
+  drawDashedLine(ops, MARGIN_X, cutY, MARGIN_X + CONTENT_W, cutY, 1.1, [4, 3]);
 
-  ctx.save();
-  ctx.font = `900 17px Arial, Helvetica, sans-serif`;
-  const cutLabel = '  CUT HERE (50% US LETTER)  ';
-  const tw = ctx.measureText(cutLabel).width;
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect((PAGE_W - tw) / 2 - 12, cutY - 14, tw + 24, 28);
-  ctx.fillStyle = '#000000';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(cutLabel, PAGE_W / 2, cutY);
-  ctx.restore();
+  const cutLabel = getCutLineLabel(info.isCustomerStream);
+  const labelFontSize = 7.4;
+  const scissorFontSize = 9.0;
+  const scissorW = measureVectorText('"', 'F5', scissorFontSize);
+  const labelW = measureVectorText(cutLabel, 'F2', labelFontSize);
+  const pillPadX = 9;
+  const pillGap = 4;
+  const pillW = pillPadX * 2 + scissorW + pillGap + labelW;
+  const pillH = 16;
+  const pillX = (PDF_W - pillW) / 2;
+  const pillTopY = cutY - pillH / 2;
 
-  return [canvas];
+  drawDashedRect(ops, pillX, pillTopY, pillW, pillH, 0.9, [3, 2], true);
+
+  // ZapfDingbats scissors glyph (0x22 = '"') + bold uppercase cut-line label
+  const scissorBaselineY = py(pillTopY + (pillH - scissorFontSize) / 2 + scissorFontSize * 0.78);
+  ops.push(`BT /F5 ${fmtNum(scissorFontSize)} Tf 1 0 0 1 ${fmtNum(pillX + pillPadX)} ${fmtNum(scissorBaselineY)} Tm (") Tj ET`);
+  drawVectorText(ops, cutLabel, pillX + pillPadX + scissorW + pillGap, pillTopY + (pillH - labelFontSize) / 2 - 0.2, {
+    font: 'F2',
+    size: labelFontSize,
+    align: 'left'
+  });
+
+  return [ops.join('\n')];
 }
 
-function drawPageNumberFooter(ctx, boxY, boxH, pageNum, totalPages, copyTitle) {
+function drawPageNumberFooter(ops, boxY, boxH, pageNum, totalPages, copyTitle) {
   if (totalPages <= 1) return;
-  ctx.save();
-  ctx.fillStyle = '#000000';
-  ctx.font = `700 13px "Courier New", Courier, monospace`;
-  ctx.textBaseline = 'top';
-  ctx.textAlign = 'left';
-  ctx.fillText(copyTitle, MARGIN_X + 24, boxY + boxH - 26, CONTENT_W - 220);
-  ctx.textAlign = 'right';
-  ctx.fillText(`Page ${pageNum} of ${totalPages}`, MARGIN_X + CONTENT_W - 24, boxY + boxH - 26);
-  ctx.restore();
+  const footerY = boxY + boxH - 15;
+  drawLine(ops, MARGIN_X + 14, footerY - 4, MARGIN_X + CONTENT_W - 14, footerY - 4, 0.5);
+  drawVectorText(ops, copyTitle, MARGIN_X + 14, footerY, {
+    font: 'F4',
+    size: 7.2,
+    align: 'left',
+    maxWidth: CONTENT_W - 120
+  });
+  drawVectorText(ops, `Page ${pageNum} of ${totalPages}`, MARGIN_X + CONTENT_W - 14, footerY, {
+    font: 'F4',
+    size: 7.2,
+    align: 'right'
+  });
 }
 
+/**
+ * Renders a single copy across one or more full US Letter pages with:
+ * - Repeating continuation header + repeated table column header on overflow pages
+ * - Atomic Totals + 3-Column Signature block (never splits or clips)
+ * - Outer frame cleanly wrapping content on final page (zero awkward empty whitespace gap)
+ * - `Page X of Y` footers when spanning multiple pages
+ */
 function renderFullPageCopy(info, copyTitle) {
   const pages = [];
-  const boxY = 70;
-  const boxH = PAGE_H - 140;
-  const pad = 24;
-  const footerReserve = 34;
-  const bottomLimit = boxY + boxH - pad - footerReserve;
-  const innerX = MARGIN_X + pad;
-  const innerW = CONTENT_W - pad * 2;
+  const boxY = 28.8; // 0.4 in
+  const maxBoxH = PDF_H - boxY * 2; // 734.4 pt (10.2 in)
+  const padX = 14;
+  const padY = 12;
+  const footerReserve = 22;
+  const bottomLimit = boxY + maxBoxH - padY - footerReserve;
+  const innerX = MARGIN_X + padX;
+  const innerW = CONTENT_W - padX * 2;
   const cols = getTableColumns(innerW);
 
   const startNewPage = (isContinuation = false) => {
-    const pageObj = createBlankPageCanvas();
+    const pageObj = { ops: [], endContentY: boxY + padY, isFullHeight: false };
     pages.push(pageObj);
-    const { ctx } = pageObj;
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#000000';
-    ctx.strokeRect(MARGIN_X, boxY, CONTENT_W, boxH);
 
     if (!isContinuation) {
-      let curY = drawCopyHeaderAndMeta(ctx, MARGIN_X, boxY + pad, CONTENT_W, copyTitle, info, false);
-      curY = drawTableHeader(ctx, innerX, curY, innerW, cols, false);
+      let curY = drawCopyHeaderAndMeta(pageObj.ops, MARGIN_X, boxY + padY, CONTENT_W, copyTitle, info, false);
+      curY = drawTableHeader(pageObj.ops, innerX, curY, innerW, cols, false);
+      pageObj.endContentY = curY;
       return { pageObj, curY };
     }
 
-    ctx.save();
-    ctx.font = `900 17px Arial, Helvetica, sans-serif`;
-    ctx.fillStyle = '#000000';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(
-      `${copyTitle} (Continued) — ${info.formHeaderTitle} • ${info.batchCount > 1 ? `Credit Memo #: ${info.claimNumber || info.rmaNumber}` : `RMA #: ${info.rmaNumber}`}`,
-      innerX,
-      boxY + pad,
-      innerW
-    );
-    ctx.restore();
-    let curY = boxY + pad + 32;
-    curY = drawTableHeader(ctx, innerX, curY, innerW, cols, false);
+    // Continuation page header strip + repeated table header
+    const contText = `${copyTitle} (Continued) — ${info.formHeaderTitle} • ${info.refLineLabel}`;
+    drawVectorText(pageObj.ops, contText, innerX, boxY + padY, {
+      font: 'F2',
+      size: 8.5,
+      align: 'left',
+      maxWidth: innerW
+    });
+    drawLine(pageObj.ops, innerX, boxY + padY + 13, innerX + innerW, boxY + padY + 13, 1.2);
+    let curY = boxY + padY + 19;
+    curY = drawTableHeader(pageObj.ops, innerX, curY, innerW, cols, false);
+    pageObj.endContentY = curY;
     return { pageObj, curY };
   };
 
   let { pageObj, curY } = startNewPage(false);
-  let { ctx } = pageObj;
   const showRmaSub = info.batchCount > 1;
   const totalBlockH = getTotalBlockHeight(info.isCustomerStream, false);
-  const sigGap = 18;
-  const sigBoxH = 134;
+  const sigGap = 14;
+  const sigBoxH = getSignatureBlockHeight(false);
 
   for (let i = 0; i < info.normalizedItems.length; i++) {
     const it = info.normalizedItems[i];
     const showRowRma = showRmaSub || (it.rmaNumbers?.length > 1);
-    const rowH = measureItemRowHeight(ctx, it, cols, false, showRowRma);
+    const rowH = measureItemRowHeight(it, cols, false, showRowRma);
 
     if (curY + rowH > bottomLimit) {
+      pageObj.isFullHeight = true;
       const next = startNewPage(true);
       pageObj = next.pageObj;
-      ctx = pageObj.ctx;
       curY = next.curY;
     }
 
-    curY = drawItemRow(ctx, innerX, curY, innerW, cols, it, rowH, false, showRowRma);
+    curY = drawItemRow(pageObj.ops, innerX, curY, innerW, cols, it, rowH, false, showRowRma);
+    pageObj.endContentY = curY;
   }
 
-  // Ensure Totals + Signatures never clip outside the outer frame
+  // Ensure Totals + Signatures stay intact together without clipping or splitting across pages
   if (curY + totalBlockH + sigGap + sigBoxH > bottomLimit) {
+    pageObj.isFullHeight = true;
     const next = startNewPage(true);
     pageObj = next.pageObj;
-    ctx = pageObj.ctx;
     curY = next.curY;
   }
 
-  curY = drawTotalRow(ctx, innerX, curY, innerW, cols, info, false);
-  drawSignatures(ctx, innerX, curY + sigGap, innerW, info.preparedBy, false, info.isCustomerStream, info.preparedDateTime, {
-    financeHead: info.financeHead,
-    warehouseHead: info.warehouseHead
-  });
+  curY = drawTotalRow(pageObj.ops, innerX, curY, innerW, cols, info, false);
+  const sigEndY = drawSignatures(
+    pageObj.ops,
+    innerX,
+    curY + sigGap,
+    innerW,
+    info.preparedBy,
+    false,
+    info.isCustomerStream,
+    info.preparedDateTime,
+    {
+      financeHead: info.financeHead,
+      warehouseHead: info.warehouseHead
+    }
+  );
+  pageObj.endContentY = sigEndY;
 
+  const isMultiPage = pages.length > 1;
   pages.forEach((p, idx) => {
-    drawPageNumberFooter(p.ctx, boxY, boxH, idx + 1, pages.length, copyTitle);
+    const neededBoxH = (p.endContentY - boxY) + padY + (isMultiPage ? footerReserve : 0);
+    const frameH = p.isFullHeight ? maxBoxH : Math.min(maxBoxH, neededBoxH);
+    drawRect(p.ops, MARGIN_X, boxY, CONTENT_W, frameH, 1.3, false);
+    if (isMultiPage) {
+      drawPageNumberFooter(p.ops, boxY, frameH, idx + 1, pages.length, copyTitle);
+    }
   });
 
-  return pages.map((p) => p.canvas);
+  return pages.map((p) => p.ops.join('\n'));
 }
 
 /**
- * Generates one or more Base64-encoded US Letter Plain B&W PDF attachments matching SupplierPickupFormModal.
- * - Default: returns a single multi-page PDF containing all copies and continuation pages.
- * - Automatic Overflow Split: if a large batch exceeds `MAX_PDF_BASE64_CHARS` even at adaptive quality,
- *   splits cleanly by copy (and by page parts if needed) so email attachments never fail size limits.
+ * Generates one or more Base64-encoded crisp US Letter Vector PDF 1.4 attachments matching SupplierPickupFormModal.
+ * - Works identically in Browser and Node.js (zero Canvas/DOM dependency, zero external libraries).
+ * - Default: returns a single compact multi-page vector PDF containing all copies and continuation pages.
+ * - Automatic Overflow Split: if an extreme batch ever exceeds `MAX_PDF_BASE64_CHARS`, splits cleanly by copy
+ *   (and by page parts if needed) so email attachments never breach Vercel 4.5 MB or SMTP limits.
  */
 export function generatePickupFormPdfAttachments({
   report = null,
@@ -115937,7 +116537,7 @@ export function generatePickupFormPdfAttachments({
     ? reports
     : (report ? [report] : []);
   const primaryReport = effectiveReports[0];
-  if (!primaryReport || typeof document === 'undefined') return [];
+  if (!primaryReport) return [];
 
   try {
     const meta = primaryReport.ai_document_metadata || {};
@@ -116066,12 +116666,11 @@ export function generatePickupFormPdfAttachments({
     });
     if (copiesList.length === 0) return [];
 
-    // Measure exact height before allowing compact dual-copy mode so nothing ever clips or overlaps
-    const measureCanvas = createBlankPageCanvas();
+    // Measure exact vector height before allowing compact dual-copy mode so nothing ever clips or overlaps
     const useCompactDualCopy =
       layoutMode !== 'separated' &&
       layoutMode !== 'full_page' &&
-      canFitCompactDualCopy(measureCanvas.ctx, info, copiesList);
+      canFitCompactDualCopy(info, copiesList);
 
     const copyGroups = useCompactDualCopy
       ? [{ fileSlug: 'Dual-Copy', pages: renderCompactDualCopyPage(info, copiesList) }]
@@ -116080,13 +116679,8 @@ export function generatePickupFormPdfAttachments({
           pages: renderFullPageCopy(info, cp.title)
         }));
 
-    const encodePages = (pages, quality) => {
-      const jpegPages = pages.map((c) => {
-        const dataUrl = c.toDataURL('image/jpeg', quality);
-        const b64 = dataUrl.split(',')[1] || '';
-        return base64ToUint8(b64);
-      });
-      const pdfBytes = buildPdfFromJpegPages(jpegPages, PAGE_W, PAGE_H);
+    const encodePages = (pageStreams) => {
+      const pdfBytes = buildVectorPdfDocument(pageStreams);
       return uint8ToBase64(pdfBytes);
     };
 
