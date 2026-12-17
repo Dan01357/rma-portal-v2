@@ -53,6 +53,7 @@ import {
   formatReceivingDeliveredDateYmd
 } from '../utils/receivingLookupHelpers';
 import SupplierFollowUpModal from './SupplierFollowUpModal';
+import WarehouseReceivingInspectorModal from './WarehouseReceivingInspectorModal';
 import FollowUpTimelineCard from './FollowUpTimelineCard';
 import EmailChipInput from './EmailChipInput';
 import { getCleanHumanWorkflowStatus, normalizeSupplierGroupKey } from '../utils/followUpWorkflow';
@@ -203,6 +204,7 @@ export default function QuickRMAActionModal({
   const [adminReceivingLookup, setAdminReceivingLookup] = useState(null);
   const [isQuickSwitchingSupplier, setIsQuickSwitchingSupplier] = useState(false);
   const [dirSaveFeedback, setDirSaveFeedback] = useState('');
+  const [receivingInspectorState, setReceivingInspectorState] = useState({ open: false, mode: 'sku', query: '' });
 
   // Super Admin Silent Override & Product Details Hooks
   const [adminRmaNumber, setAdminRmaNumber] = useState('');
@@ -2071,6 +2073,62 @@ export default function QuickRMAActionModal({
                               </div>
                             );
                           })()}
+                          {(() => {
+                            const rl = adminReceivingLookup || getReceivingLookupMeta(report);
+                            const skuForLookup = String(adminSku || report?.code || report?.sku || rl?.matched_sku || '').trim();
+                            const refNum = rl?.reference_number || '';
+                            const siNum = rl?.sales_invoice_number || '';
+                            const poNum = rl?.po_number || '';
+                            const matchedEntry = findMatchedReceivingSupplier(rl?.matched_suppliers || [], adminSupplierName || report?.supplier_name);
+                            const deliveryCount = matchedEntry?.delivery_count || (rl?.delivered_at ? 1 : 0);
+                            if (!rl && !skuForLookup) return null;
+                            return (
+                              <div
+                                data-testid="quick-rma-receiving-details-card"
+                                className="mt-1.5 p-2 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800/80 flex flex-wrap items-center justify-between gap-2 text-[10.5px]"
+                              >
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-slate-700 dark:text-slate-200 font-mono">
+                                  <span className="font-sans font-black text-teal-800 dark:text-teal-300 uppercase text-[10px]">
+                                    Warehouse Receiving:
+                                  </span>
+                                  {refNum ? (
+                                    <span>Ref: <strong>{refNum}</strong></span>
+                                  ) : (
+                                    <span className="font-sans text-slate-500 dark:text-slate-400">Not matched yet</span>
+                                  )}
+                                  {poNum && <span>PO: <strong>{poNum}</strong></span>}
+                                  {siNum && <span>SI: <strong>{siNum}</strong></span>}
+                                  {deliveryCount > 0 && (
+                                    <span className="font-sans text-teal-700 dark:text-teal-300 font-bold">
+                                      ({deliveryCount} {deliveryCount === 1 ? 'delivery' : 'deliveries'})
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  {refNum && (
+                                    <button
+                                      type="button"
+                                      data-testid="quick-rma-inspect-slip-btn"
+                                      onClick={() => setReceivingInspectorState({ open: true, mode: 'reference', query: refNum })}
+                                      className="px-2 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-[10px] cursor-pointer"
+                                    >
+                                      Inspect Slip
+                                    </button>
+                                  )}
+                                  {skuForLookup && (
+                                    <button
+                                      type="button"
+                                      data-testid="quick-rma-inspect-sku-history-btn"
+                                      onClick={() => setReceivingInspectorState({ open: true, mode: 'sku', query: skuForLookup })}
+                                      className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-teal-800 dark:text-teal-200 border border-teal-300 dark:border-teal-700 font-bold text-[10px] cursor-pointer"
+                                    >
+                                      View Receiving History
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
                       )}
                       {report.rma_type !== 'supplier_outbound' && (adminStoreBranch || (report.store_branch && report.store_branch !== 'Direct Return')) && (
@@ -3807,6 +3865,13 @@ export default function QuickRMAActionModal({
           onReportUpdated?.(saved);
           onRefresh?.();
         }}
+      />
+
+      <WarehouseReceivingInspectorModal
+        isOpen={receivingInspectorState.open}
+        onClose={() => setReceivingInspectorState((prev) => ({ ...prev, open: false }))}
+        initialMode={receivingInspectorState.mode}
+        initialQuery={receivingInspectorState.query}
       />
     </div>
   );

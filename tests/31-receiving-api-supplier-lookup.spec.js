@@ -220,6 +220,40 @@ function setupReceivingLookupMocks(page) {
       if (url.includes('/api/receiving')) {
         const parsed = new URL(url);
         const sku = String(parsed.searchParams.get('sku') || '').toUpperCase();
+        const ref = String(parsed.searchParams.get('reference') || '').trim();
+        if (ref) {
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              success: true,
+              configured: true,
+              reference: ref,
+              data: {
+                id: 501,
+                reference_number: ref,
+                status: 'received',
+                received_at: '2026-12-08T04:00:00Z',
+                supplier_name: 'Beta Trading Co',
+                po_number: 'PO-2026-200',
+                sales_invoice_number: 'SI-200',
+                items: [
+                  {
+                    id: 1,
+                    sku: 'SKU-MULTI-01',
+                    catalog_name: 'Multi-Supplier Biscuits 250g',
+                    item_name: 'Multi-Supplier Biscuits 250g',
+                    barcode: '4800999002001',
+                    quantity: 5,
+                    unit: 'case',
+                    pieces_per_unit: 12,
+                    total_pieces: 60
+                  }
+                ]
+              }
+            })
+          });
+        }
         if (sku === 'SKU-MULTI-01') {
           return route.fulfill({
             status: 200,
@@ -229,14 +263,37 @@ function setupReceivingLookupMocks(page) {
               configured: true,
               matched: true,
               sku,
-              suppliers: state.reports[0].ai_document_metadata.receiving_lookup.matched_suppliers
+              suppliers: state.reports[0].ai_document_metadata.receiving_lookup.matched_suppliers,
+              records: [
+                {
+                  id: 500,
+                  reference_number: 'RCV-2026-100',
+                  status: 'received',
+                  received_at: '2026-12-10T02:00:00Z',
+                  supplier_name: 'Acme Commercial Corp',
+                  po_number: 'PO-2026-100',
+                  sales_invoice_number: 'SI-100',
+                  matched_items: [
+                    {
+                      id: 1,
+                      sku: 'SKU-MULTI-01',
+                      item_name: 'Multi-Supplier Biscuits 250g',
+                      barcode: '4800999002001',
+                      quantity: 10,
+                      unit: 'case',
+                      pieces_per_unit: 12,
+                      total_pieces: 120
+                    }
+                  ]
+                }
+              ]
             })
           });
         }
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ success: true, configured: true, matched: false, sku, suppliers: [] })
+          body: JSON.stringify({ success: true, configured: true, matched: false, sku, suppliers: [], records: [] })
         });
       }
 
@@ -295,6 +352,23 @@ test('Receiving API supplier badges, multi-supplier inline switcher, PO/Delivere
   expect(lastPatch.body.ai_document_metadata.receiving_lookup.selection_mode).toBe('manual');
   expect(lastPatch.body.ai_document_metadata.follow_up.supplier_email_to).toBe('beta-claims@betatrading.com');
   expect(lastPatch.body.ai_document_metadata.follow_up.supplier_email_cc).toBe('ap@betatrading.com');
+
+  // 4. Verify In-RMA Warehouse Receiving Details card & on-demand full slip inspection
+  await expect(page.getByTestId('quick-rma-receiving-details-card')).toContainText('RCV-2026-200');
+  await page.getByTestId('quick-rma-inspect-slip-btn').click();
+  await expect(page.getByTestId('warehouse-receiving-inspector-modal')).toBeVisible();
+  await expect(page.getByTestId('receiving-inspector-slip-detail')).toContainText('RCV-2026-200');
+  await expect(page.getByTestId('receiving-inspector-slip-detail')).toContainText('60');
+  await page.getByLabel('Close Warehouse Receiving Inspector').click();
+
+  // Close QuickRMAActionModal and test standalone Inspect Receiving toolbar button
+  await page.getByRole('button', { name: /Done \/ Close/i }).click();
+  await page.getByTestId('open-receiving-inspector-btn').click();
+  await expect(page.getByTestId('warehouse-receiving-inspector-modal')).toBeVisible();
+  await page.getByTestId('receiving-inspector-query-input').fill('SKU-MULTI-01');
+  await page.getByTestId('receiving-inspector-search-btn').click();
+  await expect(page.getByTestId('receiving-inspector-records-list')).toContainText('RCV-2026-100');
+  await expect(page.getByTestId('receiving-inspector-records-list')).toContainText('120');
 
   // Verify Live vs Test directory isolation (zero writes to test_supplier_directory_store)
   expect(state.settingsUpserts.some((u) => u.key === 'test_supplier_directory_store')).toBe(false);

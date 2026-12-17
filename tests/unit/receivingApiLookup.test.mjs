@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   extractMatchedSuppliersFromReceivingPayload,
+  extractMatchedReceivingRecordsFromPayload,
   selectInitialReceivingSupplier,
   getReceivingDeliveredAt,
   getReceivingMatchedSuppliers,
@@ -95,6 +96,13 @@ await test('extractMatchedSuppliersFromReceivingPayload enforces exact items[].s
   assert.equal(suppliers[0].delivery_count, 2);
   assert.equal(suppliers[1].supplier_name, 'Beta Trading Co');
   assert.equal(suppliers[1].po_number, null);
+
+  const records = extractMatchedReceivingRecordsFromPayload(payload, 'SKU-100');
+  assert.equal(records.length, 3, 'Should return all 3 non-voided exact-SKU receiving slips sorted newest first');
+  assert.equal(records[0].reference_number, 'RCV-002');
+  assert.equal(records[0].matched_items[0].sku, 'sku-100');
+  assert.equal(records[1].reference_number, 'RCV-005');
+  assert.equal(records[2].reference_number, 'RCV-001');
 });
 
 await test('selectInitialReceivingSupplier handles 0, 1, and N unique suppliers cleanly', () => {

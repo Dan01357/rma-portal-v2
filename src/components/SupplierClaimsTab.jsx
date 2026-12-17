@@ -28,7 +28,8 @@ import {
   Edit3,
   Mail,
   FlaskConical,
-  ArrowRightLeft
+  ArrowRightLeft,
+  Truck
 } from 'lucide-react';
 import { exportSupplierOutboundClaimsToXlsx } from '../utils/exportCsv';
 import { catalogService } from '../services/catalogService';
@@ -38,6 +39,7 @@ import TableRowActionsMenu from './TableRowActionsMenu';
 import ImageLightboxModal from './ImageLightboxModal';
 import SupplierFollowUpModal from './SupplierFollowUpModal';
 import SupplierDirectoryModal from './SupplierDirectoryModal';
+import WarehouseReceivingInspectorModal from './WarehouseReceivingInspectorModal';
 import { supplierClaimService } from '../services/supplierClaimService';
 import { supplierDirectoryService } from '../services/supplierDirectoryService';
 import {
@@ -113,6 +115,7 @@ export default function SupplierClaimsTab({
   const [updatingQueueId, setUpdatingQueueId] = useState(null);
   const [followUpModalReport, setFollowUpModalReport] = useState(null);
   const [isDirectoryOpen, setIsDirectoryOpen] = useState(false);
+  const [isReceivingInspectorOpen, setIsReceivingInspectorOpen] = useState(false);
   const [followUpBanner, setFollowUpBanner] = useState(null);
   const [followUpConfig, setFollowUpConfig] = useState(() => notificationService.getDailyFollowUpConfig());
   const [activeDirectory, setActiveDirectory] = useState(() => supplierDirectoryService.getCachedDirectory({ isTestMode }));
@@ -701,15 +704,27 @@ export default function SupplierClaimsTab({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsDirectoryOpen(true)}
-          className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white border border-slate-700 text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer shrink-0 self-start sm:self-auto"
-          title="Open Persistent Supplier Emails Directory (Add, Edit, Search, Delete contacts)"
-        >
-          <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-          <span>Supplier Emails Directory</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+          <button
+            type="button"
+            data-testid="open-receiving-inspector-btn"
+            onClick={() => setIsReceivingInspectorOpen(true)}
+            className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white border border-teal-500 text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer"
+            title="Inspect live Warehouse Receiving records by SKU or Receiving Reference #"
+          >
+            <Truck className="w-3.5 h-3.5 text-teal-100" />
+            <span>Inspect Receiving</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsDirectoryOpen(true)}
+            className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white border border-slate-700 text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer"
+            title="Open Persistent Supplier Emails Directory (Add, Edit, Search, Delete contacts)"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+            <span>Supplier Emails Directory</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter Controls Bar (Dropdowns + Search) */}
@@ -2080,6 +2095,12 @@ export default function SupplierClaimsTab({
         }}
         isTestMode={isTestMode}
         currentUser={currentUser}
+      />
+
+      {/* Ad-Hoc Warehouse Receiving Inspector Modal (Read-only, zero Supabase egress) */}
+      <WarehouseReceivingInspectorModal
+        isOpen={isReceivingInspectorOpen}
+        onClose={() => setIsReceivingInspectorOpen(false)}
       />
 
     </div>

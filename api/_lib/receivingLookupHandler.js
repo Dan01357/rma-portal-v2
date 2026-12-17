@@ -1,7 +1,8 @@
 import { sendJson, setCorsHeaders } from './auth.js';
 import {
   normalizeSkuForReceiving,
-  extractMatchedSuppliersFromReceivingPayload
+  extractMatchedSuppliersFromReceivingPayload,
+  extractMatchedReceivingRecordsFromPayload
 } from '../../src/utils/receivingLookupHelpers.js';
 
 const DEFAULT_RECEIVING_API_BASE_URL = 'https://procurement-center-pingcon.laravel.cloud';
@@ -154,6 +155,7 @@ export async function lookupReceivingBySku(rawSku, { fetchImpl = fetch } = {}) {
 
       const payload = await response.json();
       const suppliers = extractMatchedSuppliersFromReceivingPayload(payload, cleanSku);
+      const records = extractMatchedReceivingRecordsFromPayload(payload, cleanSku);
       const result = {
         success: true,
         configured: true,
@@ -161,9 +163,11 @@ export async function lookupReceivingBySku(rawSku, { fetchImpl = fetch } = {}) {
         sku: cleanSku,
         matched: suppliers.length > 0,
         suppliers,
+        records,
         meta: {
           upstream_total: Number(payload?.meta?.total || 0),
-          matched_supplier_count: suppliers.length
+          matched_supplier_count: suppliers.length,
+          matched_record_count: records.length
         }
       };
 

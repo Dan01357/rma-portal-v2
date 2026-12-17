@@ -69,12 +69,16 @@ export const receivingLookupService = {
         }
         const data = await res.json();
         const suppliers = Array.isArray(data?.suppliers) ? data.suppliers : [];
+        const records = Array.isArray(data?.records) ? data.records : [];
         const result = {
           success: data?.success !== false,
           configured: data?.configured !== false,
+          cached: Boolean(data?.cached),
+          rate_limited: Boolean(data?.rate_limited),
           matched: suppliers.length > 0,
           sku: cleanSku,
-          suppliers
+          suppliers,
+          records
         };
         if (result.success && result.configured !== false) {
           writeClientCache(key, result);
@@ -90,6 +94,59 @@ export const receivingLookupService = {
     })();
 
     _clientInFlight.set(key, task);
+    return task;
+  },
+
+  /**
+   * On-demand full receiving slip inspection by reference number (`GET /api/receiving?reference=<REF>`).
+   */
+  async lookupByReference(rawReference, { forceRefresh = false } = {}) {
+    const cleanRef = String(rawReference || '').trim();
+    if (!cleanRef) {
+      return { success: false, configured: true, reference: '', data: null };
+    }
+    const cacheKey = `REF:${cleanRef.toUpperCase()}`;
+    if (!forceRefresh) {
+      const cached = readClientCache(cacheKey);
+      if (cached) return { ...cached, cached: true };
+      if (_clientInFlight.has(cacheKey)) return _clientInFlight.get(cacheKey);
+    }
+
+    const task = (async () => {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS) : null;
+      try {
+        const res = await fetch(`/api/receiving?reference=${encodeURIComponent(cleanRef)}`, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          ...(controller ? { signal: controller.signal } : {})
+        });
+        if (!res.ok) {
+          return { success: false, configured: true, reference: cleanRef, data: null, fallback: true };
+        }
+        const payload = await res.json();
+        const result = {
+          success: payload?.success !== false,
+          configured: payload?.configured !== false,
+          cached: Boolean(payload?.cached),
+          rate_limited: Boolean(payload?.rate_limited),
+          reference: cleanRef,
+          data: payload?.data ?? null
+        };
+        if (result.success && result.configured !== false && result.data) {
+          writeClientCache(cacheKey, result);
+        }
+        return result;
+      } catch (err) {
+        console.warn('[receivingLookupService] Reference lookup fallback:', err?.message || err);
+        return { success: false, configured: true, reference: cleanRef, data: null, fallback: true };
+      } finally {
+        if (timer) clearTimeout(timer);
+        _clientInFlight.delete(cacheKey);
+      }
+    })();
+
+    _clientInFlight.set(cacheKey, task);
     return task;
   },
 

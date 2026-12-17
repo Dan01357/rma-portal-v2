@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-17T02:41:48.013Z
+Generated At: 2026-12-17T02:53:07.836Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -119,6 +119,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 2f7c78eee1e0941fdfe8403d60cd3bd7ea411416f7827cc7a3ace700204de1f8.json
 │   │   │   │   │   │           ├── 343edba45815c2cdfab2cb7d325171fbebfb0fdb8834107f5560bfdcc39db4af.json
 │   │   │   │   │   │           ├── 3467b4521b01556b6fd1cdccc3317a604cc693b1030633a70e86677c997e748d.json
+│   │   │   │   │   │           ├── 360eb6588b2a3ddbc47d9d9d10e1f8f86d2e87d4fa9c6fd2edf433c72f0dc549.json
 │   │   │   │   │   │           ├── 4052954c965239165a92b890e4dc2ec52a60eb25d342ceb03fd209747fa0f854.json
 │   │   │   │   │   │           ├── 43c6759b7920b2a6b6e118ecdcd3c9c405b7d055afd2f86b8b2d84b72c1c1e3c.json
 │   │   │   │   │   │           ├── 45da03c258f1cbf236e37c4a48f7a982c762988bc6adb35db09c773cd35bc631.json
@@ -137,11 +138,13 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 790a054181a30141c5efac604cf91593bab40be7e4af809cc4bb089c30f9f0e6.json
 │   │   │   │   │   │           ├── 791e96b3b305f16d58caa3d4ecb96c764b5e874a7d1e1e3c34d48a59b2a8ffd5.json
 │   │   │   │   │   │           ├── 7c259196613fd839a816616cf4b82b993282ff1cc770fa827e428e9385624d3e.json
+│   │   │   │   │   │           ├── 7ed72d82d52e4b4a6d57e62b90e1b7f6d9979ad18dd220d50816b352863875d7.json
 │   │   │   │   │   │           ├── 7fcebc7bceb7a6e2d368d87aa5f14429b57b45eac874f0ec449dab490e2e1b21.json
 │   │   │   │   │   │           ├── 802eda122218fa3ce35c89506a58de270635e42e2c4d2d1173b624a4580c4835.json
 │   │   │   │   │   │           ├── 8517dc75cbe232c018dda5bd060a9feaf070b1d4d27b325ca4fd61a476b4dc19.json
 │   │   │   │   │   │           ├── 86bc40a7fea971ce6a6eecd0263bfd1774abc0b5fc9697c098bea2ead39c3486.json
 │   │   │   │   │   │           ├── 896efad610fb2f80a7a6f4d4d8f57786213698886dc8c389efbc3064f10500ee.json
+│   │   │   │   │   │           ├── 8a2d4d87c3fa512f825f328f4b9afeb5dcb7915e9a3c7fcb7ecf76096f316e9c.json
 │   │   │   │   │   │           ├── 8b5ecc54b0b8dcc9d65198a586224ff15a1229c258ddd88290154df8ea96b04b.json
 │   │   │   │   │   │           ├── 8cdf9289ac3c79d92811c6607eb000bf03cf94f2b3eaa51fc318ef1217497fcd.json
 │   │   │   │   │   │           ├── 8d86597c33b0a62de1446e2eedb959076a4d432c1ce5583fa6410e5d236ea9b4.json
@@ -172,6 +175,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── df49224805b1d7158f4638af787d8e586972bad791dfb5436957ecd25e956366.json
 │   │   │   │   │   │           ├── e0217a77e8e30f40cced217042dc56e9857bbb15b15741e8f751000ba21cd8da.json
 │   │   │   │   │   │           ├── e6a2df28cdeb3934013715fec06352c5537385587c189ac577a84c6a570988ff.json
+│   │   │   │   │   │           ├── eb955a140122be95a3a6923a5b55d16a46a0c5beab0aa543f05d9c8ca6718d4c.json
 │   │   │   │   │   │           ├── ebb55c0732b53c95b7d75446b5ef37d1f6ca978395e2801536ae0db1af5dc20d.json
 │   │   │   │   │   │           ├── ec058eb30c748e462035f46b8522ae81a606ccfd6cf325fc18528857d3ab4938.json
 │   │   │   │   │   │           ├── edd4c6772d7bc7ea0429c26cd6eb7d75b016e9dc4945b3b3176000dc584f8179.json
@@ -283,6 +287,7 @@ rma-portal-v2/
 │   │   │   │   ├── TestModeSandboxTab.jsx
 │   │   │   │   ├── VatPriceInput.jsx
 │   │   │   │   ├── WarehouseLocationsModal.jsx
+│   │   │   │   ├── WarehouseReceivingInspectorModal.jsx
 │   │   │   │   └── WeeklySupplierReportCard.jsx
 │   │   ├── data/
 │   │   │   │   └── mockData.js
@@ -19622,7 +19627,8 @@ export {
 import { sendJson, setCorsHeaders } from './auth.js';
 import {
   normalizeSkuForReceiving,
-  extractMatchedSuppliersFromReceivingPayload
+  extractMatchedSuppliersFromReceivingPayload,
+  extractMatchedReceivingRecordsFromPayload
 } from '../../src/utils/receivingLookupHelpers.js';
 
 const DEFAULT_RECEIVING_API_BASE_URL = 'https://procurement-center-pingcon.laravel.cloud';
@@ -19775,6 +19781,7 @@ export async function lookupReceivingBySku(rawSku, { fetchImpl = fetch } = {}) {
 
       const payload = await response.json();
       const suppliers = extractMatchedSuppliersFromReceivingPayload(payload, cleanSku);
+      const records = extractMatchedReceivingRecordsFromPayload(payload, cleanSku);
       const result = {
         success: true,
         configured: true,
@@ -19782,9 +19789,11 @@ export async function lookupReceivingBySku(rawSku, { fetchImpl = fetch } = {}) {
         sku: cleanSku,
         matched: suppliers.length > 0,
         suppliers,
+        records,
         meta: {
           upstream_total: Number(payload?.meta?.total || 0),
-          matched_supplier_count: suppliers.length
+          matched_supplier_count: suppliers.length,
+          matched_record_count: records.length
         }
       };
 
@@ -58177,6 +58186,7 @@ import {
   formatReceivingDeliveredDateYmd
 } from '../utils/receivingLookupHelpers';
 import SupplierFollowUpModal from './SupplierFollowUpModal';
+import WarehouseReceivingInspectorModal from './WarehouseReceivingInspectorModal';
 import FollowUpTimelineCard from './FollowUpTimelineCard';
 import EmailChipInput from './EmailChipInput';
 import { getCleanHumanWorkflowStatus, normalizeSupplierGroupKey } from '../utils/followUpWorkflow';
@@ -58327,6 +58337,7 @@ export default function QuickRMAActionModal({
   const [adminReceivingLookup, setAdminReceivingLookup] = useState(null);
   const [isQuickSwitchingSupplier, setIsQuickSwitchingSupplier] = useState(false);
   const [dirSaveFeedback, setDirSaveFeedback] = useState('');
+  const [receivingInspectorState, setReceivingInspectorState] = useState({ open: false, mode: 'sku', query: '' });
 
   // Super Admin Silent Override & Product Details Hooks
   const [adminRmaNumber, setAdminRmaNumber] = useState('');
@@ -60195,6 +60206,62 @@ export default function QuickRMAActionModal({
                               </div>
                             );
                           })()}
+                          {(() => {
+                            const rl = adminReceivingLookup || getReceivingLookupMeta(report);
+                            const skuForLookup = String(adminSku || report?.code || report?.sku || rl?.matched_sku || '').trim();
+                            const refNum = rl?.reference_number || '';
+                            const siNum = rl?.sales_invoice_number || '';
+                            const poNum = rl?.po_number || '';
+                            const matchedEntry = findMatchedReceivingSupplier(rl?.matched_suppliers || [], adminSupplierName || report?.supplier_name);
+                            const deliveryCount = matchedEntry?.delivery_count || (rl?.delivered_at ? 1 : 0);
+                            if (!rl && !skuForLookup) return null;
+                            return (
+                              <div
+                                data-testid="quick-rma-receiving-details-card"
+                                className="mt-1.5 p-2 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800/80 flex flex-wrap items-center justify-between gap-2 text-[10.5px]"
+                              >
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-slate-700 dark:text-slate-200 font-mono">
+                                  <span className="font-sans font-black text-teal-800 dark:text-teal-300 uppercase text-[10px]">
+                                    Warehouse Receiving:
+                                  </span>
+                                  {refNum ? (
+                                    <span>Ref: <strong>{refNum}</strong></span>
+                                  ) : (
+                                    <span className="font-sans text-slate-500 dark:text-slate-400">Not matched yet</span>
+                                  )}
+                                  {poNum && <span>PO: <strong>{poNum}</strong></span>}
+                                  {siNum && <span>SI: <strong>{siNum}</strong></span>}
+                                  {deliveryCount > 0 && (
+                                    <span className="font-sans text-teal-700 dark:text-teal-300 font-bold">
+                                      ({deliveryCount} {deliveryCount === 1 ? 'delivery' : 'deliveries'})
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  {refNum && (
+                                    <button
+                                      type="button"
+                                      data-testid="quick-rma-inspect-slip-btn"
+                                      onClick={() => setReceivingInspectorState({ open: true, mode: 'reference', query: refNum })}
+                                      className="px-2 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-[10px] cursor-pointer"
+                                    >
+                                      Inspect Slip
+                                    </button>
+                                  )}
+                                  {skuForLookup && (
+                                    <button
+                                      type="button"
+                                      data-testid="quick-rma-inspect-sku-history-btn"
+                                      onClick={() => setReceivingInspectorState({ open: true, mode: 'sku', query: skuForLookup })}
+                                      className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-teal-800 dark:text-teal-200 border border-teal-300 dark:border-teal-700 font-bold text-[10px] cursor-pointer"
+                                    >
+                                      View Receiving History
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
                       )}
                       {report.rma_type !== 'supplier_outbound' && (adminStoreBranch || (report.store_branch && report.store_branch !== 'Direct Return')) && (
@@ -61931,6 +61998,13 @@ export default function QuickRMAActionModal({
           onReportUpdated?.(saved);
           onRefresh?.();
         }}
+      />
+
+      <WarehouseReceivingInspectorModal
+        isOpen={receivingInspectorState.open}
+        onClose={() => setReceivingInspectorState((prev) => ({ ...prev, open: false }))}
+        initialMode={receivingInspectorState.mode}
+        initialQuery={receivingInspectorState.query}
       />
     </div>
   );
@@ -75721,7 +75795,8 @@ import {
   Edit3,
   Mail,
   FlaskConical,
-  ArrowRightLeft
+  ArrowRightLeft,
+  Truck
 } from 'lucide-react';
 import { exportSupplierOutboundClaimsToXlsx } from '../utils/exportCsv';
 import { catalogService } from '../services/catalogService';
@@ -75731,6 +75806,7 @@ import TableRowActionsMenu from './TableRowActionsMenu';
 import ImageLightboxModal from './ImageLightboxModal';
 import SupplierFollowUpModal from './SupplierFollowUpModal';
 import SupplierDirectoryModal from './SupplierDirectoryModal';
+import WarehouseReceivingInspectorModal from './WarehouseReceivingInspectorModal';
 import { supplierClaimService } from '../services/supplierClaimService';
 import { supplierDirectoryService } from '../services/supplierDirectoryService';
 import {
@@ -75806,6 +75882,7 @@ export default function SupplierClaimsTab({
   const [updatingQueueId, setUpdatingQueueId] = useState(null);
   const [followUpModalReport, setFollowUpModalReport] = useState(null);
   const [isDirectoryOpen, setIsDirectoryOpen] = useState(false);
+  const [isReceivingInspectorOpen, setIsReceivingInspectorOpen] = useState(false);
   const [followUpBanner, setFollowUpBanner] = useState(null);
   const [followUpConfig, setFollowUpConfig] = useState(() => notificationService.getDailyFollowUpConfig());
   const [activeDirectory, setActiveDirectory] = useState(() => supplierDirectoryService.getCachedDirectory({ isTestMode }));
@@ -76394,15 +76471,27 @@ export default function SupplierClaimsTab({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsDirectoryOpen(true)}
-          className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white border border-slate-700 text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer shrink-0 self-start sm:self-auto"
-          title="Open Persistent Supplier Emails Directory (Add, Edit, Search, Delete contacts)"
-        >
-          <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-          <span>Supplier Emails Directory</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+          <button
+            type="button"
+            data-testid="open-receiving-inspector-btn"
+            onClick={() => setIsReceivingInspectorOpen(true)}
+            className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white border border-teal-500 text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer"
+            title="Inspect live Warehouse Receiving records by SKU or Receiving Reference #"
+          >
+            <Truck className="w-3.5 h-3.5 text-teal-100" />
+            <span>Inspect Receiving</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsDirectoryOpen(true)}
+            className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white border border-slate-700 text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer"
+            title="Open Persistent Supplier Emails Directory (Add, Edit, Search, Delete contacts)"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+            <span>Supplier Emails Directory</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter Controls Bar (Dropdowns + Search) */}
@@ -77773,6 +77862,12 @@ export default function SupplierClaimsTab({
         }}
         isTestMode={isTestMode}
         currentUser={currentUser}
+      />
+
+      {/* Ad-Hoc Warehouse Receiving Inspector Modal (Read-only, zero Supabase egress) */}
+      <WarehouseReceivingInspectorModal
+        isOpen={isReceivingInspectorOpen}
+        onClose={() => setIsReceivingInspectorOpen(false)}
       />
 
     </div>
@@ -84601,6 +84696,436 @@ export default function WarehouseLocationsModal({ isOpen, onClose }) {
 
 
 --- END FILE: src/components/WarehouseLocationsModal.jsx ---
+
+--- START FILE: src/components/WarehouseReceivingInspectorModal.jsx ---
+import React, { useState, useEffect } from 'react';
+import {
+  X,
+  Search,
+  Package,
+  Truck,
+  FileText,
+  RefreshCw,
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  CheckCircle2
+} from 'lucide-react';
+import { receivingLookupService } from '../services/receivingLookupService';
+import { formatReceivingDeliveredDateYmd } from '../utils/receivingLookupHelpers';
+
+export default function WarehouseReceivingInspectorModal({
+  isOpen,
+  onClose,
+  initialMode = 'sku',
+  initialQuery = ''
+}) {
+  const [searchMode, setSearchMode] = useState(initialMode === 'reference' ? 'reference' : 'sku');
+  const [queryInput, setQueryInput] = useState(initialQuery || '');
+  const [isLoading, setIsLoading] = useState(false);
+  const [result, setResult] = useState(null);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  // On-demand full slip expansion keyed by reference_number
+  const [expandedSlipRef, setExpandedSlipRef] = useState(null);
+  const [slipLoadingRef, setSlipLoadingRef] = useState(null);
+  const [slipByRef, setSlipByRef] = useState({});
+
+  const runSearch = async (modeToUse, rawQ, { forceRefresh = false } = {}) => {
+    const cleanQ = String(rawQ || '').trim();
+    if (!cleanQ) {
+      setErrorMsg(modeToUse === 'reference' ? 'Enter a Receiving Reference # (e.g. RCV-2026-0881).' : 'Enter a product SKU to inspect warehouse deliveries.');
+      return;
+    }
+    setIsLoading(true);
+    setErrorMsg('');
+    setExpandedSlipRef(null);
+    try {
+      if (modeToUse === 'reference') {
+        const res = await receivingLookupService.lookupByReference(cleanQ, { forceRefresh });
+        setResult({ mode: 'reference', query: cleanQ, ...res });
+      } else {
+        const res = await receivingLookupService.lookupBySku(cleanQ, { forceRefresh });
+        setResult({ mode: 'sku', query: cleanQ, ...res });
+      }
+    } catch (err) {
+      setErrorMsg(err?.message || 'Unable to query Warehouse Receiving System right now.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const nextMode = initialMode === 'reference' ? 'reference' : 'sku';
+    setSearchMode(nextMode);
+    setQueryInput(initialQuery || '');
+    setErrorMsg('');
+    setExpandedSlipRef(null);
+    if (initialQuery && String(initialQuery).trim()) {
+      runSearch(nextMode, initialQuery);
+    } else {
+      setResult(null);
+    }
+  }, [isOpen, initialMode, initialQuery]);
+
+  if (!isOpen) return null;
+
+  const handleToggleFullSlip = async (refNumber) => {
+    const cleanRef = String(refNumber || '').trim();
+    if (!cleanRef) return;
+    if (expandedSlipRef === cleanRef) {
+      setExpandedSlipRef(null);
+      return;
+    }
+    setExpandedSlipRef(cleanRef);
+    if (slipByRef[cleanRef]) return;
+    setSlipLoadingRef(cleanRef);
+    try {
+      const slipRes = await receivingLookupService.lookupByReference(cleanRef);
+      setSlipByRef((prev) => ({
+        ...prev,
+        [cleanRef]: slipRes?.data || { _unavailable: true }
+      }));
+    } catch {
+      setSlipByRef((prev) => ({
+        ...prev,
+        [cleanRef]: { _unavailable: true }
+      }));
+    } finally {
+      setSlipLoadingRef(null);
+    }
+  };
+
+  const renderItemsTable = (items = [], emptyLabel = 'No line items returned.') => {
+    if (!Array.isArray(items) || items.length === 0) {
+      return <p className="text-xs text-slate-500 dark:text-slate-400 italic py-2">{emptyLabel}</p>;
+    }
+    return (
+      <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+        <table className="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr className="bg-slate-100 dark:bg-slate-800 text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              <th className="py-2 px-2.5 font-black">SKU</th>
+              <th className="py-2 px-2.5 font-black">Item / Catalog Name</th>
+              <th className="py-2 px-2.5 font-black">Barcode</th>
+              <th className="py-2 px-2.5 font-black text-right">Qty / Unit</th>
+              <th className="py-2 px-2.5 font-black text-right">Pcs/Unit</th>
+              <th className="py-2 px-2.5 font-black text-right">Total Pcs</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-slate-900">
+            {items.map((it, idx) => (
+              <tr key={`${it.id || it.sku || idx}-${idx}`}>
+                <td className="py-2 px-2.5 font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                  {it.sku || '—'}
+                </td>
+                <td className="py-2 px-2.5 text-slate-800 dark:text-slate-100 min-w-[180px]">
+                  <div className="font-bold leading-snug">{it.item_name || it.catalog_name || 'Unnamed Item'}</div>
+                  {it.catalog_name && it.item_name && it.catalog_name !== it.item_name && (
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">{it.catalog_name}</div>
+                  )}
+                </td>
+                <td className="py-2 px-2.5 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                  {it.barcode || '—'}
+                </td>
+                <td className="py-2 px-2.5 text-right font-bold whitespace-nowrap">
+                  {it.quantity ?? 0} {it.unit || 'pc'}
+                </td>
+                <td className="py-2 px-2.5 text-right text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                  {it.pieces_per_unit ?? '—'}
+                </td>
+                <td className="py-2 px-2.5 text-right font-black text-teal-700 dark:text-teal-300 whitespace-nowrap">
+                  {it.total_pieces ?? '—'}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
+
+  return (
+    <div
+      data-testid="warehouse-receiving-inspector-modal"
+      className="fixed inset-0 z-[80] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+    >
+      <div className="bg-white dark:bg-slate-900 w-full max-w-4xl max-h-[90vh] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden">
+        {/* Sticky Header */}
+        <div className="px-4 sm:px-6 py-4 bg-slate-900 text-white flex items-center justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Truck className="w-5 h-5 text-teal-400 shrink-0" />
+              <h2 className="text-base sm:text-lg font-black truncate">Warehouse Receiving Inspector</h2>
+            </div>
+            <p className="text-xs text-slate-300 mt-0.5">
+              Live read-only lookup from Procurement &amp; Receiving System (on-demand, zero Supabase sync).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Warehouse Receiving Inspector"
+            className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Single Scrollable Body */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+          {/* Search Controls */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              runSearch(searchMode, queryInput);
+            }}
+            className="p-3.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl space-y-3"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="receiving-inspector-mode-sku"
+                onClick={() => {
+                  setSearchMode('sku');
+                  setErrorMsg('');
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  searchMode === 'sku'
+                    ? 'bg-teal-600 text-white shadow-xs'
+                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600'
+                }`}
+              >
+                Search by SKU
+              </button>
+              <button
+                type="button"
+                data-testid="receiving-inspector-mode-ref"
+                onClick={() => {
+                  setSearchMode('reference');
+                  setErrorMsg('');
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  searchMode === 'reference'
+                    ? 'bg-teal-600 text-white shadow-xs'
+                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600'
+                }`}
+              >
+                Search by Receiving Ref #
+              </button>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  data-testid="receiving-inspector-query-input"
+                  value={queryInput}
+                  onChange={(e) => setQueryInput(e.target.value)}
+                  placeholder={searchMode === 'reference' ? 'Enter Receiving Ref # (e.g. RCV-2026-0881)' : 'Enter exact SKU (e.g. SKU-1001)'}
+                  className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-xl text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+              <button
+                type="submit"
+                data-testid="receiving-inspector-search-btn"
+                disabled={isLoading}
+                className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-xs sm:text-sm font-black inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+                <span>{isLoading ? 'Checking...' : 'Inspect Receiving'}</span>
+              </button>
+            </div>
+
+            {errorMsg && (
+              <p className="text-xs font-bold text-rose-600 dark:text-rose-400">{errorMsg}</p>
+            )}
+          </form>
+
+          {/* Server unconfigured notice */}
+          {result && result.configured === false && (
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <div>
+                <strong>Receiving API Key Not Configured Yet:</strong> Add server-side <code className="font-mono font-bold">RECEIVING_API_KEY</code> in <code className="font-mono">.env.local</code> (local) and Vercel Project Environment Variables (production) to enable live warehouse receiving inspection.
+              </div>
+            </div>
+          )}
+
+          {/* Rate limit notice */}
+          {result && result.rate_limited && (
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs">
+              Upstream Receiving API rate limit reached (60 req/min). Please wait a few seconds and try again.
+            </div>
+          )}
+
+          {/* SKU Search Results */}
+          {result && result.mode === 'sku' && result.configured !== false && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-bold text-slate-700 dark:text-slate-200">
+                    SKU: <span className="font-mono text-teal-700 dark:text-teal-300">{result.query}</span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold">
+                    {Array.isArray(result.suppliers) ? result.suppliers.length : 0} Unique Supplier(s)
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold">
+                    {Array.isArray(result.records) ? result.records.length : 0} Delivery Slip(s)
+                  </span>
+                </div>
+                {result.cached && (
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Cached (5m TTL)</span>
+                )}
+              </div>
+
+              {Array.isArray(result.records) && result.records.length > 0 ? (
+                <div className="space-y-3" data-testid="receiving-inspector-records-list">
+                  {result.records.map((rec, idx) => {
+                    const refNum = rec.reference_number || `Record #${rec.id || idx + 1}`;
+                    const deliveredYmd = formatReceivingDeliveredDateYmd(rec.received_at);
+                    const isExpanded = expandedSlipRef === rec.reference_number;
+                    const fullSlip = rec.reference_number ? slipByRef[rec.reference_number] : null;
+                    return (
+                      <div
+                        key={`${rec.id || refNum}-${idx}`}
+                        className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-2.5 shadow-2xs"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-xs font-black text-indigo-700 dark:text-indigo-300">
+                                {refNum}
+                              </span>
+                              {deliveredYmd && (
+                                <span className="px-2 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[11px] font-bold">
+                                  Delivered: {deliveredYmd}
+                                </span>
+                              )}
+                              {rec.status && (
+                                <span className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold uppercase">
+                                  {rec.status}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-sm font-black text-slate-900 dark:text-white break-words">
+                              {rec.supplier_name}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-300 font-mono">
+                              <span>PO #: <strong>{rec.po_number || '—'}</strong></span>
+                              <span>SI #: <strong>{rec.sales_invoice_number || '—'}</strong></span>
+                            </div>
+                          </div>
+
+                          {rec.reference_number && (
+                            <button
+                              type="button"
+                              data-testid={`receiving-inspector-view-slip-${rec.reference_number}`}
+                              onClick={() => handleToggleFullSlip(rec.reference_number)}
+                              className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer shrink-0"
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              <span>{isExpanded ? 'Hide Full Slip' : 'View Full Slip'}</span>
+                              {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Matched SKU item(s) */}
+                        <div>
+                          <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                            Matched SKU Line Item(s)
+                          </div>
+                          {renderItemsTable(rec.matched_items)}
+                        </div>
+
+                        {/* Expanded Full Slip (all items on that delivery) */}
+                        {isExpanded && (
+                          <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1.5">
+                            <div className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                              Full Receiving Slip Items ({rec.reference_number})
+                            </div>
+                            {slipLoadingRef === rec.reference_number ? (
+                              <p className="text-xs text-slate-500 animate-pulse py-1">Loading full receiving slip...</p>
+                            ) : fullSlip?._unavailable ? (
+                              <p className="text-xs text-amber-600 dark:text-amber-400">Full receiving slip details could not be loaded for {rec.reference_number}.</p>
+                            ) : (
+                              renderItemsTable(fullSlip?.items || [], 'No additional items on this receiving slip.')
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="p-6 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 space-y-1">
+                  <Package className="w-7 h-7 mx-auto opacity-50" />
+                  <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                    No exact SKU receiving records found for <span className="font-mono">{result.query}</span>
+                  </div>
+                  <p className="text-xs">
+                    RMAs for this SKU will remain <span className="font-bold">Pending Assignment</span> until a matching warehouse delivery exists.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Reference # Search Results */}
+          {result && result.mode === 'reference' && result.configured !== false && (
+            <div className="space-y-3">
+              {result.data ? (
+                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-3" data-testid="receiving-inspector-slip-detail">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                        <span className="font-mono text-sm font-black text-indigo-700 dark:text-indigo-300">
+                          {result.data.reference_number || result.query}
+                        </span>
+                        {result.data.received_at && (
+                          <span className="px-2 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[11px] font-bold">
+                            Delivered: {formatReceivingDeliveredDateYmd(result.data.received_at)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-base font-black text-slate-900 dark:text-white mt-1">
+                        {result.data.supplier_name || 'Unknown Supplier'}
+                      </div>
+                      <div className="flex flex-wrap gap-3 text-xs font-mono text-slate-600 dark:text-slate-300 mt-0.5">
+                        <span>PO #: <strong>{result.data.po_number || '—'}</strong></span>
+                        <span>SI #: <strong>{result.data.sales_invoice_number || '—'}</strong></span>
+                        <span>Status: <strong className="uppercase">{result.data.status || '—'}</strong></span>
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                      Received Items ({Array.isArray(result.data.items) ? result.data.items.length : 0})
+                    </div>
+                    {renderItemsTable(result.data.items || [])}
+                  </div>
+                </div>
+              ) : (
+                <div className="p-6 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400">
+                  No receiving slip found for reference <span className="font-mono font-bold">{result.query}</span>.
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+--- END FILE: src/components/WarehouseReceivingInspectorModal.jsx ---
 
 --- START FILE: src/components/WeeklySupplierReportCard.jsx ---
 import React, { useState, useEffect } from 'react';
@@ -102677,12 +103202,16 @@ export const receivingLookupService = {
         }
         const data = await res.json();
         const suppliers = Array.isArray(data?.suppliers) ? data.suppliers : [];
+        const records = Array.isArray(data?.records) ? data.records : [];
         const result = {
           success: data?.success !== false,
           configured: data?.configured !== false,
+          cached: Boolean(data?.cached),
+          rate_limited: Boolean(data?.rate_limited),
           matched: suppliers.length > 0,
           sku: cleanSku,
-          suppliers
+          suppliers,
+          records
         };
         if (result.success && result.configured !== false) {
           writeClientCache(key, result);
@@ -102698,6 +103227,59 @@ export const receivingLookupService = {
     })();
 
     _clientInFlight.set(key, task);
+    return task;
+  },
+
+  /**
+   * On-demand full receiving slip inspection by reference number (`GET /api/receiving?reference=<REF>`).
+   */
+  async lookupByReference(rawReference, { forceRefresh = false } = {}) {
+    const cleanRef = String(rawReference || '').trim();
+    if (!cleanRef) {
+      return { success: false, configured: true, reference: '', data: null };
+    }
+    const cacheKey = `REF:${cleanRef.toUpperCase()}`;
+    if (!forceRefresh) {
+      const cached = readClientCache(cacheKey);
+      if (cached) return { ...cached, cached: true };
+      if (_clientInFlight.has(cacheKey)) return _clientInFlight.get(cacheKey);
+    }
+
+    const task = (async () => {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS) : null;
+      try {
+        const res = await fetch(`/api/receiving?reference=${encodeURIComponent(cleanRef)}`, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          ...(controller ? { signal: controller.signal } : {})
+        });
+        if (!res.ok) {
+          return { success: false, configured: true, reference: cleanRef, data: null, fallback: true };
+        }
+        const payload = await res.json();
+        const result = {
+          success: payload?.success !== false,
+          configured: payload?.configured !== false,
+          cached: Boolean(payload?.cached),
+          rate_limited: Boolean(payload?.rate_limited),
+          reference: cleanRef,
+          data: payload?.data ?? null
+        };
+        if (result.success && result.configured !== false && result.data) {
+          writeClientCache(cacheKey, result);
+        }
+        return result;
+      } catch (err) {
+        console.warn('[receivingLookupService] Reference lookup fallback:', err?.message || err);
+        return { success: false, configured: true, reference: cleanRef, data: null, fallback: true };
+      } finally {
+        if (timer) clearTimeout(timer);
+        _clientInFlight.delete(cacheKey);
+      }
+    })();
+
+    _clientInFlight.set(cacheKey, task);
     return task;
   },
 
@@ -115955,6 +116537,65 @@ export function extractMatchedSuppliersFromReceivingPayload(payload, requestedSk
       if (b._received_ms !== a._received_ms) return b._received_ms - a._received_ms;
       return a.supplier_name.localeCompare(b.supplier_name);
     })
+    .slice(0, RECEIVING_MAX_MATCHED_SUPPLIERS)
+    .map(({ _received_ms, ...clean }) => clean);
+}
+
+/**
+ * Extracts exact-SKU-matched receiving delivery records (non-voided, non-freebie)
+ * for on-demand operator inspection without storing them in Supabase.
+ */
+export function extractMatchedReceivingRecordsFromPayload(payload, requestedSku) {
+  const targetSku = normalizeSkuForReceiving(requestedSku);
+  if (!targetSku) return [];
+
+  const records = Array.isArray(payload?.data)
+    ? payload.data
+    : (Array.isArray(payload) ? payload : []);
+
+  const matched = [];
+  for (const rec of records) {
+    if (!rec || typeof rec !== 'object') continue;
+    if (isVoidedReceivingStatus(rec.status)) continue;
+
+    const items = Array.isArray(rec.items) ? rec.items : [];
+    const matchedItems = items
+      .filter((it) => {
+        if (!it || typeof it !== 'object') return false;
+        if (it.is_freebie === true || it.freebie === true) return false;
+        return normalizeSkuForReceiving(it.sku) === targetSku;
+      })
+      .map((it) => ({
+        id: it.id ?? null,
+        sku: String(it.sku || '').trim(),
+        catalog_name: String(it.catalog_name || '').trim() || null,
+        item_name: String(it.item_name || '').trim() || null,
+        barcode: it.barcode ? String(it.barcode).trim() : null,
+        quantity: Number(it.quantity ?? 0),
+        unit: String(it.unit || 'pc').trim(),
+        pieces_per_unit: it.pieces_per_unit != null ? Number(it.pieces_per_unit) : null,
+        total_pieces: it.total_pieces != null ? Number(it.total_pieces) : null
+      }));
+
+    if (matchedItems.length === 0) continue;
+
+    const receivedAt = rec.received_at ? String(rec.received_at).trim() : null;
+    matched.push({
+      id: rec.id ?? null,
+      reference_number: rec.reference_number ? String(rec.reference_number).trim() : null,
+      status: rec.status ? String(rec.status).trim() : 'received',
+      received_at: receivedAt,
+      supplier_id: rec.supplier_id ?? null,
+      supplier_name: String(rec.supplier_name || '').trim() || 'Unknown Supplier',
+      sales_invoice_number: rec.sales_invoice_number ? String(rec.sales_invoice_number).trim() : null,
+      po_number: rec.po_number ? String(rec.po_number).trim() : null,
+      matched_items: matchedItems,
+      _received_ms: parseTimestampMs(receivedAt)
+    });
+  }
+
+  return matched
+    .sort((a, b) => b._received_ms - a._received_ms)
     .slice(0, RECEIVING_MAX_MATCHED_SUPPLIERS)
     .map(({ _received_ms, ...clean }) => clean);
 }

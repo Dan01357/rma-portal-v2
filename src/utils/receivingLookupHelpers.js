@@ -124,6 +124,65 @@ export function extractMatchedSuppliersFromReceivingPayload(payload, requestedSk
 }
 
 /**
+ * Extracts exact-SKU-matched receiving delivery records (non-voided, non-freebie)
+ * for on-demand operator inspection without storing them in Supabase.
+ */
+export function extractMatchedReceivingRecordsFromPayload(payload, requestedSku) {
+  const targetSku = normalizeSkuForReceiving(requestedSku);
+  if (!targetSku) return [];
+
+  const records = Array.isArray(payload?.data)
+    ? payload.data
+    : (Array.isArray(payload) ? payload : []);
+
+  const matched = [];
+  for (const rec of records) {
+    if (!rec || typeof rec !== 'object') continue;
+    if (isVoidedReceivingStatus(rec.status)) continue;
+
+    const items = Array.isArray(rec.items) ? rec.items : [];
+    const matchedItems = items
+      .filter((it) => {
+        if (!it || typeof it !== 'object') return false;
+        if (it.is_freebie === true || it.freebie === true) return false;
+        return normalizeSkuForReceiving(it.sku) === targetSku;
+      })
+      .map((it) => ({
+        id: it.id ?? null,
+        sku: String(it.sku || '').trim(),
+        catalog_name: String(it.catalog_name || '').trim() || null,
+        item_name: String(it.item_name || '').trim() || null,
+        barcode: it.barcode ? String(it.barcode).trim() : null,
+        quantity: Number(it.quantity ?? 0),
+        unit: String(it.unit || 'pc').trim(),
+        pieces_per_unit: it.pieces_per_unit != null ? Number(it.pieces_per_unit) : null,
+        total_pieces: it.total_pieces != null ? Number(it.total_pieces) : null
+      }));
+
+    if (matchedItems.length === 0) continue;
+
+    const receivedAt = rec.received_at ? String(rec.received_at).trim() : null;
+    matched.push({
+      id: rec.id ?? null,
+      reference_number: rec.reference_number ? String(rec.reference_number).trim() : null,
+      status: rec.status ? String(rec.status).trim() : 'received',
+      received_at: receivedAt,
+      supplier_id: rec.supplier_id ?? null,
+      supplier_name: String(rec.supplier_name || '').trim() || 'Unknown Supplier',
+      sales_invoice_number: rec.sales_invoice_number ? String(rec.sales_invoice_number).trim() : null,
+      po_number: rec.po_number ? String(rec.po_number).trim() : null,
+      matched_items: matchedItems,
+      _received_ms: parseTimestampMs(receivedAt)
+    });
+  }
+
+  return matched
+    .sort((a, b) => b._received_ms - a._received_ms)
+    .slice(0, RECEIVING_MAX_MATCHED_SUPPLIERS)
+    .map(({ _received_ms, ...clean }) => clean);
+}
+
+/**
  * Selects the initial supplier from a list of matched unique receiving suppliers.
  * - 0 matches -> Pending Assignment (no receiving_lookup metadata)
  * - 1 match   -> deterministic single auto-assignment (`selection_mode: 'single'`)
