@@ -12,6 +12,7 @@ import {
   splitDirectoryEmails,
   isBlockedLiveDirectoryContact
 } from '../utils/supplierDirectoryHelpers';
+import { normalizePhMobileNumber } from '../utils/smsHelpers';
 
 export {
   SUPPLIER_DIRECTORY_SETTINGS_KEY,
@@ -36,6 +37,8 @@ function normalizeContactRecord(entry) {
   const emailTo = normalizeEmailString(entry.email_to || entry.supplier_email_to || entry.to || '');
   const emailCc = normalizeEmailString(entry.email_cc || entry.supplier_email_cc || entry.cc || '');
   const contactPerson = String(entry.contact_person || entry.contactPerson || '').trim();
+  const rawPhone = String(entry.contact_phone || entry.contactPhone || entry.phone || '').trim();
+  const contactPhone = rawPhone.includes('@') ? '' : (normalizePhMobileNumber(rawPhone) || rawPhone);
   const notes = String(entry.notes || '').trim();
   const emailEnabled = entry.email_enabled !== false;
   const id = String(entry.id || `sup_${normalizeSupplierKey(cleanName).replace(/[^a-z0-9]+/g, '_')}`).trim();
@@ -47,6 +50,7 @@ function normalizeContactRecord(entry) {
     email_to: emailTo,
     email_cc: emailCc,
     contact_person: contactPerson,
+    contact_phone: contactPhone,
     notes,
     email_enabled: emailEnabled,
     updated_at: updatedAt
@@ -73,6 +77,7 @@ function normalizeDirectoryList(raw, { isTestMode = false } = {}) {
         email_to: norm.email_to || existing.email_to,
         email_cc: norm.email_cc || existing.email_cc,
         contact_person: norm.contact_person || existing.contact_person,
+        contact_phone: norm.contact_phone || existing.contact_phone,
         notes: norm.notes || existing.notes,
         email_enabled: existing.email_enabled === false ? false : norm.email_enabled !== false
       });
@@ -217,6 +222,8 @@ export const supplierDirectoryService = {
     const emailTo = normalizeEmailString(contact.email_to ?? contact.supplier_email_to ?? '');
     const emailCc = normalizeEmailString(contact.email_cc ?? contact.supplier_email_cc ?? '');
     const contactPerson = String(contact.contact_person ?? contact.contactPerson ?? '').trim();
+    const rawPhone = String(contact.contact_phone ?? contact.contactPhone ?? contact.phone ?? '').trim();
+    const contactPhone = rawPhone.includes('@') ? '' : (normalizePhMobileNumber(rawPhone) || rawPhone);
     const notes = String(contact.notes ?? '').trim();
     const hasExplicitEmailEnabled = typeof contact.email_enabled === 'boolean';
 
@@ -244,6 +251,7 @@ export const supplierDirectoryService = {
       email_to: explicitEdit ? emailTo : (emailTo || prev?.email_to || ''),
       email_cc: explicitEdit ? emailCc : (emailCc || prev?.email_cc || ''),
       contact_person: explicitEdit ? contactPerson : (contactPerson || prev?.contact_person || ''),
+      contact_phone: explicitEdit ? contactPhone : (contactPhone || prev?.contact_phone || ''),
       notes: explicitEdit ? notes : (notes || prev?.notes || ''),
       email_enabled: hasExplicitEmailEnabled
         ? contact.email_enabled
@@ -265,12 +273,14 @@ export const supplierDirectoryService = {
     };
   },
 
-  async upsertFromSubmission({ supplier_name, supplier_email_to, supplier_email_cc }, { isTestMode = false } = {}) {
+  async upsertFromSubmission({ supplier_name, supplier_email_to, supplier_email_cc, contact_phone }, { isTestMode = false } = {}) {
     const modeFlag = Boolean(isTestMode);
     const cleanName = String(supplier_name || '').trim();
     const emailTo = normalizeEmailString(supplier_email_to || '');
     const emailCc = normalizeEmailString(supplier_email_cc || '');
-    if (isPlaceholderSupplierName(cleanName) || (!emailTo && !emailCc)) {
+    const rawPhone = String(contact_phone || '').trim();
+    const cleanPhone = rawPhone.includes('@') ? '' : (normalizePhMobileNumber(rawPhone) || rawPhone);
+    if (isPlaceholderSupplierName(cleanName) || (!emailTo && !emailCc && !cleanPhone)) {
       return null;
     }
     if (!modeFlag && isBlockedLiveDirectoryContact(cleanName, emailTo, emailCc)) {
@@ -280,7 +290,8 @@ export const supplierDirectoryService = {
       {
         supplier_name: cleanName,
         email_to: emailTo,
-        email_cc: emailCc
+        email_cc: emailCc,
+        contact_phone: cleanPhone
       },
       { explicitEdit: false, isTestMode: modeFlag }
     );

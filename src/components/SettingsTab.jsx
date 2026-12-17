@@ -30,9 +30,15 @@ import {
   Timer,
   Eye,
   EyeOff,
-  Building2
+  Building2,
+  Smartphone
 } from 'lucide-react';
 import { rmaApi, supabase } from '../supabaseClient';
+import {
+  normalizePhMobileNumber,
+  formatPhMobileDisplay,
+  TEST_SANDBOX_PHONE_STORAGE_KEY
+} from '../utils/smsHelpers';
 import {
   applyEmailTestMode,
   getWarehouseLocations,
@@ -252,6 +258,12 @@ export default function SettingsTab({
   const [sandboxEmailInput, setSandboxEmailInput] = useState(() => notificationService.getTestSandboxEmail());
   const [isSavingSandboxEmail, setIsSavingSandboxEmail] = useState(false);
   const [sandboxEmailFeedback, setSandboxEmailFeedback] = useState(null);
+  const [testSandboxPhone, setTestSandboxPhone] = useState(() => notificationService.getTestSandboxPhone());
+  const [sandboxPhoneInput, setSandboxPhoneInput] = useState(() => notificationService.getTestSandboxPhone());
+  const [isSavingSandboxPhone, setIsSavingSandboxPhone] = useState(false);
+  const [sandboxPhoneFeedback, setSandboxPhoneFeedback] = useState(null);
+  const [smsStatus, setSmsStatus] = useState(null);
+  const [isTestingSms, setIsTestingSms] = useState(false);
 
   const [followUpConfig, setFollowUpConfig] = useState(() => notificationService.getDailyFollowUpConfig());
   const followUpDirtyRef = React.useRef(false);
@@ -341,10 +353,18 @@ export default function SettingsTab({
     const initialSandbox = notificationService.getTestSandboxEmail();
     setTestSandboxEmail(initialSandbox);
     setSandboxEmailInput(initialSandbox);
+    const initialSandboxPhone = notificationService.getTestSandboxPhone();
+    setTestSandboxPhone(initialSandboxPhone);
+    setSandboxPhoneInput(initialSandboxPhone);
     setTestGlobalRecipients(notificationService.getEmailSettings(true));
 
+    // One-time lightweight Semaphore SMS status check (zero polling)
+    notificationService.checkSmsStatus().then((st) => {
+      if (st && typeof st === 'object') setSmsStatus(st);
+    }).catch(() => {});
+
     // 2. Load global + per-type profiles + matrix config from Supabase rma_settings
-    notificationService.loadAllEmailProfilesFromDb().then(({ globalSettings, testSettings, dailyMatrixConfig, dailyFollowUpConfig, testSandboxEmail: dbSandbox }) => {
+    notificationService.loadAllEmailProfilesFromDb().then(({ globalSettings, testSettings, dailyMatrixConfig, dailyFollowUpConfig, testSandboxEmail: dbSandbox, testSandboxPhone: dbSandboxPhone }) => {
       if (globalSettings?.toEmail) setMainRecipient(globalSettings.toEmail);
       if (Array.isArray(globalSettings?.baseCcList)) setCcRecipients(globalSettings.baseCcList);
       if (testSettings) setTestGlobalRecipients(testSettings);
@@ -354,6 +374,10 @@ export default function SettingsTab({
       if (dbSandbox) {
         setTestSandboxEmail(dbSandbox);
         setSandboxEmailInput(dbSandbox);
+      }
+      if (dbSandboxPhone !== undefined) {
+        setTestSandboxPhone(dbSandboxPhone);
+        setSandboxPhoneInput(dbSandboxPhone);
       }
     });
 
@@ -386,12 +410,17 @@ export default function SettingsTab({
           const updated = notificationService.getEmailSettings(false);
           if (updated?.toEmail) setMainRecipient(updated.toEmail);
           if (Array.isArray(updated?.baseCcList)) setCcRecipients(updated.baseCcList);
-        } else if (storageKey === 'rma_portal_test_email_recipients' || storageKey === 'rma_portal_test_sandbox_email') {
+        } else if (storageKey === 'rma_portal_test_email_recipients' || storageKey === 'rma_portal_test_sandbox_email' || storageKey === TEST_SANDBOX_PHONE_STORAGE_KEY) {
           setTestGlobalRecipients(notificationService.getEmailSettings(true));
           if (storageKey === 'rma_portal_test_sandbox_email') {
             const curSandbox = notificationService.getTestSandboxEmail();
             setTestSandboxEmail(curSandbox);
             setSandboxEmailInput(curSandbox);
+          }
+          if (storageKey === TEST_SANDBOX_PHONE_STORAGE_KEY) {
+            const curPhone = notificationService.getTestSandboxPhone();
+            setTestSandboxPhone(curPhone);
+            setSandboxPhoneInput(curPhone);
           }
         } else if (storageKey === 'rma_portal_daily_matrix_config') {
           setMatrixConfig(notificationService.getDailyMatrixConfig());
@@ -429,6 +458,11 @@ export default function SettingsTab({
         const curSandbox = notificationService.getTestSandboxEmail();
         setTestSandboxEmail(curSandbox);
         setSandboxEmailInput(curSandbox);
+      }
+      if (syncAll || detail.testSandboxPhone !== undefined) {
+        const curPhone = notificationService.getTestSandboxPhone();
+        setTestSandboxPhone(curPhone);
+        setSandboxPhoneInput(curPhone);
       }
     };
 
@@ -736,6 +770,70 @@ export default function SettingsTab({
       setSandboxEmailFeedback({ type: 'error', message: err?.message || 'Failed to save sandbox email.' });
     } finally {
       setIsSavingSandboxEmail(false);
+    }
+  };
+
+  const handleSaveSandboxPhone = async () => {
+    const raw = String(sandboxPhoneInput || '').trim();
+    const norm = raw ? normalizePhMobileNumber(raw) : '';
+    if (raw && !norm) {
+      setSandboxPhoneFeedback({
+        type: 'error',
+        message: 'Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX), or leave blank for 0-credit dry-run.'
+      });
+      return;
+    }
+    setIsSavingSandboxPhone(true);
+    setSandboxPhoneFeedback(null);
+    try {
+      const saved = await notificationService.saveTestSandboxPhone(norm);
+      setTestSandboxPhone(saved);
+      setSandboxPhoneInput(saved);
+      setSandboxPhoneFeedback({
+        type: 'success',
+        message: saved
+          ? `Test Mode Sandbox Phone saved (${formatPhMobileDisplay(saved)}). Test Mode SMS will route ONLY to this number.`
+          : 'Test Mode Sandbox Phone cleared. Test Mode SMS will run as a 0-credit dry-run.'
+      });
+      setTimeout(() => setSandboxPhoneFeedback(null), 5000);
+    } catch (err) {
+      setSandboxPhoneFeedback({ type: 'error', message: err?.message || 'Failed to save sandbox phone.' });
+    } finally {
+      setIsSavingSandboxPhone(false);
+    }
+  };
+
+  const handleSendTestSms = async () => {
+    setIsTestingSms(true);
+    setSandboxPhoneFeedback(null);
+    try {
+      const target = normalizePhMobileNumber(sandboxPhoneInput || testSandboxPhone);
+      const res = await notificationService.sendSmsNotification({
+        to: target || '09170000000',
+        eventType: 'test_ping',
+        rmaNumber: 'RMA-TEST-SMS',
+        isTestMode: true
+      });
+      if (res?.dryRun) {
+        setSandboxPhoneFeedback({
+          type: 'success',
+          message: `Dry-Run OK (0 credits): ${res.reason || 'Sandbox phone is blank.'}`
+        });
+      } else if (res?.success) {
+        setSandboxPhoneFeedback({
+          type: 'success',
+          message: `Test SMS sent to ${formatPhMobileDisplay(res.sentTo || target)} (1 credit, Sender: ${res.senderName || 'Pingcon'}).`
+        });
+      } else {
+        setSandboxPhoneFeedback({
+          type: 'error',
+          message: res?.error || 'Failed sending test SMS.'
+        });
+      }
+    } catch (err) {
+      setSandboxPhoneFeedback({ type: 'error', message: err?.message || 'Test SMS failed.' });
+    } finally {
+      setIsTestingSms(false);
     }
   };
 
@@ -1650,6 +1748,72 @@ export default function SettingsTab({
           {sandboxEmailFeedback && (
             <div className={`text-[11px] font-bold ${sandboxEmailFeedback.type === 'success' ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`}>
               {sandboxEmailFeedback.message}
+            </div>
+          )}
+        </div>
+
+        {/* Configurable Test Mode Sandbox Phone Number Override (Semaphore SMS Isolation) */}
+        <div className="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 space-y-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-bold text-amber-950 dark:text-amber-200 flex items-center gap-1.5 flex-wrap">
+              <Smartphone className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>Test Mode Sandbox Phone Number (Optional — Semaphore SMS)</span>
+              {smsStatus && (
+                <span
+                  data-testid="settings-sms-status-badge"
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                    smsStatus.configured
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                  }`}
+                >
+                  {smsStatus.configured
+                    ? `Ready • Sender: ${smsStatus.senderName || 'Pingcon'} • 1-credit Standard`
+                    : 'Not Configured (Set SEMAPHORE_API_KEY)'}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="settings-send-test-sms-btn"
+                onClick={handleSendTestSms}
+                disabled={isTestingSms || isSavingSandboxPhone}
+                className="px-2.5 py-1 rounded-xl bg-white hover:bg-amber-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-[11px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                <Send className="w-3 h-3" />
+                <span>{isTestingSms ? 'Testing...' : (testSandboxPhone ? 'Send Test SMS' : 'Test Dry-Run')}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="settings-save-sandbox-phone-btn"
+                onClick={handleSaveSandboxPhone}
+                disabled={isSavingSandboxPhone}
+                className="px-3 py-1 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-3 h-3" />
+                <span>{isSavingSandboxPhone ? 'Saving...' : 'Save Sandbox Phone'}</span>
+              </button>
+            </div>
+          </div>
+          <input
+            type="tel"
+            aria-label="Test Mode Sandbox Phone Number"
+            data-testid="settings-test-sandbox-phone-input"
+            value={sandboxPhoneInput}
+            onChange={(e) => setSandboxPhoneInput(e.target.value)}
+            placeholder="09171234567 or +639171234567 (leave blank for 0-credit dry-run)"
+            className="w-full px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 font-mono font-bold text-xs text-slate-900 dark:text-white"
+          />
+          <p className="text-[10.5px] text-amber-900/80 dark:text-amber-300/80">
+            When blank, Test Mode SMS runs as a <strong>0-credit dry-run</strong>. When set, Test Mode SMS routes <strong>exclusively</strong> to this number with a <code>[TEST]</code> prefix — real customers and suppliers are NEVER texted.
+          </p>
+          {sandboxPhoneFeedback && (
+            <div
+              data-testid="settings-sandbox-phone-feedback"
+              className={`text-[11px] font-bold ${sandboxPhoneFeedback.type === 'success' ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`}
+            >
+              {sandboxPhoneFeedback.message}
             </div>
           )}
         </div>

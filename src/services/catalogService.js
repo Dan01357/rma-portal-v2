@@ -4853,12 +4853,14 @@ export const catalogService = {
     const cleanSupplier = String(payload.supplier_name || '').trim();
     const toEmailStr = String(payload.supplier_email_to ?? prevFollowUp.supplier_email_to ?? '').trim();
     const ccEmailStr = String(payload.supplier_email_cc ?? prevFollowUp.supplier_email_cc ?? '').trim();
+    const phoneStr = String(payload.supplier_contact_phone ?? prevFollowUp.supplier_contact_phone ?? '').trim();
 
     const nextFollowUp = {
       ...prevFollowUp,
       supplier_name: cleanSupplier || prevFollowUp.supplier_name || existing?.supplier_name || '',
       supplier_email_to: toEmailStr,
       supplier_email_cc: ccEmailStr,
+      ...(payload.supplier_contact_phone !== undefined ? { supplier_contact_phone: phoneStr } : {}),
       supplier_email_cleared: !toEmailStr,
       enabled: followUpEnabled,
       manually_disabled: !followUpEnabled,
@@ -4883,6 +4885,7 @@ export const catalogService = {
       supplier_pickup: {
         ...prevPickup,
         ...(cleanSupplier ? { supplier_name: cleanSupplier } : {}),
+        ...(payload.supplier_contact_phone !== undefined ? { contact_phone: phoneStr } : {}),
         supplier_email_to: toEmailStr,
         supplier_email_cc: ccEmailStr
       },
@@ -5366,6 +5369,9 @@ export const catalogService = {
           ...(receiptPayload.customer_email_cc !== undefined
             ? { customer_email_cc: String(receiptPayload.customer_email_cc || '').trim() }
             : {}),
+          ...(receiptPayload.destination_contact_phone !== undefined
+            ? { destination_contact_phone: String(receiptPayload.destination_contact_phone || '').trim() }
+            : {}),
           stage: nextStage,
           receipt_status: isComplete ? 'complete' : 'incomplete',
           received_at: nowIso,
@@ -5441,6 +5447,47 @@ export const catalogService = {
       skipBackgroundRefresh: true
     });
     return { updatedReports, receiptSummary };
+  },
+
+  /**
+   * Appends a lightweight SMS send/dry-run entry into the existing rma_reports.audit_trail JSONB array.
+   * Zero new Supabase tables or polling queries (Supabase Free-Tier Egress Guardrail).
+   */
+  async appendSmsAuditEntry(report, smsResult = {}, actorName = 'Admin') {
+    try {
+      const { existing, resolvedId } = await this._resolveLatestRmaParentRow(report);
+      if (!resolvedId) return null;
+      const nowIso = new Date().toISOString();
+      const existingAudit = Array.isArray(existing?.audit_trail) ? existing.audit_trail : [];
+      const action = smsResult?.dryRun
+        ? 'SMS_DRY_RUN'
+        : (smsResult?.success ? 'SMS_SENT' : 'SMS_FAILED');
+      const target = smsResult?.sentTo || smsResult?.intendedNumber || 'N/A';
+      const note = smsResult?.dryRun
+        ? `[TEST DRY-RUN] Would text ${smsResult?.intendedNumber || 'N/A'} (0 credits): ${String(smsResult?.message || '').slice(0, 160)}`
+        : smsResult?.success
+          ? `SMS sent to ${target} (${smsResult?.creditsUsed ?? 1} credit, Sender: ${smsResult?.senderName || 'Pingcon'}): ${String(smsResult?.message || '').slice(0, 160)}`
+          : `SMS failed for ${target}: ${smsResult?.error || 'Unknown error'}`;
+
+      const nextAudit = [
+        ...existingAudit,
+        {
+          timestamp: nowIso,
+          action,
+          stage: String(existing?.status || 'NOTIFICATION').toUpperCase(),
+          actor: actorName || 'Admin',
+          note
+        }
+      ];
+      await supabase
+        .from('rma_reports')
+        .update({ audit_trail: nextAudit })
+        .eq('id', resolvedId);
+      return nextAudit;
+    } catch (err) {
+      console.warn('[catalogService] Non-blocking SMS audit log warning:', err?.message || err);
+      return null;
+    }
   },
 
   /**

@@ -20,6 +20,7 @@ import {
   encryptXlsxBuffer,
   handleEncryptXlsx
 } from './_lib/xlsxCrypto.js';
+import { handleSendSms, handleSmsStatus } from './_lib/semaphoreSmsHandler.js';
 import { inlineCidEmailImages } from './_lib/emailCidImages.js';
 import { supabase } from './_lib/supabase.js';
 import {
@@ -108,6 +109,12 @@ export default async function handler(req, res) {
     }
     if (requestedAction === 'encrypt-xlsx') {
       return await handleEncryptXlsx(req, res, payload);
+    }
+    if (requestedAction === 'send-sms') {
+      return await handleSendSms(req, res, payload);
+    }
+    if (requestedAction === 'sms-status') {
+      return await handleSmsStatus(req, res);
     }
 
     const smtp = createSmtpTransport();

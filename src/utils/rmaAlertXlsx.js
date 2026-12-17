@@ -165,7 +165,7 @@ export function buildRmaAlertXlsxBytes(
     ...(!isSupplierStream && customerPickupMeta.pickup_batch_id ? [['Pickup Batch ID', customerPickupMeta.pickup_batch_id, 'Customer pickup dispatch batch', 'text', true]] : []),
     ...(!isSupplierStream && customerPickupMeta.destination_address ? [['Customer Pickup Address', customerPickupMeta.destination_address, 'Customer pickup destination address', 'text', true]] : []),
     ...(!isSupplierStream && customerPickupMeta.destination_contact_person ? [['Site Contact Person', customerPickupMeta.destination_contact_person, 'On-site customer contact person', 'text', true]] : []),
-    ...(!isSupplierStream && customerPickupMeta.destination_contact_email ? [['Site Contact Email', customerPickupMeta.destination_contact_email, 'On-site customer contact email', 'text', true]] : []),
+    ...(!isSupplierStream && customerPickupMeta.destination_contact_phone ? [['Customer Mobile # (SMS)', customerPickupMeta.destination_contact_phone, 'Customer mobile number for SMS fallback', 'text', true]] : []),
     ...(!isSupplierStream && customerPickupMeta.customer_email_to ? [['Customer Email (To)', customerPickupMeta.customer_email_to, 'Customer dispatch email TO', 'text', true]] : []),
     ...(!isSupplierStream && customerPickupMeta.customer_email_cc ? [['Customer Email (CC)', customerPickupMeta.customer_email_cc, 'Customer dispatch email CC', 'text', true]] : []),
     ['Supplier / Vendor Name', effectiveTopSupplier, 'Editable supplier / updates Supplier Directory'],

@@ -12,6 +12,7 @@ import {
   splitDirectoryEmails,
   isBlockedLiveCustomerContact
 } from '../utils/customerDirectoryHelpers';
+import { normalizePhMobileNumber } from '../utils/smsHelpers';
 
 export {
   CUSTOMER_DIRECTORY_SETTINGS_KEY,
@@ -42,15 +43,22 @@ function normalizeCustomerRecord(entry) {
   const contactPerson = String(
     entry.contact_person || entry.contactPerson || entry.destination_contact_person || ''
   ).trim();
-  const contactEmail = String(
+  const rawContactEmail = String(
     entry.contact_email || entry.contactEmail || entry.destination_contact_email || ''
   ).trim();
-  const contactPhone = String(
+  const rawContactPhone = String(
     entry.contact_phone || entry.contactPhone || entry.destination_contact_phone || entry.phone || ''
   ).trim();
-  const emailTo = normalizeEmailString(
+  const legacyEmailFromPhone = rawContactPhone.includes('@') ? rawContactPhone : '';
+  const contactPhone = rawContactPhone.includes('@')
+    ? ''
+    : (normalizePhMobileNumber(rawContactPhone) || rawContactPhone);
+  const rawEmailTo = normalizeEmailString(
     entry.email_to || entry.customer_email_to || entry.to || ''
   );
+  // Backward-compatible read fallback: fold legacy contact_email into email_to when email_to is blank
+  const emailTo = rawEmailTo || normalizeEmailString(rawContactEmail || legacyEmailFromPhone);
+  const contactEmail = rawContactEmail;
   const emailCc = normalizeEmailString(
     entry.email_cc || entry.customer_email_cc || entry.cc || ''
   );
@@ -226,9 +234,12 @@ export const customerDirectoryService = {
     const contactEmail = String(
       contact.contact_email ?? contact.contactEmail ?? contact.destination_contact_email ?? ''
     ).trim();
-    const contactPhone = String(
+    const rawPhone = String(
       contact.contact_phone ?? contact.contactPhone ?? contact.destination_contact_phone ?? ''
     ).trim();
+    const contactPhone = rawPhone.includes('@')
+      ? ''
+      : (normalizePhMobileNumber(rawPhone) || rawPhone);
     const emailTo = normalizeEmailString(contact.email_to ?? contact.customer_email_to ?? '');
     const emailCc = normalizeEmailString(contact.email_cc ?? contact.customer_email_cc ?? '');
     const notes = String(contact.notes ?? '').trim();
@@ -305,9 +316,13 @@ export const customerDirectoryService = {
     const cleanName = String(customer_name || '').trim();
     const cleanAddr = String(pickup_address || '').trim();
     const cleanContactEmail = String(contact_email || '').trim();
+    const cleanPhoneRaw = String(contact_phone || '').trim();
+    const cleanPhone = cleanPhoneRaw.includes('@')
+      ? ''
+      : (normalizePhMobileNumber(cleanPhoneRaw) || cleanPhoneRaw);
     const emailTo = normalizeEmailString(customer_email_to || '');
     const emailCc = normalizeEmailString(customer_email_cc || '');
-    if (isPlaceholderCustomerName(cleanName) || (!cleanAddr && !cleanContactEmail && !emailTo && !emailCc)) {
+    if (isPlaceholderCustomerName(cleanName) || (!cleanAddr && !cleanContactEmail && !cleanPhone && !emailTo && !emailCc)) {
       return null;
     }
     if (!modeFlag && isBlockedLiveCustomerContact(cleanName, emailTo, emailCc, cleanContactEmail)) {
@@ -319,7 +334,7 @@ export const customerDirectoryService = {
         pickup_address: cleanAddr,
         contact_person: String(contact_person || '').trim(),
         contact_email: cleanContactEmail,
-        contact_phone: String(contact_phone || '').trim(),
+        contact_phone: cleanPhone,
         email_to: emailTo,
         email_cc: emailCc,
         notes: String(notes || '').trim()
@@ -365,14 +380,17 @@ export const customerDirectoryService = {
       const contactEmail = String(
         raw.contact_email ?? raw.contactEmail ?? raw.destination_contact_email ?? ''
       ).trim();
-      const contactPhone = String(
+      const rawPhone = String(
         raw.contact_phone ?? raw.contactPhone ?? raw.destination_contact_phone ?? ''
       ).trim();
+      const contactPhone = rawPhone.includes('@')
+        ? ''
+        : (normalizePhMobileNumber(rawPhone) || rawPhone);
       const emailTo = normalizeEmailString(raw.email_to ?? raw.customer_email_to ?? '');
       const emailCc = normalizeEmailString(raw.email_cc ?? raw.customer_email_cc ?? '');
       const notes = String(raw.notes ?? '').trim();
 
-      if (!pickupAddress && !contactEmail && !emailTo && !emailCc) continue;
+      if (!pickupAddress && !contactEmail && !contactPhone && !emailTo && !emailCc) continue;
       if (!modeFlag && isBlockedLiveCustomerContact(cleanName, emailTo, emailCc, contactEmail)) continue;
 
       const targetKey = normalizeCustomerKey(cleanName);

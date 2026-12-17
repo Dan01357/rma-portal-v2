@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-17T01:26:54.087Z
+Generated At: 2026-12-17T02:14:12.552Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -62,6 +62,7 @@ rma-portal-v2/
 │   │   │   │   ├── productVersioning.js
 │   │   │   │   ├── rmaApiSerializer.js
 │   │   │   │   ├── rmaEmailEditHandler.js
+│   │   │   │   ├── semaphoreSmsHandler.js
 │   │   │   │   ├── smtpMailer.js
 │   │   │   │   ├── supabase.js
 │   │   │   │   ├── verifyPinHandler.js
@@ -117,6 +118,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 3467b4521b01556b6fd1cdccc3317a604cc693b1030633a70e86677c997e748d.json
 │   │   │   │   │   │           ├── 4052954c965239165a92b890e4dc2ec52a60eb25d342ceb03fd209747fa0f854.json
 │   │   │   │   │   │           ├── 43c6759b7920b2a6b6e118ecdcd3c9c405b7d055afd2f86b8b2d84b72c1c1e3c.json
+│   │   │   │   │   │           ├── 45da03c258f1cbf236e37c4a48f7a982c762988bc6adb35db09c773cd35bc631.json
 │   │   │   │   │   │           ├── 492aa602942de3a046342d87e223512dd765258f4c2fc3a1558e202572099546.json
 │   │   │   │   │   │           ├── 4adf4c852b38718e162992cbb0eb92d771cb81da9fe5606a2f42b9312019b224.json
 │   │   │   │   │   │           ├── 4be5dd26e1334882bb91550a1dbc36c87c415e0bdd2b879e0fc3a186455be101.json
@@ -136,6 +138,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 8517dc75cbe232c018dda5bd060a9feaf070b1d4d27b325ca4fd61a476b4dc19.json
 │   │   │   │   │   │           ├── 86bc40a7fea971ce6a6eecd0263bfd1774abc0b5fc9697c098bea2ead39c3486.json
 │   │   │   │   │   │           ├── 896efad610fb2f80a7a6f4d4d8f57786213698886dc8c389efbc3064f10500ee.json
+│   │   │   │   │   │           ├── 8b5ecc54b0b8dcc9d65198a586224ff15a1229c258ddd88290154df8ea96b04b.json
 │   │   │   │   │   │           ├── 8cdf9289ac3c79d92811c6607eb000bf03cf94f2b3eaa51fc318ef1217497fcd.json
 │   │   │   │   │   │           ├── 8d86597c33b0a62de1446e2eedb959076a4d432c1ce5583fa6410e5d236ea9b4.json
 │   │   │   │   │   │           ├── 9018032cb842b0a860b3acebda06af332112a2d64b96efa178927b988d535a74.json
@@ -158,6 +161,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── d333d14355d60b12f8d2ab26f54f52933aa4ba4bb9cd55d7ae67cdf8d16ca0f1.json
 │   │   │   │   │   │           ├── d62294c705c278f9b102a1abeab3d154278682ec566fb1ab586bd4ed93a96fd1.json
 │   │   │   │   │   │           ├── d7ae79707cd29d08cdd5c893ee0e2bc81dbf670713b9ba9116cbd6f2effa3b6e.json
+│   │   │   │   │   │           ├── d7f73ff865760afaa1e4c6b625b23d5281a65f299ca24a6e4b00c1128996a4f7.json
 │   │   │   │   │   │           ├── d88cb003cc2dda07999acc336a3cd6cf6b20549cff3632a32a186ec7a31a65a4.json
 │   │   │   │   │   │           ├── d960d477cd485fa6f2b98bcb56ad199bf780a3926289f33bfcfeb6f5d329efa7.json
 │   │   │   │   │   │           ├── de5f215a4b7905cb539d7e4d7ec20133104a1f9852b7674dc09139a507f75694.json
@@ -172,6 +176,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── f733aeddffa8dc7048bc2fea0b78f6231b6e6a460be055475aed1c328fe38643.json
 │   │   │   │   │   │           ├── f998ee7da6f17ed31698a008bfd4b229002ecd64d6e7f15e41cbcc3ac06d330a.json
 │   │   │   │   │   │           ├── f9ce87397c1c7560949169da3b333d29499abe67f0ed01378820870ebcd95422.json
+│   │   │   │   │   │           ├── fe1d15adb76ec22506979de55360c1a3fd169e1ded78c46456c7b81667139bd5.json
 │   │   │   │   │   │           └── ffdf14adfc3a671fd9dd6e65f79a44b30efd13ce5dfc7b50be7cb9b832735977.json
 │   │   │   │   ├── .gfy-replace-bak-mkrvet80.tmp
 │   │   │   │   ├── last_query_stamp
@@ -182,6 +187,7 @@ rma-portal-v2/
 │   │   ├── .graphify_labels.pending.json
 │   │   ├── .graphify_partition_cache.json
 │   │   ├── .graphify_root
+│   │   ├── .rebuild.lock
 │   │   ├── GRAPH_REPORT.md
 │   │   ├── graph.html
 │   │   ├── graph.json
@@ -322,6 +328,7 @@ rma-portal-v2/
 │   │   │   │   ├── rmaAlertXlsx.js
 │   │   │   │   ├── rmaHelpers.js
 │   │   │   │   ├── signatorySettings.js
+│   │   │   │   ├── smsHelpers.js
 │   │   │   │   ├── supplierDirectoryHelpers.js
 │   │   │   │   └── weeklySupplierReport.js
 │   │   ├── App.jsx
@@ -354,6 +361,7 @@ rma-portal-v2/
 │   │   │   │   ├── rmaSubmissionReliability.test.mjs
 │   │   │   │   ├── signatoryAndPdfLayout.test.mjs
 │   │   │   │   ├── skuSearchAndCatalogSync.test.mjs
+│   │   │   │   ├── smsHelpersAndHandler.test.mjs
 │   │   │   │   ├── supplierDirectoryIsolation.test.mjs
 │   │   │   │   ├── unifiedCustomerCreditMemo.test.mjs
 │   │   │   │   └── weeklySupplierReport.test.mjs
@@ -5803,6 +5811,13 @@ Each test scenario defines:
 - [ ] **TC-PRICE-GUARD-02 (Supplier RTV Accounting Block vs. Scrap/Restock):** On a Supplier RTV RMA with `₱0.00` unit price, confirm **Scrap** and **Restock Good** remain unblocked, while **Debit Claim** and **Replacement / Exchange** block form release and printing (`SupplierPickupFormModal`) until valid unit prices are entered inline.
 - [ ] **TC-MODE-SEL-01 (Linked Customer RMA ↔ Supplier RTV Mode Selector & Switcher):** On a Customer Hub RMA linked to an active Supplier RTV, click **Process Resolution** / **Edit Resolution** → confirm the **Choose 4-Choice Resolution Flow** modal opens with distinct **Customer Hub Resolution (Customer Accounting Flow)** and **Supplier RTV Resolution (Supplier Accounting Flow)** cards; open either stream and confirm the in-wizard active-flow banner and **Switch** button transition cleanly between streams with zero cross-contamination.
 
+---
+
+## Batch 2026-12-17B: Single Recipient Email & Semaphore Standard SMS Fallback
+- [ ] **TC-SMS-01 (Removed `Site Contact Email` + PH Mobile Validation):** Open **Customer Directory** and **Dispatch Pickup Team**; confirm `Site Contact Email` is no longer shown, `Mobile # for SMS (Optional)` accepts `09XXXXXXXXX` / `+639XXXXXXXXX` (rejects invalid numbers), and saves normalized `09XXXXXXXXX` displaying `SMS: 09XX-XXX-XXXX`.
+- [ ] **TC-SMS-02 (No-Email SMS Fallback & Follow-Up On-Demand SMS):** On a Customer/Supplier stop with **no Email TO** and a valid PH mobile #, confirm the inline SMS Fallback notice appears in **Dispatch Pickup**, **Warehouse Arrival**, and **Follow-Up** (`<= 160` GSM-7 chars = 1 Standard credit) and triggers `POST /api/send-email?action=send-sms` without spamming stops that already have an email.
+- [ ] **TC-SMS-03 (Strict Test Mode SMS Sandbox Isolation):** In **Settings → Test Mode, Diagnostics & Portal**, confirm **Test Mode Sandbox Phone Number** runs as a **0-credit Dry-Run** when blank, routes exclusively to the saved Sandbox Phone with `[TEST] ` prefix when set, and never texts real customer/supplier numbers.
+
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
 --- START FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
@@ -5829,11 +5844,25 @@ Each test scenario defines:
 > - **Item #77 (2026-12-16):** **✅ FINISHED / COMPLETED** — System-Wide Non-Blocking Rapid-Fire Photo Capture & Upload Queue + Instant Confirm Warehouse Arrival (Non-Blocking Background Google Drive Upload, Auto-Close, Single-Record Egress-Safe Patching, Complete Deferred Arrival Email, and Global Retry Toast) verified with zero-egress Playwright (`tests/27-rapid-photo-queue-and-instant-arrival.spec.js`, 3/3 passed), `npm run lint:undef` (0/151 errors), and `npm run build`.
 > - **Item #78 (2026-12-16):** **✅ FINISHED / COMPLETED** — Multi-RMA / Multi-Customer Dispatch Pickup Team, Customer Directory Address + Separate Customer/Site Contact Email Auto-Populate, Duplicate Email Notice & Deduplication, Stage C Multi-Stop Email Safety, and Excel Export Alignment verified with zero-egress Playwright (`tests/28-multi-rma-dispatch-and-directory.spec.js`, 2/2 passed + `tests/27` 3/3 regression passed), full unit suite (`tests/unit/*.test.mjs`, 107/107 passed), `npm run lint:undef` (0/151 errors), and `npm run build`.
 > - **Item #79 (2026-12-16):** **✅ FINISHED / COMPLETED** — Resolution & Accounting Safeguards: (1) Mandatory Unit Price Check Before Releasing Accounting Forms (Customer Hub Credit Memo / Replacement & Supplier RTV Debit Claim / Replacement) with inline VAT-aware quick price entry patching only `price`, `price_with_vat`, and `audit_trail` in-place (zero full-table reloads), defense-in-depth print guard in `SupplierPickupFormModal`, and `Missing Price` badges across `CustomerHubTab` & `SupplierClaimsTab`; (2) Explicit 4-Choice Mode Selector (`ResolutionModeSelectorModal`) for Customer RMAs linked to Supplier RTV + in-wizard active-flow banner & stream switcher — verified with zero-egress Playwright (`tests/29-resolution-price-guard-and-mode-selector.spec.js`, 3/3 passed), full unit suite (`tests/unit/*.test.mjs`, 111/111 passed), `npm run lint:undef` (0/154 errors), and `npm run build`.
-> - **Item #80 (2026-12-17):** **⏳ PENDING VERIFICATION** — Supplier RTV Milestone-Based 4-Step Email Workflow (Step 2 sent once at Day 1, silent Days 2–10, Step 3 Pickup + Step 4 Case Closed Thank You, or Day 11 Auto-Dispose), Default-OFF External Supplier Email Toggle for Auto-Dispose (`rma_auto_disposed`), Test Mode Accelerated Sandbox E2E Parity, and Supabase Free-Tier Egress Guardrails (two-phase minimal column scan + idle-cron write suppression).
+> - **Item #80 (2026-12-17):** **✅ FINISHED / COMPLETED** — Supplier RTV Milestone-Based 4-Step Email Workflow (Step 2 sent once at Day 1, silent Days 2–10, Step 3 Pickup + Step 4 Case Closed Thank You, or Day 11 Auto-Dispose), Default-OFF External Supplier Email Toggle for Auto-Dispose (`rma_auto_disposed`), Test Mode Accelerated Sandbox E2E Parity, and Supabase Free-Tier Egress Guardrails (two-phase minimal column scan + idle-cron write suppression) — verified with zero-egress Playwright (`tests/30-milestone-followup-and-auto-dispose-toggle.spec.js`, 1/1 passed), full unit suite (`tests/unit/*.test.mjs` + `tests/unit-test-sla-timer.mjs`, 117/117 passed), `npm run lint:undef` (0/154 errors), and `npm run build`.
+> - **Item #81 (2026-12-17):** **✅ FINISHED / COMPLETED** — Removed `Site Contact Email` UI & duplicate-email clutter across Customer Directory, Customer Pickup Dispatch, and Excel alert exports (retaining backward-compatible legacy read fallback), and added optional **Semaphore Standard-Tier SMS** fallback (`POST https://api.semaphore.co/api/v4/messages`, 1 credit per <= 160-char GSM-7 SMS, multiplexed into `api/send-email.js` to stay at 12/12 Vercel functions) with PH mobile normalization (`09XXXXXXXXX` / `+639XXXXXXXXX`), strict **Test Mode Sandbox Phone Number** isolation (0-credit dry-run when blank), and zero extra Supabase tables/polling — verified with zero-egress Playwright (`tests/28-multi-rma-dispatch-and-directory.spec.js`, 3/3 passed + Desktop/Mobile UX visual check), full unit suite (`tests/unit/*.test.mjs`, 119/119 passed), `npm run lint:undef` (0/156 errors), and `npm run build`.
 
 ---
 
-## ⏳ PENDING VERIFICATION — 2026-12-17 (Item #80)
+## ✅ COMPLETED / FINISHED — 2026-12-17 (Item #81 — SKIP)
+- **Status:** ✅ Verified via zero-egress Playwright (`tests/28-multi-rma-dispatch-and-directory.spec.js`, 3/3 passed + Desktop/Mobile UX visual coherence check), Unit Tests (`tests/unit/smsHelpersAndHandler.test.mjs` + full `tests/unit/*.test.mjs`, 119/119 passed), `npm run lint:undef` (0/156 errors), and production build (`npm run build`)
+
+### 81. Remove `Site Contact Email` & Add Semaphore Standard-Tier SMS Fallback with Strict Test Mode Sandbox Phone Isolation
+- **Files Changed:** `src/utils/smsHelpers.js`, `api/_lib/semaphoreSmsHandler.js`, `api/send-email.js`, `src/services/customerDirectoryService.js`, `src/services/supplierDirectoryService.js`, `src/services/notificationService.js`, `src/services/catalogService.js`, `src/utils/rmaAlertXlsx.js`, `src/components/CustomerDirectoryModal.jsx`, `src/components/CustomerPickupDispatchModal.jsx`, `src/components/CustomerWarehouseReceiptModal.jsx`, `src/components/SupplierDirectoryModal.jsx`, `src/components/SupplierFollowUpModal.jsx`, `src/components/SettingsTab.jsx`, `tests/unit/smsHelpersAndHandler.test.mjs`, `tests/unit/customerDirectoryAndDispatch.test.mjs`, `tests/28-multi-rma-dispatch-and-directory.spec.js`
+- **What to Verify with Playwright:**
+  1. **Customer Directory (`CustomerDirectoryModal`):** Confirm `Site Contact Email` input (`customer-dir-contact-email-input`) is removed, `Mobile # for SMS (Optional)` (`customer-dir-contact-phone-input`) validates & normalizes `+63 917-123-4567` → `09171234567`, and displays `SMS: 0917-123-4567`.
+  2. **Multi-RMA Dispatch & SMS Fallback (`CustomerPickupDispatchModal`):** Confirm `dispatch-destination-email-input` is removed, `dispatch-destination-phone-input` auto-fills from Customer Directory, `dispatch-sms-fallback-notice` appears when a stop has no email + valid PH mobile #, and submitting fires `POST /api/send-email?action=send-sms` strictly for the no-email stop (<= 160 chars) alongside strictly scoped per-customer emails.
+  3. **Settings Test Mode Sandbox Phone (`SettingsTab`):** Confirm `settings-test-sandbox-phone-input` and `settings-sms-status-badge` render in the Test Mode card, **Test Dry-Run** runs as a 0-credit dry-run when blank, and saving `+639179998888` normalizes to `09179998888`.
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-17 (Item #80 — SKIP)
+- **Status:** ✅ Verified via zero-egress Playwright (`tests/30-milestone-followup-and-auto-dispose-toggle.spec.js`, 1/1 passed), Unit Tests (`tests/unit/milestoneFollowUpAndEgress.test.mjs` + full suite, 117/117 passed), `npm run lint:undef` (0/154 errors), and production build (`npm run build`)
 
 ### 80. Supplier RTV Milestone-Based 4-Step Email Workflow, Default-OFF Auto-Dispose Supplier Toggle & Supabase Free-Tier Egress Guardrails
 - **Files Changed:** `src/utils/followUpWorkflow.js`, `src/utils/externalEmailPolicy.js`, `src/components/ExternalEmailDeliveryCard.jsx`, `api/send-email.js`, `api/_lib/dailyFollowUpHandler.js`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/services/catalogService.js`, `src/services/notificationService.js`, `src/components/FollowUpTimelineCard.jsx`, `src/components/SupplierFollowUpModal.jsx`, `src/components/SettingsTab.jsx`, `src/components/TestModeSandboxTab.jsx`, `src/components/RMATimelineAudit.jsx`, `api/_lib/openapiRegistry.js`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`, `tests/unit-test-sla-timer.mjs`, `tests/unit/dailyFollowUpHandler.test.mjs`, `tests/30-milestone-followup-and-auto-dispose-toggle.spec.js`
@@ -7814,6 +7843,20 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
    - When opening 4-Choice Resolution on a Customer Hub RMA linked to an active Supplier RTV record, the portal opens **Choose 4-Choice Resolution Flow** presenting two distinct cards: **Customer Hub Resolution (Customer Accounting Flow)** vs. **Supplier RTV Resolution (Supplier Accounting Flow)**.
    - Inside `SimpleSupplierRtvWizardModal`, linked RMAs display a color-coded **Active Flow Banner** and one-click **Switch to Supplier RTV / Customer Hub Resolution** button, and both tabs expose direct overflow menu shortcuts so operators never confuse customer vs. supplier accounting records.
 
+
+---
+
+## 2026-12-17 Operational Updates: Single Recipient Email & Semaphore Standard SMS Fallback
+1. **Removed `Site Contact Email` Confusion (Legacy Fallback Preserved):**
+   - Removed the redundant `Site Contact Email` field and `Duplicate Email Notice` from `CustomerDirectoryModal`, `CustomerPickupDispatchModal`, and `rmaAlertXlsx.js` so operators configure one unambiguous recipient block (`Customer Email — Main (TO)` and `CC`).
+   - Legacy records containing `contact_email` or `destination_contact_email` automatically fold into `email_to` when `email_to` is blank so no historical contacts are lost.
+2. **Optional Semaphore SMS Fallback (Standard 1-Credit Tier, 0 Extra Vercel Functions):**
+   - Multiplexed `POST /api/send-email?action=send-sms` and `GET /api/send-email?action=sms-status` via `api/_lib/semaphoreSmsHandler.js` (keeping Vercel at **12/12** functions).
+   - Strictly targets Semaphore's cheapest **Standard** endpoint (`POST https://api.semaphore.co/api/v4/messages`, sender `Pingcon`) with GSM-7 ASCII sanitization and `<= 160`-character clamping (1 credit per SMS).
+   - Accepts and normalizes Philippine mobile numbers (`09XXXXXXXXX` / `+639XXXXXXXXX`) across Customer Directory, Supplier Directory, Dispatch Pickup, Warehouse Arrival, and Supplier/Customer Follow-Up modals.
+   - Automatically sends a 1-credit SMS on Customer Pickup Dispatch / Warehouse Arrival **only when no email is set**, plus an optional **"Send SMS Update (1 credit)"** button in Follow-Up when no email is set.
+   - **Strict Test Mode Isolation:** Configured via `Test Mode Sandbox Phone Number` (`rma_settings.test_sandbox_phone`, piggybacked into the existing settings load with zero new tables/polling). When blank, Test Mode SMS runs as a **0-credit dry-run**; when set, Test Mode SMS routes **exclusively** to the sandbox phone with `[TEST] ` prefix and never texts real customers or suppliers.
+
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
 --- START FILE: api/docs.js ---
@@ -7946,6 +7989,7 @@ import {
   encryptXlsxBuffer,
   handleEncryptXlsx
 } from './_lib/xlsxCrypto.js';
+import { handleSendSms, handleSmsStatus } from './_lib/semaphoreSmsHandler.js';
 import { inlineCidEmailImages } from './_lib/emailCidImages.js';
 import { supabase } from './_lib/supabase.js';
 import {
@@ -8034,6 +8078,12 @@ export default async function handler(req, res) {
     }
     if (requestedAction === 'encrypt-xlsx') {
       return await handleEncryptXlsx(req, res, payload);
+    }
+    if (requestedAction === 'send-sms') {
+      return await handleSendSms(req, res, payload);
+    }
+    if (requestedAction === 'sms-status') {
+      return await handleSmsStatus(req, res);
     }
 
     const smtp = createSmtpTransport();
@@ -19250,7 +19300,7 @@ Pass your secret API key in all requests:
 - **🟢 Live Production Mode**:
   Requests made with live keys (\`sk_live_...\`) or without test flags operate directly on production books. Live returns appear in **Customer RMA Hub** or **Supplier Hub**.
 - **🧪 Test Mode Sandbox (Safe Isolation)**:
-  Coworkers can simulate inventory restocks, supplier re-orders, driver pickups, and consolidated credit memos safely without touching live financial ledgers or triggering live customer/boss emails. Test Mode emails honor customizable Admin-only per-email recipient profiles (\`rma_settings.test_email_recipients\` & \`rma_settings.test_email_recipients_by_type\`, defaulting to Sandbox \`mgan@pingconmarketing.com\`, **never exposed on public \`/\`**) with \`[TEST] \` as the very first subject word, and support Test Mode \`.xlsx\` reply ingestion (\`RMA-TEST-...\` strict Test-to-Test isolation):
+  Coworkers can simulate inventory restocks, supplier re-orders, driver pickups, and consolidated credit memos safely without touching live financial ledgers or triggering live customer/boss emails or SMS. Test Mode emails honor customizable Admin-only per-email recipient profiles (\`rma_settings.test_email_recipients\` & \`rma_settings.test_email_recipients_by_type\`, defaulting to Sandbox \`mgan@pingconmarketing.com\`, **never exposed on public \`/\`**) with \`[TEST] \` as the very first subject word, Test Mode Semaphore SMS (\`POST /api/send-email?action=send-sms\`, Standard 1-credit tier <= 160 chars) strictly dry-runs at 0 credits when \`rma_settings.test_sandbox_phone\` is blank or routes exclusively to the configured sandbox phone with \`[TEST] \` prefix, and Test Mode \`.xlsx\` reply ingestion enforces \`RMA-TEST-...\` strict Test-to-Test isolation:
   1. **Query Param**: Add \`?test_mode=true\` (e.g. \`GET /api/v1/rma?test_mode=true\`)
   2. **HTTP Header**: Pass \`x-test-mode: true\`
   3. **POST Payload**: Include \`"is_test": true\`
@@ -21832,6 +21882,262 @@ curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/RMA-202
 }
 
 --- END FILE: api/_lib/schemas/rma.schema.js ---
+
+--- START FILE: api/_lib/semaphoreSmsHandler.js ---
+import { supabase } from './supabase.js';
+import {
+  SUPPLIER_DIRECTORY_SETTINGS_KEY,
+  CUSTOMER_DIRECTORY_SETTINGS_KEY,
+  parseSupplierDirectoryValue
+} from '../../src/utils/supplierDirectoryHelpers.js';
+import {
+  SEMAPHORE_STANDARD_ENDPOINT,
+  DEFAULT_SMS_SENDER_NAME,
+  MAX_SINGLE_SMS_CHARS,
+  TEST_SANDBOX_PHONE_SETTINGS_KEY,
+  normalizePhMobileNumber,
+  sanitizeGsm7SmsText
+} from '../../src/utils/smsHelpers.js';
+
+function getSemaphoreConfig() {
+  const apiKey = String(process.env.SEMAPHORE_API_KEY || '').trim();
+  const senderName = String(process.env.SEMAPHORE_SENDER_NAME || DEFAULT_SMS_SENDER_NAME).trim() || DEFAULT_SMS_SENDER_NAME;
+  return {
+    configured: Boolean(apiKey),
+    apiKey,
+    senderName,
+    endpoint: SEMAPHORE_STANDARD_ENDPOINT,
+    tier: 'standard'
+  };
+}
+
+function hasTestMarkerInSmsPayload(payload = {}) {
+  const refs = [
+    payload?.rmaNumber,
+    payload?.batchId,
+    payload?.refNumber,
+    payload?.message
+  ]
+    .map((v) => String(v || ''))
+    .join(' ');
+  return /\b(?:RMA|CM|RTV|BUF)-TEST-/i.test(refs) || refs.includes('[TEST_MODE]');
+}
+
+/**
+ * GET /api/send-email?action=sms-status
+ * Lightweight configuration check (never exposes SEMAPHORE_API_KEY).
+ */
+export async function handleSmsStatus(_req, res) {
+  const cfg = getSemaphoreConfig();
+  return res.status(200).json({
+    success: true,
+    configured: cfg.configured,
+    senderName: cfg.senderName,
+    endpoint: cfg.endpoint,
+    tier: cfg.tier,
+    maxCharsPerCredit: MAX_SINGLE_SMS_CHARS
+  });
+}
+
+/**
+ * POST /api/send-email?action=send-sms
+ * Sends a single 1-credit SMS via Semaphore's Standard endpoint (POST https://api.semaphore.co/api/v4/messages).
+ *
+ * Strict Test Mode Isolation:
+ * - Auto-escalates to Test Mode if `isTestMode` is true OR payload contains `-TEST-` / `[TEST_MODE]`.
+ * - In Test Mode, NEVER texts real customers/suppliers:
+ *   - If `test_sandbox_phone` in `rma_settings` is blank -> 0-credit Dry-Run (Semaphore API is NOT called).
+ *   - If `test_sandbox_phone` is set -> routes EXCLUSIVELY to `test_sandbox_phone` with `[TEST] ` prefix.
+ */
+export async function handleSendSms(req, res, payload = {}) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ success: false, error: 'Method Not Allowed. Use POST for send-sms.' });
+  }
+
+  const cfg = getSemaphoreConfig();
+  const intendedRaw = String(payload?.to || payload?.number || '').trim();
+  const intendedNumber = normalizePhMobileNumber(intendedRaw);
+  const rawMessage = String(payload?.message || '').trim();
+  const effectiveIsTestMode = Boolean(payload?.isTestMode || hasTestMarkerInSmsPayload(payload));
+
+  if (!rawMessage) {
+    return res.status(400).json({ success: false, error: 'SMS message text is required.' });
+  }
+
+  // Ensure Test Mode messages always carry `[TEST] ` prefix and stay strictly <= 160 GSM-7 chars
+  const prefixedMsg = effectiveIsTestMode && !rawMessage.startsWith('[TEST]')
+    ? `[TEST] ${rawMessage}`
+    : rawMessage;
+  const finalMessage = sanitizeGsm7SmsText(prefixedMsg, MAX_SINGLE_SMS_CHARS);
+
+  // Strict Test Mode Sandbox Isolation
+  let targetNumber = intendedNumber;
+  if (effectiveIsTestMode) {
+    let savedSandboxPhone = normalizePhMobileNumber(payload?.sandboxPhone || '');
+    const liveDirectoryPhoneSet = new Set();
+
+    try {
+      const { data: settingRows } = await supabase
+        .from('rma_settings')
+        .select('key, value')
+        .in('key', [
+          TEST_SANDBOX_PHONE_SETTINGS_KEY,
+          SUPPLIER_DIRECTORY_SETTINGS_KEY,
+          CUSTOMER_DIRECTORY_SETTINGS_KEY
+        ]);
+
+      for (const row of settingRows || []) {
+        if (row.key === TEST_SANDBOX_PHONE_SETTINGS_KEY && row.value) {
+          const val = typeof row.value === 'string'
+            ? row.value.replace(/^"|"$/g, '')
+            : (row.value?.phone || '');
+          const normDb = normalizePhMobileNumber(val);
+          if (normDb) savedSandboxPhone = normDb;
+        } else if (
+          row.key === SUPPLIER_DIRECTORY_SETTINGS_KEY ||
+          row.key === CUSTOMER_DIRECTORY_SETTINGS_KEY
+        ) {
+          parseSupplierDirectoryValue(row.value).forEach((entry) => {
+            const p = normalizePhMobileNumber(
+              entry?.contact_phone ?? entry?.contactPhone ?? entry?.phone ?? ''
+            );
+            if (p) liveDirectoryPhoneSet.add(p);
+          });
+        }
+      }
+    } catch {
+      // Fallback safely to payload sandboxPhone (if any)
+    }
+
+    if (!savedSandboxPhone) {
+      return res.status(200).json({
+        success: true,
+        dryRun: true,
+        isTestMode: true,
+        sentTo: '',
+        intendedNumber: intendedNumber || intendedRaw,
+        message: finalMessage,
+        charCount: finalMessage.length,
+        creditsUsed: 0,
+        senderName: cfg.senderName,
+        reason: 'Test Mode Sandbox Phone Number is blank — SMS ran as a 0-credit dry-run (real contacts are never texted in Test Mode).'
+      });
+    }
+
+    // Override target strictly to the configured Test Mode Sandbox Phone
+    targetNumber = savedSandboxPhone;
+    if (!targetNumber || (liveDirectoryPhoneSet.has(targetNumber) && targetNumber !== savedSandboxPhone)) {
+      return res.status(200).json({
+        success: true,
+        dryRun: true,
+        isTestMode: true,
+        sentTo: '',
+        intendedNumber: intendedNumber || intendedRaw,
+        message: finalMessage,
+        charCount: finalMessage.length,
+        creditsUsed: 0,
+        senderName: cfg.senderName,
+        reason: 'Blocked by Test Mode live-directory phone isolation guard.'
+      });
+    }
+  } else {
+    if (!targetNumber) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid Philippine mobile number. Expected 09XXXXXXXXX or +639XXXXXXXXX.'
+      });
+    }
+  }
+
+  if (!cfg.configured) {
+    return res.status(200).json({
+      success: false,
+      notConfigured: true,
+      isTestMode: effectiveIsTestMode,
+      sentTo: targetNumber,
+      intendedNumber: intendedNumber || intendedRaw,
+      message: finalMessage,
+      charCount: finalMessage.length,
+      creditsUsed: 0,
+      senderName: cfg.senderName,
+      error: 'SEMAPHORE_API_KEY is not configured in server environment variables.'
+    });
+  }
+
+  try {
+    const formParams = new URLSearchParams();
+    formParams.set('apikey', cfg.apiKey);
+    formParams.set('number', targetNumber);
+    formParams.set('message', finalMessage);
+    if (cfg.senderName) {
+      formParams.set('sendername', cfg.senderName);
+    }
+
+    const response = await fetch(SEMAPHORE_STANDARD_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: formParams.toString()
+    });
+
+    const rawBody = await response.text();
+    let parsed = null;
+    try {
+      parsed = JSON.parse(rawBody);
+    } catch {
+      parsed = rawBody;
+    }
+
+    if (!response.ok) {
+      return res.status(200).json({
+        success: false,
+        isTestMode: effectiveIsTestMode,
+        dryRun: false,
+        sentTo: targetNumber,
+        intendedNumber: intendedNumber || intendedRaw,
+        message: finalMessage,
+        charCount: finalMessage.length,
+        creditsUsed: 0,
+        senderName: cfg.senderName,
+        statusCode: response.status,
+        error: typeof parsed === 'string'
+          ? parsed.slice(0, 200)
+          : (parsed?.message || parsed?.error || JSON.stringify(parsed).slice(0, 200))
+      });
+    }
+
+    const firstMsg = Array.isArray(parsed) ? parsed[0] : parsed;
+    return res.status(200).json({
+      success: true,
+      isTestMode: effectiveIsTestMode,
+      dryRun: false,
+      sentTo: targetNumber,
+      intendedNumber: intendedNumber || intendedRaw,
+      message: finalMessage,
+      charCount: finalMessage.length,
+      creditsUsed: 1,
+      senderName: firstMsg?.sender_name || cfg.senderName,
+      providerMessageId: firstMsg?.message_id ? String(firstMsg.message_id) : '',
+      providerStatus: firstMsg?.status || 'Queued'
+    });
+  } catch (err) {
+    return res.status(200).json({
+      success: false,
+      isTestMode: effectiveIsTestMode,
+      dryRun: false,
+      sentTo: targetNumber,
+      intendedNumber: intendedNumber || intendedRaw,
+      message: finalMessage,
+      charCount: finalMessage.length,
+      creditsUsed: 0,
+      senderName: cfg.senderName,
+      error: err?.message || 'Failed contacting Semaphore SMS API.'
+    });
+  }
+}
+
+--- END FILE: api/_lib/semaphoreSmsHandler.js ---
 
 --- START FILE: api/_lib/smtpMailer.js ---
 import nodemailer from 'nodemailer';
@@ -37360,6 +37666,7 @@ import {
   Building2,
   MapPin,
   Mail,
+  Smartphone,
   Plus,
   Search,
   Edit3,
@@ -37375,7 +37682,10 @@ import {
   customerDirectoryService,
   CUSTOMER_DIRECTORY_EVENT
 } from '../services/customerDirectoryService';
-import { findDuplicateContactEmails } from '../utils/customerDirectoryHelpers';
+import {
+  normalizePhMobileNumber,
+  formatPhMobileDisplay
+} from '../utils/smsHelpers';
 import {
   getExternalEmailConfigStorageKey,
   parseExternalEmailConfig
@@ -37391,7 +37701,7 @@ const EMPTY_FORM = {
   customer_name: '',
   pickup_address: '',
   contact_person: '',
-  contact_email: '',
+  contact_phone: '',
   email_to: '',
   email_cc: '',
   notes: '',
@@ -37564,15 +37874,17 @@ export default function CustomerDirectoryModal({
 
   const handleStartEdit = (contact) => {
     if (!canEditDirectory) return;
+    const rawPhone = String(contact.contact_phone || '').trim();
+    const legacyEmailFromPhone = rawPhone.includes('@') ? rawPhone : '';
+    const legacyContactEmail = String(contact.contact_email || '').trim();
+    const mergedEmailTo = String(contact.email_to || '').trim() || legacyContactEmail || legacyEmailFromPhone;
     setForm({
       id: contact.id || '',
       customer_name: contact.customer_name || '',
       pickup_address: contact.pickup_address || '',
       contact_person: contact.contact_person || '',
-      contact_email:
-        contact.contact_email ||
-        (String(contact.contact_phone || '').includes('@') ? contact.contact_phone : ''),
-      email_to: contact.email_to || '',
+      contact_phone: rawPhone.includes('@') ? '' : rawPhone,
+      email_to: mergedEmailTo,
       email_cc: contact.email_cc || '',
       notes: contact.notes || '',
       email_enabled: contact.email_enabled !== false
@@ -37592,10 +37904,19 @@ export default function CustomerDirectoryModal({
       setFeedback({ type: 'error', message: 'Customer / Company / Store Name is required.' });
       return;
     }
-    if (!form.pickup_address.trim() && !form.contact_email.trim() && !form.email_to.trim() && !form.email_cc.trim()) {
+    const rawPhone = String(form.contact_phone || '').trim();
+    const normalizedPhone = rawPhone ? normalizePhMobileNumber(rawPhone) : '';
+    if (rawPhone && !normalizedPhone) {
       setFeedback({
         type: 'error',
-        message: 'Enter a Customer Pickup Address or at least one Email Address (Customer Email or Site Contact Email).'
+        message: 'Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX), or leave Mobile # blank.'
+      });
+      return;
+    }
+    if (!form.pickup_address.trim() && !normalizedPhone && !form.email_to.trim() && !form.email_cc.trim()) {
+      setFeedback({
+        type: 'error',
+        message: 'Enter a Customer Pickup Address, Customer Email, or Mobile # for SMS.'
       });
       return;
     }
@@ -37603,10 +37924,17 @@ export default function CustomerDirectoryModal({
     setIsSaving(true);
     setFeedback(null);
     try {
-      const { saved, directory } = await customerDirectoryService.upsertContact(form, {
-        explicitEdit: true,
-        isTestMode: saveModeIsTest
-      });
+      const { saved, directory } = await customerDirectoryService.upsertContact(
+        {
+          ...form,
+          contact_email: '',
+          contact_phone: normalizedPhone
+        },
+        {
+          explicitEdit: true,
+          isTestMode: saveModeIsTest
+        }
+      );
       if (modeIsTestRef.current === saveModeIsTest) {
         setContacts(directory);
         setShowForm(false);
@@ -37947,16 +38275,19 @@ export default function CustomerDirectoryModal({
 
                 <div>
                   <label className="block text-[11px] font-black text-slate-700 dark:text-slate-200 mb-1">
-                    Site Contact Email (Optional)
+                    Mobile # for SMS (Optional)
                   </label>
                   <input
-                    type="email"
-                    data-testid="customer-dir-contact-email-input"
-                    value={form.contact_email}
-                    onChange={(e) => setForm((p) => ({ ...p, contact_email: e.target.value }))}
-                    placeholder="e.g. maria.santos@customer.com"
+                    type="tel"
+                    data-testid="customer-dir-contact-phone-input"
+                    value={form.contact_phone}
+                    onChange={(e) => setForm((p) => ({ ...p, contact_phone: e.target.value }))}
+                    placeholder="09171234567 or +639171234567"
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500"
                   />
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                    Used for 1-credit SMS alerts only when no Customer Email is set.
+                  </p>
                 </div>
 
                 <EmailChipInput
@@ -37978,22 +38309,6 @@ export default function CustomerDirectoryModal({
                   accent="slate"
                   testId="customer-dir-email-cc"
                 />
-
-                {(() => {
-                  const dupInfo = findDuplicateContactEmails(form.contact_email, form.email_to, form.email_cc);
-                  if (!dupInfo.isDuplicate) return null;
-                  return (
-                    <div
-                      data-testid="customer-dir-duplicate-email-notice"
-                      className="sm:col-span-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[11px] font-semibold flex items-start gap-2"
-                    >
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-                      <span>
-                        <strong>Duplicate Email Notice:</strong> Site Contact Email matches Customer Email ({dupInfo.matchedEmails.join(', ')}). Only one copy will be sent to this address during dispatch.
-                      </span>
-                    </div>
-                  );
-                })()}
 
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-black text-slate-700 dark:text-slate-200 mb-1">
@@ -38094,10 +38409,10 @@ export default function CustomerDirectoryModal({
                             <span>{c.contact_person}</span>
                           </div>
                         )}
-                        {(c.contact_email || c.contact_phone) && (
-                          <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1 mt-0.5 break-all">
-                            <Mail className="w-3 h-3 shrink-0" />
-                            <span>Site: {c.contact_email || c.contact_phone}</span>
+                        {c.contact_phone && !String(c.contact_phone).includes('@') && (
+                          <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-mono flex items-center gap-1 mt-0.5">
+                            <Smartphone className="w-3 h-3 shrink-0" />
+                            <span>SMS: {formatPhMobileDisplay(c.contact_phone)}</span>
                           </div>
                         )}
                         {c.notes && (
@@ -38193,7 +38508,7 @@ export default function CustomerDirectoryModal({
                       <div className="font-black text-sm text-slate-900 dark:text-white break-words">
                         {c.customer_name}
                       </div>
-                      {(c.contact_person || c.contact_email || c.contact_phone) && (
+                      {(c.contact_person || (c.contact_phone && !String(c.contact_phone).includes('@'))) && (
                         <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5">
                           {c.contact_person && (
                             <span className="inline-flex items-center gap-1">
@@ -38201,10 +38516,10 @@ export default function CustomerDirectoryModal({
                               <span>{c.contact_person}</span>
                             </span>
                           )}
-                          {(c.contact_email || c.contact_phone) && (
-                            <span className="inline-flex items-center gap-1 font-mono break-all">
-                              <Mail className="w-3 h-3 shrink-0" />
-                              <span>Site: {c.contact_email || c.contact_phone}</span>
+                          {c.contact_phone && !String(c.contact_phone).includes('@') && (
+                            <span className="inline-flex items-center gap-1 font-mono text-emerald-700 dark:text-emerald-300">
+                              <Smartphone className="w-3 h-3 shrink-0" />
+                              <span>SMS: {formatPhMobileDisplay(c.contact_phone)}</span>
                             </span>
                           )}
                         </div>
@@ -40714,7 +41029,7 @@ import {
   MapPin,
   Building2,
   User,
-  Mail,
+  Smartphone,
   Check,
   Search,
   AlertTriangle,
@@ -40731,7 +41046,10 @@ import {
   CUSTOMER_DIRECTORY_EVENT,
   normalizeCustomerKey
 } from '../services/customerDirectoryService';
-import { findDuplicateContactEmails } from '../utils/customerDirectoryHelpers';
+import {
+  normalizePhMobileNumber,
+  formatPhMobileDisplay
+} from '../utils/smsHelpers';
 import {
   getRealPhotos,
   getGpsAddressDisplay,
@@ -40757,6 +41075,12 @@ const MAX_PHOTOS_PER_SLOT = 10;
 
 function getReportKey(r) {
   return String(r?.id ?? r?.rma_number ?? '').trim();
+}
+
+function resolveLegacyContactPhone(val) {
+  const s = String(val || '').trim();
+  if (!s || s.includes('@')) return '';
+  return normalizePhMobileNumber(s) || s;
 }
 
 function resolveLegacyContactEmail(val) {
@@ -40805,14 +41129,19 @@ function createStopFromReports(stopReports = [], dirList = [], isTestMode = fals
       destinationAddress: prevPickup.destination_address || matchedCustomer.pickup_address || '',
       destinationContactPerson:
         prevPickup.destination_contact_person || matchedCustomer.contact_person || '',
-      destinationContactEmail:
+      destinationContactPhone:
+        resolveLegacyContactPhone(prevPickup.destination_contact_phone) ||
+        resolveLegacyContactPhone(matchedCustomer.contact_phone) ||
+        '',
+      customerEmailTo:
+        prevPickup.customer_email_to ||
+        matchedCustomer.email_to ||
         prevPickup.destination_contact_email ||
         matchedCustomer.contact_email ||
         resolveLegacyContactEmail(prevPickup.destination_contact_phone) ||
         resolveLegacyContactEmail(matchedCustomer.contact_phone) ||
+        first?.ae_email ||
         '',
-      customerEmailTo:
-        prevPickup.customer_email_to || matchedCustomer.email_to || first?.ae_email || '',
       customerEmailCc: prevPickup.customer_email_cc || matchedCustomer.email_cc || '',
       saveToDirectory: false,
       autoFilledFromDirectory: true
@@ -40826,11 +41155,13 @@ function createStopFromReports(stopReports = [], dirList = [], isTestMode = fals
     destinationName: initialBranchName,
     destinationAddress: prevPickup.destination_address || '',
     destinationContactPerson: prevPickup.destination_contact_person || '',
-    destinationContactEmail:
+    destinationContactPhone: resolveLegacyContactPhone(prevPickup.destination_contact_phone) || '',
+    customerEmailTo:
+      prevPickup.customer_email_to ||
       prevPickup.destination_contact_email ||
       resolveLegacyContactEmail(prevPickup.destination_contact_phone) ||
+      first?.ae_email ||
       '',
-    customerEmailTo: prevPickup.customer_email_to || first?.ae_email || '',
     customerEmailCc: prevPickup.customer_email_cc || '',
     saveToDirectory: true,
     autoFilledFromDirectory: false
@@ -41029,12 +41360,14 @@ export default function CustomerPickupDispatchModal({
           destinationName: matched.customer_name || stop.destinationName,
           destinationAddress: stop.destinationAddress || matched.pickup_address || '',
           destinationContactPerson: stop.destinationContactPerson || matched.contact_person || '',
-          destinationContactEmail:
-            stop.destinationContactEmail ||
+          destinationContactPhone:
+            stop.destinationContactPhone || resolveLegacyContactPhone(matched.contact_phone) || '',
+          customerEmailTo:
+            stop.customerEmailTo ||
+            matched.email_to ||
             matched.contact_email ||
             resolveLegacyContactEmail(matched.contact_phone) ||
             '',
-          customerEmailTo: stop.customerEmailTo || matched.email_to || '',
           customerEmailCc: stop.customerEmailCc || matched.email_cc || '',
           saveToDirectory: false,
           autoFilledFromDirectory: true
@@ -41187,8 +41520,8 @@ export default function CustomerPickupDispatchModal({
       destinationName: cust.customer_name || '',
       destinationAddress: cust.pickup_address || '',
       destinationContactPerson: cust.contact_person || '',
-      destinationContactEmail: cust.contact_email || (legacyPhone.includes('@') ? legacyPhone : ''),
-      customerEmailTo: cust.email_to || '',
+      destinationContactPhone: resolveLegacyContactPhone(legacyPhone),
+      customerEmailTo: cust.email_to || cust.contact_email || (legacyPhone.includes('@') ? legacyPhone : ''),
       customerEmailCc: cust.email_cc || '',
       saveToDirectory: false,
       autoFilledFromDirectory: true
@@ -41205,9 +41538,9 @@ export default function CustomerPickupDispatchModal({
         destinationName: nextValue,
         destinationAddress: exactMatch.pickup_address || '',
         destinationContactPerson: exactMatch.contact_person || '',
-        destinationContactEmail:
-          exactMatch.contact_email || (legacyPhone.includes('@') ? legacyPhone : ''),
-        customerEmailTo: exactMatch.email_to || '',
+        destinationContactPhone: resolveLegacyContactPhone(legacyPhone),
+        customerEmailTo:
+          exactMatch.email_to || exactMatch.contact_email || (legacyPhone.includes('@') ? legacyPhone : ''),
         customerEmailCc: exactMatch.email_cc || '',
         saveToDirectory: false,
         autoFilledFromDirectory: true
@@ -41249,6 +41582,11 @@ export default function CustomerPickupDispatchModal({
         setErrorMsg(`${stopPrefix}Please enter the exact Pickup Address / Destination Location for the driver.`);
         return;
       }
+      const rawPhone = String(stop.destinationContactPhone || '').trim();
+      if (rawPhone && !normalizePhMobileNumber(rawPhone)) {
+        setErrorMsg(`${stopPrefix}Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX), or leave Mobile # blank.`);
+        return;
+      }
     }
     if (!driverName.trim()) {
       setErrorMsg('Please enter the dispatched Driver / Pickup Staff name.');
@@ -41281,7 +41619,7 @@ export default function CustomerPickupDispatchModal({
               customer_name: s.destinationName.trim(),
               pickup_address: s.destinationAddress.trim(),
               contact_person: s.destinationContactPerson.trim(),
-              contact_email: s.destinationContactEmail.trim(),
+              contact_phone: normalizePhMobileNumber(s.destinationContactPhone) || '',
               customer_email_to: s.customerEmailTo,
               customer_email_cc: s.customerEmailCc
             })),
@@ -41306,7 +41644,7 @@ export default function CustomerPickupDispatchModal({
           destination_name: s.destinationName.trim(),
           destination_address: s.destinationAddress.trim(),
           destination_contact_person: s.destinationContactPerson.trim(),
-          destination_contact_email: s.destinationContactEmail.trim(),
+          destination_contact_phone: normalizePhMobileNumber(s.destinationContactPhone) || '',
           customer_directory_id: savedMatch?.id || s.selectedCustomerId || '',
           customer_email_to: s.customerEmailTo,
           customer_email_cc: s.customerEmailCc
@@ -41318,7 +41656,7 @@ export default function CustomerPickupDispatchModal({
         destination_name: firstStopPayload.destination_name || '',
         destination_address: firstStopPayload.destination_address || '',
         destination_contact_person: firstStopPayload.destination_contact_person || '',
-        destination_contact_email: firstStopPayload.destination_contact_email || '',
+        destination_contact_phone: firstStopPayload.destination_contact_phone || '',
         customer_directory_id: firstStopPayload.customer_directory_id || '',
         customer_email_to: firstStopPayload.customer_email_to || '',
         customer_email_cc: firstStopPayload.customer_email_cc || '',
@@ -41697,11 +42035,7 @@ export default function CustomerPickupDispatchModal({
                         String(c.contact_person || '').toLowerCase().includes(q)
                       );
                     });
-                const dupEmailInfo = findDuplicateContactEmails(
-                  stop.destinationContactEmail,
-                  stop.customerEmailTo,
-                  stop.customerEmailCc
-                );
+                const normalizedStopPhone = normalizePhMobileNumber(stop.destinationContactPhone);
 
                 return (
                   <div
@@ -41815,10 +42149,14 @@ export default function CustomerPickupDispatchModal({
                                           {cust.pickup_address}
                                         </div>
                                       )}
-                                      {(cust.email_to || cust.contact_person || cust.contact_email) && (
+                                      {(cust.email_to || cust.contact_person || (cust.contact_phone && !String(cust.contact_phone).includes('@'))) && (
                                         <div className="text-[10px] text-slate-400 pl-5 flex flex-wrap gap-x-2">
                                           {cust.contact_person && <span>Contact: {cust.contact_person}</span>}
-                                          {cust.contact_email && <span className="font-mono">Site: {cust.contact_email}</span>}
+                                          {cust.contact_phone && !String(cust.contact_phone).includes('@') && (
+                                            <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                                              SMS: {formatPhMobileDisplay(cust.contact_phone)}
+                                            </span>
+                                          )}
                                           {cust.email_to && <span className="font-mono">To: {cust.email_to}</span>}
                                         </div>
                                       )}
@@ -41857,7 +42195,7 @@ export default function CustomerPickupDispatchModal({
                         />
                       </div>
 
-                      {/* Site Contact Person & Site Contact Email */}
+                      {/* Site Contact Person & Mobile # for SMS */}
                       <div>
                         <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                           Site Contact Person (Optional)
@@ -41886,28 +42224,31 @@ export default function CustomerPickupDispatchModal({
 
                       <div>
                         <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Site Contact Email (Optional — Auto-included in TO)
+                          Mobile # for SMS (Optional)
                         </label>
                         <div className="relative">
-                          <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                          <Smartphone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
                           <input
-                            type="email"
+                            type="tel"
                             data-testid={
                               isFirstStop
-                                ? 'dispatch-destination-email-input'
-                                : `dispatch-destination-email-input-${stopIdx}`
+                                ? 'dispatch-destination-phone-input'
+                                : `dispatch-destination-phone-input-${stopIdx}`
                             }
-                            value={stop.destinationContactEmail}
+                            value={stop.destinationContactPhone}
                             onChange={(e) =>
                               updateStop(stop.stopId, {
-                                destinationContactEmail: e.target.value,
+                                destinationContactPhone: e.target.value,
                                 saveToDirectory: true
                               })
                             }
-                            placeholder="e.g. maria.santos@customer.com"
+                            placeholder="09171234567 or +639171234567"
                             className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-semibold"
                           />
                         </div>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                          Used for 1-credit SMS alert only when no Customer Email is entered.
+                        </p>
                       </div>
 
                       {/* Customer Email To & CC (Scoped strictly to this customer stop) */}
@@ -41948,19 +42289,25 @@ export default function CustomerPickupDispatchModal({
                         }
                       />
 
-                      {/* Non-blocking Duplicate Email Notice */}
-                      {dupEmailInfo.isDuplicate && (
+                      {/* Clear SMS Fallback Notice when Customer Email is blank and valid PH Mobile # is entered */}
+                      {!String(stop.customerEmailTo || '').trim() && normalizedStopPhone && (
                         <div
                           data-testid={
                             isFirstStop
-                              ? 'dispatch-duplicate-email-notice'
-                              : `dispatch-duplicate-email-notice-${stopIdx}`
+                              ? 'dispatch-sms-fallback-notice'
+                              : `dispatch-sms-fallback-notice-${stopIdx}`
                           }
-                          className="sm:col-span-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[11px] font-semibold flex items-start gap-2"
+                          className={`sm:col-span-2 p-2.5 rounded-xl border text-[11px] font-semibold flex items-start gap-2 ${
+                            isTestMode
+                              ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
+                              : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
+                          }`}
                         >
-                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                          <Smartphone className="w-4 h-4 shrink-0 mt-0.5" />
                           <span>
-                            <strong>Duplicate Email Notice:</strong> Site Contact Email matches Customer Email ({dupEmailInfo.matchedEmails.join(', ')}). Only one copy will be sent to this address.
+                            {isTestMode
+                              ? `Test Mode SMS Fallback: No email set for this stop. SMS will route ONLY to your Test Sandbox Phone (or run as a 0-credit dry-run if blank) — ${formatPhMobileDisplay(normalizedStopPhone)} will NEVER be texted in Test Mode.`
+                              : `SMS Fallback Active: No customer email set — a 1-credit Semaphore SMS dispatch alert will be sent to ${formatPhMobileDisplay(normalizedStopPhone)}.`}
                           </span>
                         </div>
                       )}
@@ -43855,12 +44202,14 @@ import {
   Send,
   ChevronDown,
   ShieldAlert,
-  Camera
+  Camera,
+  Smartphone
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
 import { backgroundPhotoUploadService } from '../services/backgroundPhotoUploadService';
 import { resolveUnifiedReorderState } from '../utils/rmaHelpers';
+import { normalizePhMobileNumber, formatPhMobileDisplay } from '../utils/smsHelpers';
 import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
 import EmailChipInput from './EmailChipInput';
 import CameraCaptureModal from './CameraCaptureModal';
@@ -43903,6 +44252,7 @@ export default function CustomerWarehouseReceiptModal({
   );
   const [notes, setNotes] = useState('');
   const [destinationName, setDestinationName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmailTo, setCustomerEmailTo] = useState('');
   const [customerEmailCc, setCustomerEmailCc] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -43953,7 +44303,11 @@ export default function CustomerWarehouseReceiptModal({
     setDestinationName(
       String(firstPickup.destination_name || first?.store_branch || first?.reporter_name || '').trim()
     );
-    setCustomerEmailTo(firstPickup.customer_email_to || first?.ae_email || '');
+    const rawPhone = String(firstPickup.destination_contact_phone || '').trim();
+    setCustomerPhone(rawPhone.includes('@') ? '' : rawPhone);
+    setCustomerEmailTo(
+      firstPickup.customer_email_to || firstPickup.destination_contact_email || first?.ae_email || ''
+    );
     setCustomerEmailCc(firstPickup.customer_email_cc || '');
   }, [isOpen, first?.id, list.length]);
 
@@ -43990,6 +44344,12 @@ export default function CustomerWarehouseReceiptModal({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
+    const rawPhone = String(customerPhone || '').trim();
+    const normalizedPhone = rawPhone ? normalizePhMobileNumber(rawPhone) : '';
+    if (rawPhone && !normalizedPhone) {
+      setErrorMsg('Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX), or leave Mobile # blank.');
+      return;
+    }
     setIsSubmitting(true);
     setErrorMsg('');
     try {
@@ -44009,6 +44369,7 @@ export default function CustomerWarehouseReceiptModal({
           finalizeShortage,
           notes,
           destination_name: cleanDestName,
+          destination_contact_phone: normalizedPhone,
           customer_email_to: customerEmailTo,
           customer_email_cc: customerEmailCc,
           received_by: receivedBy
@@ -44020,6 +44381,7 @@ export default function CustomerWarehouseReceiptModal({
       const emailDispatchInfo = {
         ...firstPickup,
         destination_name: cleanDestName || firstPickup.destination_name || first?.store_branch || '',
+        destination_contact_phone: normalizedPhone,
         customer_email_to: customerEmailTo,
         customer_email_cc: customerEmailCc,
         received_by: receivedBy,
@@ -44416,20 +44778,45 @@ export default function CustomerWarehouseReceiptModal({
             </div>
           </div>
 
-          {/* Customer / Store Name & Email Recipients (Auto-Populated, Still Editable) */}
+          {/* Customer / Store Name, Mobile # & Email Recipients (Auto-Populated, Still Editable) */}
           <div className="space-y-3">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Customer / Store Name
-              </label>
-              <input
-                type="text"
-                data-testid="receipt-customer-name-input"
-                value={destinationName}
-                onChange={(e) => setDestinationName(e.target.value)}
-                placeholder="e.g. Savemore Market — Makati Branch"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Customer / Store Name
+                </label>
+                <input
+                  type="text"
+                  data-testid="receipt-customer-name-input"
+                  value={destinationName}
+                  onChange={(e) => setDestinationName(e.target.value)}
+                  placeholder="e.g. Savemore Market — Makati Branch"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Mobile # for SMS (Optional)
+                </label>
+                <div className="relative">
+                  <Smartphone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                  <input
+                    type="tel"
+                    data-testid="receipt-customer-phone-input"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="09171234567 or +639171234567"
+                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+                {!customerEmailTo.trim() && normalizePhMobileNumber(customerPhone) && (
+                  <p className="text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold mt-1">
+                    {isTestMode
+                      ? `Test Mode: Arrival SMS routes ONLY to Test Sandbox Phone (or 0-credit dry-run if blank).`
+                      : `No email set — 1-credit arrival SMS will be sent to ${formatPhMobileDisplay(customerPhone)}.`}
+                  </p>
+                )}
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <EmailChipInput
@@ -66467,9 +66854,15 @@ import {
   Timer,
   Eye,
   EyeOff,
-  Building2
+  Building2,
+  Smartphone
 } from 'lucide-react';
 import { rmaApi, supabase } from '../supabaseClient';
+import {
+  normalizePhMobileNumber,
+  formatPhMobileDisplay,
+  TEST_SANDBOX_PHONE_STORAGE_KEY
+} from '../utils/smsHelpers';
 import {
   applyEmailTestMode,
   getWarehouseLocations,
@@ -66689,6 +67082,12 @@ export default function SettingsTab({
   const [sandboxEmailInput, setSandboxEmailInput] = useState(() => notificationService.getTestSandboxEmail());
   const [isSavingSandboxEmail, setIsSavingSandboxEmail] = useState(false);
   const [sandboxEmailFeedback, setSandboxEmailFeedback] = useState(null);
+  const [testSandboxPhone, setTestSandboxPhone] = useState(() => notificationService.getTestSandboxPhone());
+  const [sandboxPhoneInput, setSandboxPhoneInput] = useState(() => notificationService.getTestSandboxPhone());
+  const [isSavingSandboxPhone, setIsSavingSandboxPhone] = useState(false);
+  const [sandboxPhoneFeedback, setSandboxPhoneFeedback] = useState(null);
+  const [smsStatus, setSmsStatus] = useState(null);
+  const [isTestingSms, setIsTestingSms] = useState(false);
 
   const [followUpConfig, setFollowUpConfig] = useState(() => notificationService.getDailyFollowUpConfig());
   const followUpDirtyRef = React.useRef(false);
@@ -66778,10 +67177,18 @@ export default function SettingsTab({
     const initialSandbox = notificationService.getTestSandboxEmail();
     setTestSandboxEmail(initialSandbox);
     setSandboxEmailInput(initialSandbox);
+    const initialSandboxPhone = notificationService.getTestSandboxPhone();
+    setTestSandboxPhone(initialSandboxPhone);
+    setSandboxPhoneInput(initialSandboxPhone);
     setTestGlobalRecipients(notificationService.getEmailSettings(true));
 
+    // One-time lightweight Semaphore SMS status check (zero polling)
+    notificationService.checkSmsStatus().then((st) => {
+      if (st && typeof st === 'object') setSmsStatus(st);
+    }).catch(() => {});
+
     // 2. Load global + per-type profiles + matrix config from Supabase rma_settings
-    notificationService.loadAllEmailProfilesFromDb().then(({ globalSettings, testSettings, dailyMatrixConfig, dailyFollowUpConfig, testSandboxEmail: dbSandbox }) => {
+    notificationService.loadAllEmailProfilesFromDb().then(({ globalSettings, testSettings, dailyMatrixConfig, dailyFollowUpConfig, testSandboxEmail: dbSandbox, testSandboxPhone: dbSandboxPhone }) => {
       if (globalSettings?.toEmail) setMainRecipient(globalSettings.toEmail);
       if (Array.isArray(globalSettings?.baseCcList)) setCcRecipients(globalSettings.baseCcList);
       if (testSettings) setTestGlobalRecipients(testSettings);
@@ -66791,6 +67198,10 @@ export default function SettingsTab({
       if (dbSandbox) {
         setTestSandboxEmail(dbSandbox);
         setSandboxEmailInput(dbSandbox);
+      }
+      if (dbSandboxPhone !== undefined) {
+        setTestSandboxPhone(dbSandboxPhone);
+        setSandboxPhoneInput(dbSandboxPhone);
       }
     });
 
@@ -66823,12 +67234,17 @@ export default function SettingsTab({
           const updated = notificationService.getEmailSettings(false);
           if (updated?.toEmail) setMainRecipient(updated.toEmail);
           if (Array.isArray(updated?.baseCcList)) setCcRecipients(updated.baseCcList);
-        } else if (storageKey === 'rma_portal_test_email_recipients' || storageKey === 'rma_portal_test_sandbox_email') {
+        } else if (storageKey === 'rma_portal_test_email_recipients' || storageKey === 'rma_portal_test_sandbox_email' || storageKey === TEST_SANDBOX_PHONE_STORAGE_KEY) {
           setTestGlobalRecipients(notificationService.getEmailSettings(true));
           if (storageKey === 'rma_portal_test_sandbox_email') {
             const curSandbox = notificationService.getTestSandboxEmail();
             setTestSandboxEmail(curSandbox);
             setSandboxEmailInput(curSandbox);
+          }
+          if (storageKey === TEST_SANDBOX_PHONE_STORAGE_KEY) {
+            const curPhone = notificationService.getTestSandboxPhone();
+            setTestSandboxPhone(curPhone);
+            setSandboxPhoneInput(curPhone);
           }
         } else if (storageKey === 'rma_portal_daily_matrix_config') {
           setMatrixConfig(notificationService.getDailyMatrixConfig());
@@ -66866,6 +67282,11 @@ export default function SettingsTab({
         const curSandbox = notificationService.getTestSandboxEmail();
         setTestSandboxEmail(curSandbox);
         setSandboxEmailInput(curSandbox);
+      }
+      if (syncAll || detail.testSandboxPhone !== undefined) {
+        const curPhone = notificationService.getTestSandboxPhone();
+        setTestSandboxPhone(curPhone);
+        setSandboxPhoneInput(curPhone);
       }
     };
 
@@ -67173,6 +67594,70 @@ export default function SettingsTab({
       setSandboxEmailFeedback({ type: 'error', message: err?.message || 'Failed to save sandbox email.' });
     } finally {
       setIsSavingSandboxEmail(false);
+    }
+  };
+
+  const handleSaveSandboxPhone = async () => {
+    const raw = String(sandboxPhoneInput || '').trim();
+    const norm = raw ? normalizePhMobileNumber(raw) : '';
+    if (raw && !norm) {
+      setSandboxPhoneFeedback({
+        type: 'error',
+        message: 'Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX), or leave blank for 0-credit dry-run.'
+      });
+      return;
+    }
+    setIsSavingSandboxPhone(true);
+    setSandboxPhoneFeedback(null);
+    try {
+      const saved = await notificationService.saveTestSandboxPhone(norm);
+      setTestSandboxPhone(saved);
+      setSandboxPhoneInput(saved);
+      setSandboxPhoneFeedback({
+        type: 'success',
+        message: saved
+          ? `Test Mode Sandbox Phone saved (${formatPhMobileDisplay(saved)}). Test Mode SMS will route ONLY to this number.`
+          : 'Test Mode Sandbox Phone cleared. Test Mode SMS will run as a 0-credit dry-run.'
+      });
+      setTimeout(() => setSandboxPhoneFeedback(null), 5000);
+    } catch (err) {
+      setSandboxPhoneFeedback({ type: 'error', message: err?.message || 'Failed to save sandbox phone.' });
+    } finally {
+      setIsSavingSandboxPhone(false);
+    }
+  };
+
+  const handleSendTestSms = async () => {
+    setIsTestingSms(true);
+    setSandboxPhoneFeedback(null);
+    try {
+      const target = normalizePhMobileNumber(sandboxPhoneInput || testSandboxPhone);
+      const res = await notificationService.sendSmsNotification({
+        to: target || '09170000000',
+        eventType: 'test_ping',
+        rmaNumber: 'RMA-TEST-SMS',
+        isTestMode: true
+      });
+      if (res?.dryRun) {
+        setSandboxPhoneFeedback({
+          type: 'success',
+          message: `Dry-Run OK (0 credits): ${res.reason || 'Sandbox phone is blank.'}`
+        });
+      } else if (res?.success) {
+        setSandboxPhoneFeedback({
+          type: 'success',
+          message: `Test SMS sent to ${formatPhMobileDisplay(res.sentTo || target)} (1 credit, Sender: ${res.senderName || 'Pingcon'}).`
+        });
+      } else {
+        setSandboxPhoneFeedback({
+          type: 'error',
+          message: res?.error || 'Failed sending test SMS.'
+        });
+      }
+    } catch (err) {
+      setSandboxPhoneFeedback({ type: 'error', message: err?.message || 'Test SMS failed.' });
+    } finally {
+      setIsTestingSms(false);
     }
   };
 
@@ -68087,6 +68572,72 @@ export default function SettingsTab({
           {sandboxEmailFeedback && (
             <div className={`text-[11px] font-bold ${sandboxEmailFeedback.type === 'success' ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`}>
               {sandboxEmailFeedback.message}
+            </div>
+          )}
+        </div>
+
+        {/* Configurable Test Mode Sandbox Phone Number Override (Semaphore SMS Isolation) */}
+        <div className="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 space-y-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-bold text-amber-950 dark:text-amber-200 flex items-center gap-1.5 flex-wrap">
+              <Smartphone className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>Test Mode Sandbox Phone Number (Optional — Semaphore SMS)</span>
+              {smsStatus && (
+                <span
+                  data-testid="settings-sms-status-badge"
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                    smsStatus.configured
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                  }`}
+                >
+                  {smsStatus.configured
+                    ? `Ready • Sender: ${smsStatus.senderName || 'Pingcon'} • 1-credit Standard`
+                    : 'Not Configured (Set SEMAPHORE_API_KEY)'}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="settings-send-test-sms-btn"
+                onClick={handleSendTestSms}
+                disabled={isTestingSms || isSavingSandboxPhone}
+                className="px-2.5 py-1 rounded-xl bg-white hover:bg-amber-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-[11px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                <Send className="w-3 h-3" />
+                <span>{isTestingSms ? 'Testing...' : (testSandboxPhone ? 'Send Test SMS' : 'Test Dry-Run')}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="settings-save-sandbox-phone-btn"
+                onClick={handleSaveSandboxPhone}
+                disabled={isSavingSandboxPhone}
+                className="px-3 py-1 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-3 h-3" />
+                <span>{isSavingSandboxPhone ? 'Saving...' : 'Save Sandbox Phone'}</span>
+              </button>
+            </div>
+          </div>
+          <input
+            type="tel"
+            aria-label="Test Mode Sandbox Phone Number"
+            data-testid="settings-test-sandbox-phone-input"
+            value={sandboxPhoneInput}
+            onChange={(e) => setSandboxPhoneInput(e.target.value)}
+            placeholder="09171234567 or +639171234567 (leave blank for 0-credit dry-run)"
+            className="w-full px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 font-mono font-bold text-xs text-slate-900 dark:text-white"
+          />
+          <p className="text-[10.5px] text-amber-900/80 dark:text-amber-300/80">
+            When blank, Test Mode SMS runs as a <strong>0-credit dry-run</strong>. When set, Test Mode SMS routes <strong>exclusively</strong> to this number with a <code>[TEST]</code> prefix — real customers and suppliers are NEVER texted.
+          </p>
+          {sandboxPhoneFeedback && (
+            <div
+              data-testid="settings-sandbox-phone-feedback"
+              className={`text-[11px] font-bold ${sandboxPhoneFeedback.type === 'success' ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`}
+            >
+              {sandboxPhoneFeedback.message}
             </div>
           )}
         </div>
@@ -76546,6 +77097,7 @@ import {
   Edit3,
   Trash2,
   Mail,
+  Smartphone,
   User,
   Save,
   CheckCircle2,
@@ -76565,6 +77117,7 @@ import {
 import { SETTINGS_SYNC_EVENT } from '../services/notificationService';
 import { authService } from '../services/authService';
 import { formatDateTimeYmdHm } from '../utils/rmaHelpers';
+import { normalizePhMobileNumber, formatPhMobileDisplay } from '../utils/smsHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 import EmailChipInput from './EmailChipInput';
 
@@ -76574,6 +77127,7 @@ const EMPTY_FORM = {
   email_to: '',
   email_cc: '',
   contact_person: '',
+  contact_phone: '',
   notes: '',
   email_enabled: true
 };
@@ -76740,6 +77294,7 @@ export default function SupplierDirectoryModal({
       email_to: contact.email_to || '',
       email_cc: contact.email_cc || '',
       contact_person: contact.contact_person || '',
+      contact_phone: contact.contact_phone || '',
       notes: contact.notes || '',
       email_enabled: contact.email_enabled !== false
     });
@@ -76758,17 +77313,29 @@ export default function SupplierDirectoryModal({
       setFeedback({ type: 'error', message: 'Supplier / Vendor Name is required.' });
       return;
     }
-    if (!form.email_to.trim() && !form.email_cc.trim()) {
-      setFeedback({ type: 'error', message: 'Enter at least one Email Address (To or CC).' });
+    const rawPhone = String(form.contact_phone || '').trim();
+    const normalizedPhone = rawPhone ? normalizePhMobileNumber(rawPhone) : '';
+    if (rawPhone && !normalizedPhone) {
+      setFeedback({
+        type: 'error',
+        message: 'Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX), or leave Mobile # blank.'
+      });
+      return;
+    }
+    if (!form.email_to.trim() && !form.email_cc.trim() && !normalizedPhone) {
+      setFeedback({ type: 'error', message: 'Enter at least one Email Address (To or CC) or a Mobile # for SMS.' });
       return;
     }
     setIsSaving(true);
     setFeedback(null);
     try {
-      const { saved, directory } = await supplierDirectoryService.upsertContact(form, {
-        explicitEdit: true,
-        isTestMode: modeIsTest
-      });
+      const { saved, directory } = await supplierDirectoryService.upsertContact(
+        { ...form, contact_phone: normalizedPhone },
+        {
+          explicitEdit: true,
+          isTestMode: modeIsTest
+        }
+      );
       setContacts(directory);
       setShowForm(false);
       setForm(EMPTY_FORM);
@@ -77061,6 +77628,22 @@ export default function SupplierDirectoryModal({
                 />
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-black text-slate-700 dark:text-slate-200 mb-1">
+                    Mobile # for SMS (Optional)
+                  </label>
+                  <input
+                    type="tel"
+                    data-testid="supplier-dir-contact-phone-input"
+                    value={form.contact_phone}
+                    onChange={(e) => setForm((p) => ({ ...p, contact_phone: e.target.value }))}
+                    placeholder="09171234567 or +639171234567"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                    Used for 1-credit SMS alerts only when no Supplier Email is set.
+                  </p>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-black text-slate-700 dark:text-slate-200 mb-1">
                     Notes / Pickup Instructions (Optional)
                   </label>
                   <input
@@ -77144,6 +77727,12 @@ export default function SupplierDirectoryModal({
                             <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
                               <User className="w-3 h-3" />
                               <span>{c.contact_person}</span>
+                            </div>
+                          )}
+                          {c.contact_phone && (
+                            <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-mono flex items-center gap-1 mt-0.5">
+                              <Smartphone className="w-3 h-3 shrink-0" />
+                              <span>SMS: {formatPhMobileDisplay(c.contact_phone)}</span>
                             </div>
                           )}
                           {c.notes && (
@@ -77310,6 +77899,8 @@ import {
   X,
   Building2,
   Mail,
+  Smartphone,
+  Send,
   CheckCircle2,
   Clock,
   AlertTriangle,
@@ -77335,6 +77926,11 @@ import {
   resolveReportPartyAndEmails,
   isPlaceholderSupplier
 } from '../utils/followUpWorkflow';
+import {
+  normalizePhMobileNumber,
+  formatPhMobileDisplay,
+  buildRmaSmsTemplate
+} from '../utils/smsHelpers';
 
 export default function SupplierFollowUpModal({
   isOpen,
@@ -77356,6 +77952,7 @@ export default function SupplierFollowUpModal({
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
   const [followUpEnabled, setFollowUpEnabled] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSendingSms, setIsSendingSms] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const userEditedEmailRef = useRef(false);
@@ -77391,8 +77988,9 @@ export default function SupplierFollowUpModal({
       const dirMatch = initName ? customerDirectoryService.findByCustomerName(initName, { isTestMode: modeIsTest }) : null;
       setSupplierName(initName);
       setCustomerAddress(custPu.destination_address || pu.customer_address || dirMatch?.pickup_address || '');
-      setCustomerPhone(custPu.destination_contact_phone || pu.contact_phone || dirMatch?.contact_phone || '');
-      setSupplierEmailTo(pu.customer_email_to || custPu.customer_email_to || dirMatch?.email_to || '');
+      const rawPhone = String(custPu.destination_contact_phone || pu.contact_phone || dirMatch?.contact_phone || '').trim();
+      setCustomerPhone(rawPhone.includes('@') ? '' : rawPhone);
+      setSupplierEmailTo(pu.customer_email_to || custPu.customer_email_to || custPu.destination_contact_email || dirMatch?.email_to || '');
       setSupplierEmailCc(pu.customer_email_cc || custPu.customer_email_cc || dirMatch?.email_cc || '');
       setFeedback(null);
 
@@ -77433,6 +78031,12 @@ export default function SupplierFollowUpModal({
     setSupplierName(cleanSup);
     setSupplierEmailTo(party.supplierEmailTo || dirMatch?.email_to || '');
     setSupplierEmailCc(party.supplierEmailCc || dirMatch?.email_cc || '');
+    setCustomerPhone(
+      report?.ai_document_metadata?.follow_up?.supplier_contact_phone ||
+      report?.ai_document_metadata?.supplier_pickup?.contact_phone ||
+      dirMatch?.contact_phone ||
+      ''
+    );
     setFollowUpEnabled(Boolean(wf.followUpEnabled));
     setFeedback(null);
 
@@ -77444,6 +78048,7 @@ export default function SupplierFollowUpModal({
         if (freshMatch) {
           setSupplierEmailTo((prev) => prev.trim() ? prev : (freshMatch.email_to || ''));
           setSupplierEmailCc((prev) => prev.trim() ? prev : (freshMatch.email_cc || ''));
+          setCustomerPhone((prev) => prev.trim() ? prev : (freshMatch.contact_phone || ''));
         }
       }
     }).catch(() => { });
@@ -77512,10 +78117,12 @@ export default function SupplierFollowUpModal({
       if (!userEditedEmailRef.current || prevKey !== nextKey) {
         setSupplierEmailTo(dirMatch.email_to || '');
         setSupplierEmailCc(dirMatch.email_cc || '');
+        setCustomerPhone(dirMatch.contact_phone || '');
       }
     } else if (prevKey !== nextKey && !userEditedEmailRef.current) {
       setSupplierEmailTo('');
       setSupplierEmailCc('');
+      setCustomerPhone('');
     }
   };
 
@@ -77541,6 +78148,15 @@ export default function SupplierFollowUpModal({
       });
       return null;
     }
+    const rawPhone = String(customerPhone || '').trim();
+    const normalizedPhone = rawPhone ? normalizePhMobileNumber(rawPhone) : '';
+    if (rawPhone && !normalizedPhone) {
+      setFeedback({
+        type: 'error',
+        message: 'Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX), or leave Mobile # blank.'
+      });
+      return null;
+    }
     setIsSaving(true);
     setFeedback(null);
     try {
@@ -77548,7 +78164,7 @@ export default function SupplierFollowUpModal({
         const saved = await catalogService.saveCustomerContactDetails(report, {
           customer_name: cleanParty,
           customer_address: customerAddress.trim(),
-          contact_phone: customerPhone.trim(),
+          contact_phone: normalizedPhone,
           customer_email_to: supplierEmailTo.trim(),
           customer_email_cc: supplierEmailCc.trim(),
           actorName
@@ -77557,7 +78173,7 @@ export default function SupplierFollowUpModal({
           {
             customer_name: cleanParty,
             pickup_address: customerAddress.trim(),
-            contact_phone: customerPhone.trim(),
+            contact_phone: normalizedPhone,
             email_to: supplierEmailTo.trim(),
             email_cc: supplierEmailCc.trim()
           },
@@ -77567,9 +78183,11 @@ export default function SupplierFollowUpModal({
           type: 'success',
           message: supplierEmailTo.trim()
             ? `Saved customer "${cleanParty}" (${supplierEmailTo.trim()}) and synced to Customer Directory.`
-            : `Saved customer "${cleanParty}" to this return and Customer Directory.`
+            : normalizedPhone
+              ? `Saved customer "${cleanParty}" (SMS: ${formatPhMobileDisplay(normalizedPhone)}) and synced to Customer Directory.`
+              : `Saved customer "${cleanParty}" to this return and Customer Directory.`
         });
-        onShowToast?.(`Updated customer & email details for ${report.rma_number}`, 'success');
+        onShowToast?.(`Updated customer & contact details for ${report.rma_number}`, 'success');
         onUpdated?.(saved);
         return saved;
       }
@@ -77578,15 +78196,17 @@ export default function SupplierFollowUpModal({
         supplier_name: cleanParty,
         supplier_email_to: supplierEmailTo.trim(),
         supplier_email_cc: supplierEmailCc.trim(),
+        supplier_contact_phone: normalizedPhone,
         followUpEnabled,
         actorName
       });
-      if (supplierEmailTo.trim() || supplierEmailCc.trim()) {
+      if (supplierEmailTo.trim() || supplierEmailCc.trim() || normalizedPhone) {
         await supplierDirectoryService.upsertFromSubmission(
           {
             supplier_name: cleanParty,
             supplier_email_to: supplierEmailTo.trim(),
-            supplier_email_cc: supplierEmailCc.trim()
+            supplier_email_cc: supplierEmailCc.trim(),
+            contact_phone: normalizedPhone
           },
           { isTestMode: recordIsTest }
         ).catch(() => { });
@@ -77595,7 +78215,9 @@ export default function SupplierFollowUpModal({
         type: 'success',
         message: supplierEmailTo.trim()
           ? `Saved supplier "${cleanParty}" (${supplierEmailTo.trim()})${followUpEnabled ? ' — follow-up emails will route to supplier + internal team.' : ''}`
-          : `Saved supplier "${cleanParty}" (no supplier email yet — internal reminder follow-ups active).`
+          : normalizedPhone
+            ? `Saved supplier "${cleanParty}" (SMS: ${formatPhMobileDisplay(normalizedPhone)} — no email set).`
+            : `Saved supplier "${cleanParty}" (no supplier email yet — internal reminder follow-ups active).`
       });
       onShowToast?.(`Updated supplier & email details for ${report.rma_number}`, 'success');
       onUpdated?.(saved);
@@ -77608,6 +78230,62 @@ export default function SupplierFollowUpModal({
       return null;
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const normalizedPhone = normalizePhMobileNumber(customerPhone);
+  const smsPreviewText = normalizedPhone
+    ? buildRmaSmsTemplate(
+        isSupplierStream ? 'supplier_followup' : 'status_update',
+        {
+          rmaNumber: report.rma_number,
+          qtySummary: `${report.quantity || 1} ${report.unit_name || 'pc'}`,
+          statusLabel: String(report.status || 'Open').replace(/_/g, ' '),
+          actionNote: 'Please coordinate with Pingcon RMA team.'
+        },
+        { isTestMode: recordIsTest }
+      )
+    : '';
+
+  const handleSendSmsUpdate = async () => {
+    if (!normalizedPhone) {
+      setFeedback({
+        type: 'error',
+        message: 'Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX) to send SMS.'
+      });
+      return;
+    }
+    setIsSendingSms(true);
+    setFeedback(null);
+    try {
+      const res = await notificationService.sendSmsNotification({
+        to: normalizedPhone,
+        message: smsPreviewText,
+        rmaNumber: report.rma_number,
+        isTestMode: recordIsTest
+      });
+      await catalogService.appendSmsAuditEntry(report, res, actorName);
+      if (res?.dryRun) {
+        setFeedback({
+          type: 'success',
+          message: `Test Mode Dry-Run (0 credits): ${res.reason || 'Sandbox phone is blank.'}`
+        });
+      } else if (res?.success) {
+        setFeedback({
+          type: 'success',
+          message: `SMS sent to ${formatPhMobileDisplay(res.sentTo || normalizedPhone)} (1 credit, Sender: ${res.senderName || 'Pingcon'}).`
+        });
+        onShowToast?.(`SMS sent for ${report.rma_number}`, 'success');
+      } else {
+        setFeedback({
+          type: 'error',
+          message: res?.error || 'Failed sending SMS update.'
+        });
+      }
+    } catch (err) {
+      setFeedback({ type: 'error', message: err?.message || 'Failed sending SMS update.' });
+    } finally {
+      setIsSendingSms(false);
     }
   };
 
@@ -77669,19 +78347,34 @@ export default function SupplierFollowUpModal({
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-xs">
           {/* Single-Item Party & Email Form (Supplier Directory vs. Customer Directory) */}
           {isSupplierStream ? (
-            <div>
-              <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
-                Supplier / Vendor Name *
-              </label>
-              <SupplierInput
-                id="followup-modal-supplier-input"
-                name="followUpSupplierName"
-                value={supplierName}
-                onChange={handleSupplierNameChange}
-                isTestMode={recordIsTest}
-                placeholder="Search or type vendor / manufacturer (e.g. Mondelez, URC)..."
-                className="w-full"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
+                  Supplier / Vendor Name *
+                </label>
+                <SupplierInput
+                  id="followup-modal-supplier-input"
+                  name="followUpSupplierName"
+                  value={supplierName}
+                  onChange={handleSupplierNameChange}
+                  isTestMode={recordIsTest}
+                  placeholder="Search or type vendor / manufacturer (e.g. Mondelez, URC)..."
+                  className="w-full"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
+                  Mobile # for SMS (Optional)
+                </label>
+                <input
+                  type="tel"
+                  data-testid="followup-supplier-phone-input"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="09171234567 or +639171234567"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-600"
+                />
+              </div>
             </div>
           ) : (
             <div className="space-y-3">
@@ -77740,14 +78433,15 @@ export default function SupplierFollowUpModal({
                 </div>
                 <div>
                   <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
-                    Contact # (Optional)
+                    Mobile # for SMS (Optional)
                   </label>
                   <input
-                    type="text"
+                    type="tel"
+                    data-testid="followup-customer-phone-input"
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
-                    placeholder="Customer / site contact number"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                    placeholder="09171234567 or +639171234567"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
                   />
                 </div>
               </div>
@@ -77780,6 +78474,48 @@ export default function SupplierFollowUpModal({
               testId={isSupplierStream ? 'followup-supplier-email-cc' : 'followup-customer-email-cc'}
             />
           </div>
+
+          {/* Optional 1-Credit SMS Fallback Card (only shown when no Email TO is set and valid PH Mobile # is entered) */}
+          {!supplierEmailTo.trim() && normalizedPhone && (
+            <div
+              data-testid="followup-sms-fallback-card"
+              className={`p-3 rounded-2xl border space-y-2 ${
+                recordIsTest
+                  ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200'
+                  : 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700 text-emerald-950 dark:text-emerald-200'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-black text-[11px] flex items-center gap-1.5">
+                  <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    No Email Set — SMS Fallback Ready ({formatPhMobileDisplay(normalizedPhone)})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="followup-send-sms-btn"
+                  disabled={isSendingSms || isSaving}
+                  onClick={handleSendSmsUpdate}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {isSendingSms ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                  <span>{isSendingSms ? 'Sending...' : 'Send SMS Update (1 credit)'}</span>
+                </button>
+              </div>
+              <div className="p-2 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700 font-mono text-[10.5px] text-slate-700 dark:text-slate-200 break-words">
+                {smsPreviewText}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] opacity-85">
+                <span>{smsPreviewText.length}/160 GSM-7 chars • 1 Standard credit • Sender: Pingcon</span>
+                {recordIsTest && (
+                  <span className="font-bold">
+                    Test Mode: routes ONLY to Sandbox Phone (0-credit dry-run if blank).
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
 
           {isSupplierStream && !supplierEmailTo.trim() && (
             <div className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-[11px] text-sky-900 dark:text-sky-200 flex items-start gap-2">
@@ -91471,12 +92207,14 @@ export const catalogService = {
     const cleanSupplier = String(payload.supplier_name || '').trim();
     const toEmailStr = String(payload.supplier_email_to ?? prevFollowUp.supplier_email_to ?? '').trim();
     const ccEmailStr = String(payload.supplier_email_cc ?? prevFollowUp.supplier_email_cc ?? '').trim();
+    const phoneStr = String(payload.supplier_contact_phone ?? prevFollowUp.supplier_contact_phone ?? '').trim();
 
     const nextFollowUp = {
       ...prevFollowUp,
       supplier_name: cleanSupplier || prevFollowUp.supplier_name || existing?.supplier_name || '',
       supplier_email_to: toEmailStr,
       supplier_email_cc: ccEmailStr,
+      ...(payload.supplier_contact_phone !== undefined ? { supplier_contact_phone: phoneStr } : {}),
       supplier_email_cleared: !toEmailStr,
       enabled: followUpEnabled,
       manually_disabled: !followUpEnabled,
@@ -91501,6 +92239,7 @@ export const catalogService = {
       supplier_pickup: {
         ...prevPickup,
         ...(cleanSupplier ? { supplier_name: cleanSupplier } : {}),
+        ...(payload.supplier_contact_phone !== undefined ? { contact_phone: phoneStr } : {}),
         supplier_email_to: toEmailStr,
         supplier_email_cc: ccEmailStr
       },
@@ -91984,6 +92723,9 @@ export const catalogService = {
           ...(receiptPayload.customer_email_cc !== undefined
             ? { customer_email_cc: String(receiptPayload.customer_email_cc || '').trim() }
             : {}),
+          ...(receiptPayload.destination_contact_phone !== undefined
+            ? { destination_contact_phone: String(receiptPayload.destination_contact_phone || '').trim() }
+            : {}),
           stage: nextStage,
           receipt_status: isComplete ? 'complete' : 'incomplete',
           received_at: nowIso,
@@ -92059,6 +92801,47 @@ export const catalogService = {
       skipBackgroundRefresh: true
     });
     return { updatedReports, receiptSummary };
+  },
+
+  /**
+   * Appends a lightweight SMS send/dry-run entry into the existing rma_reports.audit_trail JSONB array.
+   * Zero new Supabase tables or polling queries (Supabase Free-Tier Egress Guardrail).
+   */
+  async appendSmsAuditEntry(report, smsResult = {}, actorName = 'Admin') {
+    try {
+      const { existing, resolvedId } = await this._resolveLatestRmaParentRow(report);
+      if (!resolvedId) return null;
+      const nowIso = new Date().toISOString();
+      const existingAudit = Array.isArray(existing?.audit_trail) ? existing.audit_trail : [];
+      const action = smsResult?.dryRun
+        ? 'SMS_DRY_RUN'
+        : (smsResult?.success ? 'SMS_SENT' : 'SMS_FAILED');
+      const target = smsResult?.sentTo || smsResult?.intendedNumber || 'N/A';
+      const note = smsResult?.dryRun
+        ? `[TEST DRY-RUN] Would text ${smsResult?.intendedNumber || 'N/A'} (0 credits): ${String(smsResult?.message || '').slice(0, 160)}`
+        : smsResult?.success
+          ? `SMS sent to ${target} (${smsResult?.creditsUsed ?? 1} credit, Sender: ${smsResult?.senderName || 'Pingcon'}): ${String(smsResult?.message || '').slice(0, 160)}`
+          : `SMS failed for ${target}: ${smsResult?.error || 'Unknown error'}`;
+
+      const nextAudit = [
+        ...existingAudit,
+        {
+          timestamp: nowIso,
+          action,
+          stage: String(existing?.status || 'NOTIFICATION').toUpperCase(),
+          actor: actorName || 'Admin',
+          note
+        }
+      ];
+      await supabase
+        .from('rma_reports')
+        .update({ audit_trail: nextAudit })
+        .eq('id', resolvedId);
+      return nextAudit;
+    } catch (err) {
+      console.warn('[catalogService] Non-blocking SMS audit log warning:', err?.message || err);
+      return null;
+    }
   },
 
   /**
@@ -93611,6 +94394,7 @@ import {
   splitDirectoryEmails,
   isBlockedLiveCustomerContact
 } from '../utils/customerDirectoryHelpers';
+import { normalizePhMobileNumber } from '../utils/smsHelpers';
 
 export {
   CUSTOMER_DIRECTORY_SETTINGS_KEY,
@@ -93641,15 +94425,22 @@ function normalizeCustomerRecord(entry) {
   const contactPerson = String(
     entry.contact_person || entry.contactPerson || entry.destination_contact_person || ''
   ).trim();
-  const contactEmail = String(
+  const rawContactEmail = String(
     entry.contact_email || entry.contactEmail || entry.destination_contact_email || ''
   ).trim();
-  const contactPhone = String(
+  const rawContactPhone = String(
     entry.contact_phone || entry.contactPhone || entry.destination_contact_phone || entry.phone || ''
   ).trim();
-  const emailTo = normalizeEmailString(
+  const legacyEmailFromPhone = rawContactPhone.includes('@') ? rawContactPhone : '';
+  const contactPhone = rawContactPhone.includes('@')
+    ? ''
+    : (normalizePhMobileNumber(rawContactPhone) || rawContactPhone);
+  const rawEmailTo = normalizeEmailString(
     entry.email_to || entry.customer_email_to || entry.to || ''
   );
+  // Backward-compatible read fallback: fold legacy contact_email into email_to when email_to is blank
+  const emailTo = rawEmailTo || normalizeEmailString(rawContactEmail || legacyEmailFromPhone);
+  const contactEmail = rawContactEmail;
   const emailCc = normalizeEmailString(
     entry.email_cc || entry.customer_email_cc || entry.cc || ''
   );
@@ -93825,9 +94616,12 @@ export const customerDirectoryService = {
     const contactEmail = String(
       contact.contact_email ?? contact.contactEmail ?? contact.destination_contact_email ?? ''
     ).trim();
-    const contactPhone = String(
+    const rawPhone = String(
       contact.contact_phone ?? contact.contactPhone ?? contact.destination_contact_phone ?? ''
     ).trim();
+    const contactPhone = rawPhone.includes('@')
+      ? ''
+      : (normalizePhMobileNumber(rawPhone) || rawPhone);
     const emailTo = normalizeEmailString(contact.email_to ?? contact.customer_email_to ?? '');
     const emailCc = normalizeEmailString(contact.email_cc ?? contact.customer_email_cc ?? '');
     const notes = String(contact.notes ?? '').trim();
@@ -93904,9 +94698,13 @@ export const customerDirectoryService = {
     const cleanName = String(customer_name || '').trim();
     const cleanAddr = String(pickup_address || '').trim();
     const cleanContactEmail = String(contact_email || '').trim();
+    const cleanPhoneRaw = String(contact_phone || '').trim();
+    const cleanPhone = cleanPhoneRaw.includes('@')
+      ? ''
+      : (normalizePhMobileNumber(cleanPhoneRaw) || cleanPhoneRaw);
     const emailTo = normalizeEmailString(customer_email_to || '');
     const emailCc = normalizeEmailString(customer_email_cc || '');
-    if (isPlaceholderCustomerName(cleanName) || (!cleanAddr && !cleanContactEmail && !emailTo && !emailCc)) {
+    if (isPlaceholderCustomerName(cleanName) || (!cleanAddr && !cleanContactEmail && !cleanPhone && !emailTo && !emailCc)) {
       return null;
     }
     if (!modeFlag && isBlockedLiveCustomerContact(cleanName, emailTo, emailCc, cleanContactEmail)) {
@@ -93918,7 +94716,7 @@ export const customerDirectoryService = {
         pickup_address: cleanAddr,
         contact_person: String(contact_person || '').trim(),
         contact_email: cleanContactEmail,
-        contact_phone: String(contact_phone || '').trim(),
+        contact_phone: cleanPhone,
         email_to: emailTo,
         email_cc: emailCc,
         notes: String(notes || '').trim()
@@ -93964,14 +94762,17 @@ export const customerDirectoryService = {
       const contactEmail = String(
         raw.contact_email ?? raw.contactEmail ?? raw.destination_contact_email ?? ''
       ).trim();
-      const contactPhone = String(
+      const rawPhone = String(
         raw.contact_phone ?? raw.contactPhone ?? raw.destination_contact_phone ?? ''
       ).trim();
+      const contactPhone = rawPhone.includes('@')
+        ? ''
+        : (normalizePhMobileNumber(rawPhone) || rawPhone);
       const emailTo = normalizeEmailString(raw.email_to ?? raw.customer_email_to ?? '');
       const emailCc = normalizeEmailString(raw.email_cc ?? raw.customer_email_cc ?? '');
       const notes = String(raw.notes ?? '').trim();
 
-      if (!pickupAddress && !contactEmail && !emailTo && !emailCc) continue;
+      if (!pickupAddress && !contactEmail && !contactPhone && !emailTo && !emailCc) continue;
       if (!modeFlag && isBlockedLiveCustomerContact(cleanName, emailTo, emailCc, contactEmail)) continue;
 
       const targetKey = normalizeCustomerKey(cleanName);
@@ -95170,6 +95971,12 @@ import {
   normalizeCustomerDirectoryKey
 } from '../utils/customerDirectoryHelpers';
 import {
+  TEST_SANDBOX_PHONE_SETTINGS_KEY,
+  TEST_SANDBOX_PHONE_STORAGE_KEY,
+  normalizePhMobileNumber,
+  buildRmaSmsTemplate
+} from '../utils/smsHelpers';
+import {
   DEFAULT_SANDBOX_EMAIL,
   DEFAULT_FOLLOWUP_CONFIG,
   DEFAULT_MATRIX_SEND_TIME_PHT,
@@ -96043,6 +96850,96 @@ export const notificationService = {
   },
 
   /**
+   * Read configured Test Mode Sandbox Phone Number (blank by default -> 0-credit dry-run in Test Mode)
+   */
+  getTestSandboxPhone() {
+    try {
+      if (typeof window !== 'undefined') {
+        const raw = localStorage.getItem(TEST_SANDBOX_PHONE_STORAGE_KEY);
+        if (raw) {
+          const parsed = raw.startsWith('"') ? JSON.parse(raw) : raw;
+          return normalizePhMobileNumber(parsed);
+        }
+      }
+    } catch {}
+    return '';
+  },
+
+  async saveTestSandboxPhone(rawPhone) {
+    const trimmed = String(rawPhone || '').trim();
+    const clean = trimmed ? normalizePhMobileNumber(trimmed) : '';
+    if (trimmed && !clean) {
+      throw new Error('Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX).');
+    }
+    if (typeof window !== 'undefined') {
+      if (clean) {
+        localStorage.setItem(TEST_SANDBOX_PHONE_STORAGE_KEY, clean);
+      } else {
+        localStorage.removeItem(TEST_SANDBOX_PHONE_STORAGE_KEY);
+      }
+      broadcastSettingsSync({ testSandboxPhone: clean });
+    }
+    try {
+      await supabase
+        .from('rma_settings')
+        .upsert({
+          key: TEST_SANDBOX_PHONE_SETTINGS_KEY,
+          value: clean,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'key' });
+    } catch (e) {
+      console.warn('Notice saving test_sandbox_phone:', e?.message || e);
+    }
+    return clean;
+  },
+
+  /**
+   * Lightweight Semaphore SMS configuration check (never exposes API key, zero polling).
+   */
+  async checkSmsStatus() {
+    try {
+      const res = await fetch('/api/send-email?action=sms-status', { method: 'GET' });
+      return await res.json();
+    } catch (err) {
+      return { success: false, configured: false, error: err?.message || 'SMS status check failed.' };
+    }
+  },
+
+  /**
+   * Sends a <= 160-char GSM-7 SMS via Semaphore Standard endpoint (1 credit) multiplexed in /api/send-email.
+   * In Test Mode, strictly routes ONLY to `test_sandbox_phone` (or runs as a 0-credit dry-run when blank).
+   */
+  async sendSmsNotification({
+    to = '',
+    message = '',
+    eventType = 'status_update',
+    data = {},
+    rmaNumber = '',
+    isTestMode = false
+  } = {}) {
+    const testActive = Boolean(this.resolveTestModeActive(null, isTestMode));
+    const finalMessage = String(message || '').trim() || buildRmaSmsTemplate(eventType, { ...data, rmaNumber }, { isTestMode: testActive });
+    const sandboxPhone = testActive ? this.getTestSandboxPhone() : '';
+    try {
+      const res = await fetch('/api/send-email?action=send-sms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send-sms',
+          to: String(to || '').trim(),
+          message: finalMessage,
+          rmaNumber: String(rmaNumber || data?.rmaNumber || '').trim(),
+          isTestMode: testActive,
+          sandboxPhone
+        })
+      });
+      return await res.json().catch(() => ({ success: res.ok }));
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed sending SMS notification.' };
+    }
+  },
+
+  /**
    * Read 10-Calendar-Day Pickup Follow-Up schedule, Customer Hub default toggle & isolated Test Mode SLA speed
    */
   getDailyFollowUpConfig() {
@@ -96200,6 +97097,7 @@ export const notificationService = {
           'daily_matrix_config',
           'daily_followup_config',
           'test_sandbox_email',
+          TEST_SANDBOX_PHONE_SETTINGS_KEY,
           'xlsx_protection_config',
           'second_party_audit_counts',
           'ledger_reports_schedule_config',
@@ -96275,6 +97173,20 @@ export const notificationService = {
           }
         }
 
+        const sandboxPhoneRaw = map.get(TEST_SANDBOX_PHONE_SETTINGS_KEY);
+        if (sandboxPhoneRaw !== undefined && typeof window !== 'undefined') {
+          const normPhone = normalizePhMobileNumber(
+            typeof sandboxPhoneRaw === 'string'
+              ? sandboxPhoneRaw.replace(/^"|"$/g, '')
+              : (sandboxPhoneRaw?.phone || '')
+          );
+          if (normPhone) {
+            localStorage.setItem(TEST_SANDBOX_PHONE_STORAGE_KEY, normPhone);
+          } else {
+            localStorage.removeItem(TEST_SANDBOX_PHONE_STORAGE_KEY);
+          }
+        }
+
         const xlsxProtRaw = map.get('xlsx_protection_config');
         if (xlsxProtRaw && typeof xlsxProtRaw === 'object') {
           if (typeof window !== 'undefined') {
@@ -96342,6 +97254,7 @@ export const notificationService = {
       dailyMatrixConfig: this.getDailyMatrixConfig(),
       dailyFollowUpConfig: this.getDailyFollowUpConfig(),
       testSandboxEmail: this.getTestSandboxEmail(),
+      testSandboxPhone: this.getTestSandboxPhone(),
       liveExternalEmailConfig: this.getExternalEmailConfig(false),
       testExternalEmailConfig: this.getExternalEmailConfig(true),
       liveWeeklySupplierReportConfig: this.getWeeklySupplierReportConfig(false),
@@ -99020,23 +99933,32 @@ export const notificationService = {
       customerEmailTo ||
       dispatchInfo.customer_email_to ||
       first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
+      first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
       '';
     const resolvedCustomerCc =
       customerEmailCc ||
       dispatchInfo.customer_email_cc ||
       first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
       '';
-    const resolvedSiteContactEmail = String(
-      dispatchInfo.destination_contact_email ||
-      first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
+    const resolvedContactPhone = normalizePhMobileNumber(
+      dispatchInfo.destination_contact_phone ||
+      first?.ai_document_metadata?.customer_pickup?.destination_contact_phone ||
       ''
-    ).trim();
+    );
+    // Backward-compatible read fallback: only use legacy destination_contact_email when customer_email_to is blank
+    const legacySiteContactEmail = !String(resolvedCustomerTo || '').trim()
+      ? String(
+          dispatchInfo.destination_contact_email ||
+          first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
+          ''
+        ).trim()
+      : '';
     const config = this.resolveCompanyConfig(first, 'pickup_debit_claim', testActive);
     const sandboxEmail = this.getTestSandboxEmail();
     const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
     const dedupCustomer = mergeAndDeduplicateRecipients({
       to: resolvedCustomerTo,
-      extraTo: resolvedSiteContactEmail,
+      extraTo: legacySiteContactEmail,
       cc: resolvedCustomerCc
     });
     const extraTo = dedupCustomer.toList;
@@ -99076,7 +99998,8 @@ export const notificationService = {
       reports: list,
       dispatchInfo: {
         ...dispatchInfo,
-        destination_contact_email: resolvedSiteContactEmail,
+        destination_contact_email: legacySiteContactEmail,
+        destination_contact_phone: resolvedContactPhone || dispatchInfo.destination_contact_phone || '',
         customer_email_to: extraTo.join(', '),
         customer_email_cc: extraCc.join(', ')
       },
@@ -99135,7 +100058,31 @@ export const notificationService = {
         } : {})
       })
     });
-    return res.json().catch(() => ({ success: res.ok }));
+    const emailResult = await res.json().catch(() => ({ success: res.ok }));
+
+    // Optional Semaphore SMS fallback ONLY when customer has no email address and a valid PH mobile # is set
+    let smsResult = null;
+    if (extraTo.length === 0 && resolvedContactPhone) {
+      try {
+        smsResult = await this.sendSmsNotification({
+          to: resolvedContactPhone,
+          eventType: 'customer_pickup_dispatched',
+          data: {
+            rmaNumber: first?.rma_number || batchId,
+            batchId,
+            itemCount: list.length,
+            driverName: dispatchInfo.driver_name || 'Pickup Team',
+            truckPlate: dispatchInfo.truck_plate || ''
+          },
+          rmaNumber: first?.rma_number || batchId,
+          isTestMode: testActive
+        });
+      } catch (smsErr) {
+        smsResult = { success: false, error: smsErr?.message || 'SMS fallback failed.' };
+      }
+    }
+
+    return smsResult ? { ...emailResult, smsResult } : emailResult;
   },
 
   /**
@@ -99173,6 +100120,7 @@ export const notificationService = {
               destination_address: stop.destination_address || stopReports[0]?.ai_document_metadata?.customer_pickup?.destination_address || '',
               destination_contact_person: stop.destination_contact_person || '',
               destination_contact_email: stop.destination_contact_email || '',
+              destination_contact_phone: stop.destination_contact_phone || '',
               customer_email_to: stop.customer_email_to || '',
               customer_email_cc: stop.customer_email_cc || '',
               pickup_batch_id: dispatchInfo.pickup_batch_id || stopReports[0]?.ai_document_metadata?.customer_pickup?.pickup_batch_id || '',
@@ -99274,9 +100222,10 @@ export const notificationService = {
           (s?.id != null && grpIds.has(String(s.id))) ||
           (s?.rma_number && grpRmaNums.has(String(s.rma_number).trim().toUpperCase()))
       );
+      const primaryEmail = cp.customer_email_to || firstRep.ae_email || '';
       const dedupRecip = mergeAndDeduplicateRecipients({
-        to: cp.customer_email_to || firstRep.ae_email || '',
-        extraTo: cp.destination_contact_email || '',
+        to: primaryEmail,
+        extraTo: !primaryEmail ? (cp.destination_contact_email || '') : '',
         cc: cp.customer_email_cc || ''
       });
       const r = await this.sendCustomerWarehouseArrivalEmail({
@@ -99330,12 +100279,18 @@ export const notificationService = {
       customerEmailTo ||
       dispatchInfo.customer_email_to ||
       first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
+      first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
       '';
     const resolvedCustomerCc =
       customerEmailCc ||
       dispatchInfo.customer_email_cc ||
       first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
       '';
+    const resolvedContactPhone = normalizePhMobileNumber(
+      dispatchInfo.destination_contact_phone ||
+      first?.ai_document_metadata?.customer_pickup?.destination_contact_phone ||
+      ''
+    );
     const sandboxEmail = this.getTestSandboxEmail();
     const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
     const extraTo = splitEmailListPreserveSynthetic(resolvedCustomerTo);
@@ -99463,7 +100418,33 @@ export const notificationService = {
         } : {})
       })
     });
-    return res.json().catch(() => ({ success: res.ok }));
+    const emailResult = await res.json().catch(() => ({ success: res.ok }));
+
+    // Optional Semaphore SMS fallback ONLY when customer has no email and a valid PH mobile # is set
+    let smsResult = null;
+    if (extraTo.length === 0 && resolvedContactPhone) {
+      const totalRec = receiptSummary.reduce((sum, s) => sum + (Number(s.receivedQty) || 0), 0);
+      const totalExp = receiptSummary.reduce((sum, s) => sum + (Number(s.expectedQty) || 0), 0);
+      const qtySummary = totalExp > 0 ? `${totalRec}/${totalExp} pcs` : `${list.length} item(s)`;
+      try {
+        smsResult = await this.sendSmsNotification({
+          to: resolvedContactPhone,
+          eventType: 'customer_warehouse_arrived',
+          data: {
+            rmaNumber: first?.rma_number || batchId,
+            batchId,
+            itemCount: list.length,
+            qtySummary
+          },
+          rmaNumber: first?.rma_number || batchId,
+          isTestMode: testActive
+        });
+      } catch (smsErr) {
+        smsResult = { success: false, error: smsErr?.message || 'SMS fallback failed.' };
+      }
+    }
+
+    return smsResult ? { ...emailResult, smsResult } : emailResult;
   },
 
   /**
@@ -101674,6 +102655,7 @@ import {
   splitDirectoryEmails,
   isBlockedLiveDirectoryContact
 } from '../utils/supplierDirectoryHelpers';
+import { normalizePhMobileNumber } from '../utils/smsHelpers';
 
 export {
   SUPPLIER_DIRECTORY_SETTINGS_KEY,
@@ -101698,6 +102680,8 @@ function normalizeContactRecord(entry) {
   const emailTo = normalizeEmailString(entry.email_to || entry.supplier_email_to || entry.to || '');
   const emailCc = normalizeEmailString(entry.email_cc || entry.supplier_email_cc || entry.cc || '');
   const contactPerson = String(entry.contact_person || entry.contactPerson || '').trim();
+  const rawPhone = String(entry.contact_phone || entry.contactPhone || entry.phone || '').trim();
+  const contactPhone = rawPhone.includes('@') ? '' : (normalizePhMobileNumber(rawPhone) || rawPhone);
   const notes = String(entry.notes || '').trim();
   const emailEnabled = entry.email_enabled !== false;
   const id = String(entry.id || `sup_${normalizeSupplierKey(cleanName).replace(/[^a-z0-9]+/g, '_')}`).trim();
@@ -101709,6 +102693,7 @@ function normalizeContactRecord(entry) {
     email_to: emailTo,
     email_cc: emailCc,
     contact_person: contactPerson,
+    contact_phone: contactPhone,
     notes,
     email_enabled: emailEnabled,
     updated_at: updatedAt
@@ -101735,6 +102720,7 @@ function normalizeDirectoryList(raw, { isTestMode = false } = {}) {
         email_to: norm.email_to || existing.email_to,
         email_cc: norm.email_cc || existing.email_cc,
         contact_person: norm.contact_person || existing.contact_person,
+        contact_phone: norm.contact_phone || existing.contact_phone,
         notes: norm.notes || existing.notes,
         email_enabled: existing.email_enabled === false ? false : norm.email_enabled !== false
       });
@@ -101879,6 +102865,8 @@ export const supplierDirectoryService = {
     const emailTo = normalizeEmailString(contact.email_to ?? contact.supplier_email_to ?? '');
     const emailCc = normalizeEmailString(contact.email_cc ?? contact.supplier_email_cc ?? '');
     const contactPerson = String(contact.contact_person ?? contact.contactPerson ?? '').trim();
+    const rawPhone = String(contact.contact_phone ?? contact.contactPhone ?? contact.phone ?? '').trim();
+    const contactPhone = rawPhone.includes('@') ? '' : (normalizePhMobileNumber(rawPhone) || rawPhone);
     const notes = String(contact.notes ?? '').trim();
     const hasExplicitEmailEnabled = typeof contact.email_enabled === 'boolean';
 
@@ -101906,6 +102894,7 @@ export const supplierDirectoryService = {
       email_to: explicitEdit ? emailTo : (emailTo || prev?.email_to || ''),
       email_cc: explicitEdit ? emailCc : (emailCc || prev?.email_cc || ''),
       contact_person: explicitEdit ? contactPerson : (contactPerson || prev?.contact_person || ''),
+      contact_phone: explicitEdit ? contactPhone : (contactPhone || prev?.contact_phone || ''),
       notes: explicitEdit ? notes : (notes || prev?.notes || ''),
       email_enabled: hasExplicitEmailEnabled
         ? contact.email_enabled
@@ -101927,12 +102916,14 @@ export const supplierDirectoryService = {
     };
   },
 
-  async upsertFromSubmission({ supplier_name, supplier_email_to, supplier_email_cc }, { isTestMode = false } = {}) {
+  async upsertFromSubmission({ supplier_name, supplier_email_to, supplier_email_cc, contact_phone }, { isTestMode = false } = {}) {
     const modeFlag = Boolean(isTestMode);
     const cleanName = String(supplier_name || '').trim();
     const emailTo = normalizeEmailString(supplier_email_to || '');
     const emailCc = normalizeEmailString(supplier_email_cc || '');
-    if (isPlaceholderSupplierName(cleanName) || (!emailTo && !emailCc)) {
+    const rawPhone = String(contact_phone || '').trim();
+    const cleanPhone = rawPhone.includes('@') ? '' : (normalizePhMobileNumber(rawPhone) || rawPhone);
+    if (isPlaceholderSupplierName(cleanName) || (!emailTo && !emailCc && !cleanPhone)) {
       return null;
     }
     if (!modeFlag && isBlockedLiveDirectoryContact(cleanName, emailTo, emailCc)) {
@@ -101942,7 +102933,8 @@ export const supplierDirectoryService = {
       {
         supplier_name: cleanName,
         email_to: emailTo,
-        email_cc: emailCc
+        email_cc: emailCc,
+        contact_phone: cleanPhone
       },
       { explicitEdit: false, isTestMode: modeFlag }
     );
@@ -114214,7 +115206,7 @@ export function buildRmaAlertXlsxBytes(
     ...(!isSupplierStream && customerPickupMeta.pickup_batch_id ? [['Pickup Batch ID', customerPickupMeta.pickup_batch_id, 'Customer pickup dispatch batch', 'text', true]] : []),
     ...(!isSupplierStream && customerPickupMeta.destination_address ? [['Customer Pickup Address', customerPickupMeta.destination_address, 'Customer pickup destination address', 'text', true]] : []),
     ...(!isSupplierStream && customerPickupMeta.destination_contact_person ? [['Site Contact Person', customerPickupMeta.destination_contact_person, 'On-site customer contact person', 'text', true]] : []),
-    ...(!isSupplierStream && customerPickupMeta.destination_contact_email ? [['Site Contact Email', customerPickupMeta.destination_contact_email, 'On-site customer contact email', 'text', true]] : []),
+    ...(!isSupplierStream && customerPickupMeta.destination_contact_phone ? [['Customer Mobile # (SMS)', customerPickupMeta.destination_contact_phone, 'Customer mobile number for SMS fallback', 'text', true]] : []),
     ...(!isSupplierStream && customerPickupMeta.customer_email_to ? [['Customer Email (To)', customerPickupMeta.customer_email_to, 'Customer dispatch email TO', 'text', true]] : []),
     ...(!isSupplierStream && customerPickupMeta.customer_email_cc ? [['Customer Email (CC)', customerPickupMeta.customer_email_cc, 'Customer dispatch email CC', 'text', true]] : []),
     ['Supplier / Vendor Name', effectiveTopSupplier, 'Editable supplier / updates Supplier Directory'],
@@ -117216,6 +118208,135 @@ export async function resetSignatorySettings({ isTestMode = false } = {}) {
 }
 
 --- END FILE: src/utils/signatorySettings.js ---
+
+--- START FILE: src/utils/smsHelpers.js ---
+/**
+ * Shared Philippine Mobile Phone & Semaphore SMS Helpers (Frontend + Backend)
+ *
+ * Cost-control guarantees:
+ * - Strictly targets Semaphore's cheapest Standard endpoint (POST https://api.semaphore.co/api/v4/messages)
+ *   at 1 credit per <= 160-character GSM-7 SMS.
+ * - Normalizes PH mobile numbers (09XXXXXXXXX, +639XXXXXXXXX, 639XXXXXXXXX, 9XXXXXXXXX) -> 09XXXXXXXXX.
+ * - Sanitizes non-ASCII / Unicode punctuation (smart quotes, em-dashes, emojis) to plain GSM-7 ASCII
+ *   so messages NEVER trigger UCS-2 70-character segmentation (which doubles credit consumption).
+ */
+
+export const SEMAPHORE_STANDARD_ENDPOINT = 'https://api.semaphore.co/api/v4/messages';
+export const DEFAULT_SMS_SENDER_NAME = 'Pingcon';
+export const MAX_SINGLE_SMS_CHARS = 160;
+
+export const TEST_SANDBOX_PHONE_SETTINGS_KEY = 'test_sandbox_phone';
+export const TEST_SANDBOX_PHONE_STORAGE_KEY = 'rma_portal_test_sandbox_phone';
+
+/**
+ * Normalizes a Philippine mobile number to canonical 11-digit `09XXXXXXXXX` format.
+ * Accepts `09171234567`, `+639171234567`, `639171234567`, `9171234567`, with optional spaces/dashes/parens.
+ * Returns `''` if the input is empty or not a valid PH mobile number.
+ */
+export function normalizePhMobileNumber(raw) {
+  if (raw === null || raw === undefined) return '';
+  let str = String(raw).trim();
+  if (!str) return '';
+  // Reject email addresses accidentally stored in legacy contact_phone fields
+  if (str.includes('@')) return '';
+
+  // Strip spaces, dashes, parentheses, dots
+  const stripped = str.replace(/[\s\-().]/g, '');
+
+  // Handle +639XXXXXXXXX or 639XXXXXXXXX
+  if (/^\+?639\d{9}$/.test(stripped)) {
+    return '0' + stripped.replace(/^\+?63/, '');
+  }
+  // Handle 09XXXXXXXXX
+  if (/^09\d{9}$/.test(stripped)) {
+    return stripped;
+  }
+  // Handle 9XXXXXXXXX (10-digit missing leading 0)
+  if (/^9\d{9}$/.test(stripped)) {
+    return '0' + stripped;
+  }
+  return '';
+}
+
+/**
+ * Returns true if `raw` is a valid Philippine mobile number.
+ */
+export function isValidPhMobileNumber(raw) {
+  return Boolean(normalizePhMobileNumber(raw));
+}
+
+/**
+ * Formats a normalized PH mobile number for human-readable display (`0917-123-4567`).
+ * Falls back to trimmed raw string if not a standard 11-digit PH mobile.
+ */
+export function formatPhMobileDisplay(raw) {
+  const norm = normalizePhMobileNumber(raw);
+  if (!norm) return String(raw || '').trim();
+  return `${norm.slice(0, 4)}-${norm.slice(4, 7)}-${norm.slice(7)}`;
+}
+
+/**
+ * Sanitizes text to plain GSM-7 ASCII (no emojis, smart quotes, or non-ASCII chars that trigger
+ * UCS-2 70-char billing) and clamps strictly to `maxLen` (default 160 chars = 1 Semaphore credit).
+ */
+export function sanitizeGsm7SmsText(rawText, maxLen = MAX_SINGLE_SMS_CHARS) {
+  let clean = String(rawText || '')
+    .replace(/[\u2018\u2019\u2032]/g, "'")
+    .replace(/[\u201C\u201D\u2033]/g, '"')
+    .replace(/[\u2013\u2014\u2212]/g, '-')
+    .replace(/\u2022/g, '-')
+    .replace(/\u2026/g, '...')
+    .replace(/\u00A0/g, ' ')
+    // Strip any remaining non-printable or non-ASCII characters (emojis, accents, etc.)
+    .replace(/[^\x20-\x7E]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const limit = Math.max(10, Number(maxLen) || MAX_SINGLE_SMS_CHARS);
+  if (clean.length <= limit) return clean;
+  return `${clean.slice(0, limit - 3).trimEnd()}...`;
+}
+
+/**
+ * Builds a concise, <= 160-character GSM-7 SMS message for RMA workflow events.
+ * Always prepends `[TEST] ` when `isTestMode` is true and guarantees `result.length <= 160`.
+ */
+export function buildRmaSmsTemplate(eventType, data = {}, { isTestMode = false } = {}) {
+  const prefix = isTestMode ? '[TEST] ' : '';
+  const rmaRef = String(data.rmaNumber || data.batchId || 'RMA').trim();
+  const count = Number(data.itemCount || 0);
+  const refLabel = count > 1 ? `${rmaRef} (+${count - 1} more)` : rmaRef;
+  const driver = String(data.driverName || 'Pickup Team').trim();
+  const plate = String(data.truckPlate || '').trim();
+  const driverPart = plate ? `${driver} (${plate})` : driver;
+  const qtySummary = String(data.qtySummary || '').trim();
+  const statusLabel = String(data.statusLabel || 'Updated').trim();
+  const actionNote = String(data.actionNote || '').trim();
+
+  let body = '';
+  switch (String(eventType || '').trim().toLowerCase()) {
+    case 'customer_pickup_dispatched':
+      body = `Pingcon RMA: Pickup team ${driverPart} dispatched for ${refLabel}. Please prepare items for handover.`;
+      break;
+    case 'customer_warehouse_arrived':
+      body = `Pingcon RMA: ${refLabel} arrived at Pingcon warehouse${qtySummary ? ` (${qtySummary})` : ''}. We will update you on resolution.`;
+      break;
+    case 'supplier_followup':
+      body = `Pingcon RMA: ${refLabel}${qtySummary ? ` (${qtySummary})` : ''} ready for supplier pickup. Please schedule pickup within 10 days.`;
+      break;
+    case 'test_ping':
+      body = `Pingcon RMA: Test SMS verified via Semaphore Standard tier (1 credit).`;
+      break;
+    case 'status_update':
+    default:
+      body = `Pingcon RMA: ${refLabel} - ${statusLabel}.${actionNote ? ` ${actionNote}` : ''}`;
+      break;
+  }
+
+  return sanitizeGsm7SmsText(`${prefix}${body}`, MAX_SINGLE_SMS_CHARS);
+}
+
+--- END FILE: src/utils/smsHelpers.js ---
 
 --- START FILE: src/utils/supplierDirectoryHelpers.js ---
 export const SUPPLIER_DIRECTORY_SETTINGS_KEY = 'supplier_directory_store';

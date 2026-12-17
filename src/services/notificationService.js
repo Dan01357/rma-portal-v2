@@ -21,6 +21,12 @@ import {
   normalizeCustomerDirectoryKey
 } from '../utils/customerDirectoryHelpers';
 import {
+  TEST_SANDBOX_PHONE_SETTINGS_KEY,
+  TEST_SANDBOX_PHONE_STORAGE_KEY,
+  normalizePhMobileNumber,
+  buildRmaSmsTemplate
+} from '../utils/smsHelpers';
+import {
   DEFAULT_SANDBOX_EMAIL,
   DEFAULT_FOLLOWUP_CONFIG,
   DEFAULT_MATRIX_SEND_TIME_PHT,
@@ -894,6 +900,96 @@ export const notificationService = {
   },
 
   /**
+   * Read configured Test Mode Sandbox Phone Number (blank by default -> 0-credit dry-run in Test Mode)
+   */
+  getTestSandboxPhone() {
+    try {
+      if (typeof window !== 'undefined') {
+        const raw = localStorage.getItem(TEST_SANDBOX_PHONE_STORAGE_KEY);
+        if (raw) {
+          const parsed = raw.startsWith('"') ? JSON.parse(raw) : raw;
+          return normalizePhMobileNumber(parsed);
+        }
+      }
+    } catch {}
+    return '';
+  },
+
+  async saveTestSandboxPhone(rawPhone) {
+    const trimmed = String(rawPhone || '').trim();
+    const clean = trimmed ? normalizePhMobileNumber(trimmed) : '';
+    if (trimmed && !clean) {
+      throw new Error('Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX).');
+    }
+    if (typeof window !== 'undefined') {
+      if (clean) {
+        localStorage.setItem(TEST_SANDBOX_PHONE_STORAGE_KEY, clean);
+      } else {
+        localStorage.removeItem(TEST_SANDBOX_PHONE_STORAGE_KEY);
+      }
+      broadcastSettingsSync({ testSandboxPhone: clean });
+    }
+    try {
+      await supabase
+        .from('rma_settings')
+        .upsert({
+          key: TEST_SANDBOX_PHONE_SETTINGS_KEY,
+          value: clean,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'key' });
+    } catch (e) {
+      console.warn('Notice saving test_sandbox_phone:', e?.message || e);
+    }
+    return clean;
+  },
+
+  /**
+   * Lightweight Semaphore SMS configuration check (never exposes API key, zero polling).
+   */
+  async checkSmsStatus() {
+    try {
+      const res = await fetch('/api/send-email?action=sms-status', { method: 'GET' });
+      return await res.json();
+    } catch (err) {
+      return { success: false, configured: false, error: err?.message || 'SMS status check failed.' };
+    }
+  },
+
+  /**
+   * Sends a <= 160-char GSM-7 SMS via Semaphore Standard endpoint (1 credit) multiplexed in /api/send-email.
+   * In Test Mode, strictly routes ONLY to `test_sandbox_phone` (or runs as a 0-credit dry-run when blank).
+   */
+  async sendSmsNotification({
+    to = '',
+    message = '',
+    eventType = 'status_update',
+    data = {},
+    rmaNumber = '',
+    isTestMode = false
+  } = {}) {
+    const testActive = Boolean(this.resolveTestModeActive(null, isTestMode));
+    const finalMessage = String(message || '').trim() || buildRmaSmsTemplate(eventType, { ...data, rmaNumber }, { isTestMode: testActive });
+    const sandboxPhone = testActive ? this.getTestSandboxPhone() : '';
+    try {
+      const res = await fetch('/api/send-email?action=send-sms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send-sms',
+          to: String(to || '').trim(),
+          message: finalMessage,
+          rmaNumber: String(rmaNumber || data?.rmaNumber || '').trim(),
+          isTestMode: testActive,
+          sandboxPhone
+        })
+      });
+      return await res.json().catch(() => ({ success: res.ok }));
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed sending SMS notification.' };
+    }
+  },
+
+  /**
    * Read 10-Calendar-Day Pickup Follow-Up schedule, Customer Hub default toggle & isolated Test Mode SLA speed
    */
   getDailyFollowUpConfig() {
@@ -1051,6 +1147,7 @@ export const notificationService = {
           'daily_matrix_config',
           'daily_followup_config',
           'test_sandbox_email',
+          TEST_SANDBOX_PHONE_SETTINGS_KEY,
           'xlsx_protection_config',
           'second_party_audit_counts',
           'ledger_reports_schedule_config',
@@ -1126,6 +1223,20 @@ export const notificationService = {
           }
         }
 
+        const sandboxPhoneRaw = map.get(TEST_SANDBOX_PHONE_SETTINGS_KEY);
+        if (sandboxPhoneRaw !== undefined && typeof window !== 'undefined') {
+          const normPhone = normalizePhMobileNumber(
+            typeof sandboxPhoneRaw === 'string'
+              ? sandboxPhoneRaw.replace(/^"|"$/g, '')
+              : (sandboxPhoneRaw?.phone || '')
+          );
+          if (normPhone) {
+            localStorage.setItem(TEST_SANDBOX_PHONE_STORAGE_KEY, normPhone);
+          } else {
+            localStorage.removeItem(TEST_SANDBOX_PHONE_STORAGE_KEY);
+          }
+        }
+
         const xlsxProtRaw = map.get('xlsx_protection_config');
         if (xlsxProtRaw && typeof xlsxProtRaw === 'object') {
           if (typeof window !== 'undefined') {
@@ -1193,6 +1304,7 @@ export const notificationService = {
       dailyMatrixConfig: this.getDailyMatrixConfig(),
       dailyFollowUpConfig: this.getDailyFollowUpConfig(),
       testSandboxEmail: this.getTestSandboxEmail(),
+      testSandboxPhone: this.getTestSandboxPhone(),
       liveExternalEmailConfig: this.getExternalEmailConfig(false),
       testExternalEmailConfig: this.getExternalEmailConfig(true),
       liveWeeklySupplierReportConfig: this.getWeeklySupplierReportConfig(false),
@@ -3871,23 +3983,32 @@ export const notificationService = {
       customerEmailTo ||
       dispatchInfo.customer_email_to ||
       first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
+      first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
       '';
     const resolvedCustomerCc =
       customerEmailCc ||
       dispatchInfo.customer_email_cc ||
       first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
       '';
-    const resolvedSiteContactEmail = String(
-      dispatchInfo.destination_contact_email ||
-      first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
+    const resolvedContactPhone = normalizePhMobileNumber(
+      dispatchInfo.destination_contact_phone ||
+      first?.ai_document_metadata?.customer_pickup?.destination_contact_phone ||
       ''
-    ).trim();
+    );
+    // Backward-compatible read fallback: only use legacy destination_contact_email when customer_email_to is blank
+    const legacySiteContactEmail = !String(resolvedCustomerTo || '').trim()
+      ? String(
+          dispatchInfo.destination_contact_email ||
+          first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
+          ''
+        ).trim()
+      : '';
     const config = this.resolveCompanyConfig(first, 'pickup_debit_claim', testActive);
     const sandboxEmail = this.getTestSandboxEmail();
     const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
     const dedupCustomer = mergeAndDeduplicateRecipients({
       to: resolvedCustomerTo,
-      extraTo: resolvedSiteContactEmail,
+      extraTo: legacySiteContactEmail,
       cc: resolvedCustomerCc
     });
     const extraTo = dedupCustomer.toList;
@@ -3927,7 +4048,8 @@ export const notificationService = {
       reports: list,
       dispatchInfo: {
         ...dispatchInfo,
-        destination_contact_email: resolvedSiteContactEmail,
+        destination_contact_email: legacySiteContactEmail,
+        destination_contact_phone: resolvedContactPhone || dispatchInfo.destination_contact_phone || '',
         customer_email_to: extraTo.join(', '),
         customer_email_cc: extraCc.join(', ')
       },
@@ -3986,7 +4108,31 @@ export const notificationService = {
         } : {})
       })
     });
-    return res.json().catch(() => ({ success: res.ok }));
+    const emailResult = await res.json().catch(() => ({ success: res.ok }));
+
+    // Optional Semaphore SMS fallback ONLY when customer has no email address and a valid PH mobile # is set
+    let smsResult = null;
+    if (extraTo.length === 0 && resolvedContactPhone) {
+      try {
+        smsResult = await this.sendSmsNotification({
+          to: resolvedContactPhone,
+          eventType: 'customer_pickup_dispatched',
+          data: {
+            rmaNumber: first?.rma_number || batchId,
+            batchId,
+            itemCount: list.length,
+            driverName: dispatchInfo.driver_name || 'Pickup Team',
+            truckPlate: dispatchInfo.truck_plate || ''
+          },
+          rmaNumber: first?.rma_number || batchId,
+          isTestMode: testActive
+        });
+      } catch (smsErr) {
+        smsResult = { success: false, error: smsErr?.message || 'SMS fallback failed.' };
+      }
+    }
+
+    return smsResult ? { ...emailResult, smsResult } : emailResult;
   },
 
   /**
@@ -4024,6 +4170,7 @@ export const notificationService = {
               destination_address: stop.destination_address || stopReports[0]?.ai_document_metadata?.customer_pickup?.destination_address || '',
               destination_contact_person: stop.destination_contact_person || '',
               destination_contact_email: stop.destination_contact_email || '',
+              destination_contact_phone: stop.destination_contact_phone || '',
               customer_email_to: stop.customer_email_to || '',
               customer_email_cc: stop.customer_email_cc || '',
               pickup_batch_id: dispatchInfo.pickup_batch_id || stopReports[0]?.ai_document_metadata?.customer_pickup?.pickup_batch_id || '',
@@ -4125,9 +4272,10 @@ export const notificationService = {
           (s?.id != null && grpIds.has(String(s.id))) ||
           (s?.rma_number && grpRmaNums.has(String(s.rma_number).trim().toUpperCase()))
       );
+      const primaryEmail = cp.customer_email_to || firstRep.ae_email || '';
       const dedupRecip = mergeAndDeduplicateRecipients({
-        to: cp.customer_email_to || firstRep.ae_email || '',
-        extraTo: cp.destination_contact_email || '',
+        to: primaryEmail,
+        extraTo: !primaryEmail ? (cp.destination_contact_email || '') : '',
         cc: cp.customer_email_cc || ''
       });
       const r = await this.sendCustomerWarehouseArrivalEmail({
@@ -4181,12 +4329,18 @@ export const notificationService = {
       customerEmailTo ||
       dispatchInfo.customer_email_to ||
       first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
+      first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
       '';
     const resolvedCustomerCc =
       customerEmailCc ||
       dispatchInfo.customer_email_cc ||
       first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
       '';
+    const resolvedContactPhone = normalizePhMobileNumber(
+      dispatchInfo.destination_contact_phone ||
+      first?.ai_document_metadata?.customer_pickup?.destination_contact_phone ||
+      ''
+    );
     const sandboxEmail = this.getTestSandboxEmail();
     const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
     const extraTo = splitEmailListPreserveSynthetic(resolvedCustomerTo);
@@ -4314,7 +4468,33 @@ export const notificationService = {
         } : {})
       })
     });
-    return res.json().catch(() => ({ success: res.ok }));
+    const emailResult = await res.json().catch(() => ({ success: res.ok }));
+
+    // Optional Semaphore SMS fallback ONLY when customer has no email and a valid PH mobile # is set
+    let smsResult = null;
+    if (extraTo.length === 0 && resolvedContactPhone) {
+      const totalRec = receiptSummary.reduce((sum, s) => sum + (Number(s.receivedQty) || 0), 0);
+      const totalExp = receiptSummary.reduce((sum, s) => sum + (Number(s.expectedQty) || 0), 0);
+      const qtySummary = totalExp > 0 ? `${totalRec}/${totalExp} pcs` : `${list.length} item(s)`;
+      try {
+        smsResult = await this.sendSmsNotification({
+          to: resolvedContactPhone,
+          eventType: 'customer_warehouse_arrived',
+          data: {
+            rmaNumber: first?.rma_number || batchId,
+            batchId,
+            itemCount: list.length,
+            qtySummary
+          },
+          rmaNumber: first?.rma_number || batchId,
+          isTestMode: testActive
+        });
+      } catch (smsErr) {
+        smsResult = { success: false, error: smsErr?.message || 'SMS fallback failed.' };
+      }
+    }
+
+    return smsResult ? { ...emailResult, smsResult } : emailResult;
   },
 
   /**

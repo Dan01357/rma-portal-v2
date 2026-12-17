@@ -10,12 +10,14 @@ import {
   Send,
   ChevronDown,
   ShieldAlert,
-  Camera
+  Camera,
+  Smartphone
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
 import { backgroundPhotoUploadService } from '../services/backgroundPhotoUploadService';
 import { resolveUnifiedReorderState } from '../utils/rmaHelpers';
+import { normalizePhMobileNumber, formatPhMobileDisplay } from '../utils/smsHelpers';
 import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
 import EmailChipInput from './EmailChipInput';
 import CameraCaptureModal from './CameraCaptureModal';
@@ -58,6 +60,7 @@ export default function CustomerWarehouseReceiptModal({
   );
   const [notes, setNotes] = useState('');
   const [destinationName, setDestinationName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmailTo, setCustomerEmailTo] = useState('');
   const [customerEmailCc, setCustomerEmailCc] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -108,7 +111,11 @@ export default function CustomerWarehouseReceiptModal({
     setDestinationName(
       String(firstPickup.destination_name || first?.store_branch || first?.reporter_name || '').trim()
     );
-    setCustomerEmailTo(firstPickup.customer_email_to || first?.ae_email || '');
+    const rawPhone = String(firstPickup.destination_contact_phone || '').trim();
+    setCustomerPhone(rawPhone.includes('@') ? '' : rawPhone);
+    setCustomerEmailTo(
+      firstPickup.customer_email_to || firstPickup.destination_contact_email || first?.ae_email || ''
+    );
     setCustomerEmailCc(firstPickup.customer_email_cc || '');
   }, [isOpen, first?.id, list.length]);
 
@@ -145,6 +152,12 @@ export default function CustomerWarehouseReceiptModal({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
+    const rawPhone = String(customerPhone || '').trim();
+    const normalizedPhone = rawPhone ? normalizePhMobileNumber(rawPhone) : '';
+    if (rawPhone && !normalizedPhone) {
+      setErrorMsg('Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX), or leave Mobile # blank.');
+      return;
+    }
     setIsSubmitting(true);
     setErrorMsg('');
     try {
@@ -164,6 +177,7 @@ export default function CustomerWarehouseReceiptModal({
           finalizeShortage,
           notes,
           destination_name: cleanDestName,
+          destination_contact_phone: normalizedPhone,
           customer_email_to: customerEmailTo,
           customer_email_cc: customerEmailCc,
           received_by: receivedBy
@@ -175,6 +189,7 @@ export default function CustomerWarehouseReceiptModal({
       const emailDispatchInfo = {
         ...firstPickup,
         destination_name: cleanDestName || firstPickup.destination_name || first?.store_branch || '',
+        destination_contact_phone: normalizedPhone,
         customer_email_to: customerEmailTo,
         customer_email_cc: customerEmailCc,
         received_by: receivedBy,
@@ -571,20 +586,45 @@ export default function CustomerWarehouseReceiptModal({
             </div>
           </div>
 
-          {/* Customer / Store Name & Email Recipients (Auto-Populated, Still Editable) */}
+          {/* Customer / Store Name, Mobile # & Email Recipients (Auto-Populated, Still Editable) */}
           <div className="space-y-3">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Customer / Store Name
-              </label>
-              <input
-                type="text"
-                data-testid="receipt-customer-name-input"
-                value={destinationName}
-                onChange={(e) => setDestinationName(e.target.value)}
-                placeholder="e.g. Savemore Market — Makati Branch"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Customer / Store Name
+                </label>
+                <input
+                  type="text"
+                  data-testid="receipt-customer-name-input"
+                  value={destinationName}
+                  onChange={(e) => setDestinationName(e.target.value)}
+                  placeholder="e.g. Savemore Market — Makati Branch"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Mobile # for SMS (Optional)
+                </label>
+                <div className="relative">
+                  <Smartphone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                  <input
+                    type="tel"
+                    data-testid="receipt-customer-phone-input"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="09171234567 or +639171234567"
+                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+                {!customerEmailTo.trim() && normalizePhMobileNumber(customerPhone) && (
+                  <p className="text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold mt-1">
+                    {isTestMode
+                      ? `Test Mode: Arrival SMS routes ONLY to Test Sandbox Phone (or 0-credit dry-run if blank).`
+                      : `No email set — 1-credit arrival SMS will be sent to ${formatPhMobileDisplay(customerPhone)}.`}
+                  </p>
+                )}
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <EmailChipInput
@@ -635,14 +675,21 @@ export default function CustomerWarehouseReceiptModal({
             type="submit"
             disabled={isSubmitting}
             data-testid="confirm-warehouse-receipt-btn"
-            className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-white text-xs font-black shadow-sm cursor-pointer disabled:opacity-50 transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl text-white text-xs font-black shadow-sm cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap ${
               !analysis.allComplete && !finalizeShortage
                 ? 'bg-amber-600 hover:bg-amber-700'
                 : 'bg-emerald-600 hover:bg-emerald-700'
             }`}
           >
-            {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            <span>
+            {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Send className="w-4 h-4 shrink-0" />}
+            <span className="sm:hidden">
+              {isSubmitting
+                ? 'Saving...'
+                : !analysis.allComplete && !finalizeShortage
+                  ? 'Save Incomplete & Email'
+                  : 'Confirm Arrival & Email'}
+            </span>
+            <span className="hidden sm:inline">
               {isSubmitting
                 ? 'Saving...'
                 : !analysis.allComplete && !finalizeShortage

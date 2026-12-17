@@ -7,7 +7,7 @@ import {
   MapPin,
   Building2,
   User,
-  Mail,
+  Smartphone,
   Check,
   Search,
   AlertTriangle,
@@ -24,7 +24,10 @@ import {
   CUSTOMER_DIRECTORY_EVENT,
   normalizeCustomerKey
 } from '../services/customerDirectoryService';
-import { findDuplicateContactEmails } from '../utils/customerDirectoryHelpers';
+import {
+  normalizePhMobileNumber,
+  formatPhMobileDisplay
+} from '../utils/smsHelpers';
 import {
   getRealPhotos,
   getGpsAddressDisplay,
@@ -50,6 +53,12 @@ const MAX_PHOTOS_PER_SLOT = 10;
 
 function getReportKey(r) {
   return String(r?.id ?? r?.rma_number ?? '').trim();
+}
+
+function resolveLegacyContactPhone(val) {
+  const s = String(val || '').trim();
+  if (!s || s.includes('@')) return '';
+  return normalizePhMobileNumber(s) || s;
 }
 
 function resolveLegacyContactEmail(val) {
@@ -98,14 +107,19 @@ function createStopFromReports(stopReports = [], dirList = [], isTestMode = fals
       destinationAddress: prevPickup.destination_address || matchedCustomer.pickup_address || '',
       destinationContactPerson:
         prevPickup.destination_contact_person || matchedCustomer.contact_person || '',
-      destinationContactEmail:
+      destinationContactPhone:
+        resolveLegacyContactPhone(prevPickup.destination_contact_phone) ||
+        resolveLegacyContactPhone(matchedCustomer.contact_phone) ||
+        '',
+      customerEmailTo:
+        prevPickup.customer_email_to ||
+        matchedCustomer.email_to ||
         prevPickup.destination_contact_email ||
         matchedCustomer.contact_email ||
         resolveLegacyContactEmail(prevPickup.destination_contact_phone) ||
         resolveLegacyContactEmail(matchedCustomer.contact_phone) ||
+        first?.ae_email ||
         '',
-      customerEmailTo:
-        prevPickup.customer_email_to || matchedCustomer.email_to || first?.ae_email || '',
       customerEmailCc: prevPickup.customer_email_cc || matchedCustomer.email_cc || '',
       saveToDirectory: false,
       autoFilledFromDirectory: true
@@ -119,11 +133,13 @@ function createStopFromReports(stopReports = [], dirList = [], isTestMode = fals
     destinationName: initialBranchName,
     destinationAddress: prevPickup.destination_address || '',
     destinationContactPerson: prevPickup.destination_contact_person || '',
-    destinationContactEmail:
+    destinationContactPhone: resolveLegacyContactPhone(prevPickup.destination_contact_phone) || '',
+    customerEmailTo:
+      prevPickup.customer_email_to ||
       prevPickup.destination_contact_email ||
       resolveLegacyContactEmail(prevPickup.destination_contact_phone) ||
+      first?.ae_email ||
       '',
-    customerEmailTo: prevPickup.customer_email_to || first?.ae_email || '',
     customerEmailCc: prevPickup.customer_email_cc || '',
     saveToDirectory: true,
     autoFilledFromDirectory: false
@@ -322,12 +338,14 @@ export default function CustomerPickupDispatchModal({
           destinationName: matched.customer_name || stop.destinationName,
           destinationAddress: stop.destinationAddress || matched.pickup_address || '',
           destinationContactPerson: stop.destinationContactPerson || matched.contact_person || '',
-          destinationContactEmail:
-            stop.destinationContactEmail ||
+          destinationContactPhone:
+            stop.destinationContactPhone || resolveLegacyContactPhone(matched.contact_phone) || '',
+          customerEmailTo:
+            stop.customerEmailTo ||
+            matched.email_to ||
             matched.contact_email ||
             resolveLegacyContactEmail(matched.contact_phone) ||
             '',
-          customerEmailTo: stop.customerEmailTo || matched.email_to || '',
           customerEmailCc: stop.customerEmailCc || matched.email_cc || '',
           saveToDirectory: false,
           autoFilledFromDirectory: true
@@ -480,8 +498,8 @@ export default function CustomerPickupDispatchModal({
       destinationName: cust.customer_name || '',
       destinationAddress: cust.pickup_address || '',
       destinationContactPerson: cust.contact_person || '',
-      destinationContactEmail: cust.contact_email || (legacyPhone.includes('@') ? legacyPhone : ''),
-      customerEmailTo: cust.email_to || '',
+      destinationContactPhone: resolveLegacyContactPhone(legacyPhone),
+      customerEmailTo: cust.email_to || cust.contact_email || (legacyPhone.includes('@') ? legacyPhone : ''),
       customerEmailCc: cust.email_cc || '',
       saveToDirectory: false,
       autoFilledFromDirectory: true
@@ -498,9 +516,9 @@ export default function CustomerPickupDispatchModal({
         destinationName: nextValue,
         destinationAddress: exactMatch.pickup_address || '',
         destinationContactPerson: exactMatch.contact_person || '',
-        destinationContactEmail:
-          exactMatch.contact_email || (legacyPhone.includes('@') ? legacyPhone : ''),
-        customerEmailTo: exactMatch.email_to || '',
+        destinationContactPhone: resolveLegacyContactPhone(legacyPhone),
+        customerEmailTo:
+          exactMatch.email_to || exactMatch.contact_email || (legacyPhone.includes('@') ? legacyPhone : ''),
         customerEmailCc: exactMatch.email_cc || '',
         saveToDirectory: false,
         autoFilledFromDirectory: true
@@ -542,6 +560,11 @@ export default function CustomerPickupDispatchModal({
         setErrorMsg(`${stopPrefix}Please enter the exact Pickup Address / Destination Location for the driver.`);
         return;
       }
+      const rawPhone = String(stop.destinationContactPhone || '').trim();
+      if (rawPhone && !normalizePhMobileNumber(rawPhone)) {
+        setErrorMsg(`${stopPrefix}Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX), or leave Mobile # blank.`);
+        return;
+      }
     }
     if (!driverName.trim()) {
       setErrorMsg('Please enter the dispatched Driver / Pickup Staff name.');
@@ -574,7 +597,7 @@ export default function CustomerPickupDispatchModal({
               customer_name: s.destinationName.trim(),
               pickup_address: s.destinationAddress.trim(),
               contact_person: s.destinationContactPerson.trim(),
-              contact_email: s.destinationContactEmail.trim(),
+              contact_phone: normalizePhMobileNumber(s.destinationContactPhone) || '',
               customer_email_to: s.customerEmailTo,
               customer_email_cc: s.customerEmailCc
             })),
@@ -599,7 +622,7 @@ export default function CustomerPickupDispatchModal({
           destination_name: s.destinationName.trim(),
           destination_address: s.destinationAddress.trim(),
           destination_contact_person: s.destinationContactPerson.trim(),
-          destination_contact_email: s.destinationContactEmail.trim(),
+          destination_contact_phone: normalizePhMobileNumber(s.destinationContactPhone) || '',
           customer_directory_id: savedMatch?.id || s.selectedCustomerId || '',
           customer_email_to: s.customerEmailTo,
           customer_email_cc: s.customerEmailCc
@@ -611,7 +634,7 @@ export default function CustomerPickupDispatchModal({
         destination_name: firstStopPayload.destination_name || '',
         destination_address: firstStopPayload.destination_address || '',
         destination_contact_person: firstStopPayload.destination_contact_person || '',
-        destination_contact_email: firstStopPayload.destination_contact_email || '',
+        destination_contact_phone: firstStopPayload.destination_contact_phone || '',
         customer_directory_id: firstStopPayload.customer_directory_id || '',
         customer_email_to: firstStopPayload.customer_email_to || '',
         customer_email_cc: firstStopPayload.customer_email_cc || '',
@@ -742,7 +765,7 @@ export default function CustomerPickupDispatchModal({
                       : 'bg-sky-600 hover:bg-sky-700 text-white shadow-xs'
                   }`}
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  {showAddRmaPicker ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
                   <span>{showAddRmaPicker ? 'Close RMA Picker' : 'Add RMA Customer Report'}</span>
                 </button>
               </div>
@@ -990,11 +1013,7 @@ export default function CustomerPickupDispatchModal({
                         String(c.contact_person || '').toLowerCase().includes(q)
                       );
                     });
-                const dupEmailInfo = findDuplicateContactEmails(
-                  stop.destinationContactEmail,
-                  stop.customerEmailTo,
-                  stop.customerEmailCc
-                );
+                const normalizedStopPhone = normalizePhMobileNumber(stop.destinationContactPhone);
 
                 return (
                   <div
@@ -1108,10 +1127,14 @@ export default function CustomerPickupDispatchModal({
                                           {cust.pickup_address}
                                         </div>
                                       )}
-                                      {(cust.email_to || cust.contact_person || cust.contact_email) && (
+                                      {(cust.email_to || cust.contact_person || (cust.contact_phone && !String(cust.contact_phone).includes('@'))) && (
                                         <div className="text-[10px] text-slate-400 pl-5 flex flex-wrap gap-x-2">
                                           {cust.contact_person && <span>Contact: {cust.contact_person}</span>}
-                                          {cust.contact_email && <span className="font-mono">Site: {cust.contact_email}</span>}
+                                          {cust.contact_phone && !String(cust.contact_phone).includes('@') && (
+                                            <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                                              SMS: {formatPhMobileDisplay(cust.contact_phone)}
+                                            </span>
+                                          )}
                                           {cust.email_to && <span className="font-mono">To: {cust.email_to}</span>}
                                         </div>
                                       )}
@@ -1150,7 +1173,7 @@ export default function CustomerPickupDispatchModal({
                         />
                       </div>
 
-                      {/* Site Contact Person & Site Contact Email */}
+                      {/* Site Contact Person & Mobile # for SMS */}
                       <div>
                         <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                           Site Contact Person (Optional)
@@ -1179,28 +1202,31 @@ export default function CustomerPickupDispatchModal({
 
                       <div>
                         <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Site Contact Email (Optional — Auto-included in TO)
+                          Mobile # for SMS (Optional)
                         </label>
                         <div className="relative">
-                          <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                          <Smartphone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
                           <input
-                            type="email"
+                            type="tel"
                             data-testid={
                               isFirstStop
-                                ? 'dispatch-destination-email-input'
-                                : `dispatch-destination-email-input-${stopIdx}`
+                                ? 'dispatch-destination-phone-input'
+                                : `dispatch-destination-phone-input-${stopIdx}`
                             }
-                            value={stop.destinationContactEmail}
+                            value={stop.destinationContactPhone}
                             onChange={(e) =>
                               updateStop(stop.stopId, {
-                                destinationContactEmail: e.target.value,
+                                destinationContactPhone: e.target.value,
                                 saveToDirectory: true
                               })
                             }
-                            placeholder="e.g. maria.santos@customer.com"
+                            placeholder="09171234567 or +639171234567"
                             className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-semibold"
                           />
                         </div>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                          Used for 1-credit SMS alert only when no Customer Email is entered.
+                        </p>
                       </div>
 
                       {/* Customer Email To & CC (Scoped strictly to this customer stop) */}
@@ -1241,19 +1267,25 @@ export default function CustomerPickupDispatchModal({
                         }
                       />
 
-                      {/* Non-blocking Duplicate Email Notice */}
-                      {dupEmailInfo.isDuplicate && (
+                      {/* Clear SMS Fallback Notice when Customer Email is blank and valid PH Mobile # is entered */}
+                      {!String(stop.customerEmailTo || '').trim() && normalizedStopPhone && (
                         <div
                           data-testid={
                             isFirstStop
-                              ? 'dispatch-duplicate-email-notice'
-                              : `dispatch-duplicate-email-notice-${stopIdx}`
+                              ? 'dispatch-sms-fallback-notice'
+                              : `dispatch-sms-fallback-notice-${stopIdx}`
                           }
-                          className="sm:col-span-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[11px] font-semibold flex items-start gap-2"
+                          className={`sm:col-span-2 p-2.5 rounded-xl border text-[11px] font-semibold flex items-start gap-2 ${
+                            isTestMode
+                              ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
+                              : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
+                          }`}
                         >
-                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                          <Smartphone className="w-4 h-4 shrink-0 mt-0.5" />
                           <span>
-                            <strong>Duplicate Email Notice:</strong> Site Contact Email matches Customer Email ({dupEmailInfo.matchedEmails.join(', ')}). Only one copy will be sent to this address.
+                            {isTestMode
+                              ? `Test Mode SMS Fallback: No email set for this stop. SMS will route ONLY to your Test Sandbox Phone (or run as a 0-credit dry-run if blank) — ${formatPhMobileDisplay(normalizedStopPhone)} will NEVER be texted in Test Mode.`
+                              : `SMS Fallback Active: No customer email set — a 1-credit Semaphore SMS dispatch alert will be sent to ${formatPhMobileDisplay(normalizedStopPhone)}.`}
                           </span>
                         </div>
                       )}
@@ -1454,10 +1486,17 @@ export default function CustomerPickupDispatchModal({
               type="submit"
               disabled={isSubmitting}
               data-testid="confirm-dispatch-pickup-btn"
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
-              {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              <span>
+              {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Send className="w-4 h-4 shrink-0" />}
+              <span className="sm:hidden">
+                {isSubmitting
+                  ? (photoQueue.hasPending ? 'Uploading...' : 'Dispatching...')
+                  : isMultiStop
+                    ? `Dispatch & Email (${stops.length})`
+                    : 'Dispatch & Send Email'}
+              </span>
+              <span className="hidden sm:inline">
                 {isSubmitting
                   ? (photoQueue.hasPending ? 'Finishing photo uploads...' : 'Dispatching...')
                   : isMultiStop

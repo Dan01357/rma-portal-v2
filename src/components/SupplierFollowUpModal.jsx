@@ -3,6 +3,8 @@ import {
   X,
   Building2,
   Mail,
+  Smartphone,
+  Send,
   CheckCircle2,
   Clock,
   AlertTriangle,
@@ -28,6 +30,11 @@ import {
   resolveReportPartyAndEmails,
   isPlaceholderSupplier
 } from '../utils/followUpWorkflow';
+import {
+  normalizePhMobileNumber,
+  formatPhMobileDisplay,
+  buildRmaSmsTemplate
+} from '../utils/smsHelpers';
 
 export default function SupplierFollowUpModal({
   isOpen,
@@ -49,6 +56,7 @@ export default function SupplierFollowUpModal({
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
   const [followUpEnabled, setFollowUpEnabled] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSendingSms, setIsSendingSms] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const userEditedEmailRef = useRef(false);
@@ -84,8 +92,9 @@ export default function SupplierFollowUpModal({
       const dirMatch = initName ? customerDirectoryService.findByCustomerName(initName, { isTestMode: modeIsTest }) : null;
       setSupplierName(initName);
       setCustomerAddress(custPu.destination_address || pu.customer_address || dirMatch?.pickup_address || '');
-      setCustomerPhone(custPu.destination_contact_phone || pu.contact_phone || dirMatch?.contact_phone || '');
-      setSupplierEmailTo(pu.customer_email_to || custPu.customer_email_to || dirMatch?.email_to || '');
+      const rawPhone = String(custPu.destination_contact_phone || pu.contact_phone || dirMatch?.contact_phone || '').trim();
+      setCustomerPhone(rawPhone.includes('@') ? '' : rawPhone);
+      setSupplierEmailTo(pu.customer_email_to || custPu.customer_email_to || custPu.destination_contact_email || dirMatch?.email_to || '');
       setSupplierEmailCc(pu.customer_email_cc || custPu.customer_email_cc || dirMatch?.email_cc || '');
       setFeedback(null);
 
@@ -126,6 +135,12 @@ export default function SupplierFollowUpModal({
     setSupplierName(cleanSup);
     setSupplierEmailTo(party.supplierEmailTo || dirMatch?.email_to || '');
     setSupplierEmailCc(party.supplierEmailCc || dirMatch?.email_cc || '');
+    setCustomerPhone(
+      report?.ai_document_metadata?.follow_up?.supplier_contact_phone ||
+      report?.ai_document_metadata?.supplier_pickup?.contact_phone ||
+      dirMatch?.contact_phone ||
+      ''
+    );
     setFollowUpEnabled(Boolean(wf.followUpEnabled));
     setFeedback(null);
 
@@ -137,6 +152,7 @@ export default function SupplierFollowUpModal({
         if (freshMatch) {
           setSupplierEmailTo((prev) => prev.trim() ? prev : (freshMatch.email_to || ''));
           setSupplierEmailCc((prev) => prev.trim() ? prev : (freshMatch.email_cc || ''));
+          setCustomerPhone((prev) => prev.trim() ? prev : (freshMatch.contact_phone || ''));
         }
       }
     }).catch(() => { });
@@ -205,10 +221,12 @@ export default function SupplierFollowUpModal({
       if (!userEditedEmailRef.current || prevKey !== nextKey) {
         setSupplierEmailTo(dirMatch.email_to || '');
         setSupplierEmailCc(dirMatch.email_cc || '');
+        setCustomerPhone(dirMatch.contact_phone || '');
       }
     } else if (prevKey !== nextKey && !userEditedEmailRef.current) {
       setSupplierEmailTo('');
       setSupplierEmailCc('');
+      setCustomerPhone('');
     }
   };
 
@@ -234,6 +252,15 @@ export default function SupplierFollowUpModal({
       });
       return null;
     }
+    const rawPhone = String(customerPhone || '').trim();
+    const normalizedPhone = rawPhone ? normalizePhMobileNumber(rawPhone) : '';
+    if (rawPhone && !normalizedPhone) {
+      setFeedback({
+        type: 'error',
+        message: 'Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX), or leave Mobile # blank.'
+      });
+      return null;
+    }
     setIsSaving(true);
     setFeedback(null);
     try {
@@ -241,7 +268,7 @@ export default function SupplierFollowUpModal({
         const saved = await catalogService.saveCustomerContactDetails(report, {
           customer_name: cleanParty,
           customer_address: customerAddress.trim(),
-          contact_phone: customerPhone.trim(),
+          contact_phone: normalizedPhone,
           customer_email_to: supplierEmailTo.trim(),
           customer_email_cc: supplierEmailCc.trim(),
           actorName
@@ -250,7 +277,7 @@ export default function SupplierFollowUpModal({
           {
             customer_name: cleanParty,
             pickup_address: customerAddress.trim(),
-            contact_phone: customerPhone.trim(),
+            contact_phone: normalizedPhone,
             email_to: supplierEmailTo.trim(),
             email_cc: supplierEmailCc.trim()
           },
@@ -260,9 +287,11 @@ export default function SupplierFollowUpModal({
           type: 'success',
           message: supplierEmailTo.trim()
             ? `Saved customer "${cleanParty}" (${supplierEmailTo.trim()}) and synced to Customer Directory.`
-            : `Saved customer "${cleanParty}" to this return and Customer Directory.`
+            : normalizedPhone
+              ? `Saved customer "${cleanParty}" (SMS: ${formatPhMobileDisplay(normalizedPhone)}) and synced to Customer Directory.`
+              : `Saved customer "${cleanParty}" to this return and Customer Directory.`
         });
-        onShowToast?.(`Updated customer & email details for ${report.rma_number}`, 'success');
+        onShowToast?.(`Updated customer & contact details for ${report.rma_number}`, 'success');
         onUpdated?.(saved);
         return saved;
       }
@@ -271,15 +300,17 @@ export default function SupplierFollowUpModal({
         supplier_name: cleanParty,
         supplier_email_to: supplierEmailTo.trim(),
         supplier_email_cc: supplierEmailCc.trim(),
+        supplier_contact_phone: normalizedPhone,
         followUpEnabled,
         actorName
       });
-      if (supplierEmailTo.trim() || supplierEmailCc.trim()) {
+      if (supplierEmailTo.trim() || supplierEmailCc.trim() || normalizedPhone) {
         await supplierDirectoryService.upsertFromSubmission(
           {
             supplier_name: cleanParty,
             supplier_email_to: supplierEmailTo.trim(),
-            supplier_email_cc: supplierEmailCc.trim()
+            supplier_email_cc: supplierEmailCc.trim(),
+            contact_phone: normalizedPhone
           },
           { isTestMode: recordIsTest }
         ).catch(() => { });
@@ -288,7 +319,9 @@ export default function SupplierFollowUpModal({
         type: 'success',
         message: supplierEmailTo.trim()
           ? `Saved supplier "${cleanParty}" (${supplierEmailTo.trim()})${followUpEnabled ? ' — follow-up emails will route to supplier + internal team.' : ''}`
-          : `Saved supplier "${cleanParty}" (no supplier email yet — internal reminder follow-ups active).`
+          : normalizedPhone
+            ? `Saved supplier "${cleanParty}" (SMS: ${formatPhMobileDisplay(normalizedPhone)} — no email set).`
+            : `Saved supplier "${cleanParty}" (no supplier email yet — internal reminder follow-ups active).`
       });
       onShowToast?.(`Updated supplier & email details for ${report.rma_number}`, 'success');
       onUpdated?.(saved);
@@ -301,6 +334,62 @@ export default function SupplierFollowUpModal({
       return null;
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const normalizedPhone = normalizePhMobileNumber(customerPhone);
+  const smsPreviewText = normalizedPhone
+    ? buildRmaSmsTemplate(
+        isSupplierStream ? 'supplier_followup' : 'status_update',
+        {
+          rmaNumber: report.rma_number,
+          qtySummary: `${report.quantity || 1} ${report.unit_name || 'pc'}`,
+          statusLabel: String(report.status || 'Open').replace(/_/g, ' '),
+          actionNote: 'Please coordinate with Pingcon RMA team.'
+        },
+        { isTestMode: recordIsTest }
+      )
+    : '';
+
+  const handleSendSmsUpdate = async () => {
+    if (!normalizedPhone) {
+      setFeedback({
+        type: 'error',
+        message: 'Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX) to send SMS.'
+      });
+      return;
+    }
+    setIsSendingSms(true);
+    setFeedback(null);
+    try {
+      const res = await notificationService.sendSmsNotification({
+        to: normalizedPhone,
+        message: smsPreviewText,
+        rmaNumber: report.rma_number,
+        isTestMode: recordIsTest
+      });
+      await catalogService.appendSmsAuditEntry(report, res, actorName);
+      if (res?.dryRun) {
+        setFeedback({
+          type: 'success',
+          message: `Test Mode Dry-Run (0 credits): ${res.reason || 'Sandbox phone is blank.'}`
+        });
+      } else if (res?.success) {
+        setFeedback({
+          type: 'success',
+          message: `SMS sent to ${formatPhMobileDisplay(res.sentTo || normalizedPhone)} (1 credit, Sender: ${res.senderName || 'Pingcon'}).`
+        });
+        onShowToast?.(`SMS sent for ${report.rma_number}`, 'success');
+      } else {
+        setFeedback({
+          type: 'error',
+          message: res?.error || 'Failed sending SMS update.'
+        });
+      }
+    } catch (err) {
+      setFeedback({ type: 'error', message: err?.message || 'Failed sending SMS update.' });
+    } finally {
+      setIsSendingSms(false);
     }
   };
 
@@ -362,19 +451,34 @@ export default function SupplierFollowUpModal({
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-xs">
           {/* Single-Item Party & Email Form (Supplier Directory vs. Customer Directory) */}
           {isSupplierStream ? (
-            <div>
-              <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
-                Supplier / Vendor Name *
-              </label>
-              <SupplierInput
-                id="followup-modal-supplier-input"
-                name="followUpSupplierName"
-                value={supplierName}
-                onChange={handleSupplierNameChange}
-                isTestMode={recordIsTest}
-                placeholder="Search or type vendor / manufacturer (e.g. Mondelez, URC)..."
-                className="w-full"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
+                  Supplier / Vendor Name *
+                </label>
+                <SupplierInput
+                  id="followup-modal-supplier-input"
+                  name="followUpSupplierName"
+                  value={supplierName}
+                  onChange={handleSupplierNameChange}
+                  isTestMode={recordIsTest}
+                  placeholder="Search or type vendor / manufacturer (e.g. Mondelez, URC)..."
+                  className="w-full"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
+                  Mobile # for SMS (Optional)
+                </label>
+                <input
+                  type="tel"
+                  data-testid="followup-supplier-phone-input"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="09171234567 or +639171234567"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-600"
+                />
+              </div>
             </div>
           ) : (
             <div className="space-y-3">
@@ -433,14 +537,15 @@ export default function SupplierFollowUpModal({
                 </div>
                 <div>
                   <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
-                    Contact # (Optional)
+                    Mobile # for SMS (Optional)
                   </label>
                   <input
-                    type="text"
+                    type="tel"
+                    data-testid="followup-customer-phone-input"
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
-                    placeholder="Customer / site contact number"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                    placeholder="09171234567 or +639171234567"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
                   />
                 </div>
               </div>
@@ -473,6 +578,48 @@ export default function SupplierFollowUpModal({
               testId={isSupplierStream ? 'followup-supplier-email-cc' : 'followup-customer-email-cc'}
             />
           </div>
+
+          {/* Optional 1-Credit SMS Fallback Card (only shown when no Email TO is set and valid PH Mobile # is entered) */}
+          {!supplierEmailTo.trim() && normalizedPhone && (
+            <div
+              data-testid="followup-sms-fallback-card"
+              className={`p-3 rounded-2xl border space-y-2 ${
+                recordIsTest
+                  ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200'
+                  : 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700 text-emerald-950 dark:text-emerald-200'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-black text-[11px] flex items-center gap-1.5">
+                  <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    No Email Set — SMS Fallback Ready ({formatPhMobileDisplay(normalizedPhone)})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="followup-send-sms-btn"
+                  disabled={isSendingSms || isSaving}
+                  onClick={handleSendSmsUpdate}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {isSendingSms ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                  <span>{isSendingSms ? 'Sending...' : 'Send SMS Update (1 credit)'}</span>
+                </button>
+              </div>
+              <div className="p-2 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700 font-mono text-[10.5px] text-slate-700 dark:text-slate-200 break-words">
+                {smsPreviewText}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] opacity-85">
+                <span>{smsPreviewText.length}/160 GSM-7 chars • 1 Standard credit • Sender: Pingcon</span>
+                {recordIsTest && (
+                  <span className="font-bold">
+                    Test Mode: routes ONLY to Sandbox Phone (0-credit dry-run if blank).
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
 
           {isSupplierStream && !supplierEmailTo.trim() && (
             <div className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-[11px] text-sky-900 dark:text-sky-200 flex items-start gap-2">

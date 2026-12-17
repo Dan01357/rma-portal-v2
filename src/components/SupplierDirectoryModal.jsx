@@ -7,6 +7,7 @@ import {
   Edit3,
   Trash2,
   Mail,
+  Smartphone,
   User,
   Save,
   CheckCircle2,
@@ -26,6 +27,7 @@ import {
 import { SETTINGS_SYNC_EVENT } from '../services/notificationService';
 import { authService } from '../services/authService';
 import { formatDateTimeYmdHm } from '../utils/rmaHelpers';
+import { normalizePhMobileNumber, formatPhMobileDisplay } from '../utils/smsHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 import EmailChipInput from './EmailChipInput';
 
@@ -35,6 +37,7 @@ const EMPTY_FORM = {
   email_to: '',
   email_cc: '',
   contact_person: '',
+  contact_phone: '',
   notes: '',
   email_enabled: true
 };
@@ -201,6 +204,7 @@ export default function SupplierDirectoryModal({
       email_to: contact.email_to || '',
       email_cc: contact.email_cc || '',
       contact_person: contact.contact_person || '',
+      contact_phone: contact.contact_phone || '',
       notes: contact.notes || '',
       email_enabled: contact.email_enabled !== false
     });
@@ -219,17 +223,29 @@ export default function SupplierDirectoryModal({
       setFeedback({ type: 'error', message: 'Supplier / Vendor Name is required.' });
       return;
     }
-    if (!form.email_to.trim() && !form.email_cc.trim()) {
-      setFeedback({ type: 'error', message: 'Enter at least one Email Address (To or CC).' });
+    const rawPhone = String(form.contact_phone || '').trim();
+    const normalizedPhone = rawPhone ? normalizePhMobileNumber(rawPhone) : '';
+    if (rawPhone && !normalizedPhone) {
+      setFeedback({
+        type: 'error',
+        message: 'Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX), or leave Mobile # blank.'
+      });
+      return;
+    }
+    if (!form.email_to.trim() && !form.email_cc.trim() && !normalizedPhone) {
+      setFeedback({ type: 'error', message: 'Enter at least one Email Address (To or CC) or a Mobile # for SMS.' });
       return;
     }
     setIsSaving(true);
     setFeedback(null);
     try {
-      const { saved, directory } = await supplierDirectoryService.upsertContact(form, {
-        explicitEdit: true,
-        isTestMode: modeIsTest
-      });
+      const { saved, directory } = await supplierDirectoryService.upsertContact(
+        { ...form, contact_phone: normalizedPhone },
+        {
+          explicitEdit: true,
+          isTestMode: modeIsTest
+        }
+      );
       setContacts(directory);
       setShowForm(false);
       setForm(EMPTY_FORM);
@@ -522,6 +538,22 @@ export default function SupplierDirectoryModal({
                 />
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-black text-slate-700 dark:text-slate-200 mb-1">
+                    Mobile # for SMS (Optional)
+                  </label>
+                  <input
+                    type="tel"
+                    data-testid="supplier-dir-contact-phone-input"
+                    value={form.contact_phone}
+                    onChange={(e) => setForm((p) => ({ ...p, contact_phone: e.target.value }))}
+                    placeholder="09171234567 or +639171234567"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                    Used for 1-credit SMS alerts only when no Supplier Email is set.
+                  </p>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-black text-slate-700 dark:text-slate-200 mb-1">
                     Notes / Pickup Instructions (Optional)
                   </label>
                   <input
@@ -605,6 +637,12 @@ export default function SupplierDirectoryModal({
                             <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
                               <User className="w-3 h-3" />
                               <span>{c.contact_person}</span>
+                            </div>
+                          )}
+                          {c.contact_phone && (
+                            <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-mono flex items-center gap-1 mt-0.5">
+                              <Smartphone className="w-3 h-3 shrink-0" />
+                              <span>SMS: {formatPhMobileDisplay(c.contact_phone)}</span>
                             </div>
                           )}
                           {c.notes && (

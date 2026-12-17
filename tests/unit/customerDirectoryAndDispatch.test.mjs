@@ -197,7 +197,8 @@ test('Live Mode blocks test/placeholder Site Contact Email in Customer Directory
 test('Multi-stop Customer Pickup Dispatch & Stage C arrival preserve per-stop scoping and persist destination_contact_email', () => {
   const modalSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/CustomerPickupDispatchModal.jsx'), 'utf8');
   assert.ok(modalSrc.includes('dispatch-add-rma-btn'), 'Must render Add RMA Customer Report button');
-  assert.ok(modalSrc.includes('dispatch-duplicate-email-notice'), 'Must render Duplicate Email Notice');
+  assert.ok(modalSrc.includes('dispatch-destination-phone-input'), 'Must render Mobile # for SMS input');
+  assert.ok(modalSrc.includes('dispatch-sms-fallback-notice'), 'Must render SMS Fallback Notice when no email is set');
   assert.ok(modalSrc.includes('upsertContactsBatch'), 'Must batch-save Customer Directory updates');
   assert.ok(modalSrc.includes('sendCustomerPickupDispatchEmailsByStop'), 'Must send separate per-stop dispatch emails');
 

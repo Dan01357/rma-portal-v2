@@ -966,3 +966,17 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 2. **Explicit 4-Choice Mode Selector for Linked Customer RMAs (`ResolutionModeSelectorModal.jsx`, `SimpleSupplierRtvWizardModal.jsx`, `App.jsx`):**
    - When opening 4-Choice Resolution on a Customer Hub RMA linked to an active Supplier RTV record, the portal opens **Choose 4-Choice Resolution Flow** presenting two distinct cards: **Customer Hub Resolution (Customer Accounting Flow)** vs. **Supplier RTV Resolution (Supplier Accounting Flow)**.
    - Inside `SimpleSupplierRtvWizardModal`, linked RMAs display a color-coded **Active Flow Banner** and one-click **Switch to Supplier RTV / Customer Hub Resolution** button, and both tabs expose direct overflow menu shortcuts so operators never confuse customer vs. supplier accounting records.
+
+
+---
+
+## 2026-12-17 Operational Updates: Single Recipient Email & Semaphore Standard SMS Fallback
+1. **Removed `Site Contact Email` Confusion (Legacy Fallback Preserved):**
+   - Removed the redundant `Site Contact Email` field and `Duplicate Email Notice` from `CustomerDirectoryModal`, `CustomerPickupDispatchModal`, and `rmaAlertXlsx.js` so operators configure one unambiguous recipient block (`Customer Email — Main (TO)` and `CC`).
+   - Legacy records containing `contact_email` or `destination_contact_email` automatically fold into `email_to` when `email_to` is blank so no historical contacts are lost.
+2. **Optional Semaphore SMS Fallback (Standard 1-Credit Tier, 0 Extra Vercel Functions):**
+   - Multiplexed `POST /api/send-email?action=send-sms` and `GET /api/send-email?action=sms-status` via `api/_lib/semaphoreSmsHandler.js` (keeping Vercel at **12/12** functions).
+   - Strictly targets Semaphore's cheapest **Standard** endpoint (`POST https://api.semaphore.co/api/v4/messages`, sender `Pingcon`) with GSM-7 ASCII sanitization and `<= 160`-character clamping (1 credit per SMS).
+   - Accepts and normalizes Philippine mobile numbers (`09XXXXXXXXX` / `+639XXXXXXXXX`) across Customer Directory, Supplier Directory, Dispatch Pickup, Warehouse Arrival, and Supplier/Customer Follow-Up modals.
+   - Automatically sends a 1-credit SMS on Customer Pickup Dispatch / Warehouse Arrival **only when no email is set**, plus an optional **"Send SMS Update (1 credit)"** button in Follow-Up when no email is set.
+   - **Strict Test Mode Isolation:** Configured via `Test Mode Sandbox Phone Number` (`rma_settings.test_sandbox_phone`, piggybacked into the existing settings load with zero new tables/polling). When blank, Test Mode SMS runs as a **0-credit dry-run**; when set, Test Mode SMS routes **exclusively** to the sandbox phone with `[TEST] ` prefix and never texts real customers or suppliers.

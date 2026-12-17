@@ -4,6 +4,7 @@ import {
   Building2,
   MapPin,
   Mail,
+  Smartphone,
   Plus,
   Search,
   Edit3,
@@ -19,7 +20,10 @@ import {
   customerDirectoryService,
   CUSTOMER_DIRECTORY_EVENT
 } from '../services/customerDirectoryService';
-import { findDuplicateContactEmails } from '../utils/customerDirectoryHelpers';
+import {
+  normalizePhMobileNumber,
+  formatPhMobileDisplay
+} from '../utils/smsHelpers';
 import {
   getExternalEmailConfigStorageKey,
   parseExternalEmailConfig
@@ -35,7 +39,7 @@ const EMPTY_FORM = {
   customer_name: '',
   pickup_address: '',
   contact_person: '',
-  contact_email: '',
+  contact_phone: '',
   email_to: '',
   email_cc: '',
   notes: '',
@@ -208,15 +212,17 @@ export default function CustomerDirectoryModal({
 
   const handleStartEdit = (contact) => {
     if (!canEditDirectory) return;
+    const rawPhone = String(contact.contact_phone || '').trim();
+    const legacyEmailFromPhone = rawPhone.includes('@') ? rawPhone : '';
+    const legacyContactEmail = String(contact.contact_email || '').trim();
+    const mergedEmailTo = String(contact.email_to || '').trim() || legacyContactEmail || legacyEmailFromPhone;
     setForm({
       id: contact.id || '',
       customer_name: contact.customer_name || '',
       pickup_address: contact.pickup_address || '',
       contact_person: contact.contact_person || '',
-      contact_email:
-        contact.contact_email ||
-        (String(contact.contact_phone || '').includes('@') ? contact.contact_phone : ''),
-      email_to: contact.email_to || '',
+      contact_phone: rawPhone.includes('@') ? '' : rawPhone,
+      email_to: mergedEmailTo,
       email_cc: contact.email_cc || '',
       notes: contact.notes || '',
       email_enabled: contact.email_enabled !== false
@@ -236,10 +242,19 @@ export default function CustomerDirectoryModal({
       setFeedback({ type: 'error', message: 'Customer / Company / Store Name is required.' });
       return;
     }
-    if (!form.pickup_address.trim() && !form.contact_email.trim() && !form.email_to.trim() && !form.email_cc.trim()) {
+    const rawPhone = String(form.contact_phone || '').trim();
+    const normalizedPhone = rawPhone ? normalizePhMobileNumber(rawPhone) : '';
+    if (rawPhone && !normalizedPhone) {
       setFeedback({
         type: 'error',
-        message: 'Enter a Customer Pickup Address or at least one Email Address (Customer Email or Site Contact Email).'
+        message: 'Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX), or leave Mobile # blank.'
+      });
+      return;
+    }
+    if (!form.pickup_address.trim() && !normalizedPhone && !form.email_to.trim() && !form.email_cc.trim()) {
+      setFeedback({
+        type: 'error',
+        message: 'Enter a Customer Pickup Address, Customer Email, or Mobile # for SMS.'
       });
       return;
     }
@@ -247,10 +262,17 @@ export default function CustomerDirectoryModal({
     setIsSaving(true);
     setFeedback(null);
     try {
-      const { saved, directory } = await customerDirectoryService.upsertContact(form, {
-        explicitEdit: true,
-        isTestMode: saveModeIsTest
-      });
+      const { saved, directory } = await customerDirectoryService.upsertContact(
+        {
+          ...form,
+          contact_email: '',
+          contact_phone: normalizedPhone
+        },
+        {
+          explicitEdit: true,
+          isTestMode: saveModeIsTest
+        }
+      );
       if (modeIsTestRef.current === saveModeIsTest) {
         setContacts(directory);
         setShowForm(false);
@@ -591,16 +613,19 @@ export default function CustomerDirectoryModal({
 
                 <div>
                   <label className="block text-[11px] font-black text-slate-700 dark:text-slate-200 mb-1">
-                    Site Contact Email (Optional)
+                    Mobile # for SMS (Optional)
                   </label>
                   <input
-                    type="email"
-                    data-testid="customer-dir-contact-email-input"
-                    value={form.contact_email}
-                    onChange={(e) => setForm((p) => ({ ...p, contact_email: e.target.value }))}
-                    placeholder="e.g. maria.santos@customer.com"
+                    type="tel"
+                    data-testid="customer-dir-contact-phone-input"
+                    value={form.contact_phone}
+                    onChange={(e) => setForm((p) => ({ ...p, contact_phone: e.target.value }))}
+                    placeholder="09171234567 or +639171234567"
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500"
                   />
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                    Used for 1-credit SMS alerts only when no Customer Email is set.
+                  </p>
                 </div>
 
                 <EmailChipInput
@@ -622,22 +647,6 @@ export default function CustomerDirectoryModal({
                   accent="slate"
                   testId="customer-dir-email-cc"
                 />
-
-                {(() => {
-                  const dupInfo = findDuplicateContactEmails(form.contact_email, form.email_to, form.email_cc);
-                  if (!dupInfo.isDuplicate) return null;
-                  return (
-                    <div
-                      data-testid="customer-dir-duplicate-email-notice"
-                      className="sm:col-span-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[11px] font-semibold flex items-start gap-2"
-                    >
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-                      <span>
-                        <strong>Duplicate Email Notice:</strong> Site Contact Email matches Customer Email ({dupInfo.matchedEmails.join(', ')}). Only one copy will be sent to this address during dispatch.
-                      </span>
-                    </div>
-                  );
-                })()}
 
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-black text-slate-700 dark:text-slate-200 mb-1">
@@ -738,10 +747,10 @@ export default function CustomerDirectoryModal({
                             <span>{c.contact_person}</span>
                           </div>
                         )}
-                        {(c.contact_email || c.contact_phone) && (
-                          <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1 mt-0.5 break-all">
-                            <Mail className="w-3 h-3 shrink-0" />
-                            <span>Site: {c.contact_email || c.contact_phone}</span>
+                        {c.contact_phone && !String(c.contact_phone).includes('@') && (
+                          <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-mono flex items-center gap-1 mt-0.5">
+                            <Smartphone className="w-3 h-3 shrink-0" />
+                            <span>SMS: {formatPhMobileDisplay(c.contact_phone)}</span>
                           </div>
                         )}
                         {c.notes && (
@@ -837,7 +846,7 @@ export default function CustomerDirectoryModal({
                       <div className="font-black text-sm text-slate-900 dark:text-white break-words">
                         {c.customer_name}
                       </div>
-                      {(c.contact_person || c.contact_email || c.contact_phone) && (
+                      {(c.contact_person || (c.contact_phone && !String(c.contact_phone).includes('@'))) && (
                         <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5">
                           {c.contact_person && (
                             <span className="inline-flex items-center gap-1">
@@ -845,10 +854,10 @@ export default function CustomerDirectoryModal({
                               <span>{c.contact_person}</span>
                             </span>
                           )}
-                          {(c.contact_email || c.contact_phone) && (
-                            <span className="inline-flex items-center gap-1 font-mono break-all">
-                              <Mail className="w-3 h-3 shrink-0" />
-                              <span>Site: {c.contact_email || c.contact_phone}</span>
+                          {c.contact_phone && !String(c.contact_phone).includes('@') && (
+                            <span className="inline-flex items-center gap-1 font-mono text-emerald-700 dark:text-emerald-300">
+                              <Smartphone className="w-3 h-3 shrink-0" />
+                              <span>SMS: {formatPhMobileDisplay(c.contact_phone)}</span>
                             </span>
                           )}
                         </div>
