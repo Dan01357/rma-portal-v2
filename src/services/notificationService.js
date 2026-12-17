@@ -61,6 +61,8 @@ import {
 import {
   SUPPLIER_DIRECTORY_STORAGE_KEY,
   TEST_SUPPLIER_DIRECTORY_STORAGE_KEY,
+  CUSTOMER_DIRECTORY_STORAGE_KEY,
+  TEST_CUSTOMER_DIRECTORY_STORAGE_KEY,
   parseSupplierDirectoryValue,
   normalizeSupplierDirectoryKey
 } from '../utils/supplierDirectoryHelpers';
@@ -77,7 +79,8 @@ import {
   TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
   getExternalEmailConfigSettingsKey,
   getExternalEmailConfigStorageKey,
-  parseExternalEmailConfig
+  parseExternalEmailConfig,
+  evaluateExternalSmsFallbackPolicy
 } from '../utils/externalEmailPolicy';
 import {
   WEEKLY_SUPPLIER_REPORT_CONFIG_KEY,
@@ -961,6 +964,156 @@ export const notificationService = {
   },
 
   /**
+   * Reads cached active-mode Customer Directory from localStorage (zero network/egress).
+   */
+  _readCachedCustomerDirectory(isTestMode = false) {
+    try {
+      if (typeof window !== 'undefined') {
+        const key = isTestMode ? TEST_CUSTOMER_DIRECTORY_STORAGE_KEY : CUSTOMER_DIRECTORY_STORAGE_KEY;
+        const raw = localStorage.getItem(key);
+        if (raw) return parseSupplierDirectoryValue(raw);
+      }
+    } catch {}
+    return [];
+  },
+
+  /**
+   * Resolves a party's fallback PH mobile number from explicit inputs, report metadata,
+   * or the active-mode cached Supplier/Customer Directory.
+   */
+  _resolvePartyFallbackPhone({
+    partyType = '',
+    partyName = '',
+    explicitPhone = '',
+    reports = [],
+    isTestMode = false
+  } = {}) {
+    const direct = normalizePhMobileNumber(explicitPhone);
+    if (direct) return direct;
+
+    const list = Array.isArray(reports) ? reports : (reports ? [reports] : []);
+    for (const rep of list) {
+      if (!rep || typeof rep !== 'object') continue;
+      const meta = (rep.ai_document_metadata && typeof rep.ai_document_metadata === 'object')
+        ? rep.ai_document_metadata
+        : {};
+      const candidates = partyType === 'supplier'
+        ? [
+            meta?.supplier_pickup?.supplier_phone,
+            meta?.follow_up?.supplier_phone,
+            meta?.supplier_phone,
+            rep?.supplier_phone
+          ]
+        : [
+            meta?.customer_pickup?.destination_contact_phone,
+            meta?.supplier_pickup?.customer_phone,
+            meta?.follow_up?.customer_phone,
+            meta?.contact_phone,
+            rep?.reporter_contact
+          ];
+      for (const c of candidates) {
+        const norm = normalizePhMobileNumber(c);
+        if (norm) return norm;
+      }
+    }
+
+    const nameKey = normalizeSupplierDirectoryKey(partyName);
+    if (!nameKey) return '';
+    const dir = partyType === 'supplier'
+      ? this._readCachedSupplierDirectory(isTestMode)
+      : this._readCachedCustomerDirectory(isTestMode);
+    for (const entry of dir) {
+      if (!entry || typeof entry !== 'object') continue;
+      const entryKey = normalizeSupplierDirectoryKey(
+        entry.supplier_name || entry.supplierName || entry.customer_name || entry.customerName || entry.store_branch || ''
+      );
+      if (entryKey === nameKey) {
+        const p = normalizePhMobileNumber(entry.contact_phone ?? entry.contactPhone ?? entry.phone ?? entry.mobile ?? '');
+        if (p) return p;
+      }
+    }
+    return '';
+  },
+
+  /**
+   * Evaluates External Delivery Controls + Email-Primary rule client-side (0 network calls when skipped/blocked)
+   * and dispatches Semaphore SMS fallback ONLY when:
+   * - Party has NO external email (TO or CC)
+   * - Party has a valid PH mobile number
+   * - Global party toggle, per-type toggle, AND per-contact directory toggle are all ON.
+   */
+  async _attemptExternalSmsFallback({
+    partyType = '',
+    partyName = '',
+    emailType = '',
+    externalTo = [],
+    externalCc = [],
+    phone = '',
+    reports = [],
+    eventType = '',
+    templateData = {},
+    rmaNumber = '',
+    isTestMode = false
+  } = {}) {
+    const testActive = Boolean(this.resolveTestModeActive(Array.isArray(reports) ? reports[0] : reports, isTestMode));
+    const externalEmails = Array.from(new Set([
+      ...(Array.isArray(externalTo) ? externalTo : splitEmailListPreserveSynthetic(externalTo)),
+      ...(Array.isArray(externalCc) ? externalCc : splitEmailListPreserveSynthetic(externalCc))
+    ]));
+    const resolvedPhone = this._resolvePartyFallbackPhone({
+      partyType,
+      partyName,
+      explicitPhone: phone,
+      reports,
+      isTestMode: testActive
+    });
+
+    const policy = evaluateExternalSmsFallbackPolicy({
+      partyType,
+      partyName,
+      emailType,
+      externalEmails,
+      phoneNumber: resolvedPhone,
+      globalConfig: this.getExternalEmailConfig(testActive),
+      supplierDirectory: this._readCachedSupplierDirectory(testActive),
+      customerDirectory: this._readCachedCustomerDirectory(testActive)
+    });
+
+    if (!policy.allowed) {
+      return {
+        success: true,
+        skipped: true,
+        blockedByPolicy: policy.reasonCode !== 'EMAIL_PRESENT' && policy.reasonCode !== 'NO_VALID_MOBILE',
+        reasonCode: policy.reasonCode,
+        reason: policy.reason,
+        creditsUsed: 0,
+        intendedNumber: resolvedPhone || ''
+      };
+    }
+
+    try {
+      return await this.sendSmsNotification({
+        to: policy.normalizedPhone,
+        eventType: eventType || emailType || 'status_update',
+        data: templateData,
+        rmaNumber,
+        isTestMode: testActive,
+        partyType: policy.partyType,
+        partyName,
+        emailType: policy.canonicalType || emailType,
+        externalEmails
+      });
+    } catch (smsErr) {
+      return {
+        success: false,
+        creditsUsed: 0,
+        intendedNumber: policy.normalizedPhone,
+        error: smsErr?.message || 'SMS fallback failed.'
+      };
+    }
+  },
+
+  /**
    * Sends a <= 160-char GSM-7 SMS via Semaphore Standard endpoint (1 credit) multiplexed in /api/send-email.
    * In Test Mode, strictly routes ONLY to `test_sandbox_phone` (or runs as a 0-credit dry-run when blank).
    */
@@ -970,7 +1123,12 @@ export const notificationService = {
     eventType = 'status_update',
     data = {},
     rmaNumber = '',
-    isTestMode = false
+    isTestMode = false,
+    partyType = '',
+    partyName = '',
+    emailType = '',
+    externalEmails = [],
+    skipPolicyCheck = false
   } = {}) {
     const testActive = Boolean(this.resolveTestModeActive(null, isTestMode));
     const finalMessage = String(message || '').trim() || buildRmaSmsTemplate(eventType, { ...data, rmaNumber }, { isTestMode: testActive });
@@ -985,7 +1143,12 @@ export const notificationService = {
           message: finalMessage,
           rmaNumber: String(rmaNumber || data?.rmaNumber || '').trim(),
           isTestMode: testActive,
-          sandboxPhone
+          sandboxPhone,
+          ...(partyType ? { partyType } : {}),
+          ...(partyName ? { partyName } : {}),
+          ...(emailType ? { emailType } : {}),
+          ...(Array.isArray(externalEmails) && externalEmails.length > 0 ? { externalEmails } : {}),
+          ...(skipPolicyCheck ? { skipPolicyCheck: true } : {})
         })
       });
       return await res.json().catch(() => ({ success: res.ok }));
@@ -3160,7 +3323,38 @@ export const notificationService = {
         return { success: false, error: errorText };
       }
 
-      return await res.json();
+      const emailResult = await res.json();
+
+      // Semaphore SMS fallback for external Supplier/Customer resolution & pickup events ONLY
+      // (Never for internal-only scrap/restock; strictly obeys email-primary + External Delivery Controls).
+      let smsResult = null;
+      if (isPickupEvent && !isScrapEvent && !isLiveRecordInGlobalTest) {
+        const canonicalSmsType = isCustomerStream
+          ? (isDebitClaimEvent ? 'customer_credit_memo' : 'customer_replacement')
+          : (isDebitClaimEvent ? 'pickup_debit_claim' : 'pickup_replacement');
+        smsResult = await this._attemptExternalSmsFallback({
+          partyType: isCustomerStream ? 'customer' : 'supplier',
+          partyName: partyDisplay,
+          emailType: canonicalSmsType,
+          externalTo: supplierToList,
+          externalCc: supplierCcList,
+          phone: isCustomerStream
+            ? (pickup.customer_phone || meta?.customer_pickup?.destination_contact_phone || '')
+            : (pickup.supplier_phone || meta?.follow_up?.supplier_phone || ''),
+          reports: effectiveReports,
+          eventType: canonicalSmsType,
+          templateData: {
+            rmaNumber,
+            itemCount: effectiveReports.length,
+            claimNumber: claimNo,
+            partyName: partyDisplay
+          },
+          rmaNumber,
+          isTestMode: testActive
+        });
+      }
+
+      return smsResult ? { ...emailResult, smsResult } : emailResult;
     } catch (err) {
       console.warn(`Non-blocking error sending lifecycle email (${eventType}):`, err.message);
       return { success: false, error: err.message };
@@ -3409,7 +3603,8 @@ export const notificationService = {
     actorName = '',
     pickedUpBy = '',
     closeReason = '',
-    isTestMode = false
+    isTestMode = false,
+    skipSmsFallback = false
   } = {}) {
     if (!report) return { success: false, error: 'Missing report' };
     try {
@@ -3491,7 +3686,33 @@ export const notificationService = {
       if (!res.ok) {
         return { success: false, error: data?.message || data?.error || `HTTP ${res.status}` };
       }
-      return data || { success: true };
+
+      let smsResult = null;
+      if (!skipSmsFallback && !isLiveRecordInGlobalTest) {
+        const closedPartyType = report?.rma_type === 'supplier_outbound' ? 'supplier' : 'customer';
+        const closedPartyName = closedPartyType === 'supplier'
+          ? (wf?.party?.supplierName || report?.supplier_name || '')
+          : (report?.store_branch || report?.reporter_name || '');
+        smsResult = await this._attemptExternalSmsFallback({
+          partyType: closedPartyType,
+          partyName: closedPartyName,
+          emailType: 'followup_closed',
+          externalTo: partyTo,
+          externalCc: partyCc,
+          phone: wf?.party?.contactPhone || '',
+          reports: [report],
+          eventType: 'followup_closed',
+          templateData: {
+            rmaNumber: report?.rma_number || report?.id || 'RMA',
+            closeReason: closeReason || 'Completed'
+          },
+          rmaNumber: report?.rma_number || '',
+          isTestMode: testActive
+        });
+      }
+
+      const baseRes = data || { success: true };
+      return smsResult ? { ...baseRes, smsResult } : baseRes;
     } catch (err) {
       return { success: false, error: err.message };
     }
@@ -4147,27 +4368,26 @@ export const notificationService = {
     });
     const emailResult = await res.json().catch(() => ({ success: res.ok }));
 
-    // Optional Semaphore SMS fallback ONLY when customer has no email address and a valid PH mobile # is set
-    let smsResult = null;
-    if (extraTo.length === 0 && resolvedContactPhone) {
-      try {
-        smsResult = await this.sendSmsNotification({
-          to: resolvedContactPhone,
-          eventType: 'customer_pickup_dispatched',
-          data: {
-            rmaNumber: first?.rma_number || batchId,
-            batchId,
-            itemCount: list.length,
-            driverName: dispatchInfo.driver_name || 'Pickup Team',
-            truckPlate: dispatchInfo.truck_plate || ''
-          },
-          rmaNumber: first?.rma_number || batchId,
-          isTestMode: testActive
-        });
-      } catch (smsErr) {
-        smsResult = { success: false, error: smsErr?.message || 'SMS fallback failed.' };
-      }
-    }
+    // Semaphore SMS fallback ONLY when customer has NO email (TO or CC), valid PH mobile, AND External Delivery Controls ON
+    const smsResult = await this._attemptExternalSmsFallback({
+      partyType: 'customer',
+      partyName: customerLabel,
+      emailType: 'customer_pickup_dispatch',
+      externalTo: extraTo,
+      externalCc: extraCc,
+      phone: resolvedContactPhone,
+      reports: list,
+      eventType: 'customer_pickup_dispatch',
+      templateData: {
+        rmaNumber: first?.rma_number || batchId,
+        batchId,
+        itemCount: list.length,
+        driverName: dispatchInfo.driver_name || 'Pickup Team',
+        truckPlate: dispatchInfo.truck_plate || ''
+      },
+      rmaNumber: first?.rma_number || batchId,
+      isTestMode: testActive
+    });
 
     return smsResult ? { ...emailResult, smsResult } : emailResult;
   },
@@ -4507,29 +4727,28 @@ export const notificationService = {
     });
     const emailResult = await res.json().catch(() => ({ success: res.ok }));
 
-    // Optional Semaphore SMS fallback ONLY when customer has no email and a valid PH mobile # is set
-    let smsResult = null;
-    if (extraTo.length === 0 && resolvedContactPhone) {
-      const totalRec = receiptSummary.reduce((sum, s) => sum + (Number(s.receivedQty) || 0), 0);
-      const totalExp = receiptSummary.reduce((sum, s) => sum + (Number(s.expectedQty) || 0), 0);
-      const qtySummary = totalExp > 0 ? `${totalRec}/${totalExp} pcs` : `${list.length} item(s)`;
-      try {
-        smsResult = await this.sendSmsNotification({
-          to: resolvedContactPhone,
-          eventType: 'customer_warehouse_arrived',
-          data: {
-            rmaNumber: first?.rma_number || batchId,
-            batchId,
-            itemCount: list.length,
-            qtySummary
-          },
-          rmaNumber: first?.rma_number || batchId,
-          isTestMode: testActive
-        });
-      } catch (smsErr) {
-        smsResult = { success: false, error: smsErr?.message || 'SMS fallback failed.' };
-      }
-    }
+    // Semaphore SMS fallback ONLY when customer has NO email (TO or CC), valid PH mobile, AND External Delivery Controls ON
+    const totalRec = receiptSummary.reduce((sum, s) => sum + (Number(s.receivedQty) || 0), 0);
+    const totalExp = receiptSummary.reduce((sum, s) => sum + (Number(s.expectedQty) || 0), 0);
+    const qtySummary = totalExp > 0 ? `${totalRec}/${totalExp} pcs` : `${list.length} item(s)`;
+    const smsResult = await this._attemptExternalSmsFallback({
+      partyType: 'customer',
+      partyName: customerLabel,
+      emailType: 'customer_warehouse_arrival',
+      externalTo: extraTo,
+      externalCc: extraCc,
+      phone: resolvedContactPhone,
+      reports: list,
+      eventType: 'customer_warehouse_arrival',
+      templateData: {
+        rmaNumber: first?.rma_number || batchId,
+        batchId,
+        itemCount: list.length,
+        qtySummary
+      },
+      rmaNumber: first?.rma_number || batchId,
+      isTestMode: testActive
+    });
 
     return smsResult ? { ...emailResult, smsResult } : emailResult;
   },
@@ -4545,7 +4764,8 @@ export const notificationService = {
     isTestMode = false,
     customRecipients = null,
     customerEmailTo = '',
-    customerEmailCc = ''
+    customerEmailCc = '',
+    customerContactPhone = ''
   } = {}) {
     const list = (Array.isArray(reports) ? reports : [reports]).filter(Boolean);
     if (list.length === 0) return { success: false, error: 'No RMAs provided.' };
@@ -4652,7 +4872,27 @@ export const notificationService = {
         } : {})
       })
     });
-    return res.json().catch(() => ({ success: res.ok }));
+    const emailResult = await res.json().catch(() => ({ success: res.ok }));
+
+    const smsResult = await this._attemptExternalSmsFallback({
+      partyType: 'customer',
+      partyName: customerLabel,
+      emailType: 'customer_claim_rejected',
+      externalTo: extraTo,
+      externalCc: extraCc,
+      phone: customerContactPhone,
+      reports: list,
+      eventType: 'customer_claim_rejected',
+      templateData: {
+        rmaNumber: first?.rma_number || 'RMA',
+        itemCount: list.length,
+        rejectionReason
+      },
+      rmaNumber: first?.rma_number || '',
+      isTestMode: testActive
+    });
+
+    return smsResult ? { ...emailResult, smsResult } : emailResult;
   },
 
   /**

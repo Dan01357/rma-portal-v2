@@ -7,11 +7,14 @@ import {
   Loader2,
   Trash2,
   Send,
-  Camera
+  Camera,
+  Smartphone
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
 import { getCustomerBranchKey } from '../utils/rmaHelpers';
+import { evaluateExternalSmsFallbackPolicy } from '../utils/externalEmailPolicy';
+import { formatPhMobileDisplay } from '../utils/smsHelpers';
 import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
 import EmailChipInput from './EmailChipInput';
 import CameraCaptureModal from './CameraCaptureModal';
@@ -58,6 +61,7 @@ export default function CustomerRejectClaimModal({
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [customerEmailTo, setCustomerEmailTo] = useState('');
   const [customerEmailCc, setCustomerEmailCc] = useState('');
+  const [customerContactPhone, setCustomerContactPhone] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -81,7 +85,15 @@ export default function CustomerRejectClaimModal({
     photoQueue.resetQueue([]);
     setCustomerEmailTo(first?.ai_document_metadata?.customer_pickup?.customer_email_to || first?.ae_email || '');
     setCustomerEmailCc(first?.ai_document_metadata?.customer_pickup?.customer_email_cc || '');
-  }, [isOpen, first?.id]);
+    const custName = first?.ai_document_metadata?.customer_pickup?.destination_name || first?.store_branch || first?.reporter_name || '';
+    const resolvedPhone = notificationService._resolvePartyFallbackPhone({
+      partyType: 'customer',
+      partyName: custName,
+      reports: list,
+      isTestMode: Boolean(isTestMode)
+    });
+    setCustomerContactPhone(resolvedPhone);
+  }, [isOpen, first?.id, isTestMode]);
 
   if (!isOpen || list.length === 0) return null;
 
@@ -133,15 +145,26 @@ export default function CustomerRejectClaimModal({
         { currentUser }
       );
 
-      await notificationService.sendCustomerClaimRejectedEmail({
+      const rejectRes = await notificationService.sendCustomerClaimRejectedEmail({
         reports: updatedReports,
         rejectionReason: effectiveReason,
         notes,
         proofPhotos: uploadedProofUrls,
         isTestMode: Boolean(isTestMode),
         customerEmailTo,
-        customerEmailCc
-      }).catch((err) => console.warn('Non-blocking reject claim email error:', err));
+        customerEmailCc,
+        customerContactPhone
+      }).catch((err) => {
+        console.warn('Non-blocking reject claim email error:', err);
+        return null;
+      });
+      if (rejectRes?.smsResult && !rejectRes.smsResult.skipped && updatedReports?.[0]) {
+        catalogService.appendSmsAuditEntry(
+          updatedReports[0],
+          rejectRes.smsResult,
+          currentUser?.name || 'Admin'
+        ).catch(() => {});
+      }
 
       onCompleted?.(updatedReports);
       onClose();
@@ -333,6 +356,45 @@ export default function CustomerRejectClaimModal({
               testId="reject-customer-email-cc"
             />
           </div>
+
+          {!customerEmailTo.trim() && !customerEmailCc.trim() && customerContactPhone && (() => {
+            const custLabel = first?.store_branch || first?.reporter_name || '';
+            const smsCheck = evaluateExternalSmsFallbackPolicy({
+              partyType: 'customer',
+              partyName: custLabel,
+              emailType: 'customer_claim_rejected',
+              externalEmails: [],
+              phoneNumber: customerContactPhone,
+              globalConfig: notificationService.getExternalEmailConfig(Boolean(isTestMode)),
+              customerDirectory: notificationService._readCachedCustomerDirectory(Boolean(isTestMode))
+            });
+            return (
+              <div
+                data-testid="reject-sms-fallback-notice"
+                className={`p-3 rounded-2xl border text-[11px] flex items-start gap-2 ${
+                  smsCheck.allowed
+                    ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                    : 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+                }`}
+              >
+                <Smartphone className="w-4 h-4 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-black">
+                    {smsCheck.allowed
+                      ? `No Customer Email — 1-Credit SMS Fallback Ready (${formatPhMobileDisplay(customerContactPhone)})`
+                      : `SMS Fallback Blocked (${formatPhMobileDisplay(customerContactPhone)})`}
+                  </span>
+                  <div className="text-[10.5px] opacity-90 mt-0.5">
+                    {smsCheck.allowed
+                      ? (isTestMode
+                          ? 'Test Mode: routes strictly to Test Sandbox Phone (0-credit dry-run if blank).'
+                          : 'Will send a concise <=160-char GSM-7 rejection notice via Semaphore Standard tier.')
+                      : smsCheck.reason}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Sticky Footer */}

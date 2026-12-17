@@ -1004,3 +1004,22 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 4. **Supabase Free-Tier Egress & Security Guardrails:**
    - `RECEIVING_API_BASE_URL` and `RECEIVING_API_KEY` are stored strictly in server-side env vars (`.env.local` + Vercel Environment Variables — never `VITE_*`).
    - Zero bulk sync and zero new Supabase tables: on-demand lookup with 5-minute in-memory LRU cache (250 SKUs), in-flight deduplication, 50 req/min rate-limit guard, and 4s fail-open timeout.
+
+
+---
+
+## Appendix: System-Wide Semaphore Standard-Tier SMS Fallback (Item #83)
+
+To ensure suppliers and customers without email addresses still receive timely RMA notifications while strictly minimizing SMS credit costs, Semaphore Standard-Tier SMS fallback (`POST https://api.semaphore.co/api/v4/messages`, 1 credit per `<= 160`-char GSM-7 ASCII message) is enforced across **all 7 Supplier-facing and 6 Customer-facing external notification flows**:
+
+1. **Email-Primary Cost-Saving Rule:**
+   - **Valid external email present + mobile number present** → **Email ONLY** (0 SMS credits spent).
+   - **No external email + valid PH mobile (`09XXXXXXXXX` / `+639XXXXXXXXX`)** → **1-credit SMS fallback** alongside normal internal staff email.
+   - **Neither email nor valid PH mobile** → no external SMS; internal staff emails still send normally.
+2. **Unified External Delivery Controls (`Settings → External Email Delivery Controls`):**
+   - External SMS strictly obeys the exact same 3-layer gate as external email: Global party master switch (`supplierExternalEmailsEnabled` / `customerExternalEmailsEnabled`), Per-notification-type toggle (including default-OFF `rma_auto_disposed`), and Per-contact `email_enabled` toggle in Supplier/Customer Directory.
+3. **Strict Test Mode Isolation:**
+   - In Test Mode, live supplier/customer mobile numbers are **never** texted. SMS routes exclusively to `test_sandbox_phone` with `[TEST] ` prefix, or runs as a **0-credit dry-run** when `test_sandbox_phone` is blank.
+4. **Covered Flows:**
+   - **7 Supplier Types:** `weekly_supplier_report`, `supplier_followup`, `pickup_debit_claim`, `pickup_replacement`, `followup_closed` (deduplicated against pickup SMS on same handover), `rma_auto_disposed` (default OFF), `supplier_invite`.
+   - **6 Customer Types:** `customer_pickup_dispatch`, `customer_warehouse_arrival`, `customer_credit_memo`, `customer_replacement`, `customer_claim_rejected`, `customer_invite`.

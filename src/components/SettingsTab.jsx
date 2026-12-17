@@ -812,7 +812,8 @@ export default function SettingsTab({
         to: target || '09170000000',
         eventType: 'test_ping',
         rmaNumber: 'RMA-TEST-SMS',
-        isTestMode: true
+        isTestMode: true,
+        skipPolicyCheck: true
       });
       if (res?.dryRun) {
         setSandboxPhoneFeedback({

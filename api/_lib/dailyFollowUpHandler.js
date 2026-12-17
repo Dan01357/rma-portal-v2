@@ -53,6 +53,12 @@ import {
   classifyAndFilterExternalRecipients,
   injectSuppressedExternalBanner
 } from '../../src/utils/externalEmailPolicy.js';
+import {
+  TEST_SANDBOX_PHONE_SETTINGS_KEY,
+  normalizePhMobileNumber,
+  buildRmaSmsTemplate
+} from '../../src/utils/smsHelpers.js';
+import { sendSemaphoreSmsInternal } from './semaphoreSmsHandler.js';
 
 const EMAIL_RECIPIENTS_KEY = 'email_recipients';
 const EMAIL_RECIPIENTS_BY_TYPE_KEY = 'email_recipients_by_type';
@@ -234,6 +240,7 @@ function buildDirectoryLookupMap(rawDir) {
     map.set(k, {
       emailToList: splitEmailStringOrList(entry.email_to || entry.supplier_email_to || ''),
       emailCcList: splitEmailStringOrList(entry.email_cc || entry.supplier_email_cc || ''),
+      contactPhone: normalizePhMobileNumber(entry.contact_phone || entry.contactPhone || entry.phone || ''),
       emailEnabled: entry.email_enabled !== false
     });
   }
@@ -286,6 +293,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const authorize = deps.authorizeCronOrAdmin || authorizeCronOrAdmin;
   const createSmtp = deps.createSmtpTransport || createSmtpTransport;
   const syncReplies = deps.syncEmailRepliesInternal || syncEmailRepliesInternal;
+  const sendSmsFn = deps.sendSmsFn || sendSemaphoreSmsInternal;
 
   if (!['GET', 'POST'].includes(req.method)) {
     res.setHeader('Allow', 'GET, POST');
@@ -364,6 +372,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         DAILY_FOLLOWUP_CONFIG_KEY,
         DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY,
         TEST_SANDBOX_EMAIL_KEY,
+        TEST_SANDBOX_PHONE_SETTINGS_KEY,
         SUPPLIER_DIRECTORY_KEY,
         TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
         CUSTOMER_DIRECTORY_SETTINGS_KEY,
@@ -977,9 +986,58 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         };
 
         try {
+          let disposeSmsResult = null;
+          const disposeSupplierPhone = disposeIsUnassigned
+            ? ''
+            : normalizePhMobileNumber(
+                disposeDirContact?.contactPhone ||
+                wf.party?.contactPhone ||
+                prevFollowUp.supplier_phone ||
+                ''
+              );
+          const disposeExternalEmails = [...disposeSupplierTo, ...disposeSupplierCc];
+
           if (!dryRun) {
+            if (disposeExternalEmails.length === 0 && disposeSupplierPhone) {
+              try {
+                const smsMsg = buildRmaSmsTemplate(
+                  'rma_auto_disposed',
+                  { rmaNumber },
+                  { isTestMode: effectiveTestRecord }
+                );
+                disposeSmsResult = await sendSmsFn(
+                  {
+                    to: disposeSupplierPhone,
+                    message: smsMsg,
+                    rmaNumber,
+                    isTestMode: effectiveTestRecord,
+                    partyType: 'supplier',
+                    partyName: disposeSupplierName,
+                    emailType: 'rma_auto_disposed',
+                    externalEmails: disposeExternalEmails
+                  },
+                  { preloadedSettings: settingsMap, supabaseClient: db }
+                );
+              } catch (smsErr) {
+                disposeSmsResult = { success: false, creditsUsed: 0, error: smsErr?.message || 'SMS fallback failed.' };
+              }
+            }
+
             const existingAudit = await fetchExistingAuditTrail(report);
             const nextAudit = [...existingAudit, autoDisposeAuditEntry];
+            if (disposeSmsResult && !disposeSmsResult.skipped) {
+              nextAudit.push({
+                timestamp: nowIso,
+                action: disposeSmsResult.dryRun ? 'SMS_DRY_RUN' : (disposeSmsResult.success ? 'SMS_SENT' : 'SMS_FAILED'),
+                stage: 'RESOLVED',
+                actor: auth.actor || '10-Day SLA Auto-Dispose',
+                note: disposeSmsResult.dryRun
+                  ? `SMS fallback dry-run (0 credits, auto-dispose): ${disposeSmsResult.reason || 'Test sandbox phone blank'}`
+                  : (disposeSmsResult.success
+                      ? `SMS fallback sent to ${disposeSmsResult.sentTo} (1 credit, auto-dispose)`
+                      : `SMS fallback failed: ${disposeSmsResult.error || 'Unknown error'}`)
+              });
+            }
             await safeUpdateRmaReport(report.id, {
               status: 'resolved',
               disposition: '5- Scrap / Dispose',
@@ -1020,6 +1078,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
             to: finalTo,
             cc: finalCc,
             subject: emailPayload.subject,
+            ...(disposeSmsResult ? { smsResult: disposeSmsResult } : {}),
             dryRun
           });
         } catch (err) {
@@ -1281,6 +1340,17 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
       };
 
       try {
+        let followUpSmsResult = null;
+        const followUpPartyPhone = isUnassigned
+          ? ''
+          : normalizePhMobileNumber(
+              dirContact?.contactPhone ||
+              wf.party?.contactPhone ||
+              prevFollowUp.supplier_phone ||
+              ''
+            );
+        const followUpExternalEmails = [...supplierTo, ...supplierCc];
+
         if (!dryRun && transporter && finalTo.length > 0) {
           const { smtpTo, smtpCc } = sanitizeSmtpRecipients(finalTo, finalCc, effectiveTestRecord);
           if (smtpTo.length > 0) {
@@ -1297,6 +1367,34 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
               text: emailPayload.text,
               ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
             });
+          }
+        }
+
+        if (!dryRun && followUpExternalEmails.length === 0 && followUpPartyPhone) {
+          try {
+            const smsMsg = buildRmaSmsTemplate(
+              'supplier_followup',
+              {
+                rmaNumber,
+                qtySummary: `${report.quantity || 1} ${report.unit_name || 'pc'}`
+              },
+              { isTestMode: effectiveTestRecord }
+            );
+            followUpSmsResult = await sendSmsFn(
+              {
+                to: followUpPartyPhone,
+                message: smsMsg,
+                rmaNumber,
+                isTestMode: effectiveTestRecord,
+                partyType: isSupplierStreamRma ? 'supplier' : 'customer',
+                partyName: isSupplierStreamRma ? supplierName : (report?.store_branch || report?.reporter_name || ''),
+                emailType: 'supplier_followup',
+                externalEmails: followUpExternalEmails
+              },
+              { preloadedSettings: settingsMap, supabaseClient: db }
+            );
+          } catch (smsErr) {
+            followUpSmsResult = { success: false, creditsUsed: 0, error: smsErr?.message || 'SMS fallback failed.' };
           }
         }
 
@@ -1348,6 +1446,19 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
               note: `Sent Step 2 10-Day Pickup Window notice (Day ${wf.calendarDay} of ${FOLLOW_UP_MAX_DAYS}, ${supplierName}${internalOnly ? ' — Internal Reminder' : ''}) to ${finalTo.join(', ')}${finalCc.length ? ` (CC: ${finalCc.join(', ')})` : ''}${simNoteTag}`
             }
           ];
+          if (followUpSmsResult && !followUpSmsResult.skipped) {
+            nextAudit.push({
+              timestamp: nowIso,
+              action: followUpSmsResult.dryRun ? 'SMS_DRY_RUN' : (followUpSmsResult.success ? 'SMS_SENT' : 'SMS_FAILED'),
+              stage: 'FOLLOW_UP',
+              actor: auth.actor || '10-Day SLA Milestone Scheduler',
+              note: followUpSmsResult.dryRun
+                ? `SMS fallback dry-run (0 credits, Step 2): ${followUpSmsResult.reason || 'Test sandbox phone blank'}`
+                : (followUpSmsResult.success
+                    ? `SMS fallback sent to ${followUpSmsResult.sentTo} (1 credit, Step 2)`
+                    : `SMS fallback failed: ${followUpSmsResult.error || 'Unknown error'}`)
+            });
+          }
 
           await safeUpdateRmaReport(report.id, {
             ai_document_metadata: nextMeta,
@@ -1368,6 +1479,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           testStepIntervalSeconds: wf.testStepIntervalSeconds,
           to: finalTo,
           cc: finalCc,
+          ...(followUpSmsResult ? { smsResult: followUpSmsResult } : {}),
           subject: emailPayload.subject,
           dryRun
         });

@@ -31,8 +31,15 @@ import {
   getExternalEmailConfigSettingsKey,
   parseExternalEmailConfig,
   classifyAndFilterExternalRecipients,
-  injectSuppressedExternalBanner
+  injectSuppressedExternalBanner,
+  evaluateExternalSmsFallbackPolicy
 } from '../../src/utils/externalEmailPolicy.js';
+import {
+  TEST_SANDBOX_PHONE_SETTINGS_KEY,
+  normalizePhMobileNumber,
+  buildRmaSmsTemplate
+} from '../../src/utils/smsHelpers.js';
+import { sendSemaphoreSmsInternal } from './semaphoreSmsHandler.js';
 import {
   WEEKLY_SUPPLIER_REPORT_CONFIG_KEY,
   TEST_WEEKLY_SUPPLIER_REPORT_CONFIG_KEY,
@@ -79,6 +86,7 @@ function buildSupplierDirLookup(rawDir) {
       supplierName: String(entry.supplier_name || entry.supplierName || '').trim(),
       emailToList: splitEmailStringOrList(entry.email_to || entry.supplier_email_to || ''),
       emailCcList: splitEmailStringOrList(entry.email_cc || entry.supplier_email_cc || ''),
+      contactPhone: normalizePhMobileNumber(entry.contact_phone || entry.contactPhone || entry.phone || ''),
       emailEnabled: entry.email_enabled !== false
     });
   }
@@ -227,6 +235,7 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
   const startedWallMs = Date.now();
   const db = deps.supabaseClient || supabase;
   const authorize = deps.authorizeCronOrAdmin || authorizeCronOrAdmin;
+  const sendSmsFn = deps.sendSmsFn || sendSemaphoreSmsInternal;
   const nowDate = deps.nowDate instanceof Date ? deps.nowDate : new Date();
   const nowIso = nowDate.toISOString();
 
@@ -294,6 +303,7 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
         intGlobalKey,
         intByTypeKey,
         'test_sandbox_email',
+        TEST_SANDBOX_PHONE_SETTINGS_KEY,
         'supplier_claims_store',
         'voided_supplier_claims_store',
         'replacement_ledger_meta_store'
@@ -597,6 +607,19 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
       finalText = `[TEST MODE - Weekly Consolidated Supplier RMA Report -> TO: ${deliveredTo.join(', ')}]\n\n${finalText}`;
     }
 
+    const intendedExternalEmails = [...intendedSupplierTo, ...intendedSupplierCc];
+    const supplierPhone = dirHit?.contactPhone || '';
+    const smsPolicy = evaluateExternalSmsFallbackPolicy({
+      partyType: 'supplier',
+      partyName: group.supplierName,
+      emailType: 'weekly_supplier_report',
+      externalEmails: intendedExternalEmails,
+      phoneNumber: supplierPhone,
+      globalConfig: extEmailConfig,
+      supplierDirectory: activeSupDirRaw,
+      customerDirectory: activeCustDirRaw
+    });
+
     const summaryEntry = {
       supplierName: group.supplierName,
       totalRmas: group.allItems.length,
@@ -612,11 +635,17 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
       replacementsCount: group.replacementsCount || 0,
       intendedSupplierTo,
       intendedSupplierCc,
+      supplierPhone,
       deliveredTo,
       deliveredCc,
       externalSuppressed: Boolean(policy.hasSuppressedExternal),
       suppressedExternalRecipients: policy.suppressedExternalEmails || [],
       suppressionReasons: policy.suppressionReasons || [],
+      smsFallback: {
+        eligible: smsPolicy.allowed,
+        reasonCode: smsPolicy.reasonCode,
+        reason: smsPolicy.reason || ''
+      },
       subject: content.subject,
       dateWindow: groupDateWindow,
       attachmentFilename: xlsxAttachment?.filename || null,
@@ -636,6 +665,44 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
           attachments: xlsxAttachment ? [xlsxAttachment] : []
         });
         summaryEntry.status = 'sent';
+
+        // Semaphore SMS fallback ONLY when supplier has NO email + valid PH mobile + External Delivery Controls ON
+        if (smsPolicy.allowed) {
+          try {
+            const smsMsg = buildRmaSmsTemplate(
+              'weekly_supplier_report',
+              {
+                periodLabel: groupDateWindow?.periodLabel || 'Weekly',
+                totalRmas: group.allItems.length,
+                pendingPickupCount: group.pendingPickup.length
+              },
+              { isTestMode }
+            );
+            const smsRes = await sendSmsFn(
+              {
+                to: supplierPhone,
+                message: smsMsg,
+                isTestMode,
+                partyType: 'supplier',
+                partyName: group.supplierName,
+                emailType: 'weekly_supplier_report',
+                externalEmails: intendedExternalEmails
+              },
+              { preloadedSettings: settingsMap, supabaseClient: db }
+            );
+            summaryEntry.smsFallback = {
+              ...summaryEntry.smsFallback,
+              ...smsRes
+            };
+          } catch (smsErr) {
+            summaryEntry.smsFallback = {
+              ...summaryEntry.smsFallback,
+              success: false,
+              creditsUsed: 0,
+              error: smsErr?.message || 'SMS fallback failed.'
+            };
+          }
+        }
       } catch (sendErr) {
         summaryEntry.status = 'error';
         summaryEntry.error = sendErr?.message || 'SMTP send failed';

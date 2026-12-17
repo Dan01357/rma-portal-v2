@@ -262,7 +262,7 @@ export default function ExternalEmailDeliveryCard({
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Master switches controlling whether emails are actually delivered to external Supplier or Customer addresses. When OFF, internal recipients still receive every email with a banner listing the intended external addresses.
+              Master switches controlling whether external emails (and Semaphore SMS fallbacks when a contact has no email and a valid PH mobile #) are delivered to external Supplier or Customer contacts. When OFF, internal recipients still receive every email with a banner listing the intended external addresses and external SMS is blocked (0 credits).
             </p>
           </div>
         </div>
@@ -335,7 +335,7 @@ export default function ExternalEmailDeliveryCard({
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-                  Master switch for external supplier delivery. Turn ON and choose individual email types below to control exactly which emails go to suppliers vs. internal only.
+                  Master switch for external supplier email &amp; SMS fallback delivery. Turn ON and choose individual notification types below.
                 </p>
               </div>
               <button
@@ -400,7 +400,7 @@ export default function ExternalEmailDeliveryCard({
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-                  Master switch for external customer delivery. Turn ON and choose individual email types below to control exactly which emails go to customers vs. internal only.
+                  Master switch for external customer email &amp; SMS fallback delivery. Turn ON and choose individual notification types below.
                 </p>
               </div>
               <button

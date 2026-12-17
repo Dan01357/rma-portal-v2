@@ -86,7 +86,8 @@ export function sanitizeGsm7SmsText(rawText, maxLen = MAX_SINGLE_SMS_CHARS) {
 }
 
 /**
- * Builds a concise, <= 160-character GSM-7 SMS message for RMA workflow events.
+ * Builds a concise, <= 160-character GSM-7 SMS message for ALL 7 supplier-facing and
+ * 6 customer-facing RMA workflow events (plus test_ping & generic status_update).
  * Always prepends `[TEST] ` when `isTestMode` is true and guarantees `result.length <= 160`.
  */
 export function buildRmaSmsTemplate(eventType, data = {}, { isTestMode = false } = {}) {
@@ -98,20 +99,68 @@ export function buildRmaSmsTemplate(eventType, data = {}, { isTestMode = false }
   const plate = String(data.truckPlate || '').trim();
   const driverPart = plate ? `${driver} (${plate})` : driver;
   const qtySummary = String(data.qtySummary || '').trim();
+  const claimRef = String(data.claimNumber || data.creditMemoNumber || '').trim();
+  const partyName = String(data.partyName || data.supplierName || data.customerName || '').trim();
+  const periodLabel = String(data.periodLabel || 'Weekly').trim();
+  const totalRmas = Number(data.totalRmas || 0);
+  const pendingCount = Number(data.pendingPickupCount ?? data.pendingCount ?? 0);
+  const closeReason = String(data.closeReason || '').trim().slice(0, 40);
+  const rejectReason = String(data.rejectionReason || '').trim().slice(0, 48);
+  const inviteUrl = String(data.inviteUrl || '').trim();
   const statusLabel = String(data.statusLabel || 'Updated').trim();
   const actionNote = String(data.actionNote || '').trim();
 
   let body = '';
   switch (String(eventType || '').trim().toLowerCase()) {
+    // --- 7 Supplier External Notification Types ---
+    case 'weekly_supplier_report':
+      body = `Pingcon RMA: Weekly summary (${periodLabel}) - ${totalRmas} RMA(s), ${pendingCount} pending pickup. Please coordinate with Pingcon RMA.`;
+      break;
+    case 'supplier_followup':
+    case 'rma_status':
+      body = `Pingcon RMA: ${refLabel}${qtySummary ? ` (${qtySummary})` : ''} ready for supplier pickup. Please schedule pickup within 10 days.`;
+      break;
+    case 'pickup_debit_claim':
+      body = `Pingcon RMA: Pickup confirmed for ${refLabel}${claimRef ? ` (${claimRef})` : ''}. Debit Claim recorded. Thank you.`;
+      break;
+    case 'pickup_replacement':
+      body = `Pingcon RMA: Exchange pickup confirmed for ${refLabel}${claimRef ? ` (${claimRef})` : ''}. Replacement recorded. Thank you.`;
+      break;
+    case 'followup_closed':
+      body = `Pingcon RMA: ${refLabel} case closed${closeReason ? ` (${closeReason})` : ''}. Thank you for coordinating with Pingcon.`;
+      break;
+    case 'rma_auto_disposed':
+    case 'auto_disposed':
+    case 'auto_dispose':
+      body = `Pingcon RMA: ${refLabel} unclaimed past 10-day window and auto-disposed per policy. Case closed.`;
+      break;
+    case 'supplier_invite':
+      body = `Pingcon Supplier RTV Portal${partyName ? ` (${partyName.slice(0, 24)})` : ''}: ${inviteUrl || 'Portal access ready. Contact Pingcon RMA.'}`;
+      break;
+
+    // --- 6 Customer External Notification Types ---
+    case 'customer_pickup_dispatch':
     case 'customer_pickup_dispatched':
       body = `Pingcon RMA: Pickup team ${driverPart} dispatched for ${refLabel}. Please prepare items for handover.`;
       break;
+    case 'customer_warehouse_arrival':
     case 'customer_warehouse_arrived':
       body = `Pingcon RMA: ${refLabel} arrived at Pingcon warehouse${qtySummary ? ` (${qtySummary})` : ''}. We will update you on resolution.`;
       break;
-    case 'supplier_followup':
-      body = `Pingcon RMA: ${refLabel}${qtySummary ? ` (${qtySummary})` : ''} ready for supplier pickup. Please schedule pickup within 10 days.`;
+    case 'customer_credit_memo':
+      body = `Pingcon RMA: Credit Memo issued for ${refLabel}${claimRef ? ` (${claimRef})` : ''}. Case resolved. Thank you.`;
       break;
+    case 'customer_replacement':
+      body = `Pingcon RMA: Replacement dispatched for ${refLabel}${claimRef ? ` (${claimRef})` : ''}. Case resolved. Thank you.`;
+      break;
+    case 'customer_claim_rejected':
+      body = `Pingcon RMA: Return claim ${refLabel} rejected${rejectReason ? ` (${rejectReason})` : ''}. Please contact Pingcon RMA.`;
+      break;
+    case 'customer_invite':
+      body = `Pingcon Return Portal${partyName ? ` (${partyName.slice(0, 24)})` : ''}: ${inviteUrl || 'Portal access ready. Contact Pingcon RMA.'}`;
+      break;
+
+    // --- Utility / Diagnostic ---
     case 'test_ping':
       body = `Pingcon RMA: Test SMS verified via Semaphore Standard tier (1 credit).`;
       break;

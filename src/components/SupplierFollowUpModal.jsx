@@ -35,6 +35,7 @@ import {
   formatPhMobileDisplay,
   buildRmaSmsTemplate
 } from '../utils/smsHelpers';
+import { evaluateExternalSmsFallbackPolicy } from '../utils/externalEmailPolicy';
 
 export default function SupplierFollowUpModal({
   isOpen,
@@ -360,6 +361,23 @@ export default function SupplierFollowUpModal({
   };
 
   const normalizedPhone = normalizePhMobileNumber(customerPhone);
+  const manualSmsPartyType = isSupplierStream ? 'supplier' : 'customer';
+  const manualSmsEmailType = isSupplierStream ? 'supplier_followup' : 'customer_pickup_dispatch';
+  const manualSmsExternalEmails = [
+    ...supplierEmailTo.split(/[,;\s]+/),
+    ...supplierEmailCc.split(/[,;\s]+/)
+  ].map((e) => e.trim()).filter((e) => e.includes('@'));
+  const manualSmsPolicy = evaluateExternalSmsFallbackPolicy({
+    partyType: manualSmsPartyType,
+    partyName: supplierName.trim() || (isSupplierStream ? report?.supplier_name : report?.store_branch) || '',
+    emailType: manualSmsEmailType,
+    externalEmails: manualSmsExternalEmails,
+    phoneNumber: normalizedPhone,
+    globalConfig: notificationService.getExternalEmailConfig(recordIsTest),
+    supplierDirectory: notificationService._readCachedSupplierDirectory(recordIsTest),
+    customerDirectory: notificationService._readCachedCustomerDirectory(recordIsTest)
+  });
+
   const smsPreviewText = normalizedPhone
     ? buildRmaSmsTemplate(
         isSupplierStream ? 'supplier_followup' : 'status_update',
@@ -378,6 +396,13 @@ export default function SupplierFollowUpModal({
       setFeedback({
         type: 'error',
         message: 'Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX) to send SMS.'
+      });
+      return;
+    }
+    if (!manualSmsPolicy.allowed) {
+      setFeedback({
+        type: 'error',
+        message: manualSmsPolicy.reason || 'External SMS fallback is blocked by delivery policy.'
       });
       return;
     }
@@ -413,10 +438,21 @@ export default function SupplierFollowUpModal({
         to: normalizedPhone,
         message: smsPreviewText,
         rmaNumber: report.rma_number,
-        isTestMode: recordIsTest
+        isTestMode: recordIsTest,
+        partyType: manualSmsPartyType,
+        partyName: cleanParty || (isSupplierStream ? report?.supplier_name : report?.store_branch) || '',
+        emailType: manualSmsEmailType,
+        externalEmails: manualSmsExternalEmails
       });
-      await catalogService.appendSmsAuditEntry(report, res, actorName);
-      if (res?.dryRun) {
+      if (!res?.skipped) {
+        await catalogService.appendSmsAuditEntry(report, res, actorName);
+      }
+      if (res?.skipped) {
+        setFeedback({
+          type: 'error',
+          message: res.reason || 'SMS skipped by External Delivery Controls (0 credits).'
+        });
+      } else if (res?.dryRun) {
         setFeedback({
           type: 'success',
           message: `Test Mode Dry-Run (0 credits): ${res.reason || 'Sandbox phone is blank.'}`
@@ -629,27 +665,31 @@ export default function SupplierFollowUpModal({
             />
           </div>
 
-          {/* Optional 1-Credit SMS Fallback Card (only shown when no Email TO is set and valid PH Mobile # is entered) */}
-          {!supplierEmailTo.trim() && normalizedPhone && (
+          {/* Optional 1-Credit SMS Fallback Card (only shown when no Email TO/CC is set and valid PH Mobile # is entered) */}
+          {!supplierEmailTo.trim() && !supplierEmailCc.trim() && normalizedPhone && (
             <div
               data-testid="followup-sms-fallback-card"
               className={`p-3 rounded-2xl border space-y-2 ${
-                recordIsTest
-                  ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200'
-                  : 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700 text-emerald-950 dark:text-emerald-200'
+                !manualSmsPolicy.allowed
+                  ? 'bg-slate-50/90 dark:bg-slate-900/60 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200'
+                  : recordIsTest
+                    ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200'
+                    : 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700 text-emerald-950 dark:text-emerald-200'
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-black text-[11px] flex items-center gap-1.5">
                   <Smartphone className="w-3.5 h-3.5 shrink-0" />
                   <span>
-                    No Email Set — SMS Fallback Ready ({formatPhMobileDisplay(normalizedPhone)})
+                    {manualSmsPolicy.allowed
+                      ? `No Email Set — SMS Fallback Ready (${formatPhMobileDisplay(normalizedPhone)})`
+                      : `SMS Fallback Blocked (${formatPhMobileDisplay(normalizedPhone)})`}
                   </span>
                 </div>
                 <button
                   type="button"
                   data-testid="followup-send-sms-btn"
-                  disabled={isSendingSms || isSaving}
+                  disabled={isSendingSms || isSaving || !manualSmsPolicy.allowed}
                   onClick={handleSendSmsUpdate}
                   className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
@@ -657,6 +697,14 @@ export default function SupplierFollowUpModal({
                   <span>{isSendingSms ? 'Sending...' : 'Send SMS Update (1 credit)'}</span>
                 </button>
               </div>
+              {!manualSmsPolicy.allowed && (
+                <div
+                  data-testid="followup-sms-blocked-reason"
+                  className="text-[10.5px] font-bold text-amber-800 dark:text-amber-300"
+                >
+                  Blocked by External Delivery Controls: {manualSmsPolicy.reason}
+                </div>
+              )}
               <div className="p-2 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700 font-mono text-[10.5px] text-slate-700 dark:text-slate-200 break-words">
                 {smsPreviewText}
               </div>

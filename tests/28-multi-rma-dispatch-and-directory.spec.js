@@ -69,7 +69,28 @@ function createDispatchDirectoryMock(page) {
           updated_at: '2026-12-16T01:00:00Z'
         }
       ],
-      test_customer_directory_store: []
+      test_customer_directory_store: [],
+      external_email_delivery_config: {
+        supplierExternalEmailsEnabled: true,
+        customerExternalEmailsEnabled: true,
+        supplierEmailTypes: {
+          weekly_supplier_report: true,
+          supplier_followup: true,
+          pickup_debit_claim: true,
+          pickup_replacement: true,
+          followup_closed: true,
+          rma_auto_disposed: false,
+          supplier_invite: true
+        },
+        customerEmailTypes: {
+          customer_pickup_dispatch: true,
+          customer_warehouse_arrival: true,
+          customer_credit_memo: true,
+          customer_replacement: true,
+          customer_claim_rejected: true,
+          customer_invite: true
+        }
+      }
     },
     reports: [
       {

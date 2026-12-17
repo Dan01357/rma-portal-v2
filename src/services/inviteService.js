@@ -1,5 +1,22 @@
 import { supabase } from '../supabaseClient';
 import { formatDateTimeYmdHm, formatTestEmailSubject } from '../utils/rmaHelpers';
+import {
+  getExternalEmailConfigStorageKey,
+  parseExternalEmailConfig,
+  evaluateExternalSmsFallbackPolicy
+} from '../utils/externalEmailPolicy';
+import {
+  SUPPLIER_DIRECTORY_STORAGE_KEY,
+  TEST_SUPPLIER_DIRECTORY_STORAGE_KEY,
+  CUSTOMER_DIRECTORY_STORAGE_KEY,
+  TEST_CUSTOMER_DIRECTORY_STORAGE_KEY,
+  parseSupplierDirectoryValue
+} from '../utils/supplierDirectoryHelpers';
+import {
+  TEST_SANDBOX_PHONE_STORAGE_KEY,
+  normalizePhMobileNumber,
+  buildRmaSmsTemplate
+} from '../utils/smsHelpers';
 
 const SETTINGS_KEY = 'customer_rma_invites_store';
 const LOCAL_STORAGE_KEY = 'rma_customer_invites_v1';
@@ -954,6 +971,58 @@ export const inviteService = {
     if (!res.ok) {
       const errText = await res.text();
       throw new Error(`Failed to send invite email (${res.status}): ${errText}`);
+    }
+
+    // Unified SMS fallback evaluation for supplier_invite / customer_invite (non-editor).
+    // Standard Google OAuth invites always carry authorized_email -> Rule 1 skips SMS (0 credits).
+    if (!isEditor && typeof window !== 'undefined') {
+      try {
+        const partyType = isSupplierRtv ? 'supplier' : 'customer';
+        const inviteTypeKey = isSupplierRtv ? 'supplier_invite' : 'customer_invite';
+        const extCfg = parseExternalEmailConfig(localStorage.getItem(getExternalEmailConfigStorageKey(isTestInv)));
+        const supDir = parseSupplierDirectoryValue(
+          localStorage.getItem(isTestInv ? TEST_SUPPLIER_DIRECTORY_STORAGE_KEY : SUPPLIER_DIRECTORY_STORAGE_KEY)
+        );
+        const custDir = parseSupplierDirectoryValue(
+          localStorage.getItem(isTestInv ? TEST_CUSTOMER_DIRECTORY_STORAGE_KEY : CUSTOMER_DIRECTORY_STORAGE_KEY)
+        );
+        const invitePhone = normalizePhMobileNumber(invite?.contact_phone || invite?.contactPhone || '');
+        const policy = evaluateExternalSmsFallbackPolicy({
+          partyType,
+          partyName: entityLabel,
+          emailType: inviteTypeKey,
+          externalEmails: [primaryEmail, ...ccEmails].filter(Boolean),
+          phoneNumber: invitePhone,
+          globalConfig: extCfg,
+          supplierDirectory: supDir,
+          customerDirectory: custDir
+        });
+        if (policy.allowed) {
+          const sandboxPhone = isTestInv
+            ? normalizePhMobileNumber(localStorage.getItem(TEST_SANDBOX_PHONE_STORAGE_KEY) || '')
+            : '';
+          const smsMsg = buildRmaSmsTemplate(
+            inviteTypeKey,
+            { partyName: entityLabel, inviteUrl },
+            { isTestMode: isTestInv }
+          );
+          await fetch('/api/send-email?action=send-sms', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'send-sms',
+              to: policy.normalizedPhone,
+              message: smsMsg,
+              isTestMode: isTestInv,
+              sandboxPhone,
+              partyType,
+              partyName: entityLabel,
+              emailType: inviteTypeKey,
+              externalEmails: []
+            })
+          }).catch(() => {});
+        }
+      } catch {}
     }
 
     return true;

@@ -2322,3 +2322,24 @@ Each test scenario defines:
 ## Batch 2026-12-17D: Email-Only Reporter Contact, Latest-Delivery Supplier Auto-Assignment & Egress-Safe Scoped Report Counts
 - [ ] **TC-EMAIL-01 (Public Portal Email-Only Contact & `Mail` Icon):** Open Public Portal → verify Section 3/4 reporter contact displays the **`Mail`** icon (no `Phone` icon), `type="email"`, and `"Email Address *"` placeholder. Enter a phone number (e.g., `09171234567`) → confirm inline error appears, `localStorage` does not persist it, and submission is blocked until a valid email address is entered.
 - [ ] **TC-SCOPE-01 (Stable `Supplier RTVs` KPI & Lazy-Loaded Archive/Trash + Sandbox):** Open Admin in Live Mode → verify the **Supplier RTVs** KPI count stays stable even after creating new Test Mode RMAs or archiving/trashing records. Confirm **Archive & Trash** and **Test Mode Sandbox** sidebar badges display accurate counts immediately (via zero-byte `HEAD` queries) while their row payloads only fetch when those tabs are clicked.
+
+
+---
+
+## Section: System-Wide Semaphore SMS Fallback Verification (Item #83)
+
+- [ ] **TC-SMS-01 (Email-Primary Cost Guard — No Double-Spend)**
+  * **Action**: Trigger any external supplier or customer notification (e.g., Customer Claim Rejected, Dispatch Pickup, Supplier Pickup, Weekly Report) for a contact that has BOTH a valid email address and a valid PH mobile (`09XXXXXXXXX`).
+  * **Expected Behavior**: Email is dispatched normally; **zero** Semaphore SMS requests are fired (0 credits spent).
+
+- [ ] **TC-SMS-02 (No-Email + Valid PH Mobile + External Toggles ON)**
+  * **Action**: Clear email for a contact with a valid PH mobile (`+63 917-XXX-XXXX` normalized to `0917XXXXXXX`), ensure Global party toggle, per-type toggle, and Directory contact toggle are ON, and trigger the workflow.
+  * **Expected Behavior**: Internal staff email sends normally AND a concise `<= 160`-char pure GSM-7 ASCII SMS is dispatched (1 Semaphore Standard credit) with an audit trail entry recorded on the RMA.
+
+- [ ] **TC-SMS-03 (External Delivery Controls Enforcement — Toggle OFF)**
+  * **Action**: Turn OFF either the Global Supplier/Customer switch, the specific notification type toggle (e.g. `rma_auto_disposed` default OFF or `customer_claim_rejected`), or the per-contact toggle in Supplier/Customer Directory.
+  * **Expected Behavior**: External SMS is strictly blocked (0 Semaphore calls, 0 credits) and modals display the exact policy block reason.
+
+- [ ] **TC-SMS-04 (Strict Test Mode Sandbox Phone Isolation)**
+  * **Action**: In Test Mode with `Test Mode Sandbox Phone Number` blank, trigger an SMS fallback; then configure a sandbox number and trigger again.
+  * **Expected Behavior**: Blank sandbox phone runs as a **0-credit dry-run** (Semaphore API not called). Configured sandbox phone routes strictly to the sandbox number with `[TEST] ` prefix and **never** texts any Live directory mobile number.

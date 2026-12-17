@@ -24,6 +24,8 @@ import {
   formatReceivingDeliveredDateYmd
 } from './receivingLookupHelpers.js';
 
+import { normalizePhMobileNumber } from './smsHelpers.js';
+
 export const FOLLOW_UP_MAX_DAYS = 10;
 export const DEFAULT_SANDBOX_EMAIL = 'mgan@pingconmarketing.com';
 export const DEFAULT_MATRIX_SEND_TIME_PHT = '13:00';
@@ -253,11 +255,15 @@ export function buildSupplierDirectoryMap(rawDirectory) {
     if (!key) continue;
     const to = splitEmailStringOrList(entry.email_to ?? entry.emailTo ?? entry.email);
     const cc = splitEmailStringOrList(entry.email_cc ?? entry.emailCc).filter((e) => !to.includes(e));
-    if (to.length > 0 || cc.length > 0) {
+    const contactPhone = normalizePhMobileNumber(
+      entry.contact_phone ?? entry.contactPhone ?? entry.phone ?? entry.mobile ?? ''
+    );
+    if (to.length > 0 || cc.length > 0 || contactPhone) {
       map.set(key, {
         supplierName: String(entry.supplier_name || entry.name || '').trim(),
         emailToList: to,
-        emailCcList: cc
+        emailCcList: cc,
+        contactPhone
       });
     }
   }
@@ -326,6 +332,13 @@ export function resolveReportPartyAndEmails(report, catalogProducts = [], option
       customerEmailCc: custEmailCc,
       toEmails: custToEmails,
       ccEmails: custCcEmails,
+      contactPhone: normalizePhMobileNumber(
+        customerPickup.destination_contact_phone ||
+        pickup.customer_phone ||
+        followUp.customer_phone ||
+        meta.contact_phone ||
+        ''
+      ),
       aeEmail: String(report?.ae_email || '').trim().toLowerCase(),
       pickupMeta: pickup,
       followUpMeta: followUp,
@@ -386,6 +399,15 @@ export function resolveReportPartyAndEmails(report, catalogProducts = [], option
   const ccEmails = hasValidSupplier
     ? splitEmailStringOrList(supplierEmailCc).filter((e) => !toEmails.includes(e))
     : [];
+  const contactPhone = !hasValidSupplier
+    ? ''
+    : normalizePhMobileNumber(
+        options.supplierPhone ||
+        followUp.supplier_phone ||
+        pickup.supplier_phone ||
+        dirContact?.contactPhone ||
+        ''
+      );
 
   return {
     supplierName: supplierName || 'Pending Assignment',
@@ -396,6 +418,7 @@ export function resolveReportPartyAndEmails(report, catalogProducts = [], option
     supplierEmailCc,
     toEmails,
     ccEmails,
+    contactPhone,
     aeEmail: String(report?.ae_email || '').trim().toLowerCase(),
     pickupMeta: pickup,
     followUpMeta: followUp,

@@ -18,6 +18,7 @@ import {
   parseSupplierDirectoryValue,
   splitDirectoryEmails
 } from './supplierDirectoryHelpers.js';
+import { normalizePhMobileNumber } from './smsHelpers.js';
 
 export const EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY = 'external_email_delivery_config';
 export const TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY = 'test_external_email_delivery_config';
@@ -278,6 +279,7 @@ function indexDirectory(rawDirectory, nameFields = ['supplier_name', 'supplierNa
   const list = parseSupplierDirectoryValue(rawDirectory);
   const byName = new Map();
   const byEmail = new Map();
+  const byPhone = new Map();
 
   for (const entry of list) {
     if (!entry || typeof entry !== 'object') continue;
@@ -293,10 +295,14 @@ function indexDirectory(rawDirectory, nameFields = ['supplier_name', 'supplierNa
     const toList = normalizeEmailList(entry.email_to ?? entry.supplier_email_to ?? entry.customer_email_to ?? '');
     const ccList = normalizeEmailList(entry.email_cc ?? entry.supplier_email_cc ?? entry.customer_email_cc ?? '');
     const contactEmail = normalizeEmailList(entry.contact_email ?? entry.contactEmail ?? '');
+    const contactPhone = normalizePhMobileNumber(
+      entry.contact_phone ?? entry.contactPhone ?? entry.phone ?? entry.mobile ?? ''
+    );
     const record = {
       name: rawName,
       nameKey,
       emailEnabled,
+      contactPhone,
       emails: Array.from(new Set([...toList, ...ccList, ...contactEmail]))
     };
 
@@ -310,9 +316,180 @@ function indexDirectory(rawDirectory, nameFields = ['supplier_name', 'supplierNa
         byEmail.set(email, record);
       }
     }
+    if (contactPhone) {
+      const existingPhone = byPhone.get(contactPhone);
+      if (!existingPhone || (!record.emailEnabled && existingPhone.emailEnabled)) {
+        byPhone.set(contactPhone, record);
+      }
+    }
   }
 
-  return { byName, byEmail };
+  return { byName, byEmail, byPhone };
+}
+
+/**
+ * Evaluates whether an external Semaphore SMS fallback is allowed for a Supplier or Customer event.
+ *
+ * Enforces ALL core business & cost-saving rules:
+ * 1. Email is ALWAYS primary: if ANY valid external email address exists -> SKIP SMS (0 credits).
+ * 2. Valid PH mobile number (`09XXXXXXXXX` / `+639XXXXXXXXX`) required -> otherwise SKIP SMS.
+ * 3. Exact same External Delivery Controls as email:
+ *    - Global party toggle (`supplierExternalEmailsEnabled` / `customerExternalEmailsEnabled`) must be ON.
+ *    - Per-notification-type toggle (`supplierEmailTypes` / `customerEmailTypes`) must be ON.
+ *    - Per-contact toggle (`email_enabled !== false`) in Supplier/Customer Directory must be ON.
+ */
+export function evaluateExternalSmsFallbackPolicy({
+  partyType = '', // 'supplier' | 'customer' | 'internal' | ''
+  partyName = '',
+  emailType = '',
+  externalEmails = [],
+  phoneNumber = '',
+  globalConfig = DEFAULT_EXTERNAL_EMAIL_CONFIG,
+  supplierDirectory = [],
+  customerDirectory = []
+} = {}) {
+  const cfg = parseExternalEmailConfig(globalConfig);
+  const cleanType = String(emailType || '').trim().toLowerCase();
+  const normalizedPartyType = String(partyType || '').trim().toLowerCase();
+  const effectivePartyType =
+    normalizedPartyType === 'supplier' || normalizedPartyType === 'customer' || normalizedPartyType === 'internal'
+      ? normalizedPartyType
+      : (CUSTOMER_FACING_EMAIL_TYPES.has(cleanType)
+          ? 'customer'
+          : (SUPPLIER_FACING_EMAIL_TYPES.has(cleanType) ? 'supplier' : ''));
+
+  const cleanExternalEmails = normalizeEmailList(externalEmails);
+  const normalizedPhone = normalizePhMobileNumber(phoneNumber);
+
+  // Rule 1: Email is ALWAYS the primary channel. Never send SMS if an external email exists.
+  if (cleanExternalEmails.length > 0) {
+    return {
+      allowed: false,
+      reasonCode: 'EMAIL_PRESENT',
+      reason: 'External email address is present — sending email only (SMS skipped to save credits).',
+      normalizedPhone,
+      canonicalType: normalizeExternalEmailTypeKey(cleanType, effectivePartyType),
+      partyType: effectivePartyType
+    };
+  }
+
+  // Rule 2: Must have a valid PH mobile number.
+  if (!normalizedPhone) {
+    return {
+      allowed: false,
+      reasonCode: 'NO_VALID_MOBILE',
+      reason: 'No valid PH mobile number (09XXXXXXXXX / +639XXXXXXXXX) available for SMS fallback.',
+      normalizedPhone: '',
+      canonicalType: normalizeExternalEmailTypeKey(cleanType, effectivePartyType),
+      partyType: effectivePartyType
+    };
+  }
+
+  if (effectivePartyType !== 'supplier' && effectivePartyType !== 'customer') {
+    return {
+      allowed: false,
+      reasonCode: 'INTERNAL_ONLY',
+      reason: 'Internal-only notification type — external SMS fallback does not apply.',
+      normalizedPhone,
+      canonicalType: '',
+      partyType: effectivePartyType
+    };
+  }
+
+  const canonicalType = normalizeExternalEmailTypeKey(cleanType, effectivePartyType);
+  const partyNameKey = normalizeSupplierDirectoryKey(partyName);
+
+  if (effectivePartyType === 'supplier') {
+    if (!cfg.supplierExternalEmailsEnabled) {
+      return {
+        allowed: false,
+        reasonCode: 'GLOBAL_TOGGLE_OFF',
+        reason: 'Global External Supplier Notifications is disabled in Settings',
+        normalizedPhone,
+        canonicalType,
+        partyType: 'supplier'
+      };
+    }
+    if (canonicalType && cfg.supplierEmailTypes[canonicalType] === false) {
+      const typeLabel = SUPPLIER_TYPE_LABEL_MAP.get(canonicalType) || canonicalType;
+      return {
+        allowed: false,
+        reasonCode: 'TYPE_TOGGLE_OFF',
+        reason: `External Supplier Notifications disabled for "${typeLabel}" in Settings`,
+        normalizedPhone,
+        canonicalType,
+        partyType: 'supplier'
+      };
+    }
+    const supIdx = indexDirectory(supplierDirectory, ['supplier_name', 'supplierName']);
+    const namedRec = partyNameKey ? supIdx.byName.get(partyNameKey) : null;
+    const phoneRec = supIdx.byPhone.get(normalizedPhone) || null;
+    if ((namedRec && namedRec.emailEnabled === false) || (phoneRec && phoneRec.emailEnabled === false)) {
+      const label = namedRec?.name || phoneRec?.name || partyName || 'this supplier';
+      return {
+        allowed: false,
+        reasonCode: 'CONTACT_TOGGLE_OFF',
+        reason: `External notifications disabled for supplier "${label}" in Supplier Directory`,
+        normalizedPhone,
+        canonicalType,
+        partyType: 'supplier'
+      };
+    }
+    return {
+      allowed: true,
+      reasonCode: 'ALLOWED',
+      reason: '',
+      normalizedPhone,
+      canonicalType,
+      partyType: 'supplier'
+    };
+  }
+
+  // Customer party
+  if (!cfg.customerExternalEmailsEnabled) {
+    return {
+      allowed: false,
+      reasonCode: 'GLOBAL_TOGGLE_OFF',
+      reason: 'Global External Customer Notifications is disabled in Settings',
+      normalizedPhone,
+      canonicalType,
+      partyType: 'customer'
+    };
+  }
+  if (canonicalType && cfg.customerEmailTypes[canonicalType] === false) {
+    const typeLabel = CUSTOMER_TYPE_LABEL_MAP.get(canonicalType) || canonicalType;
+    return {
+      allowed: false,
+      reasonCode: 'TYPE_TOGGLE_OFF',
+      reason: `External Customer Notifications disabled for "${typeLabel}" in Settings`,
+      normalizedPhone,
+      canonicalType,
+      partyType: 'customer'
+    };
+  }
+  const custIdx = indexDirectory(customerDirectory, ['customer_name', 'customerName', 'store_branch']);
+  const namedRec = partyNameKey ? custIdx.byName.get(partyNameKey) : null;
+  const phoneRec = custIdx.byPhone.get(normalizedPhone) || null;
+  if ((namedRec && namedRec.emailEnabled === false) || (phoneRec && phoneRec.emailEnabled === false)) {
+    const label = namedRec?.name || phoneRec?.name || partyName || 'this customer';
+    return {
+      allowed: false,
+      reasonCode: 'CONTACT_TOGGLE_OFF',
+      reason: `External notifications disabled for customer "${label}" in Customer Directory`,
+      normalizedPhone,
+      canonicalType,
+      partyType: 'customer'
+    };
+  }
+
+  return {
+    allowed: true,
+    reasonCode: 'ALLOWED',
+    reason: '',
+    normalizedPhone,
+    canonicalType,
+    partyType: 'customer'
+  };
 }
 
 /**

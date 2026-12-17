@@ -1537,8 +1537,9 @@ export default function SimpleSupplierRtvWizardModal({
             ? `Generating consolidated PDF & emailing for ${dbUpdatedList.length} RMAs...`
             : 'Generating PDF form & dispatching email notification...'
         );
+        let pickupSmsDispatched = false;
         try {
-          await notificationService.sendRmaLifecycleNotification({
+          const pickupEmailRes = await notificationService.sendRmaLifecycleNotification({
             eventType: isExchangeOutcome ? 'pickup_replacement' : 'pickup_debit_claim',
             report: dbUpdatedList[0],
             reports: dbUpdatedList,
@@ -1549,24 +1550,39 @@ export default function SimpleSupplierRtvWizardModal({
             customRecipients: wizardCustomRecipients,
             customRecipientsIsTest: isTest
           });
+          if (pickupEmailRes?.smsResult && !pickupEmailRes.smsResult.skipped) {
+            pickupSmsDispatched = true;
+            if (dbUpdatedList[0]) {
+              catalogService.appendSmsAuditEntry(
+                dbUpdatedList[0],
+                pickupEmailRes.smsResult,
+                cleanProcessedBy
+              ).catch(() => {});
+            }
+          }
         } catch (mailErr) {
           console.warn('Non-blocking error sending pickup notification email:', mailErr);
         }
 
         // Step 4 (RMA Closed): Send Thank You / Case Closed email once on first-time Supplier RTV pickup
+        // (Skip second SMS fallback if pickup resolution already dispatched SMS for this handover.)
         if (isSupplierStream && firstTimeSupplierPickupIds.size > 0) {
           const newlyClosedReps = dbUpdatedList.filter((r) => firstTimeSupplierPickupIds.has(r.id));
           for (const closedRep of newlyClosedReps) {
             try {
-              await notificationService.sendCaseClosedThankYouEmail({
+              const closeRes = await notificationService.sendCaseClosedThankYouEmail({
                 report: closedRep,
                 allReports,
                 catalogProducts,
                 actorName: cleanProcessedBy,
                 pickedUpBy: driverName.trim() || cleanProcessedBy,
                 closeReason: `${activeOpt.title}${resolvedClaimNumber ? ` (${resolvedClaimNumber})` : ''}`,
-                isTestMode: isTest
+                isTestMode: isTest,
+                skipSmsFallback: pickupSmsDispatched
               });
+              if (!pickupSmsDispatched && closeRes?.smsResult && !closeRes.smsResult.skipped) {
+                catalogService.appendSmsAuditEntry(closedRep, closeRes.smsResult, cleanProcessedBy).catch(() => {});
+              }
             } catch (closeMailErr) {
               console.warn('Non-blocking error sending Step 4 Case Closed Thank You email:', closeMailErr);
             }
