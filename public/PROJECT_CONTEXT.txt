@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-17T07:16:46.684Z
+Generated At: 2026-12-17T07:51:58.780Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -130,6 +130,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 4adf4c852b38718e162992cbb0eb92d771cb81da9fe5606a2f42b9312019b224.json
 │   │   │   │   │   │           ├── 4be5dd26e1334882bb91550a1dbc36c87c415e0bdd2b879e0fc3a186455be101.json
 │   │   │   │   │   │           ├── 4d4154add1956ecac5ab670f9964ce10b348479777c78f09b2da85b3f1116868.json
+│   │   │   │   │   │           ├── 4fc6190f82db56c6e9e3f2a6354ac2561985166a0094aba71082dddd1e4d862b.json
 │   │   │   │   │   │           ├── 50b5820f012f6c8a46705e42ec9416c6fdcae23664f18f6838ab6052a4eda2b3.json
 │   │   │   │   │   │           ├── 5358ed8ac9075265326c25d06c16fcdd43584b8565c613d605b666ec189bf32d.json
 │   │   │   │   │   │           ├── 5371065e5bf5b387c6b6e9e276360ebba44b2210a264cb168901350f8a69c917.json
@@ -142,6 +143,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 791e96b3b305f16d58caa3d4ecb96c764b5e874a7d1e1e3c34d48a59b2a8ffd5.json
 │   │   │   │   │   │           ├── 7c259196613fd839a816616cf4b82b993282ff1cc770fa827e428e9385624d3e.json
 │   │   │   │   │   │           ├── 7ed72d82d52e4b4a6d57e62b90e1b7f6d9979ad18dd220d50816b352863875d7.json
+│   │   │   │   │   │           ├── 7f4f4c2e7fcc767ae479c671de23ee5f415dd02dd628b954d92b3c7ace4ed7a2.json
 │   │   │   │   │   │           ├── 7fcebc7bceb7a6e2d368d87aa5f14429b57b45eac874f0ec449dab490e2e1b21.json
 │   │   │   │   │   │           ├── 802eda122218fa3ce35c89506a58de270635e42e2c4d2d1173b624a4580c4835.json
 │   │   │   │   │   │           ├── 8517dc75cbe232c018dda5bd060a9feaf070b1d4d27b325ca4fd61a476b4dc19.json
@@ -169,6 +171,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── bb9231239a6ec3e4397c7dc5bc05314bfa4c2f6463b1eda3fb542d7b21d5ec3c.json
 │   │   │   │   │   │           ├── c831b58af7a6ae0542616553a8031642fae998d78cc125f66679bddf35adaa5a.json
 │   │   │   │   │   │           ├── cb768bfe940e7e2494fa091f0ef1d409ad8172cf42548a59eab5717a0f86d8df.json
+│   │   │   │   │   │           ├── cfc589ae5eb287b9ef693ec6c87136d84d91fef4caac3512f2c1b90b7660e933.json
 │   │   │   │   │   │           ├── d11d30d8eb32afc4fc8215c706acef9cd5f769d2f64a672a9f926617969eeecd.json
 │   │   │   │   │   │           ├── d1a469153fa375f91fa323ed4537980c2ecd22c933124dece7c0e4946142116d.json
 │   │   │   │   │   │           ├── d333d14355d60b12f8d2ab26f54f52933aa4ba4bb9cd55d7ae67cdf8d16ca0f1.json
@@ -203,7 +206,6 @@ rma-portal-v2/
 │   │   ├── .graphify_labels.pending.json
 │   │   ├── .graphify_partition_cache.json
 │   │   ├── .graphify_root
-│   │   ├── .rebuild.lock
 │   │   ├── GRAPH_REPORT.md
 │   │   ├── graph.html
 │   │   ├── graph.json
@@ -43645,7 +43647,7 @@ import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
 import { getCustomerBranchKey } from '../utils/rmaHelpers';
 import { evaluateExternalSmsFallbackPolicy } from '../utils/externalEmailPolicy';
-import { formatPhMobileDisplay } from '../utils/smsHelpers';
+import { normalizePhMobileNumber, formatPhMobileDisplay } from '../utils/smsHelpers';
 import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
 import EmailChipInput from './EmailChipInput';
 import CameraCaptureModal from './CameraCaptureModal';
@@ -43758,6 +43760,11 @@ export default function CustomerRejectClaimModal({
       setErrorMsg('Please enter the reason why this claim is being rejected.');
       return;
     }
+    const cleanPhone = normalizePhMobileNumber(customerContactPhone);
+    if (customerContactPhone.trim() && !cleanPhone) {
+      setErrorMsg('Invalid Philippine mobile number. Use 09XXXXXXXXX or +639XXXXXXXXX (or leave blank).');
+      return;
+    }
     setIsSubmitting(true);
     setErrorMsg('');
     try {
@@ -43784,7 +43791,7 @@ export default function CustomerRejectClaimModal({
         isTestMode: Boolean(isTestMode),
         customerEmailTo,
         customerEmailCc,
-        customerContactPhone
+        customerContactPhone: cleanPhone
       }).catch((err) => {
         console.warn('Non-blocking reject claim email error:', err);
         return null;
@@ -43988,17 +43995,39 @@ export default function CustomerRejectClaimModal({
             />
           </div>
 
-          {!customerEmailTo.trim() && !customerEmailCc.trim() && customerContactPhone && (() => {
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+              <span className="inline-flex items-center gap-1">
+                <Smartphone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Customer Mobile # for SMS Fallback (Optional)</span>
+              </span>
+            </label>
+            <input
+              type="tel"
+              data-testid="reject-customer-phone-input"
+              value={customerContactPhone}
+              onChange={(e) => {
+                setCustomerContactPhone(e.target.value);
+                if (errorMsg) setErrorMsg('');
+              }}
+              placeholder="09171234567 or +639171234567"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
+            />
+          </div>
+
+          {!customerEmailTo.trim() && !customerEmailCc.trim() && normalizePhMobileNumber(customerContactPhone) && (() => {
             const custLabel = first?.store_branch || first?.reporter_name || '';
+            const normPhone = normalizePhMobileNumber(customerContactPhone);
             const smsCheck = evaluateExternalSmsFallbackPolicy({
               partyType: 'customer',
               partyName: custLabel,
               emailType: 'customer_claim_rejected',
               externalEmails: [],
-              phoneNumber: customerContactPhone,
+              phoneNumber: normPhone,
               globalConfig: notificationService.getExternalEmailConfig(Boolean(isTestMode)),
               customerDirectory: notificationService._readCachedCustomerDirectory(Boolean(isTestMode))
             });
+            const testSandboxPhone = isTestMode ? notificationService.getTestSandboxPhone() : '';
             return (
               <div
                 data-testid="reject-sms-fallback-notice"
@@ -44012,13 +44041,15 @@ export default function CustomerRejectClaimModal({
                 <div>
                   <span className="font-black">
                     {smsCheck.allowed
-                      ? `No Customer Email — 1-Credit SMS Fallback Ready (${formatPhMobileDisplay(customerContactPhone)})`
-                      : `SMS Fallback Blocked (${formatPhMobileDisplay(customerContactPhone)})`}
+                      ? `No Customer Email — 1-Credit SMS Fallback Ready (${formatPhMobileDisplay(normPhone)})`
+                      : `SMS Fallback Blocked (${formatPhMobileDisplay(normPhone)})`}
                   </span>
                   <div className="text-[10.5px] opacity-90 mt-0.5">
                     {smsCheck.allowed
                       ? (isTestMode
-                          ? 'Test Mode: routes strictly to Test Sandbox Phone (0-credit dry-run if blank).'
+                          ? (testSandboxPhone
+                              ? `Test Mode: routes real [TEST] SMS to Sandbox Phone ${formatPhMobileDisplay(testSandboxPhone)}.`
+                              : 'Test Mode: Sandbox Phone in Settings is blank (0-credit dry-run). Save your phone # in Settings to receive real [TEST] SMS.')
                           : 'Will send a concise <=160-char GSM-7 rejection notice via Semaphore Standard tier.')
                       : smsCheck.reason}
                   </div>
@@ -72659,7 +72690,7 @@ import {
   X, Banknote, RefreshCw, Trash2, PackageCheck, Truck, Camera,
   Upload, CheckCircle2, AlertTriangle, Loader2, FileCheck2, Sparkles,
   ArrowLeft, ArrowRight, ArrowRightLeft, Building2, UserCheck, Settings2, Clock, Mail,
-  Plus, Search
+  Plus, Search, Smartphone
 } from 'lucide-react';
 import { catalogService } from '../services/catalogService';
 import { supplierClaimService } from '../services/supplierClaimService';
@@ -72687,6 +72718,11 @@ import {
 import {
   resolveReportPartyAndEmails
 } from '../utils/followUpWorkflow';
+import {
+  normalizePhMobileNumber,
+  formatPhMobileDisplay
+} from '../utils/smsHelpers';
+import { evaluateExternalSmsFallbackPolicy } from '../utils/externalEmailPolicy';
 import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
 import SupplierPickupFormModal from './SupplierPickupFormModal';
 import CameraCaptureModal from './CameraCaptureModal';
@@ -72971,6 +73007,8 @@ export default function SimpleSupplierRtvWizardModal({
   }, [isOpen, onClose]);
   const [supplierEmailTo, setSupplierEmailTo] = useState('');
   const [supplierEmailCc, setSupplierEmailCc] = useState('');
+  const [partyPhone, setPartyPhone] = useState('');
+  const [smsOutcome, setSmsOutcome] = useState(null);
   const [confirmUnifySupplier, setConfirmUnifySupplier] = useState(false);
   const [scrapNeedsReorder, setScrapNeedsReorder] = useState(true);
   const [driverName, setDriverName] = useState('');
@@ -73189,10 +73227,21 @@ export default function SimpleSupplierRtvWizardModal({
     const initToArr = Array.from(initFollowUpToSet);
     const initCcArr = Array.from(initFollowUpCcSet).filter((e) => !initFollowUpToSet.has(e));
 
+    const custPickupInit = (meta.customer_pickup && typeof meta.customer_pickup === 'object') ? meta.customer_pickup : {};
+    const custDirInit = (!reportIsSupplier && cleanInitSupplier)
+      ? customerDirectoryService.findByCustomerName(cleanInitSupplier, { isTestMode: modalIsTest })
+      : null;
+    const rawInitPhone = reportIsSupplier
+      ? (pickup.supplier_phone || meta?.follow_up?.supplier_phone || (cleanInitSupplier ? supplierDirectoryService.findBySupplierName(cleanInitSupplier, { isTestMode: modalIsTest })?.contact_phone : '') || '')
+      : (pickup.customer_phone || custPickupInit.destination_contact_phone || custDirInit?.contact_phone || targetReport.reporter_contact || '');
+    const cleanInitPhone = String(rawInitPhone || '').includes('@') ? '' : String(rawInitPhone || '').trim();
+
     setDirectoryContacts(cachedDirList);
     setSupplierName(cleanInitSupplier);
     setSupplierEmailTo(initToArr.join(', '));
     setSupplierEmailCc(initCcArr.join(', '));
+    setPartyPhone(cleanInitPhone);
+    setSmsOutcome(null);
     setConfirmUnifySupplier(false);
 
     if (reportIsSupplier) {
@@ -73204,6 +73253,21 @@ export default function SimpleSupplierRtvWizardModal({
         if (freshMatch) {
           setSupplierEmailTo((prev) => prev.trim() ? prev : (freshMatch.email_to || ''));
           setSupplierEmailCc((prev) => prev.trim() ? prev : (freshMatch.email_cc || ''));
+          if (freshMatch.contact_phone) {
+            setPartyPhone((prev) => prev.trim() ? prev : freshMatch.contact_phone);
+          }
+        }
+      }).catch(() => { });
+    } else if (cleanInitSupplier) {
+      customerDirectoryService.loadDirectory({ isTestMode: modalIsTest }).then(() => {
+        if (!isMounted) return;
+        const freshCust = customerDirectoryService.findByCustomerName(cleanInitSupplier, { isTestMode: modalIsTest });
+        if (freshCust) {
+          setSupplierEmailTo((prev) => prev.trim() ? prev : (freshCust.email_to || ''));
+          setSupplierEmailCc((prev) => prev.trim() ? prev : (freshCust.email_cc || ''));
+          if (freshCust.contact_phone) {
+            setPartyPhone((prev) => prev.trim() ? prev : freshCust.contact_phone);
+          }
         }
       }).catch(() => { });
     }
@@ -73455,19 +73519,24 @@ export default function SimpleSupplierRtvWizardModal({
       if (custMatch && (prevClean !== nextClean || !supplierEmailTo.trim())) {
         setSupplierEmailTo(custMatch.email_to || '');
         setSupplierEmailCc(custMatch.email_cc || '');
+        setPartyPhone(custMatch.contact_phone || '');
+      } else if (prevClean !== nextClean) {
+        setPartyPhone('');
       }
       return;
     }
     const dirMatch = supplierDirectoryService.findBySupplierName(nextVal, { isTestMode: wizardCurrentIsTest });
     if (dirMatch) {
-      // Always populate saved directory email when selecting/changing to a known supplier
+      // Always populate saved directory email & phone when selecting/changing to a known supplier
       if (prevClean !== nextClean || !supplierEmailTo.trim()) {
         setSupplierEmailTo(dirMatch.email_to || '');
         setSupplierEmailCc(dirMatch.email_cc || '');
+        setPartyPhone(dirMatch.contact_phone || '');
       }
     } else if (prevClean !== nextClean) {
       setSupplierEmailTo('');
       setSupplierEmailCc('');
+      setPartyPhone('');
     }
   };
 
@@ -73904,6 +73973,11 @@ export default function SimpleSupplierRtvWizardModal({
 
     const cleanEmailTo = supplierEmailTo.trim();
     const cleanEmailCc = supplierEmailCc.trim();
+    const cleanPartyPhone = normalizePhMobileNumber(partyPhone);
+    if (partyPhone.trim() && !cleanPartyPhone) {
+      setErrorMsg('Invalid Philippine mobile number. Use 09XXXXXXXXX or +639XXXXXXXXX (or leave blank).');
+      return;
+    }
 
     if (isSupplierStream) {
       const oversizedSlots = PICKUP_PHOTO_SLOTS.filter((slot) => (photoSlots[slot.key] || []).length > MAX_PHOTOS_PER_SLOT);
@@ -74057,6 +74131,7 @@ export default function SimpleSupplierRtvWizardModal({
               supplier_name: cleanSupplier,
               supplier_email_to: cleanEmailTo,
               supplier_email_cc: cleanEmailCc,
+              supplier_phone: cleanPartyPhone,
               driver_name: driverName.trim(),
               driver_id_type: driverIdType.trim() || "Driver's License (LTO)",
               driver_license_no: driverLicenseNo.trim(),
@@ -74068,6 +74143,7 @@ export default function SimpleSupplierRtvWizardModal({
               customer_name: cleanSupplier,
               customer_email_to: cleanEmailTo,
               customer_email_cc: cleanEmailCc,
+              customer_phone: cleanPartyPhone,
               supplier_email_to: '',
               supplier_email_cc: '',
               driver_name: '',
@@ -74187,6 +74263,31 @@ export default function SimpleSupplierRtvWizardModal({
         activeOpt.id === 'supplier_exchange' ||
         activeOpt.id === 'customer_exchange';
 
+      // Sync contact phone & emails back to active-mode Supplier / Customer Directory (non-blocking)
+      if (cleanSupplier && (cleanEmailTo || cleanEmailCc || cleanPartyPhone)) {
+        if (isSupplierStream) {
+          supplierDirectoryService.upsertFromSubmission(
+            {
+              supplier_name: cleanSupplier,
+              supplier_email_to: cleanEmailTo,
+              supplier_email_cc: cleanEmailCc,
+              contact_phone: cleanPartyPhone
+            },
+            { isTestMode: isTest }
+          ).catch(() => {});
+        } else {
+          customerDirectoryService.upsertFromSubmission(
+            {
+              customer_name: cleanSupplier,
+              email_to: cleanEmailTo,
+              email_cc: cleanEmailCc,
+              contact_phone: cleanPartyPhone
+            },
+            { isTestMode: isTest }
+          ).catch(() => {});
+        }
+      }
+
       if (sendPickupEmail) {
         setUploadProgress(
           isConsolidatedBatch
@@ -74206,6 +74307,9 @@ export default function SimpleSupplierRtvWizardModal({
             customRecipients: wizardCustomRecipients,
             customRecipientsIsTest: isTest
           });
+          if (pickupEmailRes?.smsResult) {
+            setSmsOutcome(pickupEmailRes.smsResult);
+          }
           if (pickupEmailRes?.smsResult && !pickupEmailRes.smsResult.skipped) {
             pickupSmsDispatched = true;
             if (dbUpdatedList[0]) {
@@ -75126,6 +75230,110 @@ export default function SimpleSupplierRtvWizardModal({
                     />
                   </div>
 
+                  {/* Mobile # for Semaphore SMS Fallback (only sent when Email To & CC are blank) */}
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                      <span className="inline-flex items-center gap-1">
+                        <Smartphone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span>
+                          {isSupplierStream
+                            ? 'Supplier Mobile # for SMS Fallback (Optional)'
+                            : 'Customer Mobile # for SMS Fallback (Optional)'}
+                        </span>
+                      </span>
+                    </label>
+                    <input
+                      type="tel"
+                      data-testid="wizard-party-phone-input"
+                      value={partyPhone}
+                      onChange={(e) => {
+                        setPartyPhone(e.target.value);
+                        if (errorMsg) setErrorMsg('');
+                      }}
+                      placeholder="09171234567 or +639171234567"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                    />
+                    {(() => {
+                      const normPhone = normalizePhMobileNumber(partyPhone);
+                      const hasEmail = Boolean(supplierEmailTo.trim() || supplierEmailCc.trim());
+                      const isExchangeChoice = selectedOption === 'supplier_exchange' || selectedOption === 'customer_exchange';
+                      const canonicalType = isSupplierStream
+                        ? (isExchangeChoice ? 'pickup_replacement' : 'pickup_debit_claim')
+                        : (isExchangeChoice ? 'customer_replacement' : 'customer_credit_memo');
+                      if (partyPhone.trim() && !normPhone) {
+                        return (
+                          <p className="text-[10.5px] font-bold text-rose-600 dark:text-rose-400">
+                            Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX).
+                          </p>
+                        );
+                      }
+                      if (!normPhone) {
+                        return (
+                          <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                            Optional: Used only when no email address is set above (1 Semaphore Standard credit, &le;160 chars).
+                          </p>
+                        );
+                      }
+                      if (hasEmail) {
+                        return (
+                          <div
+                            data-testid="wizard-sms-status-banner"
+                            className="p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-[10.5px] text-slate-700 dark:text-slate-300"
+                          >
+                            <strong>Email is Primary (0 SMS credits):</strong> Because an email is set above, only email will be sent. Clear email to trigger SMS fallback to <span className="font-mono font-bold">{formatPhMobileDisplay(normPhone)}</span>.
+                          </div>
+                        );
+                      }
+                      const smsCheck = evaluateExternalSmsFallbackPolicy({
+                        partyType: isSupplierStream ? 'supplier' : 'customer',
+                        partyName: supplierName.trim(),
+                        emailType: canonicalType,
+                        externalEmails: [],
+                        phoneNumber: normPhone,
+                        globalConfig: notificationService.getExternalEmailConfig(isTest),
+                        supplierDirectory: notificationService._readCachedSupplierDirectory(isTest),
+                        customerDirectory: notificationService._readCachedCustomerDirectory(isTest)
+                      });
+                      const testSandboxPhone = isTest ? notificationService.getTestSandboxPhone() : '';
+                      if (!smsCheck.allowed) {
+                        return (
+                          <div
+                            data-testid="wizard-sms-status-banner"
+                            className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[10.5px] text-amber-900 dark:text-amber-200"
+                          >
+                            <strong>SMS Fallback Blocked:</strong> {smsCheck.reason}. Enable it in <strong>Settings &rarr; External Email Delivery Controls</strong> ({isTest ? 'Test Mode scope' : 'Live Mode scope'}).
+                          </div>
+                        );
+                      }
+                      return (
+                        <div
+                          data-testid="wizard-sms-status-banner"
+                          className={`p-2.5 rounded-xl border text-[10.5px] ${
+                            isTest
+                              ? 'bg-amber-50/90 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200'
+                              : 'bg-emerald-50/90 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                          }`}
+                        >
+                          {isTest ? (
+                            testSandboxPhone ? (
+                              <span>
+                                <strong>Test Mode SMS Ready (1 credit):</strong> Will send a real <code className="font-mono">[TEST]</code> SMS to your Test Mode Sandbox Phone <strong className="font-mono">{formatPhMobileDisplay(testSandboxPhone)}</strong>.
+                              </span>
+                            ) : (
+                              <span>
+                                <strong>Test Mode Dry-Run (0 credits):</strong> Sandbox Phone in Settings is blank. To receive a <strong>real [TEST] SMS</strong> on your phone, save your mobile # in <strong>Settings &rarr; Test Mode Sandbox Phone</strong>.
+                              </span>
+                            )
+                          ) : (
+                            <span>
+                              <strong>No Email Set — 1-Credit SMS Fallback Ready:</strong> Will send a &le;160-char GSM-7 SMS to <strong className="font-mono">{formatPhMobileDisplay(normPhone)}</strong> via Semaphore Standard tier.
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </div>
+
                   {/* Base Internal / Finance Recipients for Pickup Email (Admin Only) */}
                   {isAdmin && (
                     <div className="pt-1">
@@ -75486,6 +75694,40 @@ export default function SimpleSupplierRtvWizardModal({
                       : 'The RMA record has been updated and is ready for warehouse tracking or driver pickup anytime.'}
                   </p>
                 </div>
+
+                {smsOutcome && (!smsOutcome.skipped || smsOutcome.blockedByPolicy) && (
+                  <div
+                    data-testid="wizard-sms-outcome-banner"
+                    className={`text-left p-3 rounded-xl border text-xs ${
+                      smsOutcome.dryRun
+                        ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200'
+                        : (smsOutcome.blockedByPolicy || !smsOutcome.success)
+                          ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200'
+                          : 'bg-emerald-100/80 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-950 dark:text-emerald-200'
+                    }`}
+                  >
+                    <div className="font-black flex items-center gap-1.5">
+                      <Smartphone className="w-4 h-4 shrink-0" />
+                      <span>
+                        {smsOutcome.dryRun
+                          ? 'Test Mode SMS Dry-Run (0 credits)'
+                          : smsOutcome.blockedByPolicy
+                            ? 'External SMS Blocked by Policy (0 credits)'
+                            : smsOutcome.success
+                              ? `SMS Sent to ${formatPhMobileDisplay(smsOutcome.sentTo)} (${smsOutcome.creditsUsed || 1} credit, Sender: ${smsOutcome.senderName || 'Pingcon'})`
+                              : `SMS Failed: ${smsOutcome.error || 'Semaphore API error'}`}
+                      </span>
+                    </div>
+                    {smsOutcome.reason && (
+                      <div className="text-[11px] mt-1 opacity-90">{smsOutcome.reason}</div>
+                    )}
+                    {smsOutcome.message && (
+                      <div className="mt-1.5 p-2 rounded-lg bg-white/80 dark:bg-slate-900/70 font-mono text-[10.5px] text-slate-700 dark:text-slate-200 break-words">
+                        {smsOutcome.message}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {rtvLinkFeedback && (
                   <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-100 dark:bg-purple-950/70 border border-purple-300 dark:border-purple-700 text-purple-900 dark:text-purple-200 text-xs font-bold">

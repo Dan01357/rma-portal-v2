@@ -14,7 +14,7 @@ import { catalogService } from '../services/catalogService';
 import { notificationService } from '../services/notificationService';
 import { getCustomerBranchKey } from '../utils/rmaHelpers';
 import { evaluateExternalSmsFallbackPolicy } from '../utils/externalEmailPolicy';
-import { formatPhMobileDisplay } from '../utils/smsHelpers';
+import { normalizePhMobileNumber, formatPhMobileDisplay } from '../utils/smsHelpers';
 import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
 import EmailChipInput from './EmailChipInput';
 import CameraCaptureModal from './CameraCaptureModal';
@@ -127,6 +127,11 @@ export default function CustomerRejectClaimModal({
       setErrorMsg('Please enter the reason why this claim is being rejected.');
       return;
     }
+    const cleanPhone = normalizePhMobileNumber(customerContactPhone);
+    if (customerContactPhone.trim() && !cleanPhone) {
+      setErrorMsg('Invalid Philippine mobile number. Use 09XXXXXXXXX or +639XXXXXXXXX (or leave blank).');
+      return;
+    }
     setIsSubmitting(true);
     setErrorMsg('');
     try {
@@ -153,7 +158,7 @@ export default function CustomerRejectClaimModal({
         isTestMode: Boolean(isTestMode),
         customerEmailTo,
         customerEmailCc,
-        customerContactPhone
+        customerContactPhone: cleanPhone
       }).catch((err) => {
         console.warn('Non-blocking reject claim email error:', err);
         return null;
@@ -357,17 +362,39 @@ export default function CustomerRejectClaimModal({
             />
           </div>
 
-          {!customerEmailTo.trim() && !customerEmailCc.trim() && customerContactPhone && (() => {
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+              <span className="inline-flex items-center gap-1">
+                <Smartphone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Customer Mobile # for SMS Fallback (Optional)</span>
+              </span>
+            </label>
+            <input
+              type="tel"
+              data-testid="reject-customer-phone-input"
+              value={customerContactPhone}
+              onChange={(e) => {
+                setCustomerContactPhone(e.target.value);
+                if (errorMsg) setErrorMsg('');
+              }}
+              placeholder="09171234567 or +639171234567"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
+            />
+          </div>
+
+          {!customerEmailTo.trim() && !customerEmailCc.trim() && normalizePhMobileNumber(customerContactPhone) && (() => {
             const custLabel = first?.store_branch || first?.reporter_name || '';
+            const normPhone = normalizePhMobileNumber(customerContactPhone);
             const smsCheck = evaluateExternalSmsFallbackPolicy({
               partyType: 'customer',
               partyName: custLabel,
               emailType: 'customer_claim_rejected',
               externalEmails: [],
-              phoneNumber: customerContactPhone,
+              phoneNumber: normPhone,
               globalConfig: notificationService.getExternalEmailConfig(Boolean(isTestMode)),
               customerDirectory: notificationService._readCachedCustomerDirectory(Boolean(isTestMode))
             });
+            const testSandboxPhone = isTestMode ? notificationService.getTestSandboxPhone() : '';
             return (
               <div
                 data-testid="reject-sms-fallback-notice"
@@ -381,13 +408,15 @@ export default function CustomerRejectClaimModal({
                 <div>
                   <span className="font-black">
                     {smsCheck.allowed
-                      ? `No Customer Email — 1-Credit SMS Fallback Ready (${formatPhMobileDisplay(customerContactPhone)})`
-                      : `SMS Fallback Blocked (${formatPhMobileDisplay(customerContactPhone)})`}
+                      ? `No Customer Email — 1-Credit SMS Fallback Ready (${formatPhMobileDisplay(normPhone)})`
+                      : `SMS Fallback Blocked (${formatPhMobileDisplay(normPhone)})`}
                   </span>
                   <div className="text-[10.5px] opacity-90 mt-0.5">
                     {smsCheck.allowed
                       ? (isTestMode
-                          ? 'Test Mode: routes strictly to Test Sandbox Phone (0-credit dry-run if blank).'
+                          ? (testSandboxPhone
+                              ? `Test Mode: routes real [TEST] SMS to Sandbox Phone ${formatPhMobileDisplay(testSandboxPhone)}.`
+                              : 'Test Mode: Sandbox Phone in Settings is blank (0-credit dry-run). Save your phone # in Settings to receive real [TEST] SMS.')
                           : 'Will send a concise <=160-char GSM-7 rejection notice via Semaphore Standard tier.')
                       : smsCheck.reason}
                   </div>
