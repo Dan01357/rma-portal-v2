@@ -494,10 +494,10 @@ Each test scenario defines:
   * **Action**: Try to save product without selecting an AE.
   * **Expected Behavior**: Error banner displays: `Customer Account Executive (AE) is required. Please search and select an AE from the employee directory.` Form submission is blocked.
 
-- [ ] **TC-CAT-04 (Catalog Grid / Table Layout Toggle)**
-  * **Location**: Catalog view mode buttons (Table vs. Cards icon)
-  * **Action**: Toggle between Table view and Grid card view.
-  * **Expected Behavior**: Layout switches smoothly without re-fetching data.
+- [ ] **TC-CAT-04 (Unconditional Catalog Rows List Table — Desktop & Mobile)**
+  * **Location**: Admin Dashboard -> Verified Products Catalog (`SavedProductsTab`)
+  * **Action**: Inspect catalog on desktop (`1440x900`) and mobile (`390x844`).
+  * **Expected Behavior**: No `Grid Cards` or `Rows List` view toggle is shown; the Rows List table renders unconditionally inside a clean `overflow-x-auto` container with zero horizontal page bleed or double scrollbars.
 
 - [ ] **TC-CAT-05 (Product Search & Supplier Filter)**
   * **Location**: Search bar and Supplier dropdown
@@ -540,16 +540,16 @@ Each test scenario defines:
   * **Action**: Click QR sticker icon and toggle presets (`80x80 mm`, `100x100 mm`, `Extra Large (Half Letter) 140x195 mm`, custom mm, `Reset`) and print.
   * **Expected Behavior**: Prints crisp pure black-and-white US Letter (`letter portrait`, never A4) sticker sheet with explicit `Date & Time (YYYY-MM-DD HH:mm)` and `Expiry Date (YYYY-MM-DD)`.
 
-- [ ] **TC-REP-06 (Mobile Card Parity & Action Buttons)**
-  * **Location**: Mobile viewport ($\le 768\text{px}$) or Grid Card view
-  * **Action**: Inspect card controls.
-  * **Expected Behavior**: Mobile card contains clickable RMA link, **4-Choice / Pickup** button, **QR Sticker** button, **Details / Split Qty** button, and **Assign SKU** (if uncatalogued) with zero horizontal overflow at `390x844` and `840x390`.
+- [ ] **TC-REP-06 (Mobile Rows List Table & Action Buttons)**
+  * **Location**: Mobile viewport ($\le 768\text{px}$) in Customer Hub (`CustomerHubTab`)
+  * **Action**: Inspect table rows and horizontal scroll container at `390x844` and `840x390`.
+  * **Expected Behavior**: The Rows List table renders unconditionally inside `overflow-x-auto` (no Cards toggle or blank screen), defaulting to `rma_number` descending (`RMA #` column header), with clickable RMA link, primary action, and overflow menu intact.
 
 ### 4.1 Mobile Viewport & Zero-Overflow Safeguards (Portrait & Landscape)
 - [ ] **Return Reports Header Actions Wrap Test (Portrait 360px-420px)**
   * **Location**: Tab 2 Incoming Return Reports Header on Mobile (< 640px viewport, e.g. iPhone / Galaxy portrait 390px).
   * **Action**: Resize browser to 390px width.
-  * **Expected Behavior**: Header title and count wrap cleanly. The action toolbar divides into two neat rows: `Rows List / Cards` view toggle on one side, and `Full Audit Log` + `Export Excel (.xlsx)` grouped together with compact padding. Zero buttons bleed beyond the right edge of the screen.
+  * **Expected Behavior**: Header title and count wrap cleanly. Export actions group cleanly with compact padding and zero `Rows List / Cards` toggle clutter. Zero buttons bleed beyond the right edge of the screen.
 
 - [ ] **Filter Controls Grid Wrap Test (No right-edge clipping)**
   * **Location**: Tab 2 Filter Controls Toolbar on Mobile (< 640px).
@@ -1128,7 +1128,7 @@ Each test scenario defines:
 
 ### 12.2 Multi-Item Manifest Handling & Line-Item Triage
 - [ ] **TC-MAN-02 (Multi-Item Manifest Line-Item Triage & SKU Assignment)**
-  * **Location**: Admin Dashboard -> Customer RMA Hub (Rows List & Cards View)
+  * **Location**: Admin Dashboard -> Customer RMA Hub (Rows List Table)
   * **Action**: Submit a multi-item return manifest containing 2 or more distinct products (e.g., 5x Oishi Snacks, 10x Detergent).
   * **Expected Behavior in Customer RMA Hub**:
     1. Parent row displays `📦 Manifest (2)` badge and expandable chevron; parent row does NOT display a generic "Assign SKU" button.
@@ -1152,7 +1152,7 @@ Each test scenario defines:
     4. Official dispatch signatures (Driver, Warehouse Dispatcher, Receiving Store) and Gate Pass voucher number remain fully formatted for print/PDF export.
 
 - [ ] **TC-MAN-04 (Manifest Drawer Exact SKU Item Targeting & Responsive Layout)**
-  * **Location**: Customer RMA Hub -> Expand Manifest Drawer Table / Cards View
+  * **Location**: Customer RMA Hub -> Expand Manifest Drawer Table
   * **Action**: Click "Assign SKU" or "Edit SKU" on a specific child line item inside a multi-item manifest drawer.
   * **Expected Behavior**:
     1. `ProductEditModal` opens strictly pre-populated with THAT individual child item's barcode, name, and unit price. It never loads sibling item data or the generic "Batch Return Manifest" title.
@@ -2361,3 +2361,11 @@ Each test scenario defines:
   * Open **Confirm Warehouse Arrival** (`CustomerWarehouseReceiptModal`) on a single in-transit or incomplete Customer Hub RMA (both from Customer Hub row/bulk action and QR scan).
   * Click **Add RMA**, search by RMA #, store branch, product name, or SKU, and add one same-customer RMA and one different-customer RMA.
   * **Expected Behavior**: Zero extra Supabase `rma_reports` network requests are triggered; per-RMA Actual Received qty, shortage badges, Reorder Status, `✓ Mark All Expected`, and `Remove` buttons (visible only when `> 1` RMA is selected) work dynamically; when 2+ customers are present, the modal switches to **Per-Customer Arrival Notifications** so each customer receives a strictly scoped arrival email/SMS with zero cross-customer contact leakage; Desktop and Mobile layouts show zero nested double scrollbars and zero truncated product names, SKUs, or store branches.
+
+
+---
+
+## 2026-12-18 Verification: PO-First Receiving Lookup, Split-Brain Elimination & Processed-RMA Supplier Soft-Lock
+- [ ] **TC-SUP-PO-01 (PO-First Auto-Assignment & Per-Supplier Dedup):** Submit a new Supplier RTV RMA for a SKU where Supplier A has a newer non-PO delivery and Supplier B has an older PO-bearing delivery (or Supplier B has both a newer non-PO and older PO delivery). Confirm Supplier B is auto-assigned with its exact PO transaction's `po_number` and `delivered_at` (`Latest PO Delivery` badge). Confirm fallback to the newest non-PO delivery occurs only when zero suppliers have a PO.
+- [ ] **TC-SUP-SYNC-02 (Single Supplier Source of Truth):** Open any processed Supplier RTV RMA (e.g., `RMA-2026-00165-B87VL` linked to `RTV-2026-0044-UXCR`). Confirm the exact same supplier name displays in `Supplier Claims (RTV)`, `Edit Details & Documents`, `Debit Claims Ledger`, and the Weekly Supplier Report.
+- [ ] **TC-SUP-LOCK-03 (Processed-RMA Supplier Soft-Lock & Warning Override):** Open **Edit Details & Documents** on an RMA with a Debit Claim, Supplier Replacement, or Credit Memo. Confirm the inline receiving switcher is hidden, the Supplier Name field is locked with the amber document badge, clicking **Unlock to Edit Supplier** displays the mismatch warning confirmation, and confirming + saving updates `rma_reports.supplier_name`, `supplier_pickup.supplier_name`, and `follow_up.supplier_name` together while appending `SUPPLIER_OVERRIDE_ON_PROCESSED_RMA` to `audit_trail`.

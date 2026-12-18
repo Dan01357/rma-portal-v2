@@ -264,10 +264,9 @@ test.describe('Batch 2026-12-12C: Multi-Supplier Display & Barcode/SKU Versionin
     await multiRow.getByRole('button', { name: /\+1 more/i }).click();
     await expect(multiRow.getByTestId('product-suppliers-multi')).toContainText('Keysys Supply');
 
-    // Switch to Grid Cards view and assert badges render cleanly there too
-    await page.getByRole('button', { name: /Grid Cards/i }).click();
-    await expect(page.getByTestId('product-suppliers-single').first()).toBeVisible();
-    await expect(page.getByTestId('product-suppliers-multi').first()).toBeVisible();
+    // Confirm Grid Cards / Rows List view toggle has been removed (Rows List table renders unconditionally)
+    await expect(page.getByRole('button', { name: /Grid Cards/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Rows List/i })).toHaveCount(0);
   });
 
   test('2. Case A: Same-row SKU/price/name versioning + Default switching reflects in barcode scanner auto-fill', async ({ page }) => {
@@ -277,12 +276,6 @@ test.describe('Batch 2026-12-12C: Multi-Supplier Display & Barcode/SKU Versionin
     await gotoAdmin(page);
     await navigateAdminSidebar(page, 'products');
     await expect(page.getByText('Verified Products Catalog')).toBeVisible({ timeout: 20_000 });
-
-    // Ensure Table view
-    const rowsListBtn = page.getByRole('button', { name: /Rows List/i });
-    if (await rowsListBtn.isVisible().catch(() => false)) {
-      await rowsListBtn.click();
-    }
 
     // Open Edit modal for 4800999000333
     const row = page.locator('tr', { hasText: '4800999000333' }).first();
@@ -331,11 +324,6 @@ test.describe('Batch 2026-12-12C: Multi-Supplier Display & Barcode/SKU Versionin
     await gotoAdmin(page);
     await navigateAdminSidebar(page, 'products');
     await expect(page.getByText('Verified Products Catalog')).toBeVisible({ timeout: 20_000 });
-
-    const rowsListBtn = page.getByRole('button', { name: /Rows List/i });
-    if (await rowsListBtn.isVisible().catch(() => false)) {
-      await rowsListBtn.click();
-    }
 
     // Click Add Product and enter a NEW barcode with the SAME SKU as 4800999000444
     await page.getByRole('button', { name: /Add Product/i }).click();

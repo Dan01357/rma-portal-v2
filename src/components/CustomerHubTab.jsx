@@ -9,8 +9,6 @@ import {
   FileSpreadsheet,
   FileText,
   Image as ImageIcon,
-  LayoutGrid,
-  List,
   Lock,
   MapPin,
   Package,
@@ -70,7 +68,6 @@ import {
   getCustomerBranchKey,
   compareRmaNumbers
 } from '../utils/rmaHelpers';
-import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 import { resolveLinkedResolutionPair } from '../utils/resolutionPriceGuard';
 
 export default function CustomerHubTab({
@@ -109,7 +106,6 @@ export default function CustomerHubTab({
   externalStatusFilter = null,
   onCloneToTestMode = null
 }) {
-  const isDesktopMd = useIsDesktopMd();
   const isViewer = currentUser?.role === 'viewer';
   const canOperateWorkflow = Boolean(currentUser?.role && !isViewer);
   const canUpdateItemDetails = ['super_admin', 'admin', 'inventory_staff'].includes(currentUser?.role);
@@ -167,10 +163,6 @@ export default function CustomerHubTab({
     }
   }, [activeSubTab]);
 
-  const [reportsViewMode, setReportsViewMode] = useState(() => {
-    return localStorage.getItem('rma_admin_reports_view_mode') || 'table';
-  });
-
   // Return Reports Filtering, Sorting & Pagination State
   const [reportsSearchQuery, setReportsSearchQuery] = useState('');
   const [reportsBranchFilter, setReportsBranchFilter] = useState('all');
@@ -181,7 +173,7 @@ export default function CustomerHubTab({
   const [reportsDateFrom, setReportsDateFrom] = useState('');
   const [reportsDateTo, setReportsDateTo] = useState('');
   const [showMoreFilters, setShowMoreFilters] = useState(false);
-  const [reportsSortField, setReportsSortField] = useState('id');
+  const [reportsSortField, setReportsSortField] = useState('rma_number');
   const [reportsSortDirection, setReportsSortDirection] = useState('desc');
   const [reportsCurrentPage, setReportsCurrentPage] = useState(1);
   const [reportsPageSize, setReportsPageSize] = useState(10);
@@ -333,20 +325,13 @@ export default function CustomerHubTab({
     }
   }, [externalStatusFilter]);
 
-  const handleSetReportsViewMode = (mode) => {
-    setReportsViewMode(mode);
-    try {
-      localStorage.setItem('rma_admin_reports_view_mode', mode);
-    } catch (e) { }
-  };
-
   const handleReportsSort = (field) => {
     setReportsCurrentPage(1);
     if (reportsSortField === field) {
       setReportsSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
     } else {
       setReportsSortField(field);
-      setReportsSortDirection('asc');
+      setReportsSortDirection(field === 'rma_number' ? 'desc' : 'asc');
     }
   };
 
@@ -591,13 +576,10 @@ export default function CustomerHubTab({
           valA = resolveCustomerItemPricing(a).total;
           valB = resolveCustomerItemPricing(b).total;
           break;
-        case 'created_at':
-          valA = new Date(a.created_at || 0).getTime();
-          valB = new Date(b.created_at || 0).getTime();
-          break;
-        default:
-          valA = a.id;
-          valB = b.id;
+        default: {
+          const cmp = compareRmaNumbers(a, b);
+          return reportsSortDirection === 'asc' ? cmp : -cmp;
+        }
       }
 
       if (valA < valB) return reportsSortDirection === 'asc' ? -1 : 1;
@@ -671,7 +653,7 @@ export default function CustomerHubTab({
     return reportsList.filter(r => selectedReportIds.has(r.id || r.rma_number));
   }, [reportsList, selectedReportIds]);
 
-  const renderBulkActionBar = (isCardView = false) => {
+  const renderBulkActionBar = () => {
     if (selectedReportIds.size === 0) return null;
 
     const stageCounts = selectedReportsList.reduce((acc, r) => {
@@ -693,9 +675,7 @@ export default function CustomerHubTab({
     return (
       <div
         data-testid="customer-hub-bulk-bar"
-        className={`sticky bottom-0 z-40 px-3 py-2.5 sm:px-3.5 bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-sm text-white flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 shadow-2xl animate-in fade-in ${
-          isCardView ? 'rounded-2xl border border-slate-700' : 'border-t border-slate-700'
-        }`}
+        className="sticky bottom-0 z-40 px-3 py-2.5 sm:px-3.5 bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-sm text-white flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 shadow-2xl animate-in fade-in border-t border-slate-700"
       >
         <div className="flex items-center gap-2 flex-wrap shrink-0">
           <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[11px] font-black shrink-0">
@@ -1406,37 +1386,6 @@ export default function CustomerHubTab({
               ? 'Deselect All'
               : `Select All (${processedReports.length})`}
           </button>
-
-          {isDesktopMd && (
-            <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200/80 dark:border-slate-700 shrink-0">
-              <button
-                type="button"
-                onClick={() => handleSetReportsViewMode('table')}
-                className={`px-2 py-1 rounded-lg text-[11px] font-black flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-                  reportsViewMode === 'table'
-                    ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-2xs'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                }`}
-                title="Rows / Table View"
-              >
-                <List className="w-3 h-3 shrink-0" />
-                <span>Rows List</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSetReportsViewMode('grid')}
-                className={`px-2 py-1 rounded-lg text-[11px] font-black flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-                  reportsViewMode === 'grid'
-                    ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-2xs'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                }`}
-                title="Grid / Cards View"
-              >
-                <LayoutGrid className="w-3 h-3 shrink-0" />
-                <span>Cards</span>
-              </button>
-            </div>
-          )}
         </div>
 
         <div className="flex items-center gap-2 ml-auto flex-wrap">
@@ -1479,8 +1428,6 @@ export default function CustomerHubTab({
         </button>
       </div>
     ) : (
-      <>
-        {reportsViewMode === 'table' && isDesktopMd && (
       /* ============================================================ */
       /* ROWS / TABLE VIEW: WITH SORTABLE COLUMNS & LIGHTBOX PHOTOS   */
       /* ============================================================ */
@@ -1517,11 +1464,11 @@ export default function CustomerHubTab({
                 <th
                   onClick={() => handleReportsSort('rma_number')}
                   className="py-2 pl-1 pr-2.5 min-w-[175px] cursor-pointer hover:text-blue-600 transition-colors group whitespace-nowrap"
-                  title="Click to sort by RMA #"
+                  title="Click to sort by RMA # (numeric sequence)"
                 >
                   <div className="flex items-center gap-0.5">
-                    <span>RMA # &amp; Date</span>
-                    {reportsSortField === 'rma_number' || reportsSortField === 'created_at' ? (
+                    <span>RMA #</span>
+                    {reportsSortField === 'rma_number' ? (
                       reportsSortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-blue-600 shrink-0" /> : <ArrowDown className="w-3 h-3 text-blue-600 shrink-0" />
                     ) : <ArrowUpDown className="w-3 h-3 text-slate-300 group-hover:text-slate-400 shrink-0" />}
                   </div>
@@ -1965,7 +1912,7 @@ export default function CustomerHubTab({
         </div>
 
         {/* Floating Bulk Action Bar for Return Reports Table */}
-        {renderBulkActionBar(false)}
+        {renderBulkActionBar()}
 
         <TablePagination
           currentPage={reportsCurrentPage}
@@ -1978,331 +1925,6 @@ export default function CustomerHubTab({
           }}
         />
       </div>
-        )}
-
-      {/* ============================================================ */}
-      {/* GRID / CARDS VIEW (Auto on <md, or selectable on desktop)    */}
-      {/* ============================================================ */}
-      {(!isDesktopMd || reportsViewMode !== 'table') && (
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {paginatedReports.map((item, index) => {
-            const photoList = getRealPhotos(item.photos);
-            const isSelected = selectedReportIds.has(item.id || item.rma_number);
-            const { matchedProduct, total } = resolveCustomerItemPricing(item);
-            const resolvedName = (item.name && !item.name.toLowerCase().startsWith('unidentified'))
-              ? item.name
-              : (matchedProduct?.name || item.name || `Unidentified (${item.barcode})`);
-            const resolvedSku = item.code || item.sku || matchedProduct?.code || matchedProduct?.sku || '';
-            const outcome = formatFourChoiceOutcome(item);
-            const cardStageDisplay = getCustomerHubStageDisplay(item, outcome);
-            const reorderState = resolveUnifiedReorderState(item);
-            const existingMemo = creditMemosList.find(m => doesCreditMemoLinkReport(m, item));
-            const displayBranch = (item.store_branch && item.store_branch !== 'Direct Return')
-              ? item.store_branch
-              : (item.reporter_name || item.reported_by || 'Direct Customer Return');
-            const binLocation = item.warehouse_location ? normalizeWarehouseLocation(item.warehouse_location, item) : '';
-            const docs = getDocumentNumbers(item);
-            const rawNote = String(item.explanation || item.notes || '').trim();
-            const cleanNote = cleanExplanationText(rawNote);
-            const { primaryAction, menuItems } = buildCustomerRowActions(item, outcome);
-
-            return (
-              <div
-                key={item.id || item.rma_number}
-                className={`p-4 border rounded-2xl space-y-2.5 transition-all shadow-xs ${isSelected
-                  ? 'bg-blue-50/90 dark:bg-blue-950/60 border-blue-500'
-                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-slate-600'
-                  }`}
-              >
-                {/* Card Top Row: SN, RMA #, QR + Single Primary Action & Overflow Menu */}
-                <div className="flex items-start justify-between gap-2 min-w-0">
-                  <div className="flex items-center flex-wrap gap-1.5 min-w-0">
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      onChange={() => toggleSelectReport(item.id || item.rma_number)}
-                      className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 dark:border-slate-600 cursor-pointer shrink-0"
-                    />
-                    <span className="font-mono font-black text-[11px] text-blue-900 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800 px-1.5 py-0.5 rounded-lg">
-                      #{(reportsCurrentPage - 1) * reportsPageSize + index + 1}
-                    </span>
-                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => onInspectTriage(item)}
-                        className="font-mono font-black text-blue-700 dark:text-blue-400 hover:underline text-xs cursor-pointer"
-                        title={`Inspect & process RMA #${item.rma_number}`}
-                      >
-                        {item.rma_number}
-                      </button>
-                      {onViewQR && (
-                        <button
-                          type="button"
-                          onClick={() => onViewQR({ ...item, name: resolvedName })}
-                          className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 rounded-md transition-colors cursor-pointer shrink-0"
-                          title={`View & Print Box QR Sticker for ${item.rma_number}`}
-                        >
-                          <QrCode className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </span>
-                    {existingMemo && (
-                      <button
-                        type="button"
-                        onClick={() => onViewCreditMemoVoucher && onViewCreditMemoVoucher(existingMemo)}
-                        className="px-1.5 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 font-mono font-black text-[10px] cursor-pointer"
-                      >
-                        {existingMemo.credit_memo_number}
-                      </button>
-                    )}
-                    {isTestMode && item.ai_document_metadata?.cloned_from_live?.refNumber && (
-                      <span
-                        data-testid="linked-from-live-badge"
-                        className="inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
-                        title={`Cloned from Live ${item.ai_document_metadata.cloned_from_live.refNumber}`}
-                      >
-                        <FlaskConical className="w-2.5 h-2.5 shrink-0" />
-                        <span>Linked from Live:</span>
-                        <span className="whitespace-nowrap">{item.ai_document_metadata.cloned_from_live.refNumber}</span>
-                      </span>
-                    )}
-                  </div>
-                  <div className="shrink-0">
-                    <TableRowActionsMenu
-                      primaryAction={primaryAction}
-                      menuItems={menuItems}
-                    />
-                  </div>
-                </div>
-
-                {/* Product & Single Qty / Value Line */}
-                <div className="min-w-0">
-                  <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm break-words leading-snug" title={resolvedName}>
-                    {resolvedName}
-                  </h4>
-                  <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    <span>Qty: <strong className="text-slate-900 dark:text-white">{formatQuantityWithPackSize(item.quantity, item.unit_name, item.pieces_per_case || matchedProduct?.pieces_per_case)}</strong></span>
-                    <span>• SKU: <strong className={resolvedSku ? 'text-slate-700 dark:text-slate-200' : 'text-amber-600 dark:text-amber-400'}>{resolvedSku || 'Unassigned'}</strong></span>
-                    {item.barcode && <span>• BC: {item.barcode}</span>}
-                    {total > 0 ? (
-                      <span>• <strong className="text-blue-800 dark:text-blue-300">₱{total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></span>
-                    ) : (
-                      <span
-                        data-testid={`mobile-missing-price-badge-${item.rma_number}`}
-                        className="px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-700 font-sans text-[9.5px] font-black"
-                      >
-                        Missing Price
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Clean Status Row: Single Active Stage Pill + Linked RTV + Single Unified Reorder Pill + Defect Pill */}
-                <div className="flex items-center flex-wrap gap-1.5">
-                  {cardStageDisplay.interactive ? (
-                    <button
-                      type="button"
-                      onClick={() => openWarehouseReceiptForReports([item])}
-                      data-testid={`card-stage-pill-${item.rma_number}`}
-                      className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border shadow-2xs cursor-pointer transition-colors ${cardStageDisplay.badgeClass}`}
-                      title="Click to confirm warehouse arrival & verify received quantities"
-                    >
-                      {cardStageDisplay.label}
-                    </button>
-                  ) : (
-                    <span
-                      data-testid={`card-stage-pill-${item.rma_number}`}
-                      className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border shadow-2xs ${cardStageDisplay.badgeClass}`}
-                    >
-                      {cardStageDisplay.label}
-                    </span>
-                  )}
-                  {item?.ai_document_metadata?.linked_supplier_rtv?.rma_number && (
-                    <span className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 border border-purple-300 font-mono text-[10px] font-black">
-                      In Supplier RTV: {item.ai_document_metadata.linked_supplier_rtv.rma_number}
-                    </span>
-                  )}
-                  {canOperateWorkflow ? (
-                    <button
-                      type="button"
-                      onClick={() => handleToggleReorderFlag(item)}
-                      className={`px-2 py-0.5 rounded-md text-[10px] border cursor-pointer transition-colors ${reorderState.pillClass}`}
-                      title="Click to cycle Reorder status: No → Needs Reorder → Reordered"
-                    >
-                      {reorderState.label}
-                      {reorderState.poNumber ? ` (${reorderState.poNumber})` : ''}
-                    </button>
-                  ) : (
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] border ${reorderState.pillClass}`}>
-                      {reorderState.label}
-                      {reorderState.poNumber ? ` (${reorderState.poNumber})` : ''}
-                    </span>
-                  )}
-                  <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[10px] font-bold">
-                    {item.reason || 'Damaged'}
-                  </span>
-                  {isMissingBarcodeReport(item) && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-                      🏷️ Missing Barcode
-                    </span>
-                  )}
-                </div>
-
-                {/* Branch, Bin, Reporter & Commercial Docs */}
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="font-bold text-slate-800 dark:text-slate-200">
-                      📍 {displayBranch}
-                      {binLocation ? <span className="font-normal text-slate-500 dark:text-slate-400"> • {binLocation}</span> : null}
-                    </span>
-                    <span className="font-mono text-[10px] text-slate-400">
-                      {item.created_at ? formatDateYmd(item.created_at) : ''}
-                    </span>
-                  </div>
-                  {(item.reporter_name || item.reported_by) && (
-                    <div className="flex items-center justify-between gap-2 flex-wrap text-[10.5px]">
-                      <span>Reported by: <strong className="text-slate-700 dark:text-slate-200">{item.reporter_name || item.reported_by}</strong></span>
-                      {item.reporter_contact && <span className="font-mono">{item.reporter_contact}</span>}
-                    </div>
-                  )}
-                  {cleanNote && (
-                    <div className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1 rounded-lg border border-slate-200/80 dark:border-slate-700/80">
-                      <span className="text-[10px] text-slate-600 dark:text-slate-300 italic truncate">
-                        &ldquo;{cleanNote}&rdquo;
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onViewExplanation && onViewExplanation({
-                          rmaNumber: item.rma_number,
-                          productName: resolvedName,
-                          reason: item.reason || 'Damaged',
-                          explanation: cleanNote,
-                          reporter: item.reporter_name || item.reported_by || 'Staff'
-                        })}
-                        className="text-[10px] font-black text-blue-600 dark:text-blue-400 hover:underline shrink-0 cursor-pointer"
-                      >
-                        Read Full
-                      </button>
-                    </div>
-                  )}
-                  {(docs.si !== 'N/A' || docs.dr !== 'N/A' || docs.po !== 'N/A' || item.batch_lot_number || item.expiry_date) && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                      {docs.si !== 'N/A' && (
-                        <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-mono font-bold">
-                          SI: {docs.si}
-                        </span>
-                      )}
-                      {docs.dr !== 'N/A' && (
-                        <span className="px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-mono font-bold">
-                          DR: {docs.dr}
-                        </span>
-                      )}
-                      {docs.po !== 'N/A' && (
-                        <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-mono font-bold">
-                          PO: {docs.po}
-                        </span>
-                      )}
-                      {item.batch_lot_number && (
-                        <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-mono">
-                          Lot: {item.batch_lot_number}
-                        </span>
-                      )}
-                      {item.expiry_date && (
-                        <span className="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-mono">
-                          Exp: {formatDateYmd(item.expiry_date) || item.expiry_date}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  {(() => {
-                    const cardGpsMapUrl = getGpsMapUrl(item);
-                    const cardGpsAddr = getGpsAddressDisplay(item);
-                    if (!cardGpsMapUrl && !cardGpsAddr) return null;
-                    return (
-                      <div className="pt-0.5">
-                        {cardGpsMapUrl ? (
-                          <a
-                            href={cardGpsMapUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline max-w-full"
-                            title="Open GPS location in Google Maps"
-                          >
-                            <MapPin className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{cardGpsAddr || 'View GPS on Google Maps'}</span>
-                          </a>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 max-w-full">
-                            <MapPin className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{cardGpsAddr}</span>
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                {/* Photos preview */}
-                {photoList.length > 0 && (
-                  <div className="flex items-center gap-2 pt-1">
-                    <span className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold">
-                      {photoList.length} Photo{photoList.length > 1 ? 's' : ''}:
-                    </span>
-                    <div className="flex gap-1.5 overflow-x-auto py-0.5">
-                      {photoList.map((url, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => onViewPhoto && onViewPhoto({
-                            images: photoList,
-                            initialIndex: i,
-                            url,
-                            title: resolvedName || `Return ${item.rma_number}`,
-                            subtitle: `Photo ${i + 1} of ${photoList.length} • RMA #${item.rma_number}`,
-                            ...buildPhotoLightboxGps(item)
-                          })}
-                          className="w-10 h-10 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-zoom-in hover:opacity-85 transition-opacity shrink-0"
-                          title="Click to zoom proof photo"
-                        >
-                          <img
-                            src={url}
-                            alt="Proof"
-                            onError={(e) => {
-                              if (!e.currentTarget.dataset.err) {
-                                e.currentTarget.dataset.err = '1';
-                                e.currentTarget.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='1.75'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Ccircle cx='9' cy='9' r='2'/%3E%3Cpath d='m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21'/%3E%3C/svg%3E";
-                              }
-                            }}
-                            className="w-full h-full object-cover"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Floating Bulk Action Bar for Grid Cards */}
-        {renderBulkActionBar(true)}
-
-        <TablePagination
-          currentPage={reportsCurrentPage}
-          pageSize={reportsPageSize}
-          totalItems={processedReports.length}
-          onPageChange={setReportsCurrentPage}
-          onPageSizeChange={(newSize) => {
-            setReportsPageSize(newSize);
-            setReportsCurrentPage(1);
-          }}
-        />
-      </div>
-      )}
-      </>
     )}
   </div>
     )}

@@ -1,3 +1,5 @@
+import { getProcessedSupplierDocuments } from './supplierIntegrity.js';
+
 /**
  * Pure helpers for propagating Admin Catalog product saves to linked `rma_reports`.
  *
@@ -104,7 +106,7 @@ export function buildRmaCatalogPatch(rep, savedProduct, { resolvePending = false
   if (resolvePending) {
     patch.status = 'under_inspection';
   }
-  if (isSupplierRep) {
+  if (isSupplierRep && !getProcessedSupplierDocuments(rep).isProtected) {
     patch.supplier_name = prod.supplierName;
   }
   if (includePiecesPerCase) {

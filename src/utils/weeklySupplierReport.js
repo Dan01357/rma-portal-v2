@@ -36,6 +36,7 @@ import {
   formatLedgerStatusLabel,
   normalizeDeductionSiNumbers
 } from './ledgerHelpers.js';
+import { resolveCanonicalSupplierName } from './supplierIntegrity.js';
 import {
   normalizeTimeHhmm,
   formatTime12hFromHhmm,
@@ -581,17 +582,8 @@ export function buildSupplierReplacementsForReport({
 }
 
 function resolveSupplierNameForReport(report, catalogProducts = []) {
-  const meta = (report?.ai_document_metadata && typeof report.ai_document_metadata === 'object')
-    ? report.ai_document_metadata
-    : {};
-  const candidates = [
-    report?.supplier_name,
-    meta?.supplier_pickup?.supplier_name,
-    meta?.follow_up?.supplier_name
-  ];
-  for (const c of candidates) {
-    if (isRealSupplierName(c)) return String(c).trim();
-  }
+  const canonical = resolveCanonicalSupplierName(report, { fallback: '' });
+  if (canonical) return canonical;
   const barcode = String(report?.barcode || '').trim();
   const sku = String(report?.code || report?.sku || '').trim().toLowerCase();
   if (Array.isArray(catalogProducts) && catalogProducts.length > 0) {

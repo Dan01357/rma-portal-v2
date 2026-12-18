@@ -29,7 +29,8 @@ import {
   formatDateTimeYmdHm,
   formatPeso,
   computeItemPiecesAndValue,
-  isTestRecord
+  isTestRecord,
+  compareRmaNumbers
 } from '../utils/rmaHelpers';
 import {
   LEDGER_STATUS_BADGES,
@@ -60,7 +61,7 @@ export default function DebitClaimsTab({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [supplierFilter, setSupplierFilter] = useState('all');
-  const [sortField, setSortField] = useState('created_at');
+  const [sortField, setSortField] = useState('rma_number');
   const [sortDirection, setSortDirection] = useState('desc');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -213,10 +214,28 @@ export default function DebitClaimsTab({
       );
     });
 
+    const getHighestClaimRma = (claim) => {
+      const items = Array.isArray(claim?.items) ? claim.items : [];
+      let best = '';
+      for (const it of items) {
+        const rma = String(it?.rma_number || '').trim();
+        if (!rma) continue;
+        if (!best || compareRmaNumbers(rma, best) > 0) best = rma;
+      }
+      return best;
+    };
+
     const dir = sortDirection === 'asc' ? 1 : -1;
     return [...list].sort((a, b) => {
+      if (sortField === 'rma_number') {
+        const rmaA = getHighestClaimRma(a);
+        const rmaB = getHighestClaimRma(b);
+        const cmp = compareRmaNumbers(rmaA, rmaB);
+        if (cmp !== 0) return cmp * dir;
+        return String(a.claim_number || '').localeCompare(String(b.claim_number || ''), undefined, { numeric: true, sensitivity: 'base' }) * dir;
+      }
       if (sortField === 'claim_number') {
-        return String(a.claim_number || '').localeCompare(String(b.claim_number || '')) * dir;
+        return String(a.claim_number || '').localeCompare(String(b.claim_number || ''), undefined, { numeric: true, sensitivity: 'base' }) * dir;
       }
       if (sortField === 'supplier_name') {
         return String(a.supplier_name || '').localeCompare(String(b.supplier_name || '')) * dir;
@@ -230,7 +249,11 @@ export default function DebitClaimsTab({
       if (sortField === 'status') {
         return String(a.status || '').localeCompare(String(b.status || '')) * dir;
       }
-      return (new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()) * dir;
+      const rmaA = getHighestClaimRma(a);
+      const rmaB = getHighestClaimRma(b);
+      const cmp = compareRmaNumbers(rmaA, rmaB);
+      if (cmp !== 0) return cmp * dir;
+      return String(a.claim_number || '').localeCompare(String(b.claim_number || ''), undefined, { numeric: true, sensitivity: 'base' }) * dir;
     });
   }, [mergedClaims, searchQuery, statusFilter, supplierFilter, sortField, sortDirection]);
 
@@ -283,7 +306,7 @@ export default function DebitClaimsTab({
       setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
     } else {
       setSortField(field);
-      setSortDirection(field === 'created_at' || field === 'total_claim_amount' || field === 'total_quantity' ? 'desc' : 'asc');
+      setSortDirection(field === 'rma_number' || field === 'claim_number' || field === 'total_claim_amount' || field === 'total_quantity' ? 'desc' : 'asc');
     }
   };
 
@@ -812,14 +835,15 @@ export default function DebitClaimsTab({
                     SN
                   </th>
 
-                  {/* Debit Claim # & Date/Time */}
+                  {/* Debit Claim # */}
                   <th
-                    onClick={() => handleSort('created_at')}
+                    onClick={() => handleSort('claim_number')}
                     className="py-2.5 px-2 min-w-[155px] cursor-pointer hover:text-purple-600 transition-colors group whitespace-nowrap"
+                    title="Click to sort by Debit Claim #"
                   >
                     <div className="flex items-center gap-1">
-                      <span>Debit Claim # &amp; Date/Time</span>
-                      {renderSortIcon('created_at')}
+                      <span>Debit Claim #</span>
+                      {renderSortIcon('claim_number')}
                     </div>
                   </th>
 
@@ -835,8 +859,15 @@ export default function DebitClaimsTab({
                   </th>
 
                   {/* Included RMAs */}
-                  <th className="py-2.5 px-2 min-w-[165px] whitespace-nowrap">
-                    Included RMAs
+                  <th
+                    onClick={() => handleSort('rma_number')}
+                    className="py-2.5 px-2 min-w-[165px] cursor-pointer hover:text-purple-600 transition-colors group whitespace-nowrap"
+                    title="Click to sort by RMA # (numeric sequence)"
+                  >
+                    <div className="flex items-center gap-1">
+                      <span>Included RMAs</span>
+                      {renderSortIcon('rma_number')}
+                    </div>
                   </th>
 
                   {/* Total Pieces */}

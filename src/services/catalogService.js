@@ -17,6 +17,7 @@ import {
 import { isPlaceholderSupplier } from '../utils/followUpWorkflow';
 import { supplierDirectoryService } from './supplierDirectoryService';
 import { receivingLookupService } from './receivingLookupService';
+import { getProcessedSupplierDocuments, syncSupplierNameAcrossMetadata } from '../utils/supplierIntegrity';
 import {
   applyDefaultVersionToProduct,
   mergeProductVersionOnSave,
@@ -3391,6 +3392,7 @@ export const catalogService = {
 
       const supplierPendingIds = [];
       const supplierActiveIds = [];
+      const supplierProtectedIds = [];
       const customerPendingIds = [];
       const customerActiveIds = [];
 
@@ -3399,6 +3401,7 @@ export const catalogService = {
         const isSupplier = rep.rma_type === 'supplier_outbound';
         const isPendingAdmin = rep.status === 'pending_admin_details';
         if (isSupplier && isPendingAdmin) supplierPendingIds.push(rep.id);
+        else if (isSupplier && getProcessedSupplierDocuments(rep).isProtected) supplierProtectedIds.push(rep.id);
         else if (isSupplier) supplierActiveIds.push(rep.id);
         else if (isPendingAdmin) customerPendingIds.push(rep.id);
         else customerActiveIds.push(rep.id);
@@ -3422,23 +3425,40 @@ export const catalogService = {
 
       const batchUpdates = [];
       if (lateReceivingSel && (supplierPendingIds.length > 0 || supplierActiveIds.length > 0)) {
-        // Patch each supplier RMA individually so existing ai_document_metadata and po_number are preserved safely
+        // Patch each supplier RMA individually so existing ai_document_metadata and po_number are preserved safely.
+        // Never overwrite supplier_name on already-processed RMAs (Debit Claim, Replacement, Credit Memo, Verified Pickup).
         const supplierTargets = eligibleReports.filter((rep) => rep && rep.rma_type === 'supplier_outbound' && rep.id != null);
         for (const rep of supplierTargets) {
           const isPendingAdmin = rep.status === 'pending_admin_details';
+          const isProtectedProcessed = getProcessedSupplierDocuments(rep).isProtected;
+          if (isProtectedProcessed) {
+            batchUpdates.push(
+              supabase
+                .from('rma_reports')
+                .update({
+                  ...commonFields,
+                  ...(isPendingAdmin ? { status: 'pending' } : {})
+                })
+                .eq('id', rep.id)
+            );
+            continue;
+          }
           const prevMeta = (rep.ai_document_metadata && typeof rep.ai_document_metadata === 'object') ? rep.ai_document_metadata : {};
           const repIsTest = isTestRecord(rep);
           const dirMatch = supplierDirectoryService.findBySupplierName(lateReceivingSel.supplier_name, { isTestMode: repIsTest });
-          const nextMeta = {
-            ...prevMeta,
-            receiving_lookup: lateReceivingSel.receiving_lookup,
-            follow_up: {
-              ...(prevMeta.follow_up || {}),
-              supplier_name: lateReceivingSel.supplier_name,
-              ...(!prevMeta.follow_up?.supplier_email_to && dirMatch?.email_to ? { supplier_email_to: dirMatch.email_to } : {}),
-              ...(!prevMeta.follow_up?.supplier_email_cc && dirMatch?.email_cc ? { supplier_email_cc: dirMatch.email_cc } : {})
-            }
-          };
+          const nextMeta = syncSupplierNameAcrossMetadata(
+            {
+              ...prevMeta,
+              receiving_lookup: lateReceivingSel.receiving_lookup,
+              follow_up: {
+                ...(prevMeta.follow_up || {}),
+                supplier_name: lateReceivingSel.supplier_name,
+                ...(!prevMeta.follow_up?.supplier_email_to && dirMatch?.email_to ? { supplier_email_to: dirMatch.email_to } : {}),
+                ...(!prevMeta.follow_up?.supplier_email_cc && dirMatch?.email_cc ? { supplier_email_cc: dirMatch.email_cc } : {})
+              }
+            },
+            lateReceivingSel.supplier_name
+          );
           batchUpdates.push(
             supabase
               .from('rma_reports')
@@ -3467,6 +3487,14 @@ export const catalogService = {
               .from('rma_reports')
               .update({ ...commonFields, supplier_name: updates.supplier_name })
               .in('id', supplierActiveIds)
+          );
+        }
+        if (supplierProtectedIds.length > 0) {
+          batchUpdates.push(
+            supabase
+              .from('rma_reports')
+              .update({ ...commonFields })
+              .in('id', supplierProtectedIds)
           );
         }
       }
@@ -4813,12 +4841,7 @@ export const catalogService = {
 
     if (isSupplierRtvRow && payload.supplier_name && String(payload.supplier_name).trim()) {
       updates.supplier_name = String(payload.supplier_name).trim();
-      if (updatedMeta.supplier_pickup && typeof updatedMeta.supplier_pickup === 'object') {
-        updatedMeta.supplier_pickup = {
-          ...updatedMeta.supplier_pickup,
-          supplier_name: updates.supplier_name
-        };
-      }
+      Object.assign(updatedMeta, syncSupplierNameAcrossMetadata(updatedMeta, updates.supplier_name));
     } else if (!isSupplierRtvRow) {
       updates.supplier_name = null;
       if (updatedMeta.supplier_pickup && typeof updatedMeta.supplier_pickup === 'object') {

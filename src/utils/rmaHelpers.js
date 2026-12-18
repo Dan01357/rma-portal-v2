@@ -1208,7 +1208,7 @@ export function getCustomerRmaStage(item, precomputedOutcome = null) {
 }
 
 /**
- * Returns the single canonical active Customer Hub stage badge for Rows List & Cards
+ * Returns the single canonical active Customer Hub stage badge for Rows List
  * (prevents contradictory dual badges such as "Pending" alongside "Complete Received").
  * Reads both `received_qty` and `received_quantity` (plus `expected_qty` / `expected_quantity`).
  */
@@ -2333,7 +2333,7 @@ export function compareRmaNumbers(a, b) {
     if (ka.prefix !== kb.prefix) return ka.prefix.localeCompare(kb.prefix);
     if (ka.suffix !== kb.suffix) return ka.suffix.localeCompare(kb.suffix);
   } else if (ka.matched !== kb.matched) {
-    return ka.matched ? -1 : 1;
+    return ka.matched ? 1 : -1;
   } else {
     const cmp = ka.raw.localeCompare(kb.raw, undefined, { numeric: true, sensitivity: 'base' });
     if (cmp !== 0) return cmp;

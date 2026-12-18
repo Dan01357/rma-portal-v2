@@ -52,6 +52,7 @@ import {
   resolveReportPartyAndEmails,
   isPlaceholderSupplier
 } from '../utils/followUpWorkflow';
+import { resolveCanonicalSupplierName } from '../utils/supplierIntegrity';
 import { 
   formatQuantityWithPackSize, 
   hasAssignedSku,
@@ -111,7 +112,7 @@ export default function SupplierClaimsTab({
   const [dispositionFilter, setDispositionFilter] = useState('All');
   const [reorderFilter, setReorderFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const [sortField, setSortField] = useState('created_at');
+  const [sortField, setSortField] = useState('rma_number');
   const [updatingQueueId, setUpdatingQueueId] = useState(null);
   const [followUpModalReport, setFollowUpModalReport] = useState(null);
   const [isDirectoryOpen, setIsDirectoryOpen] = useState(false);
@@ -269,9 +270,11 @@ export default function SupplierClaimsTab({
 
     const code = r.code || r.sku || matched?.code || matched?.sku || '';
 
-    const rawSupplier = r.supplier_name || '';
-    const isPendingVendor = !rawSupplier || rawSupplier.toLowerCase().includes('pending') || rawSupplier.toLowerCase().includes('unassigned') || rawSupplier.toLowerCase() === 'warehouse';
-    const supplier = isPendingVendor ? 'Pending Assignment' : rawSupplier;
+    const pickupClaimNo = String(r.ai_document_metadata?.supplier_pickup?.claim_number || '').trim().toUpperCase();
+    const linkedClaim = pickupClaimNo
+      ? (savedClaims || []).find((c) => String(c?.claim_number || '').trim().toUpperCase() === pickupClaimNo) || null
+      : null;
+    const supplier = resolveCanonicalSupplierName(r, { linkedClaim, fallback: 'Pending Assignment' }) || 'Pending Assignment';
 
     const qty = Number(r.quantity || 1);
     const price = Number(r.price_with_vat || r.price || matched?.price_with_vat || matched?.price || 0);
@@ -381,7 +384,7 @@ export default function SupplierClaimsTab({
       setSortDirection(prev => (prev === 'asc' ? 'desc' : 'asc'));
     } else {
       setSortField(field);
-      setSortDirection('asc');
+      setSortDirection(field === 'rma_number' ? 'desc' : 'asc');
     }
   };
 
@@ -392,8 +395,7 @@ export default function SupplierClaimsTab({
       const res = resolveReportProduct(r);
 
       const matchesSupplier = selectedSupplier === 'All' || 
-        res.supplier.toLowerCase() === selectedSupplier.toLowerCase() ||
-        (r.supplier_name && r.supplier_name.toLowerCase() === selectedSupplier.toLowerCase());
+        res.supplier.toLowerCase() === selectedSupplier.toLowerCase();
 
       const outcome = formatFourChoiceOutcome(r);
       const rDisp = String(r.disposition || '').toLowerCase();
@@ -482,11 +484,10 @@ export default function SupplierClaimsTab({
           valA = resA.total;
           valB = resB.total;
           break;
-        case 'created_at':
-        default:
-          valA = new Date(a.created_at || 0).getTime();
-          valB = new Date(b.created_at || 0).getTime();
-          break;
+        default: {
+          const cmp = compareRmaNumbers(a, b);
+          return sortDirection === 'asc' ? cmp : -cmp;
+        }
       }
 
       if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
@@ -1031,10 +1032,11 @@ export default function SupplierClaimsTab({
                   <th 
                     onClick={() => handleSort('rma_number')}
                     className="py-2 pl-1 pr-2.5 min-w-[175px] cursor-pointer hover:text-amber-600 transition-colors group whitespace-nowrap"
+                    title="Click to sort by RMA # (numeric sequence)"
                   >
                     <div className="flex items-center gap-0.5">
-                      <span>RMA # &amp; Date</span>
-                      {sortField === 'rma_number' || sortField === 'created_at' ? (
+                      <span>RMA #</span>
+                      {sortField === 'rma_number' ? (
                         sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-amber-600" /> : <ArrowDown className="w-3 h-3 text-amber-600" />
                       ) : <ArrowUpDown className="w-3 h-3 text-slate-300 group-hover:text-slate-400" />}
                     </div>

@@ -9,8 +9,6 @@ import {
   Plus, 
   ExternalLink, 
   ArrowRight, 
-  List, 
-  LayoutGrid,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
@@ -32,17 +30,6 @@ export default function ProductSearchTab({ onInspectProduct, onImportToCatalog }
   const [sourceFilter, setSourceFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-
-  const [viewMode, setViewMode] = useState(() => {
-    return localStorage.getItem('rma_search_view_mode') || 'table';
-  });
-
-  const handleSetViewMode = (mode) => {
-    setViewMode(mode);
-    try {
-      localStorage.setItem('rma_search_view_mode', mode);
-    } catch (e) {}
-  };
 
   const handleSearch = async (e) => {
     if (e) e.preventDefault();
@@ -237,40 +224,6 @@ export default function ProductSearchTab({ onInspectProduct, onImportToCatalog }
                 (Searched across database & product catalog)
               </span>
             </div>
-
-            {results.length > 0 && (
-              <div className="flex items-center gap-2 self-end sm:self-auto">
-                {/* View switcher */}
-                <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-700">
-                  <button
-                    type="button"
-                    onClick={() => handleSetViewMode('table')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all ${
-                      viewMode === 'table'
-                        ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-sm'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                    }`}
-                    title="Rows / Table View"
-                  >
-                    <List className="w-3.5 h-3.5" />
-                    <span>Rows List</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSetViewMode('grid')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all ${
-                      viewMode === 'grid'
-                        ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-sm'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                    }`}
-                    title="Grid / Cards View"
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" />
-                    <span>Grid Cards</span>
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Search Result Filtering Options */}
@@ -354,7 +307,7 @@ export default function ProductSearchTab({ onInspectProduct, onImportToCatalog }
             </button>
           )}
         </div>
-      ) : processedResults.length > 0 && viewMode === 'table' ? (
+      ) : processedResults.length > 0 ? (
         /* TABLE / ROWS VIEW WITH SORTABLE HEADERS */
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
@@ -544,115 +497,7 @@ export default function ProductSearchTab({ onInspectProduct, onImportToCatalog }
             }}
           />
         </div>
-      ) : (
-        /* GRID CARDS VIEW WITH LIGHTBOX */
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3.5">
-            {paginatedResults.map((item, idx) => {
-              const hasPhoto = Boolean(item.imageUrl);
-              const serialNum = item.id || ((currentPage - 1) * pageSize + idx + 1);
-              const isSupabase = item.source?.includes('Supabase');
-
-              return (
-                <div 
-                  key={`${item.barcode || item.code}-${idx}`}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 rounded-3xl p-4 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-3 group"
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-mono font-black text-xs text-blue-900 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800 px-2 py-0.5 rounded-lg">
-                        SN #{serialNum}
-                      </span>
-                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
-                        isSupabase
-                          ? 'bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-800'
-                          : 'bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
-                      }`}>
-                        {isSupabase ? 'Database' : 'Catalog'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-start gap-3">
-                      {hasPhoto ? (
-                        <div 
-                          onClick={() => setSelectedLightbox({
-                            url: item.imageUrl,
-                            title: item.name,
-                            subtitle: `Barcode: ${item.barcode} • SN #${serialNum} • ${item.supplierName || 'Wholesale Supplier'}`
-                          })}
-                          className="w-16 h-16 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 shrink-0 cursor-zoom-in hover:opacity-90 relative"
-                          title="Click to zoom reference photo in fullscreen"
-                        >
-                          <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
-                        </div>
-                      ) : (
-                        <div className="w-16 h-16 rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-blue-400 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-900/50">
-                          <ImageIcon className="w-6 h-6" />
-                        </div>
-                      )}
-
-                      <div className="min-w-0 flex-1">
-                        {item.code && (
-                          <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 font-bold truncate mb-0.5">
-                            SKU: <span className="text-slate-800 dark:text-slate-200">{item.code}</span>
-                          </div>
-                        )}
-                        
-                        <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm line-clamp-2 leading-tight">
-                          {item.name}
-                        </h4>
-                        
-                        <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1 truncate">
-                          Barcode: <strong className="text-slate-800 dark:text-slate-200">{item.barcode}</strong>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                      <div>
-                        <span className="text-[10px] text-slate-400 dark:text-slate-500 block font-medium">Price (w/ VAT)</span>
-                        <span className="font-black text-emerald-600 dark:text-emerald-400 font-mono text-sm">
-                          ₱{Number(item.priceWithVat || item.price || 0).toFixed(2)}
-                        </span>
-                      </div>
-
-                      <div className="text-right">
-                        <span className="text-[10px] text-slate-400 dark:text-slate-500 block font-medium">Supplier</span>
-                        <span className="font-bold text-slate-700 dark:text-slate-300 truncate max-w-[120px] block">
-                          {item.supplierName || 'Pending Assignment'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {onImportToCatalog && !isSupabase && (
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => onImportToCatalog(item)}
-                        className="px-3 py-1.5 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-bold rounded-xl text-xs flex items-center gap-1 transition-colors"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Save to DB</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          <TablePagination
-            currentPage={currentPage}
-            pageSize={pageSize}
-            totalItems={processedResults.length}
-            onPageChange={setCurrentPage}
-            onPageSizeChange={(newSize) => {
-              setPageSize(newSize);
-              setCurrentPage(1);
-            }}
-          />
-        </div>
-      )}
+      ) : null}
 
       {/* Fullscreen Image Lightbox Modal */}
       <ImageLightboxModal

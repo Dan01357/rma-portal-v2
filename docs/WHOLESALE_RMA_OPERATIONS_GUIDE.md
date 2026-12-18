@@ -725,7 +725,8 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
   - **All Outbound Email `.xlsx` Attachments**: Initial RMA Alerts and any emailed `.xlsx` via `api/send-email.js`, Daily Follow-Ups (`dailyFollowUpHandler.js`), and Daily Matrix / Daily Summary / 3-Tab Audit Matrix & Supplier `RMASTATUS-` reports (`dailyMatrixEmailHandler.js`, including `includeAttachmentBase64` responses).
   - **All Portal Browser `.xlsx` Downloads**: Customer Inbound Export, Supplier Claims Export, Credit Memos Ledger Export, Tickets Vault Export, Full Audit Log Export, and Manual Matrix / Daily Summary / 3-Tab Audit Matrix downloads (encrypted server-side via `POST /api/send-email?action=encrypt-xlsx` inside `downloadXlsxBytes`).
   - **2-Way IMAP Reply Sync**: Incoming `.xlsx` email replies encrypted with this password are automatically decrypted by `imapReplySyncHandler.js` via `decryptXlsxBufferIfNeeded`.
-- **Natural Numeric RMA Sorting (`compareRmaNumbers` in `rmaHelpers.js`)**: All Admin RMA tables (`SupplierClaimsTab`, `CustomerHubTab`, `CreditMemosTab`, `RMAReportsModal`) sort mixed 4-digit (`RMA-2026-0149-...`) and 5-digit (`RMA-2026-00150-...`) sequence numbers numerically rather than alphabetically.
+- **Natural Numeric RMA Sorting (`compareRmaNumbers` in `rmaHelpers.js`)**: All Admin RMA tables (`SupplierClaimsTab`, `CustomerHubTab`, `CreditMemosTab`, `DebitClaimsTab`, `ArchiveAndTrashTab`) default on initial load and page refresh to **`rma_number` descending (`desc`)**, sorting mixed 4-digit (`RMA-2026-0149-...`), 5-digit (`RMA-2026-00268-...`), and Test Mode (`RMA-TEST-2026-...`) sequence numbers strictly by numeric sequence rather than by `created_at` date or database `id`.
+- **Unconditional Rows List Tables (Cards / Grid Cards Removed)**: All `Cards` / `Grid Cards` view modes, `Rows List | Cards` toggles, and card-only bulk action bars have been removed from `CustomerHubTab` (Live & Test Mode Sandbox), `SavedProductsTab`, and `ProductSearchTab`. All three render the Rows List table unconditionally on both desktop and mobile inside clean `overflow-x-auto` horizontal scroll containers.
 
 
 
@@ -799,7 +800,7 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 
 ## 2026-12-09 Operational Upgrade Summary
 
-1. **Admin Photo Preview GPS Badge**: All Admin photo lightboxes (`ImageLightboxModal`) and Customer Hub Grid cards display the clickable GPS street address / coordinates link matching the email notification.
+1. **Admin Photo Preview GPS Badge**: All Admin photo lightboxes (`ImageLightboxModal`) display the clickable GPS street address / coordinates link matching the email notification.
 2. **Supplier Directory Live vs. Test Separation + Auto-Sync**: Test Mode and Live Mode Supplier Directories are strictly isolated (`supplier_directory_store` vs `test_supplier_directory_store`). Saving a supplier name + email on any RMA automatically upserts it into that mode's Supplier Directory, auto-populates TO/CC on selection, and backfills existing RMA records.
 3. **Dedicated Debit Claims Ledger**: Added standalone **Debit Claims Ledger** tab alongside **Credit Memos Ledger** in the Admin Sidebar, and removed the `CM (0)` pill from the Customer Inbound KPI card.
 4. **Customer Hub End-to-End Flow**:
@@ -1050,3 +1051,19 @@ All emailed PDF attachments across the system — **Supplier Debit Claim** (`Deb
 2. **Multi-Customer Notification Safety (`catalogService.js`, `notificationService.js`):**
    - Single-customer sessions keep the editable `Customer / Store Name`, `Mobile #`, `Email To`, and `Email CC` fields.
    - When RMAs from **multiple customers** are included in the same receiving session, the modal displays a `{N} Customers` badge and a **Per-Customer Arrival Notifications** summary, preserves each RMA's own contact metadata (`preservePerReportContact: true`), and dispatches strictly scoped per-customer arrival emails/SMS via `sendCustomerWarehouseArrivalEmailsByStop` with zero cross-customer email or phone leakage.
+
+
+---
+
+## 2026-12-18 Operational Updates: PO-First Supplier Auto-Assignment, Single Supplier Source of Truth & Processed-RMA Supplier Protection
+1. **PO-First Receiving Lookup Auto-Assignment (`src/utils/receivingLookupHelpers.js`, `api/_lib/receivingLookupHandler.js`, `src/services/catalogService.js`, `api/v1/rma/index.js`):**
+   - When a new Supplier RTV (`supplier_outbound`) RMA is created (Public Intake, Admin Intake, Customer → Supplier RTV forwarding, late SKU assignment, or REST API `POST /api/v1/rma`), Warehouse Receiving System lookup now prioritizes **Priority 1: the most recent non-voided, non-freebie transaction that has a non-empty `po_number`** across all matched suppliers (`selection_mode: 'latest_po_multi'` or `'single'`), carrying that exact PO transaction's `po_number` and `delivered_at`.
+   - **Priority 2 (Fallback):** Only if **no** matched transaction across **any** supplier has a PO number does it fall back to the most recent delivered transaction without a PO (`selection_mode: 'latest_multi'`).
+   - Per-supplier deduplication preserves each supplier's latest PO-bearing transaction even if a newer non-PO delivery exists for that same supplier (never mixing a newer non-PO date with an older PO number).
+2. **Single Canonical Supplier Source of Truth (`src/utils/supplierIntegrity.js`):**
+   - `resolveCanonicalSupplierName()` unifies supplier display across `SupplierClaimsTab`, `QuickRMAActionModal`, Weekly Supplier Reports (Excel + Email), Debit Claims / Replacements Ledgers, Matrix/CSV exports, and `GET /api/v1/rma`.
+   - Every write path synchronizes `rma_reports.supplier_name`, `ai_document_metadata.supplier_pickup.supplier_name`, and `ai_document_metadata.follow_up.supplier_name` in a single atomic `PATCH` via `syncSupplierNameAcrossMetadata()`.
+3. **Processed-RMA Supplier Protection (Automated Guard + UI Soft-Lock):**
+   - Any RMA that already has a processed document (**Debit Claim**, **Supplier Replacement**, **Credit Memo**, or **verified Supplier Pickup**) is protected by `getProcessedSupplierDocuments()`:
+     - **Automated Overwrite Guard:** Admin Catalog edits (`catalogRmaSync`), late SKU backfills (`catalogService`), and inbound IMAP `.xlsx` replies (`imapReplySyncHandler`) never overwrite `supplier_name` on processed RMAs.
+     - **UI Soft-Lock + Explicit Warning Override:** In `QuickRMAActionModal`, `RmaEmailEditorView`, and `SupplierFollowUpModal`, the Supplier Name input is locked/read-only by default with an amber lock badge naming the linked document(s) (and the inline one-click receiving switcher is hidden). Clicking **Unlock to Edit Supplier** shows a prominent accounting mismatch warning confirmation before allowing edits, and saving logs a `SUPPLIER_OVERRIDE_ON_PROCESSED_RMA` entry in `audit_trail` while synchronizing all metadata fields.

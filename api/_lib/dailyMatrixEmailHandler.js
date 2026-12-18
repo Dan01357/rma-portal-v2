@@ -27,6 +27,7 @@ import {
   normalizeSupplierGroupKey,
   isPlaceholderSupplier
 } from '../../src/utils/followUpWorkflow.js';
+import { resolveCanonicalSupplierName } from '../../src/utils/supplierIntegrity.js';
 import {
   SUPPLIER_DIRECTORY_SETTINGS_KEY,
   TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
@@ -395,7 +396,7 @@ function collectSupplierStatusGroups(scopedReports = [], supplierDirEntries = []
     const metaSup = r?.ai_document_metadata?.supplier_pickup || {};
     const fuSup = r?.ai_document_metadata?.follow_up || {};
     const cand = {
-      supplierName: metaSup?.supplier_name || r?.supplier_name || '',
+      supplierName: resolveCanonicalSupplierName(r, { fallback: '' }) || '',
       to: fuSup?.supplier_email_to || metaSup?.supplier_email_to || r?.supplier_email_to || '',
       cc: fuSup?.supplier_email_cc || metaSup?.supplier_email_cc || r?.supplier_email_cc || ''
     };
@@ -798,7 +799,7 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
         for (const sg of supGroups) {
           const supRef = await allocateExcelReportRefNumber('RMASTATUS-MATRIX', requestedTestMode);
           const supRes = buildRmaMatrixXlsxBytes({
-            reports: scopedReports.filter((r) => r?.rma_type === 'supplier_outbound' && normalizeSupplierGroupKey(r?.ai_document_metadata?.supplier_pickup?.supplier_name || r?.supplier_name || '') === sg.supplierKey),
+            reports: scopedReports.filter((r) => r?.rma_type === 'supplier_outbound' && normalizeSupplierGroupKey(resolveCanonicalSupplierName(r, { fallback: '' }) || '') === sg.supplierKey),
             catalogProducts: [],
             creditMemos: scopedMemos,
             startDate,

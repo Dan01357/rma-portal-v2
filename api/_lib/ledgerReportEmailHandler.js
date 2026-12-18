@@ -22,6 +22,7 @@ import {
   normalizeLedgerStatus,
   normalizeDeductionSiNumbers
 } from '../../src/utils/ledgerHelpers.js';
+import { resolveCanonicalSupplierName } from '../../src/utils/supplierIntegrity.js';
 import {
   toManilaDateKey,
   formatManilaTimestampDisplay
@@ -221,7 +222,7 @@ async function loadLedgerRecords(ledgerType, isTestMode) {
       const calc = computeItemPiecesAndValue(r, savedProducts);
       map.set(key, {
         claim_number: claimNo,
-        supplier_name: pu.supplier_name || r.supplier_name || 'Unknown Supplier',
+        supplier_name: resolveCanonicalSupplierName(r, { fallback: 'Unknown Supplier' }) || 'Unknown Supplier',
         status: normalizeLedgerStatus(r.status === 'closed' || r.status === 'resolved' ? 'settled' : 'generated'),
         deduction_si_numbers: [],
         generated_by: pu.processed_by || r.inspected_by || 'Staff',
@@ -288,7 +289,7 @@ async function loadLedgerRecords(ledgerType, isTestMode) {
     if (!grouped.has(key)) {
       const partyName = isCustomer
         ? (cpu.destination_name || pu.customer_name || r.store_branch || r.customer_name || 'Wholesale Customer')
-        : (pu.supplier_name || r.supplier_name || 'Unknown Supplier');
+        : (resolveCanonicalSupplierName(r, { fallback: 'Unknown Supplier' }) || 'Unknown Supplier');
       grouped.set(key, {
         ref_number: refNumber,
         party_name: partyName,

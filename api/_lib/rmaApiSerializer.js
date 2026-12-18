@@ -1,3 +1,5 @@
+import { resolveCanonicalSupplierName } from '../../src/utils/supplierIntegrity.js';
+
 export function parseItemsArray(rawItems) {
   if (Array.isArray(rawItems)) return rawItems;
   if (typeof rawItems === 'string' && rawItems.trim()) {
@@ -152,7 +154,10 @@ export function normalizeRmaLineItem(item = {}, {
   const name = String(rawName).trim();
   const quantity = Math.max(1, parseInt(item?.quantity ?? item?.qty ?? source?.quantity ?? 1, 10) || 1);
   const unitName = String(item?.unit_name || item?.unit || source?.unit_name || 'pc').trim() || 'pc';
-  const rawSup = item?.supplier_name || item?.supplierName || source?.supplier_name || 'Pending Assignment';
+  const isSupplierOutboundRow = source?.rma_type === 'supplier_outbound';
+  const rawSup = isSupplierOutboundRow
+    ? resolveCanonicalSupplierName(source, { fallback: 'Pending Assignment' })
+    : (item?.supplier_name || item?.supplierName || source?.supplier_name || 'Pending Assignment');
   const supplierName = String(rawSup || '').trim() || 'Pending Assignment';
 
   const prices = computeNormalizedUnitPrices(source, matchedProd);

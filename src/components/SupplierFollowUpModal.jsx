@@ -11,7 +11,8 @@ import {
   Save,
   FlaskConical,
   Loader2,
-  ShieldCheck
+  ShieldCheck,
+  Lock
 } from 'lucide-react';
 import SupplierInput from './SupplierInput';
 import EmailChipInput from './EmailChipInput';
@@ -36,6 +37,7 @@ import {
   buildRmaSmsTemplate
 } from '../utils/smsHelpers';
 import { evaluateExternalSmsFallbackPolicy } from '../utils/externalEmailPolicy';
+import { getProcessedSupplierDocuments } from '../utils/supplierIntegrity';
 
 export default function SupplierFollowUpModal({
   isOpen,
@@ -48,6 +50,9 @@ export default function SupplierFollowUpModal({
   onShowToast = null
 }) {
   const [supplierName, setSupplierName] = useState('');
+  const [isSupplierOverrideUnlocked, setIsSupplierOverrideUnlocked] = useState(false);
+  const [showUnlockSupplierConfirm, setShowUnlockSupplierConfirm] = useState(false);
+  const processedSupplierGuard = useMemo(() => getProcessedSupplierDocuments(report), [report]);
   const [customerAddress, setCustomerAddress] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [supplierEmailTo, setSupplierEmailTo] = useState('');
@@ -63,6 +68,7 @@ export default function SupplierFollowUpModal({
   const userEditedEmailRef = useRef(false);
 
   const isSupplierStream = report?.rma_type === 'supplier_outbound';
+  const isSupplierFieldLocked = Boolean(isSupplierStream && processedSupplierGuard.isProtected && !isSupplierOverrideUnlocked);
   const recordIsTest = useMemo(
     () => Boolean(isTestMode || (report && isTestRecord(report))),
     [isTestMode, report]
@@ -72,6 +78,8 @@ export default function SupplierFollowUpModal({
     if (!isOpen || !report) return;
     let active = true;
     userEditedEmailRef.current = false;
+    setIsSupplierOverrideUnlocked(false);
+    setShowUnlockSupplierConfirm(false);
     setShowCustomerDropdown(false);
     const modeIsTest = Boolean(isTestMode || isTestRecord(report));
     const reportIsSup = report.rma_type === 'supplier_outbound';
@@ -535,19 +543,58 @@ export default function SupplierFollowUpModal({
           {/* Single-Item Party & Email Form (Supplier Directory vs. Customer Directory) */}
           {isSupplierStream ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
-                  Supplier / Vendor Name *
-                </label>
-                <SupplierInput
-                  id="followup-modal-supplier-input"
-                  name="followUpSupplierName"
-                  value={supplierName}
-                  onChange={handleSupplierNameChange}
-                  isTestMode={recordIsTest}
-                  placeholder="Search or type vendor / manufacturer (e.g. Mondelez, URC)..."
-                  className="w-full"
-                />
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                    Supplier / Vendor Name *
+                  </label>
+                  {isSupplierFieldLocked && !showUnlockSupplierConfirm && (
+                    <button
+                      type="button"
+                      data-testid="followup-unlock-supplier-btn"
+                      onClick={() => setShowUnlockSupplierConfirm(true)}
+                      className="text-[10px] font-bold text-amber-700 dark:text-amber-300 hover:underline cursor-pointer"
+                    >
+                      Unlock to Edit Supplier
+                    </button>
+                  )}
+                </div>
+                {processedSupplierGuard.isProtected && (
+                  <div className="text-[10px] font-bold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 rounded-lg px-2 py-1 flex items-center gap-1">
+                    <Lock className="w-3 h-3 shrink-0" />
+                    <span>{isSupplierOverrideUnlocked ? `Unlocked (${processedSupplierGuard.summaryLabel})` : `Locked — ${processedSupplierGuard.summaryLabel}`}</span>
+                  </div>
+                )}
+                {isSupplierFieldLocked && showUnlockSupplierConfirm && (
+                  <div className="p-2 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-700 space-y-1.5">
+                    <p className="text-[10px] font-semibold text-red-800 dark:text-red-200 leading-snug">
+                      This RMA already has a processed document ({processedSupplierGuard.summaryLabel}). Changing the supplier can mismatch already-issued PDFs and Supplier Reports.
+                    </p>
+                    <div className="flex items-center gap-2 justify-end">
+                      <button type="button" onClick={() => setShowUnlockSupplierConfirm(false)} className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-[10px] font-bold">Cancel</button>
+                      <button type="button" onClick={() => { setIsSupplierOverrideUnlocked(true); setShowUnlockSupplierConfirm(false); }} className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">Yes, Unlock</button>
+                    </div>
+                  </div>
+                )}
+                {isSupplierFieldLocked ? (
+                  <input
+                    type="text"
+                    readOnly
+                    disabled
+                    value={supplierName}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-500 cursor-not-allowed"
+                  />
+                ) : (
+                  <SupplierInput
+                    id="followup-modal-supplier-input"
+                    name="followUpSupplierName"
+                    value={supplierName}
+                    onChange={handleSupplierNameChange}
+                    isTestMode={recordIsTest}
+                    placeholder="Search or type vendor / manufacturer (e.g. Mondelez, URC)..."
+                    className="w-full"
+                  />
+                )}
               </div>
               <div>
                 <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">

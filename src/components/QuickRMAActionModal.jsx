@@ -58,6 +58,11 @@ import FollowUpTimelineCard from './FollowUpTimelineCard';
 import EmailChipInput from './EmailChipInput';
 import { getCleanHumanWorkflowStatus, normalizeSupplierGroupKey } from '../utils/followUpWorkflow';
 import {
+  getProcessedSupplierDocuments,
+  resolveCanonicalSupplierName,
+  syncSupplierNameAcrossMetadata
+} from '../utils/supplierIntegrity';
+import {
   isSplitChildTicket,
   isSplitParentTicket,
   hasAssignedSku,
@@ -205,6 +210,11 @@ export default function QuickRMAActionModal({
   const [isQuickSwitchingSupplier, setIsQuickSwitchingSupplier] = useState(false);
   const [dirSaveFeedback, setDirSaveFeedback] = useState('');
   const [receivingInspectorState, setReceivingInspectorState] = useState({ open: false, mode: 'sku', query: '' });
+  const [isSupplierOverrideUnlocked, setIsSupplierOverrideUnlocked] = useState(false);
+  const [showUnlockSupplierConfirm, setShowUnlockSupplierConfirm] = useState(false);
+
+  const processedSupplierGuard = useMemo(() => getProcessedSupplierDocuments(report), [report]);
+  const isSupplierFieldLocked = Boolean(processedSupplierGuard.isProtected && !isSupplierOverrideUnlocked);
 
   // Super Admin Silent Override & Product Details Hooks
   const [adminRmaNumber, setAdminRmaNumber] = useState('');
@@ -989,15 +999,9 @@ export default function QuickRMAActionModal({
         (bc && p.barcode && String(p.barcode).trim() === bc) ||
         (skuCode && (String(p.code || '').trim() === skuCode || String(p.sku || '').trim() === skuCode))
       );
-      const isPlaceholderSup = (val) => {
-        const s = String(val || '').trim().toLowerCase();
-        return !s || s === 'pending assignment' || s === 'unassigned' || s === 'warehouse' || s === 'n/a';
-      };
-      const resolvedInitSupplier = [
-        pickup.supplier_name,
-        report.supplier_name,
-        meta.vendor_name
-      ].find((cand) => !isPlaceholderSup(cand)) || '';
+      const resolvedInitSupplier = resolveCanonicalSupplierName(report, { fallback: '' }) || '';
+      setIsSupplierOverrideUnlocked(false);
+      setShowUnlockSupplierConfirm(false);
 
       setAdminSiNumber(report.si_number || meta.si_number || '');
       setAdminDrNumber(resolveStrictDrNumber(report, meta));
@@ -1294,11 +1298,15 @@ export default function QuickRMAActionModal({
         updates.price = safeNetPrice;
         updates.price_with_vat = safeVatPrice;
       }
-      let effectiveCleanSupplier = cleanSupplier;
+      const prevCanonicalSupplier = resolveCanonicalSupplierName(report, { fallback: '' }) || '';
+      let effectiveCleanSupplier = (isSupplierEditStream && isSupplierFieldLocked && prevCanonicalSupplier)
+        ? prevCanonicalSupplier
+        : cleanSupplier;
       let nextReceivingLookup = adminReceivingLookup ? { ...adminReceivingLookup } : (baseMeta.receiving_lookup ? { ...baseMeta.receiving_lookup } : null);
 
       // Late SKU assignment fallback: if SKU was added/edited and supplier is still blank/Pending Assignment, query Receiving API
-      if (isSupplierEditStream && adminSku.trim() && !isRealSupplierName(effectiveCleanSupplier)) {
+      // Never auto-assign / overwrite supplier on already-processed RMAs.
+      if (isSupplierEditStream && !processedSupplierGuard.isProtected && adminSku.trim() && !isRealSupplierName(effectiveCleanSupplier)) {
         try {
           const rcvSel = await receivingLookupService.resolveInitialSupplierForSku(adminSku.trim());
           if (rcvSel?.matched && isRealSupplierName(rcvSel.supplier_name)) {
@@ -1345,7 +1353,26 @@ export default function QuickRMAActionModal({
             supplier_email_cc: cleanSupplierEmailCc
           };
         }
-        updates.ai_document_metadata = baseMeta;
+        updates.ai_document_metadata = syncSupplierNameAcrossMetadata(baseMeta, effectiveCleanSupplier);
+
+        if (
+          processedSupplierGuard.isProtected &&
+          isSupplierOverrideUnlocked &&
+          effectiveCleanSupplier &&
+          normalizeSupplierGroupKey(effectiveCleanSupplier) !== normalizeSupplierGroupKey(prevCanonicalSupplier)
+        ) {
+          const prevAudit = Array.isArray(report.audit_trail) ? report.audit_trail : [];
+          updates.audit_trail = [
+            ...prevAudit,
+            {
+              timestamp: new Date().toISOString(),
+              action: 'SUPPLIER_OVERRIDE_ON_PROCESSED_RMA',
+              stage: String(report.status || 'PROCESSED').toUpperCase(),
+              actor: verifiedAdmin?.name || currentUser?.name || currentUser?.email || 'Admin',
+              note: `Unlocked and changed supplier on processed RMA (${processedSupplierGuard.summaryLabel}): "${prevCanonicalSupplier || 'None'}" → "${effectiveCleanSupplier}"`
+            }
+          ];
+        }
       } else {
         // Customer Hub RMAs must have zero supplier linkage
         updates.supplier_name = null;
@@ -1954,11 +1981,23 @@ export default function QuickRMAActionModal({
                                       data-testid="quick-rma-multi-supplier-pill"
                                       className="inline-flex items-center px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[10px] font-bold"
                                     >
-                                      {rl?.selection_mode === 'latest_multi'
-                                        ? 'Latest Delivery'
-                                        : rl?.selection_mode === 'random_multi'
-                                          ? 'Auto-assigned'
-                                          : 'Matched'} (1 of {matchedList.length} receiving suppliers)
+                                      {rl?.selection_mode === 'latest_po_multi'
+                                        ? 'Latest PO Delivery'
+                                        : rl?.selection_mode === 'latest_multi'
+                                          ? 'Latest Delivery'
+                                          : rl?.selection_mode === 'random_multi'
+                                            ? 'Auto-assigned'
+                                            : 'Matched'} (1 of {matchedList.length} receiving suppliers)
+                                    </span>
+                                  )}
+                                  {processedSupplierGuard.isProtected && (
+                                    <span
+                                      data-testid="quick-rma-header-supplier-lock-pill"
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[10px] font-bold"
+                                      title={`Supplier is soft-locked because this RMA has: ${processedSupplierGuard.summaryLabel}`}
+                                    >
+                                      <Lock className="w-2.5 h-2.5 shrink-0" />
+                                      Locked ({processedSupplierGuard.summaryLabel})
                                     </span>
                                   )}
                                 </>
@@ -1968,7 +2007,7 @@ export default function QuickRMAActionModal({
                           {(() => {
                             const rl = adminReceivingLookup || getReceivingLookupMeta(report);
                             const matchedList = Array.isArray(rl?.matched_suppliers) ? rl.matched_suppliers : [];
-                            if (matchedList.length <= 1 || isEditingAiDetails) return null;
+                            if (matchedList.length <= 1 || isEditingAiDetails || processedSupplierGuard.isProtected) return null;
                             const currentSup = adminSupplierName || report.supplier_name || '';
                             const currentMatched = findMatchedReceivingSupplier(matchedList, currentSup);
                             return (
@@ -2004,7 +2043,7 @@ export default function QuickRMAActionModal({
                                       const prevFu = (prevMeta.follow_up && typeof prevMeta.follow_up === 'object') ? prevMeta.follow_up : {};
                                       const nextEmailTo = dirMatch?.email_to || '';
                                       const nextEmailCc = dirMatch?.email_cc || '';
-                                      const nextMeta = {
+                                      const nextMeta = syncSupplierNameAcrossMetadata({
                                         ...prevMeta,
                                         receiving_lookup: nextRl,
                                         follow_up: {
@@ -2014,7 +2053,7 @@ export default function QuickRMAActionModal({
                                           supplier_email_cc: nextEmailCc,
                                           supplier_email_cleared: !nextEmailTo
                                         }
-                                      };
+                                      }, chosen.supplier_name);
                                       const nextPo = chosen.po_number || null;
                                       const patchPayload = {
                                         supplier_name: chosen.supplier_name,
@@ -2366,6 +2405,64 @@ export default function QuickRMAActionModal({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {isSupplierStream && (
                           <div className="space-y-1.5">
+                            {processedSupplierGuard.isProtected && (
+                              <div
+                                data-testid="quick-rma-supplier-lock-badge"
+                                className="p-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/90 dark:bg-amber-950/40 space-y-1.5"
+                              >
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-black text-amber-800 dark:text-amber-200">
+                                    <Lock className="w-3 h-3 shrink-0" />
+                                    {isSupplierOverrideUnlocked
+                                      ? `Supplier Unlocked (${processedSupplierGuard.summaryLabel})`
+                                      : `Locked — ${processedSupplierGuard.summaryLabel}`}
+                                  </span>
+                                  {isSupplierFieldLocked && !showUnlockSupplierConfirm && (
+                                    <button
+                                      type="button"
+                                      data-testid="quick-rma-unlock-supplier-btn"
+                                      onClick={() => setShowUnlockSupplierConfirm(true)}
+                                      className="px-2 py-0.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold cursor-pointer"
+                                    >
+                                      Unlock to Edit Supplier
+                                    </button>
+                                  )}
+                                </div>
+                                {isSupplierFieldLocked && showUnlockSupplierConfirm && (
+                                  <div
+                                    data-testid="quick-rma-unlock-supplier-warning"
+                                    className="p-2 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-700 space-y-1.5"
+                                  >
+                                    <p className="text-[10px] font-semibold text-red-800 dark:text-red-200 leading-snug flex items-start gap-1.5">
+                                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+                                      <span>
+                                        This RMA already has a processed document (<strong>{processedSupplierGuard.summaryLabel}</strong>). Changing the supplier can cause a mismatch with already-issued Debit Claim / Replacement / Credit Memo PDFs and Supplier Reports.
+                                      </span>
+                                    </p>
+                                    <div className="flex items-center gap-2 justify-end">
+                                      <button
+                                        type="button"
+                                        onClick={() => setShowUnlockSupplierConfirm(false)}
+                                        className="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-[10px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+                                      >
+                                        Cancel
+                                      </button>
+                                      <button
+                                        type="button"
+                                        data-testid="quick-rma-confirm-unlock-supplier-btn"
+                                        onClick={() => {
+                                          setIsSupplierOverrideUnlocked(true);
+                                          setShowUnlockSupplierConfirm(false);
+                                        }}
+                                        className="px-2 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold cursor-pointer"
+                                      >
+                                        Yes, Unlock Supplier Field
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
                             {Array.isArray(adminReceivingLookup?.matched_suppliers) && adminReceivingLookup.matched_suppliers.length > 0 && (
                               <div>
                                 <label className="text-[10px] font-bold text-sky-700 dark:text-sky-300 block mb-0.5">
@@ -2373,8 +2470,10 @@ export default function QuickRMAActionModal({
                                 </label>
                                 <select
                                   data-testid="edit-rma-matched-supplier-select"
+                                  disabled={isSupplierFieldLocked}
                                   value={findMatchedReceivingSupplier(adminReceivingLookup.matched_suppliers, adminSupplierName)?.supplier_name || ''}
                                   onChange={(e) => {
+                                    if (isSupplierFieldLocked) return;
                                     const chosen = findMatchedReceivingSupplier(adminReceivingLookup.matched_suppliers, e.target.value);
                                     if (!chosen) return;
                                     setAdminSupplierName(chosen.supplier_name);
@@ -2392,7 +2491,7 @@ export default function QuickRMAActionModal({
                                     setAdminSupplierEmailTo(dirMatch?.email_to || '');
                                     setAdminSupplierEmailCc(dirMatch?.email_cc || '');
                                   }}
-                                  className="w-full px-2.5 py-1.5 bg-sky-50/70 dark:bg-sky-950/40 border border-sky-300 dark:border-sky-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100"
+                                  className={`w-full px-2.5 py-1.5 border rounded-xl text-xs font-bold ${isSupplierFieldLocked ? 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-500 cursor-not-allowed' : 'bg-sky-50/70 dark:bg-sky-950/40 border-sky-300 dark:border-sky-700 text-slate-800 dark:text-slate-100'}`}
                                 >
                                   <option value="">-- Pick matched supplier or type below --</option>
                                   {adminReceivingLookup.matched_suppliers.map((ms) => {
@@ -2438,9 +2537,13 @@ export default function QuickRMAActionModal({
                               </div>
                               <input
                                 type="text"
+                                data-testid="edit-rma-supplier-name-input"
                                 list="admin-supplier-suggestions"
                                 value={adminSupplierName}
+                                disabled={isSupplierFieldLocked}
+                                readOnly={isSupplierFieldLocked}
                                 onChange={(e) => {
+                                  if (isSupplierFieldLocked) return;
                                   const nextVal = e.target.value;
                                   const prevKey = normalizeSupplierGroupKey(adminSupplierName);
                                   const nextKey = normalizeSupplierGroupKey(nextVal);
@@ -2471,7 +2574,7 @@ export default function QuickRMAActionModal({
                                   }
                                 }}
                                 placeholder="e.g. Suy Sing Commercial Corp"
-                                className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
+                                className={`w-full px-2.5 py-1.5 border rounded-xl text-xs font-bold ${isSupplierFieldLocked ? 'bg-slate-100 dark:bg-slate-800/80 border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 cursor-not-allowed' : 'bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700'}`}
                               />
                               {dirSaveFeedback && (
                                 <p className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">{dirSaveFeedback}</p>

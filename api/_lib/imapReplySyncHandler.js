@@ -20,6 +20,7 @@ import {
   lookupSupplierDirectoryContact,
   splitEmailStringOrList
 } from '../../src/utils/followUpWorkflow.js';
+import { getProcessedSupplierDocuments } from '../../src/utils/supplierIntegrity.js';
 
 function decodeXmlEntities(str) {
   return String(str || '')
@@ -622,7 +623,16 @@ export async function applyRmaXlsxUpdates({
   if (existing.rma_type !== 'supplier_outbound') {
     compareAssignStr('store_branch', patch.store_branch);
   }
-  compareAssignStr('supplier_name', patch.supplier_name);
+  const processedDocGuard = getProcessedSupplierDocuments(existing);
+  const skippedProtectedSupplier = Boolean(
+    processedDocGuard.isProtected &&
+    patch.supplier_name !== undefined &&
+    String(patch.supplier_name || '').trim() &&
+    String(patch.supplier_name || '').trim().toLowerCase() !== String(existing.supplier_name || '').trim().toLowerCase()
+  );
+  if (!processedDocGuard.isProtected) {
+    compareAssignStr('supplier_name', patch.supplier_name);
+  }
   compareAssignStr('code', patch.code);
   compareAssignStr('name', patch.name);
   compareAssignStr('unit_name', patch.unit_name);
@@ -756,6 +766,10 @@ export async function applyRmaXlsxUpdates({
   }
   if (nextTopSup && isRealSupplierName(nextTopSup)) {
     nextFollowUp.supplier_name = nextTopSup;
+    if (nextPickup) {
+      nextPickup.supplier_name = nextTopSup;
+      metaChanged = true;
+    }
   }
 
   if (

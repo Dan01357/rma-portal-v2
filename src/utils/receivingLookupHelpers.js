@@ -27,16 +27,27 @@ function parseTimestampMs(raw) {
 }
 
 /**
+ * Checks whether a receiving supplier/record has a non-empty PO number.
+ */
+function hasNonEmptyPo(entry) {
+  return Boolean(entry && entry.po_number != null && String(entry.po_number).trim() !== '');
+}
+
+/**
  * Extracts unique matched suppliers from a Warehouse Receiving System API payload
  * (`{ data: [ { id, reference_number, status, received_at, supplier_id, supplier_name, sales_invoice_number, po_number, items: [...] } ] }`).
  *
  * Defense-in-depth rules:
- * 1. Excludes voided/cancelled receiving records.
+ * 1. Excludes voided/cancelled receiving records and freebie line items.
  * 2. Requires an exact (case-insensitive, trimmed) SKU match against `record.items[].sku`
  *    so partial/substring API matches never produce false-positive supplier assignments.
- * 3. Deduplicates multiple deliveries from the same supplier (by normalized supplier name),
- *    keeping the most recent `received_at` delivery metadata and tracking `delivery_count`.
- * 4. Caps the returned array at `RECEIVING_MAX_MATCHED_SUPPLIERS` (25) to keep RMA JSONB compact.
+ * 3. Deduplicates multiple deliveries from the same supplier (by normalized supplier name)
+ *    with PO-FIRST preservation: if a supplier has any PO-bearing delivery, keep that supplier's
+ *    most recent PO-bearing transaction (`delivered_at`, `po_number`, `reference_number`,
+ *    `sales_invoice_number` all from that same PO transaction) even if a newer non-PO transaction
+ *    exists. Fall back to the most recent non-PO transaction only if that supplier has zero POs.
+ * 4. Sorts PO-bearing suppliers first (newest `delivered_at` first), then non-PO suppliers
+ *    (newest `delivered_at` first), capped at `RECEIVING_MAX_MATCHED_SUPPLIERS` (25).
  */
 export function extractMatchedSuppliersFromReceivingPayload(payload, requestedSku) {
   const targetSku = normalizeSkuForReceiving(requestedSku);
@@ -87,35 +98,45 @@ export function extractMatchedSuppliersFromReceivingPayload(payload, requestedSk
       po_number: poNumber,
       reference_number: referenceNumber,
       sales_invoice_number: salesInvoiceNumber,
-      delivery_count: 1,
       _received_ms: receivedMs
     };
 
     const existing = bySupplier.get(key);
     if (!existing) {
-      bySupplier.set(key, candidate);
+      bySupplier.set(key, {
+        latestPo: poNumber ? candidate : null,
+        latestAny: candidate,
+        delivery_count: 1
+      });
     } else {
-      const nextCount = (existing.delivery_count || 1) + 1;
-      if (receivedMs > existing._received_ms) {
-        bySupplier.set(key, {
-          ...candidate,
-          po_number: candidate.po_number || existing.po_number || null,
-          sales_invoice_number: candidate.sales_invoice_number || existing.sales_invoice_number || null,
-          delivery_count: nextCount
-        });
-      } else {
-        bySupplier.set(key, {
-          ...existing,
-          po_number: existing.po_number || candidate.po_number || null,
-          sales_invoice_number: existing.sales_invoice_number || candidate.sales_invoice_number || null,
-          delivery_count: nextCount
-        });
+      existing.delivery_count += 1;
+      if (receivedMs > existing.latestAny._received_ms) {
+        existing.latestAny = candidate;
+      }
+      if (poNumber && (!existing.latestPo || receivedMs > existing.latestPo._received_ms)) {
+        existing.latestPo = candidate;
       }
     }
   }
 
   return Array.from(bySupplier.values())
+    .map((entry) => {
+      const chosen = entry.latestPo || entry.latestAny;
+      return {
+        supplier_id: chosen.supplier_id,
+        supplier_name: chosen.supplier_name,
+        delivered_at: chosen.delivered_at,
+        po_number: chosen.po_number,
+        reference_number: chosen.reference_number,
+        sales_invoice_number: chosen.sales_invoice_number,
+        delivery_count: entry.delivery_count,
+        has_po: Boolean(chosen.po_number),
+        _received_ms: chosen._received_ms
+      };
+    })
     .sort((a, b) => {
+      const poDiff = (b.has_po ? 1 : 0) - (a.has_po ? 1 : 0);
+      if (poDiff !== 0) return poDiff;
       if (b._received_ms !== a._received_ms) return b._received_ms - a._received_ms;
       return a.supplier_name.localeCompare(b.supplier_name);
     })
@@ -183,12 +204,12 @@ export function extractMatchedReceivingRecordsFromPayload(payload, requestedSku)
 }
 
 /**
- * Selects the initial supplier from a list of matched unique receiving suppliers.
+ * Selects the initial supplier from a list of matched unique receiving suppliers (PO-First).
  * - 0 matches  -> Pending Assignment (no receiving_lookup metadata)
- * - 1 match    -> deterministic single auto-assignment (`selection_mode: 'single'`)
- * - 2+ matches -> deterministic pick of the supplier with the most recent `delivered_at`
- *                 (`selection_mode: 'latest_multi'`), preserving all matched suppliers sorted newest-first
- *                 so admins can still override via the multi-supplier switcher.
+ * - Priority 1 -> Most recent transaction that has a non-empty `po_number` across all matched suppliers
+ *                 (`selection_mode: 'single'` if 1 supplier, `'latest_po_multi'` if 2+ suppliers).
+ * - Priority 2 -> Only if NO matched supplier has a `po_number`, falls back to the most recent
+ *                 delivered transaction (`selection_mode: 'single'` or `'latest_multi'`).
  */
 export function selectInitialReceivingSupplier(suppliers = [], sku = '') {
   const list = Array.isArray(suppliers)
@@ -207,23 +228,29 @@ export function selectInitialReceivingSupplier(suppliers = [], sku = '') {
   }
 
   const sorted = [...list].sort((a, b) => {
+    const poDiff = (hasNonEmptyPo(b) ? 1 : 0) - (hasNonEmptyPo(a) ? 1 : 0);
+    if (poDiff !== 0) return poDiff;
     const msDiff = parseTimestampMs(b.delivered_at) - parseTimestampMs(a.delivered_at);
     if (msDiff !== 0) return msDiff;
     return String(a.supplier_name || '').localeCompare(String(b.supplier_name || ''));
   });
 
   const selected = sorted[0];
-  const selectionMode = sorted.length > 1 ? 'latest_multi' : 'single';
+  const selectedHasPo = hasNonEmptyPo(selected);
+  const selectedPo = selectedHasPo ? String(selected.po_number).trim() : null;
+  const selectionMode = sorted.length === 1
+    ? 'single'
+    : (selectedHasPo ? 'latest_po_multi' : 'latest_multi');
 
   return {
     matched: true,
     supplier_name: selected.supplier_name,
-    po_number: selected.po_number || null,
+    po_number: selectedPo,
     delivered_at: selected.delivered_at || null,
     selection_mode: selectionMode,
     receiving_lookup: buildReceivingLookupMetadata({
       sku,
-      selected,
+      selected: { ...selected, po_number: selectedPo },
       suppliers: sorted,
       selectionMode
     })

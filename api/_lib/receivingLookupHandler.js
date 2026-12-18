@@ -207,6 +207,7 @@ export async function lookupReceivingBySku(rawSku, { fetchImpl = fetch } = {}) {
         meta: {
           upstream_total: Number(payload?.meta?.total || 0),
           matched_supplier_count: suppliers.length,
+          po_matched_supplier_count: suppliers.filter((s) => Boolean(s?.po_number && String(s.po_number).trim())).length,
           matched_record_count: records.length
         }
       };

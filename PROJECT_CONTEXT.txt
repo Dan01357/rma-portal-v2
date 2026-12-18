@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-18T01:53:51.013Z
+Generated At: 2026-12-18T08:51:41.790Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -103,6 +103,7 @@ rma-portal-v2/
 │   │   │   │   │   │   └── v0.9.129-s66-g8e49138c4a55/
 │   │   │   │   │   │           ├── 00200f225bfe1b34e733a61830e88c7524f2ecde6bb3cf87b2598ab24b4f69dd.json
 │   │   │   │   │   │           ├── 01d4f7767f2bf432bf34506e5ff5e6d82d79949d2b130c0fefce2b023e85cd1e.json
+│   │   │   │   │   │           ├── 020de6052cc10936ff8935aae620e7bf04d562d7ca12f8c7969c1a90cee74ab8.json
 │   │   │   │   │   │           ├── 02486f3d21184f5e4a1dffaee9de57087631ad6fc7bd6eaa9101f3c4145b9b37.json
 │   │   │   │   │   │           ├── 074b8894989d8723b7cbb1e02c0da3cffda33e2cc3ae59622dfbb6581466cab8.json
 │   │   │   │   │   │           ├── 0a97c1cbdbb1ec2128ee6302d32e46d5058c6792bc04b7289accab76449a2523.json
@@ -112,14 +113,17 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 157349525b5c8508c70a751f24ae573def50b644197ce34774e339b6445b369a.json
 │   │   │   │   │   │           ├── 15cf121c1c5b829d189b0a6122af69ec0278905fd5e6127d91bb78f1c2796638.json
 │   │   │   │   │   │           ├── 1bb35c1e237d9513a20d00deb83b0dcee7f64d01ed4d4827057696e3955bdbec.json
+│   │   │   │   │   │           ├── 1e2ba5f068ff5905216d49bc51f0e5378ebee51228c546bf8a151d1a83d75338.json
 │   │   │   │   │   │           ├── 21f937944b6f6f5b32add1498b71637ffb4b308245098f379ebe3f01579dd693.json
 │   │   │   │   │   │           ├── 22f1c3e18807ac3538145dcef6e36c9fa120bbd6fe36207faac6740777c4d308.json
 │   │   │   │   │   │           ├── 24214e00f6916bbeb02ca16400646b492d3eb26915a0d155980eb0bfc4c02284.json
 │   │   │   │   │   │           ├── 245b6fe5c196d951d7f37befd424eb0b0d15dd161e7b9dfce15decfd3a3de7be.json
+│   │   │   │   │   │           ├── 25f1a4f18e89c4a7c1ca18423ae8a0edc74c93813e9244d2d89a3a47de08bf69.json
 │   │   │   │   │   │           ├── 27075ce1378be2aac03210dd216e5789121e1a72086a13275df210cfff2ec384.json
 │   │   │   │   │   │           ├── 2af226cef85410d643462ef6acdc5fdaf20be00dcf24fc86056da991deb698a5.json
 │   │   │   │   │   │           ├── 2b0d367137866b35b1e216de1da1ec58d7aa330e973e9a9f5eb97ef57b67c99a.json
 │   │   │   │   │   │           ├── 2bdc99db7a823cbdf1d4ffd7d5e9965f928f6a92f4e24f12043c5628c343a72a.json
+│   │   │   │   │   │           ├── 2edd03f6e0f6f9b64e60b8e2f220eaf5edb8dc7179a6a272d0cc2a1131688c3a.json
 │   │   │   │   │   │           ├── 2f7c78eee1e0941fdfe8403d60cd3bd7ea411416f7827cc7a3ace700204de1f8.json
 │   │   │   │   │   │           ├── 343edba45815c2cdfab2cb7d325171fbebfb0fdb8834107f5560bfdcc39db4af.json
 │   │   │   │   │   │           ├── 3467b4521b01556b6fd1cdccc3317a604cc693b1030633a70e86677c997e748d.json
@@ -155,6 +159,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 8b5ecc54b0b8dcc9d65198a586224ff15a1229c258ddd88290154df8ea96b04b.json
 │   │   │   │   │   │           ├── 8cdf9289ac3c79d92811c6607eb000bf03cf94f2b3eaa51fc318ef1217497fcd.json
 │   │   │   │   │   │           ├── 8d86597c33b0a62de1446e2eedb959076a4d432c1ce5583fa6410e5d236ea9b4.json
+│   │   │   │   │   │           ├── 8e1d6b1c6000d9bcba09a5e3764560b16b3c7e5b2ec9387ef8bc76c7883bdc7e.json
 │   │   │   │   │   │           ├── 9018032cb842b0a860b3acebda06af332112a2d64b96efa178927b988d535a74.json
 │   │   │   │   │   │           ├── 90b576afc32f3a4be3b0cce0fb3e088e8185a742d6f8ba626993b31c9a3856b9.json
 │   │   │   │   │   │           ├── 90f82717b0a3865474e3414f5fd5c010e9cf5842faa3bd782acde2294220a311.json
@@ -174,6 +179,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── bb9231239a6ec3e4397c7dc5bc05314bfa4c2f6463b1eda3fb542d7b21d5ec3c.json
 │   │   │   │   │   │           ├── c831b58af7a6ae0542616553a8031642fae998d78cc125f66679bddf35adaa5a.json
 │   │   │   │   │   │           ├── cb768bfe940e7e2494fa091f0ef1d409ad8172cf42548a59eab5717a0f86d8df.json
+│   │   │   │   │   │           ├── cd54219f65e9a0ef67b13e80c58c768b92e5ae53a24dfb8a84d84bf307797176.json
 │   │   │   │   │   │           ├── cfc589ae5eb287b9ef693ec6c87136d84d91fef4caac3512f2c1b90b7660e933.json
 │   │   │   │   │   │           ├── d11d30d8eb32afc4fc8215c706acef9cd5f769d2f64a672a9f926617969eeecd.json
 │   │   │   │   │   │           ├── d1a469153fa375f91fa323ed4537980c2ecd22c933124dece7c0e4946142116d.json
@@ -210,7 +216,6 @@ rma-portal-v2/
 │   │   ├── .graphify_labels.pending.json
 │   │   ├── .graphify_partition_cache.json
 │   │   ├── .graphify_root
-│   │   ├── .rebuild.lock
 │   │   ├── GRAPH_REPORT.md
 │   │   ├── graph.html
 │   │   ├── graph.json
@@ -222,7 +227,8 @@ rma-portal-v2/
 ├── scratch/
 ├── scripts/
 │   │   ├── build_context.js
-│   │   └── check_undef.mjs
+│   │   ├── check_undef.mjs
+│   │   └── repair-supplier-split-brain.mjs
 ├── src/
 │   │   ├── archive_v1/
 │   │   │   │   ├── AdminPinModal.jsx
@@ -358,6 +364,7 @@ rma-portal-v2/
 │   │   │   │   ├── signatorySettings.js
 │   │   │   │   ├── smsHelpers.js
 │   │   │   │   ├── supplierDirectoryHelpers.js
+│   │   │   │   ├── supplierIntegrity.js
 │   │   │   │   └── weeklySupplierReport.js
 │   │   ├── App.jsx
 │   │   ├── index.css
@@ -388,12 +395,14 @@ rma-portal-v2/
 │   │   │   │   ├── resolutionSafeguards.test.mjs
 │   │   │   │   ├── rmaFixes20261205.test.mjs
 │   │   │   │   ├── rmaFixes20261209.test.mjs
+│   │   │   │   ├── rmaNumberSorting.test.mjs
 │   │   │   │   ├── rmaSubmissionReliability.test.mjs
 │   │   │   │   ├── scopedReportsAndEmailContact.test.mjs
 │   │   │   │   ├── signatoryAndPdfLayout.test.mjs
 │   │   │   │   ├── skuSearchAndCatalogSync.test.mjs
 │   │   │   │   ├── smsHelpersAndHandler.test.mjs
 │   │   │   │   ├── supplierDirectoryIsolation.test.mjs
+│   │   │   │   ├── supplierIntegrityAndLock.test.mjs
 │   │   │   │   ├── unifiedCustomerCreditMemo.test.mjs
 │   │   │   │   └── weeklySupplierReport.test.mjs
 │   │   ├── 01-public-intake.spec.js
@@ -432,6 +441,8 @@ rma-portal-v2/
 │   │   ├── 32-email-contact-latest-supplier-and-scoped-counts.spec.js
 │   │   ├── 32-sms-fallback-all-flows.spec.js
 │   │   ├── 33-vector-pdf-attachment-parity.spec.js
+│   │   ├── 34-supplier-po-priority-and-processed-lock.spec.js
+│   │   ├── 35-remove-cards-and-rma-number-sort.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -4177,10 +4188,10 @@ Each test scenario defines:
   * **Action**: Try to save product without selecting an AE.
   * **Expected Behavior**: Error banner displays: `Customer Account Executive (AE) is required. Please search and select an AE from the employee directory.` Form submission is blocked.
 
-- [ ] **TC-CAT-04 (Catalog Grid / Table Layout Toggle)**
-  * **Location**: Catalog view mode buttons (Table vs. Cards icon)
-  * **Action**: Toggle between Table view and Grid card view.
-  * **Expected Behavior**: Layout switches smoothly without re-fetching data.
+- [ ] **TC-CAT-04 (Unconditional Catalog Rows List Table — Desktop & Mobile)**
+  * **Location**: Admin Dashboard -> Verified Products Catalog (`SavedProductsTab`)
+  * **Action**: Inspect catalog on desktop (`1440x900`) and mobile (`390x844`).
+  * **Expected Behavior**: No `Grid Cards` or `Rows List` view toggle is shown; the Rows List table renders unconditionally inside a clean `overflow-x-auto` container with zero horizontal page bleed or double scrollbars.
 
 - [ ] **TC-CAT-05 (Product Search & Supplier Filter)**
   * **Location**: Search bar and Supplier dropdown
@@ -4223,16 +4234,16 @@ Each test scenario defines:
   * **Action**: Click QR sticker icon and toggle presets (`80x80 mm`, `100x100 mm`, `Extra Large (Half Letter) 140x195 mm`, custom mm, `Reset`) and print.
   * **Expected Behavior**: Prints crisp pure black-and-white US Letter (`letter portrait`, never A4) sticker sheet with explicit `Date & Time (YYYY-MM-DD HH:mm)` and `Expiry Date (YYYY-MM-DD)`.
 
-- [ ] **TC-REP-06 (Mobile Card Parity & Action Buttons)**
-  * **Location**: Mobile viewport ($\le 768\text{px}$) or Grid Card view
-  * **Action**: Inspect card controls.
-  * **Expected Behavior**: Mobile card contains clickable RMA link, **4-Choice / Pickup** button, **QR Sticker** button, **Details / Split Qty** button, and **Assign SKU** (if uncatalogued) with zero horizontal overflow at `390x844` and `840x390`.
+- [ ] **TC-REP-06 (Mobile Rows List Table & Action Buttons)**
+  * **Location**: Mobile viewport ($\le 768\text{px}$) in Customer Hub (`CustomerHubTab`)
+  * **Action**: Inspect table rows and horizontal scroll container at `390x844` and `840x390`.
+  * **Expected Behavior**: The Rows List table renders unconditionally inside `overflow-x-auto` (no Cards toggle or blank screen), defaulting to `rma_number` descending (`RMA #` column header), with clickable RMA link, primary action, and overflow menu intact.
 
 ### 4.1 Mobile Viewport & Zero-Overflow Safeguards (Portrait & Landscape)
 - [ ] **Return Reports Header Actions Wrap Test (Portrait 360px-420px)**
   * **Location**: Tab 2 Incoming Return Reports Header on Mobile (< 640px viewport, e.g. iPhone / Galaxy portrait 390px).
   * **Action**: Resize browser to 390px width.
-  * **Expected Behavior**: Header title and count wrap cleanly. The action toolbar divides into two neat rows: `Rows List / Cards` view toggle on one side, and `Full Audit Log` + `Export Excel (.xlsx)` grouped together with compact padding. Zero buttons bleed beyond the right edge of the screen.
+  * **Expected Behavior**: Header title and count wrap cleanly. Export actions group cleanly with compact padding and zero `Rows List / Cards` toggle clutter. Zero buttons bleed beyond the right edge of the screen.
 
 - [ ] **Filter Controls Grid Wrap Test (No right-edge clipping)**
   * **Location**: Tab 2 Filter Controls Toolbar on Mobile (< 640px).
@@ -4811,7 +4822,7 @@ Each test scenario defines:
 
 ### 12.2 Multi-Item Manifest Handling & Line-Item Triage
 - [ ] **TC-MAN-02 (Multi-Item Manifest Line-Item Triage & SKU Assignment)**
-  * **Location**: Admin Dashboard -> Customer RMA Hub (Rows List & Cards View)
+  * **Location**: Admin Dashboard -> Customer RMA Hub (Rows List Table)
   * **Action**: Submit a multi-item return manifest containing 2 or more distinct products (e.g., 5x Oishi Snacks, 10x Detergent).
   * **Expected Behavior in Customer RMA Hub**:
     1. Parent row displays `📦 Manifest (2)` badge and expandable chevron; parent row does NOT display a generic "Assign SKU" button.
@@ -4835,7 +4846,7 @@ Each test scenario defines:
     4. Official dispatch signatures (Driver, Warehouse Dispatcher, Receiving Store) and Gate Pass voucher number remain fully formatted for print/PDF export.
 
 - [ ] **TC-MAN-04 (Manifest Drawer Exact SKU Item Targeting & Responsive Layout)**
-  * **Location**: Customer RMA Hub -> Expand Manifest Drawer Table / Cards View
+  * **Location**: Customer RMA Hub -> Expand Manifest Drawer Table
   * **Action**: Click "Assign SKU" or "Edit SKU" on a specific child line item inside a multi-item manifest drawer.
   * **Expected Behavior**:
     1. `ProductEditModal` opens strictly pre-populated with THAT individual child item's barcode, name, and unit price. It never loads sibling item data or the generic "Batch Return Manifest" title.
@@ -6045,6 +6056,14 @@ Each test scenario defines:
   * Click **Add RMA**, search by RMA #, store branch, product name, or SKU, and add one same-customer RMA and one different-customer RMA.
   * **Expected Behavior**: Zero extra Supabase `rma_reports` network requests are triggered; per-RMA Actual Received qty, shortage badges, Reorder Status, `✓ Mark All Expected`, and `Remove` buttons (visible only when `> 1` RMA is selected) work dynamically; when 2+ customers are present, the modal switches to **Per-Customer Arrival Notifications** so each customer receives a strictly scoped arrival email/SMS with zero cross-customer contact leakage; Desktop and Mobile layouts show zero nested double scrollbars and zero truncated product names, SKUs, or store branches.
 
+
+---
+
+## 2026-12-18 Verification: PO-First Receiving Lookup, Split-Brain Elimination & Processed-RMA Supplier Soft-Lock
+- [ ] **TC-SUP-PO-01 (PO-First Auto-Assignment & Per-Supplier Dedup):** Submit a new Supplier RTV RMA for a SKU where Supplier A has a newer non-PO delivery and Supplier B has an older PO-bearing delivery (or Supplier B has both a newer non-PO and older PO delivery). Confirm Supplier B is auto-assigned with its exact PO transaction's `po_number` and `delivered_at` (`Latest PO Delivery` badge). Confirm fallback to the newest non-PO delivery occurs only when zero suppliers have a PO.
+- [ ] **TC-SUP-SYNC-02 (Single Supplier Source of Truth):** Open any processed Supplier RTV RMA (e.g., `RMA-2026-00165-B87VL` linked to `RTV-2026-0044-UXCR`). Confirm the exact same supplier name displays in `Supplier Claims (RTV)`, `Edit Details & Documents`, `Debit Claims Ledger`, and the Weekly Supplier Report.
+- [ ] **TC-SUP-LOCK-03 (Processed-RMA Supplier Soft-Lock & Warning Override):** Open **Edit Details & Documents** on an RMA with a Debit Claim, Supplier Replacement, or Credit Memo. Confirm the inline receiving switcher is hidden, the Supplier Name field is locked with the amber document badge, clicking **Unlock to Edit Supplier** displays the mismatch warning confirmation, and confirming + saving updates `rma_reports.supplier_name`, `supplier_pickup.supplier_name`, and `follow_up.supplier_name` together while appending `SUPPLIER_OVERRIDE_ON_PROCESSED_RMA` to `audit_trail`.
+
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
 --- START FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
@@ -6076,6 +6095,30 @@ Each test scenario defines:
 > - **Item #82 (2026-12-17):** **✅ FINISHED / COMPLETED** — Warehouse Receiving System API Integration (`GET /api/receiving?sku=<SKU>` multiplexed into `api/v1/products/[id].js` to stay at 12/12 Vercel functions, server-side only `RECEIVING_API_KEY` + 5-min in-memory LRU cache + 50 req/min rate-limit guard + 4s fail-open timeout, zero Supabase bulk sync): exact `items[].sku` supplier matching & deduplication, 1-supplier auto-assign + multi-supplier random initial pick with editable switcher (`QuickRMAActionModal` & `SupplierClaimsTab`) syncing `delivered_at`, `po_number`, and strictly isolated Live/Test Supplier Directory emails (auto-registering new supplier stubs), late-SKU lookup, and RMA email templates displaying Supplier Name, Delivered Date, and PO Number (retaining `"Pending Assignment"` without delivery date for unmatched / no-SKU RMAs) — verified with zero-egress Playwright (`tests/31-receiving-api-supplier-lookup.spec.js`, 1/1 passed), full unit suite (`tests/unit/*.test.mjs`, 0 failed suites including 4/4 in `receivingApiLookup.test.mjs`), `npm run lint:undef`, and `npm run build`.
 > - **Item #83 (2026-12-17):** **✅ FINISHED / COMPLETED** — System-Wide Semaphore Standard-Tier SMS Fallback across ALL 7 Supplier-facing and 6 Customer-facing external notification flows (Email-Primary rule: valid email + mobile → EMAIL ONLY / 0 SMS credits; no email + valid PH mobile → <= 160-char GSM-7 1-credit SMS fallback; unified 3-layer External Delivery Controls enforcement in `externalEmailPolicy.js` & `semaphoreSmsHandler.js`; strict Test Mode sandbox phone isolation with 0-credit dry-run when blank; double-SMS prevention on Supplier RTV pickup; zero new Supabase tables/queries; 12/12 Vercel functions preserved) — verified with zero-egress Playwright (`tests/32-sms-fallback-all-flows.spec.js`, 2/2 passed), full unit suite (`tests/unit/*.test.mjs`, 0 failed suites including 7/7 in `smsHelpersAndHandler.test.mjs`), `npm run lint:undef` (0/161 errors), and `npm run build`.
 > - **Item #84 (2026-12-17):** **✅ FINISHED / COMPLETED** — Pure-JS Vector PDF 1.4 Engine & Print/Email Visual Parity across all 4 emailed PDF form types (Supplier Debit Claim, Supplier Replacement, Customer Credit Memo, Customer Replacement) in `src/utils/pickupFormPdf.js` & `src/utils/pickupFormDescriptors.js`: replaces blurry Canvas-to-JPEG rasterization with razor-sharp US Letter (`612×792 pt`) vector typography, inline vector `₱` glyph, ZapfDingbats `✂` dashed cut-line pill, shared `Driver's License (LTO): ___________________` formatting, zero awkward whitespace gap above signature boxes, clean multi-page pagination with `(Continued)` + repeated table headers + `Page X of Y` footers + intact signature blocks, and ~95% smaller payloads (~12 KB single-page dual-copy, ~61 KB 6-page 20-item batch; 0 Supabase egress, 0 new npm dependencies, 12/12 Vercel functions) — visually verified against `docs/from save as pdf in print.pdf`, verified with zero-egress Playwright (`tests/33-vector-pdf-attachment-parity.spec.js`, 1/1 passed), full unit suite (`tests/unit/*.test.mjs`, 125/125 passed including 9/9 in `signatoryAndPdfLayout.test.mjs`), `npm run lint:undef` (0/161 errors), and `npm run build`.
+> - **Item #85 (2026-12-18):** **✅ FINISHED / COMPLETED** — Supplier Auto-Assignment (PO-First Priority), Supplier Split-Brain Single Source of Truth + Live Repair (14 rows including `RMA-2026-00165-B87VL`), and Processed-RMA Supplier Protection (Automated Overwrite Guards + UI Soft-Lock & Warning Override) — verified with zero-egress Playwright (`tests/34-supplier-po-priority-and-processed-lock.spec.js` & `tests/31-receiving-api-supplier-lookup.spec.js`, 2/2 passed), full unit suite (`tests/unit/*.test.mjs`, 0 failed suites including `receivingApiLookup.test.mjs` & `supplierIntegrityAndLock.test.mjs`), `npm run lint:undef` (0/163 errors), `npm run build`, and `graphify update .`.
+> - **Item #86 (2026-12-18):** **✅ FINISHED / COMPLETED** — Remove All Cards / Grid Cards Views & Enforce Strict RMA-Number Descending Default Sorting (100% client-side, zero Supabase egress impact): removed `Cards` / `Grid Cards` view modes, toggles, unused `localStorage` keys, and card-only bulk bars from `CustomerHubTab` (Live & Test Mode Sandbox), `SavedProductsTab`, and `ProductSearchTab` so Rows List tables render unconditionally across desktop & mobile inside `overflow-x-auto`; switched default sort on initial load & reload from `created_at` / `id` / `credit_issued_at` to `rma_number` descending via hardened `compareRmaNumbers` across `SupplierClaimsTab`, `CustomerHubTab`, `CreditMemosTab`, `DebitClaimsTab`, and `ArchiveAndTrashTab` — verified with zero-egress Playwright (`tests/35-remove-cards-and-rma-number-sort.spec.js` 2/2 Desktop & Mobile + `tests/19-product-versioning-and-suppliers.spec.js` 3/3), unit tests (`tests/unit/rmaNumberSorting.test.mjs` + `tests/unit/dailyFollowUpHandler.test.mjs`, 13/13 passed), `npm run lint:undef` (0/163 errors), `npm run build`, and `graphify update .`.
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-18 (Item #86 — SKIP)
+- **Status:** ✅ Verified via zero-egress Playwright (`tests/35-remove-cards-and-rma-number-sort.spec.js` 2/2 Desktop & Mobile + `tests/19-product-versioning-and-suppliers.spec.js` 3/3), Unit Tests (`tests/unit/rmaNumberSorting.test.mjs` 3/3 + `tests/unit/dailyFollowUpHandler.test.mjs` 10/10), `npm run lint:undef` (0/163 errors), `npm run build`, and `graphify update .`
+
+### 86. Remove All Cards / Grid Cards Views & Fix Strict RMA-Number Descending Default Sorting
+- **Files Changed:** `src/utils/rmaHelpers.js`, `src/components/CustomerHubTab.jsx`, `src/components/SavedProductsTab.jsx`, `src/components/ProductSearchTab.jsx`, `src/components/SupplierClaimsTab.jsx`, `src/components/CreditMemosTab.jsx`, `src/components/DebitClaimsTab.jsx`, `src/components/ArchiveAndTrashTab.jsx`, `tests/unit/rmaNumberSorting.test.mjs`, `tests/35-remove-cards-and-rma-number-sort.spec.js`, `tests/19-product-versioning-and-suppliers.spec.js`, `tests/15-batch-2026-12-07-verification.spec.js`, `docs/PLAYWRIGHT_VERIFICATION_QUEUE.md`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`
+- **What to Verify with Playwright:**
+  1. **Zero Cards / Grid Cards Views (Desktop `1440×900` & Mobile `390×844`):** Assert `CustomerHubTab` (Live & Test Mode Sandbox), `SavedProductsTab`, and `ProductSearchTab` contain zero `Cards`, `Grid Cards`, or `Rows List` toggle buttons and render `<table>` unconditionally inside an `overflow-x-auto` container even when legacy `localStorage` view-mode keys are set to `'grid'`.
+  2. **Strict RMA Number Descending Default Sort:** With fixtures where `RMA-2026-00009-...` has a newer `created_at` and higher `id` than `RMA-2026-00268-...`, assert `RMA-2026-00268-...` renders first on initial load and after `page.reload()` across `SupplierClaimsTab`, `CustomerHubTab`, `CreditMemosTab`, and `DebitClaimsTab`, column headers read `RMA #` (never `RMA # & Date`), and clicking `RMA #` toggles strictly by numeric sequence (`desc` ↔ `asc`).
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-18 (Item #85 — SKIP)
+- **Status:** ✅ Verified via zero-egress Playwright (`tests/34-supplier-po-priority-and-processed-lock.spec.js` & `tests/31-receiving-api-supplier-lookup.spec.js`, 2/2 passed), full Unit Suite (`tests/unit/*.test.mjs`, 0 failed suites including PO-first tests in `receivingApiLookup.test.mjs` and 5/5 in `supplierIntegrityAndLock.test.mjs`), `npm run lint:undef` (0/163 errors), `npm run build`, `graphify update .`, and targeted live repair (`scripts/repair-supplier-split-brain.mjs`, 14/14 repaired, 0 remaining mismatches)
+
+### 85. PO-First Receiving Supplier Auto-Assignment, Split-Brain Single Source of Truth & Processed-RMA Supplier Soft-Lock
+- **Files Changed:** `src/utils/receivingLookupHelpers.js`, `api/_lib/receivingLookupHandler.js`, `src/utils/supplierIntegrity.js`, `src/utils/catalogRmaSync.js`, `src/services/catalogService.js`, `src/utils/weeklySupplierReport.js`, `src/utils/exportCsv.js`, `api/_lib/rmaApiSerializer.js`, `api/_lib/imapReplySyncHandler.js`, `api/_lib/dailyMatrixEmailHandler.js`, `api/_lib/ledgerReportEmailHandler.js`, `api/_lib/openapiRegistry.js`, `src/components/SupplierClaimsTab.jsx`, `src/components/QuickRMAActionModal.jsx`, `src/components/RmaEmailEditorView.jsx`, `src/components/SupplierFollowUpModal.jsx`, `scripts/repair-supplier-split-brain.mjs`, `tests/unit/receivingApiLookup.test.mjs`, `tests/unit/supplierIntegrityAndLock.test.mjs`, `tests/34-supplier-po-priority-and-processed-lock.spec.js`, `docs/PLAYWRIGHT_VERIFICATION_QUEUE.md`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`
+- **What to Verify with Playwright:**
+  1. **Single Canonical Supplier Source of Truth:** On a split-brain processed RMA fixture (`RMA-2026-00165-B87VL`, `supplier_name: "Suy Sing Commercial Corp"` vs `supplier_pickup.supplier_name: "Strong Brands Distributor, Inc."`), assert both `SupplierClaimsTab` and `QuickRMAActionModal` render `"Strong Brands Distributor, Inc."`, with `[data-testid="quick-rma-multi-supplier-pill"]` showing `Latest PO Delivery`.
+  2. **Processed-RMA Supplier Soft-Lock & Warning Override:** Assert `[data-testid="quick-rma-header-supplier-lock-pill"]` shows `Debit Claim RTV-2026-0044-UXCR`, inline `quick-rma-matched-supplier-select` is hidden, Edit Details supplier input is disabled with `[data-testid="quick-rma-supplier-lock-badge"]`, clicking `[data-testid="quick-rma-unlock-supplier-btn"]` shows `[data-testid="quick-rma-unlock-supplier-warning"]`, and confirming + saving emits a single `PATCH /rest/v1/rma_reports` synchronizing `supplier_name`, `ai_document_metadata.supplier_pickup.supplier_name`, `ai_document_metadata.follow_up.supplier_name`, and `SUPPLIER_OVERRIDE_ON_PROCESSED_RMA` in `audit_trail`.
 
 ---
 
@@ -7916,7 +7959,8 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
   - **All Outbound Email `.xlsx` Attachments**: Initial RMA Alerts and any emailed `.xlsx` via `api/send-email.js`, Daily Follow-Ups (`dailyFollowUpHandler.js`), and Daily Matrix / Daily Summary / 3-Tab Audit Matrix & Supplier `RMASTATUS-` reports (`dailyMatrixEmailHandler.js`, including `includeAttachmentBase64` responses).
   - **All Portal Browser `.xlsx` Downloads**: Customer Inbound Export, Supplier Claims Export, Credit Memos Ledger Export, Tickets Vault Export, Full Audit Log Export, and Manual Matrix / Daily Summary / 3-Tab Audit Matrix downloads (encrypted server-side via `POST /api/send-email?action=encrypt-xlsx` inside `downloadXlsxBytes`).
   - **2-Way IMAP Reply Sync**: Incoming `.xlsx` email replies encrypted with this password are automatically decrypted by `imapReplySyncHandler.js` via `decryptXlsxBufferIfNeeded`.
-- **Natural Numeric RMA Sorting (`compareRmaNumbers` in `rmaHelpers.js`)**: All Admin RMA tables (`SupplierClaimsTab`, `CustomerHubTab`, `CreditMemosTab`, `RMAReportsModal`) sort mixed 4-digit (`RMA-2026-0149-...`) and 5-digit (`RMA-2026-00150-...`) sequence numbers numerically rather than alphabetically.
+- **Natural Numeric RMA Sorting (`compareRmaNumbers` in `rmaHelpers.js`)**: All Admin RMA tables (`SupplierClaimsTab`, `CustomerHubTab`, `CreditMemosTab`, `DebitClaimsTab`, `ArchiveAndTrashTab`) default on initial load and page refresh to **`rma_number` descending (`desc`)**, sorting mixed 4-digit (`RMA-2026-0149-...`), 5-digit (`RMA-2026-00268-...`), and Test Mode (`RMA-TEST-2026-...`) sequence numbers strictly by numeric sequence rather than by `created_at` date or database `id`.
+- **Unconditional Rows List Tables (Cards / Grid Cards Removed)**: All `Cards` / `Grid Cards` view modes, `Rows List | Cards` toggles, and card-only bulk action bars have been removed from `CustomerHubTab` (Live & Test Mode Sandbox), `SavedProductsTab`, and `ProductSearchTab`. All three render the Rows List table unconditionally on both desktop and mobile inside clean `overflow-x-auto` horizontal scroll containers.
 
 
 
@@ -7990,7 +8034,7 @@ Legacy 5/6 triage cards, Condition Grade dropdowns, Automated Lifecycle Stage ca
 
 ## 2026-12-09 Operational Upgrade Summary
 
-1. **Admin Photo Preview GPS Badge**: All Admin photo lightboxes (`ImageLightboxModal`) and Customer Hub Grid cards display the clickable GPS street address / coordinates link matching the email notification.
+1. **Admin Photo Preview GPS Badge**: All Admin photo lightboxes (`ImageLightboxModal`) display the clickable GPS street address / coordinates link matching the email notification.
 2. **Supplier Directory Live vs. Test Separation + Auto-Sync**: Test Mode and Live Mode Supplier Directories are strictly isolated (`supplier_directory_store` vs `test_supplier_directory_store`). Saving a supplier name + email on any RMA automatically upserts it into that mode's Supplier Directory, auto-populates TO/CC on selection, and backfills existing RMA records.
 3. **Dedicated Debit Claims Ledger**: Added standalone **Debit Claims Ledger** tab alongside **Credit Memos Ledger** in the Admin Sidebar, and removed the `CM (0)` pill from the Customer Inbound KPI card.
 4. **Customer Hub End-to-End Flow**:
@@ -8241,6 +8285,22 @@ All emailed PDF attachments across the system — **Supplier Debit Claim** (`Deb
 2. **Multi-Customer Notification Safety (`catalogService.js`, `notificationService.js`):**
    - Single-customer sessions keep the editable `Customer / Store Name`, `Mobile #`, `Email To`, and `Email CC` fields.
    - When RMAs from **multiple customers** are included in the same receiving session, the modal displays a `{N} Customers` badge and a **Per-Customer Arrival Notifications** summary, preserves each RMA's own contact metadata (`preservePerReportContact: true`), and dispatches strictly scoped per-customer arrival emails/SMS via `sendCustomerWarehouseArrivalEmailsByStop` with zero cross-customer email or phone leakage.
+
+
+---
+
+## 2026-12-18 Operational Updates: PO-First Supplier Auto-Assignment, Single Supplier Source of Truth & Processed-RMA Supplier Protection
+1. **PO-First Receiving Lookup Auto-Assignment (`src/utils/receivingLookupHelpers.js`, `api/_lib/receivingLookupHandler.js`, `src/services/catalogService.js`, `api/v1/rma/index.js`):**
+   - When a new Supplier RTV (`supplier_outbound`) RMA is created (Public Intake, Admin Intake, Customer → Supplier RTV forwarding, late SKU assignment, or REST API `POST /api/v1/rma`), Warehouse Receiving System lookup now prioritizes **Priority 1: the most recent non-voided, non-freebie transaction that has a non-empty `po_number`** across all matched suppliers (`selection_mode: 'latest_po_multi'` or `'single'`), carrying that exact PO transaction's `po_number` and `delivered_at`.
+   - **Priority 2 (Fallback):** Only if **no** matched transaction across **any** supplier has a PO number does it fall back to the most recent delivered transaction without a PO (`selection_mode: 'latest_multi'`).
+   - Per-supplier deduplication preserves each supplier's latest PO-bearing transaction even if a newer non-PO delivery exists for that same supplier (never mixing a newer non-PO date with an older PO number).
+2. **Single Canonical Supplier Source of Truth (`src/utils/supplierIntegrity.js`):**
+   - `resolveCanonicalSupplierName()` unifies supplier display across `SupplierClaimsTab`, `QuickRMAActionModal`, Weekly Supplier Reports (Excel + Email), Debit Claims / Replacements Ledgers, Matrix/CSV exports, and `GET /api/v1/rma`.
+   - Every write path synchronizes `rma_reports.supplier_name`, `ai_document_metadata.supplier_pickup.supplier_name`, and `ai_document_metadata.follow_up.supplier_name` in a single atomic `PATCH` via `syncSupplierNameAcrossMetadata()`.
+3. **Processed-RMA Supplier Protection (Automated Guard + UI Soft-Lock):**
+   - Any RMA that already has a processed document (**Debit Claim**, **Supplier Replacement**, **Credit Memo**, or **verified Supplier Pickup**) is protected by `getProcessedSupplierDocuments()`:
+     - **Automated Overwrite Guard:** Admin Catalog edits (`catalogRmaSync`), late SKU backfills (`catalogService`), and inbound IMAP `.xlsx` replies (`imapReplySyncHandler`) never overwrite `supplier_name` on processed RMAs.
+     - **UI Soft-Lock + Explicit Warning Override:** In `QuickRMAActionModal`, `RmaEmailEditorView`, and `SupplierFollowUpModal`, the Supplier Name input is locked/read-only by default with an amber lock badge naming the linked document(s) (and the inline one-click receiving switcher is hidden). Clicking **Unlock to Edit Supplier** shows a prominent accounting mismatch warning confirmation before allowing edits, and saving logs a `SUPPLIER_OVERRIDE_ON_PROCESSED_RMA` entry in `audit_trail` while synchronizing all metadata fields.
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -14238,6 +14298,7 @@ import {
   normalizeSupplierGroupKey,
   isPlaceholderSupplier
 } from '../../src/utils/followUpWorkflow.js';
+import { resolveCanonicalSupplierName } from '../../src/utils/supplierIntegrity.js';
 import {
   SUPPLIER_DIRECTORY_SETTINGS_KEY,
   TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
@@ -14606,7 +14667,7 @@ function collectSupplierStatusGroups(scopedReports = [], supplierDirEntries = []
     const metaSup = r?.ai_document_metadata?.supplier_pickup || {};
     const fuSup = r?.ai_document_metadata?.follow_up || {};
     const cand = {
-      supplierName: metaSup?.supplier_name || r?.supplier_name || '',
+      supplierName: resolveCanonicalSupplierName(r, { fallback: '' }) || '',
       to: fuSup?.supplier_email_to || metaSup?.supplier_email_to || r?.supplier_email_to || '',
       cc: fuSup?.supplier_email_cc || metaSup?.supplier_email_cc || r?.supplier_email_cc || ''
     };
@@ -15009,7 +15070,7 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
         for (const sg of supGroups) {
           const supRef = await allocateExcelReportRefNumber('RMASTATUS-MATRIX', requestedTestMode);
           const supRes = buildRmaMatrixXlsxBytes({
-            reports: scopedReports.filter((r) => r?.rma_type === 'supplier_outbound' && normalizeSupplierGroupKey(r?.ai_document_metadata?.supplier_pickup?.supplier_name || r?.supplier_name || '') === sg.supplierKey),
+            reports: scopedReports.filter((r) => r?.rma_type === 'supplier_outbound' && normalizeSupplierGroupKey(resolveCanonicalSupplierName(r, { fallback: '' }) || '') === sg.supplierKey),
             catalogProducts: [],
             creditMemos: scopedMemos,
             startDate,
@@ -16023,6 +16084,7 @@ import {
   lookupSupplierDirectoryContact,
   splitEmailStringOrList
 } from '../../src/utils/followUpWorkflow.js';
+import { getProcessedSupplierDocuments } from '../../src/utils/supplierIntegrity.js';
 
 function decodeXmlEntities(str) {
   return String(str || '')
@@ -16625,7 +16687,16 @@ export async function applyRmaXlsxUpdates({
   if (existing.rma_type !== 'supplier_outbound') {
     compareAssignStr('store_branch', patch.store_branch);
   }
-  compareAssignStr('supplier_name', patch.supplier_name);
+  const processedDocGuard = getProcessedSupplierDocuments(existing);
+  const skippedProtectedSupplier = Boolean(
+    processedDocGuard.isProtected &&
+    patch.supplier_name !== undefined &&
+    String(patch.supplier_name || '').trim() &&
+    String(patch.supplier_name || '').trim().toLowerCase() !== String(existing.supplier_name || '').trim().toLowerCase()
+  );
+  if (!processedDocGuard.isProtected) {
+    compareAssignStr('supplier_name', patch.supplier_name);
+  }
   compareAssignStr('code', patch.code);
   compareAssignStr('name', patch.name);
   compareAssignStr('unit_name', patch.unit_name);
@@ -16759,6 +16830,10 @@ export async function applyRmaXlsxUpdates({
   }
   if (nextTopSup && isRealSupplierName(nextTopSup)) {
     nextFollowUp.supplier_name = nextTopSup;
+    if (nextPickup) {
+      nextPickup.supplier_name = nextTopSup;
+      metaChanged = true;
+    }
   }
 
   if (
@@ -17964,6 +18039,7 @@ import {
   normalizeLedgerStatus,
   normalizeDeductionSiNumbers
 } from '../../src/utils/ledgerHelpers.js';
+import { resolveCanonicalSupplierName } from '../../src/utils/supplierIntegrity.js';
 import {
   toManilaDateKey,
   formatManilaTimestampDisplay
@@ -18163,7 +18239,7 @@ async function loadLedgerRecords(ledgerType, isTestMode) {
       const calc = computeItemPiecesAndValue(r, savedProducts);
       map.set(key, {
         claim_number: claimNo,
-        supplier_name: pu.supplier_name || r.supplier_name || 'Unknown Supplier',
+        supplier_name: resolveCanonicalSupplierName(r, { fallback: 'Unknown Supplier' }) || 'Unknown Supplier',
         status: normalizeLedgerStatus(r.status === 'closed' || r.status === 'resolved' ? 'settled' : 'generated'),
         deduction_si_numbers: [],
         generated_by: pu.processed_by || r.inspected_by || 'Staff',
@@ -18230,7 +18306,7 @@ async function loadLedgerRecords(ledgerType, isTestMode) {
     if (!grouped.has(key)) {
       const partyName = isCustomer
         ? (cpu.destination_name || pu.customer_name || r.store_branch || r.customer_name || 'Wholesale Customer')
-        : (pu.supplier_name || r.supplier_name || 'Unknown Supplier');
+        : (resolveCanonicalSupplierName(r, { fallback: 'Unknown Supplier' }) || 'Unknown Supplier');
       grouped.set(key, {
         ref_number: refNumber,
         party_name: partyName,
@@ -20042,7 +20118,10 @@ Retained for backwards-compatible REST API clients only; the streamlined portal 
 - **Warehouse Receiving System API Proxy & SKU-to-Supplier Auto-Assignment (\`GET /api/receiving?sku=<SKU>\`, \`?reference=<REF>\`)**:
   - Multiplexed via \`api/_lib/receivingLookupHandler.js\` inside \`api/v1/products/[id].js\` (\`vercel.json\` rewrite \`/api/receiving\` -> \`/api/v1/products/[id]?id=receiving\`) so total Vercel serverless functions remain strictly at **12/12**.
   - Server-side only credentials (\`RECEIVING_API_BASE_URL\`, \`RECEIVING_API_KEY\` — never \`VITE_\`); enforces exact case-insensitive trimmed \`items[].sku\` matching, excludes voided/freebie entries, deduplicates deliveries by supplier (retaining latest \`received_at\` + \`po_number\`), caches results in-memory for 5 minutes (LRU 250 SKUs + in-flight dedupe), and enforces a 50 req/min sliding-window guard (safely below the 60 req/min upstream cap) with 4s fail-open timeout.
-  - Zero Supabase bulk sync or new tables: saves only compact \`ai_document_metadata.receiving_lookup\` metadata onto \`supplier_outbound\` RMAs. 1 unique supplier auto-assigns; multiple suppliers deterministically select the supplier with the **most recent delivery date (\`delivered_at\`)** (\`selection_mode: 'latest_multi'\`) and expose all matched suppliers in an editable dropdown (updating \`delivered_at\`, \`po_number\`, and active Live/Test Supplier Directory email on switch); unmatched / no-SKU RMAs retain \`"Pending Assignment"\` with no Delivered Date.
+  - Zero Supabase bulk sync or new tables: saves only compact \`ai_document_metadata.receiving_lookup\` metadata onto \`supplier_outbound\` RMAs. Per-supplier deduplication preserves each supplier's latest PO-bearing delivery even if a newer non-PO delivery exists. Initial assignment uses **PO-First Priority**: Priority 1 selects the most recent non-voided, non-freebie transaction with a non-empty \`po_number\` (\`selection_mode: 'latest_po_multi'\` or \`'single'\`); Priority 2 falls back to the most recent non-PO delivery (\`selection_mode: 'latest_multi'\`) only when zero matched suppliers have a PO. All matched suppliers remain selectable via the inline switcher on unprocessed RMAs; unmatched / no-SKU RMAs retain \`"Pending Assignment"\` with no Delivered Date.
+- **Canonical Supplier Resolution & Processed-RMA Supplier Protection (2026-12-18)**:
+  - \`src/utils/supplierIntegrity.js\` establishes one canonical supplier source of truth (\`resolveCanonicalSupplierName\`) across \`SupplierClaimsTab\`, \`QuickRMAActionModal\`, Weekly Supplier Reports, Ledger/Matrix exports, and \`GET /api/v1/rma\`, and synchronizes \`rma_reports.supplier_name\`, \`ai_document_metadata.supplier_pickup.supplier_name\`, and \`follow_up.supplier_name\` on every write.
+  - Automated backfill/sync routines (\`catalogRmaSync\`, late SKU backfill, \`imapReplySyncHandler\`) never overwrite \`supplier_name\` on RMAs that already have a processed document (Debit Claim, Supplier Replacement, Credit Memo, or verified pickup), and UI editors soft-lock the Supplier field behind an explicit warning confirmation override that logs \`SUPPLIER_OVERRIDE_ON_PROCESSED_RMA\` to \`audit_trail\`.
 
 Click **Authorize** on the top right to test live endpoints directly from this interactive documentation.
       `,
@@ -20300,6 +20379,7 @@ export async function lookupReceivingBySku(rawSku, { fetchImpl = fetch } = {}) {
         meta: {
           upstream_total: Number(payload?.meta?.total || 0),
           matched_supplier_count: suppliers.length,
+          po_matched_supplier_count: suppliers.filter((s) => Boolean(s?.po_number && String(s.po_number).trim())).length,
           matched_record_count: records.length
         }
       };
@@ -20444,6 +20524,8 @@ export default async function receivingLookupHandler(req, res) {
 --- END FILE: api/_lib/receivingLookupHandler.js ---
 
 --- START FILE: api/_lib/rmaApiSerializer.js ---
+import { resolveCanonicalSupplierName } from '../../src/utils/supplierIntegrity.js';
+
 export function parseItemsArray(rawItems) {
   if (Array.isArray(rawItems)) return rawItems;
   if (typeof rawItems === 'string' && rawItems.trim()) {
@@ -20598,7 +20680,10 @@ export function normalizeRmaLineItem(item = {}, {
   const name = String(rawName).trim();
   const quantity = Math.max(1, parseInt(item?.quantity ?? item?.qty ?? source?.quantity ?? 1, 10) || 1);
   const unitName = String(item?.unit_name || item?.unit || source?.unit_name || 'pc').trim() || 'pc';
-  const rawSup = item?.supplier_name || item?.supplierName || source?.supplier_name || 'Pending Assignment';
+  const isSupplierOutboundRow = source?.rma_type === 'supplier_outbound';
+  const rawSup = isSupplierOutboundRow
+    ? resolveCanonicalSupplierName(source, { fallback: 'Pending Assignment' })
+    : (item?.supplier_name || item?.supplierName || source?.supplier_name || 'Pending Assignment');
   const supplierName = String(rawSup || '').trim() || 'Pending Assignment';
 
   const prices = computeNormalizedUnitPrices(source, matchedProd);
@@ -33821,7 +33906,8 @@ import {
   getTrashDaysRemaining, 
   formatQuantityWithPackSize,
   normalizeWarehouseLocation,
-  formatDateYmd
+  formatDateYmd,
+  compareRmaNumbers
 } from '../utils/rmaHelpers';
 import TablePagination from './TablePagination';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
@@ -33901,7 +33987,7 @@ export default function ArchiveAndTrashTab({
         if (!matches) return false;
       }
       return true;
-    });
+    }).sort((a, b) => compareRmaNumbers(b, a));
   }, [baseList, searchQuery]);
 
   // Pagination
@@ -37189,7 +37275,7 @@ export default function CreditMemosTab({
   const [statusFilter, setStatusFilter] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
-  const [sortField, setSortField] = useState('credit_issued_at');
+  const [sortField, setSortField] = useState('rma_number');
   const [sortDirection, setSortDirection] = useState('desc');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -37971,7 +38057,7 @@ export default function CreditMemosTab({
                     >
                       <div className="flex items-center gap-1">
                         <span>RMA &amp; Customer</span>
-                        {sortField === 'rma_number' || sortField === 'supplier_name' ? (
+                        {sortField === 'rma_number' ? (
                           sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-emerald-600" /> : <ArrowDown className="w-3.5 h-3.5 text-emerald-600" />
                         ) : <ArrowUpDown className="w-3 h-3 text-slate-300" />}
                       </div>
@@ -39890,8 +39976,6 @@ import {
   FileSpreadsheet,
   FileText,
   Image as ImageIcon,
-  LayoutGrid,
-  List,
   Lock,
   MapPin,
   Package,
@@ -39951,7 +40035,6 @@ import {
   getCustomerBranchKey,
   compareRmaNumbers
 } from '../utils/rmaHelpers';
-import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 import { resolveLinkedResolutionPair } from '../utils/resolutionPriceGuard';
 
 export default function CustomerHubTab({
@@ -39990,7 +40073,6 @@ export default function CustomerHubTab({
   externalStatusFilter = null,
   onCloneToTestMode = null
 }) {
-  const isDesktopMd = useIsDesktopMd();
   const isViewer = currentUser?.role === 'viewer';
   const canOperateWorkflow = Boolean(currentUser?.role && !isViewer);
   const canUpdateItemDetails = ['super_admin', 'admin', 'inventory_staff'].includes(currentUser?.role);
@@ -40048,10 +40130,6 @@ export default function CustomerHubTab({
     }
   }, [activeSubTab]);
 
-  const [reportsViewMode, setReportsViewMode] = useState(() => {
-    return localStorage.getItem('rma_admin_reports_view_mode') || 'table';
-  });
-
   // Return Reports Filtering, Sorting & Pagination State
   const [reportsSearchQuery, setReportsSearchQuery] = useState('');
   const [reportsBranchFilter, setReportsBranchFilter] = useState('all');
@@ -40062,7 +40140,7 @@ export default function CustomerHubTab({
   const [reportsDateFrom, setReportsDateFrom] = useState('');
   const [reportsDateTo, setReportsDateTo] = useState('');
   const [showMoreFilters, setShowMoreFilters] = useState(false);
-  const [reportsSortField, setReportsSortField] = useState('id');
+  const [reportsSortField, setReportsSortField] = useState('rma_number');
   const [reportsSortDirection, setReportsSortDirection] = useState('desc');
   const [reportsCurrentPage, setReportsCurrentPage] = useState(1);
   const [reportsPageSize, setReportsPageSize] = useState(10);
@@ -40214,20 +40292,13 @@ export default function CustomerHubTab({
     }
   }, [externalStatusFilter]);
 
-  const handleSetReportsViewMode = (mode) => {
-    setReportsViewMode(mode);
-    try {
-      localStorage.setItem('rma_admin_reports_view_mode', mode);
-    } catch (e) { }
-  };
-
   const handleReportsSort = (field) => {
     setReportsCurrentPage(1);
     if (reportsSortField === field) {
       setReportsSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
     } else {
       setReportsSortField(field);
-      setReportsSortDirection('asc');
+      setReportsSortDirection(field === 'rma_number' ? 'desc' : 'asc');
     }
   };
 
@@ -40472,13 +40543,10 @@ export default function CustomerHubTab({
           valA = resolveCustomerItemPricing(a).total;
           valB = resolveCustomerItemPricing(b).total;
           break;
-        case 'created_at':
-          valA = new Date(a.created_at || 0).getTime();
-          valB = new Date(b.created_at || 0).getTime();
-          break;
-        default:
-          valA = a.id;
-          valB = b.id;
+        default: {
+          const cmp = compareRmaNumbers(a, b);
+          return reportsSortDirection === 'asc' ? cmp : -cmp;
+        }
       }
 
       if (valA < valB) return reportsSortDirection === 'asc' ? -1 : 1;
@@ -40552,7 +40620,7 @@ export default function CustomerHubTab({
     return reportsList.filter(r => selectedReportIds.has(r.id || r.rma_number));
   }, [reportsList, selectedReportIds]);
 
-  const renderBulkActionBar = (isCardView = false) => {
+  const renderBulkActionBar = () => {
     if (selectedReportIds.size === 0) return null;
 
     const stageCounts = selectedReportsList.reduce((acc, r) => {
@@ -40574,9 +40642,7 @@ export default function CustomerHubTab({
     return (
       <div
         data-testid="customer-hub-bulk-bar"
-        className={`sticky bottom-0 z-40 px-3 py-2.5 sm:px-3.5 bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-sm text-white flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 shadow-2xl animate-in fade-in ${
-          isCardView ? 'rounded-2xl border border-slate-700' : 'border-t border-slate-700'
-        }`}
+        className="sticky bottom-0 z-40 px-3 py-2.5 sm:px-3.5 bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-sm text-white flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 shadow-2xl animate-in fade-in border-t border-slate-700"
       >
         <div className="flex items-center gap-2 flex-wrap shrink-0">
           <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[11px] font-black shrink-0">
@@ -41287,37 +41353,6 @@ export default function CustomerHubTab({
               ? 'Deselect All'
               : `Select All (${processedReports.length})`}
           </button>
-
-          {isDesktopMd && (
-            <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200/80 dark:border-slate-700 shrink-0">
-              <button
-                type="button"
-                onClick={() => handleSetReportsViewMode('table')}
-                className={`px-2 py-1 rounded-lg text-[11px] font-black flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-                  reportsViewMode === 'table'
-                    ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-2xs'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                }`}
-                title="Rows / Table View"
-              >
-                <List className="w-3 h-3 shrink-0" />
-                <span>Rows List</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSetReportsViewMode('grid')}
-                className={`px-2 py-1 rounded-lg text-[11px] font-black flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-                  reportsViewMode === 'grid'
-                    ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-2xs'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                }`}
-                title="Grid / Cards View"
-              >
-                <LayoutGrid className="w-3 h-3 shrink-0" />
-                <span>Cards</span>
-              </button>
-            </div>
-          )}
         </div>
 
         <div className="flex items-center gap-2 ml-auto flex-wrap">
@@ -41360,8 +41395,6 @@ export default function CustomerHubTab({
         </button>
       </div>
     ) : (
-      <>
-        {reportsViewMode === 'table' && isDesktopMd && (
       /* ============================================================ */
       /* ROWS / TABLE VIEW: WITH SORTABLE COLUMNS & LIGHTBOX PHOTOS   */
       /* ============================================================ */
@@ -41398,11 +41431,11 @@ export default function CustomerHubTab({
                 <th
                   onClick={() => handleReportsSort('rma_number')}
                   className="py-2 pl-1 pr-2.5 min-w-[175px] cursor-pointer hover:text-blue-600 transition-colors group whitespace-nowrap"
-                  title="Click to sort by RMA #"
+                  title="Click to sort by RMA # (numeric sequence)"
                 >
                   <div className="flex items-center gap-0.5">
-                    <span>RMA # &amp; Date</span>
-                    {reportsSortField === 'rma_number' || reportsSortField === 'created_at' ? (
+                    <span>RMA #</span>
+                    {reportsSortField === 'rma_number' ? (
                       reportsSortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-blue-600 shrink-0" /> : <ArrowDown className="w-3 h-3 text-blue-600 shrink-0" />
                     ) : <ArrowUpDown className="w-3 h-3 text-slate-300 group-hover:text-slate-400 shrink-0" />}
                   </div>
@@ -41846,7 +41879,7 @@ export default function CustomerHubTab({
         </div>
 
         {/* Floating Bulk Action Bar for Return Reports Table */}
-        {renderBulkActionBar(false)}
+        {renderBulkActionBar()}
 
         <TablePagination
           currentPage={reportsCurrentPage}
@@ -41859,331 +41892,6 @@ export default function CustomerHubTab({
           }}
         />
       </div>
-        )}
-
-      {/* ============================================================ */}
-      {/* GRID / CARDS VIEW (Auto on <md, or selectable on desktop)    */}
-      {/* ============================================================ */}
-      {(!isDesktopMd || reportsViewMode !== 'table') && (
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {paginatedReports.map((item, index) => {
-            const photoList = getRealPhotos(item.photos);
-            const isSelected = selectedReportIds.has(item.id || item.rma_number);
-            const { matchedProduct, total } = resolveCustomerItemPricing(item);
-            const resolvedName = (item.name && !item.name.toLowerCase().startsWith('unidentified'))
-              ? item.name
-              : (matchedProduct?.name || item.name || `Unidentified (${item.barcode})`);
-            const resolvedSku = item.code || item.sku || matchedProduct?.code || matchedProduct?.sku || '';
-            const outcome = formatFourChoiceOutcome(item);
-            const cardStageDisplay = getCustomerHubStageDisplay(item, outcome);
-            const reorderState = resolveUnifiedReorderState(item);
-            const existingMemo = creditMemosList.find(m => doesCreditMemoLinkReport(m, item));
-            const displayBranch = (item.store_branch && item.store_branch !== 'Direct Return')
-              ? item.store_branch
-              : (item.reporter_name || item.reported_by || 'Direct Customer Return');
-            const binLocation = item.warehouse_location ? normalizeWarehouseLocation(item.warehouse_location, item) : '';
-            const docs = getDocumentNumbers(item);
-            const rawNote = String(item.explanation || item.notes || '').trim();
-            const cleanNote = cleanExplanationText(rawNote);
-            const { primaryAction, menuItems } = buildCustomerRowActions(item, outcome);
-
-            return (
-              <div
-                key={item.id || item.rma_number}
-                className={`p-4 border rounded-2xl space-y-2.5 transition-all shadow-xs ${isSelected
-                  ? 'bg-blue-50/90 dark:bg-blue-950/60 border-blue-500'
-                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-slate-600'
-                  }`}
-              >
-                {/* Card Top Row: SN, RMA #, QR + Single Primary Action & Overflow Menu */}
-                <div className="flex items-start justify-between gap-2 min-w-0">
-                  <div className="flex items-center flex-wrap gap-1.5 min-w-0">
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      onChange={() => toggleSelectReport(item.id || item.rma_number)}
-                      className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 dark:border-slate-600 cursor-pointer shrink-0"
-                    />
-                    <span className="font-mono font-black text-[11px] text-blue-900 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800 px-1.5 py-0.5 rounded-lg">
-                      #{(reportsCurrentPage - 1) * reportsPageSize + index + 1}
-                    </span>
-                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => onInspectTriage(item)}
-                        className="font-mono font-black text-blue-700 dark:text-blue-400 hover:underline text-xs cursor-pointer"
-                        title={`Inspect & process RMA #${item.rma_number}`}
-                      >
-                        {item.rma_number}
-                      </button>
-                      {onViewQR && (
-                        <button
-                          type="button"
-                          onClick={() => onViewQR({ ...item, name: resolvedName })}
-                          className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 rounded-md transition-colors cursor-pointer shrink-0"
-                          title={`View & Print Box QR Sticker for ${item.rma_number}`}
-                        >
-                          <QrCode className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </span>
-                    {existingMemo && (
-                      <button
-                        type="button"
-                        onClick={() => onViewCreditMemoVoucher && onViewCreditMemoVoucher(existingMemo)}
-                        className="px-1.5 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 font-mono font-black text-[10px] cursor-pointer"
-                      >
-                        {existingMemo.credit_memo_number}
-                      </button>
-                    )}
-                    {isTestMode && item.ai_document_metadata?.cloned_from_live?.refNumber && (
-                      <span
-                        data-testid="linked-from-live-badge"
-                        className="inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
-                        title={`Cloned from Live ${item.ai_document_metadata.cloned_from_live.refNumber}`}
-                      >
-                        <FlaskConical className="w-2.5 h-2.5 shrink-0" />
-                        <span>Linked from Live:</span>
-                        <span className="whitespace-nowrap">{item.ai_document_metadata.cloned_from_live.refNumber}</span>
-                      </span>
-                    )}
-                  </div>
-                  <div className="shrink-0">
-                    <TableRowActionsMenu
-                      primaryAction={primaryAction}
-                      menuItems={menuItems}
-                    />
-                  </div>
-                </div>
-
-                {/* Product & Single Qty / Value Line */}
-                <div className="min-w-0">
-                  <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm break-words leading-snug" title={resolvedName}>
-                    {resolvedName}
-                  </h4>
-                  <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    <span>Qty: <strong className="text-slate-900 dark:text-white">{formatQuantityWithPackSize(item.quantity, item.unit_name, item.pieces_per_case || matchedProduct?.pieces_per_case)}</strong></span>
-                    <span>• SKU: <strong className={resolvedSku ? 'text-slate-700 dark:text-slate-200' : 'text-amber-600 dark:text-amber-400'}>{resolvedSku || 'Unassigned'}</strong></span>
-                    {item.barcode && <span>• BC: {item.barcode}</span>}
-                    {total > 0 ? (
-                      <span>• <strong className="text-blue-800 dark:text-blue-300">₱{total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></span>
-                    ) : (
-                      <span
-                        data-testid={`mobile-missing-price-badge-${item.rma_number}`}
-                        className="px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-700 font-sans text-[9.5px] font-black"
-                      >
-                        Missing Price
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Clean Status Row: Single Active Stage Pill + Linked RTV + Single Unified Reorder Pill + Defect Pill */}
-                <div className="flex items-center flex-wrap gap-1.5">
-                  {cardStageDisplay.interactive ? (
-                    <button
-                      type="button"
-                      onClick={() => openWarehouseReceiptForReports([item])}
-                      data-testid={`card-stage-pill-${item.rma_number}`}
-                      className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border shadow-2xs cursor-pointer transition-colors ${cardStageDisplay.badgeClass}`}
-                      title="Click to confirm warehouse arrival & verify received quantities"
-                    >
-                      {cardStageDisplay.label}
-                    </button>
-                  ) : (
-                    <span
-                      data-testid={`card-stage-pill-${item.rma_number}`}
-                      className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border shadow-2xs ${cardStageDisplay.badgeClass}`}
-                    >
-                      {cardStageDisplay.label}
-                    </span>
-                  )}
-                  {item?.ai_document_metadata?.linked_supplier_rtv?.rma_number && (
-                    <span className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 border border-purple-300 font-mono text-[10px] font-black">
-                      In Supplier RTV: {item.ai_document_metadata.linked_supplier_rtv.rma_number}
-                    </span>
-                  )}
-                  {canOperateWorkflow ? (
-                    <button
-                      type="button"
-                      onClick={() => handleToggleReorderFlag(item)}
-                      className={`px-2 py-0.5 rounded-md text-[10px] border cursor-pointer transition-colors ${reorderState.pillClass}`}
-                      title="Click to cycle Reorder status: No → Needs Reorder → Reordered"
-                    >
-                      {reorderState.label}
-                      {reorderState.poNumber ? ` (${reorderState.poNumber})` : ''}
-                    </button>
-                  ) : (
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] border ${reorderState.pillClass}`}>
-                      {reorderState.label}
-                      {reorderState.poNumber ? ` (${reorderState.poNumber})` : ''}
-                    </span>
-                  )}
-                  <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[10px] font-bold">
-                    {item.reason || 'Damaged'}
-                  </span>
-                  {isMissingBarcodeReport(item) && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-                      🏷️ Missing Barcode
-                    </span>
-                  )}
-                </div>
-
-                {/* Branch, Bin, Reporter & Commercial Docs */}
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="font-bold text-slate-800 dark:text-slate-200">
-                      📍 {displayBranch}
-                      {binLocation ? <span className="font-normal text-slate-500 dark:text-slate-400"> • {binLocation}</span> : null}
-                    </span>
-                    <span className="font-mono text-[10px] text-slate-400">
-                      {item.created_at ? formatDateYmd(item.created_at) : ''}
-                    </span>
-                  </div>
-                  {(item.reporter_name || item.reported_by) && (
-                    <div className="flex items-center justify-between gap-2 flex-wrap text-[10.5px]">
-                      <span>Reported by: <strong className="text-slate-700 dark:text-slate-200">{item.reporter_name || item.reported_by}</strong></span>
-                      {item.reporter_contact && <span className="font-mono">{item.reporter_contact}</span>}
-                    </div>
-                  )}
-                  {cleanNote && (
-                    <div className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1 rounded-lg border border-slate-200/80 dark:border-slate-700/80">
-                      <span className="text-[10px] text-slate-600 dark:text-slate-300 italic truncate">
-                        &ldquo;{cleanNote}&rdquo;
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onViewExplanation && onViewExplanation({
-                          rmaNumber: item.rma_number,
-                          productName: resolvedName,
-                          reason: item.reason || 'Damaged',
-                          explanation: cleanNote,
-                          reporter: item.reporter_name || item.reported_by || 'Staff'
-                        })}
-                        className="text-[10px] font-black text-blue-600 dark:text-blue-400 hover:underline shrink-0 cursor-pointer"
-                      >
-                        Read Full
-                      </button>
-                    </div>
-                  )}
-                  {(docs.si !== 'N/A' || docs.dr !== 'N/A' || docs.po !== 'N/A' || item.batch_lot_number || item.expiry_date) && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                      {docs.si !== 'N/A' && (
-                        <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-mono font-bold">
-                          SI: {docs.si}
-                        </span>
-                      )}
-                      {docs.dr !== 'N/A' && (
-                        <span className="px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-mono font-bold">
-                          DR: {docs.dr}
-                        </span>
-                      )}
-                      {docs.po !== 'N/A' && (
-                        <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-mono font-bold">
-                          PO: {docs.po}
-                        </span>
-                      )}
-                      {item.batch_lot_number && (
-                        <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-mono">
-                          Lot: {item.batch_lot_number}
-                        </span>
-                      )}
-                      {item.expiry_date && (
-                        <span className="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-mono">
-                          Exp: {formatDateYmd(item.expiry_date) || item.expiry_date}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  {(() => {
-                    const cardGpsMapUrl = getGpsMapUrl(item);
-                    const cardGpsAddr = getGpsAddressDisplay(item);
-                    if (!cardGpsMapUrl && !cardGpsAddr) return null;
-                    return (
-                      <div className="pt-0.5">
-                        {cardGpsMapUrl ? (
-                          <a
-                            href={cardGpsMapUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline max-w-full"
-                            title="Open GPS location in Google Maps"
-                          >
-                            <MapPin className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{cardGpsAddr || 'View GPS on Google Maps'}</span>
-                          </a>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 max-w-full">
-                            <MapPin className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{cardGpsAddr}</span>
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                {/* Photos preview */}
-                {photoList.length > 0 && (
-                  <div className="flex items-center gap-2 pt-1">
-                    <span className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold">
-                      {photoList.length} Photo{photoList.length > 1 ? 's' : ''}:
-                    </span>
-                    <div className="flex gap-1.5 overflow-x-auto py-0.5">
-                      {photoList.map((url, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => onViewPhoto && onViewPhoto({
-                            images: photoList,
-                            initialIndex: i,
-                            url,
-                            title: resolvedName || `Return ${item.rma_number}`,
-                            subtitle: `Photo ${i + 1} of ${photoList.length} • RMA #${item.rma_number}`,
-                            ...buildPhotoLightboxGps(item)
-                          })}
-                          className="w-10 h-10 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-zoom-in hover:opacity-85 transition-opacity shrink-0"
-                          title="Click to zoom proof photo"
-                        >
-                          <img
-                            src={url}
-                            alt="Proof"
-                            onError={(e) => {
-                              if (!e.currentTarget.dataset.err) {
-                                e.currentTarget.dataset.err = '1';
-                                e.currentTarget.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='1.75'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Ccircle cx='9' cy='9' r='2'/%3E%3Cpath d='m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21'/%3E%3C/svg%3E";
-                              }
-                            }}
-                            className="w-full h-full object-cover"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Floating Bulk Action Bar for Grid Cards */}
-        {renderBulkActionBar(true)}
-
-        <TablePagination
-          currentPage={reportsCurrentPage}
-          pageSize={reportsPageSize}
-          totalItems={processedReports.length}
-          onPageChange={setReportsCurrentPage}
-          onPageSizeChange={(newSize) => {
-            setReportsPageSize(newSize);
-            setReportsCurrentPage(1);
-          }}
-        />
-      </div>
-      )}
-      </>
     )}
   </div>
     )}
@@ -46827,7 +46535,8 @@ import {
   formatDateTimeYmdHm,
   formatPeso,
   computeItemPiecesAndValue,
-  isTestRecord
+  isTestRecord,
+  compareRmaNumbers
 } from '../utils/rmaHelpers';
 import {
   LEDGER_STATUS_BADGES,
@@ -46858,7 +46567,7 @@ export default function DebitClaimsTab({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [supplierFilter, setSupplierFilter] = useState('all');
-  const [sortField, setSortField] = useState('created_at');
+  const [sortField, setSortField] = useState('rma_number');
   const [sortDirection, setSortDirection] = useState('desc');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -47011,10 +46720,28 @@ export default function DebitClaimsTab({
       );
     });
 
+    const getHighestClaimRma = (claim) => {
+      const items = Array.isArray(claim?.items) ? claim.items : [];
+      let best = '';
+      for (const it of items) {
+        const rma = String(it?.rma_number || '').trim();
+        if (!rma) continue;
+        if (!best || compareRmaNumbers(rma, best) > 0) best = rma;
+      }
+      return best;
+    };
+
     const dir = sortDirection === 'asc' ? 1 : -1;
     return [...list].sort((a, b) => {
+      if (sortField === 'rma_number') {
+        const rmaA = getHighestClaimRma(a);
+        const rmaB = getHighestClaimRma(b);
+        const cmp = compareRmaNumbers(rmaA, rmaB);
+        if (cmp !== 0) return cmp * dir;
+        return String(a.claim_number || '').localeCompare(String(b.claim_number || ''), undefined, { numeric: true, sensitivity: 'base' }) * dir;
+      }
       if (sortField === 'claim_number') {
-        return String(a.claim_number || '').localeCompare(String(b.claim_number || '')) * dir;
+        return String(a.claim_number || '').localeCompare(String(b.claim_number || ''), undefined, { numeric: true, sensitivity: 'base' }) * dir;
       }
       if (sortField === 'supplier_name') {
         return String(a.supplier_name || '').localeCompare(String(b.supplier_name || '')) * dir;
@@ -47028,7 +46755,11 @@ export default function DebitClaimsTab({
       if (sortField === 'status') {
         return String(a.status || '').localeCompare(String(b.status || '')) * dir;
       }
-      return (new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()) * dir;
+      const rmaA = getHighestClaimRma(a);
+      const rmaB = getHighestClaimRma(b);
+      const cmp = compareRmaNumbers(rmaA, rmaB);
+      if (cmp !== 0) return cmp * dir;
+      return String(a.claim_number || '').localeCompare(String(b.claim_number || ''), undefined, { numeric: true, sensitivity: 'base' }) * dir;
     });
   }, [mergedClaims, searchQuery, statusFilter, supplierFilter, sortField, sortDirection]);
 
@@ -47081,7 +46812,7 @@ export default function DebitClaimsTab({
       setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
     } else {
       setSortField(field);
-      setSortDirection(field === 'created_at' || field === 'total_claim_amount' || field === 'total_quantity' ? 'desc' : 'asc');
+      setSortDirection(field === 'rma_number' || field === 'claim_number' || field === 'total_claim_amount' || field === 'total_quantity' ? 'desc' : 'asc');
     }
   };
 
@@ -47610,14 +47341,15 @@ export default function DebitClaimsTab({
                     SN
                   </th>
 
-                  {/* Debit Claim # & Date/Time */}
+                  {/* Debit Claim # */}
                   <th
-                    onClick={() => handleSort('created_at')}
+                    onClick={() => handleSort('claim_number')}
                     className="py-2.5 px-2 min-w-[155px] cursor-pointer hover:text-purple-600 transition-colors group whitespace-nowrap"
+                    title="Click to sort by Debit Claim #"
                   >
                     <div className="flex items-center gap-1">
-                      <span>Debit Claim # &amp; Date/Time</span>
-                      {renderSortIcon('created_at')}
+                      <span>Debit Claim #</span>
+                      {renderSortIcon('claim_number')}
                     </div>
                   </th>
 
@@ -47633,8 +47365,15 @@ export default function DebitClaimsTab({
                   </th>
 
                   {/* Included RMAs */}
-                  <th className="py-2.5 px-2 min-w-[165px] whitespace-nowrap">
-                    Included RMAs
+                  <th
+                    onClick={() => handleSort('rma_number')}
+                    className="py-2.5 px-2 min-w-[165px] cursor-pointer hover:text-purple-600 transition-colors group whitespace-nowrap"
+                    title="Click to sort by RMA # (numeric sequence)"
+                  >
+                    <div className="flex items-center gap-1">
+                      <span>Included RMAs</span>
+                      {renderSortIcon('rma_number')}
+                    </div>
                   </th>
 
                   {/* Total Pieces */}
@@ -58561,8 +58300,6 @@ import {
   Plus, 
   ExternalLink, 
   ArrowRight, 
-  List, 
-  LayoutGrid,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
@@ -58584,17 +58321,6 @@ export default function ProductSearchTab({ onInspectProduct, onImportToCatalog }
   const [sourceFilter, setSourceFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-
-  const [viewMode, setViewMode] = useState(() => {
-    return localStorage.getItem('rma_search_view_mode') || 'table';
-  });
-
-  const handleSetViewMode = (mode) => {
-    setViewMode(mode);
-    try {
-      localStorage.setItem('rma_search_view_mode', mode);
-    } catch (e) {}
-  };
 
   const handleSearch = async (e) => {
     if (e) e.preventDefault();
@@ -58789,40 +58515,6 @@ export default function ProductSearchTab({ onInspectProduct, onImportToCatalog }
                 (Searched across database & product catalog)
               </span>
             </div>
-
-            {results.length > 0 && (
-              <div className="flex items-center gap-2 self-end sm:self-auto">
-                {/* View switcher */}
-                <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-700">
-                  <button
-                    type="button"
-                    onClick={() => handleSetViewMode('table')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all ${
-                      viewMode === 'table'
-                        ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-sm'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                    }`}
-                    title="Rows / Table View"
-                  >
-                    <List className="w-3.5 h-3.5" />
-                    <span>Rows List</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSetViewMode('grid')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all ${
-                      viewMode === 'grid'
-                        ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-sm'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                    }`}
-                    title="Grid / Cards View"
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" />
-                    <span>Grid Cards</span>
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Search Result Filtering Options */}
@@ -58906,7 +58598,7 @@ export default function ProductSearchTab({ onInspectProduct, onImportToCatalog }
             </button>
           )}
         </div>
-      ) : processedResults.length > 0 && viewMode === 'table' ? (
+      ) : processedResults.length > 0 ? (
         /* TABLE / ROWS VIEW WITH SORTABLE HEADERS */
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
@@ -59096,115 +58788,7 @@ export default function ProductSearchTab({ onInspectProduct, onImportToCatalog }
             }}
           />
         </div>
-      ) : (
-        /* GRID CARDS VIEW WITH LIGHTBOX */
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3.5">
-            {paginatedResults.map((item, idx) => {
-              const hasPhoto = Boolean(item.imageUrl);
-              const serialNum = item.id || ((currentPage - 1) * pageSize + idx + 1);
-              const isSupabase = item.source?.includes('Supabase');
-
-              return (
-                <div 
-                  key={`${item.barcode || item.code}-${idx}`}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 rounded-3xl p-4 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-3 group"
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-mono font-black text-xs text-blue-900 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800 px-2 py-0.5 rounded-lg">
-                        SN #{serialNum}
-                      </span>
-                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
-                        isSupabase
-                          ? 'bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-800'
-                          : 'bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
-                      }`}>
-                        {isSupabase ? 'Database' : 'Catalog'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-start gap-3">
-                      {hasPhoto ? (
-                        <div 
-                          onClick={() => setSelectedLightbox({
-                            url: item.imageUrl,
-                            title: item.name,
-                            subtitle: `Barcode: ${item.barcode} • SN #${serialNum} • ${item.supplierName || 'Wholesale Supplier'}`
-                          })}
-                          className="w-16 h-16 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 shrink-0 cursor-zoom-in hover:opacity-90 relative"
-                          title="Click to zoom reference photo in fullscreen"
-                        >
-                          <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
-                        </div>
-                      ) : (
-                        <div className="w-16 h-16 rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-blue-400 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-900/50">
-                          <ImageIcon className="w-6 h-6" />
-                        </div>
-                      )}
-
-                      <div className="min-w-0 flex-1">
-                        {item.code && (
-                          <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 font-bold truncate mb-0.5">
-                            SKU: <span className="text-slate-800 dark:text-slate-200">{item.code}</span>
-                          </div>
-                        )}
-                        
-                        <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm line-clamp-2 leading-tight">
-                          {item.name}
-                        </h4>
-                        
-                        <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1 truncate">
-                          Barcode: <strong className="text-slate-800 dark:text-slate-200">{item.barcode}</strong>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                      <div>
-                        <span className="text-[10px] text-slate-400 dark:text-slate-500 block font-medium">Price (w/ VAT)</span>
-                        <span className="font-black text-emerald-600 dark:text-emerald-400 font-mono text-sm">
-                          ₱{Number(item.priceWithVat || item.price || 0).toFixed(2)}
-                        </span>
-                      </div>
-
-                      <div className="text-right">
-                        <span className="text-[10px] text-slate-400 dark:text-slate-500 block font-medium">Supplier</span>
-                        <span className="font-bold text-slate-700 dark:text-slate-300 truncate max-w-[120px] block">
-                          {item.supplierName || 'Pending Assignment'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {onImportToCatalog && !isSupabase && (
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => onImportToCatalog(item)}
-                        className="px-3 py-1.5 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-bold rounded-xl text-xs flex items-center gap-1 transition-colors"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Save to DB</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          <TablePagination
-            currentPage={currentPage}
-            pageSize={pageSize}
-            totalItems={processedResults.length}
-            onPageChange={setCurrentPage}
-            onPageSizeChange={(newSize) => {
-              setPageSize(newSize);
-              setCurrentPage(1);
-            }}
-          />
-        </div>
-      )}
+      ) : null}
 
       {/* Fullscreen Image Lightbox Modal */}
       <ImageLightboxModal
@@ -59679,6 +59263,11 @@ import FollowUpTimelineCard from './FollowUpTimelineCard';
 import EmailChipInput from './EmailChipInput';
 import { getCleanHumanWorkflowStatus, normalizeSupplierGroupKey } from '../utils/followUpWorkflow';
 import {
+  getProcessedSupplierDocuments,
+  resolveCanonicalSupplierName,
+  syncSupplierNameAcrossMetadata
+} from '../utils/supplierIntegrity';
+import {
   isSplitChildTicket,
   isSplitParentTicket,
   hasAssignedSku,
@@ -59826,6 +59415,11 @@ export default function QuickRMAActionModal({
   const [isQuickSwitchingSupplier, setIsQuickSwitchingSupplier] = useState(false);
   const [dirSaveFeedback, setDirSaveFeedback] = useState('');
   const [receivingInspectorState, setReceivingInspectorState] = useState({ open: false, mode: 'sku', query: '' });
+  const [isSupplierOverrideUnlocked, setIsSupplierOverrideUnlocked] = useState(false);
+  const [showUnlockSupplierConfirm, setShowUnlockSupplierConfirm] = useState(false);
+
+  const processedSupplierGuard = useMemo(() => getProcessedSupplierDocuments(report), [report]);
+  const isSupplierFieldLocked = Boolean(processedSupplierGuard.isProtected && !isSupplierOverrideUnlocked);
 
   // Super Admin Silent Override & Product Details Hooks
   const [adminRmaNumber, setAdminRmaNumber] = useState('');
@@ -60610,15 +60204,9 @@ export default function QuickRMAActionModal({
         (bc && p.barcode && String(p.barcode).trim() === bc) ||
         (skuCode && (String(p.code || '').trim() === skuCode || String(p.sku || '').trim() === skuCode))
       );
-      const isPlaceholderSup = (val) => {
-        const s = String(val || '').trim().toLowerCase();
-        return !s || s === 'pending assignment' || s === 'unassigned' || s === 'warehouse' || s === 'n/a';
-      };
-      const resolvedInitSupplier = [
-        pickup.supplier_name,
-        report.supplier_name,
-        meta.vendor_name
-      ].find((cand) => !isPlaceholderSup(cand)) || '';
+      const resolvedInitSupplier = resolveCanonicalSupplierName(report, { fallback: '' }) || '';
+      setIsSupplierOverrideUnlocked(false);
+      setShowUnlockSupplierConfirm(false);
 
       setAdminSiNumber(report.si_number || meta.si_number || '');
       setAdminDrNumber(resolveStrictDrNumber(report, meta));
@@ -60915,11 +60503,15 @@ export default function QuickRMAActionModal({
         updates.price = safeNetPrice;
         updates.price_with_vat = safeVatPrice;
       }
-      let effectiveCleanSupplier = cleanSupplier;
+      const prevCanonicalSupplier = resolveCanonicalSupplierName(report, { fallback: '' }) || '';
+      let effectiveCleanSupplier = (isSupplierEditStream && isSupplierFieldLocked && prevCanonicalSupplier)
+        ? prevCanonicalSupplier
+        : cleanSupplier;
       let nextReceivingLookup = adminReceivingLookup ? { ...adminReceivingLookup } : (baseMeta.receiving_lookup ? { ...baseMeta.receiving_lookup } : null);
 
       // Late SKU assignment fallback: if SKU was added/edited and supplier is still blank/Pending Assignment, query Receiving API
-      if (isSupplierEditStream && adminSku.trim() && !isRealSupplierName(effectiveCleanSupplier)) {
+      // Never auto-assign / overwrite supplier on already-processed RMAs.
+      if (isSupplierEditStream && !processedSupplierGuard.isProtected && adminSku.trim() && !isRealSupplierName(effectiveCleanSupplier)) {
         try {
           const rcvSel = await receivingLookupService.resolveInitialSupplierForSku(adminSku.trim());
           if (rcvSel?.matched && isRealSupplierName(rcvSel.supplier_name)) {
@@ -60966,7 +60558,26 @@ export default function QuickRMAActionModal({
             supplier_email_cc: cleanSupplierEmailCc
           };
         }
-        updates.ai_document_metadata = baseMeta;
+        updates.ai_document_metadata = syncSupplierNameAcrossMetadata(baseMeta, effectiveCleanSupplier);
+
+        if (
+          processedSupplierGuard.isProtected &&
+          isSupplierOverrideUnlocked &&
+          effectiveCleanSupplier &&
+          normalizeSupplierGroupKey(effectiveCleanSupplier) !== normalizeSupplierGroupKey(prevCanonicalSupplier)
+        ) {
+          const prevAudit = Array.isArray(report.audit_trail) ? report.audit_trail : [];
+          updates.audit_trail = [
+            ...prevAudit,
+            {
+              timestamp: new Date().toISOString(),
+              action: 'SUPPLIER_OVERRIDE_ON_PROCESSED_RMA',
+              stage: String(report.status || 'PROCESSED').toUpperCase(),
+              actor: verifiedAdmin?.name || currentUser?.name || currentUser?.email || 'Admin',
+              note: `Unlocked and changed supplier on processed RMA (${processedSupplierGuard.summaryLabel}): "${prevCanonicalSupplier || 'None'}" → "${effectiveCleanSupplier}"`
+            }
+          ];
+        }
       } else {
         // Customer Hub RMAs must have zero supplier linkage
         updates.supplier_name = null;
@@ -61575,11 +61186,23 @@ export default function QuickRMAActionModal({
                                       data-testid="quick-rma-multi-supplier-pill"
                                       className="inline-flex items-center px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[10px] font-bold"
                                     >
-                                      {rl?.selection_mode === 'latest_multi'
-                                        ? 'Latest Delivery'
-                                        : rl?.selection_mode === 'random_multi'
-                                          ? 'Auto-assigned'
-                                          : 'Matched'} (1 of {matchedList.length} receiving suppliers)
+                                      {rl?.selection_mode === 'latest_po_multi'
+                                        ? 'Latest PO Delivery'
+                                        : rl?.selection_mode === 'latest_multi'
+                                          ? 'Latest Delivery'
+                                          : rl?.selection_mode === 'random_multi'
+                                            ? 'Auto-assigned'
+                                            : 'Matched'} (1 of {matchedList.length} receiving suppliers)
+                                    </span>
+                                  )}
+                                  {processedSupplierGuard.isProtected && (
+                                    <span
+                                      data-testid="quick-rma-header-supplier-lock-pill"
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[10px] font-bold"
+                                      title={`Supplier is soft-locked because this RMA has: ${processedSupplierGuard.summaryLabel}`}
+                                    >
+                                      <Lock className="w-2.5 h-2.5 shrink-0" />
+                                      Locked ({processedSupplierGuard.summaryLabel})
                                     </span>
                                   )}
                                 </>
@@ -61589,7 +61212,7 @@ export default function QuickRMAActionModal({
                           {(() => {
                             const rl = adminReceivingLookup || getReceivingLookupMeta(report);
                             const matchedList = Array.isArray(rl?.matched_suppliers) ? rl.matched_suppliers : [];
-                            if (matchedList.length <= 1 || isEditingAiDetails) return null;
+                            if (matchedList.length <= 1 || isEditingAiDetails || processedSupplierGuard.isProtected) return null;
                             const currentSup = adminSupplierName || report.supplier_name || '';
                             const currentMatched = findMatchedReceivingSupplier(matchedList, currentSup);
                             return (
@@ -61625,7 +61248,7 @@ export default function QuickRMAActionModal({
                                       const prevFu = (prevMeta.follow_up && typeof prevMeta.follow_up === 'object') ? prevMeta.follow_up : {};
                                       const nextEmailTo = dirMatch?.email_to || '';
                                       const nextEmailCc = dirMatch?.email_cc || '';
-                                      const nextMeta = {
+                                      const nextMeta = syncSupplierNameAcrossMetadata({
                                         ...prevMeta,
                                         receiving_lookup: nextRl,
                                         follow_up: {
@@ -61635,7 +61258,7 @@ export default function QuickRMAActionModal({
                                           supplier_email_cc: nextEmailCc,
                                           supplier_email_cleared: !nextEmailTo
                                         }
-                                      };
+                                      }, chosen.supplier_name);
                                       const nextPo = chosen.po_number || null;
                                       const patchPayload = {
                                         supplier_name: chosen.supplier_name,
@@ -61987,6 +61610,64 @@ export default function QuickRMAActionModal({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {isSupplierStream && (
                           <div className="space-y-1.5">
+                            {processedSupplierGuard.isProtected && (
+                              <div
+                                data-testid="quick-rma-supplier-lock-badge"
+                                className="p-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/90 dark:bg-amber-950/40 space-y-1.5"
+                              >
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-black text-amber-800 dark:text-amber-200">
+                                    <Lock className="w-3 h-3 shrink-0" />
+                                    {isSupplierOverrideUnlocked
+                                      ? `Supplier Unlocked (${processedSupplierGuard.summaryLabel})`
+                                      : `Locked — ${processedSupplierGuard.summaryLabel}`}
+                                  </span>
+                                  {isSupplierFieldLocked && !showUnlockSupplierConfirm && (
+                                    <button
+                                      type="button"
+                                      data-testid="quick-rma-unlock-supplier-btn"
+                                      onClick={() => setShowUnlockSupplierConfirm(true)}
+                                      className="px-2 py-0.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold cursor-pointer"
+                                    >
+                                      Unlock to Edit Supplier
+                                    </button>
+                                  )}
+                                </div>
+                                {isSupplierFieldLocked && showUnlockSupplierConfirm && (
+                                  <div
+                                    data-testid="quick-rma-unlock-supplier-warning"
+                                    className="p-2 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-700 space-y-1.5"
+                                  >
+                                    <p className="text-[10px] font-semibold text-red-800 dark:text-red-200 leading-snug flex items-start gap-1.5">
+                                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+                                      <span>
+                                        This RMA already has a processed document (<strong>{processedSupplierGuard.summaryLabel}</strong>). Changing the supplier can cause a mismatch with already-issued Debit Claim / Replacement / Credit Memo PDFs and Supplier Reports.
+                                      </span>
+                                    </p>
+                                    <div className="flex items-center gap-2 justify-end">
+                                      <button
+                                        type="button"
+                                        onClick={() => setShowUnlockSupplierConfirm(false)}
+                                        className="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-[10px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+                                      >
+                                        Cancel
+                                      </button>
+                                      <button
+                                        type="button"
+                                        data-testid="quick-rma-confirm-unlock-supplier-btn"
+                                        onClick={() => {
+                                          setIsSupplierOverrideUnlocked(true);
+                                          setShowUnlockSupplierConfirm(false);
+                                        }}
+                                        className="px-2 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold cursor-pointer"
+                                      >
+                                        Yes, Unlock Supplier Field
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
                             {Array.isArray(adminReceivingLookup?.matched_suppliers) && adminReceivingLookup.matched_suppliers.length > 0 && (
                               <div>
                                 <label className="text-[10px] font-bold text-sky-700 dark:text-sky-300 block mb-0.5">
@@ -61994,8 +61675,10 @@ export default function QuickRMAActionModal({
                                 </label>
                                 <select
                                   data-testid="edit-rma-matched-supplier-select"
+                                  disabled={isSupplierFieldLocked}
                                   value={findMatchedReceivingSupplier(adminReceivingLookup.matched_suppliers, adminSupplierName)?.supplier_name || ''}
                                   onChange={(e) => {
+                                    if (isSupplierFieldLocked) return;
                                     const chosen = findMatchedReceivingSupplier(adminReceivingLookup.matched_suppliers, e.target.value);
                                     if (!chosen) return;
                                     setAdminSupplierName(chosen.supplier_name);
@@ -62013,7 +61696,7 @@ export default function QuickRMAActionModal({
                                     setAdminSupplierEmailTo(dirMatch?.email_to || '');
                                     setAdminSupplierEmailCc(dirMatch?.email_cc || '');
                                   }}
-                                  className="w-full px-2.5 py-1.5 bg-sky-50/70 dark:bg-sky-950/40 border border-sky-300 dark:border-sky-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100"
+                                  className={`w-full px-2.5 py-1.5 border rounded-xl text-xs font-bold ${isSupplierFieldLocked ? 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-500 cursor-not-allowed' : 'bg-sky-50/70 dark:bg-sky-950/40 border-sky-300 dark:border-sky-700 text-slate-800 dark:text-slate-100'}`}
                                 >
                                   <option value="">-- Pick matched supplier or type below --</option>
                                   {adminReceivingLookup.matched_suppliers.map((ms) => {
@@ -62059,9 +61742,13 @@ export default function QuickRMAActionModal({
                               </div>
                               <input
                                 type="text"
+                                data-testid="edit-rma-supplier-name-input"
                                 list="admin-supplier-suggestions"
                                 value={adminSupplierName}
+                                disabled={isSupplierFieldLocked}
+                                readOnly={isSupplierFieldLocked}
                                 onChange={(e) => {
+                                  if (isSupplierFieldLocked) return;
                                   const nextVal = e.target.value;
                                   const prevKey = normalizeSupplierGroupKey(adminSupplierName);
                                   const nextKey = normalizeSupplierGroupKey(nextVal);
@@ -62092,7 +61779,7 @@ export default function QuickRMAActionModal({
                                   }
                                 }}
                                 placeholder="e.g. Suy Sing Commercial Corp"
-                                className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
+                                className={`w-full px-2.5 py-1.5 border rounded-xl text-xs font-bold ${isSupplierFieldLocked ? 'bg-slate-100 dark:bg-slate-800/80 border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 cursor-not-allowed' : 'bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700'}`}
                               />
                               {dirSaveFeedback && (
                                 <p className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">{dirSaveFeedback}</p>
@@ -65695,6 +65382,10 @@ import {
   resolveStrictDrNumber
 } from '../utils/rmaHelpers';
 import { supplierDirectoryService } from '../services/supplierDirectoryService';
+import {
+  getProcessedSupplierDocuments,
+  resolveCanonicalSupplierName
+} from '../utils/supplierIntegrity';
 
 async function resolveBearerToken() {
   try {
@@ -65740,6 +65431,8 @@ export default function RmaEmailEditorView({
 
   // Editable form fields matching QuickRMAActionModal Edit Details & Commercial Documents
   const [supplierName, setSupplierName] = useState('');
+  const [isSupplierOverrideUnlocked, setIsSupplierOverrideUnlocked] = useState(false);
+  const [showUnlockSupplierConfirm, setShowUnlockSupplierConfirm] = useState(false);
   const [supplierEmailTo, setSupplierEmailTo] = useState('');
   const [supplierEmailCc, setSupplierEmailCc] = useState('');
   const [productName, setProductName] = useState('');
@@ -65781,13 +65474,18 @@ export default function RmaEmailEditorView({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [catalogProducts, allReports, loadedReport, gateSession?.is_test]);
 
+  const processedSupplierGuard = useMemo(() => getProcessedSupplierDocuments(loadedReport), [loadedReport]);
+  const isSupplierFieldLocked = Boolean(processedSupplierGuard.isProtected && !isSupplierOverrideUnlocked);
+
   const hydrateFromReport = (rep) => {
     if (!rep) return;
     setLoadedReport(rep);
     setActiveRmaNumber(rep.rma_number || '');
     setLookupRmaInput(rep.rma_number || '');
-    const repSup = String(rep.supplier_name || '').trim();
+    const repSup = resolveCanonicalSupplierName(rep, { fallback: '' }) || '';
     setSupplierName(repSup);
+    setIsSupplierOverrideUnlocked(false);
+    setShowUnlockSupplierConfirm(false);
     const fu = rep.ai_document_metadata?.follow_up || {};
     setSupplierEmailTo(String(fu.supplier_email_to || rep.supplier_email_to || '').trim());
     setSupplierEmailCc(String(fu.supplier_email_cc || rep.supplier_email_cc || '').trim());
@@ -65914,7 +65612,7 @@ export default function RmaEmailEditorView({
           updates: {
             ...(loadedReport?.rma_type === 'supplier_outbound'
               ? {
-                  supplier_name: supplierName.trim(),
+                  ...(!isSupplierFieldLocked ? { supplier_name: supplierName.trim() } : {}),
                   supplier_email_to: supplierEmailTo.trim(),
                   supplier_email_cc: supplierEmailCc.trim(),
                   store_branch: null
@@ -66257,15 +65955,49 @@ export default function RmaEmailEditorView({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
               {loadedReport?.rma_type === 'supplier_outbound' && (
                 <>
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Supplier Name</label>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">Supplier Name</label>
+                      {processedSupplierGuard.isProtected && isSupplierFieldLocked && !showUnlockSupplierConfirm && (
+                        <button
+                          type="button"
+                          data-testid="email-editor-unlock-supplier-btn"
+                          onClick={() => setShowUnlockSupplierConfirm(true)}
+                          className="text-[10px] font-bold text-amber-700 dark:text-amber-300 hover:underline cursor-pointer"
+                        >
+                          Unlock to Edit Supplier
+                        </button>
+                      )}
+                    </div>
+                    {processedSupplierGuard.isProtected && (
+                      <div className="text-[10px] font-bold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 rounded-lg px-2 py-1 flex items-center gap-1">
+                        <Lock className="w-3 h-3 shrink-0" />
+                        <span>{isSupplierOverrideUnlocked ? `Unlocked (${processedSupplierGuard.summaryLabel})` : `Locked — ${processedSupplierGuard.summaryLabel}`}</span>
+                      </div>
+                    )}
+                    {isSupplierFieldLocked && showUnlockSupplierConfirm && (
+                      <div className="p-2 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-700 space-y-1.5">
+                        <p className="text-[10px] font-semibold text-red-800 dark:text-red-200 leading-snug">
+                          Changing the supplier on a processed RMA ({processedSupplierGuard.summaryLabel}) can mismatch already-issued PDFs and Supplier Reports.
+                        </p>
+                        <div className="flex items-center gap-2 justify-end">
+                          <button type="button" onClick={() => setShowUnlockSupplierConfirm(false)} className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-[10px] font-bold">Cancel</button>
+                          <button type="button" onClick={() => { setIsSupplierOverrideUnlocked(true); setShowUnlockSupplierConfirm(false); }} className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">Yes, Unlock</button>
+                        </div>
+                      </div>
+                    )}
                     <input
                       type="text"
                       list="email-editor-supplier-list"
                       value={supplierName}
-                      onChange={(e) => setSupplierName(e.target.value)}
+                      disabled={isSupplierFieldLocked}
+                      readOnly={isSupplierFieldLocked}
+                      onChange={(e) => {
+                        if (isSupplierFieldLocked) return;
+                        setSupplierName(e.target.value);
+                      }}
                       placeholder="Supplier / Vendor Name"
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
+                      className={`w-full px-3 py-2 border rounded-xl text-xs font-bold ${isSupplierFieldLocked ? 'bg-slate-100 dark:bg-slate-800/70 border-slate-300 dark:border-slate-700 text-slate-500 cursor-not-allowed' : 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'}`}
                     />
                     <datalist id="email-editor-supplier-list">
                       {knownSuppliers.map((s) => (
@@ -67378,8 +67110,6 @@ import {
   ExternalLink, 
   X, 
   RefreshCw, 
-  List, 
-  LayoutGrid, 
   Copy, 
   Check,
   ArrowUpDown,
@@ -67397,7 +67127,6 @@ import {
 import ImageLightboxModal from './ImageLightboxModal';
 import TablePagination from './TablePagination';
 import { copyTextSafe } from '../utils/clipboard';
-import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 import { buildItemSuppliersIndex, getItemKnownSuppliers, isRealSupplierName } from '../utils/rmaHelpers';
 import { normalizeProductVersions, buildSkuBarcodeRelationships } from '../utils/productVersioning';
 
@@ -67526,21 +67255,8 @@ export default function SavedProductsTab({
     });
   }, [products]);
   
-  // File Explorer view type toggle: default to 'table' (rows list) as requested
-  const isDesktopMd = useIsDesktopMd();
-  const [viewMode, setViewMode] = useState(() => {
-    return localStorage.getItem('rma_saved_products_view_mode') || 'table';
-  });
-
   const canEdit = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
   const canDelete = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
-
-  const handleSetViewMode = (mode) => {
-    setViewMode(mode);
-    try {
-      localStorage.setItem('rma_saved_products_view_mode', mode);
-    } catch (e) {}
-  };
 
   const copyToClipboard = (barcode) => {
     if (!barcode) return;
@@ -67808,36 +67524,6 @@ export default function SavedProductsTab({
         </div>
 
         <div className="flex items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto shrink-0 flex-wrap">
-          {/* File Explorer Style View Type Switcher */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-900/80 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-700 shrink-0">
-            <button
-              type="button"
-              onClick={() => handleSetViewMode('table')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all ${
-                viewMode === 'table'
-                  ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 shadow-sm'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
-              }`}
-              title="Rows / Table View (with SN column)"
-            >
-              <List className="w-3.5 h-3.5" />
-              <span>Rows List</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSetViewMode('grid')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all ${
-                viewMode === 'grid'
-                  ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 shadow-sm'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
-              }`}
-              title="Grid Cards View"
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>Grid Cards</span>
-            </button>
-          </div>
-
           {canEdit && (
             <button
               type="button"
@@ -67977,10 +67663,8 @@ export default function SavedProductsTab({
           )}
         </div>
       ) : (
-        <>
-        {viewMode === 'table' && isDesktopMd && (
         /* ============================================================ */
-        /* VIEW 1: PRODUCTION-LEVEL ROW LIST / TABLE VIEW WITH SORTABLE HEADERS */
+        /* ROW LIST / TABLE VIEW WITH SORTABLE HEADERS                  */
         /* ============================================================ */
         <div className="bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-3xl overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
@@ -68383,253 +68067,6 @@ export default function SavedProductsTab({
             itemLabel="verified products"
           />
         </div>
-        )}
-
-        {/* ============================================================ */}
-        {/* VIEW 2: FILE EXPLORER STYLE GRID CARDS (Auto on <md)         */}
-        {/* ============================================================ */}
-        {(!isDesktopMd || viewMode !== 'table') && (
-        <div className="space-y-3.5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3.5">
-            {paginatedProducts.map((product, idx) => {
-            const hasPhoto = Boolean(product.image_url || product.imageUrl);
-            const photoSrc = product.image_url || product.imageUrl;
-            const isSelected = selectedProductIds.has(product.id || product.barcode);
-            const cleanSkuLower = String(product.code || product.sku || '').trim().toLowerCase();
-            const sharedSkuCount = cleanSkuLower ? (skuCounts.get(cleanSkuLower) || 0) : 0;
-            const skuRel = skuRelationships.byId.get(product.id) || skuRelationships.byBarcode.get(String(product.barcode || '').trim());
-            const isSharedSku = Boolean(skuRel?.isSharedSku || sharedSkuCount > 1);
-            const productVersions = normalizeProductVersions(product);
-            const hasMultipleVersions = productVersions.length > 1;
-            const primaryCatalogSupplier = String(product.supplier_name || product.supplierName || '').trim();
-            const hasAssignedCatalogSupplier = isRealSupplierName(primaryCatalogSupplier);
-            const knownSuppliers = hasAssignedCatalogSupplier ? getItemKnownSuppliers(product, itemSuppliersIndex) : [];
-            const displaySuppliers = hasAssignedCatalogSupplier
-              ? (knownSuppliers.length > 0 ? knownSuppliers : [primaryCatalogSupplier])
-              : ['Pending Assignment'];
-
-            return (
-              <div 
-                key={product.id || product.barcode}
-                className={`border rounded-3xl p-4 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-3 group ${
-                  isSelected
-                    ? 'bg-indigo-50/90 dark:bg-indigo-950/60 border-indigo-500'
-                    : 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-500'
-                }`}
-              >
-                <div>
-                  {/* Top: Checkbox + SN Badge + Verified Badge */}
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => toggleSelectProduct(product.id || product.barcode)}
-                        className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 dark:border-slate-600 cursor-pointer"
-                      />
-                      <span className="font-mono font-black text-xs text-indigo-900 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/80 border border-indigo-200/80 dark:border-indigo-800 px-2 py-0.5 rounded-lg">
-                        SN #{(currentPage - 1) * pageSize + idx + 1}
-                      </span>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                      VERIFIED
-                    </span>
-                  </div>
-
-                  {/* Photo & Details */}
-                  <div className="flex items-start gap-3">
-                    {hasPhoto ? (
-                      <div 
-                        onClick={() => setSelectedLightbox({
-                          url: photoSrc,
-                          title: product.name,
-                          subtitle: `Barcode: ${product.barcode} • SN #${product.id} • ${product.supplier_name || 'Pending Assignment'}`
-                        })}
-                        className="w-16 h-16 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 shrink-0 cursor-zoom-in hover:opacity-90 relative"
-                        title="Click to zoom reference photo in fullscreen"
-                      >
-                        <img src={photoSrc} alt={product.name} className="w-full h-full object-cover" />
-                      </div>
-                    ) : (
-                      <div className="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-400 dark:text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-100 dark:border-indigo-900">
-                        <ImageIcon className="w-6 h-6" />
-                      </div>
-                    )}
-
-                    <div className="min-w-0 flex-1">
-                      {product.code && (
-                        <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 font-bold truncate mb-0.5">
-                          SKU: <span className="text-slate-800 dark:text-slate-200">{product.code}</span>
-                        </div>
-                      )}
-                      
-                      <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm line-clamp-2 leading-tight">
-                        {product.name}
-                      </h4>
-                      
-                      <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1 truncate">
-                        Barcode: <strong className="text-slate-800 dark:text-slate-200">{product.barcode}</strong>
-                      </div>
-
-                      {(hasMultipleVersions || isSharedSku || skuRel?.role === 'old' || skuRel?.role === 'new') && (
-                        <div className="flex flex-wrap items-center gap-1 mt-1.5">
-                          {skuRel?.role === 'old' && (
-                            <span
-                              data-testid="barcode-role-old"
-                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800"
-                            >
-                              Old Barcode
-                              {skuRel.replacedByBarcodes?.[0] ? ` → ${skuRel.replacedByBarcodes[0]}` : ''}
-                            </span>
-                          )}
-                          {skuRel?.role === 'new' && (
-                            <span
-                              data-testid="barcode-role-new"
-                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-emerald-100 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
-                            >
-                              New Barcode
-                              {skuRel.replacesBarcodes?.[0] ? ` ← ${skuRel.replacesBarcodes[0]}` : ''}
-                            </span>
-                          )}
-                          {hasMultipleVersions && (
-                            <button
-                              type="button"
-                              data-testid="product-versions-badge"
-                              onClick={() => {
-                                setVersionSwitchError(null);
-                                setVersionModalProduct(product);
-                              }}
-                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-indigo-50 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 transition-colors cursor-pointer"
-                            >
-                              <History className="w-2.5 h-2.5" />
-                              Default • {productVersions.length} Versions
-                            </button>
-                          )}
-                          {isSharedSku && (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                              <Layers className="w-2.5 h-2.5" />
-                              Shared SKU ({skuRel?.sharedCount || sharedSkuCount} Barcodes)
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Metadata: Price & Supplier(s) & AE */}
-                  <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-700/60 flex items-start justify-between gap-2 text-xs">
-                    <div className="shrink-0">
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500 block font-medium">Price (w/ VAT)</span>
-                      <span className="font-black text-emerald-600 dark:text-emerald-400 font-mono text-sm">
-                        ₱{Number(product.price_with_vat || product.priceWithVat || product.price || 0).toFixed(2)}
-                      </span>
-                    </div>
-
-                    <div className="text-right min-w-0 flex-1">
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500 block font-medium mb-0.5">
-                        {displaySuppliers.length > 1 ? `Suppliers (${displaySuppliers.length})` : 'Supplier'}
-                      </span>
-                      <SupplierDisplayBadgeGroup suppliers={displaySuppliers} alignRight />
-                    </div>
-                  </div>
-
-                  {/* AE Info row */}
-                  <div className="mt-2 pt-1.5 border-t border-slate-100/80 dark:border-slate-700/40 flex items-center justify-between text-[11px]">
-                    <span className="text-slate-400 dark:text-slate-500">Customer AE:</span>
-                    <span className="font-bold text-slate-700 dark:text-slate-200 truncate max-w-[180px]">
-                      {product.ae_name ? `${product.ae_name}` : <span className="text-amber-600 dark:text-amber-400">Unassigned</span>}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Actions: Edit & Delete */}
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex flex-wrap items-center justify-end gap-1.5">
-                  {canEdit && (
-                    <button
-                      type="button"
-                      onClick={() => onEditProduct(product)}
-                      className="px-3 py-1.5 bg-slate-50 dark:bg-slate-700/60 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
-                      title="Edit product details & photo"
-                    >
-                      <Edit3 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                      <span>Edit</span>
-                    </button>
-                  )}
-
-                  {canDelete && (
-                    <button
-                      type="button"
-                      onClick={() => onDeleteProduct(product)}
-                      className="px-3 py-1.5 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
-                      title="Delete product permanently"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Delete</span>
-                    </button>
-                  )}
-                </div>
-
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Floating Bulk Action Bar for Grid Cards */}
-        {selectedProductIds.size > 0 && (
-          <div className="p-3 sm:px-4 bg-slate-900/95 dark:bg-slate-950/95 text-white rounded-2xl border border-slate-700 flex flex-wrap items-center justify-between gap-3 animate-in fade-in">
-            <div className="flex items-center gap-2.5">
-              <span className="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-black">
-                {selectedProductIds.size}
-              </span>
-              <span className="text-xs font-bold text-slate-200">
-                {selectedProductIds.size} product{selectedProductIds.size > 1 ? 's' : ''} selected
-              </span>
-              {selectedProductIds.size < processedProducts.length && (
-                <button
-                  type="button"
-                  onClick={selectAllFiltered}
-                  className="text-xs text-indigo-300 hover:text-white underline font-semibold ml-1 cursor-pointer"
-                >
-                  Select all {processedProducts.length} filtered
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={clearSelection}
-                className="px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
-              >
-                Deselect
-              </button>
-              {canDelete && (
-                <button
-                  type="button"
-                  onClick={() => onBulkDeleteProduct && onBulkDeleteProduct(selectedProductsList)}
-                  className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete Selected ({selectedProductIds.size})</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Grid View Pagination */}
-        <TablePagination
-          currentPage={currentPage}
-          totalItems={processedProducts.length}
-          pageSize={pageSize}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={setPageSize}
-          pageSizeOptions={[10, 25, 50, 100]}
-          itemLabel="verified products"
-        />
-      </div>
-      )}
-      </>
       )}
 
       {/* Barcode SKU & Info Versions Quick Switcher Modal (Case A) */}
@@ -77557,6 +76994,7 @@ import {
   resolveReportPartyAndEmails,
   isPlaceholderSupplier
 } from '../utils/followUpWorkflow';
+import { resolveCanonicalSupplierName } from '../utils/supplierIntegrity';
 import { 
   formatQuantityWithPackSize, 
   hasAssignedSku,
@@ -77616,7 +77054,7 @@ export default function SupplierClaimsTab({
   const [dispositionFilter, setDispositionFilter] = useState('All');
   const [reorderFilter, setReorderFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const [sortField, setSortField] = useState('created_at');
+  const [sortField, setSortField] = useState('rma_number');
   const [updatingQueueId, setUpdatingQueueId] = useState(null);
   const [followUpModalReport, setFollowUpModalReport] = useState(null);
   const [isDirectoryOpen, setIsDirectoryOpen] = useState(false);
@@ -77774,9 +77212,11 @@ export default function SupplierClaimsTab({
 
     const code = r.code || r.sku || matched?.code || matched?.sku || '';
 
-    const rawSupplier = r.supplier_name || '';
-    const isPendingVendor = !rawSupplier || rawSupplier.toLowerCase().includes('pending') || rawSupplier.toLowerCase().includes('unassigned') || rawSupplier.toLowerCase() === 'warehouse';
-    const supplier = isPendingVendor ? 'Pending Assignment' : rawSupplier;
+    const pickupClaimNo = String(r.ai_document_metadata?.supplier_pickup?.claim_number || '').trim().toUpperCase();
+    const linkedClaim = pickupClaimNo
+      ? (savedClaims || []).find((c) => String(c?.claim_number || '').trim().toUpperCase() === pickupClaimNo) || null
+      : null;
+    const supplier = resolveCanonicalSupplierName(r, { linkedClaim, fallback: 'Pending Assignment' }) || 'Pending Assignment';
 
     const qty = Number(r.quantity || 1);
     const price = Number(r.price_with_vat || r.price || matched?.price_with_vat || matched?.price || 0);
@@ -77886,7 +77326,7 @@ export default function SupplierClaimsTab({
       setSortDirection(prev => (prev === 'asc' ? 'desc' : 'asc'));
     } else {
       setSortField(field);
-      setSortDirection('asc');
+      setSortDirection(field === 'rma_number' ? 'desc' : 'asc');
     }
   };
 
@@ -77897,8 +77337,7 @@ export default function SupplierClaimsTab({
       const res = resolveReportProduct(r);
 
       const matchesSupplier = selectedSupplier === 'All' || 
-        res.supplier.toLowerCase() === selectedSupplier.toLowerCase() ||
-        (r.supplier_name && r.supplier_name.toLowerCase() === selectedSupplier.toLowerCase());
+        res.supplier.toLowerCase() === selectedSupplier.toLowerCase();
 
       const outcome = formatFourChoiceOutcome(r);
       const rDisp = String(r.disposition || '').toLowerCase();
@@ -77987,11 +77426,10 @@ export default function SupplierClaimsTab({
           valA = resA.total;
           valB = resB.total;
           break;
-        case 'created_at':
-        default:
-          valA = new Date(a.created_at || 0).getTime();
-          valB = new Date(b.created_at || 0).getTime();
-          break;
+        default: {
+          const cmp = compareRmaNumbers(a, b);
+          return sortDirection === 'asc' ? cmp : -cmp;
+        }
       }
 
       if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
@@ -78536,10 +77974,11 @@ export default function SupplierClaimsTab({
                   <th 
                     onClick={() => handleSort('rma_number')}
                     className="py-2 pl-1 pr-2.5 min-w-[175px] cursor-pointer hover:text-amber-600 transition-colors group whitespace-nowrap"
+                    title="Click to sort by RMA # (numeric sequence)"
                   >
                     <div className="flex items-center gap-0.5">
-                      <span>RMA # &amp; Date</span>
-                      {sortField === 'rma_number' || sortField === 'created_at' ? (
+                      <span>RMA #</span>
+                      {sortField === 'rma_number' ? (
                         sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-amber-600" /> : <ArrowDown className="w-3 h-3 text-amber-600" />
                       ) : <ArrowUpDown className="w-3 h-3 text-slate-300 group-hover:text-slate-400" />}
                     </div>
@@ -80450,7 +79889,8 @@ import {
   Save,
   FlaskConical,
   Loader2,
-  ShieldCheck
+  ShieldCheck,
+  Lock
 } from 'lucide-react';
 import SupplierInput from './SupplierInput';
 import EmailChipInput from './EmailChipInput';
@@ -80475,6 +79915,7 @@ import {
   buildRmaSmsTemplate
 } from '../utils/smsHelpers';
 import { evaluateExternalSmsFallbackPolicy } from '../utils/externalEmailPolicy';
+import { getProcessedSupplierDocuments } from '../utils/supplierIntegrity';
 
 export default function SupplierFollowUpModal({
   isOpen,
@@ -80487,6 +79928,9 @@ export default function SupplierFollowUpModal({
   onShowToast = null
 }) {
   const [supplierName, setSupplierName] = useState('');
+  const [isSupplierOverrideUnlocked, setIsSupplierOverrideUnlocked] = useState(false);
+  const [showUnlockSupplierConfirm, setShowUnlockSupplierConfirm] = useState(false);
+  const processedSupplierGuard = useMemo(() => getProcessedSupplierDocuments(report), [report]);
   const [customerAddress, setCustomerAddress] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [supplierEmailTo, setSupplierEmailTo] = useState('');
@@ -80502,6 +79946,7 @@ export default function SupplierFollowUpModal({
   const userEditedEmailRef = useRef(false);
 
   const isSupplierStream = report?.rma_type === 'supplier_outbound';
+  const isSupplierFieldLocked = Boolean(isSupplierStream && processedSupplierGuard.isProtected && !isSupplierOverrideUnlocked);
   const recordIsTest = useMemo(
     () => Boolean(isTestMode || (report && isTestRecord(report))),
     [isTestMode, report]
@@ -80511,6 +79956,8 @@ export default function SupplierFollowUpModal({
     if (!isOpen || !report) return;
     let active = true;
     userEditedEmailRef.current = false;
+    setIsSupplierOverrideUnlocked(false);
+    setShowUnlockSupplierConfirm(false);
     setShowCustomerDropdown(false);
     const modeIsTest = Boolean(isTestMode || isTestRecord(report));
     const reportIsSup = report.rma_type === 'supplier_outbound';
@@ -80974,19 +80421,58 @@ export default function SupplierFollowUpModal({
           {/* Single-Item Party & Email Form (Supplier Directory vs. Customer Directory) */}
           {isSupplierStream ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
-                  Supplier / Vendor Name *
-                </label>
-                <SupplierInput
-                  id="followup-modal-supplier-input"
-                  name="followUpSupplierName"
-                  value={supplierName}
-                  onChange={handleSupplierNameChange}
-                  isTestMode={recordIsTest}
-                  placeholder="Search or type vendor / manufacturer (e.g. Mondelez, URC)..."
-                  className="w-full"
-                />
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                    Supplier / Vendor Name *
+                  </label>
+                  {isSupplierFieldLocked && !showUnlockSupplierConfirm && (
+                    <button
+                      type="button"
+                      data-testid="followup-unlock-supplier-btn"
+                      onClick={() => setShowUnlockSupplierConfirm(true)}
+                      className="text-[10px] font-bold text-amber-700 dark:text-amber-300 hover:underline cursor-pointer"
+                    >
+                      Unlock to Edit Supplier
+                    </button>
+                  )}
+                </div>
+                {processedSupplierGuard.isProtected && (
+                  <div className="text-[10px] font-bold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 rounded-lg px-2 py-1 flex items-center gap-1">
+                    <Lock className="w-3 h-3 shrink-0" />
+                    <span>{isSupplierOverrideUnlocked ? `Unlocked (${processedSupplierGuard.summaryLabel})` : `Locked — ${processedSupplierGuard.summaryLabel}`}</span>
+                  </div>
+                )}
+                {isSupplierFieldLocked && showUnlockSupplierConfirm && (
+                  <div className="p-2 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-700 space-y-1.5">
+                    <p className="text-[10px] font-semibold text-red-800 dark:text-red-200 leading-snug">
+                      This RMA already has a processed document ({processedSupplierGuard.summaryLabel}). Changing the supplier can mismatch already-issued PDFs and Supplier Reports.
+                    </p>
+                    <div className="flex items-center gap-2 justify-end">
+                      <button type="button" onClick={() => setShowUnlockSupplierConfirm(false)} className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-[10px] font-bold">Cancel</button>
+                      <button type="button" onClick={() => { setIsSupplierOverrideUnlocked(true); setShowUnlockSupplierConfirm(false); }} className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">Yes, Unlock</button>
+                    </div>
+                  </div>
+                )}
+                {isSupplierFieldLocked ? (
+                  <input
+                    type="text"
+                    readOnly
+                    disabled
+                    value={supplierName}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-500 cursor-not-allowed"
+                  />
+                ) : (
+                  <SupplierInput
+                    id="followup-modal-supplier-input"
+                    name="followUpSupplierName"
+                    value={supplierName}
+                    onChange={handleSupplierNameChange}
+                    isTestMode={recordIsTest}
+                    placeholder="Search or type vendor / manufacturer (e.g. Mondelez, URC)..."
+                    className="w-full"
+                  />
+                )}
               </div>
               <div>
                 <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
@@ -90454,6 +89940,7 @@ import {
 import { isPlaceholderSupplier } from '../utils/followUpWorkflow';
 import { supplierDirectoryService } from './supplierDirectoryService';
 import { receivingLookupService } from './receivingLookupService';
+import { getProcessedSupplierDocuments, syncSupplierNameAcrossMetadata } from '../utils/supplierIntegrity';
 import {
   applyDefaultVersionToProduct,
   mergeProductVersionOnSave,
@@ -93828,6 +93315,7 @@ export const catalogService = {
 
       const supplierPendingIds = [];
       const supplierActiveIds = [];
+      const supplierProtectedIds = [];
       const customerPendingIds = [];
       const customerActiveIds = [];
 
@@ -93836,6 +93324,7 @@ export const catalogService = {
         const isSupplier = rep.rma_type === 'supplier_outbound';
         const isPendingAdmin = rep.status === 'pending_admin_details';
         if (isSupplier && isPendingAdmin) supplierPendingIds.push(rep.id);
+        else if (isSupplier && getProcessedSupplierDocuments(rep).isProtected) supplierProtectedIds.push(rep.id);
         else if (isSupplier) supplierActiveIds.push(rep.id);
         else if (isPendingAdmin) customerPendingIds.push(rep.id);
         else customerActiveIds.push(rep.id);
@@ -93859,23 +93348,40 @@ export const catalogService = {
 
       const batchUpdates = [];
       if (lateReceivingSel && (supplierPendingIds.length > 0 || supplierActiveIds.length > 0)) {
-        // Patch each supplier RMA individually so existing ai_document_metadata and po_number are preserved safely
+        // Patch each supplier RMA individually so existing ai_document_metadata and po_number are preserved safely.
+        // Never overwrite supplier_name on already-processed RMAs (Debit Claim, Replacement, Credit Memo, Verified Pickup).
         const supplierTargets = eligibleReports.filter((rep) => rep && rep.rma_type === 'supplier_outbound' && rep.id != null);
         for (const rep of supplierTargets) {
           const isPendingAdmin = rep.status === 'pending_admin_details';
+          const isProtectedProcessed = getProcessedSupplierDocuments(rep).isProtected;
+          if (isProtectedProcessed) {
+            batchUpdates.push(
+              supabase
+                .from('rma_reports')
+                .update({
+                  ...commonFields,
+                  ...(isPendingAdmin ? { status: 'pending' } : {})
+                })
+                .eq('id', rep.id)
+            );
+            continue;
+          }
           const prevMeta = (rep.ai_document_metadata && typeof rep.ai_document_metadata === 'object') ? rep.ai_document_metadata : {};
           const repIsTest = isTestRecord(rep);
           const dirMatch = supplierDirectoryService.findBySupplierName(lateReceivingSel.supplier_name, { isTestMode: repIsTest });
-          const nextMeta = {
-            ...prevMeta,
-            receiving_lookup: lateReceivingSel.receiving_lookup,
-            follow_up: {
-              ...(prevMeta.follow_up || {}),
-              supplier_name: lateReceivingSel.supplier_name,
-              ...(!prevMeta.follow_up?.supplier_email_to && dirMatch?.email_to ? { supplier_email_to: dirMatch.email_to } : {}),
-              ...(!prevMeta.follow_up?.supplier_email_cc && dirMatch?.email_cc ? { supplier_email_cc: dirMatch.email_cc } : {})
-            }
-          };
+          const nextMeta = syncSupplierNameAcrossMetadata(
+            {
+              ...prevMeta,
+              receiving_lookup: lateReceivingSel.receiving_lookup,
+              follow_up: {
+                ...(prevMeta.follow_up || {}),
+                supplier_name: lateReceivingSel.supplier_name,
+                ...(!prevMeta.follow_up?.supplier_email_to && dirMatch?.email_to ? { supplier_email_to: dirMatch.email_to } : {}),
+                ...(!prevMeta.follow_up?.supplier_email_cc && dirMatch?.email_cc ? { supplier_email_cc: dirMatch.email_cc } : {})
+              }
+            },
+            lateReceivingSel.supplier_name
+          );
           batchUpdates.push(
             supabase
               .from('rma_reports')
@@ -93904,6 +93410,14 @@ export const catalogService = {
               .from('rma_reports')
               .update({ ...commonFields, supplier_name: updates.supplier_name })
               .in('id', supplierActiveIds)
+          );
+        }
+        if (supplierProtectedIds.length > 0) {
+          batchUpdates.push(
+            supabase
+              .from('rma_reports')
+              .update({ ...commonFields })
+              .in('id', supplierProtectedIds)
           );
         }
       }
@@ -95250,12 +94764,7 @@ export const catalogService = {
 
     if (isSupplierRtvRow && payload.supplier_name && String(payload.supplier_name).trim()) {
       updates.supplier_name = String(payload.supplier_name).trim();
-      if (updatedMeta.supplier_pickup && typeof updatedMeta.supplier_pickup === 'object') {
-        updatedMeta.supplier_pickup = {
-          ...updatedMeta.supplier_pickup,
-          supplier_name: updates.supplier_name
-        };
-      }
+      Object.assign(updatedMeta, syncSupplierNameAcrossMetadata(updatedMeta, updates.supplier_name));
     } else if (!isSupplierRtvRow) {
       updates.supplier_name = null;
       if (updatedMeta.supplier_pickup && typeof updatedMeta.supplier_pickup === 'object') {
@@ -107830,6 +107339,8 @@ export async function stampWatermarkOnFilesConcurrent(filesInput, options = {}, 
 --- END FILE: src/utils/cameraWatermark.js ---
 
 --- START FILE: src/utils/catalogRmaSync.js ---
+import { getProcessedSupplierDocuments } from './supplierIntegrity.js';
+
 /**
  * Pure helpers for propagating Admin Catalog product saves to linked `rma_reports`.
  *
@@ -107936,7 +107447,7 @@ export function buildRmaCatalogPatch(rep, savedProduct, { resolvePending = false
   if (resolvePending) {
     patch.status = 'under_inspection';
   }
-  if (isSupplierRep) {
+  if (isSupplierRep && !getProcessedSupplierDocuments(rep).isProtected) {
     patch.supplier_name = prod.supplierName;
   }
   if (includePiecesPerCase) {
@@ -110441,6 +109952,7 @@ import {
   computeItemPiecesAndValue
 } from './rmaHelpers.js';
 import { getCleanHumanWorkflowStatus } from './followUpWorkflow.js';
+import { resolveCanonicalSupplierName } from './supplierIntegrity.js';
 import { downloadTableXlsx } from './exportXlsx.js';
 
 function getWorkflowExportFields(r, savedProducts = []) {
@@ -110538,11 +110050,8 @@ function extractPhotoLink(r) {
  */
 export function resolveExportSupplier(r) {
   if (!r) return 'Pending Assignment';
-  const pickupSup = String(r?.ai_document_metadata?.supplier_pickup?.supplier_name || '').trim();
-  if (isRealSupplierName(pickupSup)) return pickupSup;
-  const rawSup = String(r.supplier_name || r.supplier || '').trim();
-  if (isRealSupplierName(rawSup)) return rawSup;
-  return 'Pending Assignment';
+  if (r.rma_type && r.rma_type !== 'supplier_outbound') return 'Pending Assignment';
+  return resolveCanonicalSupplierName(r, { fallback: 'Pending Assignment' }) || 'Pending Assignment';
 }
 
 export function expandReportsForLineExport(reports = []) {
@@ -119521,16 +119030,27 @@ function parseTimestampMs(raw) {
 }
 
 /**
+ * Checks whether a receiving supplier/record has a non-empty PO number.
+ */
+function hasNonEmptyPo(entry) {
+  return Boolean(entry && entry.po_number != null && String(entry.po_number).trim() !== '');
+}
+
+/**
  * Extracts unique matched suppliers from a Warehouse Receiving System API payload
  * (`{ data: [ { id, reference_number, status, received_at, supplier_id, supplier_name, sales_invoice_number, po_number, items: [...] } ] }`).
  *
  * Defense-in-depth rules:
- * 1. Excludes voided/cancelled receiving records.
+ * 1. Excludes voided/cancelled receiving records and freebie line items.
  * 2. Requires an exact (case-insensitive, trimmed) SKU match against `record.items[].sku`
  *    so partial/substring API matches never produce false-positive supplier assignments.
- * 3. Deduplicates multiple deliveries from the same supplier (by normalized supplier name),
- *    keeping the most recent `received_at` delivery metadata and tracking `delivery_count`.
- * 4. Caps the returned array at `RECEIVING_MAX_MATCHED_SUPPLIERS` (25) to keep RMA JSONB compact.
+ * 3. Deduplicates multiple deliveries from the same supplier (by normalized supplier name)
+ *    with PO-FIRST preservation: if a supplier has any PO-bearing delivery, keep that supplier's
+ *    most recent PO-bearing transaction (`delivered_at`, `po_number`, `reference_number`,
+ *    `sales_invoice_number` all from that same PO transaction) even if a newer non-PO transaction
+ *    exists. Fall back to the most recent non-PO transaction only if that supplier has zero POs.
+ * 4. Sorts PO-bearing suppliers first (newest `delivered_at` first), then non-PO suppliers
+ *    (newest `delivered_at` first), capped at `RECEIVING_MAX_MATCHED_SUPPLIERS` (25).
  */
 export function extractMatchedSuppliersFromReceivingPayload(payload, requestedSku) {
   const targetSku = normalizeSkuForReceiving(requestedSku);
@@ -119581,35 +119101,45 @@ export function extractMatchedSuppliersFromReceivingPayload(payload, requestedSk
       po_number: poNumber,
       reference_number: referenceNumber,
       sales_invoice_number: salesInvoiceNumber,
-      delivery_count: 1,
       _received_ms: receivedMs
     };
 
     const existing = bySupplier.get(key);
     if (!existing) {
-      bySupplier.set(key, candidate);
+      bySupplier.set(key, {
+        latestPo: poNumber ? candidate : null,
+        latestAny: candidate,
+        delivery_count: 1
+      });
     } else {
-      const nextCount = (existing.delivery_count || 1) + 1;
-      if (receivedMs > existing._received_ms) {
-        bySupplier.set(key, {
-          ...candidate,
-          po_number: candidate.po_number || existing.po_number || null,
-          sales_invoice_number: candidate.sales_invoice_number || existing.sales_invoice_number || null,
-          delivery_count: nextCount
-        });
-      } else {
-        bySupplier.set(key, {
-          ...existing,
-          po_number: existing.po_number || candidate.po_number || null,
-          sales_invoice_number: existing.sales_invoice_number || candidate.sales_invoice_number || null,
-          delivery_count: nextCount
-        });
+      existing.delivery_count += 1;
+      if (receivedMs > existing.latestAny._received_ms) {
+        existing.latestAny = candidate;
+      }
+      if (poNumber && (!existing.latestPo || receivedMs > existing.latestPo._received_ms)) {
+        existing.latestPo = candidate;
       }
     }
   }
 
   return Array.from(bySupplier.values())
+    .map((entry) => {
+      const chosen = entry.latestPo || entry.latestAny;
+      return {
+        supplier_id: chosen.supplier_id,
+        supplier_name: chosen.supplier_name,
+        delivered_at: chosen.delivered_at,
+        po_number: chosen.po_number,
+        reference_number: chosen.reference_number,
+        sales_invoice_number: chosen.sales_invoice_number,
+        delivery_count: entry.delivery_count,
+        has_po: Boolean(chosen.po_number),
+        _received_ms: chosen._received_ms
+      };
+    })
     .sort((a, b) => {
+      const poDiff = (b.has_po ? 1 : 0) - (a.has_po ? 1 : 0);
+      if (poDiff !== 0) return poDiff;
       if (b._received_ms !== a._received_ms) return b._received_ms - a._received_ms;
       return a.supplier_name.localeCompare(b.supplier_name);
     })
@@ -119677,12 +119207,12 @@ export function extractMatchedReceivingRecordsFromPayload(payload, requestedSku)
 }
 
 /**
- * Selects the initial supplier from a list of matched unique receiving suppliers.
+ * Selects the initial supplier from a list of matched unique receiving suppliers (PO-First).
  * - 0 matches  -> Pending Assignment (no receiving_lookup metadata)
- * - 1 match    -> deterministic single auto-assignment (`selection_mode: 'single'`)
- * - 2+ matches -> deterministic pick of the supplier with the most recent `delivered_at`
- *                 (`selection_mode: 'latest_multi'`), preserving all matched suppliers sorted newest-first
- *                 so admins can still override via the multi-supplier switcher.
+ * - Priority 1 -> Most recent transaction that has a non-empty `po_number` across all matched suppliers
+ *                 (`selection_mode: 'single'` if 1 supplier, `'latest_po_multi'` if 2+ suppliers).
+ * - Priority 2 -> Only if NO matched supplier has a `po_number`, falls back to the most recent
+ *                 delivered transaction (`selection_mode: 'single'` or `'latest_multi'`).
  */
 export function selectInitialReceivingSupplier(suppliers = [], sku = '') {
   const list = Array.isArray(suppliers)
@@ -119701,23 +119231,29 @@ export function selectInitialReceivingSupplier(suppliers = [], sku = '') {
   }
 
   const sorted = [...list].sort((a, b) => {
+    const poDiff = (hasNonEmptyPo(b) ? 1 : 0) - (hasNonEmptyPo(a) ? 1 : 0);
+    if (poDiff !== 0) return poDiff;
     const msDiff = parseTimestampMs(b.delivered_at) - parseTimestampMs(a.delivered_at);
     if (msDiff !== 0) return msDiff;
     return String(a.supplier_name || '').localeCompare(String(b.supplier_name || ''));
   });
 
   const selected = sorted[0];
-  const selectionMode = sorted.length > 1 ? 'latest_multi' : 'single';
+  const selectedHasPo = hasNonEmptyPo(selected);
+  const selectedPo = selectedHasPo ? String(selected.po_number).trim() : null;
+  const selectionMode = sorted.length === 1
+    ? 'single'
+    : (selectedHasPo ? 'latest_po_multi' : 'latest_multi');
 
   return {
     matched: true,
     supplier_name: selected.supplier_name,
-    po_number: selected.po_number || null,
+    po_number: selectedPo,
     delivered_at: selected.delivered_at || null,
     selection_mode: selectionMode,
     receiving_lookup: buildReceivingLookupMetadata({
       sku,
-      selected,
+      selected: { ...selected, po_number: selectedPo },
       suppliers: sorted,
       selectionMode
     })
@@ -122012,7 +121548,7 @@ export function getCustomerRmaStage(item, precomputedOutcome = null) {
 }
 
 /**
- * Returns the single canonical active Customer Hub stage badge for Rows List & Cards
+ * Returns the single canonical active Customer Hub stage badge for Rows List
  * (prevents contradictory dual badges such as "Pending" alongside "Complete Received").
  * Reads both `received_qty` and `received_quantity` (plus `expected_qty` / `expected_quantity`).
  */
@@ -123137,7 +122673,7 @@ export function compareRmaNumbers(a, b) {
     if (ka.prefix !== kb.prefix) return ka.prefix.localeCompare(kb.prefix);
     if (ka.suffix !== kb.suffix) return ka.suffix.localeCompare(kb.suffix);
   } else if (ka.matched !== kb.matched) {
-    return ka.matched ? -1 : 1;
+    return ka.matched ? 1 : -1;
   } else {
     const cmp = ka.raw.localeCompare(kb.raw, undefined, { numeric: true, sensitivity: 'base' });
     if (cmp !== 0) return cmp;
@@ -123756,6 +123292,210 @@ export function isBlockedLiveDirectoryContact(supplierName, emailTo = '', emailC
 
 --- END FILE: src/utils/supplierDirectoryHelpers.js ---
 
+--- START FILE: src/utils/supplierIntegrity.js ---
+import { isPlaceholderSupplierName } from './supplierDirectoryHelpers.js';
+
+/**
+ * Pure, zero-dependency supplier data-integrity helpers shared by both browser (`src/`)
+ * and Vercel serverless (`api/_lib/`) modules with zero DB/network overhead.
+ *
+ * Guarantees:
+ * 1. Single source of truth for canonical supplier name across tables, modals,
+ *    Weekly Supplier Reports, Ledger/Matrix exports, and REST API serializers.
+ * 2. Zero-egress detection of already-processed supplier/accounting documents
+ *    (Debit Claim, Supplier Replacement, Credit Memo, verified pickup).
+ * 3. Synchronized metadata updates so `rma_reports.supplier_name`,
+ *    `ai_document_metadata.supplier_pickup.supplier_name`, and
+ *    `ai_document_metadata.follow_up.supplier_name` never drift apart.
+ */
+
+export function isValidRealSupplierName(val) {
+  return !isPlaceholderSupplierName(val);
+}
+
+/**
+ * Inspects an RMA report (and optional already-loaded linked claim object) to determine
+ * whether it already has a processed accounting/pickup document that should protect
+ * `supplier_name` from accidental or automated overwrites.
+ *
+ * Zero DB queries — uses only fields already present on the report/claim object.
+ */
+export function getProcessedSupplierDocuments(report, { linkedClaim = null } = {}) {
+  if (!report || typeof report !== 'object') {
+    return { isProtected: false, documents: [], summaryLabel: '' };
+  }
+
+  const meta = (report.ai_document_metadata && typeof report.ai_document_metadata === 'object')
+    ? report.ai_document_metadata
+    : {};
+  const pickup = (meta.supplier_pickup && typeof meta.supplier_pickup === 'object')
+    ? meta.supplier_pickup
+    : {};
+  const creditMemoMeta = (meta.credit_memo && typeof meta.credit_memo === 'object')
+    ? meta.credit_memo
+    : {};
+
+  const statusLower = String(report.status || '').trim().toLowerCase();
+  const pickupDispLower = String(pickup.disposition || '').trim().toLowerCase();
+  const simpleRtvDispLower = String(meta.simple_rtv_disposition || '').trim().toLowerCase();
+  const workflowResLower = String(meta.workflow_resolution || '').trim().toLowerCase();
+  const formTypeLower = String(pickup.form_type || '').trim().toLowerCase();
+  const pickupClaimNum = String(pickup.claim_number || meta.claim_number || '').trim();
+  const linkedClaimNum = String(linkedClaim?.claim_number || '').trim();
+  const effectiveClaimNum = linkedClaimNum || pickupClaimNum;
+
+  const documents = [];
+  const seenKeys = new Set();
+  const addDoc = (type, label, refNumber = '') => {
+    const cleanRef = String(refNumber || '').trim();
+    const key = `${type}::${cleanRef.toUpperCase()}`;
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    documents.push({ type, label, refNumber: cleanRef || null });
+  };
+
+  // 1. Supplier Replacement Form
+  const isReplacement = Boolean(
+    pickupDispLower === 'supplier_replacement' ||
+    pickupDispLower === 'supplier_exchange' ||
+    pickupDispLower === 'replacement' ||
+    simpleRtvDispLower === 'supplier_exchange' ||
+    workflowResLower === 'supplier_replacement' ||
+    formTypeLower === 'replacement' ||
+    meta.supplier_replacement ||
+    /^BUF-/i.test(effectiveClaimNum)
+  );
+  if (isReplacement) {
+    addDoc('supplier_replacement', 'Supplier Replacement', effectiveClaimNum);
+  }
+
+  // 2. Supplier Debit Claim (RTV-)
+  const isDebitClaim = Boolean(
+    linkedClaimNum ||
+    (!isReplacement && (
+      /^RTV-/i.test(pickupClaimNum) ||
+      (pickupClaimNum && pickupDispLower !== 'supplier_replacement') ||
+      (pickupDispLower === 'supplier_credit' && Boolean(pickup.picked_up_at))
+    ))
+  );
+  if (isDebitClaim) {
+    addDoc('debit_claim', 'Debit Claim', effectiveClaimNum);
+  }
+
+  // 3. Credit Memo
+  const cmNum = String(
+    creditMemoMeta.cm_number ||
+    creditMemoMeta.credit_memo_number ||
+    meta.credit_memo_no ||
+    ''
+  ).trim();
+  if (cmNum || statusLower === 'credit_memo_issued') {
+    addDoc('credit_memo', 'Credit Memo', cmNum);
+  }
+
+  // 4. Verified Supplier Pickup (even if no claim_number was generated yet)
+  if (documents.length === 0 && (Boolean(pickup.picked_up_at) || (statusLower === 'picked_up' && Object.keys(pickup).length > 0))) {
+    addDoc('supplier_pickup', 'Supplier Pickup', effectiveClaimNum);
+  }
+
+  const summaryLabel = documents
+    .map((d) => (d.refNumber ? `${d.label} ${d.refNumber}` : d.label))
+    .join(', ');
+
+  return {
+    isProtected: documents.length > 0,
+    documents,
+    summaryLabel
+  };
+}
+
+/**
+ * Resolves the single canonical supplier name for a Supplier RTV (`supplier_outbound`) RMA.
+ *
+ * Rules:
+ * - Customer Hub (`customer_inbound`) RMAs always return `null`.
+ * - Processed RMAs (Debit Claim / Supplier Replacement / Credit Memo / Verified Pickup):
+ *   prefer linkedClaim.supplier_name -> supplier_pickup.supplier_name -> report.supplier_name -> follow_up.supplier_name.
+ * - Unprocessed RMAs:
+ *   prefer report.supplier_name -> supplier_pickup.supplier_name -> follow_up.supplier_name.
+ * - Returns `fallback` (default `'Pending Assignment'`) when only blank/placeholder values exist.
+ */
+export function resolveCanonicalSupplierName(report, { linkedClaim = null, fallback = 'Pending Assignment' } = {}) {
+  if (!report || typeof report !== 'object') return fallback;
+  if (report.rma_type && report.rma_type !== 'supplier_outbound') {
+    return null;
+  }
+
+  const meta = (report.ai_document_metadata && typeof report.ai_document_metadata === 'object')
+    ? report.ai_document_metadata
+    : {};
+  const pickup = (meta.supplier_pickup && typeof meta.supplier_pickup === 'object')
+    ? meta.supplier_pickup
+    : {};
+  const followUp = (meta.follow_up && typeof meta.follow_up === 'object')
+    ? meta.follow_up
+    : {};
+
+  const { isProtected } = getProcessedSupplierDocuments(report, { linkedClaim });
+
+  const candidates = isProtected
+    ? [
+        pickup.supplier_name,
+        linkedClaim?.supplier_name,
+        report.supplier_name,
+        report.supplierName,
+        followUp.supplier_name,
+        meta.vendor_name
+      ]
+    : [
+        report.supplier_name,
+        report.supplierName,
+        pickup.supplier_name,
+        followUp.supplier_name,
+        meta.vendor_name
+      ];
+
+  for (const cand of candidates) {
+    if (isValidRealSupplierName(cand)) {
+      return String(cand).trim();
+    }
+  }
+  return fallback;
+}
+
+/**
+ * Synchronizes `supplier_name` across `ai_document_metadata.follow_up` and (when present)
+ * `ai_document_metadata.supplier_pickup` so all supplier fields remain strictly aligned
+ * with `rma_reports.supplier_name` in a single atomic PATCH.
+ */
+export function syncSupplierNameAcrossMetadata(existingMeta, nextSupplierName, { createPickupIfMissing = false } = {}) {
+  const cleanSupplier = String(nextSupplierName || '').trim();
+  const baseMeta = (existingMeta && typeof existingMeta === 'object') ? { ...existingMeta } : {};
+  if (!cleanSupplier) return baseMeta;
+
+  const prevFollowUp = (baseMeta.follow_up && typeof baseMeta.follow_up === 'object')
+    ? { ...baseMeta.follow_up }
+    : {};
+  baseMeta.follow_up = {
+    ...prevFollowUp,
+    supplier_name: cleanSupplier
+  };
+
+  if ((baseMeta.supplier_pickup && typeof baseMeta.supplier_pickup === 'object') || createPickupIfMissing) {
+    const prevPickup = (baseMeta.supplier_pickup && typeof baseMeta.supplier_pickup === 'object')
+      ? { ...baseMeta.supplier_pickup }
+      : {};
+    baseMeta.supplier_pickup = {
+      ...prevPickup,
+      supplier_name: cleanSupplier
+    };
+  }
+
+  return baseMeta;
+}
+
+--- END FILE: src/utils/supplierIntegrity.js ---
+
 --- START FILE: src/utils/weeklySupplierReport.js ---
 /**
  * Weekly Consolidated Supplier RMA Report — Pure Shared Module
@@ -123795,6 +123535,7 @@ import {
   formatLedgerStatusLabel,
   normalizeDeductionSiNumbers
 } from './ledgerHelpers.js';
+import { resolveCanonicalSupplierName } from './supplierIntegrity.js';
 import {
   normalizeTimeHhmm,
   formatTime12hFromHhmm,
@@ -124340,17 +124081,8 @@ export function buildSupplierReplacementsForReport({
 }
 
 function resolveSupplierNameForReport(report, catalogProducts = []) {
-  const meta = (report?.ai_document_metadata && typeof report.ai_document_metadata === 'object')
-    ? report.ai_document_metadata
-    : {};
-  const candidates = [
-    report?.supplier_name,
-    meta?.supplier_pickup?.supplier_name,
-    meta?.follow_up?.supplier_name
-  ];
-  for (const c of candidates) {
-    if (isRealSupplierName(c)) return String(c).trim();
-  }
+  const canonical = resolveCanonicalSupplierName(report, { fallback: '' });
+  if (canonical) return canonical;
   const barcode = String(report?.barcode || '').trim();
   const sku = String(report?.code || report?.sku || '').trim().toLowerCase();
   if (Array.isArray(catalogProducts) && catalogProducts.length > 0) {

@@ -69,7 +69,7 @@ export default function CreditMemosTab({
   const [statusFilter, setStatusFilter] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
-  const [sortField, setSortField] = useState('credit_issued_at');
+  const [sortField, setSortField] = useState('rma_number');
   const [sortDirection, setSortDirection] = useState('desc');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -851,7 +851,7 @@ export default function CreditMemosTab({
                     >
                       <div className="flex items-center gap-1">
                         <span>RMA &amp; Customer</span>
-                        {sortField === 'rma_number' || sortField === 'supplier_name' ? (
+                        {sortField === 'rma_number' ? (
                           sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-emerald-600" /> : <ArrowDown className="w-3.5 h-3.5 text-emerald-600" />
                         ) : <ArrowUpDown className="w-3 h-3 text-slate-300" />}
                       </div>

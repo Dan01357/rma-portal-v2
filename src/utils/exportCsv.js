@@ -18,6 +18,7 @@ import {
   computeItemPiecesAndValue
 } from './rmaHelpers.js';
 import { getCleanHumanWorkflowStatus } from './followUpWorkflow.js';
+import { resolveCanonicalSupplierName } from './supplierIntegrity.js';
 import { downloadTableXlsx } from './exportXlsx.js';
 
 function getWorkflowExportFields(r, savedProducts = []) {
@@ -115,11 +116,8 @@ function extractPhotoLink(r) {
  */
 export function resolveExportSupplier(r) {
   if (!r) return 'Pending Assignment';
-  const pickupSup = String(r?.ai_document_metadata?.supplier_pickup?.supplier_name || '').trim();
-  if (isRealSupplierName(pickupSup)) return pickupSup;
-  const rawSup = String(r.supplier_name || r.supplier || '').trim();
-  if (isRealSupplierName(rawSup)) return rawSup;
-  return 'Pending Assignment';
+  if (r.rma_type && r.rma_type !== 'supplier_outbound') return 'Pending Assignment';
+  return resolveCanonicalSupplierName(r, { fallback: 'Pending Assignment' }) || 'Pending Assignment';
 }
 
 export function expandReportsForLineExport(reports = []) {

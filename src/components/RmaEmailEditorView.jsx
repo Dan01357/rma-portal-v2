@@ -28,6 +28,10 @@ import {
   resolveStrictDrNumber
 } from '../utils/rmaHelpers';
 import { supplierDirectoryService } from '../services/supplierDirectoryService';
+import {
+  getProcessedSupplierDocuments,
+  resolveCanonicalSupplierName
+} from '../utils/supplierIntegrity';
 
 async function resolveBearerToken() {
   try {
@@ -73,6 +77,8 @@ export default function RmaEmailEditorView({
 
   // Editable form fields matching QuickRMAActionModal Edit Details & Commercial Documents
   const [supplierName, setSupplierName] = useState('');
+  const [isSupplierOverrideUnlocked, setIsSupplierOverrideUnlocked] = useState(false);
+  const [showUnlockSupplierConfirm, setShowUnlockSupplierConfirm] = useState(false);
   const [supplierEmailTo, setSupplierEmailTo] = useState('');
   const [supplierEmailCc, setSupplierEmailCc] = useState('');
   const [productName, setProductName] = useState('');
@@ -114,13 +120,18 @@ export default function RmaEmailEditorView({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [catalogProducts, allReports, loadedReport, gateSession?.is_test]);
 
+  const processedSupplierGuard = useMemo(() => getProcessedSupplierDocuments(loadedReport), [loadedReport]);
+  const isSupplierFieldLocked = Boolean(processedSupplierGuard.isProtected && !isSupplierOverrideUnlocked);
+
   const hydrateFromReport = (rep) => {
     if (!rep) return;
     setLoadedReport(rep);
     setActiveRmaNumber(rep.rma_number || '');
     setLookupRmaInput(rep.rma_number || '');
-    const repSup = String(rep.supplier_name || '').trim();
+    const repSup = resolveCanonicalSupplierName(rep, { fallback: '' }) || '';
     setSupplierName(repSup);
+    setIsSupplierOverrideUnlocked(false);
+    setShowUnlockSupplierConfirm(false);
     const fu = rep.ai_document_metadata?.follow_up || {};
     setSupplierEmailTo(String(fu.supplier_email_to || rep.supplier_email_to || '').trim());
     setSupplierEmailCc(String(fu.supplier_email_cc || rep.supplier_email_cc || '').trim());
@@ -247,7 +258,7 @@ export default function RmaEmailEditorView({
           updates: {
             ...(loadedReport?.rma_type === 'supplier_outbound'
               ? {
-                  supplier_name: supplierName.trim(),
+                  ...(!isSupplierFieldLocked ? { supplier_name: supplierName.trim() } : {}),
                   supplier_email_to: supplierEmailTo.trim(),
                   supplier_email_cc: supplierEmailCc.trim(),
                   store_branch: null
@@ -590,15 +601,49 @@ export default function RmaEmailEditorView({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
               {loadedReport?.rma_type === 'supplier_outbound' && (
                 <>
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">Supplier Name</label>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">Supplier Name</label>
+                      {processedSupplierGuard.isProtected && isSupplierFieldLocked && !showUnlockSupplierConfirm && (
+                        <button
+                          type="button"
+                          data-testid="email-editor-unlock-supplier-btn"
+                          onClick={() => setShowUnlockSupplierConfirm(true)}
+                          className="text-[10px] font-bold text-amber-700 dark:text-amber-300 hover:underline cursor-pointer"
+                        >
+                          Unlock to Edit Supplier
+                        </button>
+                      )}
+                    </div>
+                    {processedSupplierGuard.isProtected && (
+                      <div className="text-[10px] font-bold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 rounded-lg px-2 py-1 flex items-center gap-1">
+                        <Lock className="w-3 h-3 shrink-0" />
+                        <span>{isSupplierOverrideUnlocked ? `Unlocked (${processedSupplierGuard.summaryLabel})` : `Locked — ${processedSupplierGuard.summaryLabel}`}</span>
+                      </div>
+                    )}
+                    {isSupplierFieldLocked && showUnlockSupplierConfirm && (
+                      <div className="p-2 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-700 space-y-1.5">
+                        <p className="text-[10px] font-semibold text-red-800 dark:text-red-200 leading-snug">
+                          Changing the supplier on a processed RMA ({processedSupplierGuard.summaryLabel}) can mismatch already-issued PDFs and Supplier Reports.
+                        </p>
+                        <div className="flex items-center gap-2 justify-end">
+                          <button type="button" onClick={() => setShowUnlockSupplierConfirm(false)} className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-[10px] font-bold">Cancel</button>
+                          <button type="button" onClick={() => { setIsSupplierOverrideUnlocked(true); setShowUnlockSupplierConfirm(false); }} className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">Yes, Unlock</button>
+                        </div>
+                      </div>
+                    )}
                     <input
                       type="text"
                       list="email-editor-supplier-list"
                       value={supplierName}
-                      onChange={(e) => setSupplierName(e.target.value)}
+                      disabled={isSupplierFieldLocked}
+                      readOnly={isSupplierFieldLocked}
+                      onChange={(e) => {
+                        if (isSupplierFieldLocked) return;
+                        setSupplierName(e.target.value);
+                      }}
                       placeholder="Supplier / Vendor Name"
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
+                      className={`w-full px-3 py-2 border rounded-xl text-xs font-bold ${isSupplierFieldLocked ? 'bg-slate-100 dark:bg-slate-800/70 border-slate-300 dark:border-slate-700 text-slate-500 cursor-not-allowed' : 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'}`}
                     />
                     <datalist id="email-editor-supplier-list">
                       {knownSuppliers.map((s) => (

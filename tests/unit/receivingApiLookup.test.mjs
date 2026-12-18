@@ -132,7 +132,7 @@ await test('selectInitialReceivingSupplier handles 0, 1, and N unique suppliers 
   assert.equal(multiPick.supplier_name, 'Supplier Newest', 'Must deterministically pick supplier with most recent delivered_at');
   assert.equal(multiPick.po_number, 'PO-NEW');
   assert.equal(multiPick.delivered_at, '2026-12-14T09:30:00Z');
-  assert.equal(multiPick.selection_mode, 'latest_multi');
+  assert.equal(multiPick.selection_mode, 'latest_po_multi');
   assert.equal(multiPick.receiving_lookup.matched_suppliers.length, 3);
   assert.equal(multiPick.receiving_lookup.matched_suppliers[0].supplier_name, 'Supplier Newest');
   assert.equal(multiPick.receiving_lookup.matched_suppliers[2].supplier_name, 'Supplier Older');
@@ -144,7 +144,7 @@ await test('selectInitialReceivingSupplier handles 0, 1, and N unique suppliers 
   ];
   const tiePick = selectInitialReceivingSupplier(tieList, 'SKU-TIE');
   assert.equal(tiePick.supplier_name, 'Alpha Corp');
-  assert.equal(tiePick.selection_mode, 'latest_multi');
+  assert.equal(tiePick.selection_mode, 'latest_po_multi');
 
   // Verify helper readers & switching lookup
   const fakeReport = {
@@ -156,6 +156,73 @@ await test('selectInitialReceivingSupplier handles 0, 1, and N unique suppliers 
   assert.equal(getReceivingMatchedSuppliers(fakeReport).length, 3);
   const switched = findMatchedReceivingSupplier(fakeReport, 'supplier older');
   assert.equal(switched?.po_number, 'PO-OLD');
+});
+
+await test('PO-first priority: per-supplier deduplication preserves latest PO transaction even when newer non-PO exists, and selects PO-bearing supplier over newer non-PO supplier', () => {
+  const payload = {
+    data: [
+      {
+        id: 101,
+        reference_number: 'RCV-NOPO-NEW',
+        status: 'received',
+        received_at: '2026-12-16T09:00:00Z',
+        supplier_id: 1,
+        supplier_name: 'No-PO Newer Supplier Corp',
+        po_number: null,
+        sales_invoice_number: 'SI-NOPO',
+        items: [{ id: 1, sku: 'SKU-PO-PRIO' }]
+      },
+      {
+        id: 102,
+        reference_number: 'RCV-PO-OLDER',
+        status: 'received',
+        received_at: '2026-12-10T08:00:00Z',
+        supplier_id: 2,
+        supplier_name: 'PO Bearing Supplier Inc',
+        po_number: 'PO-555',
+        sales_invoice_number: 'SI-PO-555',
+        items: [{ id: 2, sku: 'SKU-PO-PRIO' }]
+      },
+      {
+        id: 103,
+        reference_number: 'RCV-SAME-SUP-NEWER-NOPO',
+        status: 'received',
+        received_at: '2026-12-17T10:00:00Z',
+        supplier_id: 2,
+        supplier_name: 'PO Bearing Supplier Inc',
+        po_number: '',
+        sales_invoice_number: 'SI-LATER-NOPO',
+        items: [{ id: 3, sku: 'SKU-PO-PRIO' }]
+      }
+    ]
+  };
+
+  const suppliers = extractMatchedSuppliersFromReceivingPayload(payload, 'SKU-PO-PRIO');
+  assert.equal(suppliers.length, 2);
+  // Per-supplier dedup MUST preserve the PO-bearing transaction's exact delivered_at & po_number (not mix 2026-12-17 with PO-555)
+  assert.equal(suppliers[0].supplier_name, 'PO Bearing Supplier Inc');
+  assert.equal(suppliers[0].po_number, 'PO-555');
+  assert.equal(suppliers[0].delivered_at, '2026-12-10T08:00:00Z');
+  assert.equal(suppliers[0].reference_number, 'RCV-PO-OLDER');
+  assert.equal(suppliers[0].delivery_count, 2);
+
+  const sel = selectInitialReceivingSupplier(suppliers, 'SKU-PO-PRIO');
+  assert.equal(sel.matched, true);
+  assert.equal(sel.supplier_name, 'PO Bearing Supplier Inc');
+  assert.equal(sel.po_number, 'PO-555');
+  assert.equal(sel.delivered_at, '2026-12-10T08:00:00Z');
+  assert.equal(sel.selection_mode, 'latest_po_multi');
+
+  // Fallback Priority 2: when NO supplier has a PO number, fall back to most recent delivery
+  const noPoOnly = [
+    { supplier_id: 1, supplier_name: 'Older No-PO', delivered_at: '2026-12-01T00:00:00Z', po_number: null, delivery_count: 1 },
+    { supplier_id: 2, supplier_name: 'Newer No-PO', delivered_at: '2026-12-15T00:00:00Z', po_number: '', delivery_count: 1 }
+  ];
+  const fallbackSel = selectInitialReceivingSupplier(noPoOnly, 'SKU-FALLBACK');
+  assert.equal(fallbackSel.matched, true);
+  assert.equal(fallbackSel.supplier_name, 'Newer No-PO');
+  assert.equal(fallbackSel.po_number, null);
+  assert.equal(fallbackSel.selection_mode, 'latest_multi');
 });
 
 await test('lookupReceivingBySku caches results, deduplicates concurrent calls, and fails open without key or on upstream error', async () => {

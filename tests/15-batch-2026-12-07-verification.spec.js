@@ -109,19 +109,9 @@ test.describe('2026-12-07 Pending Queue Verification (Items #32–#38 + Photo Up
     await expect(page.getByText(/\+ Set Supplier & Email/i)).toHaveCount(0);
     await expect(page.getByText(/7- SCRAPPED \/ WRITTEN OFF/i)).toHaveCount(0);
 
-    // Switch to Cards view and check no duplicate Qty label
-    const cardsBtn = page.getByRole('button', { name: /^Cards$/i }).first();
-    if (await cardsBtn.isVisible().catch(() => false)) {
-      await cardsBtn.click();
-      await page.waitForTimeout(500);
-    }
-
-    // Switch back to Rows List
-    const rowsBtn = page.getByRole('button', { name: /Rows List/i }).first();
-    if (await rowsBtn.isVisible().catch(() => false)) {
-      await rowsBtn.click();
-      await page.waitForTimeout(500);
-    }
+    // Confirm Cards / Rows List view toggles have been removed (Rows List table renders unconditionally)
+    await expect(page.getByRole('button', { name: /^Cards$/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Rows List/i })).toHaveCount(0);
 
     // Open a Customer Hub RMA in 4-Choice Wizard if available and verify Escape closes it
     const resolveBtn = page.getByRole('button', { name: /Resolve|4-Choice|Process/i }).first();

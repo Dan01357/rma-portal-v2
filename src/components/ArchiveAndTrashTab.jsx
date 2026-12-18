@@ -19,7 +19,8 @@ import {
   getTrashDaysRemaining, 
   formatQuantityWithPackSize,
   normalizeWarehouseLocation,
-  formatDateYmd
+  formatDateYmd,
+  compareRmaNumbers
 } from '../utils/rmaHelpers';
 import TablePagination from './TablePagination';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
@@ -99,7 +100,7 @@ export default function ArchiveAndTrashTab({
         if (!matches) return false;
       }
       return true;
-    });
+    }).sort((a, b) => compareRmaNumbers(b, a));
   }, [baseList, searchQuery]);
 
   // Pagination
