@@ -1040,3 +1040,13 @@ All emailed PDF attachments across the system — **Supplier Debit Claim** (`Deb
    - Multi-item or multi-copy batches that exceed half-sheet bounds automatically paginate across full US Letter pages with `(Continued)` header strips, repeated 6-column table headers, `Page X of Y` footers, and an atomic Totals + 3-Column Signatures block that never splits or clips.
 3. **Compact Payloads & Infrastructure Limits:**
    - Typical single-item dual-copy PDFs are **~12 KB** (~95% smaller than prior JPEG PDFs) and 20-item 6-page batches are **~61 KB**, staying far below `MAX_PDF_BASE64_CHARS` (2.4M chars), Vercel's 4.5 MB body limit, and Gmail SMTP limits with **0 Supabase egress** and **12/12 Vercel functions**.
+
+---
+
+## 2026-12-18B Operational Updates: Multi-RMA Support in Confirm Warehouse Arrival
+1. **Inline Zero-Egress `Add RMA` Picker (`CustomerWarehouseReceiptModal.jsx`, `CustomerHubTab.jsx`, `App.jsx`):**
+   - Warehouse staff can now click **Add RMA** inside the Confirm Warehouse Arrival modal to bundle additional eligible Customer Hub RMAs (`in_transit_or_incomplete` stage, strictly isolated by Live vs. Test Mode) into a single receiving session—using already-loaded report state passed from `CustomerHubTab` (`customerReportsOnly`) and `App` (`recentReportsList`) with **zero extra Supabase egress queries**.
+   - Supports live search by RMA #, customer/store branch, product name, SKU, barcode, or pickup batch, per-RMA received quantity and shortage handling, `✓ Mark All Expected`, per-RMA 3-state Reorder Status, dynamic **Remove** buttons (shown whenever `> 1` RMA is selected), and shared warehouse arrival photos (max 10, including background non-blocking uploads).
+2. **Multi-Customer Notification Safety (`catalogService.js`, `notificationService.js`):**
+   - Single-customer sessions keep the editable `Customer / Store Name`, `Mobile #`, `Email To`, and `Email CC` fields.
+   - When RMAs from **multiple customers** are included in the same receiving session, the modal displays a `{N} Customers` badge and a **Per-Customer Arrival Notifications** summary, preserves each RMA's own contact metadata (`preservePerReportContact: true`), and dispatches strictly scoped per-customer arrival emails/SMS via `sendCustomerWarehouseArrivalEmailsByStop` with zero cross-customer email or phone leakage.

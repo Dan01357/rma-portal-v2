@@ -2356,6 +2356,7 @@ export default function CustomerHubTab({
       isOpen={Boolean(warehouseReceiptReports)}
       onClose={() => setWarehouseReceiptReports(null)}
       reports={warehouseReceiptReports || []}
+      availableReports={customerReportsOnly}
       isTestMode={isTestMode}
       currentUser={currentUser}
       onCompleted={({ receiptSummary, pendingPhotoCount = 0 }) => {

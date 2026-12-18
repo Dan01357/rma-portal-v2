@@ -4588,6 +4588,7 @@ export const notificationService = {
           ...dispatchInfo,
           ...cp,
           destination_name: cp.destination_name || firstRep.store_branch || firstRep.reporter_name || '',
+          destination_contact_phone: cp.destination_contact_phone || '',
           customer_email_to: dedupRecip.toList.join(', '),
           customer_email_cc: dedupRecip.ccList.join(', ')
         },

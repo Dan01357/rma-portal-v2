@@ -1116,3 +1116,22 @@
      - Intercept `/api/send-email` → assert non-email `reporter_contact` never leaks into `to` or `cc` email arrays.
   3. **Custom Domain Fallback URLs (`https://rma.pingconmarketing.com`):**
      - Open **Admin → Test Mode Sandbox** and **API Docs (`/docs`)** → assert all `curl` examples reference `https://rma.pingconmarketing.com` (zero `rma-portal-pingconmarketing.vercel.app` or `rma-portal-v2.vercel.app` references).
+
+---
+
+## ⏳ PENDING — Batch 2026-12-18B (Multi-RMA Support in Confirm Warehouse Arrival — Zero-Egress Picker & Multi-Customer Safety)
+- **Status:** Visually verified via targeted `ux-audit` (Desktop `1440×900` & Mobile `390×844` — 0 extra `rma_reports` GET requests, 0 horizontal overflow, 0 nested vertical scrollbars) and `npm run build` passed; pending Playwright E2E regression pass
+- **Files Changed:** `src/components/CustomerWarehouseReceiptModal.jsx`, `src/components/CustomerHubTab.jsx`, `src/App.jsx`, `src/services/catalogService.js`, `src/services/notificationService.js`, `docs/PLAYWRIGHT_VERIFICATION_QUEUE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `GOOGLE_AI_STUDIO_CONTEXT.md`
+- **What to Verify with Playwright:**
+  1. **Zero-Egress Inline `Add RMA` Picker (`[data-testid="receipt-add-rma-btn"]`):**
+     - Open **Confirm Warehouse Arrival** on a single `pickup_dispatched` / `partial_received` Customer Hub RMA in Live or Test Mode.
+     - Click `[data-testid="receipt-add-rma-btn"]` (`Add RMA`), verify `[data-testid="receipt-add-rma-picker"]` opens with **0 additional Supabase `GET /rest/v1/rma_reports` requests** (strictly reuses already-loaded `availableReports` from `CustomerHubTab` / `App`).
+     - Verify only same-mode (`isTestMode`) non-trashed Customer Hub RMAs in `in_transit_or_incomplete` stage appear, and search (`[data-testid="receipt-add-rma-search"]`) filters by RMA #, customer/store branch, product name, SKU, barcode, or batch.
+  2. **Dynamic Per-RMA State, Shortage Handling & Remove Control:**
+     - Add 1+ eligible RMAs (`[data-testid="receipt-add-rma-item-<id>"]`) → assert per-RMA `Actual Received` (`[data-testid="received-qty-<rma>"]`), `Completeness` badge, `✓ Mark All Expected`, and `Reorder Status` (`[data-testid="receipt-reorder-<rma>"]`) update cleanly without resetting already-edited rows.
+     - Assert `[data-testid="receipt-remove-rma-<rma>"]` renders ONLY when `> 1` RMA is selected and disappears when removed back to 1 RMA.
+  3. **Multi-Customer Notification Isolation & Shared Photos:**
+     - Adding an RMA from a **different** customer displays `[data-testid="receipt-multi-customer-badge"]` (`N Customers`) in the header, hides the single-customer editable inputs, and renders `[data-testid="receipt-multi-customer-summary"]` listing each customer's own saved recipients.
+     - Submitting confirms all selected RMAs with shared warehouse photos (`warehouse_received_photos`), preserves per-report customer contact metadata (`preservePerReportContact: true`), and dispatches strictly scoped per-customer arrival emails/SMS via `sendCustomerWarehouseArrivalEmailsByStop` with zero cross-customer phone/email leakage.
+  4. **Desktop (`1440×900`) & Mobile (`390×844`) UX Containment:**
+     - Assert single scrollable modal body (zero nested vertical scrollbars inside `[data-testid="customer-warehouse-receipt-modal"]`), zero horizontal overflow, and full non-truncated product names, SKUs, and store branches on both Desktop table and Mobile stacked cards (`[data-testid="receipt-mobile-cards"]`).

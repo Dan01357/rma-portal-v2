@@ -2357,3 +2357,7 @@ Each test scenario defines:
 - [ ] **TC-PDF-02 (Multi-Item Multi-Page Overflow Pagination)**
   * **Action**: Process a consolidated batch with 15–20+ line items and download the emailed `.pdf` attachment.
   * **Expected Behavior**: Automatically paginates cleanly across multiple US Letter pages per copy with `(Continued)` header strips, repeated 6-column table headers on overflow pages, `Page X of Y` footers, intact Totals + 3-Column Signatures block (never clipped or split), and compact file size well within SMTP / Vercel limits.
+- [ ] **TC-CUST-ARRIVAL-MULTI-01 (Multi-RMA Confirm Warehouse Arrival, Zero-Egress Picker & Multi-Customer Isolation):**
+  * Open **Confirm Warehouse Arrival** (`CustomerWarehouseReceiptModal`) on a single in-transit or incomplete Customer Hub RMA (both from Customer Hub row/bulk action and QR scan).
+  * Click **Add RMA**, search by RMA #, store branch, product name, or SKU, and add one same-customer RMA and one different-customer RMA.
+  * **Expected Behavior**: Zero extra Supabase `rma_reports` network requests are triggered; per-RMA Actual Received qty, shortage badges, Reorder Status, `✓ Mark All Expected`, and `Remove` buttons (visible only when `> 1` RMA is selected) work dynamically; when 2+ customers are present, the modal switches to **Per-Customer Arrival Notifications** so each customer receives a strictly scoped arrival email/SMS with zero cross-customer contact leakage; Desktop and Mobile layouts show zero nested double scrollbars and zero truncated product names, SKUs, or store branches.

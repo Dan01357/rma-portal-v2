@@ -5530,21 +5530,22 @@ export const catalogService = {
           : (prevReorder.status === 'reordered' ? 'reordered' : 'none');
       }
 
+      const preservePerReportContact = Boolean(receiptPayload.preservePerReportContact);
       const nextMeta = {
         ...prevMeta,
         needs_reorder: nextReorderStatus === 'needs_reorder',
         customer_pickup: {
           ...prevPickup,
-          ...(String(receiptPayload.destination_name || '').trim()
+          ...(!preservePerReportContact && String(receiptPayload.destination_name || '').trim()
             ? { destination_name: String(receiptPayload.destination_name).trim() }
             : {}),
-          ...(receiptPayload.customer_email_to !== undefined
+          ...(!preservePerReportContact && receiptPayload.customer_email_to !== undefined
             ? { customer_email_to: String(receiptPayload.customer_email_to || '').trim() }
             : {}),
-          ...(receiptPayload.customer_email_cc !== undefined
+          ...(!preservePerReportContact && receiptPayload.customer_email_cc !== undefined
             ? { customer_email_cc: String(receiptPayload.customer_email_cc || '').trim() }
             : {}),
-          ...(receiptPayload.destination_contact_phone !== undefined
+          ...(!preservePerReportContact && receiptPayload.destination_contact_phone !== undefined
             ? { destination_contact_phone: String(receiptPayload.destination_contact_phone || '').trim() }
             : {}),
           stage: nextStage,

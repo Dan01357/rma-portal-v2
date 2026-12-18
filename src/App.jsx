@@ -7159,6 +7159,7 @@ export default function App() {
         isOpen={Boolean(qrWarehouseReceiptReports)}
         onClose={() => setQrWarehouseReceiptReports(null)}
         reports={qrWarehouseReceiptReports || []}
+        availableReports={recentReportsList}
         isTestMode={Boolean(qrWarehouseReceiptReports?.[0] && isTestRecord(qrWarehouseReceiptReports[0]))}
         currentUser={currentUser}
         onCompleted={({ updatedReports = [], receiptSummary, pendingPhotoCount = 0 }) => {
