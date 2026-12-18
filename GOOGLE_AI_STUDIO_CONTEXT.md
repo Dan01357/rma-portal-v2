@@ -60,7 +60,7 @@ The system operates across several affiliated wholesale distribution and manufac
 └──────────────────────────────────┘  └──────────────────────────────────┘
 ```
 
-- **Hosting & Edge**: Deployed on **Vercel** (`rma-portal-v2.vercel.app`).
+- **Hosting & Edge**: Deployed on **Vercel** (`rma.pingconmarketing.com`).
 - **Database & Storage**: **Supabase** (`https://lschluviltzsknptwgrz.supabase.co`).
 - **Frontend Framework**: **React 18** with **Vite 6**, pure CSS utilities, and Tailwind CSS.
 - **API Runtime**: Node.js 20 ESM Serverless Functions under `/api/...`.
@@ -213,7 +213,7 @@ The system operates across several affiliated wholesale distribution and manufac
 
 ## 6. API Endpoints Map
 
-All endpoints below reside under `https://rma-portal-v2.vercel.app`:
+All endpoints below reside under `https://rma.pingconmarketing.com`:
 
 | Method | Endpoint | Auth Required | Description |
 | :--- | :--- | :--- | :--- |

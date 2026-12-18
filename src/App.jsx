@@ -169,7 +169,6 @@ import {
   getCustomerRmaStage
 } from './utils/rmaHelpers';
 import {
-  isValidReporterEmail,
   mergeScopedReports
 } from './utils/reportScopeHelpers';
 
@@ -2331,13 +2330,7 @@ export default function App() {
   });
   const [reporterContact, setReporterContact] = useState(() => {
     try {
-      const stored = (localStorage.getItem('rma_reporter_contact') || '').trim();
-      if (!stored) return '';
-      if (!isValidReporterEmail(stored)) {
-        localStorage.removeItem('rma_reporter_contact');
-        return '';
-      }
-      return stored;
+      return (localStorage.getItem('rma_reporter_contact') || '').trim();
     } catch {
       return '';
     }
@@ -2585,7 +2578,7 @@ export default function App() {
   }, [reporterName]);
 
   useEffect(() => {
-    if (reporterContact && isValidReporterEmail(reporterContact)) {
+    if (reporterContact && reporterContact.trim()) {
       try { localStorage.setItem('rma_reporter_contact', reporterContact.trim()); } catch { }
     }
   }, [reporterContact]);
@@ -3856,11 +3849,7 @@ export default function App() {
     const effectiveContact = (gateSession?.authorized_email || reporterContact || '').trim();
 
     if (!reporterName.trim() || !effectiveContact) {
-      showToast('Please provide your name and email address.', 'warning');
-      return;
-    }
-    if (!isValidReporterEmail(effectiveContact)) {
-      showToast('Please enter a valid email address (e.g. name@company.com).', 'warning');
+      showToast('Please provide your name and contact info.', 'warning');
       return;
     }
 
@@ -3894,8 +3883,8 @@ export default function App() {
       ? 'supplier_outbound'
       : 'customer_inbound';
 
-    // 3. Generate unique standalone RMA Number with isolated sequence (Test Mode vs Live Mode)
-    const rmaNumber = catalogService.generateRMANumber(recentReportsList, effectiveIsTestMode);
+    // 3. Generate unique standalone RMA Number with isolated atomic cross-device sequence (Test Mode vs Live Mode)
+    const rmaNumber = await catalogService.generateAtomicRMANumber(recentReportsList, effectiveIsTestMode);
     const unitPrice = Number(detectedProduct?.price || 0);
     const unitPriceVat = Number(detectedProduct?.price_with_vat || detectedProduct?.priceWithVat || unitPrice || 0);
     const cleanExplanation = (explanation || '').trim() || null;
@@ -6195,8 +6184,7 @@ export default function App() {
                       <div className="relative">
                         <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                         <input
-                          type="email"
-                          inputMode="email"
+                          type="text"
                           autoComplete="email"
                           required
                           data-testid="public-reporter-email-input"
@@ -6210,16 +6198,9 @@ export default function App() {
                           placeholder="Email Address *"
                           className={`w-full pl-10 pr-3.5 py-2.5 border rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none shadow-2xs ${gateSession?.authorized_email
                             ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 cursor-not-allowed text-emerald-950 dark:text-emerald-200'
-                            : (reporterContact.trim() && !isValidReporterEmail(reporterContact))
-                              ? 'bg-white dark:bg-slate-800 border-rose-400 dark:border-rose-600 focus:border-rose-600'
-                              : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:border-blue-600'
+                            : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:border-blue-600'
                             }`}
                         />
-                        {!gateSession?.authorized_email && reporterContact.trim() && !isValidReporterEmail(reporterContact) && (
-                          <div data-testid="public-reporter-email-error" className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-                            Enter a valid email address (phone numbers are not accepted).
-                          </div>
-                        )}
                         {gateSession?.authorized_email && (
                           <div className="mt-1 flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                             <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />

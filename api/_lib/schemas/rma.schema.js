@@ -270,12 +270,12 @@ export function registerRMARoutes(registry) {
 ### 🟢 Queue 1: Ready to Restock Queue (?queue=restock)
 To fetch all goods approved for warehouse restocking:
 \`\`\`bash
-curl -X GET "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma?queue=restock" \\
+curl -X GET "https://rma.pingconmarketing.com/api/v1/rma?queue=restock" \\
   -H "x-api-key: sk_live_rma_..."
 \`\`\`
 After restocking into ERP, confirm via PATCH:
 \`\`\`bash
-curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/{id}" \\
+curl -X PATCH "https://rma.pingconmarketing.com/api/v1/rma/{id}" \\
   -H "x-api-key: sk_live_rma_..." \\
   -H "Content-Type: application/json" \\
   -d '{"status": "restocked", "warehouse_location": "Good Stock Area"}'
@@ -284,12 +284,12 @@ curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/{id}" \
 ### 🔴 Queue 2: Supplier Re-Order Queue (?queue=reorder & ?reorder_status=pending)
 To fetch items awaiting replacement PO without marking them Scrapped:
 \`\`\`bash
-curl -X GET "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma?queue=reorder" \\
+curl -X GET "https://rma.pingconmarketing.com/api/v1/rma?queue=reorder" \\
   -H "x-api-key: sk_live_rma_..."
 \`\`\`
 After placing replacement PO, confirm independently via PATCH (keeps 4-Choice Outcome & 10-Day SLA untouched):
 \`\`\`bash
-curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/{id}" \\
+curl -X PATCH "https://rma.pingconmarketing.com/api/v1/rma/{id}" \\
   -H "x-api-key: sk_live_rma_..." \\
   -H "Content-Type: application/json" \\
   -d '{"reorder_status": "reordered", "po_number": "PO-2026-9901"}'
@@ -298,26 +298,26 @@ curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/{id}" \
 ### 🟣 Queue 3: Vendor Recovery / RTV (?queue=rtv_debit)
 To fetch all merchandise scheduled for outbound Return to Vendor (RTV) claims:
 \`\`\`bash
-curl -X GET "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma?queue=rtv_debit" \\
+curl -X GET "https://rma.pingconmarketing.com/api/v1/rma?queue=rtv_debit" \\
   -H "x-api-key: sk_live_rma_..."
 \`\`\`
 
 ### 🟡 Queue 4: Legacy Quarantine Query (?queue=quarantine)
 Retained for backwards-compatible REST API consumers; portal UI workflows now route items directly via the 4-Choice Outcome & Pickup Wizard (\`picked_up\`, \`restocked\`, \`scrapped\`, or \`credit_memo_issued\`).
 \`\`\`bash
-curl -X GET "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma?queue=quarantine" \\
+curl -X GET "https://rma.pingconmarketing.com/api/v1/rma?queue=quarantine" \\
   -H "x-api-key: sk_live_rma_..."
 \`\`\`
 
 ### 🧪 Test Mode Sandbox (?test_mode=true)
 Pass \`test_mode=true\` to isolate queries and updates strictly within the Sandbox environment without altering live records:
 \`\`\`bash
-curl -X GET "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma?test_mode=true&queue=restock" \\
+curl -X GET "https://rma.pingconmarketing.com/api/v1/rma?test_mode=true&queue=restock" \\
   -H "x-api-key: sk_live_rma_..."
 \`\`\`
 Reset any ticket back to pending for re-testing:
 \`\`\`bash
-curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/{id}" \\
+curl -X PATCH "https://rma.pingconmarketing.com/api/v1/rma/{id}" \\
   -H "x-api-key: sk_live_rma_..." \\
   -H "Content-Type: application/json" \\
   -d '{"status": "pending"}'
@@ -438,7 +438,7 @@ curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/{id}" \
 ### 📦 1. Coworker Inventory Restock Acknowledgment:
 When your ERP system has added the returned quantity to your warehouse stock count, call this endpoint to mark the RMA ticket as **restocked**:
 \`\`\`bash
-curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/RMA-2026-0001-6TYH" \\
+curl -X PATCH "https://rma.pingconmarketing.com/api/v1/rma/RMA-2026-0001-6TYH" \\
   -H "Content-Type: application/json" \\
   -H "x-api-key: sk_live_rma_..." \\
   -d '{
@@ -452,7 +452,7 @@ curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/RMA-202
 ### 🗑️ 2. Coworker Scrapped / Supplier Re-order Acknowledgment:
 When your procurement system has processed the scrapped item and placed a replacement Purchase Order to the supplier:
 \`\`\`bash
-curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/RMA-2026-0001-6TYH" \\
+curl -X PATCH "https://rma.pingconmarketing.com/api/v1/rma/RMA-2026-0001-6TYH" \\
   -H "Content-Type: application/json" \\
   -H "x-api-key: sk_live_rma_..." \\
   -d '{

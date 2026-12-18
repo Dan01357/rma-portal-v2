@@ -2182,7 +2182,7 @@ export const notificationService = {
       let editUrl = '';
       if (report.rma_number && editorAuthorizedEmails.length > 0) {
         try {
-          const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://rma-portal-pingconmarketing.vercel.app';
+          const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://rma.pingconmarketing.com';
           const editorInvite = await withTimeout(
             inviteService.createInvite({
               streamType: 'rma_editor',

@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-17T08:22:47.824Z
+Generated At: 2026-12-18T01:39:41.037Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -349,6 +349,7 @@ rma-portal-v2/
 │   │   │   │   ├── resolutionPriceGuard.js
 │   │   │   │   ├── rmaAlertXlsx.js
 │   │   │   │   ├── rmaHelpers.js
+│   │   │   │   ├── rmaSequenceHelpers.js
 │   │   │   │   ├── signatorySettings.js
 │   │   │   │   ├── smsHelpers.js
 │   │   │   │   ├── supplierDirectoryHelpers.js
@@ -365,6 +366,7 @@ rma-portal-v2/
 │   │   ├── helpers/
 │   │   │   │   └── testUtils.js
 │   │   ├── unit/
+│   │   │   │   ├── atomicRmaSequenceAndContact.test.mjs
 │   │   │   │   ├── auditMatrixUpgrade.test.mjs
 │   │   │   │   ├── barcodeLookupReliability.test.mjs
 │   │   │   │   ├── batch20261216Features.test.mjs
@@ -461,6 +463,7 @@ rma-portal-v2/
 ├── fix_invites_and_schema.sql
 ├── GOOGLE_AI_STUDIO_CONTEXT.md
 ├── index.html
+├── migrate_atomic_rma_sequence.sql
 ├── migrate_flatten_legacy_batch_rmas.sql
 ├── migrate_flexible_sku_barcode_defaults.sql
 ├── migrate_product_versioning_and_barcode_linking.sql
@@ -1530,7 +1533,7 @@ The system operates across several affiliated wholesale distribution and manufac
 └──────────────────────────────────┘  └──────────────────────────────────┘
 ```
 
-- **Hosting & Edge**: Deployed on **Vercel** (`rma-portal-v2.vercel.app`).
+- **Hosting & Edge**: Deployed on **Vercel** (`rma.pingconmarketing.com`).
 - **Database & Storage**: **Supabase** (`https://lschluviltzsknptwgrz.supabase.co`).
 - **Frontend Framework**: **React 18** with **Vite 6**, pure CSS utilities, and Tailwind CSS.
 - **API Runtime**: Node.js 20 ESM Serverless Functions under `/api/...`.
@@ -1683,7 +1686,7 @@ The system operates across several affiliated wholesale distribution and manufac
 
 ## 6. API Endpoints Map
 
-All endpoints below reside under `https://rma-portal-v2.vercel.app`:
+All endpoints below reside under `https://rma.pingconmarketing.com`:
 
 | Method | Endpoint | Auth Required | Description |
 | :--- | :--- | :--- | :--- |
@@ -1838,6 +1841,139 @@ When answering prompts about this project in Google AI Studio:
 </html>
 
 --- END FILE: index.html ---
+
+--- START FILE: migrate_atomic_rma_sequence.sql ---
+-- =============================================================================
+-- ATOMIC CROSS-DEVICE RMA NUMBERING SEQUENCE (Live & Test Mode Isolated)
+-- =============================================================================
+-- Safe & non-destructive:
+--   - Does NOT modify or renumber any existing rows in public.rma_reports
+--     (today's already-reported RMAs remain untouched).
+--   - Seeds each (rma_year, is_test) counter from MAX existing numeric sequence
+--     in public.rma_reports so Live Mode 2026 continues cleanly at 00269
+--     (after 00268) across all phones, browsers, and REST API clients.
+--   - Steady-state RPC calls execute a single-row indexed UPDATE returning 1
+--     scalar INTEGER (~10 bytes egress, zero table scans on rma_reports).
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS public.rma_number_sequences (
+  rma_year INTEGER NOT NULL,
+  is_test BOOLEAN NOT NULL,
+  last_seq INTEGER NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (rma_year, is_test)
+);
+
+ALTER TABLE public.rma_number_sequences ENABLE ROW LEVEL SECURITY;
+
+-- Seed from highest existing numeric sequence per (year, mode) in rma_reports
+WITH parsed AS (
+  SELECT
+    CASE
+      WHEN rma_number ~* '^RMA-TEST-\d{4}-\d+-' THEN TRUE
+      ELSE FALSE
+    END AS is_test,
+    CASE
+      WHEN rma_number ~* '^RMA-TEST-(\d{4})-(\d+)-'
+        THEN (regexp_match(rma_number, '^RMA-TEST-(\d{4})-(\d+)-', 'i'))[1]::INTEGER
+      WHEN rma_number ~* '^RMA-(\d{4})-(\d+)-'
+        THEN (regexp_match(rma_number, '^RMA-(\d{4})-(\d+)-', 'i'))[1]::INTEGER
+      ELSE NULL
+    END AS rma_year,
+    CASE
+      WHEN rma_number ~* '^RMA-TEST-(\d{4})-(\d+)-'
+        THEN (regexp_match(rma_number, '^RMA-TEST-(\d{4})-(\d+)-', 'i'))[2]::INTEGER
+      WHEN rma_number ~* '^RMA-(\d{4})-(\d+)-'
+        THEN (regexp_match(rma_number, '^RMA-(\d{4})-(\d+)-', 'i'))[2]::INTEGER
+      ELSE NULL
+    END AS seq_num
+  FROM public.rma_reports
+  WHERE rma_number IS NOT NULL
+)
+INSERT INTO public.rma_number_sequences (rma_year, is_test, last_seq, updated_at)
+SELECT
+  rma_year,
+  is_test,
+  COALESCE(MAX(seq_num), 0) AS last_seq,
+  NOW()
+FROM parsed
+WHERE rma_year IS NOT NULL AND seq_num IS NOT NULL
+GROUP BY rma_year, is_test
+ON CONFLICT (rma_year, is_test)
+DO UPDATE SET
+  last_seq = GREATEST(public.rma_number_sequences.last_seq, EXCLUDED.last_seq),
+  updated_at = NOW();
+
+-- Atomic single-row scalar RPC with automatic new-year self-initialization
+CREATE OR REPLACE FUNCTION public.get_next_rma_sequence(
+  p_year INTEGER DEFAULT EXTRACT(YEAR FROM NOW())::INTEGER,
+  p_is_test BOOLEAN DEFAULT FALSE
+)
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_year INTEGER := COALESCE(p_year, EXTRACT(YEAR FROM NOW())::INTEGER);
+  v_is_test BOOLEAN := COALESCE(p_is_test, FALSE);
+  v_next INTEGER;
+  v_seed_max INTEGER;
+BEGIN
+  -- Fast path: single-row PK UPDATE (row-level lock, zero scan of rma_reports)
+  UPDATE public.rma_number_sequences
+  SET last_seq = last_seq + 1,
+      updated_at = NOW()
+  WHERE rma_year = v_year
+    AND is_test = v_is_test
+  RETURNING last_seq INTO v_next;
+
+  IF FOUND THEN
+    RETURN v_next;
+  END IF;
+
+  -- Cold path (first submission of a new year/mode): serialize init via advisory lock
+  PERFORM pg_advisory_xact_lock(hashtext('rma_seq:' || v_year::TEXT || ':' || v_is_test::TEXT));
+
+  IF v_is_test THEN
+    SELECT COALESCE(
+      MAX((regexp_match(rma_number, '^RMA-TEST-' || v_year::TEXT || '-(\d+)-', 'i'))[1]::INTEGER),
+      0
+    )
+    INTO v_seed_max
+    FROM public.rma_reports
+    WHERE rma_number ~* ('^RMA-TEST-' || v_year::TEXT || '-\d+-');
+  ELSE
+    SELECT COALESCE(
+      MAX((regexp_match(rma_number, '^RMA-' || v_year::TEXT || '-(\d+)-', 'i'))[1]::INTEGER),
+      0
+    )
+    INTO v_seed_max
+    FROM public.rma_reports
+    WHERE rma_number ~* ('^RMA-' || v_year::TEXT || '-\d+-');
+  END IF;
+
+  INSERT INTO public.rma_number_sequences (rma_year, is_test, last_seq, updated_at)
+  VALUES (v_year, v_is_test, v_seed_max + 1, NOW())
+  ON CONFLICT (rma_year, is_test)
+  DO UPDATE SET
+    last_seq = GREATEST(public.rma_number_sequences.last_seq, v_seed_max) + 1,
+    updated_at = NOW()
+  RETURNING last_seq INTO v_next;
+
+  RETURN v_next;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_next_rma_sequence(INTEGER, BOOLEAN) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_next_rma_sequence(INTEGER, BOOLEAN) TO anon, authenticated, service_role;
+
+-- Read-only verification output: confirms seeded Live & Test counters per year
+SELECT rma_year, is_test, last_seq, updated_at
+FROM public.rma_number_sequences
+ORDER BY rma_year DESC, is_test ASC;
+
+--- END FILE: migrate_atomic_rma_sequence.sql ---
 
 --- START FILE: migrate_flatten_legacy_batch_rmas.sql ---
 -- ==============================================================================
@@ -3543,7 +3679,7 @@ All 4 separated ledgers provide **Download Excel (.xlsx)**, **Email Report Now**
 
 **QA Director:** Lead QA Director & Principal Software Architect  
 **Test Suite:** End-to-End Functional, Regression, UI/UX, and Database Integrity Suite  
-**Application Target:** `https://rma-portal-pingconmarketing.vercel.app`  
+**Application Target:** `https://rma.pingconmarketing.com`  
 **Execution Type:** Manual QA with checkable verification boxes `[ ]`  
 
 ---
@@ -3634,7 +3770,7 @@ Each test scenario defines:
 ### 1.0 Google Identity Lock & Station Authentication
 - [ ] **TC-GATE-01 (Direct Public URL Access Blocking)**
   * **Location**: Public Root (`/`)
-  * **Action**: Open `https://rma-portal-pingconmarketing.vercel.app/` in a clean incognito window without an active session token or invite parameter.
+  * **Action**: Open `https://rma.pingconmarketing.com/` in a clean incognito window without an active session token or invite parameter.
   * **Expected Behavior**: The intake form is strictly blocked by the Branded Gatekeeper overlay displaying: *"Authorization Required — Please contact your assigned Pingcon representative or Account Executive to receive your store's personalized return authorization link."* An **"Admin & Staff Login"** button is accessible at the bottom.
   * **Edge Case**: Verify direct URL navigation cannot bypass the lock overlay until a valid invite token is validated.
 
@@ -4740,7 +4876,7 @@ Each test scenario defines:
     1. In Admin view, click "🎫 Customer RMA Invites" in the top header.
     2. Input Customer Email: `daniloalvaro031717@gmail.com`, Customer Store / Branch: `Savemore Market Taguig`, Expiry: `24 Hours`.
     3. Click "Generate Invite Link".
-    4. Copy the personalized link (`https://rma-portal-pingconmarketing.vercel.app/intake?token=inv_...`) or click "Send Link via Email".
+    4. Copy the personalized link (`https://rma.pingconmarketing.com/intake?token=inv_...`) or click "Send Link via Email".
     5. Open the link in a fresh incognito browser window.
   * **Expected Behavior**:
     1. The invite record is stored in Supabase with token, `authorized_email: daniloalvaro031717@gmail.com`, and `expires_at` timestamp.
@@ -5268,7 +5404,7 @@ Each test scenario defines:
     3. **100% SILENT**: Zero notification emails are sent. Boss and coworkers see the record appearing as if it was there all along.
 
 - [ ] **TC-V3-05 (Coworker API Simulation via Scalar Documentation Site `/docs`)**
-  * **Location**: Scalar Documentation Site (`https://rma-portal-pingconmarketing.vercel.app/docs`)
+  * **Location**: Scalar Documentation Site (`https://rma.pingconmarketing.com/docs`)
   * **Action**:
     1. Open `/docs` and authenticate with coworker test API key `sk_test_wms_restock_simulation_key_2026`.
     2. Select `GET /api/v1/rma` -> Click **"Test Request"** with query param `test_mode=true`.
@@ -7004,6 +7140,23 @@ Each test scenario defines:
   3. **Egress-Safe Scoped Report Queries & Stable `Supplier RTVs` Count:**
      - Seeded 287 reports (167 Live Supplier RTVs + 20 Live Customer Inbound + 60 Test Mode + 40 Archive/Trash > 200 window): routine Live Admin load fetches ONLY `scope='live_active'` rows plus zero-byte `HEAD` counts (`archive_trash: 40`, `test_active: 60`), keeping `[data-testid="kpi-supplier-rtvs-count"]` at exact `167` with zero `GET` requests for Test Mode or Archive/Trash until those tabs are clicked.
 
+---
+
+## ⏳ PENDING — Batch 2026-12-18 (Atomic Cross-Device RMA Numbering, Flexible Reporter Contact & Custom Domain Fallbacks)
+- **Status:** Unit tests (`tests/unit/atomicRmaSequenceAndContact.test.mjs` — 6/6 passed + regression suites 20/20 passed), `npm run lint:undef` (0 errors), and `npm run build` passed; pending Playwright E2E pass
+- **Files Changed:** `migrate_atomic_rma_sequence.sql`, `src/utils/rmaSequenceHelpers.js`, `src/services/catalogService.js`, `src/services/cloneToTestModeService.js`, `src/components/QuickRMAActionModal.jsx`, `src/App.jsx`, `api/v1/rma/index.js`, `src/components/CustomerRMAInvitesModal.jsx`, `src/components/TestModeSandboxTab.jsx`, `src/services/inviteService.js`, `src/services/notificationService.js`, `src/services/pinRequestService.js`, `src/utils/qrDownload.js`, `src/components/PortalAccessKeysModal.jsx`, `src/components/PortalAccessQRModal.jsx`, `api/_lib/schemas/rma.schema.js`, `api/_lib/openapiRegistry.js`, `tests/unit/atomicRmaSequenceAndContact.test.mjs`, `tests/unit/resendInitialRmaEmail.test.mjs`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `GOOGLE_AI_STUDIO_CONTEXT.md`
+- **What to Verify with Playwright:**
+  1. **Atomic Cross-Device RMA Numbering (`get_next_rma_sequence` RPC + Offline Fallback):**
+     - Intercept `POST /rest/v1/rpc/get_next_rma_sequence` returning `269` for `{ p_year: 2026, p_is_test: false }` on a fresh incognito viewport (empty `localStorage`) and submit a Live Mode RMA → assert the generated QR card & insert payload use `RMA-2026-00269-XXXXX` (never restarting at `00001`).
+     - Verify Test Mode calls `{ p_year: 2026, p_is_test: true }` and formats `RMA-TEST-2026-NNNNN-XXXXX` with complete Live/Test isolation.
+     - Simulate offline/500 RPC response → assert submission degrades gracefully to local counter fallback without blocking the operator.
+  2. **Flexible Reporter Contact Info (Unrestricted Input + Safe Email Dispatch):**
+     - On Public Intake, assert `[data-testid="public-reporter-email-input"]` uses `type="text"` with placeholder `"Email Address *"`.
+     - Enter a phone number (`09171234567`) or free text (`Warehouse Guard Desk`) → assert **zero** red invalid border, **zero** `[data-testid="public-reporter-email-error"]`, value persists to `localStorage.rma_reporter_contact`, and submission succeeds without errors.
+     - Intercept `/api/send-email` → assert non-email `reporter_contact` never leaks into `to` or `cc` email arrays.
+  3. **Custom Domain Fallback URLs (`https://rma.pingconmarketing.com`):**
+     - Open **Admin → Test Mode Sandbox** and **API Docs (`/docs`)** → assert all `curl` examples reference `https://rma.pingconmarketing.com` (zero `rma-portal-pingconmarketing.vercel.app` or `rma-portal-v2.vercel.app` references).
+
 --- END FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
 
 --- START FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
@@ -7011,7 +7164,7 @@ Each test scenario defines:
 
 **Document Version:** 2.1.0  
 **Target Systems:** Public Intake Portal, Warehouse Operations, Finance & Credit Accounting, Supplier RTV, Headless REST API  
-**Environment:** Production (`https://rma-portal-v2.vercel.app`)  
+**Environment:** Production (`https://rma.pingconmarketing.com`)  
 **Database Backend:** Supabase PostgreSQL (`lschluviltzsknptwgrz.supabase.co`)  
 **ERP Integration:** Laravel Cloud Enterprise Catalog (`purchase-order-db-production-ff1oho.laravel.cloud`)  
 
@@ -7096,7 +7249,7 @@ The security layer is backed by PostgreSQL table `public.portal_access_keys` in 
 - `id uuid PRIMARY KEY DEFAULT gen_random_uuid()`: Globally unique identifier.
 - `name text NOT NULL`: Station identifier (e.g., "Main Warehouse Floor", "Customer Delivery Boxes").
 - `type text NOT NULL CHECK (type IN ('internal_warehouse', 'external_customer'))`: Role profile classification.
-- `access_slug text UNIQUE NOT NULL`: Routing slug for printable QR URLs (`https://rma-portal-v2.vercel.app/intake/:slug`).
+- `access_slug text UNIQUE NOT NULL`: Routing slug for printable QR URLs (`https://rma.pingconmarketing.com/intake/:slug`).
 - `pin_code varchar(6) NOT NULL`: Secure 6-digit numeric PIN for station unlocking.
 - `session_duration_hours integer DEFAULT 0`: Session lifetime (`0` = Permanent / No Expiry for internal warehouse devices; `>0` e.g. 2, 4, 24 hours for customer devices).
 - `is_active boolean DEFAULT true`: Instant remote kill switch to deactivate lost posters or decommissioned boxes.
@@ -7174,7 +7327,7 @@ If an authorized customer or technician urgently needs to submit returns before 
 ## Chapter 2: Physical Dock Arrival & Initial Intake
 
 ### 1.1 Mobile & Desktop Scanning Workflow
-When a delivery truck, return pallet, or customer shipment arrives at the warehouse unloading bay, the receiving clerk or customer uses the responsive Public Intake Portal at `https://rma-portal-v2.vercel.app/`:
+When a delivery truck, return pallet, or customer shipment arrives at the warehouse unloading bay, the receiving clerk or customer uses the responsive Public Intake Portal at `https://rma.pingconmarketing.com/`:
 
 1. **Barcode / QR Code Capture**:
    * **Mobile Camera Scanning**: Tapping **"Scan with Phone Camera"** launches the integrated `html5-qrcode` camera overlay with automatic environment/back-camera selection (`facingMode: 'environment'`). The scanner continuously samples video frames at 10 FPS with a responsive QR viewfinder.
@@ -7237,7 +7390,7 @@ When a delivery truck, return pallet, or customer shipment arrives at the wareho
 7. **Unified Printable QR Card (`Save QR (PNG)` & `Resize / Print QR`)**:
    * The success screen provides an immediate **`Save QR (PNG)`** download button and **`Resize / Print QR`** studio trigger (one single centered B&W QR Card design across preview, PNG export, and print).
    * Renders a high-contrast PNG / US Letter printout containing:
-     * High-contrast QR code pointing to `https://rma-portal-v2.vercel.app/?rma=RMA-...`
+     * High-contrast QR code pointing to `https://rma.pingconmarketing.com/?rma=RMA-...`
      * Auto-scaled RMA number (26px–54px dynamic sizing to strictly prevent QR frame overlap)
      * Wrapped item description (up to 960px width), **Quantity & Packaging Unit** badge, defect reason, and reporter (no redundant supplier clutter on the card)
      * Dashed cut frame for affixing directly onto outer cartons.
@@ -7410,13 +7563,13 @@ Only the SHA-256 hash is stored in the database. The plain key is displayed **on
 All REST requests must include the API key in the `X-API-Key` HTTP header:
 ```http
 GET /api/v1/rma HTTP/1.1
-Host: rma-portal-v2.vercel.app
+Host: rma.pingconmarketing.com
 X-API-Key: rma_live_demo_hash_vault_key_2026
 Accept: application/json
 ```
 
 ### 6.3 Endpoints Reference Map
-All API routes are served under `https://rma-portal-v2.vercel.app`:
+All API routes are served under `https://rma.pingconmarketing.com`:
 
 | Method | Endpoint | Auth | Purpose |
 | :--- | :--- | :---: | :--- |
@@ -7450,7 +7603,7 @@ Returns all merchandise triaged by warehouse staff with disposition **"Restock t
 - **Request**:
 ```http
 GET /api/v1/rma?queue=restock HTTP/1.1
-Host: rma-portal-v2.vercel.app
+Host: rma.pingconmarketing.com
 X-API-Key: rma_live_demo_hash_vault_key_2026
 ```
 *(Or query `GET /api/v1/rma?disposition=Restock%20to%20Inventory&status=pending`)*.
@@ -7460,7 +7613,7 @@ X-API-Key: rma_live_demo_hash_vault_key_2026
 - **Confirmation Action**: Once the items are recorded back into stock in the ERP, the client sends:
 ```http
 PATCH /api/v1/rma/{id} HTTP/1.1
-Host: rma-portal-v2.vercel.app
+Host: rma.pingconmarketing.com
 X-API-Key: rma_live_demo_hash_vault_key_2026
 Content-Type: application/json
 
@@ -7476,14 +7629,14 @@ Returns all merchandise triaged with disposition **"Scrap / Dispose"** that is t
 - **Request**:
 ```http
 GET /api/v1/rma?queue=scrap HTTP/1.1
-Host: rma-portal-v2.vercel.app
+Host: rma.pingconmarketing.com
 X-API-Key: rma_live_demo_hash_vault_key_2026
 ```
 *(Or query `GET /api/v1/rma?disposition=Scrap%20%2F%20Dispose&status=pending`)*.
 - **Confirmation Action**: Once replacement orders are placed with the supplier, the client sends:
 ```http
 PATCH /api/v1/rma/{id} HTTP/1.1
-Host: rma-portal-v2.vercel.app
+Host: rma.pingconmarketing.com
 X-API-Key: rma_live_demo_hash_vault_key_2026
 Content-Type: application/json
 
@@ -11053,6 +11206,10 @@ import { handleRmaEmailEdit } from '../../_lib/rmaEmailEditHandler.js';
 import { lookupReceivingBySku } from '../../_lib/receivingLookupHandler.js';
 import { selectInitialReceivingSupplier } from '../../../src/utils/receivingLookupHelpers.js';
 import {
+  formatRmaNumberFromSeq,
+  parsePositiveSequence
+} from '../../../src/utils/rmaSequenceHelpers.js';
+import {
   parseItemsArray,
   resolveApiReorderStatus,
   getItemNeedsReorder,
@@ -11501,33 +11658,46 @@ export default async function handler(req, res) {
       const isTestMode = Boolean(body?.is_test === true || req.query.test_mode === 'true' || req.query.is_test === 'true' || req.headers['x-test-mode'] === 'true');
 
       // Standardized Unique RMA Number with Complete Sequence Isolation:
-      // Live: RMA-[YEAR]-[5-DIGIT-ASCENDING]-[5-CHAR-ALPHANUMERIC] (e.g. RMA-2026-00001-6TYHK)
+      // Live: RMA-[YEAR]-[5-DIGIT-ASCENDING]-[5-CHAR-ALPHANUMERIC] (e.g. RMA-2026-00269-6TYHK)
       // Test: RMA-TEST-[YEAR]-[5-DIGIT-ASCENDING]-[5-CHAR-ALPHANUMERIC] (e.g. RMA-TEST-2026-00001-6TYHK)
-      const currentYear = new Date().getFullYear();
-      let nextSeq = 1;
-      try {
-        let countQuery = supabase.from('rma_reports').select('*', { count: 'exact', head: true });
-        if (isTestMode) {
-          countQuery = countQuery.or('notes.ilike.%[TEST_MODE]%,rma_number.ilike.%TEST%');
-        } else {
-          countQuery = countQuery.not('notes', 'ilike', '%[TEST_MODE]%').not('rma_number', 'ilike', '%TEST%');
+      let rmaNumber = body.rma_number ? String(body.rma_number).trim() : '';
+      if (!rmaNumber) {
+        const currentYear = new Date().getFullYear();
+        let nextSeq = null;
+        try {
+          const { data: rpcSeq, error: rpcErr } = await supabase.rpc('get_next_rma_sequence', {
+            p_year: currentYear,
+            p_is_test: isTestMode
+          });
+          if (!rpcErr) {
+            nextSeq = parsePositiveSequence(rpcSeq);
+          } else {
+            console.warn('[API v1 RMA POST] Atomic sequence RPC fallback:', rpcErr.message || rpcErr);
+          }
+        } catch (rpcCatchErr) {
+          console.warn('[API v1 RMA POST] Atomic sequence RPC unavailable; using count fallback:', rpcCatchErr?.message || rpcCatchErr);
         }
-        const { count } = await countQuery;
-        if (typeof count === 'number' && count >= 0) {
-          nextSeq = count + 1;
-        }
-      } catch (countErr) {
-        console.warn('Count query notice for RMA sequence:', countErr.message);
-      }
 
-      const seqStr = String(nextSeq).padStart(5, '0');
-      const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-      let randomSuffix = '';
-      for (let i = 0; i < 5; i++) {
-        randomSuffix += chars.charAt(Math.floor(Math.random() * chars.length));
+        if (nextSeq === null) {
+          nextSeq = 1;
+          try {
+            let countQuery = supabase.from('rma_reports').select('*', { count: 'exact', head: true });
+            if (isTestMode) {
+              countQuery = countQuery.or('notes.ilike.%[TEST_MODE]%,rma_number.ilike.%TEST%');
+            } else {
+              countQuery = countQuery.not('notes', 'ilike', '%[TEST_MODE]%').not('rma_number', 'ilike', '%TEST%');
+            }
+            const { count } = await countQuery;
+            if (typeof count === 'number' && count >= 0) {
+              nextSeq = count + 1;
+            }
+          } catch (countErr) {
+            console.warn('Count query notice for RMA sequence:', countErr.message);
+          }
+        }
+
+        rmaNumber = formatRmaNumberFromSeq(nextSeq, { year: currentYear, isTestMode });
       }
-      const rmaPrefix = isTestMode ? `RMA-TEST-${currentYear}` : `RMA-${currentYear}`;
-      const rmaNumber = body.rma_number ? String(body.rma_number).trim() : `${rmaPrefix}-${seqStr}-${randomSuffix}`;
 
       if (!isTestMode && rmaNumber.includes('TEST')) {
         return sendJson(res, 400, {
@@ -19805,6 +19975,10 @@ Retained for backwards-compatible REST API clients only; the streamlined portal 
       - \`public.products\` maintains strict single-row-per-barcode uniqueness (**1 Barcode = 1 Row**; saving an updated SKU for an existing barcode updates that barcode's row with zero 400/409 errors) while allowing **1 SKU → Multiple Barcodes** (a new barcode with an existing SKU creates a separate catalog row).
       - \`GET /api/v1/products/lookup?barcode=...\` and \`catalogService.findProduct\` resolve barcodes unambiguously and return \`matchedBy\`, \`alternateMatchesCount\`, and \`alternateMatches\` when looking up an SKU shared across multiple barcodes.
       - \`SavedProductsTab\` and \`ProductEditModal\` badge \`Shared SKU (N Barcodes)\`, remove confusing Default Match checkboxes, and display all known real supplier names seen for each item across existing catalog & RMA records (strictly display-only—emailing and \`Pending Assignment\` rules remain unchanged).
+    - **2026-12-18 Atomic Cross-Device RMA Numbering, Flexible Reporter Contact & Custom Domain Fallbacks**:
+      - **Atomic Postgres Sequence RPC (\`public.get_next_rma_sequence(p_year, p_is_test)\`)**: Backed by tiny \`public.rma_number_sequences\` counter table (at most 2 rows/year: Live & Test), seeded non-destructively from \`MAX\` existing numeric sequences in \`rma_reports\` without modifying historical RMAs. Both frontend (\`catalogService.generateAtomicRMANumber\`) and \`POST /api/v1/rma\` allocate atomic cross-device IDs (\`RMA-YYYY-NNNNN-XXXXX\` / \`RMA-TEST-YYYY-NNNNN-XXXXX\`, ~10 bytes scalar RPC egress, zero table scans) with graceful offline fallback.
+      - **Flexible Public Reporter Contact**: Removed email-only blocking on the public intake contact field while keeping the \`"Email Address *"\` placeholder nudge; phone numbers and free-text contacts persist and submit cleanly while downstream email dispatch safely skips non-email \`reporter_contact\` values.
+      - **Custom Domain Standardization**: Updated all hardcoded fallback URLs and OpenAPI/Sandbox \`curl\` examples to \`https://rma.pingconmarketing.com\` (preserving dynamic \`window.location.origin\` in browser sessions).
     - **2026-12-11 Isolation, Sandbox Parity & Auto Daily Excel Date Controls**:
       - **System-Wide Test vs. Live Isolation**: \`catalogService.getUniqueSuppliers\`, \`SupplierInput\` (unique mode-scoped \`<datalist>\` IDs), \`QuickRMAActionModal\`, \`RmaEmailEditorView\`, \`PinRequestsQueueModal\`, \`CustomerRMAInvitesModal\`, and \`ArchiveAndTrashTab\` (including scoped \`Empty Live/Test Trash\`) strictly isolate Live and Test Mode data.
       - **Uniform Sandbox Tab Counts**: All 6 tabs in \`TestModeSandboxTab\` display \`(N)\`, including \`Sandbox Debit Claims (N)\`.
@@ -22064,12 +22238,12 @@ export function registerRMARoutes(registry) {
 ### 🟢 Queue 1: Ready to Restock Queue (?queue=restock)
 To fetch all goods approved for warehouse restocking:
 \`\`\`bash
-curl -X GET "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma?queue=restock" \\
+curl -X GET "https://rma.pingconmarketing.com/api/v1/rma?queue=restock" \\
   -H "x-api-key: sk_live_rma_..."
 \`\`\`
 After restocking into ERP, confirm via PATCH:
 \`\`\`bash
-curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/{id}" \\
+curl -X PATCH "https://rma.pingconmarketing.com/api/v1/rma/{id}" \\
   -H "x-api-key: sk_live_rma_..." \\
   -H "Content-Type: application/json" \\
   -d '{"status": "restocked", "warehouse_location": "Good Stock Area"}'
@@ -22078,12 +22252,12 @@ curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/{id}" \
 ### 🔴 Queue 2: Supplier Re-Order Queue (?queue=reorder & ?reorder_status=pending)
 To fetch items awaiting replacement PO without marking them Scrapped:
 \`\`\`bash
-curl -X GET "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma?queue=reorder" \\
+curl -X GET "https://rma.pingconmarketing.com/api/v1/rma?queue=reorder" \\
   -H "x-api-key: sk_live_rma_..."
 \`\`\`
 After placing replacement PO, confirm independently via PATCH (keeps 4-Choice Outcome & 10-Day SLA untouched):
 \`\`\`bash
-curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/{id}" \\
+curl -X PATCH "https://rma.pingconmarketing.com/api/v1/rma/{id}" \\
   -H "x-api-key: sk_live_rma_..." \\
   -H "Content-Type: application/json" \\
   -d '{"reorder_status": "reordered", "po_number": "PO-2026-9901"}'
@@ -22092,26 +22266,26 @@ curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/{id}" \
 ### 🟣 Queue 3: Vendor Recovery / RTV (?queue=rtv_debit)
 To fetch all merchandise scheduled for outbound Return to Vendor (RTV) claims:
 \`\`\`bash
-curl -X GET "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma?queue=rtv_debit" \\
+curl -X GET "https://rma.pingconmarketing.com/api/v1/rma?queue=rtv_debit" \\
   -H "x-api-key: sk_live_rma_..."
 \`\`\`
 
 ### 🟡 Queue 4: Legacy Quarantine Query (?queue=quarantine)
 Retained for backwards-compatible REST API consumers; portal UI workflows now route items directly via the 4-Choice Outcome & Pickup Wizard (\`picked_up\`, \`restocked\`, \`scrapped\`, or \`credit_memo_issued\`).
 \`\`\`bash
-curl -X GET "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma?queue=quarantine" \\
+curl -X GET "https://rma.pingconmarketing.com/api/v1/rma?queue=quarantine" \\
   -H "x-api-key: sk_live_rma_..."
 \`\`\`
 
 ### 🧪 Test Mode Sandbox (?test_mode=true)
 Pass \`test_mode=true\` to isolate queries and updates strictly within the Sandbox environment without altering live records:
 \`\`\`bash
-curl -X GET "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma?test_mode=true&queue=restock" \\
+curl -X GET "https://rma.pingconmarketing.com/api/v1/rma?test_mode=true&queue=restock" \\
   -H "x-api-key: sk_live_rma_..."
 \`\`\`
 Reset any ticket back to pending for re-testing:
 \`\`\`bash
-curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/{id}" \\
+curl -X PATCH "https://rma.pingconmarketing.com/api/v1/rma/{id}" \\
   -H "x-api-key: sk_live_rma_..." \\
   -H "Content-Type: application/json" \\
   -d '{"status": "pending"}'
@@ -22232,7 +22406,7 @@ curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/{id}" \
 ### 📦 1. Coworker Inventory Restock Acknowledgment:
 When your ERP system has added the returned quantity to your warehouse stock count, call this endpoint to mark the RMA ticket as **restocked**:
 \`\`\`bash
-curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/RMA-2026-0001-6TYH" \\
+curl -X PATCH "https://rma.pingconmarketing.com/api/v1/rma/RMA-2026-0001-6TYH" \\
   -H "Content-Type: application/json" \\
   -H "x-api-key: sk_live_rma_..." \\
   -d '{
@@ -22246,7 +22420,7 @@ curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/RMA-202
 ### 🗑️ 2. Coworker Scrapped / Supplier Re-order Acknowledgment:
 When your procurement system has processed the scrapped item and placed a replacement Purchase Order to the supplier:
 \`\`\`bash
-curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/RMA-2026-0001-6TYH" \\
+curl -X PATCH "https://rma.pingconmarketing.com/api/v1/rma/RMA-2026-0001-6TYH" \\
   -H "Content-Type: application/json" \\
   -H "x-api-key: sk_live_rma_..." \\
   -d '{
@@ -24621,7 +24795,6 @@ import {
   getCustomerRmaStage
 } from './utils/rmaHelpers';
 import {
-  isValidReporterEmail,
   mergeScopedReports
 } from './utils/reportScopeHelpers';
 
@@ -26783,13 +26956,7 @@ export default function App() {
   });
   const [reporterContact, setReporterContact] = useState(() => {
     try {
-      const stored = (localStorage.getItem('rma_reporter_contact') || '').trim();
-      if (!stored) return '';
-      if (!isValidReporterEmail(stored)) {
-        localStorage.removeItem('rma_reporter_contact');
-        return '';
-      }
-      return stored;
+      return (localStorage.getItem('rma_reporter_contact') || '').trim();
     } catch {
       return '';
     }
@@ -27037,7 +27204,7 @@ export default function App() {
   }, [reporterName]);
 
   useEffect(() => {
-    if (reporterContact && isValidReporterEmail(reporterContact)) {
+    if (reporterContact && reporterContact.trim()) {
       try { localStorage.setItem('rma_reporter_contact', reporterContact.trim()); } catch { }
     }
   }, [reporterContact]);
@@ -28308,11 +28475,7 @@ export default function App() {
     const effectiveContact = (gateSession?.authorized_email || reporterContact || '').trim();
 
     if (!reporterName.trim() || !effectiveContact) {
-      showToast('Please provide your name and email address.', 'warning');
-      return;
-    }
-    if (!isValidReporterEmail(effectiveContact)) {
-      showToast('Please enter a valid email address (e.g. name@company.com).', 'warning');
+      showToast('Please provide your name and contact info.', 'warning');
       return;
     }
 
@@ -28346,8 +28509,8 @@ export default function App() {
       ? 'supplier_outbound'
       : 'customer_inbound';
 
-    // 3. Generate unique standalone RMA Number with isolated sequence (Test Mode vs Live Mode)
-    const rmaNumber = catalogService.generateRMANumber(recentReportsList, effectiveIsTestMode);
+    // 3. Generate unique standalone RMA Number with isolated atomic cross-device sequence (Test Mode vs Live Mode)
+    const rmaNumber = await catalogService.generateAtomicRMANumber(recentReportsList, effectiveIsTestMode);
     const unitPrice = Number(detectedProduct?.price || 0);
     const unitPriceVat = Number(detectedProduct?.price_with_vat || detectedProduct?.priceWithVat || unitPrice || 0);
     const cleanExplanation = (explanation || '').trim() || null;
@@ -30647,8 +30810,7 @@ export default function App() {
                       <div className="relative">
                         <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                         <input
-                          type="email"
-                          inputMode="email"
+                          type="text"
                           autoComplete="email"
                           required
                           data-testid="public-reporter-email-input"
@@ -30662,16 +30824,9 @@ export default function App() {
                           placeholder="Email Address *"
                           className={`w-full pl-10 pr-3.5 py-2.5 border rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none shadow-2xs ${gateSession?.authorized_email
                             ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 cursor-not-allowed text-emerald-950 dark:text-emerald-200'
-                            : (reporterContact.trim() && !isValidReporterEmail(reporterContact))
-                              ? 'bg-white dark:bg-slate-800 border-rose-400 dark:border-rose-600 focus:border-rose-600'
-                              : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:border-blue-600'
+                            : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:border-blue-600'
                             }`}
                         />
-                        {!gateSession?.authorized_email && reporterContact.trim() && !isValidReporterEmail(reporterContact) && (
-                          <div data-testid="public-reporter-email-error" className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-                            Enter a valid email address (phone numbers are not accepted).
-                          </div>
-                        )}
                         {gateSession?.authorized_email && (
                           <div className="mt-1 flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                             <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -44325,7 +44480,7 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
   };
 
   const buildInviteUrl = (invOrToken) => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://rma-portal-pingconmarketing.vercel.app';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://rma.pingconmarketing.com';
     const tok = typeof invOrToken === 'string' ? invOrToken : invOrToken?.token;
     const isTestTok = String(tok || '').startsWith('inv_test_');
     const rmaParam = (typeof invOrToken === 'object' && isRmaEditorInvite(invOrToken) && invOrToken?.rma_number)
@@ -54530,7 +54685,7 @@ export default function PortalAccessKeysModal({ isOpen, onClose, currentUser, on
     );
   }
 
-  const originUrl = typeof window !== 'undefined' ? window.location.origin : 'https://rma-portal-v2.vercel.app';
+  const originUrl = typeof window !== 'undefined' ? window.location.origin : 'https://rma.pingconmarketing.com';
 
   const togglePinVisibility = (id) => {
     setVisiblePins(prev => {
@@ -55713,7 +55868,7 @@ export default function PortalAccessQRModal({ isOpen, onClose }) {
 
   const portalUrl = typeof window !== 'undefined' && window.location.origin 
     ? window.location.origin 
-    : 'https://rma-portal-v2.vercel.app';
+    : 'https://rma.pingconmarketing.com';
 
   const handleCopyLink = () => {
     copyTextSafe(portalUrl);
@@ -61551,8 +61706,8 @@ export default function QuickRMAActionModal({
                                   </label>
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      const nextId = catalogService.generateRMANumber(null, adminIsTest);
+                                    onClick={async () => {
+                                      const nextId = await catalogService.generateAtomicRMANumber(null, adminIsTest);
                                       setAdminRmaNumber(nextId);
                                     }}
                                     className="text-[9px] font-bold text-blue-700 dark:text-blue-300 hover:underline flex items-center gap-0.5 cursor-pointer"
@@ -84989,10 +85144,10 @@ export default function TestModeSandboxTab({
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const curlGetRestock = `curl -X GET "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma?test_mode=true&queue=restock" \\
+  const curlGetRestock = `curl -X GET "https://rma.pingconmarketing.com/api/v1/rma?test_mode=true&queue=restock" \\
   -H "x-api-key: YOUR_SECRET_API_KEY"`;
 
-  const curlPostTest = `curl -X POST "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma" \\
+  const curlPostTest = `curl -X POST "https://rma.pingconmarketing.com/api/v1/rma" \\
   -H "x-api-key: YOUR_SECRET_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -85004,7 +85159,7 @@ export default function TestModeSandboxTab({
     "warehouse_location": "Good Stock Area"
   }'`;
 
-  const curlPatchRestock = `curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/RMA-ID-HERE" \\
+  const curlPatchRestock = `curl -X PATCH "https://rma.pingconmarketing.com/api/v1/rma/RMA-ID-HERE" \\
   -H "x-api-key: YOUR_SECRET_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -89799,6 +89954,10 @@ import {
   applyReportScopeFilters,
   classifyReportScope
 } from '../utils/reportScopeHelpers';
+import {
+  formatRmaNumberFromSeq,
+  parsePositiveSequence
+} from '../utils/rmaSequenceHelpers';
 
 // Serialize Trash / Archive / Restore / Hard-Delete DB read-modify-write operations in FIFO order
 // so rapid consecutive clicks (e.g., Archive -> Restore) never overwrite newer state on Postgres.
@@ -91764,16 +91923,49 @@ export const catalogService = {
       localStorage.setItem(storageKey, String(nextSeq));
     } catch { }
 
-    const seqStr = String(nextSeq).padStart(5, '0');
-    const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-    let rand = '';
-    for (let i = 0; i < 5; i++) {
-      rand += chars.charAt(Math.floor(Math.random() * chars.length));
+    return formatRmaNumberFromSeq(nextSeq, { year: currentYear, isTestMode: isTest });
+  },
+
+  /**
+   * ATOMIC CROSS-DEVICE RMA NUMBER GENERATOR (Supabase Postgres RPC + Offline Fallback)
+   * Calls scalar RPC `get_next_rma_sequence(p_year, p_is_test)` (~10 bytes egress, zero table scan)
+   * so phones, desktops, and REST API clients never collide or reset to 00001.
+   * Falls back cleanly to local `generateRMANumber()` when offline or before SQL migration is applied.
+   */
+  async generateAtomicRMANumber(existingOrHint = null, isTestMode = false) {
+    const currentYear = new Date().getFullYear();
+    const isTest = Boolean(isTestMode === true || isTestMode === 'true');
+    const storageKey = isTest ? `rma_last_test_seq_${currentYear}` : `rma_last_live_seq_${currentYear}`;
+
+    try {
+      const { data, error } = await withTimeout(
+        supabase.rpc('get_next_rma_sequence', {
+          p_year: currentYear,
+          p_is_test: isTest
+        }),
+        4000,
+        'Atomic RMA sequence'
+      );
+
+      if (!error) {
+        const nextSeq = parsePositiveSequence(data);
+        if (nextSeq !== null) {
+          try {
+            const prevStored = parseInt(localStorage.getItem(storageKey) || '0', 10);
+            if (isNaN(prevStored) || nextSeq > prevStored) {
+              localStorage.setItem(storageKey, String(nextSeq));
+            }
+          } catch { }
+          return formatRmaNumberFromSeq(nextSeq, { year: currentYear, isTestMode: isTest });
+        }
+      } else {
+        console.warn('[RMA Sequence] Atomic RPC fallback to local generator:', error.message || error);
+      }
+    } catch (rpcErr) {
+      console.warn('[RMA Sequence] Atomic RPC unavailable/offline; using local fallback:', rpcErr?.message || rpcErr);
     }
 
-    return isTest
-      ? `RMA-TEST-${currentYear}-${seqStr}-${rand}`
-      : `RMA-${currentYear}-${seqStr}-${rand}`;
+    return this.generateRMANumber(existingOrHint, isTest);
   },
 
   /**
@@ -91843,7 +92035,7 @@ export const catalogService = {
         ai_document_metadata?.is_test ||
         ai_document_metadata?.test_mode
       );
-      rmaNumber = this.generateRMANumber(null, isTestSubmission);
+      rmaNumber = await this.generateAtomicRMANumber(null, isTestSubmission);
     }
 
     // Auto-resolve product from database / Live Catalog API ONLY when not already resolved
@@ -95514,7 +95706,7 @@ export const catalogService = {
 
       const recordIsTest = Boolean(isTestMode || isTestRecord(custRep));
       // Reuse the exact original Customer RMA number for the linked Supplier RTV row (distinguished by rma_type & id)
-      const newRtvNumber = String(custRep.rma_number || '').trim() || this.generateRMANumber(null, recordIsTest);
+      const newRtvNumber = String(custRep.rma_number || '').trim() || await this.generateAtomicRMANumber(null, recordIsTest);
 
       // Guard against duplicate supplier_outbound row with the same rma_number
       const { data: existingSupRows } = await supabase
@@ -95831,7 +96023,7 @@ export const cloneToTestModeService = {
   ) {
     const actor = getActorLabel(currentUser);
     const sandboxEmail = getSandboxEmail();
-    const newRmaNumber = catalogService.generateRMANumber(existingReports, true);
+    const newRmaNumber = await catalogService.generateAtomicRMANumber(existingReports, true);
     const payload = buildClonedTestRmaPayload(liveReport, {
       newRmaNumber,
       sandboxEmail,
@@ -95869,7 +96061,7 @@ export const cloneToTestModeService = {
     const clonedChildren = [];
     const workingReportsPool = [...existingReports];
     for (const childLive of linkedLiveReports) {
-      const childRmaNum = catalogService.generateRMANumber(workingReportsPool, true);
+      const childRmaNum = await catalogService.generateAtomicRMANumber(workingReportsPool, true);
       const childPayload = buildClonedTestRmaPayload(childLive, {
         newRmaNumber: childRmaNum,
         sandboxEmail,
@@ -95917,7 +96109,7 @@ export const cloneToTestModeService = {
     const clonedChildren = [];
     const workingReportsPool = [...existingReports];
     for (const childLive of linkedLiveReports) {
-      const childRmaNum = catalogService.generateRMANumber(workingReportsPool, true);
+      const childRmaNum = await catalogService.generateAtomicRMANumber(workingReportsPool, true);
       const childPayload = buildClonedTestRmaPayload(childLive, {
         newRmaNumber: childRmaNum,
         sandboxEmail,
@@ -95967,7 +96159,7 @@ export const cloneToTestModeService = {
     const workingReportsPool = [...existingReports];
 
     for (const childLive of linkedLiveReports) {
-      const childRmaNum = catalogService.generateRMANumber(workingReportsPool, true);
+      const childRmaNum = await catalogService.generateAtomicRMANumber(workingReportsPool, true);
       const childPayload = buildClonedTestRmaPayload(childLive, {
         newRmaNumber: childRmaNum,
         sandboxEmail,
@@ -98411,7 +98603,7 @@ export const inviteService = {
       throw new Error('Valid invite with customer email and token is required.');
     }
 
-    const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://rma-portal-pingconmarketing.vercel.app';
+    const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://rma.pingconmarketing.com';
     const isTestInv = isTestInviteToken(invite);
     const isEditor = isRmaEditorInvite(invite);
     const rmaTarget = extractRmaNumberFromInvite(invite);
@@ -100831,7 +101023,7 @@ export const notificationService = {
       let editUrl = '';
       if (report.rma_number && editorAuthorizedEmails.length > 0) {
         try {
-          const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://rma-portal-pingconmarketing.vercel.app';
+          const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://rma.pingconmarketing.com';
           const editorInvite = await withTimeout(
             inviteService.createInvite({
               streamType: 'rma_editor',
@@ -103836,7 +104028,7 @@ export const pinRequestService = {
 
       const portalUrl = typeof window !== 'undefined' && window.location?.origin 
         ? `${window.location.origin}/admin` 
-        : 'https://rma-portal-v2.vercel.app/admin';
+        : 'https://rma.pingconmarketing.com/admin';
 
       const htmlBody = `
         <!DOCTYPE html>
@@ -103994,7 +104186,7 @@ export const pinRequestService = {
     try {
       const portalUrl = typeof window !== 'undefined'
         ? `${window.location.origin}/intake/${accessSlug}`
-        : `https://rma-portal-v2.vercel.app/intake/${accessSlug}`;
+        : `https://rma.pingconmarketing.com/intake/${accessSlug}`;
 
       const formattedPin = pinCode.split('').join(' ');
 
@@ -118462,7 +118654,7 @@ export async function printBoxSticker(options) {
  */
 export async function generatePortalPosterCanvas({
   svgElementOrId,
-  portalUrl = 'https://rma-portal-v2.vercel.app'
+  portalUrl = 'https://rma.pingconmarketing.com'
 }) {
   const svgEl = typeof svgElementOrId === 'string'
     ? document.getElementById(svgElementOrId)
@@ -118612,7 +118804,7 @@ export async function generatePortalPosterCanvas({
  */
 export async function downloadPortalPosterPng({
   svgElementOrId,
-  portalUrl = 'https://rma-portal-v2.vercel.app',
+  portalUrl = 'https://rma.pingconmarketing.com',
   filename = 'RMA-Scan-To-Report-Poster.png'
 }) {
   const finalFilename = appendSaveTimestampToFilename(filename);
@@ -118633,7 +118825,7 @@ export async function downloadPortalPosterPng({
  */
 export async function printPortalPoster({
   svgElementOrId,
-  portalUrl = 'https://rma-portal-v2.vercel.app',
+  portalUrl = 'https://rma.pingconmarketing.com',
   documentTitle = 'RMA-Public-Reporting-Poster'
 }) {
   const canvas = await generatePortalPosterCanvas({ svgElementOrId, portalUrl });
@@ -122483,6 +122675,64 @@ export function generateExcelReportRefNumber({
 
 
 --- END FILE: src/utils/rmaHelpers.js ---
+
+--- START FILE: src/utils/rmaSequenceHelpers.js ---
+const RMA_SUFFIX_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+/**
+ * Generates an unambiguous 5-character alphanumeric suffix (excludes 0/O/1/I).
+ */
+export function generateRmaRandomSuffix(length = 5) {
+  let out = '';
+  for (let i = 0; i < length; i++) {
+    out += RMA_SUFFIX_CHARS.charAt(Math.floor(Math.random() * RMA_SUFFIX_CHARS.length));
+  }
+  return out;
+}
+
+/**
+ * Formats an authoritative sequence integer into the standardized RMA identifier:
+ * - Live Mode: RMA-YYYY-NNNNN-XXXXX
+ * - Test Mode: RMA-TEST-YYYY-NNNNN-XXXXX
+ */
+export function formatRmaNumberFromSeq(
+  seq,
+  { year = new Date().getFullYear(), isTestMode = false, randomSuffix = null } = {}
+) {
+  const numSeq = Math.max(1, parseInt(seq, 10) || 1);
+  const seqStr = String(numSeq).padStart(5, '0');
+  const suffix = randomSuffix ? String(randomSuffix).trim().toUpperCase() : generateRmaRandomSuffix(5);
+  const isTest = Boolean(isTestMode === true || isTestMode === 'true');
+  return isTest
+    ? `RMA-TEST-${year}-${seqStr}-${suffix}`
+    : `RMA-${year}-${seqStr}-${suffix}`;
+}
+
+/**
+ * Extracts a positive integer sequence value from a Supabase RPC scalar response.
+ * Returns null if the RPC result is missing, invalid, or non-positive.
+ */
+export function parsePositiveSequence(rpcData) {
+  if (typeof rpcData === 'number' && Number.isInteger(rpcData) && rpcData > 0) {
+    return rpcData;
+  }
+  if (typeof rpcData === 'string' && /^\d+$/.test(rpcData.trim())) {
+    const parsed = parseInt(rpcData.trim(), 10);
+    return parsed > 0 ? parsed : null;
+  }
+  if (Array.isArray(rpcData) && rpcData.length > 0) {
+    return parsePositiveSequence(rpcData[0]);
+  }
+  if (rpcData && typeof rpcData === 'object') {
+    const candidate = rpcData.get_next_rma_sequence ?? rpcData.last_seq ?? rpcData.seq ?? rpcData.next_seq;
+    if (candidate !== undefined) {
+      return parsePositiveSequence(candidate);
+    }
+  }
+  return null;
+}
+
+--- END FILE: src/utils/rmaSequenceHelpers.js ---
 
 --- START FILE: src/utils/signatorySettings.js ---
 import { supabase } from '../supabaseClient.js';

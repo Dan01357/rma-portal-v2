@@ -797,7 +797,7 @@ export const inviteService = {
       throw new Error('Valid invite with customer email and token is required.');
     }
 
-    const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://rma-portal-pingconmarketing.vercel.app';
+    const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://rma.pingconmarketing.com';
     const isTestInv = isTestInviteToken(invite);
     const isEditor = isRmaEditorInvite(invite);
     const rmaTarget = extractRmaNumberFromInvite(invite);

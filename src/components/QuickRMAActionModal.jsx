@@ -2603,8 +2603,8 @@ export default function QuickRMAActionModal({
                                   </label>
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      const nextId = catalogService.generateRMANumber(null, adminIsTest);
+                                    onClick={async () => {
+                                      const nextId = await catalogService.generateAtomicRMANumber(null, adminIsTest);
                                       setAdminRmaNumber(nextId);
                                     }}
                                     className="text-[9px] font-bold text-blue-700 dark:text-blue-300 hover:underline flex items-center gap-0.5 cursor-pointer"

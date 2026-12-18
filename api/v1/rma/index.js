@@ -4,6 +4,10 @@ import { handleRmaEmailEdit } from '../../_lib/rmaEmailEditHandler.js';
 import { lookupReceivingBySku } from '../../_lib/receivingLookupHandler.js';
 import { selectInitialReceivingSupplier } from '../../../src/utils/receivingLookupHelpers.js';
 import {
+  formatRmaNumberFromSeq,
+  parsePositiveSequence
+} from '../../../src/utils/rmaSequenceHelpers.js';
+import {
   parseItemsArray,
   resolveApiReorderStatus,
   getItemNeedsReorder,
@@ -452,33 +456,46 @@ export default async function handler(req, res) {
       const isTestMode = Boolean(body?.is_test === true || req.query.test_mode === 'true' || req.query.is_test === 'true' || req.headers['x-test-mode'] === 'true');
 
       // Standardized Unique RMA Number with Complete Sequence Isolation:
-      // Live: RMA-[YEAR]-[5-DIGIT-ASCENDING]-[5-CHAR-ALPHANUMERIC] (e.g. RMA-2026-00001-6TYHK)
+      // Live: RMA-[YEAR]-[5-DIGIT-ASCENDING]-[5-CHAR-ALPHANUMERIC] (e.g. RMA-2026-00269-6TYHK)
       // Test: RMA-TEST-[YEAR]-[5-DIGIT-ASCENDING]-[5-CHAR-ALPHANUMERIC] (e.g. RMA-TEST-2026-00001-6TYHK)
-      const currentYear = new Date().getFullYear();
-      let nextSeq = 1;
-      try {
-        let countQuery = supabase.from('rma_reports').select('*', { count: 'exact', head: true });
-        if (isTestMode) {
-          countQuery = countQuery.or('notes.ilike.%[TEST_MODE]%,rma_number.ilike.%TEST%');
-        } else {
-          countQuery = countQuery.not('notes', 'ilike', '%[TEST_MODE]%').not('rma_number', 'ilike', '%TEST%');
+      let rmaNumber = body.rma_number ? String(body.rma_number).trim() : '';
+      if (!rmaNumber) {
+        const currentYear = new Date().getFullYear();
+        let nextSeq = null;
+        try {
+          const { data: rpcSeq, error: rpcErr } = await supabase.rpc('get_next_rma_sequence', {
+            p_year: currentYear,
+            p_is_test: isTestMode
+          });
+          if (!rpcErr) {
+            nextSeq = parsePositiveSequence(rpcSeq);
+          } else {
+            console.warn('[API v1 RMA POST] Atomic sequence RPC fallback:', rpcErr.message || rpcErr);
+          }
+        } catch (rpcCatchErr) {
+          console.warn('[API v1 RMA POST] Atomic sequence RPC unavailable; using count fallback:', rpcCatchErr?.message || rpcCatchErr);
         }
-        const { count } = await countQuery;
-        if (typeof count === 'number' && count >= 0) {
-          nextSeq = count + 1;
-        }
-      } catch (countErr) {
-        console.warn('Count query notice for RMA sequence:', countErr.message);
-      }
 
-      const seqStr = String(nextSeq).padStart(5, '0');
-      const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-      let randomSuffix = '';
-      for (let i = 0; i < 5; i++) {
-        randomSuffix += chars.charAt(Math.floor(Math.random() * chars.length));
+        if (nextSeq === null) {
+          nextSeq = 1;
+          try {
+            let countQuery = supabase.from('rma_reports').select('*', { count: 'exact', head: true });
+            if (isTestMode) {
+              countQuery = countQuery.or('notes.ilike.%[TEST_MODE]%,rma_number.ilike.%TEST%');
+            } else {
+              countQuery = countQuery.not('notes', 'ilike', '%[TEST_MODE]%').not('rma_number', 'ilike', '%TEST%');
+            }
+            const { count } = await countQuery;
+            if (typeof count === 'number' && count >= 0) {
+              nextSeq = count + 1;
+            }
+          } catch (countErr) {
+            console.warn('Count query notice for RMA sequence:', countErr.message);
+          }
+        }
+
+        rmaNumber = formatRmaNumberFromSeq(nextSeq, { year: currentYear, isTestMode });
       }
-      const rmaPrefix = isTestMode ? `RMA-TEST-${currentYear}` : `RMA-${currentYear}`;
-      const rmaNumber = body.rma_number ? String(body.rma_number).trim() : `${rmaPrefix}-${seqStr}-${randomSuffix}`;
 
       if (!isTestMode && rmaNumber.includes('TEST')) {
         return sendJson(res, 400, {

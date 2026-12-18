@@ -213,7 +213,7 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
   };
 
   const buildInviteUrl = (invOrToken) => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://rma-portal-pingconmarketing.vercel.app';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://rma.pingconmarketing.com';
     const tok = typeof invOrToken === 'string' ? invOrToken : invOrToken?.token;
     const isTestTok = String(tok || '').startsWith('inv_test_');
     const rmaParam = (typeof invOrToken === 'object' && isRmaEditorInvite(invOrToken) && invOrToken?.rma_number)

@@ -2,7 +2,7 @@
 
 **QA Director:** Lead QA Director & Principal Software Architect  
 **Test Suite:** End-to-End Functional, Regression, UI/UX, and Database Integrity Suite  
-**Application Target:** `https://rma-portal-pingconmarketing.vercel.app`  
+**Application Target:** `https://rma.pingconmarketing.com`  
 **Execution Type:** Manual QA with checkable verification boxes `[ ]`  
 
 ---
@@ -93,7 +93,7 @@ Each test scenario defines:
 ### 1.0 Google Identity Lock & Station Authentication
 - [ ] **TC-GATE-01 (Direct Public URL Access Blocking)**
   * **Location**: Public Root (`/`)
-  * **Action**: Open `https://rma-portal-pingconmarketing.vercel.app/` in a clean incognito window without an active session token or invite parameter.
+  * **Action**: Open `https://rma.pingconmarketing.com/` in a clean incognito window without an active session token or invite parameter.
   * **Expected Behavior**: The intake form is strictly blocked by the Branded Gatekeeper overlay displaying: *"Authorization Required — Please contact your assigned Pingcon representative or Account Executive to receive your store's personalized return authorization link."* An **"Admin & Staff Login"** button is accessible at the bottom.
   * **Edge Case**: Verify direct URL navigation cannot bypass the lock overlay until a valid invite token is validated.
 
@@ -1199,7 +1199,7 @@ Each test scenario defines:
     1. In Admin view, click "🎫 Customer RMA Invites" in the top header.
     2. Input Customer Email: `daniloalvaro031717@gmail.com`, Customer Store / Branch: `Savemore Market Taguig`, Expiry: `24 Hours`.
     3. Click "Generate Invite Link".
-    4. Copy the personalized link (`https://rma-portal-pingconmarketing.vercel.app/intake?token=inv_...`) or click "Send Link via Email".
+    4. Copy the personalized link (`https://rma.pingconmarketing.com/intake?token=inv_...`) or click "Send Link via Email".
     5. Open the link in a fresh incognito browser window.
   * **Expected Behavior**:
     1. The invite record is stored in Supabase with token, `authorized_email: daniloalvaro031717@gmail.com`, and `expires_at` timestamp.
@@ -1727,7 +1727,7 @@ Each test scenario defines:
     3. **100% SILENT**: Zero notification emails are sent. Boss and coworkers see the record appearing as if it was there all along.
 
 - [ ] **TC-V3-05 (Coworker API Simulation via Scalar Documentation Site `/docs`)**
-  * **Location**: Scalar Documentation Site (`https://rma-portal-pingconmarketing.vercel.app/docs`)
+  * **Location**: Scalar Documentation Site (`https://rma.pingconmarketing.com/docs`)
   * **Action**:
     1. Open `/docs` and authenticate with coworker test API key `sk_test_wms_restock_simulation_key_2026`.
     2. Select `GET /api/v1/rma` -> Click **"Test Request"** with query param `test_mode=true`.

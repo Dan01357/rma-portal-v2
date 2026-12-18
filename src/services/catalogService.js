@@ -35,6 +35,10 @@ import {
   applyReportScopeFilters,
   classifyReportScope
 } from '../utils/reportScopeHelpers';
+import {
+  formatRmaNumberFromSeq,
+  parsePositiveSequence
+} from '../utils/rmaSequenceHelpers';
 
 // Serialize Trash / Archive / Restore / Hard-Delete DB read-modify-write operations in FIFO order
 // so rapid consecutive clicks (e.g., Archive -> Restore) never overwrite newer state on Postgres.
@@ -2000,16 +2004,49 @@ export const catalogService = {
       localStorage.setItem(storageKey, String(nextSeq));
     } catch { }
 
-    const seqStr = String(nextSeq).padStart(5, '0');
-    const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-    let rand = '';
-    for (let i = 0; i < 5; i++) {
-      rand += chars.charAt(Math.floor(Math.random() * chars.length));
+    return formatRmaNumberFromSeq(nextSeq, { year: currentYear, isTestMode: isTest });
+  },
+
+  /**
+   * ATOMIC CROSS-DEVICE RMA NUMBER GENERATOR (Supabase Postgres RPC + Offline Fallback)
+   * Calls scalar RPC `get_next_rma_sequence(p_year, p_is_test)` (~10 bytes egress, zero table scan)
+   * so phones, desktops, and REST API clients never collide or reset to 00001.
+   * Falls back cleanly to local `generateRMANumber()` when offline or before SQL migration is applied.
+   */
+  async generateAtomicRMANumber(existingOrHint = null, isTestMode = false) {
+    const currentYear = new Date().getFullYear();
+    const isTest = Boolean(isTestMode === true || isTestMode === 'true');
+    const storageKey = isTest ? `rma_last_test_seq_${currentYear}` : `rma_last_live_seq_${currentYear}`;
+
+    try {
+      const { data, error } = await withTimeout(
+        supabase.rpc('get_next_rma_sequence', {
+          p_year: currentYear,
+          p_is_test: isTest
+        }),
+        4000,
+        'Atomic RMA sequence'
+      );
+
+      if (!error) {
+        const nextSeq = parsePositiveSequence(data);
+        if (nextSeq !== null) {
+          try {
+            const prevStored = parseInt(localStorage.getItem(storageKey) || '0', 10);
+            if (isNaN(prevStored) || nextSeq > prevStored) {
+              localStorage.setItem(storageKey, String(nextSeq));
+            }
+          } catch { }
+          return formatRmaNumberFromSeq(nextSeq, { year: currentYear, isTestMode: isTest });
+        }
+      } else {
+        console.warn('[RMA Sequence] Atomic RPC fallback to local generator:', error.message || error);
+      }
+    } catch (rpcErr) {
+      console.warn('[RMA Sequence] Atomic RPC unavailable/offline; using local fallback:', rpcErr?.message || rpcErr);
     }
 
-    return isTest
-      ? `RMA-TEST-${currentYear}-${seqStr}-${rand}`
-      : `RMA-${currentYear}-${seqStr}-${rand}`;
+    return this.generateRMANumber(existingOrHint, isTest);
   },
 
   /**
@@ -2079,7 +2116,7 @@ export const catalogService = {
         ai_document_metadata?.is_test ||
         ai_document_metadata?.test_mode
       );
-      rmaNumber = this.generateRMANumber(null, isTestSubmission);
+      rmaNumber = await this.generateAtomicRMANumber(null, isTestSubmission);
     }
 
     // Auto-resolve product from database / Live Catalog API ONLY when not already resolved
@@ -5750,7 +5787,7 @@ export const catalogService = {
 
       const recordIsTest = Boolean(isTestMode || isTestRecord(custRep));
       // Reuse the exact original Customer RMA number for the linked Supplier RTV row (distinguished by rma_type & id)
-      const newRtvNumber = String(custRep.rma_number || '').trim() || this.generateRMANumber(null, recordIsTest);
+      const newRtvNumber = String(custRep.rma_number || '').trim() || await this.generateAtomicRMANumber(null, recordIsTest);
 
       // Guard against duplicate supplier_outbound row with the same rma_number
       const { data: existingSupRows } = await supabase

@@ -2,7 +2,7 @@
 
 **Document Version:** 2.1.0  
 **Target Systems:** Public Intake Portal, Warehouse Operations, Finance & Credit Accounting, Supplier RTV, Headless REST API  
-**Environment:** Production (`https://rma-portal-v2.vercel.app`)  
+**Environment:** Production (`https://rma.pingconmarketing.com`)  
 **Database Backend:** Supabase PostgreSQL (`lschluviltzsknptwgrz.supabase.co`)  
 **ERP Integration:** Laravel Cloud Enterprise Catalog (`purchase-order-db-production-ff1oho.laravel.cloud`)  
 
@@ -87,7 +87,7 @@ The security layer is backed by PostgreSQL table `public.portal_access_keys` in 
 - `id uuid PRIMARY KEY DEFAULT gen_random_uuid()`: Globally unique identifier.
 - `name text NOT NULL`: Station identifier (e.g., "Main Warehouse Floor", "Customer Delivery Boxes").
 - `type text NOT NULL CHECK (type IN ('internal_warehouse', 'external_customer'))`: Role profile classification.
-- `access_slug text UNIQUE NOT NULL`: Routing slug for printable QR URLs (`https://rma-portal-v2.vercel.app/intake/:slug`).
+- `access_slug text UNIQUE NOT NULL`: Routing slug for printable QR URLs (`https://rma.pingconmarketing.com/intake/:slug`).
 - `pin_code varchar(6) NOT NULL`: Secure 6-digit numeric PIN for station unlocking.
 - `session_duration_hours integer DEFAULT 0`: Session lifetime (`0` = Permanent / No Expiry for internal warehouse devices; `>0` e.g. 2, 4, 24 hours for customer devices).
 - `is_active boolean DEFAULT true`: Instant remote kill switch to deactivate lost posters or decommissioned boxes.
@@ -165,7 +165,7 @@ If an authorized customer or technician urgently needs to submit returns before 
 ## Chapter 2: Physical Dock Arrival & Initial Intake
 
 ### 1.1 Mobile & Desktop Scanning Workflow
-When a delivery truck, return pallet, or customer shipment arrives at the warehouse unloading bay, the receiving clerk or customer uses the responsive Public Intake Portal at `https://rma-portal-v2.vercel.app/`:
+When a delivery truck, return pallet, or customer shipment arrives at the warehouse unloading bay, the receiving clerk or customer uses the responsive Public Intake Portal at `https://rma.pingconmarketing.com/`:
 
 1. **Barcode / QR Code Capture**:
    * **Mobile Camera Scanning**: Tapping **"Scan with Phone Camera"** launches the integrated `html5-qrcode` camera overlay with automatic environment/back-camera selection (`facingMode: 'environment'`). The scanner continuously samples video frames at 10 FPS with a responsive QR viewfinder.
@@ -228,7 +228,7 @@ When a delivery truck, return pallet, or customer shipment arrives at the wareho
 7. **Unified Printable QR Card (`Save QR (PNG)` & `Resize / Print QR`)**:
    * The success screen provides an immediate **`Save QR (PNG)`** download button and **`Resize / Print QR`** studio trigger (one single centered B&W QR Card design across preview, PNG export, and print).
    * Renders a high-contrast PNG / US Letter printout containing:
-     * High-contrast QR code pointing to `https://rma-portal-v2.vercel.app/?rma=RMA-...`
+     * High-contrast QR code pointing to `https://rma.pingconmarketing.com/?rma=RMA-...`
      * Auto-scaled RMA number (26px–54px dynamic sizing to strictly prevent QR frame overlap)
      * Wrapped item description (up to 960px width), **Quantity & Packaging Unit** badge, defect reason, and reporter (no redundant supplier clutter on the card)
      * Dashed cut frame for affixing directly onto outer cartons.
@@ -401,13 +401,13 @@ Only the SHA-256 hash is stored in the database. The plain key is displayed **on
 All REST requests must include the API key in the `X-API-Key` HTTP header:
 ```http
 GET /api/v1/rma HTTP/1.1
-Host: rma-portal-v2.vercel.app
+Host: rma.pingconmarketing.com
 X-API-Key: rma_live_demo_hash_vault_key_2026
 Accept: application/json
 ```
 
 ### 6.3 Endpoints Reference Map
-All API routes are served under `https://rma-portal-v2.vercel.app`:
+All API routes are served under `https://rma.pingconmarketing.com`:
 
 | Method | Endpoint | Auth | Purpose |
 | :--- | :--- | :---: | :--- |
@@ -441,7 +441,7 @@ Returns all merchandise triaged by warehouse staff with disposition **"Restock t
 - **Request**:
 ```http
 GET /api/v1/rma?queue=restock HTTP/1.1
-Host: rma-portal-v2.vercel.app
+Host: rma.pingconmarketing.com
 X-API-Key: rma_live_demo_hash_vault_key_2026
 ```
 *(Or query `GET /api/v1/rma?disposition=Restock%20to%20Inventory&status=pending`)*.
@@ -451,7 +451,7 @@ X-API-Key: rma_live_demo_hash_vault_key_2026
 - **Confirmation Action**: Once the items are recorded back into stock in the ERP, the client sends:
 ```http
 PATCH /api/v1/rma/{id} HTTP/1.1
-Host: rma-portal-v2.vercel.app
+Host: rma.pingconmarketing.com
 X-API-Key: rma_live_demo_hash_vault_key_2026
 Content-Type: application/json
 
@@ -467,14 +467,14 @@ Returns all merchandise triaged with disposition **"Scrap / Dispose"** that is t
 - **Request**:
 ```http
 GET /api/v1/rma?queue=scrap HTTP/1.1
-Host: rma-portal-v2.vercel.app
+Host: rma.pingconmarketing.com
 X-API-Key: rma_live_demo_hash_vault_key_2026
 ```
 *(Or query `GET /api/v1/rma?disposition=Scrap%20%2F%20Dispose&status=pending`)*.
 - **Confirmation Action**: Once replacement orders are placed with the supplier, the client sends:
 ```http
 PATCH /api/v1/rma/{id} HTTP/1.1
-Host: rma-portal-v2.vercel.app
+Host: rma.pingconmarketing.com
 X-API-Key: rma_live_demo_hash_vault_key_2026
 Content-Type: application/json
 

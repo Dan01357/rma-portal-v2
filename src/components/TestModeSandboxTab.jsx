@@ -306,10 +306,10 @@ export default function TestModeSandboxTab({
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const curlGetRestock = `curl -X GET "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma?test_mode=true&queue=restock" \\
+  const curlGetRestock = `curl -X GET "https://rma.pingconmarketing.com/api/v1/rma?test_mode=true&queue=restock" \\
   -H "x-api-key: YOUR_SECRET_API_KEY"`;
 
-  const curlPostTest = `curl -X POST "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma" \\
+  const curlPostTest = `curl -X POST "https://rma.pingconmarketing.com/api/v1/rma" \\
   -H "x-api-key: YOUR_SECRET_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -321,7 +321,7 @@ export default function TestModeSandboxTab({
     "warehouse_location": "Good Stock Area"
   }'`;
 
-  const curlPatchRestock = `curl -X PATCH "https://rma-portal-pingconmarketing.vercel.app/api/v1/rma/RMA-ID-HERE" \\
+  const curlPatchRestock = `curl -X PATCH "https://rma.pingconmarketing.com/api/v1/rma/RMA-ID-HERE" \\
   -H "x-api-key: YOUR_SECRET_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{

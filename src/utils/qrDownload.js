@@ -537,7 +537,7 @@ export async function printBoxSticker(options) {
  */
 export async function generatePortalPosterCanvas({
   svgElementOrId,
-  portalUrl = 'https://rma-portal-v2.vercel.app'
+  portalUrl = 'https://rma.pingconmarketing.com'
 }) {
   const svgEl = typeof svgElementOrId === 'string'
     ? document.getElementById(svgElementOrId)
@@ -687,7 +687,7 @@ export async function generatePortalPosterCanvas({
  */
 export async function downloadPortalPosterPng({
   svgElementOrId,
-  portalUrl = 'https://rma-portal-v2.vercel.app',
+  portalUrl = 'https://rma.pingconmarketing.com',
   filename = 'RMA-Scan-To-Report-Poster.png'
 }) {
   const finalFilename = appendSaveTimestampToFilename(filename);
@@ -708,7 +708,7 @@ export async function downloadPortalPosterPng({
  */
 export async function printPortalPoster({
   svgElementOrId,
-  portalUrl = 'https://rma-portal-v2.vercel.app',
+  portalUrl = 'https://rma.pingconmarketing.com',
   documentTitle = 'RMA-Public-Reporting-Poster'
 }) {
   const canvas = await generatePortalPosterCanvas({ svgElementOrId, portalUrl });

@@ -46,7 +46,7 @@ globalThis.localStorage = {
   clear: () => storageMap.clear()
 };
 globalThis.window = {
-  location: { origin: 'https://rma-portal-pingconmarketing.vercel.app' },
+  location: { origin: 'https://rma.pingconmarketing.com' },
   localStorage: globalThis.localStorage,
   dispatchEvent: () => true,
   addEventListener: () => {},

@@ -75,7 +75,7 @@ export const cloneToTestModeService = {
   ) {
     const actor = getActorLabel(currentUser);
     const sandboxEmail = getSandboxEmail();
-    const newRmaNumber = catalogService.generateRMANumber(existingReports, true);
+    const newRmaNumber = await catalogService.generateAtomicRMANumber(existingReports, true);
     const payload = buildClonedTestRmaPayload(liveReport, {
       newRmaNumber,
       sandboxEmail,
@@ -113,7 +113,7 @@ export const cloneToTestModeService = {
     const clonedChildren = [];
     const workingReportsPool = [...existingReports];
     for (const childLive of linkedLiveReports) {
-      const childRmaNum = catalogService.generateRMANumber(workingReportsPool, true);
+      const childRmaNum = await catalogService.generateAtomicRMANumber(workingReportsPool, true);
       const childPayload = buildClonedTestRmaPayload(childLive, {
         newRmaNumber: childRmaNum,
         sandboxEmail,
@@ -161,7 +161,7 @@ export const cloneToTestModeService = {
     const clonedChildren = [];
     const workingReportsPool = [...existingReports];
     for (const childLive of linkedLiveReports) {
-      const childRmaNum = catalogService.generateRMANumber(workingReportsPool, true);
+      const childRmaNum = await catalogService.generateAtomicRMANumber(workingReportsPool, true);
       const childPayload = buildClonedTestRmaPayload(childLive, {
         newRmaNumber: childRmaNum,
         sandboxEmail,
@@ -211,7 +211,7 @@ export const cloneToTestModeService = {
     const workingReportsPool = [...existingReports];
 
     for (const childLive of linkedLiveReports) {
-      const childRmaNum = catalogService.generateRMANumber(workingReportsPool, true);
+      const childRmaNum = await catalogService.generateAtomicRMANumber(workingReportsPool, true);
       const childPayload = buildClonedTestRmaPayload(childLive, {
         newRmaNumber: childRmaNum,
         sandboxEmail,

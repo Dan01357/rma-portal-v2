@@ -139,7 +139,7 @@ export default function PortalAccessKeysModal({ isOpen, onClose, currentUser, on
     );
   }
 
-  const originUrl = typeof window !== 'undefined' ? window.location.origin : 'https://rma-portal-v2.vercel.app';
+  const originUrl = typeof window !== 'undefined' ? window.location.origin : 'https://rma.pingconmarketing.com';
 
   const togglePinVisibility = (id) => {
     setVisiblePins(prev => {

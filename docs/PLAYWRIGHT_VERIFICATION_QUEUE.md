@@ -1099,3 +1099,20 @@
      - Multi-supplier receiving lookups deterministically select the supplier with the most recent `delivered_at` (with alphabetical tie-break) and render `Latest Delivery (1 of N receiving suppliers)` in `QuickRMAActionModal` while keeping the multi-supplier switcher dropdown editable.
   3. **Egress-Safe Scoped Report Queries & Stable `Supplier RTVs` Count:**
      - Seeded 287 reports (167 Live Supplier RTVs + 20 Live Customer Inbound + 60 Test Mode + 40 Archive/Trash > 200 window): routine Live Admin load fetches ONLY `scope='live_active'` rows plus zero-byte `HEAD` counts (`archive_trash: 40`, `test_active: 60`), keeping `[data-testid="kpi-supplier-rtvs-count"]` at exact `167` with zero `GET` requests for Test Mode or Archive/Trash until those tabs are clicked.
+
+---
+
+## ⏳ PENDING — Batch 2026-12-18 (Atomic Cross-Device RMA Numbering, Flexible Reporter Contact & Custom Domain Fallbacks)
+- **Status:** Unit tests (`tests/unit/atomicRmaSequenceAndContact.test.mjs` — 6/6 passed + regression suites 20/20 passed), `npm run lint:undef` (0 errors), and `npm run build` passed; pending Playwright E2E pass
+- **Files Changed:** `migrate_atomic_rma_sequence.sql`, `src/utils/rmaSequenceHelpers.js`, `src/services/catalogService.js`, `src/services/cloneToTestModeService.js`, `src/components/QuickRMAActionModal.jsx`, `src/App.jsx`, `api/v1/rma/index.js`, `src/components/CustomerRMAInvitesModal.jsx`, `src/components/TestModeSandboxTab.jsx`, `src/services/inviteService.js`, `src/services/notificationService.js`, `src/services/pinRequestService.js`, `src/utils/qrDownload.js`, `src/components/PortalAccessKeysModal.jsx`, `src/components/PortalAccessQRModal.jsx`, `api/_lib/schemas/rma.schema.js`, `api/_lib/openapiRegistry.js`, `tests/unit/atomicRmaSequenceAndContact.test.mjs`, `tests/unit/resendInitialRmaEmail.test.mjs`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `GOOGLE_AI_STUDIO_CONTEXT.md`
+- **What to Verify with Playwright:**
+  1. **Atomic Cross-Device RMA Numbering (`get_next_rma_sequence` RPC + Offline Fallback):**
+     - Intercept `POST /rest/v1/rpc/get_next_rma_sequence` returning `269` for `{ p_year: 2026, p_is_test: false }` on a fresh incognito viewport (empty `localStorage`) and submit a Live Mode RMA → assert the generated QR card & insert payload use `RMA-2026-00269-XXXXX` (never restarting at `00001`).
+     - Verify Test Mode calls `{ p_year: 2026, p_is_test: true }` and formats `RMA-TEST-2026-NNNNN-XXXXX` with complete Live/Test isolation.
+     - Simulate offline/500 RPC response → assert submission degrades gracefully to local counter fallback without blocking the operator.
+  2. **Flexible Reporter Contact Info (Unrestricted Input + Safe Email Dispatch):**
+     - On Public Intake, assert `[data-testid="public-reporter-email-input"]` uses `type="text"` with placeholder `"Email Address *"`.
+     - Enter a phone number (`09171234567`) or free text (`Warehouse Guard Desk`) → assert **zero** red invalid border, **zero** `[data-testid="public-reporter-email-error"]`, value persists to `localStorage.rma_reporter_contact`, and submission succeeds without errors.
+     - Intercept `/api/send-email` → assert non-email `reporter_contact` never leaks into `to` or `cc` email arrays.
+  3. **Custom Domain Fallback URLs (`https://rma.pingconmarketing.com`):**
+     - Open **Admin → Test Mode Sandbox** and **API Docs (`/docs`)** → assert all `curl` examples reference `https://rma.pingconmarketing.com` (zero `rma-portal-pingconmarketing.vercel.app` or `rma-portal-v2.vercel.app` references).

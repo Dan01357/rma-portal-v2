@@ -214,7 +214,7 @@ export const pinRequestService = {
 
       const portalUrl = typeof window !== 'undefined' && window.location?.origin 
         ? `${window.location.origin}/admin` 
-        : 'https://rma-portal-v2.vercel.app/admin';
+        : 'https://rma.pingconmarketing.com/admin';
 
       const htmlBody = `
         <!DOCTYPE html>
@@ -372,7 +372,7 @@ export const pinRequestService = {
     try {
       const portalUrl = typeof window !== 'undefined'
         ? `${window.location.origin}/intake/${accessSlug}`
-        : `https://rma-portal-v2.vercel.app/intake/${accessSlug}`;
+        : `https://rma.pingconmarketing.com/intake/${accessSlug}`;
 
       const formattedPin = pinCode.split('').join(' ');
 

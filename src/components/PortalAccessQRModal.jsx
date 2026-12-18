@@ -31,7 +31,7 @@ export default function PortalAccessQRModal({ isOpen, onClose }) {
 
   const portalUrl = typeof window !== 'undefined' && window.location.origin 
     ? window.location.origin 
-    : 'https://rma-portal-v2.vercel.app';
+    : 'https://rma.pingconmarketing.com';
 
   const handleCopyLink = () => {
     copyTextSafe(portalUrl);
