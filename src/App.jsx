@@ -978,9 +978,10 @@ export default function App() {
   }, [effectiveIsTestMode, sessionSubmittedTestReports, sessionSubmittedLiveReports]);
 
   // Lightweight Admin-only Browser Fallback Scheduler (checks Asia/Manila HH:mm every 60s when Admin has active session)
+  // Always dispatches Live (isTestMode: false) scheduled reports even while the Admin is working in Test Mode.
   useEffect(() => {
     const role = currentUser?.role;
-    if (!isAdminView || !['admin', 'super_admin'].includes(role) || isTestMode) {
+    if (!isAdminView || !['admin', 'super_admin'].includes(role)) {
       return undefined;
     }
 
@@ -1076,7 +1077,7 @@ export default function App() {
       cancelled = true;
       clearInterval(intervalId);
     };
-  }, [isAdminView, currentUser?.role, isTestMode]);
+  }, [isAdminView, currentUser?.role]);
 
   // Automatic 60-second Gmail IMAP `.xlsx` reply poller while Admin View is active (Live & Test Sandbox isolation preserved server-side)
   useEffect(() => {

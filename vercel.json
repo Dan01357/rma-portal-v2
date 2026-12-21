@@ -7,11 +7,11 @@
   "crons": [
     {
       "path": "/api/send-email?action=daily-matrix&respectSchedule=true",
-      "schedule": "0 5 * * *"
+      "schedule": "0 0 * * *"
     },
     {
       "path": "/api/send-email?action=daily-followup&respectSchedule=true&syncReplies=1",
-      "schedule": "0 5 * * *"
+      "schedule": "0 0 * * *"
     }
   ],
   "rewrites": [

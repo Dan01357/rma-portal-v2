@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-18T08:51:41.790Z
+Generated At: 2026-12-21T00:28:51.747Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -142,9 +142,11 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 5371065e5bf5b387c6b6e9e276360ebba44b2210a264cb168901350f8a69c917.json
 │   │   │   │   │   │           ├── 54c4d276977eea649b55699e0d7ccb28bd03af71ddd51539894a54fb09b40c99.json
 │   │   │   │   │   │           ├── 55176c22f60e2e384ee385d83d28adcbd863a97053d5074d0f8f76beba57b498.json
+│   │   │   │   │   │           ├── 62fda7345a2c5284687eec50096e6a2c10cac368d4a04d4e630128351e3ae83f.json
 │   │   │   │   │   │           ├── 6786978bd837b89453502bff3562cfab0e92d37e542049367b9ba2acd4a16813.json
 │   │   │   │   │   │           ├── 67dec1826565474f3fa0f13097030921d9760a7ca4d05a9fb2ebedf5cbaa3878.json
 │   │   │   │   │   │           ├── 6996eca1b35b0a38baac65e4f82f7ccfe62a26d751c005a5c2152ac1d36dc1d3.json
+│   │   │   │   │   │           ├── 6e81976d5deb9dc14a43bc3b7d07bb8ead46cda5882d6bff177fdd6d5523e310.json
 │   │   │   │   │   │           ├── 790a054181a30141c5efac604cf91593bab40be7e4af809cc4bb089c30f9f0e6.json
 │   │   │   │   │   │           ├── 791e96b3b305f16d58caa3d4ecb96c764b5e874a7d1e1e3c34d48a59b2a8ffd5.json
 │   │   │   │   │   │           ├── 7c259196613fd839a816616cf4b82b993282ff1cc770fa827e428e9385624d3e.json
@@ -169,6 +171,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 9578d90cac0803b7343d6965349fbf22dc4d07c0f7617db261447e14a129a5f9.json
 │   │   │   │   │   │           ├── 97c22503ab72af9ead31405e0c2a0721171f06caf5a68d209867579f49035f52.json
 │   │   │   │   │   │           ├── 97ea3cce4d9045d69d59aac9715987aff25549665a84b111203e07bce8efe533.json
+│   │   │   │   │   │           ├── 9cbb37b62d87a7c2810394d997e6dd04ae87afce10ac33b4d8aaf7ef9e37f50c.json
 │   │   │   │   │   │           ├── 9dd16bfbd407676447250152a95fd54af5a6222d38399f93107539f2e788d544.json
 │   │   │   │   │   │           ├── 9f77270f974b097d0e6628b6460e7da59badd0908a788a768e2ca7943b1f9786.json
 │   │   │   │   │   │           ├── a371d0b7b67785e200b5bea006588ec9aeb2567f8ead6953e044d2c366b94f7a.json
@@ -216,6 +219,7 @@ rma-portal-v2/
 │   │   ├── .graphify_labels.pending.json
 │   │   ├── .graphify_partition_cache.json
 │   │   ├── .graphify_root
+│   │   ├── .rebuild.lock
 │   │   ├── GRAPH_REPORT.md
 │   │   ├── graph.html
 │   │   ├── graph.json
@@ -3096,11 +3100,11 @@ LIMIT 5;
   "crons": [
     {
       "path": "/api/send-email?action=daily-matrix&respectSchedule=true",
-      "schedule": "0 5 * * *"
+      "schedule": "0 0 * * *"
     },
     {
       "path": "/api/send-email?action=daily-followup&respectSchedule=true&syncReplies=1",
-      "schedule": "0 5 * * *"
+      "schedule": "0 0 * * *"
     }
   ],
   "rewrites": [
@@ -25728,9 +25732,10 @@ export default function App() {
   }, [effectiveIsTestMode, sessionSubmittedTestReports, sessionSubmittedLiveReports]);
 
   // Lightweight Admin-only Browser Fallback Scheduler (checks Asia/Manila HH:mm every 60s when Admin has active session)
+  // Always dispatches Live (isTestMode: false) scheduled reports even while the Admin is working in Test Mode.
   useEffect(() => {
     const role = currentUser?.role;
-    if (!isAdminView || !['admin', 'super_admin'].includes(role) || isTestMode) {
+    if (!isAdminView || !['admin', 'super_admin'].includes(role)) {
       return undefined;
     }
 
@@ -25826,7 +25831,7 @@ export default function App() {
       cancelled = true;
       clearInterval(intervalId);
     };
-  }, [isAdminView, currentUser?.role, isTestMode]);
+  }, [isAdminView, currentUser?.role]);
 
   // Automatic 60-second Gmail IMAP `.xlsx` reply poller while Admin View is active (Live & Test Sandbox isolation preserved server-side)
   useEffect(() => {
