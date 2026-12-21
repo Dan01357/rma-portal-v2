@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-21T08:12:35.939Z
+Generated At: 2026-12-21T08:33:49.176Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -120,6 +120,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 22f1c3e18807ac3538145dcef6e36c9fa120bbd6fe36207faac6740777c4d308.json
 │   │   │   │   │   │           ├── 24214e00f6916bbeb02ca16400646b492d3eb26915a0d155980eb0bfc4c02284.json
 │   │   │   │   │   │           ├── 245b6fe5c196d951d7f37befd424eb0b0d15dd161e7b9dfce15decfd3a3de7be.json
+│   │   │   │   │   │           ├── 25eeb5a1dae5f65c29b49b44c90e80940e049f3aceb6ab5ff9032579a1e9b77b.json
 │   │   │   │   │   │           ├── 25f1a4f18e89c4a7c1ca18423ae8a0edc74c93813e9244d2d89a3a47de08bf69.json
 │   │   │   │   │   │           ├── 27075ce1378be2aac03210dd216e5789121e1a72086a13275df210cfff2ec384.json
 │   │   │   │   │   │           ├── 27606cc09f63ea197e0da89d8e427e51f5af9a6ef8ad0d2c3affb8342f53651c.json
@@ -131,6 +132,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 343edba45815c2cdfab2cb7d325171fbebfb0fdb8834107f5560bfdcc39db4af.json
 │   │   │   │   │   │           ├── 3467b4521b01556b6fd1cdccc3317a604cc693b1030633a70e86677c997e748d.json
 │   │   │   │   │   │           ├── 360eb6588b2a3ddbc47d9d9d10e1f8f86d2e87d4fa9c6fd2edf433c72f0dc549.json
+│   │   │   │   │   │           ├── 38698fe47e0c72f9ee4da0397802286f5e07668a739de355a332d05448dc4c9e.json
 │   │   │   │   │   │           ├── 38d6fe03bc67b89b30cba11cf8d94b87779bd0be2c4b6646573ac93b94c5eb5c.json
 │   │   │   │   │   │           ├── 4052954c965239165a92b890e4dc2ec52a60eb25d342ceb03fd209747fa0f854.json
 │   │   │   │   │   │           ├── 43c6759b7920b2a6b6e118ecdcd3c9c405b7d055afd2f86b8b2d84b72c1c1e3c.json
@@ -173,6 +175,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 92fe0ed44821c2de15ad7e6e25307d59bb8186e9585a6aceb2c820beb474425e.json
 │   │   │   │   │   │           ├── 9461ec72a5b361d1af85c6faa3a2d61058742f80f85a211bf07a8e9a498b2bbc.json
 │   │   │   │   │   │           ├── 9533c23ded46b50091ba4864366a75b0a79c5f49229c3babf67d4471aa9168b1.json
+│   │   │   │   │   │           ├── 95785038508a764dd662f1cdf49335b4a5c06c1a8787feaa0ff6de58970be502.json
 │   │   │   │   │   │           ├── 9578d90cac0803b7343d6965349fbf22dc4d07c0f7617db261447e14a129a5f9.json
 │   │   │   │   │   │           ├── 97c22503ab72af9ead31405e0c2a0721171f06caf5a68d209867579f49035f52.json
 │   │   │   │   │   │           ├── 97ea3cce4d9045d69d59aac9715987aff25549665a84b111203e07bce8efe533.json
@@ -209,6 +212,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── dff86256eeea6b25754353bd755331199d81eee1940033029f28ea643ebbfb68.json
 │   │   │   │   │   │           ├── e0217a77e8e30f40cced217042dc56e9857bbb15b15741e8f751000ba21cd8da.json
 │   │   │   │   │   │           ├── e6a2df28cdeb3934013715fec06352c5537385587c189ac577a84c6a570988ff.json
+│   │   │   │   │   │           ├── e755f1f7147b741c98997a1bd6a8039371f8b4ab2cc8f042768affc4285fb64c.json
 │   │   │   │   │   │           ├── eb955a140122be95a3a6923a5b55d16a46a0c5beab0aa543f05d9c8ca6718d4c.json
 │   │   │   │   │   │           ├── ebb55c0732b53c95b7d75446b5ef37d1f6ca978395e2801536ae0db1af5dc20d.json
 │   │   │   │   │   │           ├── ec058eb30c748e462035f46b8522ae81a606ccfd6cf325fc18528857d3ab4938.json
@@ -266,6 +270,7 @@ rma-portal-v2/
 │   │   │   │   ├── BackgroundUploadToast.jsx
 │   │   │   │   ├── CameraCaptureModal.jsx
 │   │   │   │   ├── CloneFromLiveModal.jsx
+│   │   │   │   ├── ConfirmActionModal.jsx
 │   │   │   │   ├── CreditMemoModal.jsx
 │   │   │   │   ├── CreditMemosTab.jsx
 │   │   │   │   ├── CreditMemoVoucherModal.jsx
@@ -347,6 +352,7 @@ rma-portal-v2/
 │   │   │   │   ├── supplierClaimService.js
 │   │   │   │   └── supplierDirectoryService.js
 │   │   ├── utils/
+│   │   │   │   ├── appToast.js
 │   │   │   │   ├── cameraWatermark.js
 │   │   │   │   ├── catalogRmaSync.js
 │   │   │   │   ├── clipboard.js
@@ -407,6 +413,7 @@ rma-portal-v2/
 │   │   │   │   ├── emptyTrashBulkPurge.test.mjs
 │   │   │   │   ├── externalEmailPolicy.test.mjs
 │   │   │   │   ├── milestoneFollowUpAndEgress.test.mjs
+│   │   │   │   ├── noNativeBrowserPopups.test.mjs
 │   │   │   │   ├── productVersioning.test.mjs
 │   │   │   │   ├── receivingApiLookup.test.mjs
 │   │   │   │   ├── resendInitialRmaEmail.test.mjs
@@ -465,6 +472,7 @@ rma-portal-v2/
 │   │   ├── 35-remove-cards-and-rma-number-sort.spec.js
 │   │   ├── 36-email-workflows-audit-and-egress.spec.js
 │   │   ├── 37-empty-trash-and-permanent-delete.spec.js
+│   │   ├── 38-no-native-browser-popups.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -6117,6 +6125,13 @@ Each test scenario defines:
 - [ ] **TC-CPU-03 (IMAP Reply Sync Quiet Hours, 10-Min Cooldown & 0-Open-RMA Fast-Skip):** Confirm automated `sync-email-replies` ticks return `QUIET_HOURS_PHT` during `20:00–07:00 PHT`, `SYNC_COOLDOWN` within 10 minutes of the last run, and `NO_ACTIVE_RMAS_AWAITING_REPLY` when 0 open RMAs exist (never opening an IMAP TLS socket), while manual Admin `"Sync Now"` clicks and `force=true` / `ignoreQuietHours=true` always bypass quiet hours.
 - [ ] **TC-CPU-04 (`cron-job.org` PHT Windows & Frontend Polling):** Confirm Admin IMAP auto-poll runs every 15 minutes (`src/App.jsx`), `.github/workflows/rma-scheduler.yml` is manual `workflow_dispatch` only, and `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md` documents the recommended PHT business-hour `cron-job.org` schedules (<10% monthly Vercel Fluid Active CPU & <5% Supabase egress).
 
+---
+
+## 2026-12-21E Verification: Zero Native Browser Popups (`ConfirmActionModal` & Global In-App Toast — Item #91)
+- [ ] **TC-NOPOPUP-01 (Destructive & Warning Confirmations Use `ConfirmActionModal`):** Trigger Rotate/Revoke API Key, Delete Supplier/Customer Directory contact, Revoke/Delete Customer RMA Invite, Delete Pending Barcode, Delete PIN Request, Reset Cooldowns / Delete QR Access Profile, Remove Historical Product Version, Reset 4-Step RTV / Customer Return Timeline, and Reset Demo Data. Confirm every action opens the in-app `ConfirmActionModal` (`z-[160]`, mobile bottom-sheet / desktop centered card) cleanly above parent modals with Cancel + non-dismissible loading spinner on Confirm, and zero native `window.confirm` popups.
+- [ ] **TC-NOPOPUP-02 (Validation, Export & Error Notices Use In-App Toasts / Banners):** Click Export Excel on an empty list, enter invalid split quantities or missing Credit Memo fields, or simulate an API error in QuickRMAActionModal / SupplierClaimsTab / PortalAccessQRModal / ApiKeysManagementSection. Confirm feedback appears via `[data-testid="global-app-toast"]` (`z-[180]`) and/or inline modal error banners with zero native `window.alert` popups.
+- [ ] **TC-NOPOPUP-03 (Static Guard & Free-Tier Compliance):** Run `node --test tests/unit/noNativeBrowserPopups.test.mjs` and confirm 0 active `confirm`/`alert`/`prompt` calls in `src/` (excluding `src/archive_v1/`), 0 extra Supabase queries, and `12/12` Vercel `api/` functions unchanged.
+
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
 --- START FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
@@ -6154,6 +6169,18 @@ Each test scenario defines:
 > - **Item #88 (2026-12-21):** **✅ FINISHED / COMPLETED** — Zero-Egress Email & SLA Transparency UX Overhaul across Supplier Claims (`SupplierClaimsTab`, `FollowUpTimelineCard`, `SupplierFollowUpModal`), Customer Hub (`CustomerHubTab`, `CustomerPickupDispatchModal`, `CustomerWarehouseReceiptModal`, `SimpleSupplierRtvWizardModal`), and System Settings (`SettingsTab`): synchronous `emailDeliveryTransparency.js` helper (0 extra Supabase queries), truthful External ON vs. Internal-Only banners/pills/CTAs across all tables & modals, Day-0 Step 2 & Auto-Dispose schedule hints + plain-English `Step 3 – Pickup / Disposal` label, removed dead/contradictory `Default Follow-Up ON for Customer Hub RMAs` checkbox + added cross-link to `Email & Recipients`, tucked `Case Close` behind collapsed `Advanced / Manual Case Close` (removing duplicate `✓`), fixed Consolidated Multi-RMA copy & hidden single-item expiry in 4-Choice wizard, widened `Vendor & Bin` / `Disposition & SLA` columns, and added responsive `< md` mobile cards on `CustomerHubTab` — verified with zero-egress Playwright (`tests/19-email-sla-transparency-ux.spec.js`, 2/2 Desktop & Mobile passed), `npm run build`, and `graphify update .`.
 > - **Item #89 (2026-12-21):** **✅ FINISHED / COMPLETED** — Vercel Fluid Active CPU Optimization (70%+ Reduction, Staying at 12/12 Functions, 2/2 Crons & <5% Supabase Egress): refactored `api/send-email.js` to zero static top-level imports with on-demand dynamic `await import(...)` per action, added `api/_lib/cronPreflight.js` for ultra-fast (<50ms) pre-import schedule & IMAP quiet-hours (`07:00–20:00 PHT`) / 10-min cooldown / 0-open-RMA fast-skip gates, lazy-loaded `officecrypto-tool` in `xlsxCrypto.js` and heavy sub-handlers across `dailyFollowUpHandler.js`, `imapReplySyncHandler.js`, `weeklySupplierReportHandler.js` (2-key preflight), `dailyMatrixEmailHandler.js`, `api/upload-photo.js`, `api/docs.js` (with CDN `Cache-Control`), and `api/v1/*`, tuned `src/App.jsx` polling (15m IMAP / 5m visible scheduler), and switched `.github/workflows/rma-scheduler.yml` to manual `workflow_dispatch` backup — verified via `tests/unit/vercelCpuOptimization.test.mjs` (6/6), full unit test suite, `npm run lint:undef`, `npm run build`, and `graphify update .`.
 > - **Item #90 (2026-12-21):** **✅ FINISHED / COMPLETED** — Reliable Bulk Empty Trash & Standardized `DeleteConfirmationModal` in Archive & 30-Day Trash Bin (batched chunk-of-50 hard delete in `catalogService.deleteMultipleReports` with `.select('id')`, bulk split-child unlinking, chunk-of-15 Drive asset cleanup, `mutationEpochRef` protection, honest deleted/failed counts, non-dismissible spinner modal replacing `window.confirm` for both Empty Trash and single-item Delete Forever, plus Vercel Hobby 12/12 functions / 2/2 crons / 100GB/10GB transfer & Supabase Free Tier guardrails documentation) — verified via zero-egress Playwright (`tests/37-empty-trash-and-permanent-delete.spec.js`, 1/1 passed), full unit test suite (`tests/unit/*.test.mjs`, 150/150 passed including 4/4 in `emptyTrashBulkPurge.test.mjs`), `npm run build`, and `graphify update .`.
+> - **Item #91 (2026-12-21):** **✅ FINISHED / COMPLETED** — Eliminate All Remaining Native Browser Popups (`window.confirm`, `alert`, `prompt`) across active `src/` (45 calls across 16 files: 14 `window.confirm` → shared `ConfirmActionModal` at `z-[160]` with `danger`/`warning` tones, Live/Sandbox `scopeBadge`, Escape/backdrop lock during async `isLoading`, and mobile bottom-sheet / desktop centered modal parity; 31 `alert` → lightweight `emitAppToast` CustomEvent bridge wired to `App.jsx`'s global toast at `z-[180]` + contextual inline error/warning banners; zero extra Supabase egress, 12/12 Vercel functions preserved) — verified via zero-egress Playwright (`tests/38-no-native-browser-popups.spec.js`, 1/1 Desktop & Mobile + `tests/37-empty-trash-and-permanent-delete.spec.js`, 1/1 regression), full unit test suite (`tests/unit/*.test.mjs`, 153/153 passed including 3/3 static guard in `noNativeBrowserPopups.test.mjs`), `npm run build`, and `graphify update .`.
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-21 (Item #91 — SKIP)
+- **Status:** ✅ Verified via zero-egress Playwright (`tests/38-no-native-browser-popups.spec.js` 1/1 Desktop `1440×900` & Mobile `390×844` + `tests/37-empty-trash-and-permanent-delete.spec.js` 1/1), full unit test suite (153/153 passed including `tests/unit/noNativeBrowserPopups.test.mjs` 3/3), `npm run build` (`PROJECT_CONTEXT.txt` regenerated), and `graphify update .`
+
+### 91. Eliminate All Remaining Native Browser Popups (`ConfirmActionModal` + Global In-App Toast Bridge)
+- **Files Changed:** `src/components/ConfirmActionModal.jsx`, `src/utils/appToast.js`, `src/components/DeleteConfirmationModal.jsx`, `src/App.jsx`, `src/utils/exportCsv.js`, `src/components/ApiKeysManagementSection.jsx`, `src/components/CustomerDirectoryModal.jsx`, `src/components/SupplierDirectoryModal.jsx`, `src/components/CustomerRMAInvitesModal.jsx`, `src/components/PendingBarcodesModal.jsx`, `src/components/PinRequestsQueueModal.jsx`, `src/components/PortalAccessKeysModal.jsx`, `src/components/PortalAccessQRModal.jsx`, `src/components/ProductEditModal.jsx`, `src/components/QuickRMAActionModal.jsx`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/components/SupplierClaimsTab.jsx`, `src/components/FinanceCreditMemoTab.jsx`, `src/components/SubmitRMATab.jsx`, `tests/unit/noNativeBrowserPopups.test.mjs`, `tests/38-no-native-browser-popups.spec.js`, `docs/PLAYWRIGHT_VERIFICATION_QUEUE.md`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`, `PROJECT_CONTEXT.txt`
+- **What to Verify with Playwright:**
+  1. **Zero Native Dialogs (`page.on('dialog')` guard):** Across Desktop (`1440×900`) and Mobile (`390×844`), exporting an empty dataset triggers `[data-testid="global-app-toast"]` (`z-[180]`) with zero native `window.alert`.
+  2. **Nested Modal Layering & Confirm/Cancel:** Deleting a Supplier Directory entry opens `[data-testid="confirm-action-modal"]` (`z-[160]`) cleanly above the parent `z-[95]` modal with `[data-testid="confirm-action-scope-badge"]`, preserves the record on Cancel, and deletes cleanly on Confirm with 0 native `window.confirm` dialogs.
 
 ---
 
@@ -8470,6 +8497,16 @@ All emailed PDF attachments across the system — **Supplier Debit Claim** (`Deb
 3. **Vercel Hobby & Supabase Free-Tier Guardrails (Permanent Architectural Contract):**
    - **Vercel Hobby Limits:** Hard cap of **12/12 Serverless Functions** under `api/`, **2/2 Vercel Cron Jobs** in `vercel.json`, **100 GB Fast Data Transfer / 10 GB Fast Origin Transfer** per month, and Fluid Active CPU budget. Always multiplex new backend actions into existing routes (`?action=...` or `vercel.json` rewrites).
    - **Supabase Free Tier Limits:** **500 MB** database, **1 GB** storage, **5 GB** monthly egress. Always use narrow column projections, chunked bulk operations, and `.select('id')` on deletes.
+
+---
+
+## 2026-12-21E Operational Updates: Zero Native Browser Popups (`ConfirmActionModal` & Global In-App Toast Bridge — Item #91)
+1. **Shared `ConfirmActionModal` (`src/components/ConfirmActionModal.jsx`, `z-[160]`):**
+   - Replaces all 14 remaining `window.confirm` dialogs across active `src/` (API key rotate/revoke, Customer & Supplier Directory deletes with Live/Sandbox scope badges, Customer RMA invite revoke/delete, Pending Barcode dismiss/delete, PIN request delete, QR Access Profile cooldown reset & delete, Product historical version removal, 4-step Supplier RTV & Customer Return timeline resets, and Demo Data reset).
+   - Matches `DeleteConfirmationModal` (*"Clear All Sandbox Test Records?"*) with `danger` (rose) and `warning` (amber) variants, mobile bottom-sheet / desktop centered card parity, Escape key handling, and non-dismissible `isLoading` spinner states, floating above nested modals (`z-[60]`–`z-[110]`).
+2. **Global In-App Toast Bridge (`src/utils/appToast.js` → `src/App.jsx`, `z-[180]`):**
+   - Replaces all 31 remaining `alert(...)` calls across `src/utils/exportCsv.js`, `ApiKeysManagementSection`, `CustomerRMAInvitesModal`, `FinanceCreditMemoTab`, `PortalAccessKeysModal`, `PortalAccessQRModal`, `QuickRMAActionModal`, `SubmitRMATab`, and `SupplierClaimsTab` with in-app toast notifications (`emitAppToast`) and contextual inline error/warning banners.
+   - Enforced permanently by `tests/unit/noNativeBrowserPopups.test.mjs` (0 native `confirm`/`alert`/`prompt` calls allowed in active `src/`), with zero extra Supabase egress and zero new Vercel `api/` functions (`12/12` preserved).
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -25865,6 +25902,7 @@ import ProductEditModal from './components/ProductEditModal';
 import ImageLightboxModal from './components/ImageLightboxModal';
 import NotificationBell from './components/NotificationBell';
 import DeleteConfirmationModal from './components/DeleteConfirmationModal';
+import ConfirmActionModal from './components/ConfirmActionModal';
 import ReturnQRModal from './components/ReturnQRModal';
 import QuickRMAActionModal from './components/QuickRMAActionModal';
 import SimpleSupplierRtvWizardModal from './components/SimpleSupplierRtvWizardModal';
@@ -28088,16 +28126,25 @@ export default function App() {
     }
   };
 
-  const handleResetDemoData = async () => {
-    if (window.confirm('Reset all demo data and reload sample catalog?')) {
-      try {
-        localStorage.removeItem('rma_portal_notifications_v2');
-        localStorage.removeItem('rma_portal_custom_products');
-        await refreshAllData();
-        showToast('Sample catalog refreshed.', 'success');
-      } catch (e) {
-        showToast('Failed to reset demo data.', 'error');
-      }
+  const [showResetDemoModal, setShowResetDemoModal] = useState(false);
+  const [isResettingDemo, setIsResettingDemo] = useState(false);
+
+  const handleResetDemoData = () => {
+    setShowResetDemoModal(true);
+  };
+
+  const executeResetDemoData = async () => {
+    setIsResettingDemo(true);
+    try {
+      localStorage.removeItem('rma_portal_notifications_v2');
+      localStorage.removeItem('rma_portal_custom_products');
+      await refreshAllData();
+      setShowResetDemoModal(false);
+      showToast('Sample catalog refreshed.', 'success');
+    } catch (e) {
+      showToast('Failed to reset demo data.', 'error');
+    } finally {
+      setIsResettingDemo(false);
     }
   };
 
@@ -29370,10 +29417,32 @@ export default function App() {
 
   const fetchReports = refreshAllData;
 
+  const toastTimerRef = useRef(null);
+
   const showToast = (text, type = 'success') => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
     setToastMessage({ text, type });
-    setTimeout(() => setToastMessage(null), 5000);
+    toastTimerRef.current = setTimeout(() => {
+      toastTimerRef.current = null;
+      setToastMessage(null);
+    }, 5000);
   };
+
+  useEffect(() => {
+    const onGlobalToast = (e) => {
+      const detail = e?.detail;
+      if (detail?.text) {
+        showToast(detail.text, detail.type || 'info');
+      }
+    };
+    window.addEventListener('rma-toast', onGlobalToast);
+    return () => {
+      window.removeEventListener('rma-toast', onGlobalToast);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const appendStampedItemPhotos = (incomingFiles) => {
     const files = Array.from(incomingFiles || []).filter(Boolean);
@@ -33281,7 +33350,11 @@ export default function App() {
 
       {/* Toast Alert Notification */}
       {toastMessage && (
-        <div role={toastMessage.type === 'error' || toastMessage.type === 'warning' ? 'alert' : 'status'} className="print:hidden fixed top-[68px] right-4 left-4 sm:left-auto sm:max-w-sm z-[120] pointer-events-none animate-in fade-in slide-in-from-top-3">
+        <div
+          data-testid="global-app-toast"
+          role={toastMessage.type === 'error' || toastMessage.type === 'warning' ? 'alert' : 'status'}
+          className="print:hidden fixed top-[68px] right-4 left-4 sm:left-auto sm:max-w-sm z-[180] pointer-events-none animate-in fade-in slide-in-from-top-3"
+        >
           <div className={`pointer-events-auto px-4 py-3 rounded-2xl shadow-xl border text-xs font-bold flex items-center gap-2 ${toastMessage.type === 'error'
             ? 'bg-rose-50 border-rose-300 text-rose-800'
             : toastMessage.type === 'warning'
@@ -33293,10 +33366,34 @@ export default function App() {
             ) : (
               <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
             )}
-            <span>{toastMessage.text}</span>
+            <span className="flex-1">{toastMessage.text}</span>
+            <button
+              type="button"
+              onClick={() => setToastMessage(null)}
+              aria-label="Dismiss notification"
+              className="p-0.5 rounded-lg opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       )}
+
+      {/* Demo Data Reset Confirmation Modal */}
+      <ConfirmActionModal
+        isOpen={showResetDemoModal}
+        onClose={() => { if (!isResettingDemo) setShowResetDemoModal(false); }}
+        onConfirm={executeResetDemoData}
+        title="Reset Demo Data?"
+        subtitle="Reloads local demo notifications and sample catalog items."
+        itemName="Local Demo Cache & Sample Catalog"
+        consequenceText="Clears cached local demo products and notifications in this browser, then refreshes catalog data."
+        tone="warning"
+        icon="rotate"
+        confirmLabel="Reset Demo Data"
+        loadingLabel="Refreshing..."
+        isLoading={isResettingDemo}
+      />
 
       {/* Universal Delete Confirmation Modal */}
       <DeleteConfirmationModal
@@ -34369,6 +34466,8 @@ import { supabase } from '../supabaseClient';
 import { copyTextSafe } from '../utils/clipboard';
 import { formatDateYmd, formatDateTimeYmdHm } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
+import ConfirmActionModal from './ConfirmActionModal';
+import { emitAppToast } from '../utils/appToast';
 
 const TARGET_SYSTEMS = [
   { id: 'primary', name: 'Primary System (Mine)', role: 'Internal Central System', badge: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' },
@@ -34392,6 +34491,7 @@ export default function ApiKeysManagementSection() {
   // One-time revealed key
   const [revealedKey, setRevealedKey] = useState(null);
   const [hasCopied, setHasCopied] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState(null); // { mode: 'rotate' | 'revoke', keyItem }
 
   // Load existing API keys
   const loadKeys = async () => {
@@ -34464,19 +34564,20 @@ export default function ApiKeysManagementSection() {
       await loadKeys();
     } catch (err) {
       console.error('Error generating key:', err);
-      alert('Failed to generate key: ' + err.message);
+      const msg = 'Failed to generate key: ' + err.message;
+      setFeedback({ type: 'error', message: msg });
+      emitAppToast(msg, 'error');
     } finally {
       setActionLoading(null);
     }
   };
 
-  // Rotate a key
-  const handleRotateKey = async (keyItem) => {
-    const confirmRotate = window.confirm(
-      `Are you sure you want to rotate the API key for "${keyItem.name}"?\n\nThe current key (${keyItem.masked_key}) will be immediately revoked and a new secret key will be generated.`
-    );
-    if (!confirmRotate) return;
+  // Rotate a key (opens confirmation modal)
+  const handleRotateKey = (keyItem) => {
+    setPendingConfirm({ mode: 'rotate', keyItem });
+  };
 
+  const executeRotateKey = async (keyItem) => {
     setActionLoading(`rotate-${keyItem.id}`);
     try {
       // Use query parameter which routes cleanly to both index.js and [id].js
@@ -34496,6 +34597,7 @@ export default function ApiKeysManagementSection() {
         throw new Error(json?.message || `Failed to rotate key (Status ${res.status}): ${text.slice(0, 100)}`);
       }
 
+      setPendingConfirm(null);
       setRevealedKey({
         rawKey: json.apiKey,
         name: keyItem.name,
@@ -34506,19 +34608,21 @@ export default function ApiKeysManagementSection() {
       await loadKeys();
     } catch (err) {
       console.error('Rotate key error:', err);
-      alert('Failed to rotate key: ' + err.message);
+      const msg = 'Failed to rotate key: ' + err.message;
+      setFeedback({ type: 'error', message: msg });
+      emitAppToast(msg, 'error');
+      setPendingConfirm(null);
     } finally {
       setActionLoading(null);
     }
   };
 
-  // Revoke / Delete a key
-  const handleRevokeKey = async (keyItem) => {
-    const confirmRevoke = window.confirm(
-      `Are you sure you want to permanently revoke and delete the API key for "${keyItem.name}"? Any system currently using this key will immediately receive 401 Unauthorized.`
-    );
-    if (!confirmRevoke) return;
+  // Revoke / Delete a key (opens confirmation modal)
+  const handleRevokeKey = (keyItem) => {
+    setPendingConfirm({ mode: 'revoke', keyItem });
+  };
 
+  const executeRevokeKey = async (keyItem) => {
     setActionLoading(`revoke-${keyItem.id}`);
     try {
       const res = await fetch(`/api/v1/api-keys?id=${encodeURIComponent(keyItem.id)}`, {
@@ -34545,12 +34649,16 @@ export default function ApiKeysManagementSection() {
         }
       }
 
+      setPendingConfirm(null);
       await loadKeys();
       setFeedback({ type: 'success', message: `API Key for ${keyItem.name} revoked successfully.` });
       setTimeout(() => setFeedback(null), 4000);
     } catch (err) {
       console.error('Revoke key error:', err);
-      alert('Failed to revoke key: ' + err.message);
+      const msg = 'Failed to revoke key: ' + err.message;
+      setFeedback({ type: 'error', message: msg });
+      emitAppToast(msg, 'error');
+      setPendingConfirm(null);
     } finally {
       setActionLoading(null);
     }
@@ -34944,6 +35052,33 @@ export default function ApiKeysManagementSection() {
           </div>
         </div>
       )}
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingConfirm)}
+        onClose={() => { if (!actionLoading) setPendingConfirm(null); }}
+        onConfirm={() => {
+          if (!pendingConfirm?.keyItem) return;
+          if (pendingConfirm.mode === 'rotate') {
+            executeRotateKey(pendingConfirm.keyItem);
+          } else {
+            executeRevokeKey(pendingConfirm.keyItem);
+          }
+        }}
+        title={pendingConfirm?.mode === 'rotate' ? 'Rotate API Key?' : 'Revoke & Delete API Key?'}
+        subtitle={pendingConfirm?.mode === 'rotate'
+          ? 'Generates a new secret key and replaces the active credential.'
+          : 'Permanently removes this API key from the portal.'}
+        itemName={pendingConfirm?.keyItem?.name || ''}
+        itemDetails={pendingConfirm?.keyItem?.masked_key ? `Current key: ${pendingConfirm.keyItem.masked_key}` : ''}
+        consequenceText={pendingConfirm?.mode === 'rotate'
+          ? 'The current key will be immediately revoked and a new secret key will be generated.'
+          : 'Any connected system using this key will immediately receive 401 Unauthorized.'}
+        tone={pendingConfirm?.mode === 'rotate' ? 'warning' : 'danger'}
+        icon={pendingConfirm?.mode === 'rotate' ? 'rotate' : 'trash'}
+        confirmLabel={pendingConfirm?.mode === 'rotate' ? 'Rotate Key' : 'Revoke & Delete Key'}
+        loadingLabel={pendingConfirm?.mode === 'rotate' ? 'Rotating...' : 'Revoking...'}
+        isLoading={Boolean(actionLoading)}
+      />
     </div>
   );
 }
@@ -36965,6 +37100,197 @@ export default function CloneFromLiveModal({
 }
 
 --- END FILE: src/components/CloneFromLiveModal.jsx ---
+
+--- START FILE: src/components/ConfirmActionModal.jsx ---
+import React, { useEffect } from 'react';
+import { Trash2, AlertTriangle, RotateCcw, ShieldAlert, X, RefreshCw } from 'lucide-react';
+
+export default function ConfirmActionModal({
+  isOpen,
+  onClose,
+  onConfirm,
+  title = 'Confirm Action',
+  subtitle = '',
+  itemName = '',
+  itemDetails = '',
+  consequenceText = '',
+  tone = 'danger', // 'danger' | 'warning'
+  icon = 'warning', // 'trash' | 'rotate' | 'warning' | 'shield'
+  scopeBadge = null, // { label: string, tone?: 'emerald' | 'amber' | 'slate' }
+  confirmLabel = 'Confirm',
+  loadingLabel = 'Processing...',
+  cancelLabel = 'Cancel',
+  isLoading = false
+}) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !isLoading && onClose) {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, isLoading, onClose]);
+
+  if (!isOpen) return null;
+
+  const isWarning = tone === 'warning';
+
+  const scopeBadgeToneClass = scopeBadge?.tone === 'amber'
+    ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-700'
+    : scopeBadge?.tone === 'emerald'
+      ? 'bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700'
+      : 'bg-slate-200 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700';
+
+  const IconComp = icon === 'trash'
+    ? Trash2
+    : icon === 'rotate'
+      ? RotateCcw
+      : icon === 'shield'
+        ? ShieldAlert
+        : AlertTriangle;
+
+  return (
+    <div
+      data-testid="confirm-action-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-action-modal-title"
+      className="fixed inset-0 z-[160] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/65 backdrop-blur-sm animate-in fade-in"
+      onClick={() => { if (!isLoading && onClose) onClose(); }}
+    >
+      <div
+        className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border-t sm:border border-slate-200 dark:border-slate-800 max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-150 pb-safe"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Mobile bottom-sheet drag handle */}
+        <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0">
+          <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700"></div>
+        </div>
+
+        {/* Header with Hazard / Warning Icon */}
+        <div className="p-5 sm:p-6 pb-4 flex items-start gap-4">
+          <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-inner ${
+            isWarning
+              ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-400'
+              : 'bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400'
+          }`}>
+            <IconComp className="w-6 h-6" />
+          </div>
+
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <h3
+                id="confirm-action-modal-title"
+                className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight"
+              >
+                {title}
+              </h3>
+              <button
+                type="button"
+                onClick={() => { if (!isLoading && onClose) onClose(); }}
+                disabled={isLoading}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {scopeBadge?.label && (
+              <div className="mt-1.5">
+                <span
+                  data-testid="confirm-action-scope-badge"
+                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-black border ${scopeBadgeToneClass}`}
+                >
+                  {scopeBadge.label}
+                </span>
+              </div>
+            )}
+
+            {subtitle && (
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                {subtitle}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Details Callout */}
+        {(itemName || itemDetails || consequenceText) && (
+          <div className="px-6 pb-2">
+            <div className={`p-4 border rounded-2xl space-y-1.5 ${
+              isWarning
+                ? 'bg-amber-50/70 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/60'
+                : 'bg-rose-50/70 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/60'
+            }`}>
+              {itemName && (
+                <div className={`text-xs font-black break-words ${
+                  isWarning ? 'text-amber-950 dark:text-amber-200' : 'text-rose-950 dark:text-rose-200'
+                }`}>
+                  {itemName}
+                </div>
+              )}
+              {itemDetails && (
+                <div className={`text-[11px] font-mono break-words ${
+                  isWarning ? 'text-amber-800/80 dark:text-amber-300/80' : 'text-rose-800/80 dark:text-rose-300/80'
+                }`}>
+                  {itemDetails}
+                </div>
+              )}
+              {consequenceText && (
+                <div className={`text-[11px] pt-1 font-semibold flex items-start gap-1.5 ${
+                  isWarning ? 'text-amber-700 dark:text-amber-400' : 'text-rose-700 dark:text-rose-400'
+                }`}>
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>{consequenceText}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Footer Actions */}
+        <div className="p-4 sm:px-6 bg-slate-50 dark:bg-slate-900/80 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-end gap-2.5 mt-2">
+          <button
+            type="button"
+            data-testid="confirm-action-cancel-btn"
+            disabled={isLoading}
+            onClick={() => { if (!isLoading && onClose) onClose(); }}
+            className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {cancelLabel}
+          </button>
+
+          <button
+            type="button"
+            data-testid="confirm-action-submit-btn"
+            disabled={isLoading}
+            onClick={onConfirm}
+            className={`px-5 py-2.5 text-white font-extrabold text-xs rounded-xl shadow-md flex items-center gap-2 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait ${
+              isWarning
+                ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/25'
+                : 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/25'
+            }`}
+          >
+            {isLoading ? (
+              <RefreshCw className="w-4 h-4 animate-spin" />
+            ) : (
+              <IconComp className="w-4 h-4" />
+            )}
+            <span>
+              {isLoading ? loadingLabel : confirmLabel}
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+--- END FILE: src/components/ConfirmActionModal.jsx ---
 
 --- START FILE: src/components/CreditMemoModal.jsx ---
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -40088,6 +40414,7 @@ import {
   customerDirectoryService,
   CUSTOMER_DIRECTORY_EVENT
 } from '../services/customerDirectoryService';
+import ConfirmActionModal from './ConfirmActionModal';
 import {
   normalizePhMobileNumber,
   formatPhMobileDisplay
@@ -40358,18 +40685,19 @@ export default function CustomerDirectoryModal({
     }
   };
 
-  const handleDelete = async (contact) => {
+  const [pendingDeleteContact, setPendingDeleteContact] = useState(null);
+
+  const handleDelete = (contact) => {
     if (!canDeleteDirectory) {
       setFeedback({ type: 'error', message: 'Only Admin or Super Admin can delete customer contacts.' });
       return;
     }
-    if (
-      !window.confirm(
-        `Delete "${contact.customer_name}" from ${modeIsTest ? 'Sandbox ' : ''}Customer Directory?`
-      )
-    ) {
-      return;
-    }
+    setPendingDeleteContact(contact);
+  };
+
+  const executeDeleteContact = async () => {
+    const contact = pendingDeleteContact;
+    if (!contact) return;
     setDeletingId(contact.id || contact.customer_name);
     setFeedback(null);
     try {
@@ -40378,10 +40706,12 @@ export default function CustomerDirectoryModal({
         { isTestMode: modeIsTest }
       );
       setContacts(updatedList);
+      setPendingDeleteContact(null);
       const msg = `Removed "${contact.customer_name}" from Customer Directory.`;
       setFeedback({ type: 'success', message: msg });
       onShowToast?.(msg, 'success');
     } catch (err) {
+      setPendingDeleteContact(null);
       setFeedback({ type: 'error', message: err?.message || 'Failed deleting customer contact.' });
     } finally {
       setDeletingId(null);
@@ -41017,6 +41347,25 @@ export default function CustomerDirectoryModal({
           )}
         </div>
       </div>
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingDeleteContact)}
+        onClose={() => { if (!deletingId) setPendingDeleteContact(null); }}
+        onConfirm={executeDeleteContact}
+        title="Delete Customer Contact?"
+        subtitle={`Removes this contact from the ${modeIsTest ? 'Sandbox' : 'Live'} Customer Directory.`}
+        itemName={pendingDeleteContact?.customer_name || ''}
+        itemDetails={pendingDeleteContact?.email_to || ''}
+        consequenceText="Future customer dispatches and credit memos will no longer auto-fill this contact's email or mobile."
+        scopeBadge={modeIsTest
+          ? { label: 'SANDBOX DIRECTORY', tone: 'amber' }
+          : { label: 'LIVE DIRECTORY', tone: 'emerald' }}
+        tone="danger"
+        icon="trash"
+        confirmLabel="Delete Contact"
+        loadingLabel="Deleting..."
+        isLoading={Boolean(deletingId)}
+      />
     </div>
   );
 }
@@ -45255,6 +45604,8 @@ import { notificationService } from '../services/notificationService';
 import { copyTextSafe } from '../utils/clipboard';
 import { formatDateTimeYmdHm } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
+import ConfirmActionModal from './ConfirmActionModal';
+import { emitAppToast } from '../utils/appToast';
 
 const PRESET_EXPIRIES = [
   { label: '15 Mins', num: 15, unit: 'minutes' },
@@ -45452,9 +45803,13 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
     setTimeout(() => setCopiedToken(null), 2500);
   };
 
+  const [pendingConfirm, setPendingConfirm] = useState(null); // { mode: 'revoke' | 'delete', token, inv }
+  const [isConfirmBusy, setIsConfirmBusy] = useState(false);
+
   const handleSendEmail = async (inv) => {
     if (!canManageInvites) return;
     setIsSendingEmail(true);
+    setErrorMessage(null);
     try {
       await inviteService.sendInviteEmail(inv, inviteExtraRecipients);
       const extras = [
@@ -45463,43 +45818,56 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
       ].filter(Boolean);
       showToast(`Invite emailed to ${inv.authorized_email}${extras.length > 0 ? ` (+ ${extras.length} extra CC)` : ''}!`);
     } catch (err) {
-      alert(`Could not send email: ${err.message}`);
+      const msg = `Could not send email: ${err.message}`;
+      setErrorMessage(msg);
+      emitAppToast(msg, 'error');
     } finally {
       setIsSendingEmail(false);
     }
   };
 
-  const handleRevoke = async (token) => {
+  const handleRevoke = (token) => {
     if (!canManageInvites) return;
-    if (!window.confirm('Are you sure you want to revoke this authorization link? Access will be blocked immediately.')) {
-      return;
-    }
+    setPendingConfirm({ mode: 'revoke', token });
+  };
+
+  const executeRevoke = async (token) => {
+    setIsConfirmBusy(true);
+    setErrorMessage(null);
     loadSeqRef.current += 1;
     setInvites((prev) =>
       prev.map((inv) => ((inv.token === token || inv.id === token) ? { ...inv, status: 'revoked' } : inv))
     );
-    showToast('Invite link revoked.');
     if (generatedInvite?.token === token) {
       setGeneratedInvite(null);
     }
     try {
       await inviteService.revokeInvite(token);
+      setPendingConfirm(null);
+      showToast('Invite link revoked.');
       loadInvites();
     } catch (err) {
-      alert(`Failed to revoke invite: ${err.message}`);
+      const msg = `Failed to revoke invite: ${err.message}`;
+      setErrorMessage(msg);
+      emitAppToast(msg, 'error');
+      setPendingConfirm(null);
       loadInvites();
+    } finally {
+      setIsConfirmBusy(false);
     }
   };
 
-  const handleDelete = async (inv) => {
+  const handleDelete = (inv) => {
     if (!canDeleteInvites || !inv) return;
-    const email = inv.authorized_email || 'this recipient';
-    if (!window.confirm(`Permanently delete RMA invite record for ${email}? This will invalidate any associated private return links.`)) {
-      return;
-    }
+    setPendingConfirm({ mode: 'delete', inv });
+  };
 
+  const executeDelete = async (inv) => {
+    if (!inv) return;
     const tokenKey = inv.token || inv.id;
+    setIsConfirmBusy(true);
     setDeletingToken(tokenKey);
+    setErrorMessage(null);
     loadSeqRef.current += 1;
     setInvites((prev) =>
       prev.filter((item) => !((inv.token && item.token === inv.token) || (inv.id && item.id === inv.id)))
@@ -45509,13 +45877,18 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
     }
     try {
       await inviteService.deleteInvite(tokenKey);
+      setPendingConfirm(null);
       showToast('Invite record deleted successfully.');
       loadInvites();
     } catch (err) {
-      alert(`Failed to delete invite: ${err.message}`);
+      const msg = `Failed to delete invite: ${err.message}`;
+      setErrorMessage(msg);
+      emitAppToast(msg, 'error');
+      setPendingConfirm(null);
       loadInvites();
     } finally {
       setDeletingToken(null);
+      setIsConfirmBusy(false);
     }
   };
 
@@ -46455,6 +46828,34 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
         )}
 
       </div>
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingConfirm)}
+        onClose={() => { if (!isConfirmBusy) setPendingConfirm(null); }}
+        onConfirm={() => {
+          if (!pendingConfirm) return;
+          if (pendingConfirm.mode === 'revoke') {
+            executeRevoke(pendingConfirm.token);
+          } else {
+            executeDelete(pendingConfirm.inv);
+          }
+        }}
+        title={pendingConfirm?.mode === 'revoke' ? 'Revoke Authorization Link?' : 'Delete RMA Invite Record?'}
+        subtitle={pendingConfirm?.mode === 'revoke'
+          ? 'Immediately disables portal access for this invite token.'
+          : 'Permanently deletes this invite record from history.'}
+        itemName={pendingConfirm?.mode === 'delete'
+          ? (pendingConfirm?.inv?.authorized_email || 'Selected Invite Recipient')
+          : 'Customer / RMA Authorization Link'}
+        consequenceText={pendingConfirm?.mode === 'revoke'
+          ? 'Access using this link will be blocked immediately.'
+          : 'This will invalidate any associated private return links and cannot be undone.'}
+        tone={pendingConfirm?.mode === 'revoke' ? 'warning' : 'danger'}
+        icon={pendingConfirm?.mode === 'revoke' ? 'shield' : 'trash'}
+        confirmLabel={pendingConfirm?.mode === 'revoke' ? 'Revoke Link' : 'Delete Invite'}
+        loadingLabel={pendingConfirm?.mode === 'revoke' ? 'Revoking...' : 'Deleting...'}
+        isLoading={isConfirmBusy}
+      />
     </div>
   );
 }
@@ -49172,7 +49573,7 @@ export default function DeleteConfirmationModal({
   return (
     <div
       data-testid="delete-confirmation-modal"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/65 backdrop-blur-sm animate-in fade-in"
+      className="fixed inset-0 z-[160] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/65 backdrop-blur-sm animate-in fade-in"
       onClick={() => { if (!isDeleting && onClose) onClose(); }}
     >
       <div 
@@ -51173,13 +51574,13 @@ export default function FinanceCreditMemoTab({ tickets = [], onUpdateTicket }) {
     if (!selectedTicketId) return;
 
     if (!creditMemoNo.trim()) {
-      alert('Please enter a Credit Memo number.');
+      showToast('Please enter a Credit Memo number.', 'warning');
       return;
     }
 
     const amt = Number(creditAmount);
     if (isNaN(amt) || amt <= 0) {
-      alert('Please enter a valid credit amount in ₱.');
+      showToast('Please enter a valid credit amount in ₱.', 'warning');
       return;
     }
 
@@ -51199,14 +51600,14 @@ export default function FinanceCreditMemoTab({ tickets = [], onUpdateTicket }) {
       setCreditMemoNo('');
       setCreditAmount('');
     } catch (err) {
-      alert('Error issuing credit memo: ' + err.message);
+      showToast('Error issuing credit memo: ' + err.message, 'error');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const showToast = (msg) => {
-    setToastMessage(msg);
+  const showToast = (msg, type = 'success') => {
+    setToastMessage({ text: msg, type });
     setTimeout(() => setToastMessage(null), 4000);
   };
 
@@ -51215,9 +51616,24 @@ export default function FinanceCreditMemoTab({ tickets = [], onUpdateTicket }) {
       
       {/* Toast Alert */}
       {toastMessage && (
-        <div className="p-4 bg-emerald-50 dark:bg-emerald-950 border border-emerald-300 dark:border-emerald-500/40 text-emerald-900 dark:text-emerald-200 rounded-2xl flex items-center space-x-3 text-xs sm:text-sm animate-in slide-in-from-top-2 shadow-sm">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          <span className="font-semibold">{toastMessage}</span>
+        <div
+          role={toastMessage.type === 'error' || toastMessage.type === 'warning' ? 'alert' : 'status'}
+          className={`p-4 rounded-2xl border flex items-center space-x-3 text-xs sm:text-sm animate-in slide-in-from-top-2 shadow-sm ${
+            toastMessage.type === 'error'
+              ? 'bg-rose-50 dark:bg-rose-950 border-rose-300 dark:border-rose-500/40 text-rose-900 dark:text-rose-200'
+              : toastMessage.type === 'warning'
+                ? 'bg-amber-50 dark:bg-amber-950 border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-200'
+                : 'bg-emerald-50 dark:bg-emerald-950 border-emerald-300 dark:border-emerald-500/40 text-emerald-900 dark:text-emerald-200'
+          }`}
+        >
+          <CheckCircle2 className={`w-5 h-5 shrink-0 ${
+            toastMessage.type === 'error'
+              ? 'text-rose-600 dark:text-rose-400'
+              : toastMessage.type === 'warning'
+                ? 'text-amber-600 dark:text-amber-400'
+                : 'text-emerald-600 dark:text-emerald-400'
+          }`} />
+          <span className="font-semibold">{typeof toastMessage === 'string' ? toastMessage : toastMessage.text}</span>
         </div>
       )}
 
@@ -54288,6 +54704,8 @@ import TablePagination from './TablePagination';
 import SupplierInput from './SupplierInput';
 import ProductAutoSuggest from './ProductAutoSuggest';
 import CameraCaptureModal from './CameraCaptureModal';
+import ConfirmActionModal from './ConfirmActionModal';
+import { emitAppToast } from '../utils/appToast';
 import { stampWatermarkOnImage } from '../utils/cameraWatermark';
 import { supabase } from '../supabaseClient';
 
@@ -54465,17 +54883,24 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
   };
 
   const [deletingId, setDeletingId] = useState(null);
+  const [pendingDeleteItem, setPendingDeleteItem] = useState(null);
 
-  const handleDeletePending = async (item) => {
-    if (!window.confirm(`Are you sure you want to dismiss and delete pending barcode ${item.barcode}?`)) {
-      return;
-    }
+  const handleDeletePending = (item) => {
+    setPendingDeleteItem(item);
+  };
+
+  const executeDeletePending = async () => {
+    const item = pendingDeleteItem;
+    if (!item) return;
     setDeletingId(item.id || item.barcode);
     try {
       await catalogService.deletePendingBarcode(item.barcode, item.id);
+      setPendingDeleteItem(null);
       if (onUpdated) onUpdated();
     } catch (e) {
       console.warn('Failed to delete pending barcode:', e);
+      emitAppToast(e?.message || 'Failed to delete pending barcode.', 'error');
+      setPendingDeleteItem(null);
     } finally {
       setDeletingId(null);
     }
@@ -55233,6 +55658,22 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
           }
         }}
       />
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingDeleteItem)}
+        onClose={() => { if (!deletingId) setPendingDeleteItem(null); }}
+        onConfirm={executeDeletePending}
+        title="Dismiss & Delete Pending Barcode?"
+        subtitle="Removes this unregistered barcode from the Awaiting SKU queue."
+        itemName={pendingDeleteItem?.barcode || 'Pending Barcode'}
+        itemDetails={pendingDeleteItem?.product_name || pendingDeleteItem?.description || ''}
+        consequenceText="This barcode will be removed from the pending review queue. Existing RMA reports referencing it are not deleted."
+        tone="danger"
+        icon="trash"
+        confirmLabel="Delete Pending Barcode"
+        loadingLabel="Deleting..."
+        isLoading={Boolean(deletingId)}
+      />
     </div>
   );
 }
@@ -55432,6 +55873,8 @@ import {
 import { pinRequestService, isTestPinRequest } from '../services/pinRequestService';
 import { accessKeyService } from '../services/accessKeyService';
 import { formatDateTimeYmdHm } from '../utils/rmaHelpers';
+import ConfirmActionModal from './ConfirmActionModal';
+import { emitAppToast } from '../utils/appToast';
 
 export default function PinRequestsQueueModal({
   isOpen,
@@ -55666,13 +56109,26 @@ export default function PinRequestsQueueModal({
   };
 
   // Delete Handler
-  const handleDelete = async (requestId) => {
-    if (!window.confirm('Delete this request from history?')) return;
+  const [pendingDeleteRequestId, setPendingDeleteRequestId] = useState(null);
+  const [isDeletingRequest, setIsDeletingRequest] = useState(false);
+
+  const handleDelete = (requestId) => {
+    setPendingDeleteRequestId(requestId);
+  };
+
+  const executeDeleteRequest = async () => {
+    if (!pendingDeleteRequestId) return;
+    setIsDeletingRequest(true);
     try {
-      await pinRequestService.deleteRequest(requestId);
+      await pinRequestService.deleteRequest(pendingDeleteRequestId);
+      setPendingDeleteRequestId(null);
       await loadData();
     } catch (err) {
       console.error('Delete request error:', err);
+      emitAppToast(err?.message || 'Failed to delete PIN request.', 'error');
+      setPendingDeleteRequestId(null);
+    } finally {
+      setIsDeletingRequest(false);
     }
   };
 
@@ -56144,6 +56600,21 @@ export default function PinRequestsQueueModal({
         </div>
 
       </div>
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingDeleteRequestId)}
+        onClose={() => { if (!isDeletingRequest) setPendingDeleteRequestId(null); }}
+        onConfirm={executeDeleteRequest}
+        title="Delete PIN Request?"
+        subtitle="Permanently removes this authorization request from history."
+        itemName="PIN Access Request Record"
+        consequenceText="This action cannot be undone."
+        tone="danger"
+        icon="trash"
+        confirmLabel="Delete Request"
+        loadingLabel="Deleting..."
+        isLoading={isDeletingRequest}
+      />
     </div>
   );
 }
@@ -56184,6 +56655,8 @@ import { downloadPortalPosterPng, downloadQrCodePng, printPortalPoster } from '.
 import { printIsolatedElement } from '../utils/printIsolatedElement';
 import { copyTextSafe } from '../utils/clipboard';
 import { formatSaveFileTimestamp } from '../utils/rmaHelpers';
+import ConfirmActionModal from './ConfirmActionModal';
+import { emitAppToast } from '../utils/appToast';
 
 export function formatDurationLabel(hours) {
   const h = Number(hours || 0);
@@ -56217,6 +56690,8 @@ export default function PortalAccessKeysModal({ isOpen, onClose, currentUser, on
 
   // Modal Sub-States: 'list' | 'create' | 'edit' | 'print'
   const [modalMode, setModalMode] = useState('list');
+  const [pendingConfirm, setPendingConfirm] = useState(null); // { mode: 'reset_cooldown' | 'delete_profile', prof }
+  const [isConfirmBusy, setIsConfirmBusy] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState(null);
 
   // Form State for Create / Edit
@@ -56375,14 +56850,21 @@ export default function PortalAccessKeysModal({ isOpen, onClose, currentUser, on
   };
 
   // Emergency Reset Cooldowns (Instantly unlocks all blocked devices for this QR profile)
-  const handleEmergencyResetCooldowns = async (prof) => {
-    if (!window.confirm(`Emergency Reset Cooldowns for "${prof.name}" (/${prof.access_slug})?\n\nThis will immediately unlock all physical devices and allow users to re-authenticate with the PIN.`)) return;
+  const handleEmergencyResetCooldowns = (prof) => {
+    setPendingConfirm({ mode: 'reset_cooldown', prof });
+  };
 
+  const executeEmergencyResetCooldowns = async (prof) => {
+    setIsConfirmBusy(true);
     try {
       await accessKeyService.emergencyResetCooldowns(prof.access_slug, prof.id);
-      alert(`Emergency Reset Successful: All device lockouts for "${prof.name}" have been cleared.`);
+      setPendingConfirm(null);
+      emitAppToast(`Emergency Reset Successful: All device lockouts for "${prof.name}" have been cleared.`, 'success');
     } catch (err) {
-      alert(err.message || 'Failed to clear cooldown lockouts');
+      setPendingConfirm(null);
+      emitAppToast(err.message || 'Failed to clear cooldown lockouts', 'error');
+    } finally {
+      setIsConfirmBusy(false);
     }
   };
 
@@ -56398,7 +56880,7 @@ export default function PortalAccessKeysModal({ isOpen, onClose, currentUser, on
       await accessKeyService.updateProfile(prof.access_slug, { is_active: !prof.is_active });
       loadProfiles();
     } catch (err) {
-      alert(err.message || 'Failed to update status');
+      emitAppToast(err.message || 'Failed to update status', 'error');
     }
   };
 
@@ -56463,14 +56945,22 @@ export default function PortalAccessKeysModal({ isOpen, onClose, currentUser, on
   };
 
   // Delete profile
-  const handleDeleteProfile = async (prof) => {
-    if (!window.confirm(`Permanently delete QR Access Profile "${prof.name}" (/${prof.access_slug})?\n\nDevices scanning this QR code will no longer be granted intake access.`)) return;
+  const handleDeleteProfile = (prof) => {
+    setPendingConfirm({ mode: 'delete_profile', prof });
+  };
 
+  const executeDeleteProfile = async (prof) => {
+    setIsConfirmBusy(true);
     try {
       await accessKeyService.deleteProfile(prof.access_slug);
+      setPendingConfirm(null);
       await loadProfiles();
+      emitAppToast(`Deleted QR Access Profile "${prof.name}".`, 'success');
     } catch (err) {
-      alert(err.message || 'Failed to delete');
+      setPendingConfirm(null);
+      emitAppToast(err.message || 'Failed to delete', 'error');
+    } finally {
+      setIsConfirmBusy(false);
     }
   };
 
@@ -57436,6 +57926,33 @@ export default function PortalAccessKeysModal({ isOpen, onClose, currentUser, on
         )}
 
       </div>
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingConfirm)}
+        onClose={() => { if (!isConfirmBusy) setPendingConfirm(null); }}
+        onConfirm={() => {
+          if (!pendingConfirm?.prof) return;
+          if (pendingConfirm.mode === 'reset_cooldown') {
+            executeEmergencyResetCooldowns(pendingConfirm.prof);
+          } else {
+            executeDeleteProfile(pendingConfirm.prof);
+          }
+        }}
+        title={pendingConfirm?.mode === 'reset_cooldown' ? 'Reset Device Cooldowns?' : 'Delete QR Access Profile?'}
+        subtitle={pendingConfirm?.mode === 'reset_cooldown'
+          ? 'Immediately clears active lockout timers for this QR profile.'
+          : 'Permanently removes this QR access profile and its PIN.'}
+        itemName={pendingConfirm?.prof?.name || ''}
+        itemDetails={pendingConfirm?.prof?.access_slug ? `/${pendingConfirm.prof.access_slug}` : ''}
+        consequenceText={pendingConfirm?.mode === 'reset_cooldown'
+          ? 'All locked physical devices will be immediately unlocked and allowed to re-authenticate with the PIN.'
+          : 'Devices scanning this QR code will no longer be granted intake access.'}
+        tone={pendingConfirm?.mode === 'reset_cooldown' ? 'warning' : 'danger'}
+        icon={pendingConfirm?.mode === 'reset_cooldown' ? 'rotate' : 'trash'}
+        confirmLabel={pendingConfirm?.mode === 'reset_cooldown' ? 'Reset Cooldowns' : 'Delete Profile'}
+        loadingLabel={pendingConfirm?.mode === 'reset_cooldown' ? 'Resetting...' : 'Deleting...'}
+        isLoading={isConfirmBusy}
+      />
     </div>
   );
 }
@@ -57465,12 +57982,14 @@ import { downloadPortalPosterPng, downloadQrCodePng, printPortalPoster } from '.
 import { printIsolatedElement } from '../utils/printIsolatedElement';
 import { copyTextSafe } from '../utils/clipboard';
 import { formatSaveFileTimestamp } from '../utils/rmaHelpers';
+import { emitAppToast } from '../utils/appToast';
 
 export default function PortalAccessQRModal({ isOpen, onClose }) {
   const [isCopied, setIsCopied] = useState(false);
   const [isDownloadingPoster, setIsDownloadingPoster] = useState(false);
   const [isDownloadingQr, setIsDownloadingQr] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
+  const [errorNotice, setErrorNotice] = useState('');
 
   if (!isOpen) return null;
 
@@ -57485,6 +58004,7 @@ export default function PortalAccessQRModal({ isOpen, onClose }) {
   };
 
   const handleDownloadPoster = async () => {
+    setErrorNotice('');
     setIsDownloadingPoster(true);
     try {
       await downloadPortalPosterPng({
@@ -57494,13 +58014,16 @@ export default function PortalAccessQRModal({ isOpen, onClose }) {
       });
     } catch (err) {
       console.error('Error downloading poster:', err);
-      alert('Failed to generate poster. You can use browser print as an alternative.');
+      const msg = 'Failed to generate poster. You can use browser print as an alternative.';
+      setErrorNotice(msg);
+      emitAppToast(msg, 'error');
     } finally {
       setIsDownloadingPoster(false);
     }
   };
 
   const handleDownloadQr = async () => {
+    setErrorNotice('');
     setIsDownloadingQr(true);
     try {
       await downloadQrCodePng({
@@ -57512,7 +58035,9 @@ export default function PortalAccessQRModal({ isOpen, onClose }) {
       });
     } catch (err) {
       console.error('Error downloading QR code:', err);
-      alert('Failed to download QR code image.');
+      const msg = 'Failed to download QR code image.';
+      setErrorNotice(msg);
+      emitAppToast(msg, 'error');
     } finally {
       setIsDownloadingQr(false);
     }
@@ -57578,6 +58103,19 @@ export default function PortalAccessQRModal({ isOpen, onClose }) {
 
         {/* Modal Body */}
         <div className="p-4 sm:p-6 space-y-5 overflow-y-auto overscroll-contain flex-1">
+          {errorNotice && (
+            <div role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-center justify-between gap-2">
+              <span>{errorNotice}</span>
+              <button
+                type="button"
+                onClick={() => setErrorNotice('')}
+                className="p-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-900/50 cursor-pointer"
+                aria-label="Dismiss error"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
           
           {/* Main Card: QR Code & Live Portal URL */}
           <div id="portal-access-qr-card" className="p-5 sm:p-6 bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-3xl flex flex-col items-center text-center space-y-4">
@@ -58437,6 +58975,7 @@ import SupplierInput from './SupplierInput';
 import ProductAutoSuggest from './ProductAutoSuggest';
 import EmailRecipientsEditor from './EmailRecipientsEditor';
 import CameraCaptureModal from './CameraCaptureModal';
+import ConfirmActionModal from './ConfirmActionModal';
 import { stampWatermarkOnImage } from '../utils/cameraWatermark';
 
 export default function ProductEditModal({ isOpen, onClose, product, savedProducts = [], reports = [], onSaved, onDeleted, currentUser }) {
@@ -58814,9 +59353,16 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
     }
   };
 
-  const handleDeleteVersionInModal = async (ver) => {
+  const [pendingDeleteVersion, setPendingDeleteVersion] = useState(null);
+
+  const handleDeleteVersionInModal = (ver) => {
     if (!isEditing || !product?.id || !ver?.version_id || ver.is_default) return;
-    if (!window.confirm(`Remove historical version "${ver.code || ver.name}" from this barcode's history?`)) return;
+    setPendingDeleteVersion(ver);
+  };
+
+  const executeDeleteVersionInModal = async () => {
+    const ver = pendingDeleteVersion;
+    if (!isEditing || !product?.id || !ver?.version_id || ver.is_default) return;
     setDeletingVersionId(ver.version_id);
     setErrorNotice(null);
     try {
@@ -58825,8 +59371,10 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
         setLocalVersions(normalizeProductVersions(res.product));
         if (onSaved) onSaved(res.product);
       }
+      setPendingDeleteVersion(null);
     } catch (err) {
       setErrorNotice(err?.message || 'Failed to remove historical version.');
+      setPendingDeleteVersion(null);
     } finally {
       setDeletingVersionId(null);
     }
@@ -59632,6 +60180,22 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
             applyWatermarkedProductFile(files[0]);
           }
         }}
+      />
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingDeleteVersion)}
+        onClose={() => { if (!deletingVersionId) setPendingDeleteVersion(null); }}
+        onConfirm={executeDeleteVersionInModal}
+        title="Remove Historical Version?"
+        subtitle="Deletes this archived SKU version from the barcode's version history."
+        itemName={pendingDeleteVersion?.code || pendingDeleteVersion?.name || 'Historical Version'}
+        itemDetails={pendingDeleteVersion?.name && pendingDeleteVersion?.code ? pendingDeleteVersion.name : ''}
+        consequenceText="The active default product version will remain unchanged."
+        tone="danger"
+        icon="trash"
+        confirmLabel="Remove Version"
+        loadingLabel="Removing..."
+        isLoading={Boolean(deletingVersionId)}
       />
     </div>
   );
@@ -60610,6 +61174,8 @@ import {
 } from '../utils/receivingLookupHelpers';
 import SupplierFollowUpModal from './SupplierFollowUpModal';
 import WarehouseReceivingInspectorModal from './WarehouseReceivingInspectorModal';
+import ConfirmActionModal from './ConfirmActionModal';
+import { emitAppToast } from '../utils/appToast';
 import FollowUpTimelineCard from './FollowUpTimelineCard';
 import EmailChipInput from './EmailChipInput';
 import { getCleanHumanWorkflowStatus, normalizeSupplierGroupKey } from '../utils/followUpWorkflow';
@@ -60739,6 +61305,7 @@ export default function QuickRMAActionModal({
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpFeedback, setFollowUpFeedback] = useState(null);
   const [isFollowUpBusy, setIsFollowUpBusy] = useState(false);
+  const [showResetTimelineConfirm, setShowResetTimelineConfirm] = useState(false);
 
   // Partial Triage & Line Item Split State
   const [isSplitting, setIsSplitting] = useState(false);
@@ -61053,7 +61620,7 @@ export default function QuickRMAActionModal({
       if (onReportUpdated) {
         onReportUpdated(revertedReport);
       }
-      alert(`Could not switch return type: ${err.message}`);
+      emitAppToast(`Could not switch return type: ${err.message}`, 'error');
     } finally {
       setIsUpdatingType(false);
     }
@@ -61130,7 +61697,7 @@ export default function QuickRMAActionModal({
     const p2Qty = totalQty - p1Qty;
 
     if (isNaN(p1Qty) || p1Qty < 1 || p2Qty < 1 || p1Qty + p2Qty !== totalQty) {
-      alert(`Invalid split quantities. Part 1 must be between 1 and ${Math.max(1, totalQty - 1)}.`);
+      emitAppToast(`Invalid split quantities. Part 1 must be between 1 and ${Math.max(1, totalQty - 1)}.`, 'warning');
       return;
     }
 
@@ -61273,7 +61840,7 @@ export default function QuickRMAActionModal({
       window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type: 'item-split', parentId: report.id, childId: newChild?.id } }));
     } catch (err) {
       console.error('Failed to execute split:', err);
-      alert(`Split failed: ${err.message}`);
+      emitAppToast(`Split failed: ${err.message}`, 'error');
     } finally {
       setIsExecutingSplit(false);
     }
@@ -62053,7 +62620,7 @@ export default function QuickRMAActionModal({
       } catch { }
     } catch (e) {
       console.error('Failed to update commercial document and AI details:', e);
-      alert('Failed to save updated details: ' + (e?.message || e));
+      emitAppToast('Failed to save updated details: ' + (e?.message || e), 'error');
     } finally {
       setIsSavingAiDetails(false);
     }
@@ -62649,7 +63216,7 @@ export default function QuickRMAActionModal({
                                       } catch { }
                                     } catch (swCatch) {
                                       console.error('Failed to switch receiving supplier:', swCatch);
-                                      alert('Failed to switch supplier: ' + (swCatch?.message || swCatch));
+                                      emitAppToast('Failed to switch supplier: ' + (swCatch?.message || swCatch), 'error');
                                     } finally {
                                       setIsQuickSwitchingSupplier(false);
                                     }
@@ -64424,42 +64991,9 @@ export default function QuickRMAActionModal({
                         <button
                           type="button"
                           disabled={isFollowUpBusy}
-                          onClick={async () => {
+                          onClick={() => {
                             if (!report) return;
-                            const confirmMsg = isSupplierStream
-                              ? `Reset the full 4-step workflow timeline, 10-calendar-day countdown, and disposition outcome for ${report.rma_number} back to Pending?`
-                              : `Reset the Customer Return workflow and resolution status for ${report.rma_number} back to Pending?`;
-                            if (
-                              typeof window !== 'undefined' &&
-                              !window.confirm(confirmMsg)
-                            ) {
-                              return;
-                            }
-                            setIsFollowUpBusy(true);
-                            setFollowUpFeedback(null);
-                            try {
-                              const updated = await catalogService.resetReportToPending(
-                                report.id,
-                                report.rma_number,
-                                verifiedAdmin?.name || currentUser?.name || 'Admin'
-                              );
-                              setReport(updated);
-                              onReportUpdated?.(updated);
-                              onRefresh?.(updated);
-                              setFollowUpFeedback({
-                                type: 'success',
-                                text: isSupplierStream
-                                  ? `Timeline, 10-day countdown & disposition outcome reset to Pending for ${report.rma_number}.`
-                                  : `Customer return workflow reset to Pending for ${report.rma_number}.`
-                              });
-                            } catch (e) {
-                              setFollowUpFeedback({
-                                type: 'error',
-                                text: e?.message || 'Failed resetting timeline to Pending.'
-                              });
-                            } finally {
-                              setIsFollowUpBusy(false);
-                            }
+                            setShowResetTimelineConfirm(true);
                           }}
                           className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
                           title={isSupplierStream
@@ -64535,6 +65069,55 @@ export default function QuickRMAActionModal({
         onClose={() => setReceivingInspectorState((prev) => ({ ...prev, open: false }))}
         initialMode={receivingInspectorState.mode}
         initialQuery={receivingInspectorState.query}
+      />
+
+      <ConfirmActionModal
+        isOpen={showResetTimelineConfirm}
+        onClose={() => { if (!isFollowUpBusy) setShowResetTimelineConfirm(false); }}
+        onConfirm={async () => {
+          if (!report) return;
+          setIsFollowUpBusy(true);
+          setFollowUpFeedback(null);
+          try {
+            const updated = await catalogService.resetReportToPending(
+              report.id,
+              report.rma_number,
+              verifiedAdmin?.name || currentUser?.name || 'Admin'
+            );
+            setReport(updated);
+            onReportUpdated?.(updated);
+            onRefresh?.(updated);
+            setShowResetTimelineConfirm(false);
+            setFollowUpFeedback({
+              type: 'success',
+              text: isSupplierStream
+                ? `Timeline, 10-day countdown & disposition outcome reset to Pending for ${report.rma_number}.`
+                : `Customer return workflow reset to Pending for ${report.rma_number}.`
+            });
+          } catch (e) {
+            setShowResetTimelineConfirm(false);
+            setFollowUpFeedback({
+              type: 'error',
+              text: e?.message || 'Failed resetting timeline to Pending.'
+            });
+          } finally {
+            setIsFollowUpBusy(false);
+          }
+        }}
+        title={isSupplierStream ? 'Reset 4-Step Workflow Timeline?' : 'Reset Customer Return to Pending?'}
+        subtitle={isSupplierStream
+          ? 'Resets the 10-calendar-day countdown and disposition/pickup outcome.'
+          : 'Clears dispatch, arrival, and resolution logs back to Pending.'}
+        itemName={report?.rma_number || 'Selected RMA'}
+        itemDetails={report?.product_name || ''}
+        consequenceText={isSupplierStream
+          ? 'Clears disposition and pickup logs back to Pending while preserving supplier name and emails.'
+          : 'Clears dispatch, arrival, and resolution logs back to Pending while preserving customer and branch details.'}
+        tone="warning"
+        icon="rotate"
+        confirmLabel={isSupplierStream ? 'Reset Timeline' : 'Reset to Pending'}
+        loadingLabel="Resetting..."
+        isLoading={isFollowUpBusy}
       />
     </div>
   );
@@ -74234,6 +74817,7 @@ import EmailChipInput from './EmailChipInput';
 import FollowUpTimelineCard from './FollowUpTimelineCard';
 import PhotoQueueThumbnails from './PhotoQueueThumbnails';
 import MissingUnitPriceGuardCard from './MissingUnitPriceGuardCard';
+import ConfirmActionModal from './ConfirmActionModal';
 import {
   findMissingUnitPriceItems,
   isAccountingFormDisposition,
@@ -74579,6 +75163,7 @@ export default function SimpleSupplierRtvWizardModal({
   const [isForwardingToRtv, setIsForwardingToRtv] = useState(false);
   const [rtvLinkFeedback, setRtvLinkFeedback] = useState('');
   const [isResettingTimeline, setIsResettingTimeline] = useState(false);
+  const [showResetTimelineConfirm, setShowResetTimelineConfirm] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [emailWarning, setEmailWarning] = useState('');
@@ -76372,40 +76957,10 @@ export default function SimpleSupplierRtvWizardModal({
                 compact={true}
                 defaultCollapsed={true}
                 isResettingTimeline={isResettingTimeline}
-                onResetTimeline={async () => {
+                onResetTimeline={() => {
                   const targets = workingBatchReports.filter(Boolean);
                   if (targets.length === 0) return;
-                  const labelList = targets.map((r) => r.rma_number || r.rmaNumber).filter(Boolean).join(', ');
-                  if (
-                    typeof window !== 'undefined' &&
-                    !window.confirm(`Reset the full 4-step workflow timeline, 10-calendar-day countdown, and disposition/pickup outcome for ${labelList || 'this RMA'} back to Pending?`)
-                  ) {
-                    return;
-                  }
-                  setIsResettingTimeline(true);
-                  setErrorMsg('');
-                  try {
-                    const actor = String(activeUser?.name || processedBy || 'Staff').trim();
-                    const updatedList = [];
-                    for (const rep of targets) {
-                      const updated = await catalogService.resetReportToPending(rep.id, rep.rma_number || rep.rmaNumber, actor);
-                      updatedList.push(updated);
-                    }
-                    setWizardReports(updatedList);
-                    setSavedReport(null);
-                    setSavedBatchReports(null);
-                    setSelectedOption(null);
-                    setExistingClaimNumber(null);
-                    setDriverName('');
-                    setDriverLicenseNo('');
-                    setTruckPlate('');
-                    setStep('choose');
-                    onSuccess?.(updatedList.length > 1 ? updatedList : updatedList[0]);
-                  } catch (err) {
-                    setErrorMsg(err?.message || 'Failed resetting timeline to Pending.');
-                  } finally {
-                    setIsResettingTimeline(false);
-                  }
+                  setShowResetTimelineConfirm(true);
                 }}
               />
             )}
@@ -77462,6 +78017,50 @@ export default function SimpleSupplierRtvWizardModal({
           }
         }}
       />
+
+      <ConfirmActionModal
+        isOpen={showResetTimelineConfirm}
+        onClose={() => { if (!isResettingTimeline) setShowResetTimelineConfirm(false); }}
+        onConfirm={async () => {
+          const targets = workingBatchReports.filter(Boolean);
+          if (targets.length === 0) return;
+          setIsResettingTimeline(true);
+          setErrorMsg('');
+          try {
+            const actor = String(activeUser?.name || processedBy || 'Staff').trim();
+            const updatedList = [];
+            for (const rep of targets) {
+              const updated = await catalogService.resetReportToPending(rep.id, rep.rma_number || rep.rmaNumber, actor);
+              updatedList.push(updated);
+            }
+            setWizardReports(updatedList);
+            setSavedReport(null);
+            setSavedBatchReports(null);
+            setSelectedOption(null);
+            setExistingClaimNumber(null);
+            setDriverName('');
+            setDriverLicenseNo('');
+            setTruckPlate('');
+            setStep('choose');
+            setShowResetTimelineConfirm(false);
+            onSuccess?.(updatedList.length > 1 ? updatedList : updatedList[0]);
+          } catch (err) {
+            setShowResetTimelineConfirm(false);
+            setErrorMsg(err?.message || 'Failed resetting timeline to Pending.');
+          } finally {
+            setIsResettingTimeline(false);
+          }
+        }}
+        title="Reset 4-Step Workflow Timeline?"
+        subtitle="Resets the 10-calendar-day countdown and disposition/pickup outcome back to Pending."
+        itemName={workingBatchReports.filter(Boolean).map((r) => r.rma_number || r.rmaNumber).filter(Boolean).join(', ') || 'Selected RMA'}
+        consequenceText="Clears disposition and pickup logs back to Pending while preserving supplier name and emails."
+        tone="warning"
+        icon="rotate"
+        confirmLabel="Reset Timeline"
+        loadingLabel="Resetting..."
+        isLoading={isResettingTimeline}
+      />
     </>
   );
 }
@@ -77675,7 +78274,7 @@ export default function SubmitRMATab({
   // GPS Grabber
   const handleGrabGps = () => {
     if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser.');
+      showBannerNotification('Geolocation is not supported by your browser.', 'warning');
       return;
     }
     setIsGpsLoading(true);
@@ -77751,12 +78350,12 @@ export default function SubmitRMATab({
     e.preventDefault();
 
     if (!selectedProduct) {
-      alert('Please scan or select a product first in Step 1.');
+      showBannerNotification('Please scan or select a product first in Step 1.', 'warning');
       return;
     }
 
     if (!formData.customerName.trim()) {
-      alert('Please enter the Customer / Store Name.');
+      showBannerNotification('Please enter the Customer / Store Name.', 'warning');
       return;
     }
 
@@ -77834,7 +78433,7 @@ export default function SubmitRMATab({
       showBannerNotification(`Ticket ${newTicket.id} created successfully!`, 'success');
     } catch (err) {
       console.error('Error creating RMA ticket:', err);
-      alert('Error saving ticket: ' + (err.message || 'Unknown error'));
+      showBannerNotification('Error saving ticket: ' + (err.message || 'Unknown error'), 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -77848,6 +78447,8 @@ export default function SubmitRMATab({
         <div className={`p-4 rounded-2xl border flex items-center space-x-3 text-sm shadow-md transition-all animate-in slide-in-from-top-2 duration-200 ${
           statusNotification.type === 'success' 
             ? 'bg-emerald-50 dark:bg-emerald-950/80 border-emerald-300 dark:border-emerald-500/40 text-emerald-900 dark:text-emerald-200' 
+            : statusNotification.type === 'error'
+            ? 'bg-rose-50 dark:bg-rose-950/80 border-rose-300 dark:border-rose-500/40 text-rose-900 dark:text-rose-200'
             : statusNotification.type === 'warning'
             ? 'bg-amber-50 dark:bg-amber-950/80 border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-200'
             : 'bg-blue-50 dark:bg-brand-950/80 border-blue-300 dark:border-brand-500/40 text-blue-900 dark:text-brand-200'
@@ -77855,7 +78456,7 @@ export default function SubmitRMATab({
           {statusNotification.type === 'success' ? (
             <CheckCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
           ) : (
-            <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <AlertTriangle className={`w-5 h-5 shrink-0 ${statusNotification.type === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`} />
           )}
           <span className="font-semibold">{statusNotification.msg}</span>
         </div>
@@ -78450,6 +79051,7 @@ import {
   Truck
 } from 'lucide-react';
 import { exportSupplierOutboundClaimsToXlsx } from '../utils/exportCsv';
+import { emitAppToast } from '../utils/appToast';
 import { catalogService } from '../services/catalogService';
 import { notificationService, SETTINGS_SYNC_EVENT } from '../services/notificationService';
 import TablePagination from './TablePagination';
@@ -78653,7 +79255,7 @@ export default function SupplierClaimsTab({
       if (onRefresh) onRefresh();
     } catch (err) {
       console.error('Failed to confirm coworker queue action in SupplierHub:', err);
-      alert(`Could not update status: ${err.message}`);
+      emitAppToast(`Could not update status: ${err.message}`, 'error');
     } finally {
       setUpdatingQueueId(null);
     }
@@ -80158,7 +80760,7 @@ export default function SupplierClaimsTab({
                                     await catalogService.resetReportToPending(r.id, r.rma_number, currentUser?.name || 'Staff');
                                     if (onRefresh) onRefresh();
                                   } catch (e) {
-                                    alert('Could not reset report: ' + e.message);
+                                    emitAppToast('Could not reset report: ' + e.message, 'error');
                                   } finally {
                                     setUpdatingQueueId(null);
                                   }
@@ -80483,7 +81085,7 @@ export default function SupplierClaimsTab({
                             await catalogService.resetReportToPending(r.id, r.rma_number, currentUser?.name || 'Staff');
                             if (onRefresh) onRefresh();
                           } catch (e) {
-                            alert('Could not reset report: ' + e.message);
+                            emitAppToast('Could not reset report: ' + e.message, 'error');
                           } finally {
                             setUpdatingQueueId(null);
                           }
@@ -80620,6 +81222,7 @@ import {
   supplierDirectoryService,
   SUPPLIER_DIRECTORY_EVENT
 } from '../services/supplierDirectoryService';
+import ConfirmActionModal from './ConfirmActionModal';
 import {
   getExternalEmailConfigStorageKey,
   parseExternalEmailConfig
@@ -80860,21 +81463,30 @@ export default function SupplierDirectoryModal({
     }
   };
 
-  const handleDelete = async (contact) => {
+  const [pendingDeleteContact, setPendingDeleteContact] = useState(null);
+
+  const handleDelete = (contact) => {
     if (!canDeleteDirectory) {
       setFeedback({ type: 'error', message: 'Only Admin or Super Admin can delete supplier contacts.' });
       return;
     }
-    if (!window.confirm(`Delete "${contact.supplier_name}" from ${modeIsTest ? 'Sandbox ' : ''}Supplier Emails Directory?`)) return;
+    setPendingDeleteContact(contact);
+  };
+
+  const executeDeleteContact = async () => {
+    const contact = pendingDeleteContact;
+    if (!contact) return;
     setDeletingId(contact.id || contact.supplier_name);
     setFeedback(null);
     try {
       const updatedList = await supplierDirectoryService.deleteContact(contact.id || contact.supplier_name, { isTestMode: modeIsTest });
       setContacts(updatedList);
+      setPendingDeleteContact(null);
       const msg = `Removed "${contact.supplier_name}" from directory.`;
       setFeedback({ type: 'success', message: msg });
       onShowToast?.(msg, 'success');
     } catch (err) {
+      setPendingDeleteContact(null);
       setFeedback({ type: 'error', message: err?.message || 'Failed deleting supplier contact.' });
     } finally {
       setDeletingId(null);
@@ -81413,6 +82025,25 @@ export default function SupplierDirectoryModal({
           )}
         </div>
       </div>
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingDeleteContact)}
+        onClose={() => { if (!deletingId) setPendingDeleteContact(null); }}
+        onConfirm={executeDeleteContact}
+        title="Delete Supplier Contact?"
+        subtitle={`Removes this vendor from the ${modeIsTest ? 'Sandbox' : 'Live'} Supplier Emails Directory.`}
+        itemName={pendingDeleteContact?.supplier_name || ''}
+        itemDetails={pendingDeleteContact?.email_to || ''}
+        consequenceText="Future supplier RTV alerts and follow-ups will no longer auto-fill this vendor's email or mobile."
+        scopeBadge={modeIsTest
+          ? { label: 'SANDBOX DIRECTORY', tone: 'amber' }
+          : { label: 'LIVE DIRECTORY', tone: 'emerald' }}
+        tone="danger"
+        icon="trash"
+        confirmLabel="Delete Supplier"
+        loadingLabel="Deleting..."
+        isLoading={Boolean(deletingId)}
+      />
     </div>
   );
 }
@@ -109042,6 +109673,25 @@ export const rmaApi = {
 
 --- END FILE: src/supabaseClient.js ---
 
+--- START FILE: src/utils/appToast.js ---
+/**
+ * Lightweight global toast event bridge so utility modules (e.g. exportCsv.js)
+ * and deeply nested modals can trigger App.jsx's in-app toast banner without
+ * native window.alert() popups or prop drilling.
+ */
+export function emitAppToast(text, type = 'info') {
+  if (!text || typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent('rma-toast', {
+      detail: { text: String(text), type }
+    }));
+  } catch {
+    // No-op in non-browser environments
+  }
+}
+
+--- END FILE: src/utils/appToast.js ---
+
 --- START FILE: src/utils/cameraWatermark.js ---
 import { formatCameraTimestamp } from './rmaHelpers';
 
@@ -112179,6 +112829,7 @@ import {
 import { getCleanHumanWorkflowStatus } from './followUpWorkflow.js';
 import { resolveCanonicalSupplierName } from './supplierIntegrity.js';
 import { downloadTableXlsx } from './exportXlsx.js';
+import { emitAppToast } from './appToast.js';
 
 function getWorkflowExportFields(r, savedProducts = []) {
   const statusInfo = getCleanHumanWorkflowStatus(r, savedProducts);
@@ -112294,8 +112945,8 @@ function inferTestMode(records, explicitIsTestMode) {
  */
 export async function exportRMAReportsToXlsx(reports, filename = null, savedProducts = [], isTestMode = undefined) {
   if (!reports || reports.length === 0) {
-    alert('No reports available to export.');
-    return;
+    emitAppToast('No reports available to export.', 'warning');
+    return false;
   }
 
   const testActive = inferTestMode(reports, isTestMode);
@@ -112417,8 +113068,8 @@ export async function exportRMAReportsToXlsx(reports, filename = null, savedProd
  */
 export async function exportCustomerInboundRMAsToXlsx(reports, filename = null, savedProducts = [], isTestMode = undefined) {
   if (!reports || reports.length === 0) {
-    alert('No customer return reports available to export.');
-    return;
+    emitAppToast('No customer return reports available to export.', 'warning');
+    return false;
   }
 
   const testActive = inferTestMode(reports, isTestMode);
@@ -112533,8 +113184,8 @@ export async function exportCustomerInboundRMAsToXlsx(reports, filename = null, 
  */
 export async function exportSupplierOutboundClaimsToXlsx(reports, filename = null, savedProducts = [], isTestMode = undefined) {
   if (!reports || reports.length === 0) {
-    alert('No supplier outbound claims available to export.');
-    return;
+    emitAppToast('No supplier outbound claims available to export.', 'warning');
+    return false;
   }
 
   const testActive = inferTestMode(reports, isTestMode);
@@ -112646,8 +113297,8 @@ export async function exportSupplierOutboundClaimsToXlsx(reports, filename = nul
  */
 export async function exportCreditMemosToXlsx(memos, filename = null, isTestMode = undefined) {
   if (!memos || memos.length === 0) {
-    alert('No credit memos available to export.');
-    return;
+    emitAppToast('No credit memos available to export.', 'warning');
+    return false;
   }
 
   const testActive = inferTestMode(memos, isTestMode);

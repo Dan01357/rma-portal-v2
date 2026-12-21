@@ -1135,3 +1135,13 @@ All emailed PDF attachments across the system — **Supplier Debit Claim** (`Deb
 3. **Vercel Hobby & Supabase Free-Tier Guardrails (Permanent Architectural Contract):**
    - **Vercel Hobby Limits:** Hard cap of **12/12 Serverless Functions** under `api/`, **2/2 Vercel Cron Jobs** in `vercel.json`, **100 GB Fast Data Transfer / 10 GB Fast Origin Transfer** per month, and Fluid Active CPU budget. Always multiplex new backend actions into existing routes (`?action=...` or `vercel.json` rewrites).
    - **Supabase Free Tier Limits:** **500 MB** database, **1 GB** storage, **5 GB** monthly egress. Always use narrow column projections, chunked bulk operations, and `.select('id')` on deletes.
+
+---
+
+## 2026-12-21E Operational Updates: Zero Native Browser Popups (`ConfirmActionModal` & Global In-App Toast Bridge — Item #91)
+1. **Shared `ConfirmActionModal` (`src/components/ConfirmActionModal.jsx`, `z-[160]`):**
+   - Replaces all 14 remaining `window.confirm` dialogs across active `src/` (API key rotate/revoke, Customer & Supplier Directory deletes with Live/Sandbox scope badges, Customer RMA invite revoke/delete, Pending Barcode dismiss/delete, PIN request delete, QR Access Profile cooldown reset & delete, Product historical version removal, 4-step Supplier RTV & Customer Return timeline resets, and Demo Data reset).
+   - Matches `DeleteConfirmationModal` (*"Clear All Sandbox Test Records?"*) with `danger` (rose) and `warning` (amber) variants, mobile bottom-sheet / desktop centered card parity, Escape key handling, and non-dismissible `isLoading` spinner states, floating above nested modals (`z-[60]`–`z-[110]`).
+2. **Global In-App Toast Bridge (`src/utils/appToast.js` → `src/App.jsx`, `z-[180]`):**
+   - Replaces all 31 remaining `alert(...)` calls across `src/utils/exportCsv.js`, `ApiKeysManagementSection`, `CustomerRMAInvitesModal`, `FinanceCreditMemoTab`, `PortalAccessKeysModal`, `PortalAccessQRModal`, `QuickRMAActionModal`, `SubmitRMATab`, and `SupplierClaimsTab` with in-app toast notifications (`emitAppToast`) and contextual inline error/warning banners.
+   - Enforced permanently by `tests/unit/noNativeBrowserPopups.test.mjs` (0 native `confirm`/`alert`/`prompt` calls allowed in active `src/`), with zero extra Supabase egress and zero new Vercel `api/` functions (`12/12` preserved).

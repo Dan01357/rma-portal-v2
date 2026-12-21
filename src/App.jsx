@@ -101,6 +101,7 @@ import ProductEditModal from './components/ProductEditModal';
 import ImageLightboxModal from './components/ImageLightboxModal';
 import NotificationBell from './components/NotificationBell';
 import DeleteConfirmationModal from './components/DeleteConfirmationModal';
+import ConfirmActionModal from './components/ConfirmActionModal';
 import ReturnQRModal from './components/ReturnQRModal';
 import QuickRMAActionModal from './components/QuickRMAActionModal';
 import SimpleSupplierRtvWizardModal from './components/SimpleSupplierRtvWizardModal';
@@ -2324,16 +2325,25 @@ export default function App() {
     }
   };
 
-  const handleResetDemoData = async () => {
-    if (window.confirm('Reset all demo data and reload sample catalog?')) {
-      try {
-        localStorage.removeItem('rma_portal_notifications_v2');
-        localStorage.removeItem('rma_portal_custom_products');
-        await refreshAllData();
-        showToast('Sample catalog refreshed.', 'success');
-      } catch (e) {
-        showToast('Failed to reset demo data.', 'error');
-      }
+  const [showResetDemoModal, setShowResetDemoModal] = useState(false);
+  const [isResettingDemo, setIsResettingDemo] = useState(false);
+
+  const handleResetDemoData = () => {
+    setShowResetDemoModal(true);
+  };
+
+  const executeResetDemoData = async () => {
+    setIsResettingDemo(true);
+    try {
+      localStorage.removeItem('rma_portal_notifications_v2');
+      localStorage.removeItem('rma_portal_custom_products');
+      await refreshAllData();
+      setShowResetDemoModal(false);
+      showToast('Sample catalog refreshed.', 'success');
+    } catch (e) {
+      showToast('Failed to reset demo data.', 'error');
+    } finally {
+      setIsResettingDemo(false);
     }
   };
 
@@ -3606,10 +3616,32 @@ export default function App() {
 
   const fetchReports = refreshAllData;
 
+  const toastTimerRef = useRef(null);
+
   const showToast = (text, type = 'success') => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
     setToastMessage({ text, type });
-    setTimeout(() => setToastMessage(null), 5000);
+    toastTimerRef.current = setTimeout(() => {
+      toastTimerRef.current = null;
+      setToastMessage(null);
+    }, 5000);
   };
+
+  useEffect(() => {
+    const onGlobalToast = (e) => {
+      const detail = e?.detail;
+      if (detail?.text) {
+        showToast(detail.text, detail.type || 'info');
+      }
+    };
+    window.addEventListener('rma-toast', onGlobalToast);
+    return () => {
+      window.removeEventListener('rma-toast', onGlobalToast);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const appendStampedItemPhotos = (incomingFiles) => {
     const files = Array.from(incomingFiles || []).filter(Boolean);
@@ -7517,7 +7549,11 @@ export default function App() {
 
       {/* Toast Alert Notification */}
       {toastMessage && (
-        <div role={toastMessage.type === 'error' || toastMessage.type === 'warning' ? 'alert' : 'status'} className="print:hidden fixed top-[68px] right-4 left-4 sm:left-auto sm:max-w-sm z-[120] pointer-events-none animate-in fade-in slide-in-from-top-3">
+        <div
+          data-testid="global-app-toast"
+          role={toastMessage.type === 'error' || toastMessage.type === 'warning' ? 'alert' : 'status'}
+          className="print:hidden fixed top-[68px] right-4 left-4 sm:left-auto sm:max-w-sm z-[180] pointer-events-none animate-in fade-in slide-in-from-top-3"
+        >
           <div className={`pointer-events-auto px-4 py-3 rounded-2xl shadow-xl border text-xs font-bold flex items-center gap-2 ${toastMessage.type === 'error'
             ? 'bg-rose-50 border-rose-300 text-rose-800'
             : toastMessage.type === 'warning'
@@ -7529,10 +7565,34 @@ export default function App() {
             ) : (
               <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
             )}
-            <span>{toastMessage.text}</span>
+            <span className="flex-1">{toastMessage.text}</span>
+            <button
+              type="button"
+              onClick={() => setToastMessage(null)}
+              aria-label="Dismiss notification"
+              className="p-0.5 rounded-lg opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       )}
+
+      {/* Demo Data Reset Confirmation Modal */}
+      <ConfirmActionModal
+        isOpen={showResetDemoModal}
+        onClose={() => { if (!isResettingDemo) setShowResetDemoModal(false); }}
+        onConfirm={executeResetDemoData}
+        title="Reset Demo Data?"
+        subtitle="Reloads local demo notifications and sample catalog items."
+        itemName="Local Demo Cache & Sample Catalog"
+        consequenceText="Clears cached local demo products and notifications in this browser, then refreshes catalog data."
+        tone="warning"
+        icon="rotate"
+        confirmLabel="Reset Demo Data"
+        loadingLabel="Refreshing..."
+        isLoading={isResettingDemo}
+      />
 
       {/* Universal Delete Confirmation Modal */}
       <DeleteConfirmationModal

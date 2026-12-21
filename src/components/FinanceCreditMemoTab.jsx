@@ -58,13 +58,13 @@ export default function FinanceCreditMemoTab({ tickets = [], onUpdateTicket }) {
     if (!selectedTicketId) return;
 
     if (!creditMemoNo.trim()) {
-      alert('Please enter a Credit Memo number.');
+      showToast('Please enter a Credit Memo number.', 'warning');
       return;
     }
 
     const amt = Number(creditAmount);
     if (isNaN(amt) || amt <= 0) {
-      alert('Please enter a valid credit amount in ₱.');
+      showToast('Please enter a valid credit amount in ₱.', 'warning');
       return;
     }
 
@@ -84,14 +84,14 @@ export default function FinanceCreditMemoTab({ tickets = [], onUpdateTicket }) {
       setCreditMemoNo('');
       setCreditAmount('');
     } catch (err) {
-      alert('Error issuing credit memo: ' + err.message);
+      showToast('Error issuing credit memo: ' + err.message, 'error');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const showToast = (msg) => {
-    setToastMessage(msg);
+  const showToast = (msg, type = 'success') => {
+    setToastMessage({ text: msg, type });
     setTimeout(() => setToastMessage(null), 4000);
   };
 
@@ -100,9 +100,24 @@ export default function FinanceCreditMemoTab({ tickets = [], onUpdateTicket }) {
       
       {/* Toast Alert */}
       {toastMessage && (
-        <div className="p-4 bg-emerald-50 dark:bg-emerald-950 border border-emerald-300 dark:border-emerald-500/40 text-emerald-900 dark:text-emerald-200 rounded-2xl flex items-center space-x-3 text-xs sm:text-sm animate-in slide-in-from-top-2 shadow-sm">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          <span className="font-semibold">{toastMessage}</span>
+        <div
+          role={toastMessage.type === 'error' || toastMessage.type === 'warning' ? 'alert' : 'status'}
+          className={`p-4 rounded-2xl border flex items-center space-x-3 text-xs sm:text-sm animate-in slide-in-from-top-2 shadow-sm ${
+            toastMessage.type === 'error'
+              ? 'bg-rose-50 dark:bg-rose-950 border-rose-300 dark:border-rose-500/40 text-rose-900 dark:text-rose-200'
+              : toastMessage.type === 'warning'
+                ? 'bg-amber-50 dark:bg-amber-950 border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-200'
+                : 'bg-emerald-50 dark:bg-emerald-950 border-emerald-300 dark:border-emerald-500/40 text-emerald-900 dark:text-emerald-200'
+          }`}
+        >
+          <CheckCircle2 className={`w-5 h-5 shrink-0 ${
+            toastMessage.type === 'error'
+              ? 'text-rose-600 dark:text-rose-400'
+              : toastMessage.type === 'warning'
+                ? 'text-amber-600 dark:text-amber-400'
+                : 'text-emerald-600 dark:text-emerald-400'
+          }`} />
+          <span className="font-semibold">{typeof toastMessage === 'string' ? toastMessage : toastMessage.text}</span>
         </div>
       )}
 

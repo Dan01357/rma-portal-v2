@@ -30,6 +30,8 @@ import TablePagination from './TablePagination';
 import SupplierInput from './SupplierInput';
 import ProductAutoSuggest from './ProductAutoSuggest';
 import CameraCaptureModal from './CameraCaptureModal';
+import ConfirmActionModal from './ConfirmActionModal';
+import { emitAppToast } from '../utils/appToast';
 import { stampWatermarkOnImage } from '../utils/cameraWatermark';
 import { supabase } from '../supabaseClient';
 
@@ -207,17 +209,24 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
   };
 
   const [deletingId, setDeletingId] = useState(null);
+  const [pendingDeleteItem, setPendingDeleteItem] = useState(null);
 
-  const handleDeletePending = async (item) => {
-    if (!window.confirm(`Are you sure you want to dismiss and delete pending barcode ${item.barcode}?`)) {
-      return;
-    }
+  const handleDeletePending = (item) => {
+    setPendingDeleteItem(item);
+  };
+
+  const executeDeletePending = async () => {
+    const item = pendingDeleteItem;
+    if (!item) return;
     setDeletingId(item.id || item.barcode);
     try {
       await catalogService.deletePendingBarcode(item.barcode, item.id);
+      setPendingDeleteItem(null);
       if (onUpdated) onUpdated();
     } catch (e) {
       console.warn('Failed to delete pending barcode:', e);
+      emitAppToast(e?.message || 'Failed to delete pending barcode.', 'error');
+      setPendingDeleteItem(null);
     } finally {
       setDeletingId(null);
     }
@@ -974,6 +983,22 @@ export default function PendingBarcodesModal({ isOpen, onClose, pendingList = []
             uploadWatermarkedProductFile(files[0]);
           }
         }}
+      />
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingDeleteItem)}
+        onClose={() => { if (!deletingId) setPendingDeleteItem(null); }}
+        onConfirm={executeDeletePending}
+        title="Dismiss & Delete Pending Barcode?"
+        subtitle="Removes this unregistered barcode from the Awaiting SKU queue."
+        itemName={pendingDeleteItem?.barcode || 'Pending Barcode'}
+        itemDetails={pendingDeleteItem?.product_name || pendingDeleteItem?.description || ''}
+        consequenceText="This barcode will be removed from the pending review queue. Existing RMA reports referencing it are not deleted."
+        tone="danger"
+        icon="trash"
+        confirmLabel="Delete Pending Barcode"
+        loadingLabel="Deleting..."
+        isLoading={Boolean(deletingId)}
       />
     </div>
   );

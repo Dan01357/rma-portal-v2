@@ -32,6 +32,7 @@ import {
   Truck
 } from 'lucide-react';
 import { exportSupplierOutboundClaimsToXlsx } from '../utils/exportCsv';
+import { emitAppToast } from '../utils/appToast';
 import { catalogService } from '../services/catalogService';
 import { notificationService, SETTINGS_SYNC_EVENT } from '../services/notificationService';
 import TablePagination from './TablePagination';
@@ -235,7 +236,7 @@ export default function SupplierClaimsTab({
       if (onRefresh) onRefresh();
     } catch (err) {
       console.error('Failed to confirm coworker queue action in SupplierHub:', err);
-      alert(`Could not update status: ${err.message}`);
+      emitAppToast(`Could not update status: ${err.message}`, 'error');
     } finally {
       setUpdatingQueueId(null);
     }
@@ -1740,7 +1741,7 @@ export default function SupplierClaimsTab({
                                     await catalogService.resetReportToPending(r.id, r.rma_number, currentUser?.name || 'Staff');
                                     if (onRefresh) onRefresh();
                                   } catch (e) {
-                                    alert('Could not reset report: ' + e.message);
+                                    emitAppToast('Could not reset report: ' + e.message, 'error');
                                   } finally {
                                     setUpdatingQueueId(null);
                                   }
@@ -2065,7 +2066,7 @@ export default function SupplierClaimsTab({
                             await catalogService.resetReportToPending(r.id, r.rma_number, currentUser?.name || 'Staff');
                             if (onRefresh) onRefresh();
                           } catch (e) {
-                            alert('Could not reset report: ' + e.message);
+                            emitAppToast('Could not reset report: ' + e.message, 'error');
                           } finally {
                             setUpdatingQueueId(null);
                           }

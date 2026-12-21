@@ -18,6 +18,8 @@ import { supabase } from '../supabaseClient';
 import { copyTextSafe } from '../utils/clipboard';
 import { formatDateYmd, formatDateTimeYmdHm } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
+import ConfirmActionModal from './ConfirmActionModal';
+import { emitAppToast } from '../utils/appToast';
 
 const TARGET_SYSTEMS = [
   { id: 'primary', name: 'Primary System (Mine)', role: 'Internal Central System', badge: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' },
@@ -41,6 +43,7 @@ export default function ApiKeysManagementSection() {
   // One-time revealed key
   const [revealedKey, setRevealedKey] = useState(null);
   const [hasCopied, setHasCopied] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState(null); // { mode: 'rotate' | 'revoke', keyItem }
 
   // Load existing API keys
   const loadKeys = async () => {
@@ -113,19 +116,20 @@ export default function ApiKeysManagementSection() {
       await loadKeys();
     } catch (err) {
       console.error('Error generating key:', err);
-      alert('Failed to generate key: ' + err.message);
+      const msg = 'Failed to generate key: ' + err.message;
+      setFeedback({ type: 'error', message: msg });
+      emitAppToast(msg, 'error');
     } finally {
       setActionLoading(null);
     }
   };
 
-  // Rotate a key
-  const handleRotateKey = async (keyItem) => {
-    const confirmRotate = window.confirm(
-      `Are you sure you want to rotate the API key for "${keyItem.name}"?\n\nThe current key (${keyItem.masked_key}) will be immediately revoked and a new secret key will be generated.`
-    );
-    if (!confirmRotate) return;
+  // Rotate a key (opens confirmation modal)
+  const handleRotateKey = (keyItem) => {
+    setPendingConfirm({ mode: 'rotate', keyItem });
+  };
 
+  const executeRotateKey = async (keyItem) => {
     setActionLoading(`rotate-${keyItem.id}`);
     try {
       // Use query parameter which routes cleanly to both index.js and [id].js
@@ -145,6 +149,7 @@ export default function ApiKeysManagementSection() {
         throw new Error(json?.message || `Failed to rotate key (Status ${res.status}): ${text.slice(0, 100)}`);
       }
 
+      setPendingConfirm(null);
       setRevealedKey({
         rawKey: json.apiKey,
         name: keyItem.name,
@@ -155,19 +160,21 @@ export default function ApiKeysManagementSection() {
       await loadKeys();
     } catch (err) {
       console.error('Rotate key error:', err);
-      alert('Failed to rotate key: ' + err.message);
+      const msg = 'Failed to rotate key: ' + err.message;
+      setFeedback({ type: 'error', message: msg });
+      emitAppToast(msg, 'error');
+      setPendingConfirm(null);
     } finally {
       setActionLoading(null);
     }
   };
 
-  // Revoke / Delete a key
-  const handleRevokeKey = async (keyItem) => {
-    const confirmRevoke = window.confirm(
-      `Are you sure you want to permanently revoke and delete the API key for "${keyItem.name}"? Any system currently using this key will immediately receive 401 Unauthorized.`
-    );
-    if (!confirmRevoke) return;
+  // Revoke / Delete a key (opens confirmation modal)
+  const handleRevokeKey = (keyItem) => {
+    setPendingConfirm({ mode: 'revoke', keyItem });
+  };
 
+  const executeRevokeKey = async (keyItem) => {
     setActionLoading(`revoke-${keyItem.id}`);
     try {
       const res = await fetch(`/api/v1/api-keys?id=${encodeURIComponent(keyItem.id)}`, {
@@ -194,12 +201,16 @@ export default function ApiKeysManagementSection() {
         }
       }
 
+      setPendingConfirm(null);
       await loadKeys();
       setFeedback({ type: 'success', message: `API Key for ${keyItem.name} revoked successfully.` });
       setTimeout(() => setFeedback(null), 4000);
     } catch (err) {
       console.error('Revoke key error:', err);
-      alert('Failed to revoke key: ' + err.message);
+      const msg = 'Failed to revoke key: ' + err.message;
+      setFeedback({ type: 'error', message: msg });
+      emitAppToast(msg, 'error');
+      setPendingConfirm(null);
     } finally {
       setActionLoading(null);
     }
@@ -593,6 +604,33 @@ export default function ApiKeysManagementSection() {
           </div>
         </div>
       )}
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingConfirm)}
+        onClose={() => { if (!actionLoading) setPendingConfirm(null); }}
+        onConfirm={() => {
+          if (!pendingConfirm?.keyItem) return;
+          if (pendingConfirm.mode === 'rotate') {
+            executeRotateKey(pendingConfirm.keyItem);
+          } else {
+            executeRevokeKey(pendingConfirm.keyItem);
+          }
+        }}
+        title={pendingConfirm?.mode === 'rotate' ? 'Rotate API Key?' : 'Revoke & Delete API Key?'}
+        subtitle={pendingConfirm?.mode === 'rotate'
+          ? 'Generates a new secret key and replaces the active credential.'
+          : 'Permanently removes this API key from the portal.'}
+        itemName={pendingConfirm?.keyItem?.name || ''}
+        itemDetails={pendingConfirm?.keyItem?.masked_key ? `Current key: ${pendingConfirm.keyItem.masked_key}` : ''}
+        consequenceText={pendingConfirm?.mode === 'rotate'
+          ? 'The current key will be immediately revoked and a new secret key will be generated.'
+          : 'Any connected system using this key will immediately receive 401 Unauthorized.'}
+        tone={pendingConfirm?.mode === 'rotate' ? 'warning' : 'danger'}
+        icon={pendingConfirm?.mode === 'rotate' ? 'rotate' : 'trash'}
+        confirmLabel={pendingConfirm?.mode === 'rotate' ? 'Rotate Key' : 'Revoke & Delete Key'}
+        loadingLabel={pendingConfirm?.mode === 'rotate' ? 'Rotating...' : 'Revoking...'}
+        isLoading={Boolean(actionLoading)}
+      />
     </div>
   );
 }

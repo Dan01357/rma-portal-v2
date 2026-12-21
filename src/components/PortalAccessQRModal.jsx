@@ -20,12 +20,14 @@ import { downloadPortalPosterPng, downloadQrCodePng, printPortalPoster } from '.
 import { printIsolatedElement } from '../utils/printIsolatedElement';
 import { copyTextSafe } from '../utils/clipboard';
 import { formatSaveFileTimestamp } from '../utils/rmaHelpers';
+import { emitAppToast } from '../utils/appToast';
 
 export default function PortalAccessQRModal({ isOpen, onClose }) {
   const [isCopied, setIsCopied] = useState(false);
   const [isDownloadingPoster, setIsDownloadingPoster] = useState(false);
   const [isDownloadingQr, setIsDownloadingQr] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
+  const [errorNotice, setErrorNotice] = useState('');
 
   if (!isOpen) return null;
 
@@ -40,6 +42,7 @@ export default function PortalAccessQRModal({ isOpen, onClose }) {
   };
 
   const handleDownloadPoster = async () => {
+    setErrorNotice('');
     setIsDownloadingPoster(true);
     try {
       await downloadPortalPosterPng({
@@ -49,13 +52,16 @@ export default function PortalAccessQRModal({ isOpen, onClose }) {
       });
     } catch (err) {
       console.error('Error downloading poster:', err);
-      alert('Failed to generate poster. You can use browser print as an alternative.');
+      const msg = 'Failed to generate poster. You can use browser print as an alternative.';
+      setErrorNotice(msg);
+      emitAppToast(msg, 'error');
     } finally {
       setIsDownloadingPoster(false);
     }
   };
 
   const handleDownloadQr = async () => {
+    setErrorNotice('');
     setIsDownloadingQr(true);
     try {
       await downloadQrCodePng({
@@ -67,7 +73,9 @@ export default function PortalAccessQRModal({ isOpen, onClose }) {
       });
     } catch (err) {
       console.error('Error downloading QR code:', err);
-      alert('Failed to download QR code image.');
+      const msg = 'Failed to download QR code image.';
+      setErrorNotice(msg);
+      emitAppToast(msg, 'error');
     } finally {
       setIsDownloadingQr(false);
     }
@@ -133,6 +141,19 @@ export default function PortalAccessQRModal({ isOpen, onClose }) {
 
         {/* Modal Body */}
         <div className="p-4 sm:p-6 space-y-5 overflow-y-auto overscroll-contain flex-1">
+          {errorNotice && (
+            <div role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-center justify-between gap-2">
+              <span>{errorNotice}</span>
+              <button
+                type="button"
+                onClick={() => setErrorNotice('')}
+                className="p-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-900/50 cursor-pointer"
+                aria-label="Dismiss error"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
           
           {/* Main Card: QR Code & Live Portal URL */}
           <div id="portal-access-qr-card" className="p-5 sm:p-6 bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-3xl flex flex-col items-center text-center space-y-4">

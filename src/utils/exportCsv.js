@@ -20,6 +20,7 @@ import {
 import { getCleanHumanWorkflowStatus } from './followUpWorkflow.js';
 import { resolveCanonicalSupplierName } from './supplierIntegrity.js';
 import { downloadTableXlsx } from './exportXlsx.js';
+import { emitAppToast } from './appToast.js';
 
 function getWorkflowExportFields(r, savedProducts = []) {
   const statusInfo = getCleanHumanWorkflowStatus(r, savedProducts);
@@ -135,8 +136,8 @@ function inferTestMode(records, explicitIsTestMode) {
  */
 export async function exportRMAReportsToXlsx(reports, filename = null, savedProducts = [], isTestMode = undefined) {
   if (!reports || reports.length === 0) {
-    alert('No reports available to export.');
-    return;
+    emitAppToast('No reports available to export.', 'warning');
+    return false;
   }
 
   const testActive = inferTestMode(reports, isTestMode);
@@ -258,8 +259,8 @@ export async function exportRMAReportsToXlsx(reports, filename = null, savedProd
  */
 export async function exportCustomerInboundRMAsToXlsx(reports, filename = null, savedProducts = [], isTestMode = undefined) {
   if (!reports || reports.length === 0) {
-    alert('No customer return reports available to export.');
-    return;
+    emitAppToast('No customer return reports available to export.', 'warning');
+    return false;
   }
 
   const testActive = inferTestMode(reports, isTestMode);
@@ -374,8 +375,8 @@ export async function exportCustomerInboundRMAsToXlsx(reports, filename = null, 
  */
 export async function exportSupplierOutboundClaimsToXlsx(reports, filename = null, savedProducts = [], isTestMode = undefined) {
   if (!reports || reports.length === 0) {
-    alert('No supplier outbound claims available to export.');
-    return;
+    emitAppToast('No supplier outbound claims available to export.', 'warning');
+    return false;
   }
 
   const testActive = inferTestMode(reports, isTestMode);
@@ -487,8 +488,8 @@ export async function exportSupplierOutboundClaimsToXlsx(reports, filename = nul
  */
 export async function exportCreditMemosToXlsx(memos, filename = null, isTestMode = undefined) {
   if (!memos || memos.length === 0) {
-    alert('No credit memos available to export.');
-    return;
+    emitAppToast('No credit memos available to export.', 'warning');
+    return false;
   }
 
   const testActive = inferTestMode(memos, isTestMode);

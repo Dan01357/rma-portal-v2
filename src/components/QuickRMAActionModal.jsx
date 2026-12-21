@@ -54,6 +54,8 @@ import {
 } from '../utils/receivingLookupHelpers';
 import SupplierFollowUpModal from './SupplierFollowUpModal';
 import WarehouseReceivingInspectorModal from './WarehouseReceivingInspectorModal';
+import ConfirmActionModal from './ConfirmActionModal';
+import { emitAppToast } from '../utils/appToast';
 import FollowUpTimelineCard from './FollowUpTimelineCard';
 import EmailChipInput from './EmailChipInput';
 import { getCleanHumanWorkflowStatus, normalizeSupplierGroupKey } from '../utils/followUpWorkflow';
@@ -183,6 +185,7 @@ export default function QuickRMAActionModal({
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpFeedback, setFollowUpFeedback] = useState(null);
   const [isFollowUpBusy, setIsFollowUpBusy] = useState(false);
+  const [showResetTimelineConfirm, setShowResetTimelineConfirm] = useState(false);
 
   // Partial Triage & Line Item Split State
   const [isSplitting, setIsSplitting] = useState(false);
@@ -497,7 +500,7 @@ export default function QuickRMAActionModal({
       if (onReportUpdated) {
         onReportUpdated(revertedReport);
       }
-      alert(`Could not switch return type: ${err.message}`);
+      emitAppToast(`Could not switch return type: ${err.message}`, 'error');
     } finally {
       setIsUpdatingType(false);
     }
@@ -574,7 +577,7 @@ export default function QuickRMAActionModal({
     const p2Qty = totalQty - p1Qty;
 
     if (isNaN(p1Qty) || p1Qty < 1 || p2Qty < 1 || p1Qty + p2Qty !== totalQty) {
-      alert(`Invalid split quantities. Part 1 must be between 1 and ${Math.max(1, totalQty - 1)}.`);
+      emitAppToast(`Invalid split quantities. Part 1 must be between 1 and ${Math.max(1, totalQty - 1)}.`, 'warning');
       return;
     }
 
@@ -717,7 +720,7 @@ export default function QuickRMAActionModal({
       window.dispatchEvent(new CustomEvent('rma-data-changed', { detail: { type: 'item-split', parentId: report.id, childId: newChild?.id } }));
     } catch (err) {
       console.error('Failed to execute split:', err);
-      alert(`Split failed: ${err.message}`);
+      emitAppToast(`Split failed: ${err.message}`, 'error');
     } finally {
       setIsExecutingSplit(false);
     }
@@ -1497,7 +1500,7 @@ export default function QuickRMAActionModal({
       } catch { }
     } catch (e) {
       console.error('Failed to update commercial document and AI details:', e);
-      alert('Failed to save updated details: ' + (e?.message || e));
+      emitAppToast('Failed to save updated details: ' + (e?.message || e), 'error');
     } finally {
       setIsSavingAiDetails(false);
     }
@@ -2093,7 +2096,7 @@ export default function QuickRMAActionModal({
                                       } catch { }
                                     } catch (swCatch) {
                                       console.error('Failed to switch receiving supplier:', swCatch);
-                                      alert('Failed to switch supplier: ' + (swCatch?.message || swCatch));
+                                      emitAppToast('Failed to switch supplier: ' + (swCatch?.message || swCatch), 'error');
                                     } finally {
                                       setIsQuickSwitchingSupplier(false);
                                     }
@@ -3868,42 +3871,9 @@ export default function QuickRMAActionModal({
                         <button
                           type="button"
                           disabled={isFollowUpBusy}
-                          onClick={async () => {
+                          onClick={() => {
                             if (!report) return;
-                            const confirmMsg = isSupplierStream
-                              ? `Reset the full 4-step workflow timeline, 10-calendar-day countdown, and disposition outcome for ${report.rma_number} back to Pending?`
-                              : `Reset the Customer Return workflow and resolution status for ${report.rma_number} back to Pending?`;
-                            if (
-                              typeof window !== 'undefined' &&
-                              !window.confirm(confirmMsg)
-                            ) {
-                              return;
-                            }
-                            setIsFollowUpBusy(true);
-                            setFollowUpFeedback(null);
-                            try {
-                              const updated = await catalogService.resetReportToPending(
-                                report.id,
-                                report.rma_number,
-                                verifiedAdmin?.name || currentUser?.name || 'Admin'
-                              );
-                              setReport(updated);
-                              onReportUpdated?.(updated);
-                              onRefresh?.(updated);
-                              setFollowUpFeedback({
-                                type: 'success',
-                                text: isSupplierStream
-                                  ? `Timeline, 10-day countdown & disposition outcome reset to Pending for ${report.rma_number}.`
-                                  : `Customer return workflow reset to Pending for ${report.rma_number}.`
-                              });
-                            } catch (e) {
-                              setFollowUpFeedback({
-                                type: 'error',
-                                text: e?.message || 'Failed resetting timeline to Pending.'
-                              });
-                            } finally {
-                              setIsFollowUpBusy(false);
-                            }
+                            setShowResetTimelineConfirm(true);
                           }}
                           className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
                           title={isSupplierStream
@@ -3979,6 +3949,55 @@ export default function QuickRMAActionModal({
         onClose={() => setReceivingInspectorState((prev) => ({ ...prev, open: false }))}
         initialMode={receivingInspectorState.mode}
         initialQuery={receivingInspectorState.query}
+      />
+
+      <ConfirmActionModal
+        isOpen={showResetTimelineConfirm}
+        onClose={() => { if (!isFollowUpBusy) setShowResetTimelineConfirm(false); }}
+        onConfirm={async () => {
+          if (!report) return;
+          setIsFollowUpBusy(true);
+          setFollowUpFeedback(null);
+          try {
+            const updated = await catalogService.resetReportToPending(
+              report.id,
+              report.rma_number,
+              verifiedAdmin?.name || currentUser?.name || 'Admin'
+            );
+            setReport(updated);
+            onReportUpdated?.(updated);
+            onRefresh?.(updated);
+            setShowResetTimelineConfirm(false);
+            setFollowUpFeedback({
+              type: 'success',
+              text: isSupplierStream
+                ? `Timeline, 10-day countdown & disposition outcome reset to Pending for ${report.rma_number}.`
+                : `Customer return workflow reset to Pending for ${report.rma_number}.`
+            });
+          } catch (e) {
+            setShowResetTimelineConfirm(false);
+            setFollowUpFeedback({
+              type: 'error',
+              text: e?.message || 'Failed resetting timeline to Pending.'
+            });
+          } finally {
+            setIsFollowUpBusy(false);
+          }
+        }}
+        title={isSupplierStream ? 'Reset 4-Step Workflow Timeline?' : 'Reset Customer Return to Pending?'}
+        subtitle={isSupplierStream
+          ? 'Resets the 10-calendar-day countdown and disposition/pickup outcome.'
+          : 'Clears dispatch, arrival, and resolution logs back to Pending.'}
+        itemName={report?.rma_number || 'Selected RMA'}
+        itemDetails={report?.product_name || ''}
+        consequenceText={isSupplierStream
+          ? 'Clears disposition and pickup logs back to Pending while preserving supplier name and emails.'
+          : 'Clears dispatch, arrival, and resolution logs back to Pending while preserving customer and branch details.'}
+        tone="warning"
+        icon="rotate"
+        confirmLabel={isSupplierStream ? 'Reset Timeline' : 'Reset to Pending'}
+        loadingLabel="Resetting..."
+        isLoading={isFollowUpBusy}
       />
     </div>
   );

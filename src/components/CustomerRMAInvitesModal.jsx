@@ -34,6 +34,8 @@ import { notificationService } from '../services/notificationService';
 import { copyTextSafe } from '../utils/clipboard';
 import { formatDateTimeYmdHm } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
+import ConfirmActionModal from './ConfirmActionModal';
+import { emitAppToast } from '../utils/appToast';
 
 const PRESET_EXPIRIES = [
   { label: '15 Mins', num: 15, unit: 'minutes' },
@@ -231,9 +233,13 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
     setTimeout(() => setCopiedToken(null), 2500);
   };
 
+  const [pendingConfirm, setPendingConfirm] = useState(null); // { mode: 'revoke' | 'delete', token, inv }
+  const [isConfirmBusy, setIsConfirmBusy] = useState(false);
+
   const handleSendEmail = async (inv) => {
     if (!canManageInvites) return;
     setIsSendingEmail(true);
+    setErrorMessage(null);
     try {
       await inviteService.sendInviteEmail(inv, inviteExtraRecipients);
       const extras = [
@@ -242,43 +248,56 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
       ].filter(Boolean);
       showToast(`Invite emailed to ${inv.authorized_email}${extras.length > 0 ? ` (+ ${extras.length} extra CC)` : ''}!`);
     } catch (err) {
-      alert(`Could not send email: ${err.message}`);
+      const msg = `Could not send email: ${err.message}`;
+      setErrorMessage(msg);
+      emitAppToast(msg, 'error');
     } finally {
       setIsSendingEmail(false);
     }
   };
 
-  const handleRevoke = async (token) => {
+  const handleRevoke = (token) => {
     if (!canManageInvites) return;
-    if (!window.confirm('Are you sure you want to revoke this authorization link? Access will be blocked immediately.')) {
-      return;
-    }
+    setPendingConfirm({ mode: 'revoke', token });
+  };
+
+  const executeRevoke = async (token) => {
+    setIsConfirmBusy(true);
+    setErrorMessage(null);
     loadSeqRef.current += 1;
     setInvites((prev) =>
       prev.map((inv) => ((inv.token === token || inv.id === token) ? { ...inv, status: 'revoked' } : inv))
     );
-    showToast('Invite link revoked.');
     if (generatedInvite?.token === token) {
       setGeneratedInvite(null);
     }
     try {
       await inviteService.revokeInvite(token);
+      setPendingConfirm(null);
+      showToast('Invite link revoked.');
       loadInvites();
     } catch (err) {
-      alert(`Failed to revoke invite: ${err.message}`);
+      const msg = `Failed to revoke invite: ${err.message}`;
+      setErrorMessage(msg);
+      emitAppToast(msg, 'error');
+      setPendingConfirm(null);
       loadInvites();
+    } finally {
+      setIsConfirmBusy(false);
     }
   };
 
-  const handleDelete = async (inv) => {
+  const handleDelete = (inv) => {
     if (!canDeleteInvites || !inv) return;
-    const email = inv.authorized_email || 'this recipient';
-    if (!window.confirm(`Permanently delete RMA invite record for ${email}? This will invalidate any associated private return links.`)) {
-      return;
-    }
+    setPendingConfirm({ mode: 'delete', inv });
+  };
 
+  const executeDelete = async (inv) => {
+    if (!inv) return;
     const tokenKey = inv.token || inv.id;
+    setIsConfirmBusy(true);
     setDeletingToken(tokenKey);
+    setErrorMessage(null);
     loadSeqRef.current += 1;
     setInvites((prev) =>
       prev.filter((item) => !((inv.token && item.token === inv.token) || (inv.id && item.id === inv.id)))
@@ -288,13 +307,18 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
     }
     try {
       await inviteService.deleteInvite(tokenKey);
+      setPendingConfirm(null);
       showToast('Invite record deleted successfully.');
       loadInvites();
     } catch (err) {
-      alert(`Failed to delete invite: ${err.message}`);
+      const msg = `Failed to delete invite: ${err.message}`;
+      setErrorMessage(msg);
+      emitAppToast(msg, 'error');
+      setPendingConfirm(null);
       loadInvites();
     } finally {
       setDeletingToken(null);
+      setIsConfirmBusy(false);
     }
   };
 
@@ -1234,6 +1258,34 @@ export default function CustomerRMAInvitesModal({ isOpen, onClose, currentUser, 
         )}
 
       </div>
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingConfirm)}
+        onClose={() => { if (!isConfirmBusy) setPendingConfirm(null); }}
+        onConfirm={() => {
+          if (!pendingConfirm) return;
+          if (pendingConfirm.mode === 'revoke') {
+            executeRevoke(pendingConfirm.token);
+          } else {
+            executeDelete(pendingConfirm.inv);
+          }
+        }}
+        title={pendingConfirm?.mode === 'revoke' ? 'Revoke Authorization Link?' : 'Delete RMA Invite Record?'}
+        subtitle={pendingConfirm?.mode === 'revoke'
+          ? 'Immediately disables portal access for this invite token.'
+          : 'Permanently deletes this invite record from history.'}
+        itemName={pendingConfirm?.mode === 'delete'
+          ? (pendingConfirm?.inv?.authorized_email || 'Selected Invite Recipient')
+          : 'Customer / RMA Authorization Link'}
+        consequenceText={pendingConfirm?.mode === 'revoke'
+          ? 'Access using this link will be blocked immediately.'
+          : 'This will invalidate any associated private return links and cannot be undone.'}
+        tone={pendingConfirm?.mode === 'revoke' ? 'warning' : 'danger'}
+        icon={pendingConfirm?.mode === 'revoke' ? 'shield' : 'trash'}
+        confirmLabel={pendingConfirm?.mode === 'revoke' ? 'Revoke Link' : 'Delete Invite'}
+        loadingLabel={pendingConfirm?.mode === 'revoke' ? 'Revoking...' : 'Deleting...'}
+        isLoading={isConfirmBusy}
+      />
     </div>
   );
 }

@@ -31,7 +31,7 @@ export default function DeleteConfirmationModal({
   return (
     <div
       data-testid="delete-confirmation-modal"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/65 backdrop-blur-sm animate-in fade-in"
+      className="fixed inset-0 z-[160] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/65 backdrop-blur-sm animate-in fade-in"
       onClick={() => { if (!isDeleting && onClose) onClose(); }}
     >
       <div 

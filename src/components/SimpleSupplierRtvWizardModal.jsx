@@ -44,6 +44,7 @@ import EmailChipInput from './EmailChipInput';
 import FollowUpTimelineCard from './FollowUpTimelineCard';
 import PhotoQueueThumbnails from './PhotoQueueThumbnails';
 import MissingUnitPriceGuardCard from './MissingUnitPriceGuardCard';
+import ConfirmActionModal from './ConfirmActionModal';
 import {
   findMissingUnitPriceItems,
   isAccountingFormDisposition,
@@ -389,6 +390,7 @@ export default function SimpleSupplierRtvWizardModal({
   const [isForwardingToRtv, setIsForwardingToRtv] = useState(false);
   const [rtvLinkFeedback, setRtvLinkFeedback] = useState('');
   const [isResettingTimeline, setIsResettingTimeline] = useState(false);
+  const [showResetTimelineConfirm, setShowResetTimelineConfirm] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [emailWarning, setEmailWarning] = useState('');
@@ -2182,40 +2184,10 @@ export default function SimpleSupplierRtvWizardModal({
                 compact={true}
                 defaultCollapsed={true}
                 isResettingTimeline={isResettingTimeline}
-                onResetTimeline={async () => {
+                onResetTimeline={() => {
                   const targets = workingBatchReports.filter(Boolean);
                   if (targets.length === 0) return;
-                  const labelList = targets.map((r) => r.rma_number || r.rmaNumber).filter(Boolean).join(', ');
-                  if (
-                    typeof window !== 'undefined' &&
-                    !window.confirm(`Reset the full 4-step workflow timeline, 10-calendar-day countdown, and disposition/pickup outcome for ${labelList || 'this RMA'} back to Pending?`)
-                  ) {
-                    return;
-                  }
-                  setIsResettingTimeline(true);
-                  setErrorMsg('');
-                  try {
-                    const actor = String(activeUser?.name || processedBy || 'Staff').trim();
-                    const updatedList = [];
-                    for (const rep of targets) {
-                      const updated = await catalogService.resetReportToPending(rep.id, rep.rma_number || rep.rmaNumber, actor);
-                      updatedList.push(updated);
-                    }
-                    setWizardReports(updatedList);
-                    setSavedReport(null);
-                    setSavedBatchReports(null);
-                    setSelectedOption(null);
-                    setExistingClaimNumber(null);
-                    setDriverName('');
-                    setDriverLicenseNo('');
-                    setTruckPlate('');
-                    setStep('choose');
-                    onSuccess?.(updatedList.length > 1 ? updatedList : updatedList[0]);
-                  } catch (err) {
-                    setErrorMsg(err?.message || 'Failed resetting timeline to Pending.');
-                  } finally {
-                    setIsResettingTimeline(false);
-                  }
+                  setShowResetTimelineConfirm(true);
                 }}
               />
             )}
@@ -3271,6 +3243,50 @@ export default function SimpleSupplierRtvWizardModal({
             handleSelectPhotos(cameraSlotKey, files);
           }
         }}
+      />
+
+      <ConfirmActionModal
+        isOpen={showResetTimelineConfirm}
+        onClose={() => { if (!isResettingTimeline) setShowResetTimelineConfirm(false); }}
+        onConfirm={async () => {
+          const targets = workingBatchReports.filter(Boolean);
+          if (targets.length === 0) return;
+          setIsResettingTimeline(true);
+          setErrorMsg('');
+          try {
+            const actor = String(activeUser?.name || processedBy || 'Staff').trim();
+            const updatedList = [];
+            for (const rep of targets) {
+              const updated = await catalogService.resetReportToPending(rep.id, rep.rma_number || rep.rmaNumber, actor);
+              updatedList.push(updated);
+            }
+            setWizardReports(updatedList);
+            setSavedReport(null);
+            setSavedBatchReports(null);
+            setSelectedOption(null);
+            setExistingClaimNumber(null);
+            setDriverName('');
+            setDriverLicenseNo('');
+            setTruckPlate('');
+            setStep('choose');
+            setShowResetTimelineConfirm(false);
+            onSuccess?.(updatedList.length > 1 ? updatedList : updatedList[0]);
+          } catch (err) {
+            setShowResetTimelineConfirm(false);
+            setErrorMsg(err?.message || 'Failed resetting timeline to Pending.');
+          } finally {
+            setIsResettingTimeline(false);
+          }
+        }}
+        title="Reset 4-Step Workflow Timeline?"
+        subtitle="Resets the 10-calendar-day countdown and disposition/pickup outcome back to Pending."
+        itemName={workingBatchReports.filter(Boolean).map((r) => r.rma_number || r.rmaNumber).filter(Boolean).join(', ') || 'Selected RMA'}
+        consequenceText="Clears disposition and pickup logs back to Pending while preserving supplier name and emails."
+        tone="warning"
+        icon="rotate"
+        confirmLabel="Reset Timeline"
+        loadingLabel="Resetting..."
+        isLoading={isResettingTimeline}
       />
     </>
   );

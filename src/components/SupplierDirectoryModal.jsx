@@ -20,6 +20,7 @@ import {
   supplierDirectoryService,
   SUPPLIER_DIRECTORY_EVENT
 } from '../services/supplierDirectoryService';
+import ConfirmActionModal from './ConfirmActionModal';
 import {
   getExternalEmailConfigStorageKey,
   parseExternalEmailConfig
@@ -260,21 +261,30 @@ export default function SupplierDirectoryModal({
     }
   };
 
-  const handleDelete = async (contact) => {
+  const [pendingDeleteContact, setPendingDeleteContact] = useState(null);
+
+  const handleDelete = (contact) => {
     if (!canDeleteDirectory) {
       setFeedback({ type: 'error', message: 'Only Admin or Super Admin can delete supplier contacts.' });
       return;
     }
-    if (!window.confirm(`Delete "${contact.supplier_name}" from ${modeIsTest ? 'Sandbox ' : ''}Supplier Emails Directory?`)) return;
+    setPendingDeleteContact(contact);
+  };
+
+  const executeDeleteContact = async () => {
+    const contact = pendingDeleteContact;
+    if (!contact) return;
     setDeletingId(contact.id || contact.supplier_name);
     setFeedback(null);
     try {
       const updatedList = await supplierDirectoryService.deleteContact(contact.id || contact.supplier_name, { isTestMode: modeIsTest });
       setContacts(updatedList);
+      setPendingDeleteContact(null);
       const msg = `Removed "${contact.supplier_name}" from directory.`;
       setFeedback({ type: 'success', message: msg });
       onShowToast?.(msg, 'success');
     } catch (err) {
+      setPendingDeleteContact(null);
       setFeedback({ type: 'error', message: err?.message || 'Failed deleting supplier contact.' });
     } finally {
       setDeletingId(null);
@@ -813,6 +823,25 @@ export default function SupplierDirectoryModal({
           )}
         </div>
       </div>
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingDeleteContact)}
+        onClose={() => { if (!deletingId) setPendingDeleteContact(null); }}
+        onConfirm={executeDeleteContact}
+        title="Delete Supplier Contact?"
+        subtitle={`Removes this vendor from the ${modeIsTest ? 'Sandbox' : 'Live'} Supplier Emails Directory.`}
+        itemName={pendingDeleteContact?.supplier_name || ''}
+        itemDetails={pendingDeleteContact?.email_to || ''}
+        consequenceText="Future supplier RTV alerts and follow-ups will no longer auto-fill this vendor's email or mobile."
+        scopeBadge={modeIsTest
+          ? { label: 'SANDBOX DIRECTORY', tone: 'amber' }
+          : { label: 'LIVE DIRECTORY', tone: 'emerald' }}
+        tone="danger"
+        icon="trash"
+        confirmLabel="Delete Supplier"
+        loadingLabel="Deleting..."
+        isLoading={Boolean(deletingId)}
+      />
     </div>
   );
 }

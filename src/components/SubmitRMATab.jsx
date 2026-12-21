@@ -204,7 +204,7 @@ export default function SubmitRMATab({
   // GPS Grabber
   const handleGrabGps = () => {
     if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser.');
+      showBannerNotification('Geolocation is not supported by your browser.', 'warning');
       return;
     }
     setIsGpsLoading(true);
@@ -280,12 +280,12 @@ export default function SubmitRMATab({
     e.preventDefault();
 
     if (!selectedProduct) {
-      alert('Please scan or select a product first in Step 1.');
+      showBannerNotification('Please scan or select a product first in Step 1.', 'warning');
       return;
     }
 
     if (!formData.customerName.trim()) {
-      alert('Please enter the Customer / Store Name.');
+      showBannerNotification('Please enter the Customer / Store Name.', 'warning');
       return;
     }
 
@@ -363,7 +363,7 @@ export default function SubmitRMATab({
       showBannerNotification(`Ticket ${newTicket.id} created successfully!`, 'success');
     } catch (err) {
       console.error('Error creating RMA ticket:', err);
-      alert('Error saving ticket: ' + (err.message || 'Unknown error'));
+      showBannerNotification('Error saving ticket: ' + (err.message || 'Unknown error'), 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -377,6 +377,8 @@ export default function SubmitRMATab({
         <div className={`p-4 rounded-2xl border flex items-center space-x-3 text-sm shadow-md transition-all animate-in slide-in-from-top-2 duration-200 ${
           statusNotification.type === 'success' 
             ? 'bg-emerald-50 dark:bg-emerald-950/80 border-emerald-300 dark:border-emerald-500/40 text-emerald-900 dark:text-emerald-200' 
+            : statusNotification.type === 'error'
+            ? 'bg-rose-50 dark:bg-rose-950/80 border-rose-300 dark:border-rose-500/40 text-rose-900 dark:text-rose-200'
             : statusNotification.type === 'warning'
             ? 'bg-amber-50 dark:bg-amber-950/80 border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-200'
             : 'bg-blue-50 dark:bg-brand-950/80 border-blue-300 dark:border-brand-500/40 text-blue-900 dark:text-brand-200'
@@ -384,7 +386,7 @@ export default function SubmitRMATab({
           {statusNotification.type === 'success' ? (
             <CheckCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
           ) : (
-            <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <AlertTriangle className={`w-5 h-5 shrink-0 ${statusNotification.type === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`} />
           )}
           <span className="font-semibold">{statusNotification.msg}</span>
         </div>

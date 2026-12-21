@@ -20,6 +20,7 @@ import {
   customerDirectoryService,
   CUSTOMER_DIRECTORY_EVENT
 } from '../services/customerDirectoryService';
+import ConfirmActionModal from './ConfirmActionModal';
 import {
   normalizePhMobileNumber,
   formatPhMobileDisplay
@@ -290,18 +291,19 @@ export default function CustomerDirectoryModal({
     }
   };
 
-  const handleDelete = async (contact) => {
+  const [pendingDeleteContact, setPendingDeleteContact] = useState(null);
+
+  const handleDelete = (contact) => {
     if (!canDeleteDirectory) {
       setFeedback({ type: 'error', message: 'Only Admin or Super Admin can delete customer contacts.' });
       return;
     }
-    if (
-      !window.confirm(
-        `Delete "${contact.customer_name}" from ${modeIsTest ? 'Sandbox ' : ''}Customer Directory?`
-      )
-    ) {
-      return;
-    }
+    setPendingDeleteContact(contact);
+  };
+
+  const executeDeleteContact = async () => {
+    const contact = pendingDeleteContact;
+    if (!contact) return;
     setDeletingId(contact.id || contact.customer_name);
     setFeedback(null);
     try {
@@ -310,10 +312,12 @@ export default function CustomerDirectoryModal({
         { isTestMode: modeIsTest }
       );
       setContacts(updatedList);
+      setPendingDeleteContact(null);
       const msg = `Removed "${contact.customer_name}" from Customer Directory.`;
       setFeedback({ type: 'success', message: msg });
       onShowToast?.(msg, 'success');
     } catch (err) {
+      setPendingDeleteContact(null);
       setFeedback({ type: 'error', message: err?.message || 'Failed deleting customer contact.' });
     } finally {
       setDeletingId(null);
@@ -949,6 +953,25 @@ export default function CustomerDirectoryModal({
           )}
         </div>
       </div>
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingDeleteContact)}
+        onClose={() => { if (!deletingId) setPendingDeleteContact(null); }}
+        onConfirm={executeDeleteContact}
+        title="Delete Customer Contact?"
+        subtitle={`Removes this contact from the ${modeIsTest ? 'Sandbox' : 'Live'} Customer Directory.`}
+        itemName={pendingDeleteContact?.customer_name || ''}
+        itemDetails={pendingDeleteContact?.email_to || ''}
+        consequenceText="Future customer dispatches and credit memos will no longer auto-fill this contact's email or mobile."
+        scopeBadge={modeIsTest
+          ? { label: 'SANDBOX DIRECTORY', tone: 'amber' }
+          : { label: 'LIVE DIRECTORY', tone: 'emerald' }}
+        tone="danger"
+        icon="trash"
+        confirmLabel="Delete Contact"
+        loadingLabel="Deleting..."
+        isLoading={Boolean(deletingId)}
+      />
     </div>
   );
 }

@@ -23,6 +23,8 @@ import {
 import { pinRequestService, isTestPinRequest } from '../services/pinRequestService';
 import { accessKeyService } from '../services/accessKeyService';
 import { formatDateTimeYmdHm } from '../utils/rmaHelpers';
+import ConfirmActionModal from './ConfirmActionModal';
+import { emitAppToast } from '../utils/appToast';
 
 export default function PinRequestsQueueModal({
   isOpen,
@@ -257,13 +259,26 @@ export default function PinRequestsQueueModal({
   };
 
   // Delete Handler
-  const handleDelete = async (requestId) => {
-    if (!window.confirm('Delete this request from history?')) return;
+  const [pendingDeleteRequestId, setPendingDeleteRequestId] = useState(null);
+  const [isDeletingRequest, setIsDeletingRequest] = useState(false);
+
+  const handleDelete = (requestId) => {
+    setPendingDeleteRequestId(requestId);
+  };
+
+  const executeDeleteRequest = async () => {
+    if (!pendingDeleteRequestId) return;
+    setIsDeletingRequest(true);
     try {
-      await pinRequestService.deleteRequest(requestId);
+      await pinRequestService.deleteRequest(pendingDeleteRequestId);
+      setPendingDeleteRequestId(null);
       await loadData();
     } catch (err) {
       console.error('Delete request error:', err);
+      emitAppToast(err?.message || 'Failed to delete PIN request.', 'error');
+      setPendingDeleteRequestId(null);
+    } finally {
+      setIsDeletingRequest(false);
     }
   };
 
@@ -735,6 +750,21 @@ export default function PinRequestsQueueModal({
         </div>
 
       </div>
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingDeleteRequestId)}
+        onClose={() => { if (!isDeletingRequest) setPendingDeleteRequestId(null); }}
+        onConfirm={executeDeleteRequest}
+        title="Delete PIN Request?"
+        subtitle="Permanently removes this authorization request from history."
+        itemName="PIN Access Request Record"
+        consequenceText="This action cannot be undone."
+        tone="danger"
+        icon="trash"
+        confirmLabel="Delete Request"
+        loadingLabel="Deleting..."
+        isLoading={isDeletingRequest}
+      />
     </div>
   );
 }

@@ -30,6 +30,8 @@ import { downloadPortalPosterPng, downloadQrCodePng, printPortalPoster } from '.
 import { printIsolatedElement } from '../utils/printIsolatedElement';
 import { copyTextSafe } from '../utils/clipboard';
 import { formatSaveFileTimestamp } from '../utils/rmaHelpers';
+import ConfirmActionModal from './ConfirmActionModal';
+import { emitAppToast } from '../utils/appToast';
 
 export function formatDurationLabel(hours) {
   const h = Number(hours || 0);
@@ -63,6 +65,8 @@ export default function PortalAccessKeysModal({ isOpen, onClose, currentUser, on
 
   // Modal Sub-States: 'list' | 'create' | 'edit' | 'print'
   const [modalMode, setModalMode] = useState('list');
+  const [pendingConfirm, setPendingConfirm] = useState(null); // { mode: 'reset_cooldown' | 'delete_profile', prof }
+  const [isConfirmBusy, setIsConfirmBusy] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState(null);
 
   // Form State for Create / Edit
@@ -221,14 +225,21 @@ export default function PortalAccessKeysModal({ isOpen, onClose, currentUser, on
   };
 
   // Emergency Reset Cooldowns (Instantly unlocks all blocked devices for this QR profile)
-  const handleEmergencyResetCooldowns = async (prof) => {
-    if (!window.confirm(`Emergency Reset Cooldowns for "${prof.name}" (/${prof.access_slug})?\n\nThis will immediately unlock all physical devices and allow users to re-authenticate with the PIN.`)) return;
+  const handleEmergencyResetCooldowns = (prof) => {
+    setPendingConfirm({ mode: 'reset_cooldown', prof });
+  };
 
+  const executeEmergencyResetCooldowns = async (prof) => {
+    setIsConfirmBusy(true);
     try {
       await accessKeyService.emergencyResetCooldowns(prof.access_slug, prof.id);
-      alert(`Emergency Reset Successful: All device lockouts for "${prof.name}" have been cleared.`);
+      setPendingConfirm(null);
+      emitAppToast(`Emergency Reset Successful: All device lockouts for "${prof.name}" have been cleared.`, 'success');
     } catch (err) {
-      alert(err.message || 'Failed to clear cooldown lockouts');
+      setPendingConfirm(null);
+      emitAppToast(err.message || 'Failed to clear cooldown lockouts', 'error');
+    } finally {
+      setIsConfirmBusy(false);
     }
   };
 
@@ -244,7 +255,7 @@ export default function PortalAccessKeysModal({ isOpen, onClose, currentUser, on
       await accessKeyService.updateProfile(prof.access_slug, { is_active: !prof.is_active });
       loadProfiles();
     } catch (err) {
-      alert(err.message || 'Failed to update status');
+      emitAppToast(err.message || 'Failed to update status', 'error');
     }
   };
 
@@ -309,14 +320,22 @@ export default function PortalAccessKeysModal({ isOpen, onClose, currentUser, on
   };
 
   // Delete profile
-  const handleDeleteProfile = async (prof) => {
-    if (!window.confirm(`Permanently delete QR Access Profile "${prof.name}" (/${prof.access_slug})?\n\nDevices scanning this QR code will no longer be granted intake access.`)) return;
+  const handleDeleteProfile = (prof) => {
+    setPendingConfirm({ mode: 'delete_profile', prof });
+  };
 
+  const executeDeleteProfile = async (prof) => {
+    setIsConfirmBusy(true);
     try {
       await accessKeyService.deleteProfile(prof.access_slug);
+      setPendingConfirm(null);
       await loadProfiles();
+      emitAppToast(`Deleted QR Access Profile "${prof.name}".`, 'success');
     } catch (err) {
-      alert(err.message || 'Failed to delete');
+      setPendingConfirm(null);
+      emitAppToast(err.message || 'Failed to delete', 'error');
+    } finally {
+      setIsConfirmBusy(false);
     }
   };
 
@@ -1282,6 +1301,33 @@ export default function PortalAccessKeysModal({ isOpen, onClose, currentUser, on
         )}
 
       </div>
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingConfirm)}
+        onClose={() => { if (!isConfirmBusy) setPendingConfirm(null); }}
+        onConfirm={() => {
+          if (!pendingConfirm?.prof) return;
+          if (pendingConfirm.mode === 'reset_cooldown') {
+            executeEmergencyResetCooldowns(pendingConfirm.prof);
+          } else {
+            executeDeleteProfile(pendingConfirm.prof);
+          }
+        }}
+        title={pendingConfirm?.mode === 'reset_cooldown' ? 'Reset Device Cooldowns?' : 'Delete QR Access Profile?'}
+        subtitle={pendingConfirm?.mode === 'reset_cooldown'
+          ? 'Immediately clears active lockout timers for this QR profile.'
+          : 'Permanently removes this QR access profile and its PIN.'}
+        itemName={pendingConfirm?.prof?.name || ''}
+        itemDetails={pendingConfirm?.prof?.access_slug ? `/${pendingConfirm.prof.access_slug}` : ''}
+        consequenceText={pendingConfirm?.mode === 'reset_cooldown'
+          ? 'All locked physical devices will be immediately unlocked and allowed to re-authenticate with the PIN.'
+          : 'Devices scanning this QR code will no longer be granted intake access.'}
+        tone={pendingConfirm?.mode === 'reset_cooldown' ? 'warning' : 'danger'}
+        icon={pendingConfirm?.mode === 'reset_cooldown' ? 'rotate' : 'trash'}
+        confirmLabel={pendingConfirm?.mode === 'reset_cooldown' ? 'Reset Cooldowns' : 'Delete Profile'}
+        loadingLabel={pendingConfirm?.mode === 'reset_cooldown' ? 'Resetting...' : 'Deleting...'}
+        isLoading={isConfirmBusy}
+      />
     </div>
   );
 }

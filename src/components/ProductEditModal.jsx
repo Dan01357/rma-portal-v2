@@ -32,6 +32,7 @@ import SupplierInput from './SupplierInput';
 import ProductAutoSuggest from './ProductAutoSuggest';
 import EmailRecipientsEditor from './EmailRecipientsEditor';
 import CameraCaptureModal from './CameraCaptureModal';
+import ConfirmActionModal from './ConfirmActionModal';
 import { stampWatermarkOnImage } from '../utils/cameraWatermark';
 
 export default function ProductEditModal({ isOpen, onClose, product, savedProducts = [], reports = [], onSaved, onDeleted, currentUser }) {
@@ -409,9 +410,16 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
     }
   };
 
-  const handleDeleteVersionInModal = async (ver) => {
+  const [pendingDeleteVersion, setPendingDeleteVersion] = useState(null);
+
+  const handleDeleteVersionInModal = (ver) => {
     if (!isEditing || !product?.id || !ver?.version_id || ver.is_default) return;
-    if (!window.confirm(`Remove historical version "${ver.code || ver.name}" from this barcode's history?`)) return;
+    setPendingDeleteVersion(ver);
+  };
+
+  const executeDeleteVersionInModal = async () => {
+    const ver = pendingDeleteVersion;
+    if (!isEditing || !product?.id || !ver?.version_id || ver.is_default) return;
     setDeletingVersionId(ver.version_id);
     setErrorNotice(null);
     try {
@@ -420,8 +428,10 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
         setLocalVersions(normalizeProductVersions(res.product));
         if (onSaved) onSaved(res.product);
       }
+      setPendingDeleteVersion(null);
     } catch (err) {
       setErrorNotice(err?.message || 'Failed to remove historical version.');
+      setPendingDeleteVersion(null);
     } finally {
       setDeletingVersionId(null);
     }
@@ -1227,6 +1237,22 @@ export default function ProductEditModal({ isOpen, onClose, product, savedProduc
             applyWatermarkedProductFile(files[0]);
           }
         }}
+      />
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingDeleteVersion)}
+        onClose={() => { if (!deletingVersionId) setPendingDeleteVersion(null); }}
+        onConfirm={executeDeleteVersionInModal}
+        title="Remove Historical Version?"
+        subtitle="Deletes this archived SKU version from the barcode's version history."
+        itemName={pendingDeleteVersion?.code || pendingDeleteVersion?.name || 'Historical Version'}
+        itemDetails={pendingDeleteVersion?.name && pendingDeleteVersion?.code ? pendingDeleteVersion.name : ''}
+        consequenceText="The active default product version will remain unchanged."
+        tone="danger"
+        icon="trash"
+        confirmLabel="Remove Version"
+        loadingLabel="Removing..."
+        isLoading={Boolean(deletingVersionId)}
       />
     </div>
   );
