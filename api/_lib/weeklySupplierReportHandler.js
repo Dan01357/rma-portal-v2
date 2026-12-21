@@ -11,13 +11,6 @@
 import { supabase } from './supabase.js';
 import { authorizeCronOrAdmin } from './cronAuth.js';
 import {
-  createSmtpTransport,
-  DEFAULT_EMAIL_RECIPIENTS,
-  DEFAULT_SANDBOX_EMAIL,
-  normalizeSandboxEmail,
-  escapeEmailHtml
-} from './smtpMailer.js';
-import {
   SUPPLIER_DIRECTORY_SETTINGS_KEY,
   TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
   CUSTOMER_DIRECTORY_SETTINGS_KEY,
@@ -39,7 +32,6 @@ import {
   normalizePhMobileNumber,
   buildRmaSmsTemplate
 } from '../../src/utils/smsHelpers.js';
-import { sendSemaphoreSmsInternal } from './semaphoreSmsHandler.js';
 import {
   WEEKLY_SUPPLIER_REPORT_CONFIG_KEY,
   TEST_WEEKLY_SUPPLIER_REPORT_CONFIG_KEY,
@@ -235,7 +227,10 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
   const startedWallMs = Date.now();
   const db = deps.supabaseClient || supabase;
   const authorize = deps.authorizeCronOrAdmin || authorizeCronOrAdmin;
-  const sendSmsFn = deps.sendSmsFn || sendSemaphoreSmsInternal;
+  const sendSmsFn = deps.sendSmsFn || (async (opts) => {
+    const { sendSemaphoreSmsInternal } = await import('./semaphoreSmsHandler.js');
+    return sendSemaphoreSmsInternal(opts);
+  });
   const nowDate = deps.nowDate instanceof Date ? deps.nowDate : new Date();
   const nowIso = nowDate.toISOString();
 
@@ -287,14 +282,50 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
   const intGlobalKey = isTestMode ? 'test_email_recipients' : 'email_recipients';
   const intByTypeKey = isTestMode ? 'test_email_recipients_by_type' : 'email_recipients_by_type';
 
+  // 0. Ultra-Lightweight 2-Key Preflight Query (Supabase Free-Tier Egress & Fluid CPU Guardrail):
+  // Read ONLY `cfgKey` + `lastSentKey` (~250 bytes) BEFORE loading Supplier/Customer Directories or claims stores.
   const settingsMap = new Map();
+  try {
+    const { data: preflightRows } = await db
+      .from('rma_settings')
+      .select('key, value')
+      .in('key', [cfgKey, lastSentKey]);
+    for (const row of preflightRows || []) {
+      if (row?.key) settingsMap.set(row.key, row.value);
+    }
+  } catch (err) {
+    console.warn('[weeklySupplierReportHandler] Preflight settings read warning:', err?.message || err);
+  }
+
+  const reportConfig = parseWeeklySupplierReportConfig(settingsMap.get(cfgKey));
+  const lastSentPhtDate = String(settingsMap.get(lastSentKey) || '').trim();
+
+  // Schedule guard (used by cron-job.org / GitHub Actions hourly PHT cron)
+  if (respectSchedule && !force) {
+    const sched = shouldRunWeeklySupplierReportNow({
+      config: reportConfig,
+      lastSentPhtDate,
+      nowDate,
+      force: false
+    });
+    if (!sched.shouldRun) {
+      return res.status(200).json({
+        success: true,
+        skipped: true,
+        preflightOnly: true,
+        reason: sched.reason,
+        mode: modeLabel,
+        schedule: sched
+      });
+    }
+  }
+
+  // 1. Load remaining 12 settings keys ONLY when the weekly report is actually due to run
   try {
     const { data: settingsRows } = await db
       .from('rma_settings')
       .select('key, value')
       .in('key', [
-        cfgKey,
-        lastSentKey,
         extCfgKey,
         supDirKey,
         custDirKey,
@@ -315,31 +346,18 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
     console.warn('[weeklySupplierReportHandler] Settings read warning:', err?.message || err);
   }
 
-  const reportConfig = parseWeeklySupplierReportConfig(settingsMap.get(cfgKey));
-  const lastSentPhtDate = String(settingsMap.get(lastSentKey) || '').trim();
+  const {
+    createSmtpTransport,
+    DEFAULT_EMAIL_RECIPIENTS,
+    DEFAULT_SANDBOX_EMAIL,
+    normalizeSandboxEmail,
+    escapeEmailHtml
+  } = await import('./smtpMailer.js');
+
   const extEmailConfig = parseExternalEmailConfig(settingsMap.get(extCfgKey));
   const sandboxEmail = normalizeSandboxEmail(
     body.sandboxEmail || settingsMap.get('test_sandbox_email') || DEFAULT_SANDBOX_EMAIL
   );
-
-  // Schedule guard (used by GitHub Actions hourly PHT cron)
-  if (respectSchedule && !force) {
-    const sched = shouldRunWeeklySupplierReportNow({
-      config: reportConfig,
-      lastSentPhtDate,
-      nowDate,
-      force: false
-    });
-    if (!sched.shouldRun) {
-      return res.status(200).json({
-        success: true,
-        skipped: true,
-        reason: sched.reason,
-        mode: modeLabel,
-        schedule: sched
-      });
-    }
-  }
 
   const rawOverrideStart = String(body.startDate || query.startDate || '').trim();
   const rawOverrideEnd = String(body.endDate || query.endDate || '').trim();

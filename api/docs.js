@@ -1,9 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import { setCorsHeaders } from './_lib/auth.js';
-import { generateCodeFirstOpenApiSpec } from './_lib/openapiRegistry.js';
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   setCorsHeaders(res, req);
 
   if (req.method === 'OPTIONS') {
@@ -54,11 +53,13 @@ export default function handler(req, res) {
     }
   }
 
-  // Support returning raw OpenAPI 3.1 JSON
+  // Support returning raw OpenAPI 3.1 JSON (lazily load zod + schema registry only here + edge cache)
   if (req.query?.format === 'json' || req.url?.includes('openapi.json')) {
     try {
+      const { generateCodeFirstOpenApiSpec } = await import('./_lib/openapiRegistry.js');
       const spec = generateCodeFirstOpenApiSpec();
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
       return res.status(200).json(spec);
     } catch (err) {
       console.error('[OpenAPI Generator Error]:', err);
@@ -71,6 +72,7 @@ export default function handler(req, res) {
   }
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
 
   const html = `<!doctype html>
 <html lang="en">

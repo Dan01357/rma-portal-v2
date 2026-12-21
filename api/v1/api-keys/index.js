@@ -1,7 +1,6 @@
 import { supabase } from '../../_lib/supabase.js';
 import { generateApiKeyPair, ALLOWED_SYSTEMS } from '../../_lib/keyUtils.js';
 import { sendJson, setCorsHeaders } from '../../_lib/auth.js';
-import { handleVerifyPin, handleClearCooldown } from '../../_lib/verifyPinHandler.js';
 
 export default async function handler(req, res) {
   setCorsHeaders(res, req);
@@ -12,11 +11,13 @@ export default async function handler(req, res) {
 
   // Route: /api/v1/auth/verify-pin or action=verify-pin
   if (req.query?.action === 'verify-pin' || req.url?.includes('verify-pin')) {
+    const { handleVerifyPin } = await import('../../_lib/verifyPinHandler.js');
     return handleVerifyPin(req, res);
   }
 
   // Route: /api/v1/auth/clear-cooldown or action=clear-cooldown
   if (req.query?.action === 'clear-cooldown' || req.url?.includes('clear-cooldown')) {
+    const { handleClearCooldown } = await import('../../_lib/verifyPinHandler.js');
     return handleClearCooldown(req, res);
   }
 

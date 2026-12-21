@@ -1,13 +1,10 @@
 import { supabase } from './supabase.js';
 import { authorizeCronOrAdmin } from './cronAuth.js';
-import { syncEmailRepliesInternal } from './imapReplySyncHandler.js';
-import { inlineCidEmailImages } from './emailCidImages.js';
 import {
   XLSX_PROTECTION_SETTINGS_KEY,
   parseXlsxProtectionValue,
   protectXlsxAttachment
 } from './xlsxCrypto.js';
-import { buildFollowUpScopedXlsxAttachment } from '../../src/utils/rmaAlertXlsx.js';
 import {
   createSmtpTransport,
   DEFAULT_EMAIL_RECIPIENTS,
@@ -58,7 +55,6 @@ import {
   normalizePhMobileNumber,
   buildRmaSmsTemplate
 } from '../../src/utils/smsHelpers.js';
-import { sendSemaphoreSmsInternal } from './semaphoreSmsHandler.js';
 
 const EMAIL_RECIPIENTS_KEY = 'email_recipients';
 const EMAIL_RECIPIENTS_BY_TYPE_KEY = 'email_recipients_by_type';
@@ -292,8 +288,14 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const db = deps.supabaseClient || supabase;
   const authorize = deps.authorizeCronOrAdmin || authorizeCronOrAdmin;
   const createSmtp = deps.createSmtpTransport || createSmtpTransport;
-  const syncReplies = deps.syncEmailRepliesInternal || syncEmailRepliesInternal;
-  const sendSmsFn = deps.sendSmsFn || sendSemaphoreSmsInternal;
+  const syncReplies = deps.syncEmailRepliesInternal || (async (opts) => {
+    const { syncEmailRepliesInternal } = await import('./imapReplySyncHandler.js');
+    return syncEmailRepliesInternal(opts);
+  });
+  const sendSmsFn = deps.sendSmsFn || (async (opts) => {
+    const { sendSemaphoreSmsInternal } = await import('./semaphoreSmsHandler.js');
+    return sendSemaphoreSmsInternal(opts);
+  });
 
   if (!['GET', 'POST'].includes(req.method)) {
     res.setHeader('Allow', 'GET, POST');
@@ -1132,6 +1134,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
               if (smtpTo.length === 0) {
                 throw new Error(`No deliverable SMTP recipients remained for Auto-Dispose (${finalTo.join(', ')})`);
               }
+              const { inlineCidEmailImages } = await import('./emailCidImages.js');
               const cidPayload = await inlineCidEmailImages({
                 html: emailPayload.html,
                 attachments: []
@@ -1373,6 +1376,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         now: nowDate
       });
 
+      const { buildFollowUpScopedXlsxAttachment } = await import('../../src/utils/rmaAlertXlsx.js');
       let scopedXlsxAttachment = buildFollowUpScopedXlsxAttachment(report, {
         prefix: rmaPrefix,
         subject: draftEmailPayload.subject,
@@ -1428,6 +1432,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           if (smtpTo.length === 0) {
             throw new Error(`No deliverable SMTP recipients remained for Step 2 notice (${finalTo.join(', ')})`);
           }
+          const { inlineCidEmailImages } = await import('./emailCidImages.js');
           const cidPayload = await inlineCidEmailImages({
             html: emailPayload.html,
             attachments: scopedXlsxAttachment ? [scopedXlsxAttachment] : []

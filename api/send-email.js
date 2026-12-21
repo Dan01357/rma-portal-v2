@@ -1,50 +1,12 @@
-import {
-  handleDailyMatrixEmail,
-  handleDailySummaryEmail,
-  handleDailyAuditMatrixEmail,
-  handleSecondPartyCounts
-} from './_lib/dailyMatrixEmailHandler.js';
-import { handleLedgerReportEmail } from './_lib/ledgerReportEmailHandler.js';
-import { handleDailyFollowUp, handleGetDailyFollowUpLogs } from './_lib/dailyFollowUpHandler.js';
-import {
-  handleWeeklySupplierReport,
-  handleGetWeeklySupplierReportLogs
-} from './_lib/weeklySupplierReportHandler.js';
-import {
-  handleSyncEmailReplies,
-  handleIngestXlsxReply,
-  handleGetReplySyncLogs
-} from './_lib/imapReplySyncHandler.js';
-import {
-  resolveXlsxProtectionConfig,
-  encryptXlsxBuffer,
-  handleEncryptXlsx
-} from './_lib/xlsxCrypto.js';
-import { handleSendSms, handleSmsStatus } from './_lib/semaphoreSmsHandler.js';
-import { inlineCidEmailImages } from './_lib/emailCidImages.js';
-import { supabase } from './_lib/supabase.js';
-import {
-  createSmtpTransport,
-  DEFAULT_EMAIL_RECIPIENTS,
-  DEFAULT_SANDBOX_EMAIL,
-  normalizeSandboxEmail,
-  formatTestEmailSubject,
-  getDiagnosticHelp
-} from './_lib/smtpMailer.js';
-import {
-  SUPPLIER_DIRECTORY_SETTINGS_KEY,
-  TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
-  CUSTOMER_DIRECTORY_SETTINGS_KEY,
-  TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY,
-  parseSupplierDirectoryValue,
-  isSyntheticUnroutableEmail
-} from '../src/utils/supplierDirectoryHelpers.js';
-import {
-  getExternalEmailConfigSettingsKey,
-  parseExternalEmailConfig,
-  classifyAndFilterExternalRecipients,
-  injectSuppressedExternalBanner
-} from '../src/utils/externalEmailPolicy.js';
+/**
+ * Multiplexed Email / Cron / XLSX / SMS Serverless Handler (`api/send-email.js`)
+ *
+ * Vercel Fluid Active CPU Optimization:
+ * - Zero heavy static top-level imports: every action lazily loads ONLY the exact module it needs via `await import(...)`.
+ * - Scheduled cron actions (`daily-matrix`, `daily-summary`, `daily-audit-matrix`, `daily-followup`,
+ *   `weekly-supplier-report`, `sync-email-replies`) run `tryCronPreflightSkip()` BEFORE loading any heavy
+ *   XLSX / crypto / SMTP / IMAP modules so skipped ticks return `200 { skipped: true, preflightOnly: true }` in <50ms CPU.
+ */
 
 export default async function handler(req, res) {
   // CORS configuration
@@ -71,51 +33,94 @@ export default async function handler(req, res) {
     }
 
     const requestedAction = String(req.query?.action || payload?.action || '').trim().toLowerCase();
+
+    // Ultra-fast pre-import cron preflight gate (avoids loading XLSX/crypto/SMTP/IMAP on skipped ticks)
+    if (
+      requestedAction === 'daily-matrix' ||
+      requestedAction === 'daily-summary' ||
+      requestedAction === 'daily-audit-matrix' ||
+      requestedAction === 'daily-followup' ||
+      requestedAction === 'weekly-supplier-report' ||
+      requestedAction === 'sync-email-replies'
+    ) {
+      const { tryCronPreflightSkip } = await import('./_lib/cronPreflight.js');
+      const preflight = await tryCronPreflightSkip(requestedAction, req, payload);
+      if (preflight?.handled) {
+        return res.status(preflight.status || 200).json(preflight.body);
+      }
+    }
+
+    // On-demand dynamic imports per action
     if (requestedAction === 'daily-matrix') {
+      const { handleDailyMatrixEmail } = await import('./_lib/dailyMatrixEmailHandler.js');
       return await handleDailyMatrixEmail(req, res, payload);
     }
     if (requestedAction === 'daily-summary') {
+      const { handleDailySummaryEmail } = await import('./_lib/dailyMatrixEmailHandler.js');
       return await handleDailySummaryEmail(req, res, payload);
     }
     if (requestedAction === 'daily-audit-matrix') {
+      const { handleDailyAuditMatrixEmail } = await import('./_lib/dailyMatrixEmailHandler.js');
       return await handleDailyAuditMatrixEmail(req, res, payload);
     }
-    if (requestedAction === 'ledger-report') {
-      return await handleLedgerReportEmail(req, res, payload);
-    }
     if (requestedAction === 'second-party-counts') {
+      const { handleSecondPartyCounts } = await import('./_lib/dailyMatrixEmailHandler.js');
       return await handleSecondPartyCounts(req, res, payload);
     }
+    if (requestedAction === 'ledger-report') {
+      const { handleLedgerReportEmail } = await import('./_lib/ledgerReportEmailHandler.js');
+      return await handleLedgerReportEmail(req, res, payload);
+    }
     if (requestedAction === 'daily-followup') {
+      const { handleDailyFollowUp } = await import('./_lib/dailyFollowUpHandler.js');
       return await handleDailyFollowUp(req, res, payload);
     }
     if (requestedAction === 'followup-logs') {
+      const { handleGetDailyFollowUpLogs } = await import('./_lib/dailyFollowUpHandler.js');
       return await handleGetDailyFollowUpLogs(req, res);
     }
     if (requestedAction === 'weekly-supplier-report') {
+      const { handleWeeklySupplierReport } = await import('./_lib/weeklySupplierReportHandler.js');
       return await handleWeeklySupplierReport(req, res, payload);
     }
     if (requestedAction === 'weekly-supplier-report-logs') {
+      const { handleGetWeeklySupplierReportLogs } = await import('./_lib/weeklySupplierReportHandler.js');
       return await handleGetWeeklySupplierReportLogs(req, res);
     }
     if (requestedAction === 'sync-email-replies') {
+      const { handleSyncEmailReplies } = await import('./_lib/imapReplySyncHandler.js');
       return await handleSyncEmailReplies(req, res, payload);
     }
     if (requestedAction === 'reply-sync-logs') {
+      const { handleGetReplySyncLogs } = await import('./_lib/imapReplySyncHandler.js');
       return await handleGetReplySyncLogs(req, res);
     }
     if (requestedAction === 'ingest-xlsx-reply') {
+      const { handleIngestXlsxReply } = await import('./_lib/imapReplySyncHandler.js');
       return await handleIngestXlsxReply(req, res, payload);
     }
     if (requestedAction === 'encrypt-xlsx') {
+      const { handleEncryptXlsx } = await import('./_lib/xlsxCrypto.js');
       return await handleEncryptXlsx(req, res, payload);
     }
     if (requestedAction === 'send-sms') {
+      const { handleSendSms } = await import('./_lib/semaphoreSmsHandler.js');
       return await handleSendSms(req, res, payload);
     }
     if (requestedAction === 'sms-status') {
+      const { handleSmsStatus } = await import('./_lib/semaphoreSmsHandler.js');
       return await handleSmsStatus(req, res);
     }
+
+    // Default SMTP dispatch path — lazily load SMTP & policy helpers only here
+    const {
+      createSmtpTransport,
+      DEFAULT_EMAIL_RECIPIENTS,
+      DEFAULT_SANDBOX_EMAIL,
+      normalizeSandboxEmail,
+      formatTestEmailSubject,
+      getDiagnosticHelp
+    } = await import('./_lib/smtpMailer.js');
 
     const smtp = createSmtpTransport();
     const { smtpUser, rawPass, cleanPass, transporter, configured } = smtp;
@@ -156,6 +161,28 @@ export default async function handler(req, res) {
         });
       }
     }
+
+    const [
+      { supabase },
+      {
+        SUPPLIER_DIRECTORY_SETTINGS_KEY,
+        TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
+        CUSTOMER_DIRECTORY_SETTINGS_KEY,
+        TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY,
+        parseSupplierDirectoryValue,
+        isSyntheticUnroutableEmail
+      },
+      {
+        getExternalEmailConfigSettingsKey,
+        parseExternalEmailConfig,
+        classifyAndFilterExternalRecipients,
+        injectSuppressedExternalBanner
+      }
+    ] = await Promise.all([
+      import('./_lib/supabase.js'),
+      import('../src/utils/supplierDirectoryHelpers.js'),
+      import('../src/utils/externalEmailPolicy.js')
+    ]);
 
     const {
       from,
@@ -217,11 +244,6 @@ export default async function handler(req, res) {
 
     // If Test Mode is active:
     // NEVER send to Live recipients, Live Supplier/Customer Directory contacts, or synthetic unroutable domains!
-    // Priority:
-    //   1. Explicit Test Mode TO/CC passed from Test Mode frontend profile/editor (isTestModeExplicitRecipients)
-    //   2. Saved per-type Test Mode profile (test_email_recipients_by_type[emailType])
-    //   3. Saved global Test Mode recipients (test_email_recipients)
-    //   4. Sandbox fallback (test_sandbox_email -> DEFAULT_SANDBOX_EMAIL)
     if (effectiveIsTestMode) {
       let resolvedSandboxEmail = payload?.sandboxEmail
         ? normalizeSandboxEmail(payload.sandboxEmail)
@@ -303,9 +325,6 @@ export default async function handler(req, res) {
         requestedTestCcList = [];
       }
 
-      // Server-side defense-in-depth:
-      // 1. NEVER deliver Test Mode SMTP emails to real Live Supplier/Customer Directory addresses (unless === resolvedSandboxEmail).
-      // 2. NEVER pass synthetic/unroutable domains (.local, .test, .invalid, .example, @pingcon-test.local) to Gmail SMTP.
       const blockedLiveDirEmails = [];
       const blockedSyntheticEmails = [];
       const isBlockedLiveDir = (e) => liveDirectoryEmailSet.has(e) && e !== resolvedSandboxEmail;
@@ -328,7 +347,6 @@ export default async function handler(req, res) {
         testCcList = testCcList.filter((e) => e !== resolvedSandboxEmail);
       }
 
-      // Resolve exact Live Production TO / CC / Supplier / Customer emails for read-only audit display (NEVER emailed in Test Mode)
       const previewInput = (payload?.liveRecipientsPreview && typeof payload.liveRecipientsPreview === 'object')
         ? payload.liveRecipientsPreview
         : null;
@@ -401,7 +419,6 @@ export default async function handler(req, res) {
     }
 
     // Strict defense-in-depth guard: Manual Scrap emails must NEVER go to external suppliers
-    // (10-Day Auto-Dispose is governed by External Email Delivery Controls below, where rma_auto_disposed defaults to OFF).
     const isScrapDispatch =
       String(emailType || '').trim().toLowerCase() === 'rma_scrapped' ||
       /\[rma scrapped\b/i.test(String(finalSubject || ''));
@@ -442,7 +459,6 @@ export default async function handler(req, res) {
     }
 
     // Master Server-Side External Email Delivery Gate (Global + Per-Supplier & Per-Customer)
-    // Enforced in BOTH Live Mode and Test Mode (using strictly isolated Live vs. Test settings & directories).
     let extPolicyResult = null;
     try {
       const extCfgKey = getExternalEmailConfigSettingsKey(effectiveIsTestMode);
@@ -548,8 +564,18 @@ export default async function handler(req, res) {
       hasExternalRecipient
     );
 
-    if (processedAttachments.length > 0 && !isSupplierFacingEmail) {
+    const hasEncryptableXlsx = processedAttachments.some((att) => {
+      if (!att || typeof att !== 'object' || !att.content) return false;
+      const isXlsx =
+        /\.xlsx$/i.test(String(att.filename || '')) ||
+        att.contentType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      return isXlsx && !/RMASTATUS/i.test(String(att.filename || ''));
+    });
+
+    // Lazily load officecrypto-tool ONLY when an internal `.xlsx` attachment actually needs encryption
+    if (hasEncryptableXlsx && !isSupplierFacingEmail) {
       try {
+        const { resolveXlsxProtectionConfig, encryptXlsxBuffer } = await import('./_lib/xlsxCrypto.js');
         const protCfg = await resolveXlsxProtectionConfig(supabase);
         if (protCfg?.enabled && protCfg?.password) {
           processedAttachments = await Promise.all(processedAttachments.map(async (att) => {
@@ -577,15 +603,19 @@ export default async function handler(req, res) {
       }
     }
 
-    try {
-      const cidResult = await inlineCidEmailImages({
-        html: finalHtml,
-        attachments: processedAttachments
-      });
-      finalHtml = cidResult.html;
-      processedAttachments = cidResult.attachments;
-    } catch (cidErr) {
-      console.warn('[CID Image Inlining Warning]:', cidErr?.message || cidErr);
+    // Lazily load CID image inliner ONLY when HTML contains an <img> tag
+    if (/<img\b/i.test(String(finalHtml || ''))) {
+      try {
+        const { inlineCidEmailImages } = await import('./_lib/emailCidImages.js');
+        const cidResult = await inlineCidEmailImages({
+          html: finalHtml,
+          attachments: processedAttachments
+        });
+        finalHtml = cidResult.html;
+        processedAttachments = cidResult.attachments;
+      } catch (cidErr) {
+        console.warn('[CID Image Inlining Warning]:', cidErr?.message || cidErr);
+      }
     }
 
     const mailOptions = {
@@ -649,11 +679,16 @@ export default async function handler(req, res) {
     const smtpUser = String(process.env.SMTP_USER || process.env.GMAIL_USER || 'finance2@keysysincorporated.com').trim();
     const rawPass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASSWORD || '';
     const cleanPass = String(rawPass).replace(/\s+/g, '').trim();
+    let diagnostic = null;
+    try {
+      const { getDiagnosticHelp } = await import('./_lib/smtpMailer.js');
+      diagnostic = getDiagnosticHelp(error.message, smtpUser, cleanPass);
+    } catch {}
 
     return res.status(200).json({
       success: false,
       error: error.message,
-      diagnostic: getDiagnosticHelp(error.message, smtpUser, cleanPass),
+      diagnostic,
       user: smtpUser,
       passLength: cleanPass.length
     });

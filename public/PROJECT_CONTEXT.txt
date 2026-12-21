@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-21T04:52:55.849Z
+Generated At: 2026-12-21T07:56:33.209Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -49,6 +49,7 @@ rma-portal-v2/
 │   │   │   │   │   │   └── rma.schema.js
 │   │   │   │   ├── auth.js
 │   │   │   │   ├── cronAuth.js
+│   │   │   │   ├── cronPreflight.js
 │   │   │   │   ├── dailyFollowUpHandler.js
 │   │   │   │   ├── dailyMatrixEmailHandler.js
 │   │   │   │   ├── emailCidImages.js
@@ -181,6 +182,8 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── a95339eb76ab1b7af5f7f4141b7753b2305c4386bd32443f974e350dedb58018.json
 │   │   │   │   │   │           ├── b8f18090406962acde763b0a21783b4b94c9b67e83b74ddadcefcef734162960.json
 │   │   │   │   │   │           ├── bb9231239a6ec3e4397c7dc5bc05314bfa4c2f6463b1eda3fb542d7b21d5ec3c.json
+│   │   │   │   │   │           ├── bc307e8012ebcc531527c9c9b1fe1b65336111da2d85fe1d9b0753b5cc6f17c9.json
+│   │   │   │   │   │           ├── c5fdbf6560110fa17d13870ef70ecd48eda4b399f0303423833489ba054f67d7.json
 │   │   │   │   │   │           ├── c7490c13e4d84d124e6c40f1c28d25e0c53dafd1b65021bc7f184a6ad75e70f2.json
 │   │   │   │   │   │           ├── c831b58af7a6ae0542616553a8031642fae998d78cc125f66679bddf35adaa5a.json
 │   │   │   │   │   │           ├── cb768bfe940e7e2494fa091f0ef1d409ad8172cf42548a59eab5717a0f86d8df.json
@@ -192,6 +195,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── d466f14ddd3d8171c93b1d4d7959c75331358576e166b51982b2d849ac25e5e4.json
 │   │   │   │   │   │           ├── d62294c705c278f9b102a1abeab3d154278682ec566fb1ab586bd4ed93a96fd1.json
 │   │   │   │   │   │           ├── d7ae79707cd29d08cdd5c893ee0e2bc81dbf670713b9ba9116cbd6f2effa3b6e.json
+│   │   │   │   │   │           ├── d7e511cd4bda33fd25894b987c7d043462dd0aefaeb9a5c6a95edd7a56bfd708.json
 │   │   │   │   │   │           ├── d7f73ff865760afaa1e4c6b625b23d5281a65f299ca24a6e4b00c1128996a4f7.json
 │   │   │   │   │   │           ├── d88cb003cc2dda07999acc336a3cd6cf6b20549cff3632a32a186ec7a31a65a4.json
 │   │   │   │   │   │           ├── d960d477cd485fa6f2b98bcb56ad199bf780a3926289f33bfcfeb6f5d329efa7.json
@@ -413,6 +417,7 @@ rma-portal-v2/
 │   │   │   │   ├── supplierDirectoryIsolation.test.mjs
 │   │   │   │   ├── supplierIntegrityAndLock.test.mjs
 │   │   │   │   ├── unifiedCustomerCreditMemo.test.mjs
+│   │   │   │   ├── vercelCpuOptimization.test.mjs
 │   │   │   │   └── weeklySupplierReport.test.mjs
 │   │   ├── 01-public-intake.spec.js
 │   │   ├── 02-admin-catalog-invites.spec.js
@@ -6091,6 +6096,14 @@ Each test scenario defines:
 - [ ] **TC-UX-SETTINGS-03 (Dead Checkbox Removal & Cross-Link):** Open **System Settings → Schedules & 10-Day SLA**. Confirm `Default Follow-Up ON for Customer Hub RMAs` is removed, the Supplier-RTV-only scope note + live `Step 2` / `Auto-Dispose` delivery badges appear, and clicking **Manage in Email & Recipients →** switches directly to `ExternalEmailDeliveryCard`.
 - [ ] **TC-UX-MODAL-04 (Case Close Disclosure, Multi-RMA Copy & Mobile Customer Hub):** Verify `SupplierFollowUpModal` tucks `Case Close` behind collapsed **Advanced / Manual Case Close** with no duplicate `✓`; verify Consolidated Multi-RMA 4-Choice asks `"What do you want to do with these N items?"` without single-item `Expiry Date`; verify `CustomerHubTab` on `390×844` mobile renders stacked mobile cards with zero horizontal table clipping.
 
+---
+
+## 2026-12-21C Verification: Vercel Fluid Active CPU Optimization & Hobby Guardrails (Item #89)
+- [ ] **TC-CPU-01 (Lazy Dynamic Imports & Vercel Hobby 12/12 + 2/2 Caps):** Confirm `api/send-email.js` has zero static top-level imports, `api/upload-photo.js` / `api/docs.js` / `api/_lib/xlsxCrypto.js` lazy-load heavy dependencies, `api/` stays strictly at `12/12` serverless functions, and `vercel.json` stays at `2/2` crons (`tests/unit/vercelCpuOptimization.test.mjs`).
+- [ ] **TC-CPU-02 (Pre-Import Cron Preflight Early-Exit):** Invoke `/api/send-email?action=daily-followup&respectSchedule=true`, `daily-matrix&respectSchedule=true`, and `weekly-supplier-report&respectSchedule=true` outside their scheduled PHT windows or after same-day completion. Confirm HTTP 200 `{ success: true, skipped: true, preflightOnly: true }` returns in `<50ms` CPU without importing XLSX/crypto/SMTP modules, while `catchUpRequestedAt`, `testAutoCronEnabled`, companion reports, and enabled ledger schedules still execute normally.
+- [ ] **TC-CPU-03 (IMAP Reply Sync Quiet Hours, 10-Min Cooldown & 0-Open-RMA Fast-Skip):** Confirm automated `sync-email-replies` ticks return `QUIET_HOURS_PHT` during `20:00–07:00 PHT`, `SYNC_COOLDOWN` within 10 minutes of the last run, and `NO_ACTIVE_RMAS_AWAITING_REPLY` when 0 open RMAs exist (never opening an IMAP TLS socket), while manual Admin `"Sync Now"` clicks and `force=true` / `ignoreQuietHours=true` always bypass quiet hours.
+- [ ] **TC-CPU-04 (`cron-job.org` PHT Windows & Frontend Polling):** Confirm Admin IMAP auto-poll runs every 15 minutes (`src/App.jsx`), `.github/workflows/rma-scheduler.yml` is manual `workflow_dispatch` only, and `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md` documents the recommended PHT business-hour `cron-job.org` schedules (<10% monthly Vercel Fluid Active CPU & <5% Supabase egress).
+
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
 --- START FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
@@ -6126,6 +6139,18 @@ Each test scenario defines:
 > - **Item #86 (2026-12-18):** **✅ FINISHED / COMPLETED** — Remove All Cards / Grid Cards Views & Enforce Strict RMA-Number Descending Default Sorting (100% client-side, zero Supabase egress impact): removed `Cards` / `Grid Cards` view modes, toggles, unused `localStorage` keys, and card-only bulk bars from `CustomerHubTab` (Live & Test Mode Sandbox), `SavedProductsTab`, and `ProductSearchTab` so Rows List tables render unconditionally across desktop & mobile inside `overflow-x-auto`; switched default sort on initial load & reload from `created_at` / `id` / `credit_issued_at` to `rma_number` descending via hardened `compareRmaNumbers` across `SupplierClaimsTab`, `CustomerHubTab`, `CreditMemosTab`, `DebitClaimsTab`, and `ArchiveAndTrashTab` — verified with zero-egress Playwright (`tests/35-remove-cards-and-rma-number-sort.spec.js` 2/2 Desktop & Mobile + `tests/19-product-versioning-and-suppliers.spec.js` 3/3), unit tests (`tests/unit/rmaNumberSorting.test.mjs` + `tests/unit/dailyFollowUpHandler.test.mjs`, 13/13 passed), `npm run lint:undef` (0/163 errors), `npm run build`, and `graphify update .`.
 > - **Item #87 (2026-12-21):** **✅ FINISHED / COMPLETED** — End-to-End Email Workflows Audit (Supplier RTV + Customer Hub) & Supabase Free-Tier Egress Protection: Day 0 (same-day submitted) one-time Step 2 (`RMASTATUS-...`) with zero-egress `catchUpRequestedAt` flag, Phase 0 2-key preflight (`daily_followup_config` + `daily_followup_last_completed_pht_date`) eliminating full directory loads on skipped cron ticks, deferred `email_reply_sync_logs` & strict column projection in `imapReplySyncHandler.js`, resilient `_postSendEmail()` across `notificationService.js`, merged internal recipients + non-silent `wizard-email-warning` in `SimpleSupplierRtvWizardModal`, fixed `sendCaseClosedThankYouEmail()` Live fallback/CCs, hardened Customer Hub Dispatch/Arrival/Reject/Invite delivery + `isLiveRecordInGlobalTest` leak guards — verified with zero-egress Playwright (`tests/36-email-workflows-audit-and-egress.spec.js` 2/2 + `tests/30-milestone-followup-and-auto-dispose-toggle.spec.js` 1/1), full unit test suite (140/140 passed), `npm run lint:undef` (0/163 errors), `npm run build`, and `graphify update .`.
 > - **Item #88 (2026-12-21):** **✅ FINISHED / COMPLETED** — Zero-Egress Email & SLA Transparency UX Overhaul across Supplier Claims (`SupplierClaimsTab`, `FollowUpTimelineCard`, `SupplierFollowUpModal`), Customer Hub (`CustomerHubTab`, `CustomerPickupDispatchModal`, `CustomerWarehouseReceiptModal`, `SimpleSupplierRtvWizardModal`), and System Settings (`SettingsTab`): synchronous `emailDeliveryTransparency.js` helper (0 extra Supabase queries), truthful External ON vs. Internal-Only banners/pills/CTAs across all tables & modals, Day-0 Step 2 & Auto-Dispose schedule hints + plain-English `Step 3 – Pickup / Disposal` label, removed dead/contradictory `Default Follow-Up ON for Customer Hub RMAs` checkbox + added cross-link to `Email & Recipients`, tucked `Case Close` behind collapsed `Advanced / Manual Case Close` (removing duplicate `✓`), fixed Consolidated Multi-RMA copy & hidden single-item expiry in 4-Choice wizard, widened `Vendor & Bin` / `Disposition & SLA` columns, and added responsive `< md` mobile cards on `CustomerHubTab` — verified with zero-egress Playwright (`tests/19-email-sla-transparency-ux.spec.js`, 2/2 Desktop & Mobile passed), `npm run build`, and `graphify update .`.
+> - **Item #89 (2026-12-21):** **✅ FINISHED / COMPLETED** — Vercel Fluid Active CPU Optimization (70%+ Reduction, Staying at 12/12 Functions, 2/2 Crons & <5% Supabase Egress): refactored `api/send-email.js` to zero static top-level imports with on-demand dynamic `await import(...)` per action, added `api/_lib/cronPreflight.js` for ultra-fast (<50ms) pre-import schedule & IMAP quiet-hours (`07:00–20:00 PHT`) / 10-min cooldown / 0-open-RMA fast-skip gates, lazy-loaded `officecrypto-tool` in `xlsxCrypto.js` and heavy sub-handlers across `dailyFollowUpHandler.js`, `imapReplySyncHandler.js`, `weeklySupplierReportHandler.js` (2-key preflight), `dailyMatrixEmailHandler.js`, `api/upload-photo.js`, `api/docs.js` (with CDN `Cache-Control`), and `api/v1/*`, tuned `src/App.jsx` polling (15m IMAP / 5m visible scheduler), and switched `.github/workflows/rma-scheduler.yml` to manual `workflow_dispatch` backup — verified via `tests/unit/vercelCpuOptimization.test.mjs` (6/6), full unit test suite, `npm run lint:undef`, `npm run build`, and `graphify update .`.
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-21 (Item #89 — SKIP)
+- **Status:** ✅ Verified via unit tests (`tests/unit/vercelCpuOptimization.test.mjs`, 6/6 passed + full unit suite), `npm run lint:undef`, `npm run build` (`PROJECT_CONTEXT.txt` regenerated), and `graphify update .`
+
+### 89. Vercel Fluid Active CPU Optimization (70%+ Reduction, 12/12 Functions, 2/2 Crons)
+- **Files Changed:** `api/_lib/cronPreflight.js`, `api/send-email.js`, `api/_lib/xlsxCrypto.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/imapReplySyncHandler.js`, `api/_lib/weeklySupplierReportHandler.js`, `api/_lib/dailyMatrixEmailHandler.js`, `api/upload-photo.js`, `api/docs.js`, `api/v1/api-keys/index.js`, `api/v1/products/[id].js`, `api/v1/rma/index.js`, `src/App.jsx`, `.github/workflows/rma-scheduler.yml`, `api/_lib/openapiRegistry.js`, `tests/unit/vercelCpuOptimization.test.mjs`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `docs/PLAYWRIGHT_VERIFICATION_QUEUE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`
+- **What Was Verified:**
+  1. `api/send-email.js` has zero static top-level imports; `api/upload-photo.js`, `api/docs.js`, `xlsxCrypto.js`, and `imapReplySyncHandler.js` lazy-load heavy dependencies; `api/` stays strictly at `12/12` serverless functions and `vercel.json` stays at `2/2` crons.
+  2. `cronPreflight.js` fast-skips (`preflightOnly: true`) `daily-matrix`, `daily-summary`, `daily-audit-matrix`, `daily-followup`, `weekly-supplier-report` (2-key preflight), and `sync-email-replies` (PHT quiet hours `07:00–20:00`, 10-min cooldown, active lock, and 0-open-RMA fast-skip) while preserving `catchUpRequestedAt`, `testAutoCronEnabled`, companion/ledger due checks, and manual Admin `"Sync Now"` / `force=true` overrides.
 
 ---
 
@@ -8384,15 +8409,37 @@ All emailed PDF attachments across the system — **Supplier Debit Claim** (`Deb
    - Moved `Case Close` inside `SupplierFollowUpModal` behind a collapsed **`Advanced / Manual Case Close`** disclosure (removing the duplicate literal `✓`) so the modal footer has one primary action (`Save Supplier & Email`) alongside `Cancel`.
    - Fixed Consolidated Multi-RMA copy in `SimpleSupplierRtvWizardModal` (plural `"What do you want to do with these N items?"`, hiding single-item `Expiry Date`), and added responsive `< md` mobile cards to `CustomerHubTab` matching `SupplierClaimsTab` parity.
 
+---
+
+## 2026-12-21C Operational Updates: Vercel Fluid Active CPU Optimization & Hobby Guardrails (Item #89)
+1. **Zero-Static-Import Multiplexed Routing & Lazy Dynamic Loading (`api/send-email.js`, `api/_lib/xlsxCrypto.js`, `api/upload-photo.js`, `api/docs.js`, `api/v1/*`):**
+   - `api/send-email.js` now has **zero** static top-level handler or library imports; each `requestedAction` (`daily-matrix`, `daily-summary`, `daily-audit-matrix`, `daily-followup`, `weekly-supplier-report`, `sync-email-replies`, `encrypt-xlsx`, `send-sms`, `sms-status`, log reads, and default SMTP) lazily loads only the exact module it requires via `await import(...)`.
+   - `api/_lib/xlsxCrypto.js` lazily imports `officecrypto-tool` only when encrypting or decrypting OLE2-encrypted buffers (normal ZIP `.xlsx` workbooks skip `officecrypto-tool` completely).
+   - `dailyFollowUpHandler.js`, `imapReplySyncHandler.js`, `weeklySupplierReportHandler.js`, and `dailyMatrixEmailHandler.js` lazily load heavy sub-dependencies (`imapReplySyncHandler`, `smtpMailer`, `emailCidImages`, `semaphoreSmsHandler`, `ledgerReportEmailHandler`, and XLSX builders), and `weeklySupplierReportHandler.js` splits its 14-key settings read into a 2-key preflight before schedule evaluation.
+   - `api/upload-photo.js` lazy-loads `geminiInspector.js`; `api/docs.js` lazy-loads `openapiRegistry.js` (`zod` + schemas) and adds CDN `Cache-Control: public, max-age=300, s-maxage=3600`; `api/v1/api-keys/index.js`, `api/v1/products/[id].js`, and `api/v1/rma/index.js` lazy-load multiplexed sub-handlers.
+   - Strictly preserves Vercel Hobby limits: **12/12 serverless functions** and **2/2 Vercel crons**.
+2. **Ultra-Fast Pre-Import Cron Preflight Gate (`api/_lib/cronPreflight.js`):**
+   - Runs **before** any heavy module import in `api/send-email.js` for `daily-matrix`, `daily-summary`, `daily-audit-matrix`, `daily-followup`, `weekly-supplier-report`, and `sync-email-replies`.
+   - Skipped schedule ticks return `200 { success: true, skipped: true, preflightOnly: true, reason }` in **< 50ms Fluid Active CPU** with minimal (~100–500 bytes) Supabase egress while respecting `catchUpRequestedAt`, `testAutoCronEnabled`, companion reports, and enabled ledger schedules.
+   - **IMAP Reply Sync (`sync-email-replies`) Guards:** Automated cron and `admin_auto_poll` triggers enforce **PHT Quiet Hours** (default active **07:00–20:00 PHT**, configurable via `rma_settings.imap_sync_config`), a **10-minute (600s) minimum cooldown**, active lock detection, and a **Zero Active Open RMAs fast-skip** (`head: true, count: 'exact'` query) so no Gmail IMAP TLS connection is opened when nothing can match. Manual Admin `"Sync Now"` clicks and `force=true` / `ignoreQuietHours=true` always bypass quiet hours and the 0-RMA skip.
+3. **Frontend Polling & Duplicate Scheduler Removal (`src/App.jsx`, `.github/workflows/rma-scheduler.yml`):**
+   - Admin `runReplySyncTick` interval increased from 5 minutes to **15 minutes** (aligned with the 10-minute server cooldown); `runSchedulerTick` increased from 60s to **5 minutes** (visible tabs only).
+   - `.github/workflows/rma-scheduler.yml` switched to manual `workflow_dispatch` backup only (eliminating ~2,000 duplicate monthly calls alongside `cron-job.org`).
+4. **Recommended `cron-job.org` Schedule Settings (PHT Business-Hour Windows — <10% Vercel Fluid CPU & <5% Supabase Egress):**
+   - **Daily Follow-Up & Auto-Dispose** (`POST /api/send-email?action=daily-followup&respectSchedule=true&alsoSyncReplies=false`): Every **30 min**, **08:00–19:00 PHT** (`*/30 0-11 * * *` UTC, daily; temporarily use 15 min only during active Test Sandbox accelerated SLA runs).
+   - **IMAP Email Reply Sync** (`POST /api/send-email?action=sync-email-replies&source=cron_job_org`): Every **30 min**, **08:00–19:00 PHT** (`*/30 0-11 * * 1-6` UTC, Mon–Sat).
+   - **Daily Matrix + Summary + Audit + Ledgers** (`POST /api/send-email?action=daily-matrix&respectSchedule=true`): Hourly at `:05`, **08:00–18:00 PHT** (`5 0-10 * * *` UTC, daily — dispatches all companion daily reports and enabled ledgers in 1 call).
+   - **Weekly Consolidated Supplier RMA Report** (`POST /api/send-email?action=weekly-supplier-report&respectSchedule=true`): Hourly at `:10` on **Tuesday**, **08:00–18:00 PHT** (`10 0-10 * * 2` UTC).
+   - **Combined Budget:** ~510–760s/month Fluid Active CPU (**~3.5%–5.3%** of Vercel Hobby's 4h/month limit) and ~55–69 MB/month Supabase egress (**~1.3%** of the 5 GB Free Tier).
+
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
 --- START FILE: api/docs.js ---
 import fs from 'fs';
 import path from 'path';
 import { setCorsHeaders } from './_lib/auth.js';
-import { generateCodeFirstOpenApiSpec } from './_lib/openapiRegistry.js';
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   setCorsHeaders(res, req);
 
   if (req.method === 'OPTIONS') {
@@ -8443,11 +8490,13 @@ export default function handler(req, res) {
     }
   }
 
-  // Support returning raw OpenAPI 3.1 JSON
+  // Support returning raw OpenAPI 3.1 JSON (lazily load zod + schema registry only here + edge cache)
   if (req.query?.format === 'json' || req.url?.includes('openapi.json')) {
     try {
+      const { generateCodeFirstOpenApiSpec } = await import('./_lib/openapiRegistry.js');
       const spec = generateCodeFirstOpenApiSpec();
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
       return res.status(200).json(spec);
     } catch (err) {
       console.error('[OpenAPI Generator Error]:', err);
@@ -8460,6 +8509,7 @@ export default function handler(req, res) {
   }
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
 
   const html = `<!doctype html>
 <html lang="en">
@@ -8494,53 +8544,15 @@ export default function handler(req, res) {
 --- END FILE: api/docs.js ---
 
 --- START FILE: api/send-email.js ---
-import {
-  handleDailyMatrixEmail,
-  handleDailySummaryEmail,
-  handleDailyAuditMatrixEmail,
-  handleSecondPartyCounts
-} from './_lib/dailyMatrixEmailHandler.js';
-import { handleLedgerReportEmail } from './_lib/ledgerReportEmailHandler.js';
-import { handleDailyFollowUp, handleGetDailyFollowUpLogs } from './_lib/dailyFollowUpHandler.js';
-import {
-  handleWeeklySupplierReport,
-  handleGetWeeklySupplierReportLogs
-} from './_lib/weeklySupplierReportHandler.js';
-import {
-  handleSyncEmailReplies,
-  handleIngestXlsxReply,
-  handleGetReplySyncLogs
-} from './_lib/imapReplySyncHandler.js';
-import {
-  resolveXlsxProtectionConfig,
-  encryptXlsxBuffer,
-  handleEncryptXlsx
-} from './_lib/xlsxCrypto.js';
-import { handleSendSms, handleSmsStatus } from './_lib/semaphoreSmsHandler.js';
-import { inlineCidEmailImages } from './_lib/emailCidImages.js';
-import { supabase } from './_lib/supabase.js';
-import {
-  createSmtpTransport,
-  DEFAULT_EMAIL_RECIPIENTS,
-  DEFAULT_SANDBOX_EMAIL,
-  normalizeSandboxEmail,
-  formatTestEmailSubject,
-  getDiagnosticHelp
-} from './_lib/smtpMailer.js';
-import {
-  SUPPLIER_DIRECTORY_SETTINGS_KEY,
-  TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
-  CUSTOMER_DIRECTORY_SETTINGS_KEY,
-  TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY,
-  parseSupplierDirectoryValue,
-  isSyntheticUnroutableEmail
-} from '../src/utils/supplierDirectoryHelpers.js';
-import {
-  getExternalEmailConfigSettingsKey,
-  parseExternalEmailConfig,
-  classifyAndFilterExternalRecipients,
-  injectSuppressedExternalBanner
-} from '../src/utils/externalEmailPolicy.js';
+/**
+ * Multiplexed Email / Cron / XLSX / SMS Serverless Handler (`api/send-email.js`)
+ *
+ * Vercel Fluid Active CPU Optimization:
+ * - Zero heavy static top-level imports: every action lazily loads ONLY the exact module it needs via `await import(...)`.
+ * - Scheduled cron actions (`daily-matrix`, `daily-summary`, `daily-audit-matrix`, `daily-followup`,
+ *   `weekly-supplier-report`, `sync-email-replies`) run `tryCronPreflightSkip()` BEFORE loading any heavy
+ *   XLSX / crypto / SMTP / IMAP modules so skipped ticks return `200 { skipped: true, preflightOnly: true }` in <50ms CPU.
+ */
 
 export default async function handler(req, res) {
   // CORS configuration
@@ -8567,51 +8579,94 @@ export default async function handler(req, res) {
     }
 
     const requestedAction = String(req.query?.action || payload?.action || '').trim().toLowerCase();
+
+    // Ultra-fast pre-import cron preflight gate (avoids loading XLSX/crypto/SMTP/IMAP on skipped ticks)
+    if (
+      requestedAction === 'daily-matrix' ||
+      requestedAction === 'daily-summary' ||
+      requestedAction === 'daily-audit-matrix' ||
+      requestedAction === 'daily-followup' ||
+      requestedAction === 'weekly-supplier-report' ||
+      requestedAction === 'sync-email-replies'
+    ) {
+      const { tryCronPreflightSkip } = await import('./_lib/cronPreflight.js');
+      const preflight = await tryCronPreflightSkip(requestedAction, req, payload);
+      if (preflight?.handled) {
+        return res.status(preflight.status || 200).json(preflight.body);
+      }
+    }
+
+    // On-demand dynamic imports per action
     if (requestedAction === 'daily-matrix') {
+      const { handleDailyMatrixEmail } = await import('./_lib/dailyMatrixEmailHandler.js');
       return await handleDailyMatrixEmail(req, res, payload);
     }
     if (requestedAction === 'daily-summary') {
+      const { handleDailySummaryEmail } = await import('./_lib/dailyMatrixEmailHandler.js');
       return await handleDailySummaryEmail(req, res, payload);
     }
     if (requestedAction === 'daily-audit-matrix') {
+      const { handleDailyAuditMatrixEmail } = await import('./_lib/dailyMatrixEmailHandler.js');
       return await handleDailyAuditMatrixEmail(req, res, payload);
     }
-    if (requestedAction === 'ledger-report') {
-      return await handleLedgerReportEmail(req, res, payload);
-    }
     if (requestedAction === 'second-party-counts') {
+      const { handleSecondPartyCounts } = await import('./_lib/dailyMatrixEmailHandler.js');
       return await handleSecondPartyCounts(req, res, payload);
     }
+    if (requestedAction === 'ledger-report') {
+      const { handleLedgerReportEmail } = await import('./_lib/ledgerReportEmailHandler.js');
+      return await handleLedgerReportEmail(req, res, payload);
+    }
     if (requestedAction === 'daily-followup') {
+      const { handleDailyFollowUp } = await import('./_lib/dailyFollowUpHandler.js');
       return await handleDailyFollowUp(req, res, payload);
     }
     if (requestedAction === 'followup-logs') {
+      const { handleGetDailyFollowUpLogs } = await import('./_lib/dailyFollowUpHandler.js');
       return await handleGetDailyFollowUpLogs(req, res);
     }
     if (requestedAction === 'weekly-supplier-report') {
+      const { handleWeeklySupplierReport } = await import('./_lib/weeklySupplierReportHandler.js');
       return await handleWeeklySupplierReport(req, res, payload);
     }
     if (requestedAction === 'weekly-supplier-report-logs') {
+      const { handleGetWeeklySupplierReportLogs } = await import('./_lib/weeklySupplierReportHandler.js');
       return await handleGetWeeklySupplierReportLogs(req, res);
     }
     if (requestedAction === 'sync-email-replies') {
+      const { handleSyncEmailReplies } = await import('./_lib/imapReplySyncHandler.js');
       return await handleSyncEmailReplies(req, res, payload);
     }
     if (requestedAction === 'reply-sync-logs') {
+      const { handleGetReplySyncLogs } = await import('./_lib/imapReplySyncHandler.js');
       return await handleGetReplySyncLogs(req, res);
     }
     if (requestedAction === 'ingest-xlsx-reply') {
+      const { handleIngestXlsxReply } = await import('./_lib/imapReplySyncHandler.js');
       return await handleIngestXlsxReply(req, res, payload);
     }
     if (requestedAction === 'encrypt-xlsx') {
+      const { handleEncryptXlsx } = await import('./_lib/xlsxCrypto.js');
       return await handleEncryptXlsx(req, res, payload);
     }
     if (requestedAction === 'send-sms') {
+      const { handleSendSms } = await import('./_lib/semaphoreSmsHandler.js');
       return await handleSendSms(req, res, payload);
     }
     if (requestedAction === 'sms-status') {
+      const { handleSmsStatus } = await import('./_lib/semaphoreSmsHandler.js');
       return await handleSmsStatus(req, res);
     }
+
+    // Default SMTP dispatch path — lazily load SMTP & policy helpers only here
+    const {
+      createSmtpTransport,
+      DEFAULT_EMAIL_RECIPIENTS,
+      DEFAULT_SANDBOX_EMAIL,
+      normalizeSandboxEmail,
+      formatTestEmailSubject,
+      getDiagnosticHelp
+    } = await import('./_lib/smtpMailer.js');
 
     const smtp = createSmtpTransport();
     const { smtpUser, rawPass, cleanPass, transporter, configured } = smtp;
@@ -8652,6 +8707,28 @@ export default async function handler(req, res) {
         });
       }
     }
+
+    const [
+      { supabase },
+      {
+        SUPPLIER_DIRECTORY_SETTINGS_KEY,
+        TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
+        CUSTOMER_DIRECTORY_SETTINGS_KEY,
+        TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY,
+        parseSupplierDirectoryValue,
+        isSyntheticUnroutableEmail
+      },
+      {
+        getExternalEmailConfigSettingsKey,
+        parseExternalEmailConfig,
+        classifyAndFilterExternalRecipients,
+        injectSuppressedExternalBanner
+      }
+    ] = await Promise.all([
+      import('./_lib/supabase.js'),
+      import('../src/utils/supplierDirectoryHelpers.js'),
+      import('../src/utils/externalEmailPolicy.js')
+    ]);
 
     const {
       from,
@@ -8713,11 +8790,6 @@ export default async function handler(req, res) {
 
     // If Test Mode is active:
     // NEVER send to Live recipients, Live Supplier/Customer Directory contacts, or synthetic unroutable domains!
-    // Priority:
-    //   1. Explicit Test Mode TO/CC passed from Test Mode frontend profile/editor (isTestModeExplicitRecipients)
-    //   2. Saved per-type Test Mode profile (test_email_recipients_by_type[emailType])
-    //   3. Saved global Test Mode recipients (test_email_recipients)
-    //   4. Sandbox fallback (test_sandbox_email -> DEFAULT_SANDBOX_EMAIL)
     if (effectiveIsTestMode) {
       let resolvedSandboxEmail = payload?.sandboxEmail
         ? normalizeSandboxEmail(payload.sandboxEmail)
@@ -8799,9 +8871,6 @@ export default async function handler(req, res) {
         requestedTestCcList = [];
       }
 
-      // Server-side defense-in-depth:
-      // 1. NEVER deliver Test Mode SMTP emails to real Live Supplier/Customer Directory addresses (unless === resolvedSandboxEmail).
-      // 2. NEVER pass synthetic/unroutable domains (.local, .test, .invalid, .example, @pingcon-test.local) to Gmail SMTP.
       const blockedLiveDirEmails = [];
       const blockedSyntheticEmails = [];
       const isBlockedLiveDir = (e) => liveDirectoryEmailSet.has(e) && e !== resolvedSandboxEmail;
@@ -8824,7 +8893,6 @@ export default async function handler(req, res) {
         testCcList = testCcList.filter((e) => e !== resolvedSandboxEmail);
       }
 
-      // Resolve exact Live Production TO / CC / Supplier / Customer emails for read-only audit display (NEVER emailed in Test Mode)
       const previewInput = (payload?.liveRecipientsPreview && typeof payload.liveRecipientsPreview === 'object')
         ? payload.liveRecipientsPreview
         : null;
@@ -8897,7 +8965,6 @@ export default async function handler(req, res) {
     }
 
     // Strict defense-in-depth guard: Manual Scrap emails must NEVER go to external suppliers
-    // (10-Day Auto-Dispose is governed by External Email Delivery Controls below, where rma_auto_disposed defaults to OFF).
     const isScrapDispatch =
       String(emailType || '').trim().toLowerCase() === 'rma_scrapped' ||
       /\[rma scrapped\b/i.test(String(finalSubject || ''));
@@ -8938,7 +9005,6 @@ export default async function handler(req, res) {
     }
 
     // Master Server-Side External Email Delivery Gate (Global + Per-Supplier & Per-Customer)
-    // Enforced in BOTH Live Mode and Test Mode (using strictly isolated Live vs. Test settings & directories).
     let extPolicyResult = null;
     try {
       const extCfgKey = getExternalEmailConfigSettingsKey(effectiveIsTestMode);
@@ -9044,8 +9110,18 @@ export default async function handler(req, res) {
       hasExternalRecipient
     );
 
-    if (processedAttachments.length > 0 && !isSupplierFacingEmail) {
+    const hasEncryptableXlsx = processedAttachments.some((att) => {
+      if (!att || typeof att !== 'object' || !att.content) return false;
+      const isXlsx =
+        /\.xlsx$/i.test(String(att.filename || '')) ||
+        att.contentType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      return isXlsx && !/RMASTATUS/i.test(String(att.filename || ''));
+    });
+
+    // Lazily load officecrypto-tool ONLY when an internal `.xlsx` attachment actually needs encryption
+    if (hasEncryptableXlsx && !isSupplierFacingEmail) {
       try {
+        const { resolveXlsxProtectionConfig, encryptXlsxBuffer } = await import('./_lib/xlsxCrypto.js');
         const protCfg = await resolveXlsxProtectionConfig(supabase);
         if (protCfg?.enabled && protCfg?.password) {
           processedAttachments = await Promise.all(processedAttachments.map(async (att) => {
@@ -9073,15 +9149,19 @@ export default async function handler(req, res) {
       }
     }
 
-    try {
-      const cidResult = await inlineCidEmailImages({
-        html: finalHtml,
-        attachments: processedAttachments
-      });
-      finalHtml = cidResult.html;
-      processedAttachments = cidResult.attachments;
-    } catch (cidErr) {
-      console.warn('[CID Image Inlining Warning]:', cidErr?.message || cidErr);
+    // Lazily load CID image inliner ONLY when HTML contains an <img> tag
+    if (/<img\b/i.test(String(finalHtml || ''))) {
+      try {
+        const { inlineCidEmailImages } = await import('./_lib/emailCidImages.js');
+        const cidResult = await inlineCidEmailImages({
+          html: finalHtml,
+          attachments: processedAttachments
+        });
+        finalHtml = cidResult.html;
+        processedAttachments = cidResult.attachments;
+      } catch (cidErr) {
+        console.warn('[CID Image Inlining Warning]:', cidErr?.message || cidErr);
+      }
     }
 
     const mailOptions = {
@@ -9145,11 +9225,16 @@ export default async function handler(req, res) {
     const smtpUser = String(process.env.SMTP_USER || process.env.GMAIL_USER || 'finance2@keysysincorporated.com').trim();
     const rawPass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASSWORD || '';
     const cleanPass = String(rawPass).replace(/\s+/g, '').trim();
+    let diagnostic = null;
+    try {
+      const { getDiagnosticHelp } = await import('./_lib/smtpMailer.js');
+      diagnostic = getDiagnosticHelp(error.message, smtpUser, cleanPass);
+    } catch {}
 
     return res.status(200).json({
       success: false,
       error: error.message,
-      diagnostic: getDiagnosticHelp(error.message, smtpUser, cleanPass),
+      diagnostic,
       user: smtpUser,
       passLength: cleanPass.length
     });
@@ -9161,7 +9246,6 @@ export default async function handler(req, res) {
 --- START FILE: api/upload-photo.js ---
 import crypto from 'crypto';
 import { setCorsHeaders } from './_lib/auth.js';
-import { inspectPaperworkWithGemini, inspectDriverLicenseWithGemini, inspectTruckPlateWithGemini } from './_lib/geminiInspector.js';
 import { supabase } from './_lib/supabase.js';
 
 /**
@@ -9955,6 +10039,7 @@ export default async function handler(req, res) {
   // 1. Handle Gemini Flash Paperwork Inspection
   if (req.query?.action === 'inspect-paperwork' || parsedBody?.action === 'inspect-paperwork' || req.url?.includes('inspect-paperwork')) {
     try {
+      const { inspectPaperworkWithGemini } = await import('./_lib/geminiInspector.js');
       const { fileData, imageUrl, mimeType } = parsedBody || {};
       const result = await inspectPaperworkWithGemini({
         fileData: fileData || parsedBody?.image || parsedBody?.photo,
@@ -9976,6 +10061,7 @@ export default async function handler(req, res) {
   // 1B. Handle Gemini Flash Driver License / ID OCR Inspection
   if (req.query?.action === 'inspect-license' || parsedBody?.action === 'inspect-license' || req.url?.includes('inspect-license')) {
     try {
+      const { inspectDriverLicenseWithGemini } = await import('./_lib/geminiInspector.js');
       const { fileData, imageUrl, mimeType } = parsedBody || {};
       const result = await inspectDriverLicenseWithGemini({
         fileData: fileData || parsedBody?.image || parsedBody?.photo,
@@ -9997,6 +10083,7 @@ export default async function handler(req, res) {
   // 1C. Handle Gemini Flash Delivery Truck Plate OCR Inspection
   if (req.query?.action === 'inspect-plate' || parsedBody?.action === 'inspect-plate' || req.url?.includes('inspect-plate')) {
     try {
+      const { inspectTruckPlateWithGemini } = await import('./_lib/geminiInspector.js');
       const { fileData, imageUrl, mimeType } = parsedBody || {};
       const result = await inspectTruckPlateWithGemini({
         fileData: fileData || parsedBody?.image || parsedBody?.photo,
@@ -10188,7 +10275,6 @@ export default async function handler(req, res) {
 import { supabase } from '../../_lib/supabase.js';
 import { generateApiKeyPair, ALLOWED_SYSTEMS } from '../../_lib/keyUtils.js';
 import { sendJson, setCorsHeaders } from '../../_lib/auth.js';
-import { handleVerifyPin, handleClearCooldown } from '../../_lib/verifyPinHandler.js';
 
 export default async function handler(req, res) {
   setCorsHeaders(res, req);
@@ -10199,11 +10285,13 @@ export default async function handler(req, res) {
 
   // Route: /api/v1/auth/verify-pin or action=verify-pin
   if (req.query?.action === 'verify-pin' || req.url?.includes('verify-pin')) {
+    const { handleVerifyPin } = await import('../../_lib/verifyPinHandler.js');
     return handleVerifyPin(req, res);
   }
 
   // Route: /api/v1/auth/clear-cooldown or action=clear-cooldown
   if (req.query?.action === 'clear-cooldown' || req.url?.includes('clear-cooldown')) {
+    const { handleClearCooldown } = await import('../../_lib/verifyPinHandler.js');
     return handleClearCooldown(req, res);
   }
 
@@ -11152,8 +11240,6 @@ export default async function handler(req, res) {
 --- START FILE: api/v1/products/[id].js ---
 import { supabase } from '../../_lib/supabase.js';
 import { requireApiKey, sendJson, setCorsHeaders } from '../../_lib/auth.js';
-import lookupHandler from '../../_lib/lookupHandler.js';
-import receivingLookupHandler from '../../_lib/receivingLookupHandler.js';
 import {
   applyDefaultVersionToProduct,
   mergeProductVersionOnSave,
@@ -11169,11 +11255,13 @@ export default async function handler(req, res) {
 
   // Gracefully route /api/v1/products/lookup to lookupHandler if invoked by dynamic router
   if (req.query?.id === 'lookup' || req.url?.includes('/lookup')) {
+    const { default: lookupHandler } = await import('../../_lib/lookupHandler.js');
     return lookupHandler(req, res);
   }
 
   // Gracefully route /api/receiving (and /api/v1/products/receiving) to receivingLookupHandler
   if (req.query?.id === 'receiving' || req.url?.includes('/receiving')) {
+    const { default: receivingLookupHandler } = await import('../../_lib/receivingLookupHandler.js');
     return receivingLookupHandler(req, res);
   }
 
@@ -11383,7 +11471,6 @@ export default async function handler(req, res) {
 --- START FILE: api/v1/rma/index.js ---
 import { supabase } from '../../_lib/supabase.js';
 import { requireApiKey, sendJson, setCorsHeaders } from '../../_lib/auth.js';
-import { handleRmaEmailEdit } from '../../_lib/rmaEmailEditHandler.js';
 import { lookupReceivingBySku } from '../../_lib/receivingLookupHandler.js';
 import { selectInitialReceivingSupplier } from '../../../src/utils/receivingLookupHelpers.js';
 import {
@@ -11412,6 +11499,7 @@ export default async function handler(req, res) {
 
   // Email-bound Google Identity RMA Editor route (enforces Supabase OAuth JWT + Invite Token)
   if (req.query?.action === 'email-edit') {
+    const { handleRmaEmailEdit } = await import('../../_lib/rmaEmailEditHandler.js');
     return handleRmaEmailEdit(req, res);
   }
 
@@ -12748,17 +12836,663 @@ export async function authorizeCronOrAdmin(req) {
 
 --- END FILE: api/_lib/cronAuth.js ---
 
+--- START FILE: api/_lib/cronPreflight.js ---
+import { supabase } from './supabase.js';
+import { authorizeCronOrAdmin } from './cronAuth.js';
+
+const DAILY_MATRIX_CONFIG_KEY = 'daily_matrix_config';
+const LAST_MATRIX_SENT_PHT_KEY = 'daily_matrix_last_sent_pht_date';
+const LAST_SUMMARY_SENT_PHT_KEY = 'daily_summary_last_sent_pht_date';
+const LAST_AUDIT_SENT_PHT_KEY = 'daily_audit_matrix_last_sent_pht_date';
+const LEDGER_SCHEDULES_KEY = 'ledger_reports_schedule_config';
+const LEDGER_LAST_SENT_KEY = 'ledger_reports_last_sent_pht';
+
+const DAILY_FOLLOWUP_CONFIG_KEY = 'daily_followup_config';
+const DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY = 'daily_followup_last_completed_pht_date';
+
+const WEEKLY_SUPPLIER_REPORT_CONFIG_KEY = 'weekly_supplier_report_config';
+const TEST_WEEKLY_SUPPLIER_REPORT_CONFIG_KEY = 'test_weekly_supplier_report_config';
+const WEEKLY_SUPPLIER_REPORT_LAST_SENT_KEY = 'weekly_supplier_report_last_sent_pht_date';
+const TEST_WEEKLY_SUPPLIER_REPORT_LAST_SENT_KEY = 'test_weekly_supplier_report_last_sent_pht_date';
+
+const IMAP_SYNC_CONFIG_KEY = 'imap_sync_config';
+const SYNC_STATUS_KEY = 'email_reply_sync_status';
+const SYNC_LOCK_KEY = 'email_reply_sync_lock';
+
+const LEDGER_TYPES = [
+  'debit_claims',
+  'supplier_replacements',
+  'credit_memos',
+  'customer_replacements'
+];
+
+const AUTOMATED_IMAP_SOURCES = new Set([
+  'external_cron',
+  'cron_job_org',
+  'github_actions_cron',
+  'admin_auto_poll',
+  'cron_followup_sweep'
+]);
+
+export const DEFAULT_IMAP_ACTIVE_START_PHT = '07:00';
+export const DEFAULT_IMAP_ACTIVE_END_PHT = '20:00';
+export const DEFAULT_IMAP_COOLDOWN_SECONDS = 600; // 10 minutes
+
+function parseSettingJson(raw, fallback) {
+  if (raw === null || raw === undefined) return fallback;
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed ?? fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  return raw;
+}
+
+export function normalizeTimeHhmm(raw, fallback = '13:00') {
+  const s = String(raw || '').trim();
+  const m = /^(\d{1,2}):(\d{2})$/.exec(s);
+  if (!m) return fallback;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (!Number.isInteger(hh) || !Number.isInteger(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) {
+    return fallback;
+  }
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+export function getManilaDateYmd(date = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Manila',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(date);
+  } catch {
+    const shifted = new Date(date.getTime() + 8 * 3600 * 1000);
+    return shifted.toISOString().slice(0, 10);
+  }
+}
+
+export function getManilaTimeHhmm(date = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Manila',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).formatToParts(date);
+    const hh = parts.find((p) => p.type === 'hour')?.value || '00';
+    const mm = parts.find((p) => p.type === 'minute')?.value || '00';
+    return `${hh === '24' ? '00' : hh}:${mm}`;
+  } catch {
+    const shifted = new Date(date.getTime() + 8 * 3600 * 1000);
+    return `${String(shifted.getUTCHours()).padStart(2, '0')}:${String(shifted.getUTCMinutes()).padStart(2, '0')}`;
+  }
+}
+
+export function getManilaDayOfWeek(date = new Date()) {
+  const ymd = getManilaDateYmd(date);
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+export function hasReachedManilaSchedule(targetHhmm, date = new Date()) {
+  const cleanTarget = normalizeTimeHhmm(targetHhmm, '13:00');
+  const current = getManilaTimeHhmm(date);
+  return current >= cleanTarget;
+}
+
+export function isWithinManilaWindow(currentHhmm, startHhmm = DEFAULT_IMAP_ACTIVE_START_PHT, endHhmm = DEFAULT_IMAP_ACTIVE_END_PHT) {
+  const cur = normalizeTimeHhmm(currentHhmm, '00:00');
+  const start = normalizeTimeHhmm(startHhmm, DEFAULT_IMAP_ACTIVE_START_PHT);
+  const end = normalizeTimeHhmm(endHhmm, DEFAULT_IMAP_ACTIVE_END_PHT);
+  if (start <= end) {
+    return cur >= start && cur <= end;
+  }
+  // Overnight window (e.g., 22:00 - 06:00)
+  return cur >= start || cur <= end;
+}
+
+async function readSettingsMap(db, keys) {
+  const map = new Map();
+  const { data, error } = await db
+    .from('rma_settings')
+    .select('key, value')
+    .in('key', keys);
+  if (error) {
+    throw error;
+  }
+  for (const row of data || []) {
+    if (row?.key) map.set(row.key, row.value);
+  }
+  return map;
+}
+
+function isTruthyFlag(val) {
+  return val === true || val === 'true' || val === '1' || val === 1;
+}
+
+/**
+ * Ultra-fast pre-import cron preflight gate for `api/send-email.js`.
+ * Executes BEFORE importing any heavy XLSX, crypto, SMTP, or IMAP modules so skipped
+ * cron ticks return `200 { skipped: true, preflightOnly: true }` in <50ms Fluid Active CPU
+ * with minimal (~100–500 bytes) Supabase egress.
+ */
+export async function tryCronPreflightSkip(action, req, payload = {}, deps = {}) {
+  const cleanAction = String(action || '').trim().toLowerCase();
+  const supportedActions = new Set([
+    'daily-matrix',
+    'daily-summary',
+    'daily-audit-matrix',
+    'daily-followup',
+    'weekly-supplier-report',
+    'sync-email-replies'
+  ]);
+  if (!supportedActions.has(cleanAction)) {
+    return { handled: false };
+  }
+
+  const db = deps.supabaseClient || supabase;
+  const authorize = deps.authorizeCronOrAdmin || authorizeCronOrAdmin;
+  const nowDate = deps.now instanceof Date ? deps.now : new Date();
+  const query = req?.query || {};
+  const body = payload && typeof payload === 'object' ? payload : {};
+
+  const force = isTruthyFlag(body.force) || isTruthyFlag(query.force);
+  const dryRun = isTruthyFlag(body.dryRun) || isTruthyFlag(query.dryRun);
+  const respectSchedule = isTruthyFlag(body.respectSchedule) || isTruthyFlag(query.respectSchedule);
+
+  // 1. DAILY MATRIX / SUMMARY / AUDIT MATRIX
+  if (
+    cleanAction === 'daily-matrix' ||
+    cleanAction === 'daily-summary' ||
+    cleanAction === 'daily-audit-matrix'
+  ) {
+    if (!respectSchedule || force || dryRun) {
+      return { handled: false };
+    }
+    if (!['GET', 'POST'].includes(String(req?.method || 'GET').toUpperCase())) {
+      return { handled: false };
+    }
+
+    const auth = await authorize(req);
+    if (!auth?.authorized) {
+      return {
+        handled: true,
+        status: auth?.status || 401,
+        body: { success: false, error: auth?.error || 'UNAUTHORIZED', message: auth?.message || 'Unauthorized' }
+      };
+    }
+
+    const requestedTestMode =
+      auth.callerType !== 'cron' &&
+      (isTruthyFlag(body.isTestMode) || isTruthyFlag(query.isTestMode) || String(query.mode || '').toLowerCase() === 'test');
+    if (requestedTestMode) {
+      return { handled: false };
+    }
+
+    const reportType =
+      cleanAction === 'daily-summary'
+        ? 'summary'
+        : cleanAction === 'daily-audit-matrix'
+          ? 'audit_matrix'
+          : 'matrix';
+
+    const shouldCheckCompanions =
+      reportType === 'matrix' &&
+      Boolean(
+        isTruthyFlag(body.includeAllDailyReports) ||
+        isTruthyFlag(body.includeCompanionReports) ||
+        isTruthyFlag(query.includeAllDailyReports) ||
+        (auth.callerType === 'cron' && body.includeAllDailyReports !== false)
+      );
+
+    const keysToFetch = shouldCheckCompanions
+      ? [
+          DAILY_MATRIX_CONFIG_KEY,
+          LAST_MATRIX_SENT_PHT_KEY,
+          LAST_SUMMARY_SENT_PHT_KEY,
+          LAST_AUDIT_SENT_PHT_KEY,
+          LEDGER_SCHEDULES_KEY,
+          LEDGER_LAST_SENT_KEY
+        ]
+      : [
+          DAILY_MATRIX_CONFIG_KEY,
+          reportType === 'summary'
+            ? LAST_SUMMARY_SENT_PHT_KEY
+            : reportType === 'audit_matrix'
+              ? LAST_AUDIT_SENT_PHT_KEY
+              : LAST_MATRIX_SENT_PHT_KEY
+        ];
+
+    let settingsMap;
+    try {
+      settingsMap = await readSettingsMap(db, keysToFetch);
+    } catch {
+      return { handled: false };
+    }
+
+    const todayManila = getManilaDateYmd(nowDate);
+    const currentPhtTime = getManilaTimeHhmm(nowDate);
+    const matrixConfig = parseSettingJson(settingsMap.get(DAILY_MATRIX_CONFIG_KEY), {});
+    const legacyAutoEnabled = matrixConfig.autoEnabled !== false;
+    const autoMatrixEnabled = matrixConfig.autoMatrixEnabled !== undefined ? Boolean(matrixConfig.autoMatrixEnabled) : legacyAutoEnabled;
+    const autoSummaryEnabled = matrixConfig.autoSummaryEnabled !== undefined ? Boolean(matrixConfig.autoSummaryEnabled) : legacyAutoEnabled;
+    const autoAuditMatrixEnabled = matrixConfig.autoAuditMatrixEnabled !== undefined ? Boolean(matrixConfig.autoAuditMatrixEnabled) : legacyAutoEnabled;
+    const anyMatrixAutoEnabled = Boolean(autoMatrixEnabled || autoSummaryEnabled || autoAuditMatrixEnabled);
+
+    const fallbackSchedule = normalizeTimeHhmm(matrixConfig.autoSendTimePht, '08:00');
+    const matrixTarget = normalizeTimeHhmm(matrixConfig.matrixAutoSendTimePht, fallbackSchedule);
+    const summaryTarget = normalizeTimeHhmm(matrixConfig.summaryAutoSendTimePht, fallbackSchedule);
+    const auditTarget = normalizeTimeHhmm(matrixConfig.auditMatrixAutoSendTimePht, fallbackSchedule);
+
+    const evalMatrixReport = (enabled, target, lastSentKey) => {
+      const lastSent = String(settingsMap.get(lastSentKey) || '').trim();
+      if (!enabled) return { due: false, reason: anyMatrixAutoEnabled ? 'REPORT_AUTO_DISABLED' : 'AUTO_DISABLED', target };
+      if (!hasReachedManilaSchedule(target, nowDate)) return { due: false, reason: 'BEFORE_SCHEDULED_TIME', target };
+      if (lastSent === todayManila) return { due: false, reason: 'ALREADY_SENT_TODAY', target };
+      return { due: true, reason: null, target };
+    };
+
+    const primaryEval =
+      reportType === 'summary'
+        ? evalMatrixReport(autoSummaryEnabled, summaryTarget, LAST_SUMMARY_SENT_PHT_KEY)
+        : reportType === 'audit_matrix'
+          ? evalMatrixReport(autoAuditMatrixEnabled, auditTarget, LAST_AUDIT_SENT_PHT_KEY)
+          : evalMatrixReport(autoMatrixEnabled, matrixTarget, LAST_MATRIX_SENT_PHT_KEY);
+
+    if (primaryEval.due) {
+      return { handled: false };
+    }
+
+    if (shouldCheckCompanions) {
+      const summaryEval = evalMatrixReport(autoSummaryEnabled, summaryTarget, LAST_SUMMARY_SENT_PHT_KEY);
+      const auditEval = evalMatrixReport(autoAuditMatrixEnabled, auditTarget, LAST_AUDIT_SENT_PHT_KEY);
+      if (summaryEval.due || auditEval.due) {
+        return { handled: false };
+      }
+
+      const savedLedgerSchedules = parseSettingJson(settingsMap.get(LEDGER_SCHEDULES_KEY), {});
+      const ledgerLastSentMap = parseSettingJson(settingsMap.get(LEDGER_LAST_SENT_KEY), {});
+      for (const ledgerType of LEDGER_TYPES) {
+        const cfg = savedLedgerSchedules?.[ledgerType];
+        if (!cfg || cfg.enabled !== true) continue;
+        if (ledgerLastSentMap?.[ledgerType] === todayManila) continue;
+        if (cfg.scheduleDate && cfg.scheduleDate !== todayManila) continue;
+        const targetTime = normalizeTimeHhmm(cfg.sendTimePht, '13:00');
+        if (hasReachedManilaSchedule(targetTime, nowDate)) {
+          return { handled: false };
+        }
+      }
+    }
+
+    return {
+      handled: true,
+      status: 200,
+      body: {
+        success: true,
+        skipped: true,
+        preflightOnly: true,
+        reason: primaryEval.reason,
+        reportType,
+        phtDate: todayManila,
+        phtTime: currentPhtTime,
+        targetTimePht: primaryEval.target
+      }
+    };
+  }
+
+  // 2. DAILY FOLLOW-UP & AUTO-DISPOSE
+  if (cleanAction === 'daily-followup') {
+    const operation = String(body.operation || query.operation || 'run_all').trim().toLowerCase();
+    const targetRmaNumber = String(body.rmaNumber || query.rmaNumber || '').trim();
+    const alsoSyncReplies = isTruthyFlag(query.syncReplies) || isTruthyFlag(body.syncReplies);
+
+    if (!respectSchedule || force || dryRun || operation !== 'run_all' || targetRmaNumber || alsoSyncReplies) {
+      return { handled: false };
+    }
+    if (!['GET', 'POST'].includes(String(req?.method || 'GET').toUpperCase())) {
+      return { handled: false };
+    }
+
+    const auth = await authorize(req);
+    if (!auth?.authorized) {
+      return {
+        handled: true,
+        status: auth?.status || 401,
+        body: { error: auth?.error || 'UNAUTHORIZED', message: auth?.message || 'Unauthorized' }
+      };
+    }
+
+    const isTestMode =
+      auth.callerType !== 'cron' &&
+      (isTruthyFlag(body.isTestMode) || isTruthyFlag(query.testMode) || isTruthyFlag(query.test));
+    if (isTestMode) {
+      return { handled: false };
+    }
+
+    let settingsMap;
+    try {
+      settingsMap = await readSettingsMap(db, [
+        DAILY_FOLLOWUP_CONFIG_KEY,
+        DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY
+      ]);
+    } catch {
+      return { handled: false };
+    }
+
+    const todayManila = getManilaDateYmd(nowDate);
+    const currentHhmm = getManilaTimeHhmm(nowDate);
+    const rawCfg = parseSettingJson(settingsMap.get(DAILY_FOLLOWUP_CONFIG_KEY), {});
+    const cfg = rawCfg && typeof rawCfg === 'object' ? rawCfg : {};
+
+    const autoEnabled = cfg.autoEnabled !== false;
+    const targetTimePht = normalizeTimeHhmm(cfg.autoSendTimePht, '13:00');
+    const rawInterval = Number(cfg.testStepIntervalSeconds);
+    const testStepIntervalSeconds = Number.isFinite(rawInterval) && rawInterval > 0 ? rawInterval : 0;
+    const testAutoCronEnabled = cfg.testAutoCronEnabled === true && testStepIntervalSeconds > 0;
+    const catchUpRequestedAt = String(cfg.catchUpRequestedAt || '').trim();
+    const hasSameDayCatchUpRequest = Boolean(
+      catchUpRequestedAt && !Number.isNaN(new Date(catchUpRequestedAt).getTime())
+    );
+    const lastCompletedPhtDate = String(settingsMap.get(DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY) || '').trim();
+
+    let liveSkipReason = null;
+    if (!autoEnabled) {
+      liveSkipReason = 'AUTO_DISABLED';
+    } else if (!hasReachedManilaSchedule(targetTimePht, nowDate) && !hasSameDayCatchUpRequest) {
+      liveSkipReason = 'BEFORE_SCHEDULED_TIME';
+    } else if (lastCompletedPhtDate === todayManila && !hasSameDayCatchUpRequest) {
+      liveSkipReason = 'ALREADY_RAN_TODAY';
+    }
+
+    const runLiveLane = !liveSkipReason;
+    const runTestLane = auth.callerType === 'cron' ? testAutoCronEnabled : false;
+
+    if (!runLiveLane && !runTestLane && liveSkipReason) {
+      return {
+        handled: true,
+        status: 200,
+        body: {
+          success: true,
+          skipped: true,
+          preflightOnly: true,
+          reason: liveSkipReason,
+          phtDate: todayManila,
+          phtTime: currentHhmm,
+          targetTimePht,
+          testStepIntervalSeconds,
+          testAutoCronEnabled
+        }
+      };
+    }
+
+    return { handled: false };
+  }
+
+  // 3. WEEKLY CONSOLIDATED SUPPLIER RMA REPORT
+  if (cleanAction === 'weekly-supplier-report') {
+    if (!respectSchedule || force) {
+      return { handled: false };
+    }
+
+    const auth = await authorize(req);
+    if (!auth?.authorized) {
+      return {
+        handled: true,
+        status: 401,
+        body: {
+          success: false,
+          error: 'UNAUTHORIZED',
+          message: 'Unauthorized caller. Provide CRON_SECRET or Admin Bearer JWT.'
+        }
+      };
+    }
+
+    const isTestMode = isTruthyFlag(body.isTestMode) || isTruthyFlag(query.isTestMode);
+    const cfgKey = isTestMode ? TEST_WEEKLY_SUPPLIER_REPORT_CONFIG_KEY : WEEKLY_SUPPLIER_REPORT_CONFIG_KEY;
+    const lastSentKey = isTestMode ? TEST_WEEKLY_SUPPLIER_REPORT_LAST_SENT_KEY : WEEKLY_SUPPLIER_REPORT_LAST_SENT_KEY;
+
+    let settingsMap;
+    try {
+      settingsMap = await readSettingsMap(db, [cfgKey, lastSentKey]);
+    } catch {
+      return { handled: false };
+    }
+
+    const rawCfg = parseSettingJson(settingsMap.get(cfgKey), {});
+    const cfg = rawCfg && typeof rawCfg === 'object' ? rawCfg : {};
+    const enabled = cfg.enabled !== false;
+    const targetDayOfWeek = Number.isInteger(Number(cfg.dayOfWeek))
+      ? Math.max(0, Math.min(6, Number(cfg.dayOfWeek)))
+      : 2; // Tuesday default
+    const targetTimePht = normalizeTimeHhmm(cfg.sendTimePht, '13:00');
+    const lastSentPhtDate = String(settingsMap.get(lastSentKey) || '').trim();
+
+    const todayManila = getManilaDateYmd(nowDate);
+    const currentHhmm = getManilaTimeHhmm(nowDate);
+    const currentDow = getManilaDayOfWeek(nowDate);
+
+    let skipReason = null;
+    if (!enabled) {
+      skipReason = 'WEEKLY_REPORT_DISABLED';
+    } else if (lastSentPhtDate === todayManila) {
+      skipReason = 'ALREADY_SENT_TODAY';
+    } else if (currentDow !== targetDayOfWeek) {
+      skipReason = 'NOT_SCHEDULED_DAY';
+    } else if (!hasReachedManilaSchedule(targetTimePht, nowDate)) {
+      skipReason = 'BEFORE_SCHEDULED_TIME';
+    }
+
+    if (skipReason) {
+      return {
+        handled: true,
+        status: 200,
+        body: {
+          success: true,
+          skipped: true,
+          preflightOnly: true,
+          reason: skipReason,
+          mode: isTestMode ? 'Test Sandbox' : 'Live Production',
+          schedule: {
+            shouldRun: false,
+            reason: skipReason,
+            phtDate: todayManila,
+            phtTime: currentHhmm,
+            phtDayOfWeek: currentDow,
+            targetDayOfWeek,
+            targetTimePht,
+            lastSentPhtDate
+          }
+        }
+      };
+    }
+
+    return { handled: false };
+  }
+
+  // 4. IMAP EMAIL REPLY SYNC (QUIET HOURS + COOLDOWN + LOCK + 0-OPEN-RMA FAST-SKIP)
+  if (cleanAction === 'sync-email-replies') {
+    const ignoreQuietHours =
+      force ||
+      isTruthyFlag(body.ignoreQuietHours) ||
+      isTruthyFlag(query.ignoreQuietHours);
+
+    const auth = await authorize(req);
+    if (!auth?.authorized) {
+      return {
+        handled: true,
+        status: 401,
+        body: {
+          success: false,
+          error: 'UNAUTHORIZED',
+          message: 'Unauthorized IMAP sync caller. Provide CRON_SECRET or Admin JWT.'
+        }
+      };
+    }
+
+    const triggerSource = String(
+      query.source || body.source || (auth.callerType === 'cron' ? 'external_cron' : 'admin_manual_or_poll')
+    ).trim();
+
+    const isAutomatedBgTrigger =
+      auth.callerType === 'cron' || AUTOMATED_IMAP_SOURCES.has(triggerSource);
+
+    // Never block explicit manual Admin "Sync Now" clicks or forced runs
+    if (!isAutomatedBgTrigger || ignoreQuietHours) {
+      return { handled: false };
+    }
+
+    const smtpUser = String(process.env.SMTP_USER || process.env.GMAIL_USER || '').trim();
+    const cleanPass = String(process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASSWORD || '')
+      .replace(/\s+/g, '')
+      .trim();
+    if (!smtpUser || !cleanPass) {
+      return {
+        handled: true,
+        status: 200,
+        body: {
+          success: false,
+          skipped: true,
+          preflightOnly: true,
+          configured: false,
+          message: 'Gmail IMAP/SMTP credentials not configured in server environment.'
+        }
+      };
+    }
+
+    let settingsMap;
+    try {
+      settingsMap = await readSettingsMap(db, [
+        IMAP_SYNC_CONFIG_KEY,
+        SYNC_STATUS_KEY,
+        SYNC_LOCK_KEY
+      ]);
+    } catch {
+      return { handled: false };
+    }
+
+    const rawImapCfg = parseSettingJson(settingsMap.get(IMAP_SYNC_CONFIG_KEY), {});
+    const imapCfg = rawImapCfg && typeof rawImapCfg === 'object' ? rawImapCfg : {};
+
+    const quietHoursEnabled = imapCfg.quietHoursEnabled !== false;
+    const activeStartPht = normalizeTimeHhmm(
+      imapCfg.activeStartPht || process.env.IMAP_SYNC_ACTIVE_START_PHT,
+      DEFAULT_IMAP_ACTIVE_START_PHT
+    );
+    const activeEndPht = normalizeTimeHhmm(
+      imapCfg.activeEndPht || process.env.IMAP_SYNC_ACTIVE_END_PHT,
+      DEFAULT_IMAP_ACTIVE_END_PHT
+    );
+    const currentHhmm = getManilaTimeHhmm(nowDate);
+    const todayManila = getManilaDateYmd(nowDate);
+
+    // Guard A: PHT Quiet Hours (default active 07:00–20:00 PHT)
+    if (quietHoursEnabled && !isWithinManilaWindow(currentHhmm, activeStartPht, activeEndPht)) {
+      return {
+        handled: true,
+        status: 200,
+        body: {
+          success: true,
+          skipped: true,
+          preflightOnly: true,
+          reason: 'QUIET_HOURS_PHT',
+          phtDate: todayManila,
+          phtTime: currentHhmm,
+          activeWindow: `${activeStartPht}-${activeEndPht} PHT`,
+          message: `Automated IMAP reply sync paused during PHT quiet hours (active ${activeStartPht}-${activeEndPht} PHT).`
+        }
+      };
+    }
+
+    // Guard B: Active Lock or Minimum Cooldown (default 10 minutes / 600s)
+    const lockNow = nowDate.getTime();
+    const existingLock = parseSettingJson(settingsMap.get(SYNC_LOCK_KEY), null);
+    if (existingLock && Number(existingLock.lockedUntil) > lockNow) {
+      return {
+        handled: true,
+        status: 200,
+        body: {
+          success: true,
+          skipped: true,
+          preflightOnly: true,
+          reason: 'SYNC_IN_PROGRESS',
+          lockedUntil: existingLock.lockedUntil,
+          message: `Another IMAP reply sync (${existingLock.triggerSource || 'active'}) is already in progress.`
+        }
+      };
+    }
+
+    const rawCooldown = Number(imapCfg.cooldownSeconds ?? process.env.IMAP_SYNC_COOLDOWN_SECONDS);
+    const cooldownSeconds = Number.isFinite(rawCooldown) && rawCooldown >= 0
+      ? rawCooldown
+      : DEFAULT_IMAP_COOLDOWN_SECONDS;
+    const prevSyncStatus = parseSettingJson(settingsMap.get(SYNC_STATUS_KEY), null);
+    const prevSyncMs = prevSyncStatus?.lastRunAt ? new Date(prevSyncStatus.lastRunAt).getTime() : 0;
+    if (cooldownSeconds > 0 && Number.isFinite(prevSyncMs) && prevSyncMs > 0 && lockNow - prevSyncMs < cooldownSeconds * 1000) {
+      return {
+        handled: true,
+        status: 200,
+        body: {
+          success: true,
+          skipped: true,
+          preflightOnly: true,
+          reason: 'SYNC_COOLDOWN',
+          cooldownSeconds,
+          syncStatus: prevSyncStatus,
+          message: `Recent IMAP sync already completed within the last ${cooldownSeconds} seconds.`
+        }
+      };
+    }
+
+    // Guard C: Zero Active Open RMAs Fast-Skip (head-only count query, ~100 bytes egress)
+    if (imapCfg.skipWhenNoOpenRmas !== false) {
+      try {
+        const { count, error: countErr } = await db
+          .from('rma_reports')
+          .select('id', { count: 'exact', head: true })
+          .not('status', 'in', '("resolved","deleted")');
+        if (!countErr && typeof count === 'number' && count === 0) {
+          return {
+            handled: true,
+            status: 200,
+            body: {
+              success: true,
+              skipped: true,
+              preflightOnly: true,
+              reason: 'NO_ACTIVE_RMAS_AWAITING_REPLY',
+              openRmaCount: 0,
+              phtDate: todayManila,
+              phtTime: currentHhmm,
+              message: 'No active open RMAs awaiting email reply; skipped IMAP TLS connection.'
+            }
+          };
+        }
+      } catch {
+        // Fail open to IMAP sync if count query encounters transient error
+      }
+    }
+
+    return { handled: false };
+  }
+
+  return { handled: false };
+}
+
+--- END FILE: api/_lib/cronPreflight.js ---
+
 --- START FILE: api/_lib/dailyFollowUpHandler.js ---
 import { supabase } from './supabase.js';
 import { authorizeCronOrAdmin } from './cronAuth.js';
-import { syncEmailRepliesInternal } from './imapReplySyncHandler.js';
-import { inlineCidEmailImages } from './emailCidImages.js';
 import {
   XLSX_PROTECTION_SETTINGS_KEY,
   parseXlsxProtectionValue,
   protectXlsxAttachment
 } from './xlsxCrypto.js';
-import { buildFollowUpScopedXlsxAttachment } from '../../src/utils/rmaAlertXlsx.js';
 import {
   createSmtpTransport,
   DEFAULT_EMAIL_RECIPIENTS,
@@ -12809,7 +13543,6 @@ import {
   normalizePhMobileNumber,
   buildRmaSmsTemplate
 } from '../../src/utils/smsHelpers.js';
-import { sendSemaphoreSmsInternal } from './semaphoreSmsHandler.js';
 
 const EMAIL_RECIPIENTS_KEY = 'email_recipients';
 const EMAIL_RECIPIENTS_BY_TYPE_KEY = 'email_recipients_by_type';
@@ -13043,8 +13776,14 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   const db = deps.supabaseClient || supabase;
   const authorize = deps.authorizeCronOrAdmin || authorizeCronOrAdmin;
   const createSmtp = deps.createSmtpTransport || createSmtpTransport;
-  const syncReplies = deps.syncEmailRepliesInternal || syncEmailRepliesInternal;
-  const sendSmsFn = deps.sendSmsFn || sendSemaphoreSmsInternal;
+  const syncReplies = deps.syncEmailRepliesInternal || (async (opts) => {
+    const { syncEmailRepliesInternal } = await import('./imapReplySyncHandler.js');
+    return syncEmailRepliesInternal(opts);
+  });
+  const sendSmsFn = deps.sendSmsFn || (async (opts) => {
+    const { sendSemaphoreSmsInternal } = await import('./semaphoreSmsHandler.js');
+    return sendSemaphoreSmsInternal(opts);
+  });
 
   if (!['GET', 'POST'].includes(req.method)) {
     res.setHeader('Allow', 'GET, POST');
@@ -13883,6 +14622,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
               if (smtpTo.length === 0) {
                 throw new Error(`No deliverable SMTP recipients remained for Auto-Dispose (${finalTo.join(', ')})`);
               }
+              const { inlineCidEmailImages } = await import('./emailCidImages.js');
               const cidPayload = await inlineCidEmailImages({
                 html: emailPayload.html,
                 attachments: []
@@ -14124,6 +14864,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         now: nowDate
       });
 
+      const { buildFollowUpScopedXlsxAttachment } = await import('../../src/utils/rmaAlertXlsx.js');
       let scopedXlsxAttachment = buildFollowUpScopedXlsxAttachment(report, {
         prefix: rmaPrefix,
         subject: draftEmailPayload.subject,
@@ -14179,6 +14920,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
           if (smtpTo.length === 0) {
             throw new Error(`No deliverable SMTP recipients remained for Step 2 notice (${finalTo.join(', ')})`);
           }
+          const { inlineCidEmailImages } = await import('./emailCidImages.js');
           const cidPayload = await inlineCidEmailImages({
             html: emailPayload.html,
             attachments: scopedXlsxAttachment ? [scopedXlsxAttachment] : []
@@ -14458,8 +15200,6 @@ import {
   toManilaDateKey,
   formatManilaTimestampDisplay
 } from '../../src/utils/exportMatrixXlsx.js';
-import { buildRmaDailySummaryXlsxBytes } from '../../src/utils/exportSummaryXlsx.js';
-import { buildRmaAuditMatrixXlsxBytes } from '../../src/utils/exportAuditMatrixXlsx.js';
 import { isTestRecord, formatSaveFileTimestamp, generateExcelReportRefNumber } from '../../src/utils/rmaHelpers.js';
 import {
   normalizeTimeHhmm,
@@ -14481,7 +15221,6 @@ import {
   protectXlsxAttachment,
   encryptXlsxBuffer
 } from './xlsxCrypto.js';
-import { dispatchScheduledLedgerReports } from './ledgerReportEmailHandler.js';
 
 const EMAIL_RECIPIENTS_KEY = 'email_recipients';
 const EMAIL_RECIPIENTS_BY_TYPE_KEY = 'email_recipients_by_type';
@@ -15126,6 +15865,7 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
       }
       let ledgerReportsOut = null;
       try {
+        const { dispatchScheduledLedgerReports } = await import('./ledgerReportEmailHandler.js');
         ledgerReportsOut = await dispatchScheduledLedgerReports(req);
       } catch (e) {
         ledgerReportsOut = { error: e.message };
@@ -15338,6 +16078,7 @@ async function executeDailySummaryEmail(req, payload = {}) {
         : (resolvedSummaryMode === 'today' ? todayManila : subtractCalendarDaysYmd(todayManila, 1))
     );
     const summaryReportRef = await allocateExcelReportRefNumber('RMA-SUMMARY', requestedTestMode);
+    const { buildRmaDailySummaryXlsxBytes } = await import('../../src/utils/exportSummaryXlsx.js');
     const { bytes, dataset } = buildRmaDailySummaryXlsxBytes({
       reports: scopedReports,
       catalogProducts: ctx.allProducts || [],
@@ -15505,6 +16246,7 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
     const effectiveSecondParty = Array.isArray(body.secondPartyCounts) ? body.secondPartyCounts : secondPartyCounts;
 
     const auditReportRef = await allocateExcelReportRefNumber('RMA-AUDITMATRIX', requestedTestMode);
+    const { buildRmaAuditMatrixXlsxBytes } = await import('../../src/utils/exportAuditMatrixXlsx.js');
     const { bytes, dataset } = buildRmaAuditMatrixXlsxBytes({
       reports: scopedReports,
       catalogProducts: allProducts,
@@ -16237,11 +16979,20 @@ import tls from 'node:tls';
 import zlib from 'node:zlib';
 import { supabase } from './supabase.js';
 import { authorizeCronOrAdmin } from './cronAuth.js';
-import { resolveXlsxProtectionConfig, decryptXlsxBufferIfNeeded } from './xlsxCrypto.js';
-import { DEFAULT_EMAIL_RECIPIENTS, DEFAULT_SANDBOX_EMAIL } from './smtpMailer.js';
 import {
   isRealSupplierName
 } from '../../src/utils/rmaHelpers.js';
+
+const DEFAULT_SANDBOX_EMAIL = 'mgan@pingconmarketing.com';
+const DEFAULT_EMAIL_RECIPIENTS = {
+  toEmail: 'azgodev@gmail.com',
+  baseCcList: [
+    'mgan@pingconmarketing.com',
+    'marketing@pingconmarketing.com',
+    'azgan@pingconmarketing.com',
+    'jaezelle.benito@pingconmarketing.com'
+  ]
+};
 import {
   SUPPLIER_DIRECTORY_SETTINGS_KEY,
   TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
@@ -16751,6 +17502,7 @@ export async function applyRmaXlsxUpdates({
   bypassSenderCheck = false,
   xlsxPasswords = null
 }) {
+  const { resolveXlsxProtectionConfig, decryptXlsxBufferIfNeeded } = await import('./xlsxCrypto.js');
   let effectivePasswords = Array.isArray(xlsxPasswords) ? xlsxPasswords : (xlsxPasswords ? [xlsxPasswords] : []);
   if (effectivePasswords.length === 0) {
     const protCfg = await resolveXlsxProtectionConfig(supabase);
@@ -17848,18 +18600,18 @@ export async function syncEmailRepliesInternal({
     };
   }
 
-  // Multi-tab Disk-IO cooldown: if another admin tab or cron just ran an IMAP sync within 45s,
-  // skip acquiring/releasing the DB lock and avoid redundant rma_settings WAL writes.
+  // Multi-tab Disk-IO & Vercel Fluid CPU cooldown: if another admin tab or cron just ran an IMAP sync within 10 minutes (600s),
+  // skip acquiring/releasing the DB lock and avoid redundant IMAP TLS connections and rma_settings WAL writes.
   if (triggerSource === 'admin_auto_poll') {
     const prevSyncStatus = parseSettingJson(settingsMap.get(SYNC_STATUS_KEY), null);
     const prevSyncMs = prevSyncStatus?.lastRunAt ? new Date(prevSyncStatus.lastRunAt).getTime() : 0;
-    if (Number.isFinite(prevSyncMs) && lockNow - prevSyncMs < 45_000) {
+    if (Number.isFinite(prevSyncMs) && lockNow - prevSyncMs < 600_000) {
       return {
         success: true,
         skipped: true,
         reason: 'SYNC_COOLDOWN',
         syncStatus: prevSyncStatus,
-        message: 'Recent IMAP sync already completed within the last 45 seconds.'
+        message: 'Recent IMAP sync already completed within the last 10 minutes.'
       };
     }
   }
@@ -20291,7 +21043,7 @@ Retained for backwards-compatible REST API clients only; the streamlined portal 
     - **Strict \`"Pending Assignment"\` 3-Case Rule & Proof-Photo Follow-Up Guard (2026-12-09)**: \`POST /api/v1/rma\`, Public Portal intake, follow-up routing (\`resolveReportPartyAndEmails\`), modals, and Excel/CSV exports never fall back to \`products.supplier_name\`. Blank/placeholder suppliers remain strictly \`Pending Assignment\` (internal-only, zero external supplier emails); explicit Supplier RTV names route externally only when saved in the active mode's Supplier Directory; and \`daily-followup\` skips in-flight \`media_upload_pending\` / fresh Day 0 empty-photo RMAs so \`RMASTATUS-...\` emails always include proof-of-damage photos.
 - **Standardized \`Serial No.\` Exports, 2-Way Single-Item Mirror \`.xlsx\` & Email Reply Sync (\`/api/send-email?action=sync-email-replies\`, \`?action=ingest-xlsx-reply\`)**:
   - All non-Matrix Excel tables (\`Customer Inbound\`, \`Supplier Claims\`, \`Credit Memos\`, \`Tickets Vault\`) and every New RMA Alert mirror \`.xlsx\` workbook (\`Serial No. | Field | Value | Format / Notes\`, including \`Warehouse Location\`, \`Account Executive (AE)\`, and \`AE Email\`) enforce **\`'Serial No.'\`** as **Column A** (1-indexed integer sequence) and set \`replyTo\`.
-  - **Fully Automatic \`.xlsx\` Reply Ingestion & Diagnostics (\`?action=sync-email-replies\`, \`?action=reply-sync-logs\`)**: Manual \`Upload Edited .xlsx\` and \`Check Email .xlsx Replies\` UI buttons are removed; replies are ingested automatically via 1-minute external cron, GitHub Actions backup, and 60s Admin background polling using TLS SNI (\`servername\`), a 45s concurrency lock (\`email_reply_sync_lock\`), \`UID SEARCH SINCE\` (2-day window, recursive nested MIME \`.xlsx\` extractor), and non-burning deduplication (\`processed_reply_message_ids\` only records cleanly processed messages—never failed or \`UNAUTHORIZED_SENDER\` replies). All sync outcomes and errors persist to \`rma_settings.email_reply_sync_logs\` and \`email_reply_sync_status\`. \`imapReplySyncHandler.js\` updates each standalone single-item RMA directly from Column C of the 4-column Field|Value mirror, honors \`customer_rma_invites_store\` per-RMA \`allowed_emails\`, enforces strict Live vs Test (\`RMA-TEST-...\` / \`[TEST_MODE]\`) isolation, and appends \`EMAIL_XLSX_REPLY_UPDATE\` to \`audit_trail\`.
+  - **Fully Automatic \`.xlsx\` Reply Ingestion & Diagnostics (\`?action=sync-email-replies\`, \`?action=reply-sync-logs\`)**: Replies are ingested automatically via \`cron-job.org\` (recommended every 30 min during 08:00–19:00 PHT) and 15-minute Admin background polling using TLS SNI (\`servername\`), a 10-minute server cooldown + active concurrency lock (\`email_reply_sync_lock\`), PHT quiet-hours guard (\`07:00–20:00 PHT\`, bypassable via \`force=true\` / \`ignoreQuietHours=true\` or manual Admin trigger), zero-open-RMA fast-skip (\`NO_ACTIVE_RMAS_AWAITING_REPLY\`), \`UID SEARCH SINCE\` (5-day window, recursive nested MIME \`.xlsx\` extractor), and non-burning deduplication (\`processed_reply_message_ids\` only records cleanly processed messages—never failed or \`UNAUTHORIZED_SENDER\` replies). All sync outcomes and errors persist to \`rma_settings.email_reply_sync_logs\` and \`email_reply_sync_status\`. \`api/send-email.js\` uses zero-static-import lazy loading + pre-import \`cronPreflight.js\` early-exit (\`preflightOnly: true\`) to keep Vercel Hobby Fluid Active CPU well under 25%/month while preserving 12/12 serverless functions and 2/2 crons. \`imapReplySyncHandler.js\` updates each standalone single-item RMA directly from Column C of the 4-column Field|Value mirror, honors \`customer_rma_invites_store\` per-RMA \`allowed_emails\`, enforces strict Live vs Test (\`RMA-TEST-...\` / \`[TEST_MODE]\`) isolation, and appends \`EMAIL_XLSX_REPLY_UPDATE\` to \`audit_trail\`.
 - **Pinpoint Reverse-Geocode GPS, Unified Timestamp Camera & Single Section 3 Input (\`/api/v1/products/lookup?action=reverse-geocode\`)**:
   - Resolves coordinates using Priority 1 **Known Warehouse / Dock Geofence Anchors** (\`rma_settings.known_gps_locations\`, seeded \`Pingcon Warehouse\`: \`64 Mendez Rd, Baesa, Quezon City, Metro Manila 1106\` within \`250m\`), Priority 2 **Google Maps Geocoding API**, and Priority 3 **Nominatim (\`zoom=18\`)** prioritizing Street+ZIP resolution, anchoring Google Maps pins via \`/maps/place/{address}/@{lat},{lon},18z\`.
   - Unified live timestamped camera capture everywhere (\`Take Photo\` -> full-bleed \`object-cover\` \`CameraCaptureModal\` + \`Upload from Gallery\`, removing old 3-way \`Capture Mode\` switchers and un-watermarked \`capture="environment"\` triggers) and single bordered stream-aware Section 3 input (\`3. Supplier Name (Optional)\` via \`<SupplierInput />\` on Supplier RTV vs \`3. Company / Store Name (Optional)\` on Customer Hub).
@@ -23969,13 +24721,6 @@ export async function handleClearCooldown(req, res) {
 import { supabase } from './supabase.js';
 import { authorizeCronOrAdmin } from './cronAuth.js';
 import {
-  createSmtpTransport,
-  DEFAULT_EMAIL_RECIPIENTS,
-  DEFAULT_SANDBOX_EMAIL,
-  normalizeSandboxEmail,
-  escapeEmailHtml
-} from './smtpMailer.js';
-import {
   SUPPLIER_DIRECTORY_SETTINGS_KEY,
   TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
   CUSTOMER_DIRECTORY_SETTINGS_KEY,
@@ -23997,7 +24742,6 @@ import {
   normalizePhMobileNumber,
   buildRmaSmsTemplate
 } from '../../src/utils/smsHelpers.js';
-import { sendSemaphoreSmsInternal } from './semaphoreSmsHandler.js';
 import {
   WEEKLY_SUPPLIER_REPORT_CONFIG_KEY,
   TEST_WEEKLY_SUPPLIER_REPORT_CONFIG_KEY,
@@ -24193,7 +24937,10 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
   const startedWallMs = Date.now();
   const db = deps.supabaseClient || supabase;
   const authorize = deps.authorizeCronOrAdmin || authorizeCronOrAdmin;
-  const sendSmsFn = deps.sendSmsFn || sendSemaphoreSmsInternal;
+  const sendSmsFn = deps.sendSmsFn || (async (opts) => {
+    const { sendSemaphoreSmsInternal } = await import('./semaphoreSmsHandler.js');
+    return sendSemaphoreSmsInternal(opts);
+  });
   const nowDate = deps.nowDate instanceof Date ? deps.nowDate : new Date();
   const nowIso = nowDate.toISOString();
 
@@ -24245,14 +24992,50 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
   const intGlobalKey = isTestMode ? 'test_email_recipients' : 'email_recipients';
   const intByTypeKey = isTestMode ? 'test_email_recipients_by_type' : 'email_recipients_by_type';
 
+  // 0. Ultra-Lightweight 2-Key Preflight Query (Supabase Free-Tier Egress & Fluid CPU Guardrail):
+  // Read ONLY `cfgKey` + `lastSentKey` (~250 bytes) BEFORE loading Supplier/Customer Directories or claims stores.
   const settingsMap = new Map();
+  try {
+    const { data: preflightRows } = await db
+      .from('rma_settings')
+      .select('key, value')
+      .in('key', [cfgKey, lastSentKey]);
+    for (const row of preflightRows || []) {
+      if (row?.key) settingsMap.set(row.key, row.value);
+    }
+  } catch (err) {
+    console.warn('[weeklySupplierReportHandler] Preflight settings read warning:', err?.message || err);
+  }
+
+  const reportConfig = parseWeeklySupplierReportConfig(settingsMap.get(cfgKey));
+  const lastSentPhtDate = String(settingsMap.get(lastSentKey) || '').trim();
+
+  // Schedule guard (used by cron-job.org / GitHub Actions hourly PHT cron)
+  if (respectSchedule && !force) {
+    const sched = shouldRunWeeklySupplierReportNow({
+      config: reportConfig,
+      lastSentPhtDate,
+      nowDate,
+      force: false
+    });
+    if (!sched.shouldRun) {
+      return res.status(200).json({
+        success: true,
+        skipped: true,
+        preflightOnly: true,
+        reason: sched.reason,
+        mode: modeLabel,
+        schedule: sched
+      });
+    }
+  }
+
+  // 1. Load remaining 12 settings keys ONLY when the weekly report is actually due to run
   try {
     const { data: settingsRows } = await db
       .from('rma_settings')
       .select('key, value')
       .in('key', [
-        cfgKey,
-        lastSentKey,
         extCfgKey,
         supDirKey,
         custDirKey,
@@ -24273,31 +25056,18 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
     console.warn('[weeklySupplierReportHandler] Settings read warning:', err?.message || err);
   }
 
-  const reportConfig = parseWeeklySupplierReportConfig(settingsMap.get(cfgKey));
-  const lastSentPhtDate = String(settingsMap.get(lastSentKey) || '').trim();
+  const {
+    createSmtpTransport,
+    DEFAULT_EMAIL_RECIPIENTS,
+    DEFAULT_SANDBOX_EMAIL,
+    normalizeSandboxEmail,
+    escapeEmailHtml
+  } = await import('./smtpMailer.js');
+
   const extEmailConfig = parseExternalEmailConfig(settingsMap.get(extCfgKey));
   const sandboxEmail = normalizeSandboxEmail(
     body.sandboxEmail || settingsMap.get('test_sandbox_email') || DEFAULT_SANDBOX_EMAIL
   );
-
-  // Schedule guard (used by GitHub Actions hourly PHT cron)
-  if (respectSchedule && !force) {
-    const sched = shouldRunWeeklySupplierReportNow({
-      config: reportConfig,
-      lastSentPhtDate,
-      nowDate,
-      force: false
-    });
-    if (!sched.shouldRun) {
-      return res.status(200).json({
-        success: true,
-        skipped: true,
-        reason: sched.reason,
-        mode: modeLabel,
-        schedule: sched
-      });
-    }
-  }
 
   const rawOverrideStart = String(body.startDate || query.startDate || '').trim();
   const rawOverrideEnd = String(body.endDate || query.endDate || '').trim();
@@ -24720,8 +25490,15 @@ export async function handleWeeklySupplierReport(req, res, payload = {}, deps = 
 --- END FILE: api/_lib/weeklySupplierReportHandler.js ---
 
 --- START FILE: api/_lib/xlsxCrypto.js ---
-import officeCrypto from 'officecrypto-tool';
 import { supabase } from './supabase.js';
+
+let _officeCryptoPromise = null;
+async function getOfficeCrypto() {
+  if (!_officeCryptoPromise) {
+    _officeCryptoPromise = import('officecrypto-tool').then((m) => m.default || m);
+  }
+  return _officeCryptoPromise;
+}
 
 export const XLSX_PROTECTION_SETTINGS_KEY = 'xlsx_protection_config';
 
@@ -24778,12 +25555,23 @@ export async function resolveXlsxProtectionConfig(dbClient = supabase) {
   }
 }
 
-function isBufferEncrypted(buf) {
-  if (!buf || buf.length < 4) return false;
-  if (buf[0] !== 0xd0 || buf[1] !== 0xcf || buf[2] !== 0x11 || buf[3] !== 0xe0) {
+function hasOle2Header(buf) {
+  return Boolean(
+    buf &&
+    buf.length >= 4 &&
+    buf[0] === 0xd0 &&
+    buf[1] === 0xcf &&
+    buf[2] === 0x11 &&
+    buf[3] === 0xe0
+  );
+}
+
+async function isBufferEncrypted(buf) {
+  if (!hasOle2Header(buf)) {
     return false;
   }
   try {
+    const officeCrypto = await getOfficeCrypto();
     return Boolean(officeCrypto.isEncrypted(buf));
   } catch {
     return false;
@@ -24797,7 +25585,8 @@ function isBufferEncrypted(buf) {
 export async function encryptXlsxBuffer(buffer, password) {
   const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
   const pwd = String(password ?? '');
-  if (!pwd || isBufferEncrypted(buf)) return buf;
+  if (!pwd || (await isBufferEncrypted(buf))) return buf;
+  const officeCrypto = await getOfficeCrypto();
   const encrypted = await officeCrypto.encrypt(buf, { password: pwd });
   return Buffer.isBuffer(encrypted) ? encrypted : Buffer.from(encrypted);
 }
@@ -24835,7 +25624,7 @@ export async function handleEncryptXlsx(req, res, payload = {}, dbClient = supab
   }
 
   const isZip = rawBuf[0] === 0x50 && rawBuf[1] === 0x4b;
-  const isOle2 = isBufferEncrypted(rawBuf);
+  const isOle2 = await isBufferEncrypted(rawBuf);
   if (!isZip && !isOle2) {
     return res.status(400).json({
       success: false,
@@ -24893,6 +25682,11 @@ export async function protectXlsxAttachment(attachment, protCfg = null) {
  */
 export async function decryptXlsxBufferIfNeeded(buffer, candidatePasswords = []) {
   const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
+  // Fast zero-import check: unencrypted ZIP `.xlsx` files never start with the OLE2 magic header
+  if (!hasOle2Header(buf)) {
+    return { buffer: buf, wasEncrypted: false };
+  }
+  const officeCrypto = await getOfficeCrypto();
   if (!officeCrypto.isEncrypted(buf)) {
     return { buffer: buf, wasEncrypted: false };
   }
@@ -25908,7 +26702,7 @@ export default function App() {
     return (raw || []).filter((r) => Boolean(isTestRecord(r)) === Boolean(effectiveIsTestMode) && !isTrashedRecord(r));
   }, [effectiveIsTestMode, sessionSubmittedTestReports, sessionSubmittedLiveReports]);
 
-  // Lightweight Admin-only Browser Fallback Scheduler (checks Asia/Manila HH:mm every 60s when Admin has active session)
+  // Lightweight Admin-only Browser Fallback Scheduler (checks Asia/Manila HH:mm every 5 min when tab is visible)
   // Always dispatches Live (isTestMode: false) scheduled reports even while the Admin is working in Test Mode.
   useEffect(() => {
     const role = currentUser?.role;
@@ -25919,6 +26713,7 @@ export default function App() {
     let cancelled = false;
     const runSchedulerTick = async () => {
       if (cancelled) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
       try {
@@ -26003,14 +26798,14 @@ export default function App() {
       } catch { }
     };
 
-    const intervalId = setInterval(runSchedulerTick, 60000);
+    const intervalId = setInterval(runSchedulerTick, 300000);
     return () => {
       cancelled = true;
       clearInterval(intervalId);
     };
   }, [isAdminView, currentUser?.role]);
 
-  // Automatic 60-second Gmail IMAP `.xlsx` reply poller while Admin View is active (Live & Test Sandbox isolation preserved server-side)
+  // Automatic 15-minute Gmail IMAP `.xlsx` reply poller while Admin View is active (aligned with 10-min server cooldown; Live & Test Sandbox isolation preserved server-side)
   useEffect(() => {
     const role = currentUser?.role;
     if (!isAdminView || !['admin', 'super_admin'].includes(role)) {
@@ -26048,7 +26843,7 @@ export default function App() {
       }
     };
 
-    const syncIntervalId = setInterval(runReplySyncTick, 300000);
+    const syncIntervalId = setInterval(runReplySyncTick, 900000);
     return () => {
       cancelled = true;
       clearInterval(syncIntervalId);

@@ -1,6 +1,5 @@
 import crypto from 'crypto';
 import { setCorsHeaders } from './_lib/auth.js';
-import { inspectPaperworkWithGemini, inspectDriverLicenseWithGemini, inspectTruckPlateWithGemini } from './_lib/geminiInspector.js';
 import { supabase } from './_lib/supabase.js';
 
 /**
@@ -794,6 +793,7 @@ export default async function handler(req, res) {
   // 1. Handle Gemini Flash Paperwork Inspection
   if (req.query?.action === 'inspect-paperwork' || parsedBody?.action === 'inspect-paperwork' || req.url?.includes('inspect-paperwork')) {
     try {
+      const { inspectPaperworkWithGemini } = await import('./_lib/geminiInspector.js');
       const { fileData, imageUrl, mimeType } = parsedBody || {};
       const result = await inspectPaperworkWithGemini({
         fileData: fileData || parsedBody?.image || parsedBody?.photo,
@@ -815,6 +815,7 @@ export default async function handler(req, res) {
   // 1B. Handle Gemini Flash Driver License / ID OCR Inspection
   if (req.query?.action === 'inspect-license' || parsedBody?.action === 'inspect-license' || req.url?.includes('inspect-license')) {
     try {
+      const { inspectDriverLicenseWithGemini } = await import('./_lib/geminiInspector.js');
       const { fileData, imageUrl, mimeType } = parsedBody || {};
       const result = await inspectDriverLicenseWithGemini({
         fileData: fileData || parsedBody?.image || parsedBody?.photo,
@@ -836,6 +837,7 @@ export default async function handler(req, res) {
   // 1C. Handle Gemini Flash Delivery Truck Plate OCR Inspection
   if (req.query?.action === 'inspect-plate' || parsedBody?.action === 'inspect-plate' || req.url?.includes('inspect-plate')) {
     try {
+      const { inspectTruckPlateWithGemini } = await import('./_lib/geminiInspector.js');
       const { fileData, imageUrl, mimeType } = parsedBody || {};
       const result = await inspectTruckPlateWithGemini({
         fileData: fileData || parsedBody?.image || parsedBody?.photo,

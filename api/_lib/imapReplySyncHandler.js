@@ -2,11 +2,20 @@ import tls from 'node:tls';
 import zlib from 'node:zlib';
 import { supabase } from './supabase.js';
 import { authorizeCronOrAdmin } from './cronAuth.js';
-import { resolveXlsxProtectionConfig, decryptXlsxBufferIfNeeded } from './xlsxCrypto.js';
-import { DEFAULT_EMAIL_RECIPIENTS, DEFAULT_SANDBOX_EMAIL } from './smtpMailer.js';
 import {
   isRealSupplierName
 } from '../../src/utils/rmaHelpers.js';
+
+const DEFAULT_SANDBOX_EMAIL = 'mgan@pingconmarketing.com';
+const DEFAULT_EMAIL_RECIPIENTS = {
+  toEmail: 'azgodev@gmail.com',
+  baseCcList: [
+    'mgan@pingconmarketing.com',
+    'marketing@pingconmarketing.com',
+    'azgan@pingconmarketing.com',
+    'jaezelle.benito@pingconmarketing.com'
+  ]
+};
 import {
   SUPPLIER_DIRECTORY_SETTINGS_KEY,
   TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
@@ -516,6 +525,7 @@ export async function applyRmaXlsxUpdates({
   bypassSenderCheck = false,
   xlsxPasswords = null
 }) {
+  const { resolveXlsxProtectionConfig, decryptXlsxBufferIfNeeded } = await import('./xlsxCrypto.js');
   let effectivePasswords = Array.isArray(xlsxPasswords) ? xlsxPasswords : (xlsxPasswords ? [xlsxPasswords] : []);
   if (effectivePasswords.length === 0) {
     const protCfg = await resolveXlsxProtectionConfig(supabase);
@@ -1613,18 +1623,18 @@ export async function syncEmailRepliesInternal({
     };
   }
 
-  // Multi-tab Disk-IO cooldown: if another admin tab or cron just ran an IMAP sync within 45s,
-  // skip acquiring/releasing the DB lock and avoid redundant rma_settings WAL writes.
+  // Multi-tab Disk-IO & Vercel Fluid CPU cooldown: if another admin tab or cron just ran an IMAP sync within 10 minutes (600s),
+  // skip acquiring/releasing the DB lock and avoid redundant IMAP TLS connections and rma_settings WAL writes.
   if (triggerSource === 'admin_auto_poll') {
     const prevSyncStatus = parseSettingJson(settingsMap.get(SYNC_STATUS_KEY), null);
     const prevSyncMs = prevSyncStatus?.lastRunAt ? new Date(prevSyncStatus.lastRunAt).getTime() : 0;
-    if (Number.isFinite(prevSyncMs) && lockNow - prevSyncMs < 45_000) {
+    if (Number.isFinite(prevSyncMs) && lockNow - prevSyncMs < 600_000) {
       return {
         success: true,
         skipped: true,
         reason: 'SYNC_COOLDOWN',
         syncStatus: prevSyncStatus,
-        message: 'Recent IMAP sync already completed within the last 45 seconds.'
+        message: 'Recent IMAP sync already completed within the last 10 minutes.'
       };
     }
   }

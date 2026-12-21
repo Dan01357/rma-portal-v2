@@ -1,7 +1,5 @@
 import { supabase } from '../../_lib/supabase.js';
 import { requireApiKey, sendJson, setCorsHeaders } from '../../_lib/auth.js';
-import lookupHandler from '../../_lib/lookupHandler.js';
-import receivingLookupHandler from '../../_lib/receivingLookupHandler.js';
 import {
   applyDefaultVersionToProduct,
   mergeProductVersionOnSave,
@@ -17,11 +15,13 @@ export default async function handler(req, res) {
 
   // Gracefully route /api/v1/products/lookup to lookupHandler if invoked by dynamic router
   if (req.query?.id === 'lookup' || req.url?.includes('/lookup')) {
+    const { default: lookupHandler } = await import('../../_lib/lookupHandler.js');
     return lookupHandler(req, res);
   }
 
   // Gracefully route /api/receiving (and /api/v1/products/receiving) to receivingLookupHandler
   if (req.query?.id === 'receiving' || req.url?.includes('/receiving')) {
+    const { default: receivingLookupHandler } = await import('../../_lib/receivingLookupHandler.js');
     return receivingLookupHandler(req, res);
   }
 

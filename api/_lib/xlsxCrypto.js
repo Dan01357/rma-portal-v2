@@ -1,5 +1,12 @@
-import officeCrypto from 'officecrypto-tool';
 import { supabase } from './supabase.js';
+
+let _officeCryptoPromise = null;
+async function getOfficeCrypto() {
+  if (!_officeCryptoPromise) {
+    _officeCryptoPromise = import('officecrypto-tool').then((m) => m.default || m);
+  }
+  return _officeCryptoPromise;
+}
 
 export const XLSX_PROTECTION_SETTINGS_KEY = 'xlsx_protection_config';
 
@@ -56,12 +63,23 @@ export async function resolveXlsxProtectionConfig(dbClient = supabase) {
   }
 }
 
-function isBufferEncrypted(buf) {
-  if (!buf || buf.length < 4) return false;
-  if (buf[0] !== 0xd0 || buf[1] !== 0xcf || buf[2] !== 0x11 || buf[3] !== 0xe0) {
+function hasOle2Header(buf) {
+  return Boolean(
+    buf &&
+    buf.length >= 4 &&
+    buf[0] === 0xd0 &&
+    buf[1] === 0xcf &&
+    buf[2] === 0x11 &&
+    buf[3] === 0xe0
+  );
+}
+
+async function isBufferEncrypted(buf) {
+  if (!hasOle2Header(buf)) {
     return false;
   }
   try {
+    const officeCrypto = await getOfficeCrypto();
     return Boolean(officeCrypto.isEncrypted(buf));
   } catch {
     return false;
@@ -75,7 +93,8 @@ function isBufferEncrypted(buf) {
 export async function encryptXlsxBuffer(buffer, password) {
   const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
   const pwd = String(password ?? '');
-  if (!pwd || isBufferEncrypted(buf)) return buf;
+  if (!pwd || (await isBufferEncrypted(buf))) return buf;
+  const officeCrypto = await getOfficeCrypto();
   const encrypted = await officeCrypto.encrypt(buf, { password: pwd });
   return Buffer.isBuffer(encrypted) ? encrypted : Buffer.from(encrypted);
 }
@@ -113,7 +132,7 @@ export async function handleEncryptXlsx(req, res, payload = {}, dbClient = supab
   }
 
   const isZip = rawBuf[0] === 0x50 && rawBuf[1] === 0x4b;
-  const isOle2 = isBufferEncrypted(rawBuf);
+  const isOle2 = await isBufferEncrypted(rawBuf);
   if (!isZip && !isOle2) {
     return res.status(400).json({
       success: false,
@@ -171,6 +190,11 @@ export async function protectXlsxAttachment(attachment, protCfg = null) {
  */
 export async function decryptXlsxBufferIfNeeded(buffer, candidatePasswords = []) {
   const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
+  // Fast zero-import check: unencrypted ZIP `.xlsx` files never start with the OLE2 magic header
+  if (!hasOle2Header(buf)) {
+    return { buffer: buf, wasEncrypted: false };
+  }
+  const officeCrypto = await getOfficeCrypto();
   if (!officeCrypto.isEncrypted(buf)) {
     return { buffer: buf, wasEncrypted: false };
   }

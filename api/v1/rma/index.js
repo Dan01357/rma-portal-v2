@@ -1,6 +1,5 @@
 import { supabase } from '../../_lib/supabase.js';
 import { requireApiKey, sendJson, setCorsHeaders } from '../../_lib/auth.js';
-import { handleRmaEmailEdit } from '../../_lib/rmaEmailEditHandler.js';
 import { lookupReceivingBySku } from '../../_lib/receivingLookupHandler.js';
 import { selectInitialReceivingSupplier } from '../../../src/utils/receivingLookupHelpers.js';
 import {
@@ -29,6 +28,7 @@ export default async function handler(req, res) {
 
   // Email-bound Google Identity RMA Editor route (enforces Supabase OAuth JWT + Invite Token)
   if (req.query?.action === 'email-edit') {
+    const { handleRmaEmailEdit } = await import('../../_lib/rmaEmailEditHandler.js');
     return handleRmaEmailEdit(req, res);
   }
 

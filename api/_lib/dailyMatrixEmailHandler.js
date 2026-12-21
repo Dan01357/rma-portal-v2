@@ -16,8 +16,6 @@ import {
   toManilaDateKey,
   formatManilaTimestampDisplay
 } from '../../src/utils/exportMatrixXlsx.js';
-import { buildRmaDailySummaryXlsxBytes } from '../../src/utils/exportSummaryXlsx.js';
-import { buildRmaAuditMatrixXlsxBytes } from '../../src/utils/exportAuditMatrixXlsx.js';
 import { isTestRecord, formatSaveFileTimestamp, generateExcelReportRefNumber } from '../../src/utils/rmaHelpers.js';
 import {
   normalizeTimeHhmm,
@@ -39,7 +37,6 @@ import {
   protectXlsxAttachment,
   encryptXlsxBuffer
 } from './xlsxCrypto.js';
-import { dispatchScheduledLedgerReports } from './ledgerReportEmailHandler.js';
 
 const EMAIL_RECIPIENTS_KEY = 'email_recipients';
 const EMAIL_RECIPIENTS_BY_TYPE_KEY = 'email_recipients_by_type';
@@ -684,6 +681,7 @@ export async function handleDailyMatrixEmail(req, res, payload = {}) {
       }
       let ledgerReportsOut = null;
       try {
+        const { dispatchScheduledLedgerReports } = await import('./ledgerReportEmailHandler.js');
         ledgerReportsOut = await dispatchScheduledLedgerReports(req);
       } catch (e) {
         ledgerReportsOut = { error: e.message };
@@ -896,6 +894,7 @@ async function executeDailySummaryEmail(req, payload = {}) {
         : (resolvedSummaryMode === 'today' ? todayManila : subtractCalendarDaysYmd(todayManila, 1))
     );
     const summaryReportRef = await allocateExcelReportRefNumber('RMA-SUMMARY', requestedTestMode);
+    const { buildRmaDailySummaryXlsxBytes } = await import('../../src/utils/exportSummaryXlsx.js');
     const { bytes, dataset } = buildRmaDailySummaryXlsxBytes({
       reports: scopedReports,
       catalogProducts: ctx.allProducts || [],
@@ -1063,6 +1062,7 @@ async function executeDailyAuditMatrixEmail(req, payload = {}) {
     const effectiveSecondParty = Array.isArray(body.secondPartyCounts) ? body.secondPartyCounts : secondPartyCounts;
 
     const auditReportRef = await allocateExcelReportRefNumber('RMA-AUDITMATRIX', requestedTestMode);
+    const { buildRmaAuditMatrixXlsxBytes } = await import('../../src/utils/exportAuditMatrixXlsx.js');
     const { bytes, dataset } = buildRmaAuditMatrixXlsxBytes({
       reports: scopedReports,
       catalogProducts: allProducts,

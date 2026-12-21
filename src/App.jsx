@@ -977,7 +977,7 @@ export default function App() {
     return (raw || []).filter((r) => Boolean(isTestRecord(r)) === Boolean(effectiveIsTestMode) && !isTrashedRecord(r));
   }, [effectiveIsTestMode, sessionSubmittedTestReports, sessionSubmittedLiveReports]);
 
-  // Lightweight Admin-only Browser Fallback Scheduler (checks Asia/Manila HH:mm every 60s when Admin has active session)
+  // Lightweight Admin-only Browser Fallback Scheduler (checks Asia/Manila HH:mm every 5 min when tab is visible)
   // Always dispatches Live (isTestMode: false) scheduled reports even while the Admin is working in Test Mode.
   useEffect(() => {
     const role = currentUser?.role;
@@ -988,6 +988,7 @@ export default function App() {
     let cancelled = false;
     const runSchedulerTick = async () => {
       if (cancelled) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
       try {
@@ -1072,14 +1073,14 @@ export default function App() {
       } catch { }
     };
 
-    const intervalId = setInterval(runSchedulerTick, 60000);
+    const intervalId = setInterval(runSchedulerTick, 300000);
     return () => {
       cancelled = true;
       clearInterval(intervalId);
     };
   }, [isAdminView, currentUser?.role]);
 
-  // Automatic 60-second Gmail IMAP `.xlsx` reply poller while Admin View is active (Live & Test Sandbox isolation preserved server-side)
+  // Automatic 15-minute Gmail IMAP `.xlsx` reply poller while Admin View is active (aligned with 10-min server cooldown; Live & Test Sandbox isolation preserved server-side)
   useEffect(() => {
     const role = currentUser?.role;
     if (!isAdminView || !['admin', 'super_admin'].includes(role)) {
@@ -1117,7 +1118,7 @@ export default function App() {
       }
     };
 
-    const syncIntervalId = setInterval(runReplySyncTick, 300000);
+    const syncIntervalId = setInterval(runReplySyncTick, 900000);
     return () => {
       cancelled = true;
       clearInterval(syncIntervalId);

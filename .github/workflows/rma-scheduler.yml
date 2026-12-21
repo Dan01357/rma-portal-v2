@@ -1,9 +1,8 @@
 name: RMA Automated Matrix & 10-Day Follow-Up Scheduler
 
 on:
-  schedule:
-    # Runs hourly from 00:00–10:00 UTC (8:00 AM–6:00 PM PHT, 11 runs/day); backend enforces exact configured Asia/Manila HH:mm schedule
-    - cron: '0 0-10 * * *'
+  # Switched to manual workflow_dispatch backup only to prevent ~2,000 duplicate monthly
+  # Vercel Fluid Active CPU invocations alongside cron-job.org (PHT business-hour schedules).
   workflow_dispatch:
     inputs:
       force_matrix:
