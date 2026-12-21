@@ -11,7 +11,7 @@
 > ### 📜 LIVING DOCUMENTATION CONTRACT & QA PROTOCOL
 > 1. **Single Source of Truth**: This checklist (`docs/MANUAL_QA_TESTING_CHECKLIST.md`) is our binding contract for Quality Assurance.
 > 2. **Mandatory Simultaneous Update**: WHENEVER any developer, DevOps engineer, or AI assistant modifies, adds, or removes any UI button, modal, form input, or API endpoint in this project, they **MUST simultaneously update this document** with the corresponding test cases and checkboxes `[ ]`.
-> 3. **Free-Tier Protection**: All tests verify strict adherence to Vercel Hobby limits (12 serverless functions, 10s execution cap) and Supabase Free Tier quotas (1 GB storage, 500 MB database, connection pooling).
+> 3. **Free-Tier Protection**: All tests verify strict adherence to Vercel Hobby limits (12/12 serverless functions, 2/2 crons, 100 GB Fast Data Transfer / 10 GB Fast Origin Transfer, Fluid Active CPU) and Supabase Free Tier quotas (500 MB database, 1 GB storage, 5 GB egress, narrow projections, zero N+1 `SELECT *` loops).
 
 ---
 
@@ -1599,18 +1599,21 @@ Each test scenario defines:
     3. Coworkers calling `GET /api/v1/rma?test_mode=true` receive only test records.
     4. Clicking `[ 🧹 Clear Sandbox Test Records ]` purges only test records, keeping live records completely intact.
 
-- [ ] **TC-ENT-07 (Enterprise Archive Vault & 30-Day Trash Bin)**
+- [ ] **TC-ENT-07 (Enterprise Archive Vault & 30-Day Trash Bin — Bulk Empty Trash & Delete Forever Modal)**
   * **Location**: Hubs -> Row Action `[ 🗄️ Archive ]` & `[ 🗑️ Trash ]`, and Tab `🗄️ Archive & Trash`
   * **Action**:
     1. Click `[ 🗄️ Archive ]` on an RMA report.
     2. Click `[ 🗑️ Trash ]` on another RMA report -> confirm "Move to Trash (30-Day Recovery)?".
     3. Open `🗄️ Archive & Trash` tab.
+    4. Click `[ 🔥 Delete Forever ]` on a single trashed item -> verify styled `DeleteConfirmationModal` opens (NO browser `window.confirm` alert) with scope badge (`🟢 Live Production` or `🧪 Test Mode Sandbox`), permanent-destruction warning, and `Deleting Forever...` spinner until Supabase deletion completes.
+    5. With multiple trashed items (e.g., 32 items), click `[ 🔥 Empty Live Trash (32) ]` or `[ 🔥 Empty Test Trash (32) ]` -> verify styled `DeleteConfirmationModal` opens with scope badge and exact count, stays open with `Purging 32 Record(s)...` spinner until the batched Supabase `DELETE` completes, and refresh the browser (`F5`).
   * **Expected Behavior**:
     1. Trashed and archived records immediately disappear from active hubs (<100ms).
     2. In `Archive Vault` view, the archived item is listed with `[ ↩️ Restore ]` button.
     3. In `30-Day Trash Bin` view, the countdown badge shows `⏳ 30 days remaining` with `[ ↩️ Restore ]` and `[ 🔥 Delete Forever ]`.
     4. Restoring any record brings it back to its active hub.
-    5. Trashed items past 30 days are auto-purged on system load.
+    5. Empty Trash executes a batched bulk hard-delete (chunks of 50, zero N+1 `SELECT *` queries), cleans up Google Drive folders in chunks of 15, reports accurate deleted/failed counts, and stays completely empty after browser reload (`F5`).
+    6. Trashed items past 30 days are auto-purged in bulk on system load.
 
 ---
 

@@ -581,20 +581,19 @@ export const catalogService = {
     }
 
     // Batch delete Google Drive photos & folders via /api/upload-photo (support POST & DELETE)
+    // Chunk large purges (e.g. 32+ trashed RMAs) so each serverless call stays well within Vercel's 30s maxDuration.
     if (gdriveUrls.length > 0 || cleanFolders.length > 0 || cleanFolderUrls.length > 0 || rmaNumbers.length > 0 || skus.length > 0) {
-      tasks.push(
-        fetch('/api/upload-photo?action=delete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'delete',
-            fileUrls: gdriveUrls,
-            folderIds: cleanFolders,
-            folderUrls: cleanFolderUrls,
-            rmaNumbers,
-            skus
-          })
-        }).then(async res => {
+      const DRIVE_RMA_CHUNK = 15;
+      const DRIVE_URL_CHUNK = 40;
+      const needsChunking = rmaNumbers.length > DRIVE_RMA_CHUNK || gdriveUrls.length > DRIVE_URL_CHUNK;
+
+      const sendDriveDeleteBatch = async (payload) => {
+        try {
+          const res = await fetch('/api/upload-photo?action=delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'delete', ...payload })
+          });
           if (res.ok) {
             const data = await res.json().catch(() => null);
             console.log('[Google Drive Asset Delete Result]:', data);
@@ -605,10 +604,42 @@ export const catalogService = {
             const errText = await res.text().catch(() => '');
             console.warn('[Google Drive Batch Delete Server Error]:', res.status, errText);
           }
-        }).catch(e => {
+        } catch (e) {
           console.warn('[Google Drive Batch Delete Notice]:', e.message);
-        })
-      );
+        }
+      };
+
+      if (!needsChunking) {
+        tasks.push(sendDriveDeleteBatch({
+          fileUrls: gdriveUrls,
+          folderIds: cleanFolders,
+          folderUrls: cleanFolderUrls,
+          rmaNumbers,
+          skus
+        }));
+      } else {
+        const batches = [];
+        const maxSteps = Math.max(
+          Math.ceil(rmaNumbers.length / DRIVE_RMA_CHUNK),
+          Math.ceil(gdriveUrls.length / DRIVE_URL_CHUNK),
+          1
+        );
+        for (let i = 0; i < maxSteps; i++) {
+          batches.push({
+            fileUrls: gdriveUrls.slice(i * DRIVE_URL_CHUNK, (i + 1) * DRIVE_URL_CHUNK),
+            folderIds: i === 0 ? cleanFolders : [],
+            folderUrls: i === 0 ? cleanFolderUrls : [],
+            rmaNumbers: rmaNumbers.slice(i * DRIVE_RMA_CHUNK, (i + 1) * DRIVE_RMA_CHUNK),
+            skus: i === 0 ? skus : []
+          });
+        }
+        tasks.push((async () => {
+          const CONCURRENCY = 2;
+          for (let i = 0; i < batches.length; i += CONCURRENCY) {
+            await Promise.allSettled(batches.slice(i, i + CONCURRENCY).map(sendDriveDeleteBatch));
+          }
+        })());
+      }
     }
 
     await Promise.allSettled(tasks);
@@ -3842,7 +3873,7 @@ export const catalogService = {
         query = query.eq('rma_number', rmaNumber);
         if (cleanRmaType) query = query.eq('rma_type', cleanRmaType);
       }
-      const { data, error } = await query.select();
+      const { data, error } = await query.select('id');
 
       // If hard delete was blocked by missing RLS policy or affected 0 rows, fallback to soft delete
       if (error || !data || data.length === 0) {
@@ -3894,107 +3925,265 @@ export const catalogService = {
   },
 
   /**
-   * ADMIN ACTION: Permanently delete multiple RMA reports in bulk and cleanup photos & Google Drive folders
+   * ADMIN ACTION: Permanently delete multiple RMA reports in chunked batches
+   * with minimal Supabase egress (no N+1 SELECT *), split-child unlinking,
+   * accurate deleted/failed counts, and batched photo/Google Drive cleanup.
    */
   async deleteMultipleReports(reportsList) {
-    if (!Array.isArray(reportsList) || reportsList.length === 0) return { success: true, count: 0 };
-
-    const rawIds = reportsList.map(r => r.id).filter(id => id !== undefined && id !== null);
-    // Strictly filter numeric IDs to prevent Postgres bigint errors on synthetic composite IDs
-    const numericIds = rawIds.filter(id => /^\d+$/.test(String(id)));
-    const rmaNumbers = reportsList.map(r => r.rma_number).filter(Boolean);
-
-    // Extract all photos and folders across reports to delete from Google Drive / Supabase Storage
-    const allPhotos = [];
-    const allFolders = [];
-    const allFolderUrls = [];
-
-    const harvestReportAssets = (r) => {
-      if (!r) return;
-      if (r.google_drive_folder_id) allFolders.push(r.google_drive_folder_id);
-      if (r.google_drive_folder_url) allFolderUrls.push(r.google_drive_folder_url);
-
-      const candidates = [r.photos, r.paperwork_photos, r.proof_photos, r.photo_url, r.image_url, r.photo];
-      candidates.forEach(cand => {
-        if (!cand) return;
-        if (Array.isArray(cand)) {
-          allPhotos.push(...cand);
-        } else if (typeof cand === 'string') {
-          if (cand.startsWith('[') && cand.endsWith(']')) {
-            try {
-              const parsed = JSON.parse(cand);
-              if (Array.isArray(parsed)) allPhotos.push(...parsed);
-              else allPhotos.push(cand);
-            } catch (e) {
-              allPhotos.push(cand);
-            }
-          } else {
-            allPhotos.push(cand);
-          }
-        }
-      });
-    };
-
-    // First harvest from passed objects
-    reportsList.forEach(harvestReportAssets);
-
-    // Also query Supabase to ensure full paperwork_photos and google_drive_folder_id are harvested for all selected rows
-    try {
-      if (numericIds.length > 0) {
-        const { data: dbRecords } = await supabase
-          .from('rma_reports')
-          .select('id, rma_number, barcode, name, photos, paperwork_photos, google_drive_folder_id, google_drive_folder_url')
-          .in('id', numericIds);
-        if (dbRecords && Array.isArray(dbRecords)) {
-          dbRecords.forEach(harvestReportAssets);
-        }
-      }
-    } catch (e) {
-      console.warn('[Bulk Delete Fetch Notice]:', e.message);
+    if (!Array.isArray(reportsList) || reportsList.length === 0) {
+      return {
+        success: true,
+        count: 0,
+        deletedCount: 0,
+        failedCount: 0,
+        deletedIds: [],
+        deletedRmaNumbers: [],
+        failedItems: []
+      };
     }
 
-    try {
-      let deleteError = null;
-      const nonNumericReports = reportsList.filter((r) => !(r?.id !== undefined && r?.id !== null && /^\d+$/.test(String(r.id))));
-      if (numericIds.length > 0) {
-        const { error } = await supabase.from('rma_reports').delete().in('id', numericIds);
-        if (error) deleteError = error;
+    return enqueueLifecycleOp(async () => {
+      const DB_CHUNK_SIZE = 50;
+      const chunkArray = (arr, size) => {
+        const out = [];
+        for (let i = 0; i < arr.length; i += size) {
+          out.push(arr.slice(i, i + size));
+        }
+        return out;
+      };
+
+      const getReportKey = (r) => {
+        if (r?.id !== undefined && r?.id !== null && /^\d+$/.test(String(r.id))) {
+          return `id:${Number(r.id)}`;
+        }
+        return `rma:${r?.rma_type || ''}::${r?.rma_number || ''}`;
+      };
+
+      const assetsByKey = new Map();
+      const harvestReportAssets = (r) => {
+        if (!r) return;
+        const key = getReportKey(r);
+        let bucket = assetsByKey.get(key);
+        if (!bucket) {
+          bucket = { photos: [], folders: [], folderUrls: [], barcode: null, rmaNumber: r.rma_number || null };
+          assetsByKey.set(key, bucket);
+        }
+        if (r.rma_number && !bucket.rmaNumber) bucket.rmaNumber = r.rma_number;
+        if (r.barcode && !bucket.barcode) bucket.barcode = r.barcode;
+        if (r.google_drive_folder_id) bucket.folders.push(r.google_drive_folder_id);
+        if (r.google_drive_folder_url) bucket.folderUrls.push(r.google_drive_folder_url);
+
+        const candidates = [r.photos, r.paperwork_photos, r.proof_photos, r.photo_url, r.image_url, r.photo];
+        candidates.forEach(cand => {
+          if (!cand) return;
+          if (Array.isArray(cand)) {
+            bucket.photos.push(...cand);
+          } else if (typeof cand === 'string') {
+            if (cand.startsWith('[') && cand.endsWith(']')) {
+              try {
+                const parsed = JSON.parse(cand);
+                if (Array.isArray(parsed)) bucket.photos.push(...parsed);
+                else bucket.photos.push(cand);
+              } catch {
+                bucket.photos.push(cand);
+              }
+            } else {
+              bucket.photos.push(cand);
+            }
+          }
+        });
+      };
+
+      const numericReportMap = new Map();
+      const nonNumericReports = [];
+      for (const r of reportsList) {
+        if (!r) continue;
+        harvestReportAssets(r);
+        if (r.id !== undefined && r.id !== null && /^\d+$/.test(String(r.id))) {
+          const numId = Number(r.id);
+          if (!numericReportMap.has(numId)) {
+            numericReportMap.set(numId, r);
+          }
+        } else if (r.rma_number) {
+          nonNumericReports.push(r);
+        }
       }
+
+      const numericIds = Array.from(numericReportMap.keys());
+      const numericChunks = chunkArray(numericIds, DB_CHUNK_SIZE);
+
+      // 1. Narrow chunked SELECT (never SELECT *) to harvest paperwork_photos & Google Drive folder IDs
+      for (const idChunk of numericChunks) {
+        try {
+          const { data: dbRecords } = await supabase
+            .from('rma_reports')
+            .select('id, rma_number, barcode, photos, paperwork_photos, google_drive_folder_id, google_drive_folder_url')
+            .in('id', idChunk);
+          if (Array.isArray(dbRecords)) {
+            dbRecords.forEach(harvestReportAssets);
+          }
+        } catch (e) {
+          console.warn('[Bulk Delete Asset Harvest Notice]:', e.message);
+        }
+      }
+
+      const deletedIds = [];
+      const deletedRmaNumbers = [];
+      const deletedKeys = new Set();
+      const failedItems = [];
+      const isRlsError = (err) => {
+        if (!err) return false;
+        const msg = String(err.message || '');
+        return err.code === '42501' || /row-level security|permission denied|policy/i.test(msg);
+      };
+
+      // 2. Chunked split-child unlinking + bulk hard-delete for numeric IDs
+      for (const idChunk of numericChunks) {
+        try {
+          await supabase
+            .from('rma_reports')
+            .update({ parent_rma_id: null })
+            .in('parent_rma_id', idChunk);
+        } catch (unlinkErr) {
+          console.warn('[Bulk Unlink Split Children Notice]:', unlinkErr.message);
+        }
+
+        try {
+          const { error } = await supabase
+            .from('rma_reports')
+            .delete()
+            .in('id', idChunk)
+            .select('id');
+
+          if (!error) {
+            for (const numId of idChunk) {
+              const rep = numericReportMap.get(numId);
+              deletedIds.push(numId);
+              deletedKeys.add(`id:${numId}`);
+              if (rep?.rma_number) deletedRmaNumbers.push(rep.rma_number);
+            }
+          } else if (isRlsError(error)) {
+            console.warn('Hard delete blocked by RLS, executing soft-delete fallback in bulk:', error.message);
+            const { error: softErr } = await supabase
+              .from('rma_reports')
+              .update({ status: 'deleted' })
+              .in('id', idChunk);
+            if (!softErr) {
+              for (const numId of idChunk) {
+                const rep = numericReportMap.get(numId);
+                deletedIds.push(numId);
+                deletedKeys.add(`id:${numId}`);
+                if (rep?.rma_number) deletedRmaNumbers.push(rep.rma_number);
+              }
+            } else {
+              for (const numId of idChunk) {
+                const rep = numericReportMap.get(numId);
+                failedItems.push({ id: numId, rma_number: rep?.rma_number || null, error: softErr.message || 'Soft delete fallback failed' });
+              }
+            }
+          } else {
+            for (const numId of idChunk) {
+              const rep = numericReportMap.get(numId);
+              failedItems.push({ id: numId, rma_number: rep?.rma_number || null, error: error.message || 'Bulk hard delete failed' });
+            }
+          }
+        } catch (chunkErr) {
+          for (const numId of idChunk) {
+            const rep = numericReportMap.get(numId);
+            failedItems.push({ id: numId, rma_number: rep?.rma_number || null, error: chunkErr?.message || 'Bulk hard delete exception' });
+          }
+        }
+      }
+
+      // 3. Fallback deletes for any legacy rows lacking numeric IDs
       for (const rem of nonNumericReports) {
-        if (!rem?.rma_number) continue;
-        let q = supabase.from('rma_reports').delete().eq('rma_number', rem.rma_number);
-        if (rem.rma_type) q = q.eq('rma_type', rem.rma_type);
-        const { error } = await q;
-        if (error && !deleteError) deleteError = error;
+        const key = getReportKey(rem);
+        try {
+          let q = supabase.from('rma_reports').delete().eq('rma_number', rem.rma_number);
+          if (rem.rma_type) q = q.eq('rma_type', rem.rma_type);
+          const { error } = await q.select('id');
+          if (!error) {
+            deletedKeys.add(key);
+            deletedRmaNumbers.push(rem.rma_number);
+          } else if (isRlsError(error)) {
+            let sq = supabase.from('rma_reports').update({ status: 'deleted' }).eq('rma_number', rem.rma_number);
+            if (rem.rma_type) sq = sq.eq('rma_type', rem.rma_type);
+            const { error: softErr } = await sq;
+            if (!softErr) {
+              deletedKeys.add(key);
+              deletedRmaNumbers.push(rem.rma_number);
+            } else {
+              failedItems.push({ id: rem.id || null, rma_number: rem.rma_number, error: softErr.message || 'Soft delete fallback failed' });
+            }
+          } else {
+            failedItems.push({ id: rem.id || null, rma_number: rem.rma_number, error: error.message || 'Delete failed' });
+          }
+        } catch (remErr) {
+          failedItems.push({ id: rem.id || null, rma_number: rem.rma_number, error: remErr?.message || 'Delete exception' });
+        }
       }
 
-      // Soft delete fallback if hard delete blocked by RLS
-      if (deleteError) {
-        console.warn('Hard delete blocked or failed, executing soft-delete fallback in bulk:', deleteError.message);
-        if (numericIds.length > 0) {
-          await supabase.from('rma_reports').update({ status: 'deleted' }).in('id', numericIds);
-        }
-        for (const rem of nonNumericReports) {
-          if (!rem?.rma_number) continue;
-          let sq = supabase.from('rma_reports').update({ status: 'deleted' }).eq('rma_number', rem.rma_number);
-          if (rem.rma_type) sq = sq.eq('rma_type', rem.rma_type);
-          await sq;
+      // 4. Batched orphan unverified product cleanup (zero N+1 queries)
+      const deletedBarcodes = new Set();
+      const allPhotos = [];
+      const allFolders = [];
+      const allFolderUrls = [];
+      for (const key of deletedKeys) {
+        const bucket = assetsByKey.get(key);
+        if (!bucket) continue;
+        if (bucket.barcode) deletedBarcodes.add(bucket.barcode);
+        allPhotos.push(...bucket.photos);
+        allFolders.push(...bucket.folders);
+        allFolderUrls.push(...bucket.folderUrls);
+      }
+
+      const uniqueBarcodes = Array.from(deletedBarcodes);
+      for (const bcChunk of chunkArray(uniqueBarcodes, DB_CHUNK_SIZE)) {
+        try {
+          const { data: stillUsed } = await supabase
+            .from('rma_reports')
+            .select('barcode')
+            .in('barcode', bcChunk)
+            .not('status', 'eq', 'deleted');
+          const activeSet = new Set((stillUsed || []).map(r => r.barcode).filter(Boolean));
+          const orphanBarcodes = bcChunk.filter(bc => !activeSet.has(bc));
+          if (orphanBarcodes.length > 0) {
+            await supabase
+              .from('products')
+              .delete()
+              .in('barcode', orphanBarcodes)
+              .eq('is_verified', false);
+          }
+        } catch (orphanErr) {
+          console.warn('[Bulk Orphan Product Cleanup Notice]:', orphanErr.message);
         }
       }
 
-      // Delete all stored photos & Google Drive folders in parallel
+      // 5. Delete stored photos & Google Drive folders strictly for confirmed-deleted reports
       const cleanPhotos = [...new Set(allPhotos.filter(Boolean))];
       const cleanFolders = [...new Set(allFolders.filter(Boolean))];
       const cleanFolderUrls = [...new Set(allFolderUrls.filter(Boolean))];
+      const cleanRmaNumbers = [...new Set(deletedRmaNumbers.filter(Boolean))];
 
-      await this.deleteStoredImages(cleanPhotos, cleanFolders, cleanFolderUrls, { rmaNumbers });
+      if (deletedKeys.size > 0) {
+        await this.deleteStoredImages(cleanPhotos, cleanFolders, cleanFolderUrls, { rmaNumbers: cleanRmaNumbers });
+      }
 
-      this.notifyChange('reports-bulk-deleted', { count: reportsList.length });
-      return { success: true, count: reportsList.length };
-    } catch (e) {
-      console.error('Bulk delete RMA reports error:', e);
-      throw e;
-    }
+      const deletedCount = deletedKeys.size;
+      const failedCount = failedItems.length;
+      if (deletedCount > 0) {
+        this.notifyChange('reports-bulk-deleted', { count: deletedCount, deletedIds, failedCount });
+      }
+      return {
+        success: failedCount === 0,
+        count: deletedCount,
+        deletedCount,
+        failedCount,
+        deletedIds,
+        deletedRmaNumbers: cleanRmaNumbers,
+        failedItems
+      };
+    });
   },
 
   /**
@@ -4697,20 +4886,21 @@ export const catalogService = {
   },
 
   /**
-   * AUTO-PURGE EXPIRED TRASH: Automatically hard-delete any trashed items past 30 days
+   * AUTO-PURGE EXPIRED TRASH: Automatically hard-delete any trashed items past 30 days in bulk
    */
   async autoPurgeExpiredTrash(reportsList) {
     if (!Array.isArray(reportsList) || reportsList.length === 0) return;
     const expired = reportsList.filter(r => isTrashedRecord(r) && getTrashDaysRemaining(r) <= 0);
     if (expired.length === 0) return;
 
-    console.info(`[Auto-Purge]: Found ${expired.length} expired trashed items past 30 days. Purging...`);
-    for (const r of expired) {
-      try {
-        await this.permanentlyDeleteReport(r.id, r.rma_number, r);
-      } catch (err) {
-        console.warn(`[Auto-Purge Notice]: Failed to purge ${r.rma_number}:`, err);
+    console.info(`[Auto-Purge]: Found ${expired.length} expired trashed items past 30 days. Purging in bulk...`);
+    try {
+      const result = await this.deleteMultipleReports(expired);
+      if (result.failedCount > 0) {
+        console.warn(`[Auto-Purge Notice]: Purged ${result.deletedCount} expired item(s), ${result.failedCount} failed.`);
       }
+    } catch (err) {
+      console.warn('[Auto-Purge Notice]: Bulk auto-purge failed:', err);
     }
   },
 

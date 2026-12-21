@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-21T07:56:33.209Z
+Generated At: 2026-12-21T08:12:35.939Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -113,6 +113,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 13b5da7a35c036e8f2c9d5c9add7167ab1fe1c96c86dfbed298b72921f3c3e91.json
 │   │   │   │   │   │           ├── 157349525b5c8508c70a751f24ae573def50b644197ce34774e339b6445b369a.json
 │   │   │   │   │   │           ├── 15cf121c1c5b829d189b0a6122af69ec0278905fd5e6127d91bb78f1c2796638.json
+│   │   │   │   │   │           ├── 18d58ad6aa1d6c60bc2160bfac09afc74cccc975a987f30c43ae6376f0f3e806.json
 │   │   │   │   │   │           ├── 1bb35c1e237d9513a20d00deb83b0dcee7f64d01ed4d4827057696e3955bdbec.json
 │   │   │   │   │   │           ├── 1e2ba5f068ff5905216d49bc51f0e5378ebee51228c546bf8a151d1a83d75338.json
 │   │   │   │   │   │           ├── 21f937944b6f6f5b32add1498b71637ffb4b308245098f379ebe3f01579dd693.json
@@ -121,6 +122,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 245b6fe5c196d951d7f37befd424eb0b0d15dd161e7b9dfce15decfd3a3de7be.json
 │   │   │   │   │   │           ├── 25f1a4f18e89c4a7c1ca18423ae8a0edc74c93813e9244d2d89a3a47de08bf69.json
 │   │   │   │   │   │           ├── 27075ce1378be2aac03210dd216e5789121e1a72086a13275df210cfff2ec384.json
+│   │   │   │   │   │           ├── 27606cc09f63ea197e0da89d8e427e51f5af9a6ef8ad0d2c3affb8342f53651c.json
 │   │   │   │   │   │           ├── 2af226cef85410d643462ef6acdc5fdaf20be00dcf24fc86056da991deb698a5.json
 │   │   │   │   │   │           ├── 2b0d367137866b35b1e216de1da1ec58d7aa330e973e9a9f5eb97ef57b67c99a.json
 │   │   │   │   │   │           ├── 2bdc99db7a823cbdf1d4ffd7d5e9965f928f6a92f4e24f12043c5628c343a72a.json
@@ -129,6 +131,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 343edba45815c2cdfab2cb7d325171fbebfb0fdb8834107f5560bfdcc39db4af.json
 │   │   │   │   │   │           ├── 3467b4521b01556b6fd1cdccc3317a604cc693b1030633a70e86677c997e748d.json
 │   │   │   │   │   │           ├── 360eb6588b2a3ddbc47d9d9d10e1f8f86d2e87d4fa9c6fd2edf433c72f0dc549.json
+│   │   │   │   │   │           ├── 38d6fe03bc67b89b30cba11cf8d94b87779bd0be2c4b6646573ac93b94c5eb5c.json
 │   │   │   │   │   │           ├── 4052954c965239165a92b890e4dc2ec52a60eb25d342ceb03fd209747fa0f854.json
 │   │   │   │   │   │           ├── 43c6759b7920b2a6b6e118ecdcd3c9c405b7d055afd2f86b8b2d84b72c1c1e3c.json
 │   │   │   │   │   │           ├── 45da03c258f1cbf236e37c4a48f7a982c762988bc6adb35db09c773cd35bc631.json
@@ -180,6 +183,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── a4486d6325955fdbb0d629fba482f3848a10fff01309a0220d62509bd08aa302.json
 │   │   │   │   │   │           ├── a53685edae1910439729a5cfcb4d4428b1905cd5356e1733289293e9e2ba85ea.json
 │   │   │   │   │   │           ├── a95339eb76ab1b7af5f7f4141b7753b2305c4386bd32443f974e350dedb58018.json
+│   │   │   │   │   │           ├── afac6063412f4a474395cd007d30f9e24490dd22a42dfff46bd9b46dbb26f468.json
 │   │   │   │   │   │           ├── b8f18090406962acde763b0a21783b4b94c9b67e83b74ddadcefcef734162960.json
 │   │   │   │   │   │           ├── bb9231239a6ec3e4397c7dc5bc05314bfa4c2f6463b1eda3fb542d7b21d5ec3c.json
 │   │   │   │   │   │           ├── bc307e8012ebcc531527c9c9b1fe1b65336111da2d85fe1d9b0753b5cc6f17c9.json
@@ -400,6 +404,7 @@ rma-portal-v2/
 │   │   │   │   ├── customerSupplierSeparation.test.mjs
 │   │   │   │   ├── dailyFollowUpHandler.test.mjs
 │   │   │   │   ├── emailWorkflowsEndToEnd.test.mjs
+│   │   │   │   ├── emptyTrashBulkPurge.test.mjs
 │   │   │   │   ├── externalEmailPolicy.test.mjs
 │   │   │   │   ├── milestoneFollowUpAndEgress.test.mjs
 │   │   │   │   ├── productVersioning.test.mjs
@@ -459,6 +464,7 @@ rma-portal-v2/
 │   │   ├── 34-supplier-po-priority-and-processed-lock.spec.js
 │   │   ├── 35-remove-cards-and-rma-number-sort.spec.js
 │   │   ├── 36-email-workflows-audit-and-egress.spec.js
+│   │   ├── 37-empty-trash-and-permanent-delete.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -2583,11 +2589,15 @@ Open `http://localhost:5173` in your browser.
 
 ## 🛡️ Free-Tier Architecture & Safety Controls
 
-1. **Vercel Hobby 12-Function Hard Cap**: Strictly limited to 12 serverless functions in `api/`.
-2. **Aggressive Client WebP Compression**: Photos are downscaled to $\le$ 1280px at 0.7 quality in-browser via Canvas API (~80–180KB), eliminating Vercel 10s execution timeouts.
-3. **Google Workspace Drive Hybrid Photo Storage**: RMA proof photos upload directly to dedicated company Google Drive (`Wholesale RMA Photos/YYYY-MM/`) via service account OAuth2 JWT, conserving Supabase 1 GB storage.
-4. **Graceful Multi-Tier Redundancy**: Seamless automatic fallback to Supabase Storage `rma-photos` bucket and offline Base64 data URLs.
-5. **Database Indexing**: All query columns indexed via `optimize_free_tier_indexes.sql` to protect Supabase 500 MB quota and prevent connection spikes.
+1. **Vercel Hobby Hard Caps (Zero New Functions / Zero New Crons):**
+   - **12/12 Serverless Functions** under `api/` (new backend actions MUST multiplex into existing routes via `?action=...` or `vercel.json` rewrites — never add a 13th file in `api/`).
+   - **2/2 Vercel Cron Jobs** in `vercel.json` (additional recurring schedules run through `cron-job.org` hitting multiplexed preflight-gated endpoints).
+   - **Bandwidth & Transfer:** Stay within **100 GB Fast Data Transfer** and **10 GB Fast Origin Transfer** per month, plus **Fluid Active CPU** limits (zero static top-level imports in `api/send-email.js`, preflight fast-skip gates in `api/_lib/cronPreflight.js`).
+2. **Supabase Free Tier Guardrails:**
+   - Protect **500 MB database**, **1 GB storage**, and **5 GB monthly egress** quotas: always use narrow column projections (never N+1 per-row `SELECT *` loops), chunked bulk mutations (e.g., `catalogService.deleteMultipleReports` in batches of 50 with `.select('id')`), and `optimize_free_tier_indexes.sql`.
+3. **Aggressive Client WebP Compression:** Photos are downscaled to ≤ 1280px at 0.7 quality in-browser via Canvas API (~80–180KB), eliminating Vercel serverless execution timeouts.
+4. **Google Workspace Drive Hybrid Photo Storage:** RMA proof photos upload directly to dedicated company Google Drive (`Wholesale RMA Photos/YYYY-MM/`) via service account OAuth2 JWT, conserving Supabase 1 GB storage and 5 GB egress.
+5. **Reliable Archive & 30-Day Trash Bin Bulk Purge:** Emptying the Trash Bin uses chunked bulk deletion (`catalogService.deleteMultipleReports`) with `mutationEpochRef` protection, chunked Google Drive cleanup, and the styled `DeleteConfirmationModal` (with scope badge and blocking spinner until Supabase confirms deletion).
 
 ---
 
@@ -3721,7 +3731,7 @@ All 4 separated ledgers provide **Download Excel (.xlsx)**, **Email Report Now**
 > ### 📜 LIVING DOCUMENTATION CONTRACT & QA PROTOCOL
 > 1. **Single Source of Truth**: This checklist (`docs/MANUAL_QA_TESTING_CHECKLIST.md`) is our binding contract for Quality Assurance.
 > 2. **Mandatory Simultaneous Update**: WHENEVER any developer, DevOps engineer, or AI assistant modifies, adds, or removes any UI button, modal, form input, or API endpoint in this project, they **MUST simultaneously update this document** with the corresponding test cases and checkboxes `[ ]`.
-> 3. **Free-Tier Protection**: All tests verify strict adherence to Vercel Hobby limits (12 serverless functions, 10s execution cap) and Supabase Free Tier quotas (1 GB storage, 500 MB database, connection pooling).
+> 3. **Free-Tier Protection**: All tests verify strict adherence to Vercel Hobby limits (12/12 serverless functions, 2/2 crons, 100 GB Fast Data Transfer / 10 GB Fast Origin Transfer, Fluid Active CPU) and Supabase Free Tier quotas (500 MB database, 1 GB storage, 5 GB egress, narrow projections, zero N+1 `SELECT *` loops).
 
 ---
 
@@ -5309,18 +5319,21 @@ Each test scenario defines:
     3. Coworkers calling `GET /api/v1/rma?test_mode=true` receive only test records.
     4. Clicking `[ 🧹 Clear Sandbox Test Records ]` purges only test records, keeping live records completely intact.
 
-- [ ] **TC-ENT-07 (Enterprise Archive Vault & 30-Day Trash Bin)**
+- [ ] **TC-ENT-07 (Enterprise Archive Vault & 30-Day Trash Bin — Bulk Empty Trash & Delete Forever Modal)**
   * **Location**: Hubs -> Row Action `[ 🗄️ Archive ]` & `[ 🗑️ Trash ]`, and Tab `🗄️ Archive & Trash`
   * **Action**:
     1. Click `[ 🗄️ Archive ]` on an RMA report.
     2. Click `[ 🗑️ Trash ]` on another RMA report -> confirm "Move to Trash (30-Day Recovery)?".
     3. Open `🗄️ Archive & Trash` tab.
+    4. Click `[ 🔥 Delete Forever ]` on a single trashed item -> verify styled `DeleteConfirmationModal` opens (NO browser `window.confirm` alert) with scope badge (`🟢 Live Production` or `🧪 Test Mode Sandbox`), permanent-destruction warning, and `Deleting Forever...` spinner until Supabase deletion completes.
+    5. With multiple trashed items (e.g., 32 items), click `[ 🔥 Empty Live Trash (32) ]` or `[ 🔥 Empty Test Trash (32) ]` -> verify styled `DeleteConfirmationModal` opens with scope badge and exact count, stays open with `Purging 32 Record(s)...` spinner until the batched Supabase `DELETE` completes, and refresh the browser (`F5`).
   * **Expected Behavior**:
     1. Trashed and archived records immediately disappear from active hubs (<100ms).
     2. In `Archive Vault` view, the archived item is listed with `[ ↩️ Restore ]` button.
     3. In `30-Day Trash Bin` view, the countdown badge shows `⏳ 30 days remaining` with `[ ↩️ Restore ]` and `[ 🔥 Delete Forever ]`.
     4. Restoring any record brings it back to its active hub.
-    5. Trashed items past 30 days are auto-purged on system load.
+    5. Empty Trash executes a batched bulk hard-delete (chunks of 50, zero N+1 `SELECT *` queries), cleans up Google Drive folders in chunks of 15, reports accurate deleted/failed counts, and stays completely empty after browser reload (`F5`).
+    6. Trashed items past 30 days are auto-purged in bulk on system load.
 
 ---
 
@@ -6140,6 +6153,18 @@ Each test scenario defines:
 > - **Item #87 (2026-12-21):** **✅ FINISHED / COMPLETED** — End-to-End Email Workflows Audit (Supplier RTV + Customer Hub) & Supabase Free-Tier Egress Protection: Day 0 (same-day submitted) one-time Step 2 (`RMASTATUS-...`) with zero-egress `catchUpRequestedAt` flag, Phase 0 2-key preflight (`daily_followup_config` + `daily_followup_last_completed_pht_date`) eliminating full directory loads on skipped cron ticks, deferred `email_reply_sync_logs` & strict column projection in `imapReplySyncHandler.js`, resilient `_postSendEmail()` across `notificationService.js`, merged internal recipients + non-silent `wizard-email-warning` in `SimpleSupplierRtvWizardModal`, fixed `sendCaseClosedThankYouEmail()` Live fallback/CCs, hardened Customer Hub Dispatch/Arrival/Reject/Invite delivery + `isLiveRecordInGlobalTest` leak guards — verified with zero-egress Playwright (`tests/36-email-workflows-audit-and-egress.spec.js` 2/2 + `tests/30-milestone-followup-and-auto-dispose-toggle.spec.js` 1/1), full unit test suite (140/140 passed), `npm run lint:undef` (0/163 errors), `npm run build`, and `graphify update .`.
 > - **Item #88 (2026-12-21):** **✅ FINISHED / COMPLETED** — Zero-Egress Email & SLA Transparency UX Overhaul across Supplier Claims (`SupplierClaimsTab`, `FollowUpTimelineCard`, `SupplierFollowUpModal`), Customer Hub (`CustomerHubTab`, `CustomerPickupDispatchModal`, `CustomerWarehouseReceiptModal`, `SimpleSupplierRtvWizardModal`), and System Settings (`SettingsTab`): synchronous `emailDeliveryTransparency.js` helper (0 extra Supabase queries), truthful External ON vs. Internal-Only banners/pills/CTAs across all tables & modals, Day-0 Step 2 & Auto-Dispose schedule hints + plain-English `Step 3 – Pickup / Disposal` label, removed dead/contradictory `Default Follow-Up ON for Customer Hub RMAs` checkbox + added cross-link to `Email & Recipients`, tucked `Case Close` behind collapsed `Advanced / Manual Case Close` (removing duplicate `✓`), fixed Consolidated Multi-RMA copy & hidden single-item expiry in 4-Choice wizard, widened `Vendor & Bin` / `Disposition & SLA` columns, and added responsive `< md` mobile cards on `CustomerHubTab` — verified with zero-egress Playwright (`tests/19-email-sla-transparency-ux.spec.js`, 2/2 Desktop & Mobile passed), `npm run build`, and `graphify update .`.
 > - **Item #89 (2026-12-21):** **✅ FINISHED / COMPLETED** — Vercel Fluid Active CPU Optimization (70%+ Reduction, Staying at 12/12 Functions, 2/2 Crons & <5% Supabase Egress): refactored `api/send-email.js` to zero static top-level imports with on-demand dynamic `await import(...)` per action, added `api/_lib/cronPreflight.js` for ultra-fast (<50ms) pre-import schedule & IMAP quiet-hours (`07:00–20:00 PHT`) / 10-min cooldown / 0-open-RMA fast-skip gates, lazy-loaded `officecrypto-tool` in `xlsxCrypto.js` and heavy sub-handlers across `dailyFollowUpHandler.js`, `imapReplySyncHandler.js`, `weeklySupplierReportHandler.js` (2-key preflight), `dailyMatrixEmailHandler.js`, `api/upload-photo.js`, `api/docs.js` (with CDN `Cache-Control`), and `api/v1/*`, tuned `src/App.jsx` polling (15m IMAP / 5m visible scheduler), and switched `.github/workflows/rma-scheduler.yml` to manual `workflow_dispatch` backup — verified via `tests/unit/vercelCpuOptimization.test.mjs` (6/6), full unit test suite, `npm run lint:undef`, `npm run build`, and `graphify update .`.
+> - **Item #90 (2026-12-21):** **✅ FINISHED / COMPLETED** — Reliable Bulk Empty Trash & Standardized `DeleteConfirmationModal` in Archive & 30-Day Trash Bin (batched chunk-of-50 hard delete in `catalogService.deleteMultipleReports` with `.select('id')`, bulk split-child unlinking, chunk-of-15 Drive asset cleanup, `mutationEpochRef` protection, honest deleted/failed counts, non-dismissible spinner modal replacing `window.confirm` for both Empty Trash and single-item Delete Forever, plus Vercel Hobby 12/12 functions / 2/2 crons / 100GB/10GB transfer & Supabase Free Tier guardrails documentation) — verified via zero-egress Playwright (`tests/37-empty-trash-and-permanent-delete.spec.js`, 1/1 passed), full unit test suite (`tests/unit/*.test.mjs`, 150/150 passed including 4/4 in `emptyTrashBulkPurge.test.mjs`), `npm run build`, and `graphify update .`.
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-21 (Item #90 — SKIP)
+- **Status:** ✅ Verified via zero-egress Playwright (`tests/37-empty-trash-and-permanent-delete.spec.js`, 1/1 passed), full unit test suite (150/150 passed including `tests/unit/emptyTrashBulkPurge.test.mjs` 4/4), `npm run build` (`PROJECT_CONTEXT.txt` regenerated), and `graphify update .`
+
+### 90. Reliable Bulk Empty Trash, Standardized Permanent Delete Modal & Free-Tier Guardrails
+- **Files Changed:** `src/services/catalogService.js`, `src/components/DeleteConfirmationModal.jsx`, `src/components/ArchiveAndTrashTab.jsx`, `src/App.jsx`, `tests/unit/emptyTrashBulkPurge.test.mjs`, `tests/37-empty-trash-and-permanent-delete.spec.js`, `README.md`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`, `docs/PLAYWRIGHT_VERIFICATION_QUEUE.md`, `PROJECT_CONTEXT.txt`
+- **What to Verify with Playwright:**
+  1. **Bulk Empty Trash (32 items):** Opening **Archive & Trash** with 32 trashed items and clicking `[data-testid="archive-empty-trash-btn"]` opens `[data-testid="delete-confirmation-modal"]` (zero native `window.confirm` dialogs) with `[data-testid="delete-confirmation-scope-badge"]` and exact count `32`; confirming keeps the modal open with `Purging 32 Record(s)...` spinner until the batched `DELETE /rest/v1/rma_reports?id=in.(...)&select=id` completes (1 DB delete, not 32 sequential calls; Drive cleanup chunked in batches of 15), and the Trash Bin remains empty after `page.reload()`.
+  2. **Single-Item Delete Forever:** Clicking `[data-testid="trash-delete-forever-btn-<rma>"]` opens `DeleteConfirmationModal` (zero `window.confirm`) with scope badge + RMA number, keeps the modal open with `Deleting Forever...` spinner until DB `DELETE` finishes, and removes the record cleanly.
 
 ---
 
@@ -8431,6 +8456,20 @@ All emailed PDF attachments across the system — **Supplier Debit Claim** (`Deb
    - **Daily Matrix + Summary + Audit + Ledgers** (`POST /api/send-email?action=daily-matrix&respectSchedule=true`): Hourly at `:05`, **08:00–18:00 PHT** (`5 0-10 * * *` UTC, daily — dispatches all companion daily reports and enabled ledgers in 1 call).
    - **Weekly Consolidated Supplier RMA Report** (`POST /api/send-email?action=weekly-supplier-report&respectSchedule=true`): Hourly at `:10` on **Tuesday**, **08:00–18:00 PHT** (`10 0-10 * * 2` UTC).
    - **Combined Budget:** ~510–760s/month Fluid Active CPU (**~3.5%–5.3%** of Vercel Hobby's 4h/month limit) and ~55–69 MB/month Supabase egress (**~1.3%** of the 5 GB Free Tier).
+
+---
+
+## 2026-12-21D Operational Updates: Reliable Bulk Empty Trash, Standardized Permanent Delete Modal & Free-Tier Guardrails (Item #90)
+1. **Batched Low-Egress Permanent Trash Purge (`src/services/catalogService.js`):**
+   - `catalogService.deleteMultipleReports()` is now serialized via `enqueueLifecycleOp`, processes numeric IDs in **chunks of 50**, harvests media/folder references with a single narrow `.select('id, rma_number, barcode, photos, paperwork_photos, google_drive_folder_id, google_drive_folder_url')` per chunk (zero `SELECT *`, zero N+1 loops), bulk-unlinks `parent_rma_id` split children before hard-deleting via `.delete().in('id', chunk).select('id')`, cleans up orphan unverified products in bulk, and chunks Google Drive folder/file deletion in batches of **15 RMAs** (concurrency 2) to stay well within Vercel's 30s timeout.
+   - Returns accurate `{ success, count, deletedCount, failedCount, deletedIds, deletedRmaNumbers, failedItems }` and only deletes media assets for confirmed-deleted rows. `autoPurgeExpiredTrash()` also delegates to `deleteMultipleReports()` instead of looping one-by-one.
+   - Single-item `deleteReport()` now uses `.select('id')` instead of bare `.select()` to minimize Supabase egress.
+2. **Unified `DeleteConfirmationModal` for Archive & 30-Day Trash Bin (`src/components/DeleteConfirmationModal.jsx`, `src/components/ArchiveAndTrashTab.jsx`, `src/App.jsx`):**
+   - Replaced native `window.confirm` dialogs for both **Empty Trash** and single-item **Delete Forever** with `DeleteConfirmationModal` (matching `"Clear All Sandbox Test Records?"`), displaying a clear scope badge (`🟢 Live Production`, `🧪 Test Mode Sandbox`, or `All Scopes (Live + Test)`), exact record count, permanent-destruction warning, and a non-dismissible loading spinner (`Purging N Record(s)...` / `Deleting Forever...`) until Supabase confirms deletion.
+   - Removed premature optimistic deletion from `handleEmptyTrash` and `handlePermanentlyDeleteReport`, added `mutationEpochRef` protection before and after the purge, and updated local state strictly from confirmed `deletedIds` / `deletedRmaNumbers` with honest success/partial-failure toasts.
+3. **Vercel Hobby & Supabase Free-Tier Guardrails (Permanent Architectural Contract):**
+   - **Vercel Hobby Limits:** Hard cap of **12/12 Serverless Functions** under `api/`, **2/2 Vercel Cron Jobs** in `vercel.json`, **100 GB Fast Data Transfer / 10 GB Fast Origin Transfer** per month, and Fluid Active CPU budget. Always multiplex new backend actions into existing routes (`?action=...` or `vercel.json` rewrites).
+   - **Supabase Free Tier Limits:** **500 MB** database, **1 GB** storage, **5 GB** monthly egress. Always use narrow column projections, chunked bulk operations, and `.select('id')` on deletes.
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -27516,30 +27555,30 @@ export default function App() {
     }
   };
 
-  const handlePermanentlyDeleteReport = async (item) => {
+  const handlePermanentlyDeleteReport = (item) => {
     if (!canDeleteReports) {
       showToast('You do not have permission to permanently delete reports.', 'error');
       return;
     }
     if (!item) return;
-    mutationEpochRef.current += 1;
-    try {
-      setRecentReportsList(prev => prev.filter(r => {
-        if (item.id && r.id === item.id) return false;
-        if (!item.id && item.rma_number && r.rma_number === item.rma_number && (!item.rma_type || r.rma_type === item.rma_type)) return false;
-        return true;
-      }));
-      await catalogService.permanentlyDeleteReport(item.id, item.rma_number, item);
-      mutationEpochRef.current += 1;
-      showToast(`Permanently deleted RMA #${item.rma_number}.`, 'success');
-      refreshAllData();
-    } catch (e) {
-      showToast(`Could not delete report: ${e.message}`, 'error');
-      refreshAllData();
-    }
+    const itemIsTest = isTestRecord(item);
+    setDeleteModalState({
+      type: 'permanent_delete_report',
+      isPermanent: true,
+      item,
+      scopeBadge: itemIsTest
+        ? { label: '🧪 Test Mode Sandbox', tone: 'amber' }
+        : { label: '🟢 Live Production', tone: 'emerald' },
+      title: 'Permanently Delete RMA Report?',
+      itemName: `${item.rma_number || `#${item.id}`}${item.name ? ` — ${item.name}` : ''}`,
+      itemType: 'report',
+      itemDetails: 'Permanently removes this record from Supabase along with its proof photos and Google Drive folder.',
+      confirmLabel: 'Delete Forever',
+      deletingLabel: 'Deleting Forever...'
+    });
   };
 
-  const handleEmptyTrash = async (scopedItems = null, scopeFilter = null) => {
+  const handleEmptyTrash = (scopedItems = null, scopeFilter = null) => {
     if (!canDeleteReports) {
       showToast('You do not have permission to empty the trash bin.', 'error');
       return;
@@ -27551,30 +27590,38 @@ export default function App() {
       showToast('Trash Bin is already empty for this scope.', 'info');
       return;
     }
-    const scopeLabel = scopeFilter === 'test' || (!scopeFilter && isTestMode)
+    const isTestScope = scopeFilter === 'test' || (!scopeFilter && isTestMode);
+    const isLiveScope = scopeFilter === 'live' || (!scopeFilter && !isTestMode);
+    const scopeLabel = isTestScope
       ? 'Test Mode Sandbox'
-      : scopeFilter === 'live' || (!scopeFilter && !isTestMode)
+      : isLiveScope
         ? 'Live Production'
-        : 'All';
-    const confirmed = window.confirm(`PERMANENT TRASH PURGE WARNING (${scopeLabel}):\n\nAre you sure you want to permanently delete ${targetItems.length} ${scopeLabel} item(s) from the 30-day trash bin? This action cannot be reversed.`);
-    if (!confirmed) return;
-    try {
-      const trashedIds = new Set(targetItems.map(r => r.id).filter(Boolean));
-      const trashedNoIdKeys = new Set(targetItems.filter(r => !r.id && r.rma_number).map(r => `${r.rma_type || ''}::${r.rma_number}`));
-      setRecentReportsList(prev => prev.filter(r => !trashedIds.has(r.id) && !trashedNoIdKeys.has(`${r.rma_type || ''}::${r.rma_number}`)));
-      for (const item of targetItems) {
-        try {
-          await catalogService.permanentlyDeleteReport(item.id, item.rma_number, item);
-        } catch (e) {
-          console.warn('Empty trash item failed:', e);
-        }
-      }
-      showToast(`${scopeLabel} trash bin emptied successfully.`, 'success');
-      refreshAllData();
-    } catch (e) {
-      showToast(`Failed to empty trash: ${e.message}`, 'error');
-      refreshAllData();
-    }
+        : 'All Scopes';
+    const scopeBadge = isTestScope
+      ? { label: '🧪 Test Mode Sandbox', tone: 'amber' }
+      : isLiveScope
+        ? { label: '🟢 Live Production', tone: 'emerald' }
+        : { label: 'All Scopes (Live + Test)', tone: 'slate' };
+    const sampleRmas = targetItems
+      .slice(0, 3)
+      .map(r => r.rma_number || `#${r.id}`)
+      .join(', ');
+    const moreSuffix = targetItems.length > 3 ? ` +${targetItems.length - 3} more` : '';
+
+    setDeleteModalState({
+      type: 'empty_trash',
+      isPermanent: true,
+      items: targetItems,
+      scopeFilter: scopeFilter || (isTestMode ? 'test' : 'live'),
+      scopeLabel,
+      scopeBadge,
+      title: `Empty ${isTestScope ? 'Test ' : isLiveScope ? 'Live ' : ''}Trash Bin?`,
+      itemName: `${targetItems.length} Trashed RMA Report(s) will be permanently destroyed`,
+      itemType: 'trashed reports',
+      itemDetails: `${sampleRmas}${moreSuffix}`,
+      confirmLabel: `Empty Trash (${targetItems.length})`,
+      deletingLabel: `Purging ${targetItems.length} Record(s)...`
+    });
   };
 
   const requestBulkDeleteProducts = (productsList) => {
@@ -27976,6 +28023,41 @@ export default function App() {
         mutationEpochRef.current += 1;
         showToast(`Successfully voided and deleted ${items.length} credit memos from database.`, 'success');
         refreshAllData();
+      } else if (deleteModalState.type === 'permanent_delete_report') {
+        const item = deleteModalState.item;
+        mutationEpochRef.current += 1;
+        await catalogService.permanentlyDeleteReport(item.id, item.rma_number, item);
+        mutationEpochRef.current += 1;
+        setRecentReportsList(prev => prev.filter(r => {
+          if (item.id && String(r.id) === String(item.id)) return false;
+          if (!item.id && item.rma_number && r.rma_number === item.rma_number && (!item.rma_type || r.rma_type === item.rma_type)) return false;
+          return true;
+        }));
+        showToast(`Permanently deleted RMA #${item.rma_number || item.id}.`, 'success');
+        await refreshAllData();
+      } else if (deleteModalState.type === 'empty_trash') {
+        const items = deleteModalState.items || [];
+        const scopeLabel = deleteModalState.scopeLabel || 'Trash';
+        mutationEpochRef.current += 1;
+        const result = await catalogService.deleteMultipleReports(items);
+        mutationEpochRef.current += 1;
+        const deletedIdSet = new Set((result?.deletedIds || []).map(id => String(id)));
+        const deletedRmaSet = new Set(result?.deletedRmaNumbers || []);
+        setRecentReportsList(prev => prev.filter(r => {
+          if (r?.id !== undefined && r?.id !== null && deletedIdSet.has(String(r.id))) return false;
+          if ((!r?.id || !/^\d+$/.test(String(r.id))) && r?.rma_number && deletedRmaSet.has(r.rma_number)) return false;
+          return true;
+        }));
+        const deletedCount = result?.deletedCount ?? 0;
+        const failedCount = result?.failedCount ?? 0;
+        if (failedCount === 0) {
+          showToast(`Permanently deleted ${deletedCount} ${scopeLabel} trashed record(s).`, 'success');
+        } else if (deletedCount > 0) {
+          showToast(`Deleted ${deletedCount} record(s), but ${failedCount} failed to delete. Please retry.`, 'error');
+        } else {
+          showToast(`Failed to purge ${failedCount} trashed record(s). Please try again.`, 'error');
+        }
+        await refreshAllData();
       } else if (deleteModalState.type === 'clear_sandbox') {
         if (testReportsList.length > 0) {
           await catalogService.deleteMultipleReports(testReportsList);
@@ -33219,13 +33301,17 @@ export default function App() {
       {/* Universal Delete Confirmation Modal */}
       <DeleteConfirmationModal
         isOpen={Boolean(deleteModalState)}
-        onClose={() => setDeleteModalState(null)}
+        onClose={() => { if (!isDeleteModalLoading) setDeleteModalState(null); }}
         onConfirm={handleConfirmDelete}
         title={deleteModalState?.title || 'Confirm Deletion'}
         itemName={deleteModalState?.itemName}
         itemType={deleteModalState?.itemType || 'item'}
         itemDetails={deleteModalState?.itemDetails}
         isDeleting={isDeleteModalLoading}
+        isPermanent={Boolean(deleteModalState?.isPermanent)}
+        scopeBadge={deleteModalState?.scopeBadge || null}
+        confirmLabel={deleteModalState?.confirmLabel || ''}
+        deletingLabel={deleteModalState?.deletingLabel || ''}
       />
 
 
@@ -34988,20 +35074,10 @@ export default function ArchiveAndTrashTab({
     }
   };
 
-  const handleDeleteItemForever = async (item) => {
+  const handleDeleteItemForever = (item) => {
     if (!item) return;
-    const confirmed = window.confirm(
-      `PERMANENT DESTRUCTION WARNING:\n\nAre you sure you want to permanently delete return report ${item.rma_number}? This cannot be undone.`
-    );
-    if (!confirmed) return;
-
-    try {
-      setActionInProgressId(item.id || item.rma_number);
-      if (onPermanentlyDelete) {
-        await onPermanentlyDelete(item);
-      }
-    } finally {
-      setActionInProgressId(null);
+    if (onPermanentlyDelete) {
+      onPermanentlyDelete(item);
     }
   };
 
@@ -35023,6 +35099,7 @@ export default function ArchiveAndTrashTab({
           {activeView === 'trash' && scopedTrashed.length > 0 && canManage && (
             <button
               type="button"
+              data-testid="archive-empty-trash-btn"
               onClick={() => onEmptyTrash && onEmptyTrash(scopedTrashed, envFilter)}
               className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs rounded-xl shadow-xs flex items-center gap-2 cursor-pointer transition-all self-start sm:self-auto shrink-0"
               title={`Permanently delete ${scopedTrashed.length} ${envFilter === 'test' ? 'Test Mode' : envFilter === 'live' ? 'Live Production' : ''} item(s) in Trash Bin`}
@@ -35255,6 +35332,7 @@ export default function ArchiveAndTrashTab({
                           {canManage && (
                             <button
                               type="button"
+                              data-testid={`trash-delete-forever-btn-${item.rma_number || item.id}`}
                               disabled={actionInProgressId === (item.id || item.rma_number)}
                               onClick={() => handleDeleteItemForever(item)}
                               className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition-colors cursor-pointer"
@@ -35342,6 +35420,7 @@ export default function ArchiveAndTrashTab({
                         </button>
                         <button
                           type="button"
+                          data-testid={`trash-delete-forever-btn-${item.rma_number || item.id}`}
                           disabled={actionInProgressId === (item.id || item.rma_number)}
                           onClick={() => handleDeleteItemForever(item)}
                           className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg"
@@ -49072,15 +49151,30 @@ export default function DeleteConfirmationModal({
   itemType = 'item', // 'product' | 'report' | 'item' | 'reports' | 'bulk_reports'
   itemDetails = '',
   isDeleting = false,
-  isPermanent = false
+  isPermanent = false,
+  scopeBadge = null, // { label: string, tone?: 'emerald' | 'amber' | 'slate' }
+  confirmLabel = '',
+  deletingLabel = ''
 }) {
   if (!isOpen) return null;
 
   const isSoftTrash = (itemType === 'report' || itemType === 'reports' || itemType === 'bulk_reports' || itemType === 'rma') && !isPermanent;
   const resolvedTitle = title || (isSoftTrash ? 'Move to Trash (30-Day Recovery)?' : 'Confirm Deletion');
+  const resolvedConfirmLabel = confirmLabel || (isSoftTrash ? '🗑️ Move to Trash (30-Day Recovery)' : 'Yes, Delete Permanently');
+  const resolvedDeletingLabel = deletingLabel || (isSoftTrash ? 'Moving to Trash...' : 'Deleting...');
+
+  const scopeBadgeToneClass = scopeBadge?.tone === 'amber'
+    ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-700'
+    : scopeBadge?.tone === 'emerald'
+      ? 'bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700'
+      : 'bg-slate-200 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/65 backdrop-blur-sm animate-in fade-in">
+    <div
+      data-testid="delete-confirmation-modal"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/65 backdrop-blur-sm animate-in fade-in"
+      onClick={() => { if (!isDeleting && onClose) onClose(); }}
+    >
       <div 
         className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border-t sm:border border-slate-200 dark:border-slate-800 max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-150 pb-safe"
         onClick={(e) => e.stopPropagation()}
@@ -49101,20 +49195,30 @@ export default function DeleteConfirmationModal({
           </div>
 
           <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
                 {resolvedTitle}
               </h3>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={() => { if (!isDeleting && onClose) onClose(); }}
                 disabled={isDeleting}
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 aria-label="Close"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+            {scopeBadge?.label && (
+              <div className="mt-1.5">
+                <span
+                  data-testid="delete-confirmation-scope-badge"
+                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-black border ${scopeBadgeToneClass}`}
+                >
+                  {scopeBadge.label}
+                </span>
+              </div>
+            )}
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               {isSoftTrash 
                 ? 'Item will be safely stored in the 30-Day Trash Bin before permanent purge.'
@@ -49136,7 +49240,7 @@ export default function DeleteConfirmationModal({
               {itemName || `Selected ${itemType}`}
             </div>
             {itemDetails && (
-              <div className={`text-[11px] font-mono ${
+              <div className={`text-[11px] font-mono break-words ${
                 isSoftTrash ? 'text-amber-800/80 dark:text-amber-300/80' : 'text-rose-800/80 dark:text-rose-300/80'
               }`}>
                 {itemDetails}
@@ -49149,7 +49253,7 @@ export default function DeleteConfirmationModal({
               <span>
                 {isSoftTrash 
                   ? '⏳ Can be fully restored from the Archive & Trash Vault within 30 days.' 
-                  : 'This record will be permanently deleted from the database.'}
+                  : 'This action cannot be undone. Records, photos, and Drive folders will be permanently deleted.'}
               </span>
             </div>
           </div>
@@ -49159,18 +49263,20 @@ export default function DeleteConfirmationModal({
         <div className="p-4 sm:px-6 bg-slate-50 dark:bg-slate-900/80 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-end gap-2.5 mt-2">
           <button
             type="button"
+            data-testid="delete-confirmation-cancel-btn"
             disabled={isDeleting}
-            onClick={onClose}
-            className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold transition-colors cursor-pointer"
+            onClick={() => { if (!isDeleting && onClose) onClose(); }}
+            className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Cancel
           </button>
 
           <button
             type="button"
+            data-testid="delete-confirmation-confirm-btn"
             disabled={isDeleting}
             onClick={onConfirm}
-            className={`px-5 py-2.5 text-white font-extrabold text-xs rounded-xl shadow-md flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50 ${
+            className={`px-5 py-2.5 text-white font-extrabold text-xs rounded-xl shadow-md flex items-center gap-2 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait ${
               isSoftTrash
                 ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/25'
                 : 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/25'
@@ -49182,9 +49288,7 @@ export default function DeleteConfirmationModal({
               <Trash2 className="w-4 h-4" />
             )}
             <span>
-              {isDeleting 
-                ? (isSoftTrash ? 'Moving to Trash...' : 'Deleting...') 
-                : (isSoftTrash ? '🗑️ Move to Trash (30-Day Recovery)' : 'Yes, Delete Permanently')}
+              {isDeleting ? resolvedDeletingLabel : resolvedConfirmLabel}
             </span>
           </button>
         </div>
@@ -91988,20 +92092,19 @@ export const catalogService = {
     }
 
     // Batch delete Google Drive photos & folders via /api/upload-photo (support POST & DELETE)
+    // Chunk large purges (e.g. 32+ trashed RMAs) so each serverless call stays well within Vercel's 30s maxDuration.
     if (gdriveUrls.length > 0 || cleanFolders.length > 0 || cleanFolderUrls.length > 0 || rmaNumbers.length > 0 || skus.length > 0) {
-      tasks.push(
-        fetch('/api/upload-photo?action=delete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'delete',
-            fileUrls: gdriveUrls,
-            folderIds: cleanFolders,
-            folderUrls: cleanFolderUrls,
-            rmaNumbers,
-            skus
-          })
-        }).then(async res => {
+      const DRIVE_RMA_CHUNK = 15;
+      const DRIVE_URL_CHUNK = 40;
+      const needsChunking = rmaNumbers.length > DRIVE_RMA_CHUNK || gdriveUrls.length > DRIVE_URL_CHUNK;
+
+      const sendDriveDeleteBatch = async (payload) => {
+        try {
+          const res = await fetch('/api/upload-photo?action=delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'delete', ...payload })
+          });
           if (res.ok) {
             const data = await res.json().catch(() => null);
             console.log('[Google Drive Asset Delete Result]:', data);
@@ -92012,10 +92115,42 @@ export const catalogService = {
             const errText = await res.text().catch(() => '');
             console.warn('[Google Drive Batch Delete Server Error]:', res.status, errText);
           }
-        }).catch(e => {
+        } catch (e) {
           console.warn('[Google Drive Batch Delete Notice]:', e.message);
-        })
-      );
+        }
+      };
+
+      if (!needsChunking) {
+        tasks.push(sendDriveDeleteBatch({
+          fileUrls: gdriveUrls,
+          folderIds: cleanFolders,
+          folderUrls: cleanFolderUrls,
+          rmaNumbers,
+          skus
+        }));
+      } else {
+        const batches = [];
+        const maxSteps = Math.max(
+          Math.ceil(rmaNumbers.length / DRIVE_RMA_CHUNK),
+          Math.ceil(gdriveUrls.length / DRIVE_URL_CHUNK),
+          1
+        );
+        for (let i = 0; i < maxSteps; i++) {
+          batches.push({
+            fileUrls: gdriveUrls.slice(i * DRIVE_URL_CHUNK, (i + 1) * DRIVE_URL_CHUNK),
+            folderIds: i === 0 ? cleanFolders : [],
+            folderUrls: i === 0 ? cleanFolderUrls : [],
+            rmaNumbers: rmaNumbers.slice(i * DRIVE_RMA_CHUNK, (i + 1) * DRIVE_RMA_CHUNK),
+            skus: i === 0 ? skus : []
+          });
+        }
+        tasks.push((async () => {
+          const CONCURRENCY = 2;
+          for (let i = 0; i < batches.length; i += CONCURRENCY) {
+            await Promise.allSettled(batches.slice(i, i + CONCURRENCY).map(sendDriveDeleteBatch));
+          }
+        })());
+      }
     }
 
     await Promise.allSettled(tasks);
@@ -95249,7 +95384,7 @@ export const catalogService = {
         query = query.eq('rma_number', rmaNumber);
         if (cleanRmaType) query = query.eq('rma_type', cleanRmaType);
       }
-      const { data, error } = await query.select();
+      const { data, error } = await query.select('id');
 
       // If hard delete was blocked by missing RLS policy or affected 0 rows, fallback to soft delete
       if (error || !data || data.length === 0) {
@@ -95301,107 +95436,265 @@ export const catalogService = {
   },
 
   /**
-   * ADMIN ACTION: Permanently delete multiple RMA reports in bulk and cleanup photos & Google Drive folders
+   * ADMIN ACTION: Permanently delete multiple RMA reports in chunked batches
+   * with minimal Supabase egress (no N+1 SELECT *), split-child unlinking,
+   * accurate deleted/failed counts, and batched photo/Google Drive cleanup.
    */
   async deleteMultipleReports(reportsList) {
-    if (!Array.isArray(reportsList) || reportsList.length === 0) return { success: true, count: 0 };
-
-    const rawIds = reportsList.map(r => r.id).filter(id => id !== undefined && id !== null);
-    // Strictly filter numeric IDs to prevent Postgres bigint errors on synthetic composite IDs
-    const numericIds = rawIds.filter(id => /^\d+$/.test(String(id)));
-    const rmaNumbers = reportsList.map(r => r.rma_number).filter(Boolean);
-
-    // Extract all photos and folders across reports to delete from Google Drive / Supabase Storage
-    const allPhotos = [];
-    const allFolders = [];
-    const allFolderUrls = [];
-
-    const harvestReportAssets = (r) => {
-      if (!r) return;
-      if (r.google_drive_folder_id) allFolders.push(r.google_drive_folder_id);
-      if (r.google_drive_folder_url) allFolderUrls.push(r.google_drive_folder_url);
-
-      const candidates = [r.photos, r.paperwork_photos, r.proof_photos, r.photo_url, r.image_url, r.photo];
-      candidates.forEach(cand => {
-        if (!cand) return;
-        if (Array.isArray(cand)) {
-          allPhotos.push(...cand);
-        } else if (typeof cand === 'string') {
-          if (cand.startsWith('[') && cand.endsWith(']')) {
-            try {
-              const parsed = JSON.parse(cand);
-              if (Array.isArray(parsed)) allPhotos.push(...parsed);
-              else allPhotos.push(cand);
-            } catch (e) {
-              allPhotos.push(cand);
-            }
-          } else {
-            allPhotos.push(cand);
-          }
-        }
-      });
-    };
-
-    // First harvest from passed objects
-    reportsList.forEach(harvestReportAssets);
-
-    // Also query Supabase to ensure full paperwork_photos and google_drive_folder_id are harvested for all selected rows
-    try {
-      if (numericIds.length > 0) {
-        const { data: dbRecords } = await supabase
-          .from('rma_reports')
-          .select('id, rma_number, barcode, name, photos, paperwork_photos, google_drive_folder_id, google_drive_folder_url')
-          .in('id', numericIds);
-        if (dbRecords && Array.isArray(dbRecords)) {
-          dbRecords.forEach(harvestReportAssets);
-        }
-      }
-    } catch (e) {
-      console.warn('[Bulk Delete Fetch Notice]:', e.message);
+    if (!Array.isArray(reportsList) || reportsList.length === 0) {
+      return {
+        success: true,
+        count: 0,
+        deletedCount: 0,
+        failedCount: 0,
+        deletedIds: [],
+        deletedRmaNumbers: [],
+        failedItems: []
+      };
     }
 
-    try {
-      let deleteError = null;
-      const nonNumericReports = reportsList.filter((r) => !(r?.id !== undefined && r?.id !== null && /^\d+$/.test(String(r.id))));
-      if (numericIds.length > 0) {
-        const { error } = await supabase.from('rma_reports').delete().in('id', numericIds);
-        if (error) deleteError = error;
+    return enqueueLifecycleOp(async () => {
+      const DB_CHUNK_SIZE = 50;
+      const chunkArray = (arr, size) => {
+        const out = [];
+        for (let i = 0; i < arr.length; i += size) {
+          out.push(arr.slice(i, i + size));
+        }
+        return out;
+      };
+
+      const getReportKey = (r) => {
+        if (r?.id !== undefined && r?.id !== null && /^\d+$/.test(String(r.id))) {
+          return `id:${Number(r.id)}`;
+        }
+        return `rma:${r?.rma_type || ''}::${r?.rma_number || ''}`;
+      };
+
+      const assetsByKey = new Map();
+      const harvestReportAssets = (r) => {
+        if (!r) return;
+        const key = getReportKey(r);
+        let bucket = assetsByKey.get(key);
+        if (!bucket) {
+          bucket = { photos: [], folders: [], folderUrls: [], barcode: null, rmaNumber: r.rma_number || null };
+          assetsByKey.set(key, bucket);
+        }
+        if (r.rma_number && !bucket.rmaNumber) bucket.rmaNumber = r.rma_number;
+        if (r.barcode && !bucket.barcode) bucket.barcode = r.barcode;
+        if (r.google_drive_folder_id) bucket.folders.push(r.google_drive_folder_id);
+        if (r.google_drive_folder_url) bucket.folderUrls.push(r.google_drive_folder_url);
+
+        const candidates = [r.photos, r.paperwork_photos, r.proof_photos, r.photo_url, r.image_url, r.photo];
+        candidates.forEach(cand => {
+          if (!cand) return;
+          if (Array.isArray(cand)) {
+            bucket.photos.push(...cand);
+          } else if (typeof cand === 'string') {
+            if (cand.startsWith('[') && cand.endsWith(']')) {
+              try {
+                const parsed = JSON.parse(cand);
+                if (Array.isArray(parsed)) bucket.photos.push(...parsed);
+                else bucket.photos.push(cand);
+              } catch {
+                bucket.photos.push(cand);
+              }
+            } else {
+              bucket.photos.push(cand);
+            }
+          }
+        });
+      };
+
+      const numericReportMap = new Map();
+      const nonNumericReports = [];
+      for (const r of reportsList) {
+        if (!r) continue;
+        harvestReportAssets(r);
+        if (r.id !== undefined && r.id !== null && /^\d+$/.test(String(r.id))) {
+          const numId = Number(r.id);
+          if (!numericReportMap.has(numId)) {
+            numericReportMap.set(numId, r);
+          }
+        } else if (r.rma_number) {
+          nonNumericReports.push(r);
+        }
       }
+
+      const numericIds = Array.from(numericReportMap.keys());
+      const numericChunks = chunkArray(numericIds, DB_CHUNK_SIZE);
+
+      // 1. Narrow chunked SELECT (never SELECT *) to harvest paperwork_photos & Google Drive folder IDs
+      for (const idChunk of numericChunks) {
+        try {
+          const { data: dbRecords } = await supabase
+            .from('rma_reports')
+            .select('id, rma_number, barcode, photos, paperwork_photos, google_drive_folder_id, google_drive_folder_url')
+            .in('id', idChunk);
+          if (Array.isArray(dbRecords)) {
+            dbRecords.forEach(harvestReportAssets);
+          }
+        } catch (e) {
+          console.warn('[Bulk Delete Asset Harvest Notice]:', e.message);
+        }
+      }
+
+      const deletedIds = [];
+      const deletedRmaNumbers = [];
+      const deletedKeys = new Set();
+      const failedItems = [];
+      const isRlsError = (err) => {
+        if (!err) return false;
+        const msg = String(err.message || '');
+        return err.code === '42501' || /row-level security|permission denied|policy/i.test(msg);
+      };
+
+      // 2. Chunked split-child unlinking + bulk hard-delete for numeric IDs
+      for (const idChunk of numericChunks) {
+        try {
+          await supabase
+            .from('rma_reports')
+            .update({ parent_rma_id: null })
+            .in('parent_rma_id', idChunk);
+        } catch (unlinkErr) {
+          console.warn('[Bulk Unlink Split Children Notice]:', unlinkErr.message);
+        }
+
+        try {
+          const { error } = await supabase
+            .from('rma_reports')
+            .delete()
+            .in('id', idChunk)
+            .select('id');
+
+          if (!error) {
+            for (const numId of idChunk) {
+              const rep = numericReportMap.get(numId);
+              deletedIds.push(numId);
+              deletedKeys.add(`id:${numId}`);
+              if (rep?.rma_number) deletedRmaNumbers.push(rep.rma_number);
+            }
+          } else if (isRlsError(error)) {
+            console.warn('Hard delete blocked by RLS, executing soft-delete fallback in bulk:', error.message);
+            const { error: softErr } = await supabase
+              .from('rma_reports')
+              .update({ status: 'deleted' })
+              .in('id', idChunk);
+            if (!softErr) {
+              for (const numId of idChunk) {
+                const rep = numericReportMap.get(numId);
+                deletedIds.push(numId);
+                deletedKeys.add(`id:${numId}`);
+                if (rep?.rma_number) deletedRmaNumbers.push(rep.rma_number);
+              }
+            } else {
+              for (const numId of idChunk) {
+                const rep = numericReportMap.get(numId);
+                failedItems.push({ id: numId, rma_number: rep?.rma_number || null, error: softErr.message || 'Soft delete fallback failed' });
+              }
+            }
+          } else {
+            for (const numId of idChunk) {
+              const rep = numericReportMap.get(numId);
+              failedItems.push({ id: numId, rma_number: rep?.rma_number || null, error: error.message || 'Bulk hard delete failed' });
+            }
+          }
+        } catch (chunkErr) {
+          for (const numId of idChunk) {
+            const rep = numericReportMap.get(numId);
+            failedItems.push({ id: numId, rma_number: rep?.rma_number || null, error: chunkErr?.message || 'Bulk hard delete exception' });
+          }
+        }
+      }
+
+      // 3. Fallback deletes for any legacy rows lacking numeric IDs
       for (const rem of nonNumericReports) {
-        if (!rem?.rma_number) continue;
-        let q = supabase.from('rma_reports').delete().eq('rma_number', rem.rma_number);
-        if (rem.rma_type) q = q.eq('rma_type', rem.rma_type);
-        const { error } = await q;
-        if (error && !deleteError) deleteError = error;
+        const key = getReportKey(rem);
+        try {
+          let q = supabase.from('rma_reports').delete().eq('rma_number', rem.rma_number);
+          if (rem.rma_type) q = q.eq('rma_type', rem.rma_type);
+          const { error } = await q.select('id');
+          if (!error) {
+            deletedKeys.add(key);
+            deletedRmaNumbers.push(rem.rma_number);
+          } else if (isRlsError(error)) {
+            let sq = supabase.from('rma_reports').update({ status: 'deleted' }).eq('rma_number', rem.rma_number);
+            if (rem.rma_type) sq = sq.eq('rma_type', rem.rma_type);
+            const { error: softErr } = await sq;
+            if (!softErr) {
+              deletedKeys.add(key);
+              deletedRmaNumbers.push(rem.rma_number);
+            } else {
+              failedItems.push({ id: rem.id || null, rma_number: rem.rma_number, error: softErr.message || 'Soft delete fallback failed' });
+            }
+          } else {
+            failedItems.push({ id: rem.id || null, rma_number: rem.rma_number, error: error.message || 'Delete failed' });
+          }
+        } catch (remErr) {
+          failedItems.push({ id: rem.id || null, rma_number: rem.rma_number, error: remErr?.message || 'Delete exception' });
+        }
       }
 
-      // Soft delete fallback if hard delete blocked by RLS
-      if (deleteError) {
-        console.warn('Hard delete blocked or failed, executing soft-delete fallback in bulk:', deleteError.message);
-        if (numericIds.length > 0) {
-          await supabase.from('rma_reports').update({ status: 'deleted' }).in('id', numericIds);
-        }
-        for (const rem of nonNumericReports) {
-          if (!rem?.rma_number) continue;
-          let sq = supabase.from('rma_reports').update({ status: 'deleted' }).eq('rma_number', rem.rma_number);
-          if (rem.rma_type) sq = sq.eq('rma_type', rem.rma_type);
-          await sq;
+      // 4. Batched orphan unverified product cleanup (zero N+1 queries)
+      const deletedBarcodes = new Set();
+      const allPhotos = [];
+      const allFolders = [];
+      const allFolderUrls = [];
+      for (const key of deletedKeys) {
+        const bucket = assetsByKey.get(key);
+        if (!bucket) continue;
+        if (bucket.barcode) deletedBarcodes.add(bucket.barcode);
+        allPhotos.push(...bucket.photos);
+        allFolders.push(...bucket.folders);
+        allFolderUrls.push(...bucket.folderUrls);
+      }
+
+      const uniqueBarcodes = Array.from(deletedBarcodes);
+      for (const bcChunk of chunkArray(uniqueBarcodes, DB_CHUNK_SIZE)) {
+        try {
+          const { data: stillUsed } = await supabase
+            .from('rma_reports')
+            .select('barcode')
+            .in('barcode', bcChunk)
+            .not('status', 'eq', 'deleted');
+          const activeSet = new Set((stillUsed || []).map(r => r.barcode).filter(Boolean));
+          const orphanBarcodes = bcChunk.filter(bc => !activeSet.has(bc));
+          if (orphanBarcodes.length > 0) {
+            await supabase
+              .from('products')
+              .delete()
+              .in('barcode', orphanBarcodes)
+              .eq('is_verified', false);
+          }
+        } catch (orphanErr) {
+          console.warn('[Bulk Orphan Product Cleanup Notice]:', orphanErr.message);
         }
       }
 
-      // Delete all stored photos & Google Drive folders in parallel
+      // 5. Delete stored photos & Google Drive folders strictly for confirmed-deleted reports
       const cleanPhotos = [...new Set(allPhotos.filter(Boolean))];
       const cleanFolders = [...new Set(allFolders.filter(Boolean))];
       const cleanFolderUrls = [...new Set(allFolderUrls.filter(Boolean))];
+      const cleanRmaNumbers = [...new Set(deletedRmaNumbers.filter(Boolean))];
 
-      await this.deleteStoredImages(cleanPhotos, cleanFolders, cleanFolderUrls, { rmaNumbers });
+      if (deletedKeys.size > 0) {
+        await this.deleteStoredImages(cleanPhotos, cleanFolders, cleanFolderUrls, { rmaNumbers: cleanRmaNumbers });
+      }
 
-      this.notifyChange('reports-bulk-deleted', { count: reportsList.length });
-      return { success: true, count: reportsList.length };
-    } catch (e) {
-      console.error('Bulk delete RMA reports error:', e);
-      throw e;
-    }
+      const deletedCount = deletedKeys.size;
+      const failedCount = failedItems.length;
+      if (deletedCount > 0) {
+        this.notifyChange('reports-bulk-deleted', { count: deletedCount, deletedIds, failedCount });
+      }
+      return {
+        success: failedCount === 0,
+        count: deletedCount,
+        deletedCount,
+        failedCount,
+        deletedIds,
+        deletedRmaNumbers: cleanRmaNumbers,
+        failedItems
+      };
+    });
   },
 
   /**
@@ -96104,20 +96397,21 @@ export const catalogService = {
   },
 
   /**
-   * AUTO-PURGE EXPIRED TRASH: Automatically hard-delete any trashed items past 30 days
+   * AUTO-PURGE EXPIRED TRASH: Automatically hard-delete any trashed items past 30 days in bulk
    */
   async autoPurgeExpiredTrash(reportsList) {
     if (!Array.isArray(reportsList) || reportsList.length === 0) return;
     const expired = reportsList.filter(r => isTrashedRecord(r) && getTrashDaysRemaining(r) <= 0);
     if (expired.length === 0) return;
 
-    console.info(`[Auto-Purge]: Found ${expired.length} expired trashed items past 30 days. Purging...`);
-    for (const r of expired) {
-      try {
-        await this.permanentlyDeleteReport(r.id, r.rma_number, r);
-      } catch (err) {
-        console.warn(`[Auto-Purge Notice]: Failed to purge ${r.rma_number}:`, err);
+    console.info(`[Auto-Purge]: Found ${expired.length} expired trashed items past 30 days. Purging in bulk...`);
+    try {
+      const result = await this.deleteMultipleReports(expired);
+      if (result.failedCount > 0) {
+        console.warn(`[Auto-Purge Notice]: Purged ${result.deletedCount} expired item(s), ${result.failedCount} failed.`);
       }
+    } catch (err) {
+      console.warn('[Auto-Purge Notice]: Bulk auto-purge failed:', err);
     }
   },
 

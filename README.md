@@ -75,11 +75,15 @@ Open `http://localhost:5173` in your browser.
 
 ## 🛡️ Free-Tier Architecture & Safety Controls
 
-1. **Vercel Hobby 12-Function Hard Cap**: Strictly limited to 12 serverless functions in `api/`.
-2. **Aggressive Client WebP Compression**: Photos are downscaled to $\le$ 1280px at 0.7 quality in-browser via Canvas API (~80–180KB), eliminating Vercel 10s execution timeouts.
-3. **Google Workspace Drive Hybrid Photo Storage**: RMA proof photos upload directly to dedicated company Google Drive (`Wholesale RMA Photos/YYYY-MM/`) via service account OAuth2 JWT, conserving Supabase 1 GB storage.
-4. **Graceful Multi-Tier Redundancy**: Seamless automatic fallback to Supabase Storage `rma-photos` bucket and offline Base64 data URLs.
-5. **Database Indexing**: All query columns indexed via `optimize_free_tier_indexes.sql` to protect Supabase 500 MB quota and prevent connection spikes.
+1. **Vercel Hobby Hard Caps (Zero New Functions / Zero New Crons):**
+   - **12/12 Serverless Functions** under `api/` (new backend actions MUST multiplex into existing routes via `?action=...` or `vercel.json` rewrites — never add a 13th file in `api/`).
+   - **2/2 Vercel Cron Jobs** in `vercel.json` (additional recurring schedules run through `cron-job.org` hitting multiplexed preflight-gated endpoints).
+   - **Bandwidth & Transfer:** Stay within **100 GB Fast Data Transfer** and **10 GB Fast Origin Transfer** per month, plus **Fluid Active CPU** limits (zero static top-level imports in `api/send-email.js`, preflight fast-skip gates in `api/_lib/cronPreflight.js`).
+2. **Supabase Free Tier Guardrails:**
+   - Protect **500 MB database**, **1 GB storage**, and **5 GB monthly egress** quotas: always use narrow column projections (never N+1 per-row `SELECT *` loops), chunked bulk mutations (e.g., `catalogService.deleteMultipleReports` in batches of 50 with `.select('id')`), and `optimize_free_tier_indexes.sql`.
+3. **Aggressive Client WebP Compression:** Photos are downscaled to ≤ 1280px at 0.7 quality in-browser via Canvas API (~80–180KB), eliminating Vercel serverless execution timeouts.
+4. **Google Workspace Drive Hybrid Photo Storage:** RMA proof photos upload directly to dedicated company Google Drive (`Wholesale RMA Photos/YYYY-MM/`) via service account OAuth2 JWT, conserving Supabase 1 GB storage and 5 GB egress.
+5. **Reliable Archive & 30-Day Trash Bin Bulk Purge:** Emptying the Trash Bin uses chunked bulk deletion (`catalogService.deleteMultipleReports`) with `mutationEpochRef` protection, chunked Google Drive cleanup, and the styled `DeleteConfirmationModal` (with scope badge and blocking spinner until Supabase confirms deletion).
 
 ---
 

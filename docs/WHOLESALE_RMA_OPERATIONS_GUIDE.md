@@ -1121,3 +1121,17 @@ All emailed PDF attachments across the system — **Supplier Debit Claim** (`Deb
    - **Daily Matrix + Summary + Audit + Ledgers** (`POST /api/send-email?action=daily-matrix&respectSchedule=true`): Hourly at `:05`, **08:00–18:00 PHT** (`5 0-10 * * *` UTC, daily — dispatches all companion daily reports and enabled ledgers in 1 call).
    - **Weekly Consolidated Supplier RMA Report** (`POST /api/send-email?action=weekly-supplier-report&respectSchedule=true`): Hourly at `:10` on **Tuesday**, **08:00–18:00 PHT** (`10 0-10 * * 2` UTC).
    - **Combined Budget:** ~510–760s/month Fluid Active CPU (**~3.5%–5.3%** of Vercel Hobby's 4h/month limit) and ~55–69 MB/month Supabase egress (**~1.3%** of the 5 GB Free Tier).
+
+---
+
+## 2026-12-21D Operational Updates: Reliable Bulk Empty Trash, Standardized Permanent Delete Modal & Free-Tier Guardrails (Item #90)
+1. **Batched Low-Egress Permanent Trash Purge (`src/services/catalogService.js`):**
+   - `catalogService.deleteMultipleReports()` is now serialized via `enqueueLifecycleOp`, processes numeric IDs in **chunks of 50**, harvests media/folder references with a single narrow `.select('id, rma_number, barcode, photos, paperwork_photos, google_drive_folder_id, google_drive_folder_url')` per chunk (zero `SELECT *`, zero N+1 loops), bulk-unlinks `parent_rma_id` split children before hard-deleting via `.delete().in('id', chunk).select('id')`, cleans up orphan unverified products in bulk, and chunks Google Drive folder/file deletion in batches of **15 RMAs** (concurrency 2) to stay well within Vercel's 30s timeout.
+   - Returns accurate `{ success, count, deletedCount, failedCount, deletedIds, deletedRmaNumbers, failedItems }` and only deletes media assets for confirmed-deleted rows. `autoPurgeExpiredTrash()` also delegates to `deleteMultipleReports()` instead of looping one-by-one.
+   - Single-item `deleteReport()` now uses `.select('id')` instead of bare `.select()` to minimize Supabase egress.
+2. **Unified `DeleteConfirmationModal` for Archive & 30-Day Trash Bin (`src/components/DeleteConfirmationModal.jsx`, `src/components/ArchiveAndTrashTab.jsx`, `src/App.jsx`):**
+   - Replaced native `window.confirm` dialogs for both **Empty Trash** and single-item **Delete Forever** with `DeleteConfirmationModal` (matching `"Clear All Sandbox Test Records?"`), displaying a clear scope badge (`🟢 Live Production`, `🧪 Test Mode Sandbox`, or `All Scopes (Live + Test)`), exact record count, permanent-destruction warning, and a non-dismissible loading spinner (`Purging N Record(s)...` / `Deleting Forever...`) until Supabase confirms deletion.
+   - Removed premature optimistic deletion from `handleEmptyTrash` and `handlePermanentlyDeleteReport`, added `mutationEpochRef` protection before and after the purge, and updated local state strictly from confirmed `deletedIds` / `deletedRmaNumbers` with honest success/partial-failure toasts.
+3. **Vercel Hobby & Supabase Free-Tier Guardrails (Permanent Architectural Contract):**
+   - **Vercel Hobby Limits:** Hard cap of **12/12 Serverless Functions** under `api/`, **2/2 Vercel Cron Jobs** in `vercel.json`, **100 GB Fast Data Transfer / 10 GB Fast Origin Transfer** per month, and Fluid Active CPU budget. Always multiplex new backend actions into existing routes (`?action=...` or `vercel.json` rewrites).
+   - **Supabase Free Tier Limits:** **500 MB** database, **1 GB** storage, **5 GB** monthly egress. Always use narrow column projections, chunked bulk operations, and `.select('id')` on deletes.

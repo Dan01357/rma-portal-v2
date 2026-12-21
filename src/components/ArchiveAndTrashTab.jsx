@@ -121,20 +121,10 @@ export default function ArchiveAndTrashTab({
     }
   };
 
-  const handleDeleteItemForever = async (item) => {
+  const handleDeleteItemForever = (item) => {
     if (!item) return;
-    const confirmed = window.confirm(
-      `PERMANENT DESTRUCTION WARNING:\n\nAre you sure you want to permanently delete return report ${item.rma_number}? This cannot be undone.`
-    );
-    if (!confirmed) return;
-
-    try {
-      setActionInProgressId(item.id || item.rma_number);
-      if (onPermanentlyDelete) {
-        await onPermanentlyDelete(item);
-      }
-    } finally {
-      setActionInProgressId(null);
+    if (onPermanentlyDelete) {
+      onPermanentlyDelete(item);
     }
   };
 
@@ -156,6 +146,7 @@ export default function ArchiveAndTrashTab({
           {activeView === 'trash' && scopedTrashed.length > 0 && canManage && (
             <button
               type="button"
+              data-testid="archive-empty-trash-btn"
               onClick={() => onEmptyTrash && onEmptyTrash(scopedTrashed, envFilter)}
               className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs rounded-xl shadow-xs flex items-center gap-2 cursor-pointer transition-all self-start sm:self-auto shrink-0"
               title={`Permanently delete ${scopedTrashed.length} ${envFilter === 'test' ? 'Test Mode' : envFilter === 'live' ? 'Live Production' : ''} item(s) in Trash Bin`}
@@ -388,6 +379,7 @@ export default function ArchiveAndTrashTab({
                           {canManage && (
                             <button
                               type="button"
+                              data-testid={`trash-delete-forever-btn-${item.rma_number || item.id}`}
                               disabled={actionInProgressId === (item.id || item.rma_number)}
                               onClick={() => handleDeleteItemForever(item)}
                               className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition-colors cursor-pointer"
@@ -475,6 +467,7 @@ export default function ArchiveAndTrashTab({
                         </button>
                         <button
                           type="button"
+                          data-testid={`trash-delete-forever-btn-${item.rma_number || item.id}`}
                           disabled={actionInProgressId === (item.id || item.rma_number)}
                           onClick={() => handleDeleteItemForever(item)}
                           className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg"

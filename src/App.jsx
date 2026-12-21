@@ -1791,30 +1791,30 @@ export default function App() {
     }
   };
 
-  const handlePermanentlyDeleteReport = async (item) => {
+  const handlePermanentlyDeleteReport = (item) => {
     if (!canDeleteReports) {
       showToast('You do not have permission to permanently delete reports.', 'error');
       return;
     }
     if (!item) return;
-    mutationEpochRef.current += 1;
-    try {
-      setRecentReportsList(prev => prev.filter(r => {
-        if (item.id && r.id === item.id) return false;
-        if (!item.id && item.rma_number && r.rma_number === item.rma_number && (!item.rma_type || r.rma_type === item.rma_type)) return false;
-        return true;
-      }));
-      await catalogService.permanentlyDeleteReport(item.id, item.rma_number, item);
-      mutationEpochRef.current += 1;
-      showToast(`Permanently deleted RMA #${item.rma_number}.`, 'success');
-      refreshAllData();
-    } catch (e) {
-      showToast(`Could not delete report: ${e.message}`, 'error');
-      refreshAllData();
-    }
+    const itemIsTest = isTestRecord(item);
+    setDeleteModalState({
+      type: 'permanent_delete_report',
+      isPermanent: true,
+      item,
+      scopeBadge: itemIsTest
+        ? { label: '🧪 Test Mode Sandbox', tone: 'amber' }
+        : { label: '🟢 Live Production', tone: 'emerald' },
+      title: 'Permanently Delete RMA Report?',
+      itemName: `${item.rma_number || `#${item.id}`}${item.name ? ` — ${item.name}` : ''}`,
+      itemType: 'report',
+      itemDetails: 'Permanently removes this record from Supabase along with its proof photos and Google Drive folder.',
+      confirmLabel: 'Delete Forever',
+      deletingLabel: 'Deleting Forever...'
+    });
   };
 
-  const handleEmptyTrash = async (scopedItems = null, scopeFilter = null) => {
+  const handleEmptyTrash = (scopedItems = null, scopeFilter = null) => {
     if (!canDeleteReports) {
       showToast('You do not have permission to empty the trash bin.', 'error');
       return;
@@ -1826,30 +1826,38 @@ export default function App() {
       showToast('Trash Bin is already empty for this scope.', 'info');
       return;
     }
-    const scopeLabel = scopeFilter === 'test' || (!scopeFilter && isTestMode)
+    const isTestScope = scopeFilter === 'test' || (!scopeFilter && isTestMode);
+    const isLiveScope = scopeFilter === 'live' || (!scopeFilter && !isTestMode);
+    const scopeLabel = isTestScope
       ? 'Test Mode Sandbox'
-      : scopeFilter === 'live' || (!scopeFilter && !isTestMode)
+      : isLiveScope
         ? 'Live Production'
-        : 'All';
-    const confirmed = window.confirm(`PERMANENT TRASH PURGE WARNING (${scopeLabel}):\n\nAre you sure you want to permanently delete ${targetItems.length} ${scopeLabel} item(s) from the 30-day trash bin? This action cannot be reversed.`);
-    if (!confirmed) return;
-    try {
-      const trashedIds = new Set(targetItems.map(r => r.id).filter(Boolean));
-      const trashedNoIdKeys = new Set(targetItems.filter(r => !r.id && r.rma_number).map(r => `${r.rma_type || ''}::${r.rma_number}`));
-      setRecentReportsList(prev => prev.filter(r => !trashedIds.has(r.id) && !trashedNoIdKeys.has(`${r.rma_type || ''}::${r.rma_number}`)));
-      for (const item of targetItems) {
-        try {
-          await catalogService.permanentlyDeleteReport(item.id, item.rma_number, item);
-        } catch (e) {
-          console.warn('Empty trash item failed:', e);
-        }
-      }
-      showToast(`${scopeLabel} trash bin emptied successfully.`, 'success');
-      refreshAllData();
-    } catch (e) {
-      showToast(`Failed to empty trash: ${e.message}`, 'error');
-      refreshAllData();
-    }
+        : 'All Scopes';
+    const scopeBadge = isTestScope
+      ? { label: '🧪 Test Mode Sandbox', tone: 'amber' }
+      : isLiveScope
+        ? { label: '🟢 Live Production', tone: 'emerald' }
+        : { label: 'All Scopes (Live + Test)', tone: 'slate' };
+    const sampleRmas = targetItems
+      .slice(0, 3)
+      .map(r => r.rma_number || `#${r.id}`)
+      .join(', ');
+    const moreSuffix = targetItems.length > 3 ? ` +${targetItems.length - 3} more` : '';
+
+    setDeleteModalState({
+      type: 'empty_trash',
+      isPermanent: true,
+      items: targetItems,
+      scopeFilter: scopeFilter || (isTestMode ? 'test' : 'live'),
+      scopeLabel,
+      scopeBadge,
+      title: `Empty ${isTestScope ? 'Test ' : isLiveScope ? 'Live ' : ''}Trash Bin?`,
+      itemName: `${targetItems.length} Trashed RMA Report(s) will be permanently destroyed`,
+      itemType: 'trashed reports',
+      itemDetails: `${sampleRmas}${moreSuffix}`,
+      confirmLabel: `Empty Trash (${targetItems.length})`,
+      deletingLabel: `Purging ${targetItems.length} Record(s)...`
+    });
   };
 
   const requestBulkDeleteProducts = (productsList) => {
@@ -2251,6 +2259,41 @@ export default function App() {
         mutationEpochRef.current += 1;
         showToast(`Successfully voided and deleted ${items.length} credit memos from database.`, 'success');
         refreshAllData();
+      } else if (deleteModalState.type === 'permanent_delete_report') {
+        const item = deleteModalState.item;
+        mutationEpochRef.current += 1;
+        await catalogService.permanentlyDeleteReport(item.id, item.rma_number, item);
+        mutationEpochRef.current += 1;
+        setRecentReportsList(prev => prev.filter(r => {
+          if (item.id && String(r.id) === String(item.id)) return false;
+          if (!item.id && item.rma_number && r.rma_number === item.rma_number && (!item.rma_type || r.rma_type === item.rma_type)) return false;
+          return true;
+        }));
+        showToast(`Permanently deleted RMA #${item.rma_number || item.id}.`, 'success');
+        await refreshAllData();
+      } else if (deleteModalState.type === 'empty_trash') {
+        const items = deleteModalState.items || [];
+        const scopeLabel = deleteModalState.scopeLabel || 'Trash';
+        mutationEpochRef.current += 1;
+        const result = await catalogService.deleteMultipleReports(items);
+        mutationEpochRef.current += 1;
+        const deletedIdSet = new Set((result?.deletedIds || []).map(id => String(id)));
+        const deletedRmaSet = new Set(result?.deletedRmaNumbers || []);
+        setRecentReportsList(prev => prev.filter(r => {
+          if (r?.id !== undefined && r?.id !== null && deletedIdSet.has(String(r.id))) return false;
+          if ((!r?.id || !/^\d+$/.test(String(r.id))) && r?.rma_number && deletedRmaSet.has(r.rma_number)) return false;
+          return true;
+        }));
+        const deletedCount = result?.deletedCount ?? 0;
+        const failedCount = result?.failedCount ?? 0;
+        if (failedCount === 0) {
+          showToast(`Permanently deleted ${deletedCount} ${scopeLabel} trashed record(s).`, 'success');
+        } else if (deletedCount > 0) {
+          showToast(`Deleted ${deletedCount} record(s), but ${failedCount} failed to delete. Please retry.`, 'error');
+        } else {
+          showToast(`Failed to purge ${failedCount} trashed record(s). Please try again.`, 'error');
+        }
+        await refreshAllData();
       } else if (deleteModalState.type === 'clear_sandbox') {
         if (testReportsList.length > 0) {
           await catalogService.deleteMultipleReports(testReportsList);
@@ -7494,13 +7537,17 @@ export default function App() {
       {/* Universal Delete Confirmation Modal */}
       <DeleteConfirmationModal
         isOpen={Boolean(deleteModalState)}
-        onClose={() => setDeleteModalState(null)}
+        onClose={() => { if (!isDeleteModalLoading) setDeleteModalState(null); }}
         onConfirm={handleConfirmDelete}
         title={deleteModalState?.title || 'Confirm Deletion'}
         itemName={deleteModalState?.itemName}
         itemType={deleteModalState?.itemType || 'item'}
         itemDetails={deleteModalState?.itemDetails}
         isDeleting={isDeleteModalLoading}
+        isPermanent={Boolean(deleteModalState?.isPermanent)}
+        scopeBadge={deleteModalState?.scopeBadge || null}
+        confirmLabel={deleteModalState?.confirmLabel || ''}
+        deletingLabel={deleteModalState?.deletingLabel || ''}
       />
 
 
