@@ -448,8 +448,9 @@ export default function CustomerWarehouseReceiptModal({
           ? `${first?.rma_number || 'Batch'} (+${activeList.length - 1} RMAs)`
           : (first?.rma_number || 'Warehouse Arrival');
 
+      let arrivalEmailWarning = null;
       if (pendingTasks.length === 0) {
-        notificationService.sendCustomerWarehouseArrivalEmailsByStop({
+        const arrivalRes = await notificationService.sendCustomerWarehouseArrivalEmailsByStop({
           reports: updatedReports,
           receiptSummary,
           dispatchInfo: emailDispatchInfo,
@@ -457,7 +458,13 @@ export default function CustomerWarehouseReceiptModal({
           isTestMode: emailTestMode,
           customerEmailTo: emailToSnapshot,
           customerEmailCc: emailCcSnapshot
-        }).catch((err) => console.warn('Non-blocking warehouse arrival email error:', err));
+        }).catch((err) => {
+          console.warn('Non-blocking warehouse arrival email error:', err);
+          return { success: false, error: err?.message || 'Warehouse arrival email failed' };
+        });
+        if (!arrivalRes || arrivalRes.success !== true) {
+          arrivalEmailWarning = arrivalRes?.error || 'Warehouse arrival saved, but email notification did not confirm delivery.';
+        }
       } else {
         backgroundPhotoUploadService.enqueueJob({
           label: `Arrival Photos — ${rmaLabel}`,
@@ -467,7 +474,7 @@ export default function CustomerWarehouseReceiptModal({
           uploadFn: (file) => uploadWarehousePhoto(file, first?.rma_number),
           onPatchFn: async (allUrls) => catalogService.patchCustomerWarehousePhotos(updatedReports, allUrls),
           onEmailFn: async (allUrls, patchedReports) => {
-            await notificationService.sendCustomerWarehouseArrivalEmailsByStop({
+            const bgRes = await notificationService.sendCustomerWarehouseArrivalEmailsByStop({
               reports: Array.isArray(patchedReports) && patchedReports.length > 0 ? patchedReports : updatedReports,
               receiptSummary,
               dispatchInfo: emailDispatchInfo,
@@ -476,11 +483,19 @@ export default function CustomerWarehouseReceiptModal({
               customerEmailTo: emailToSnapshot,
               customerEmailCc: emailCcSnapshot
             });
+            if (!bgRes || bgRes.success !== true) {
+              throw new Error(bgRes?.error || 'Warehouse arrival email delivery failed');
+            }
           }
         });
       }
 
-      onCompleted?.({ updatedReports, receiptSummary, pendingPhotoCount: pendingTasks.length });
+      onCompleted?.({
+        updatedReports,
+        receiptSummary,
+        pendingPhotoCount: pendingTasks.length,
+        ...(arrivalEmailWarning ? { emailWarning: arrivalEmailWarning } : {})
+      });
       onClose();
     } catch (err) {
       setErrorMsg(err?.message || 'Failed confirming warehouse receipt.');

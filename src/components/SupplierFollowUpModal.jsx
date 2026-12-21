@@ -354,6 +354,9 @@ export default function SupplierFollowUpModal({
             ? `Saved supplier "${cleanParty}" (SMS: ${formatPhMobileDisplay(normalizedPhone)} — no email set).`
             : `Saved supplier "${cleanParty}" (no supplier email yet — internal reminder follow-ups active).`
       });
+      if (isSupplierStream && followUpEnabled && !recordIsTest) {
+        notificationService.requestDailyFollowUpCatchUp({ isTestMode: false }).catch(() => {});
+      }
       onShowToast?.(`Updated supplier & email details for ${report.rma_number}`, 'success');
       onUpdated?.(saved);
       return saved;

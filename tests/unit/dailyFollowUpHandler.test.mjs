@@ -402,12 +402,15 @@ test('handleDailyFollowUp non-dryRun auto-disposes >10 simulated days on standal
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.success, true);
   assert.equal(res.body.summary.autoDisposed, 1);
+  assert.equal(res.body.summary.followUpsSent, 1);
   assert.equal(res.body.summary.errorCount, 0);
 
-  assert.equal(sentEmails.length, 1);
-  assert.equal(sentEmails[0].to, 'qa-dispose@pingconmarketing.com');
-  assert.equal(sentEmails[0].cc, 'qa-cc@pingconmarketing.com');
-  assert.match(sentEmails[0].subject, /^\[TEST\] \[Auto-Disposed >10 Days\] RMA-TEST-2026-0888-DISP/);
+  assert.equal(sentEmails.length, 2);
+  const disposeMail = sentEmails.find((m) => /\[Auto-Disposed >10 Days\]/.test(m.subject));
+  assert.ok(disposeMail, 'Auto-dispose email must be sent for expired RMA 601');
+  assert.equal(disposeMail.to, 'qa-dispose@pingconmarketing.com');
+  assert.equal(disposeMail.cc, 'qa-cc@pingconmarketing.com');
+  assert.match(disposeMail.subject, /^\[TEST\] \[Auto-Disposed >10 Days\] RMA-TEST-2026-0888-DISP/);
 
   const expiredRow = db.reportRows.find((r) => r.id === 601);
   const splitChildB = db.reportRows.find((r) => r.id === 602);

@@ -576,7 +576,7 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
     sentCount > 0 ||
     (isAcceleratedTestSla && Array.isArray(followUpMeta.sent_sim_days) && followUpMeta.sent_sim_days.length > 0)
   );
-  const isStep2Due = Boolean(isCountdownActive && !isExpiredAfter10Days && calendarDay >= 1 && !step2EmailSent);
+  const isStep2Due = Boolean(isCountdownActive && !isExpiredAfter10Days && !step2EmailSent);
 
   const nextStepInSeconds = isAcceleratedTestSla && isCountdownActive && !isExpiredAfter10Days
     ? Math.max(0, (calendarDay + 1) * testStepIntervalSeconds - elapsedSeconds)
@@ -656,6 +656,7 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
       ? `${day0DateMdy} ${formatManilaTimeHms(startedMs)}`
       : (formatMonthDayYearHm(reportDateIso) || day0DateMdy);
     const closedOnDay0NonPickup = !pickedUpAtIso && isClosed && !exceededAfter10 && closedDayIdx === 0;
+    const step2SentOnDay0 = Boolean(step2EmailSent && (step2EmailSentDay === 0 || dispatchedDays.has(0)));
     timelineDays.push({
       day: 0,
       dateYmd: day0Ymd,
@@ -664,12 +665,16 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
         ? `Yes — Picked up on ${pickedUpDisplayHm} (Day 0)`
         : closedOnDay0NonPickup
           ? `Closed — ${nonPickupCloseLabel} on ${closedDisplayHm} (Day 0)`
-          : `Report Logged (${day0Display})`,
+          : step2SentOnDay0
+            ? `Report Logged & Step 2 Notice Sent (${day0Display})`
+            : `Report Logged (${day0Display})`,
       state: pickedUpAtIso && pickedUpDayIdx === 0
         ? 'picked_up'
         : closedOnDay0NonPickup
           ? (isScrapped ? 'expired' : 'picked_up')
-          : 'reported'
+          : step2SentOnDay0
+            ? 'dispatched'
+            : 'reported'
     });
 
     for (let d = 1; d <= FOLLOW_UP_MAX_DAYS; d++) {
@@ -1023,9 +1028,9 @@ export function resolvePrimaryProductName(report, fallbackLabel = 'RMA Item') {
 
 export function buildFollowUpEmailStatusLine({ report, calendarDay, now = new Date() }) {
   const monthDayYr = formatMonthDayYear(now);
-  const clampedDay = Math.max(1, Math.min(FOLLOW_UP_MAX_DAYS, Number(calendarDay || 1)));
+  const rawDay = Math.max(0, Number(calendarDay ?? 0));
+  const clampedDay = Math.min(FOLLOW_UP_MAX_DAYS, rawDay);
   const isSupplier = report?.rma_type === 'supplier_outbound';
-  const rawDay = Number(calendarDay || 1);
   const actionPhrase = isSupplier ? 'Waiting for Supplier Pickup' : 'Waiting for Customer Handover';
   if (rawDay > FOLLOW_UP_MAX_DAYS) {
     return `${monthDayYr} - Day ${rawDay} of ${FOLLOW_UP_MAX_DAYS} ${actionPhrase} (SLA Window Exceeded)`;

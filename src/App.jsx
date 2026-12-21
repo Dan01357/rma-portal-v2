@@ -4274,6 +4274,9 @@ export default function App() {
           throw new Error(`Email failed: ${String(errDetail).slice(0, 140)}`);
         }
         updateBgSyncJob(jobId, { emailSent: true });
+        if (enrichedReportForEmail?.rma_type === 'supplier_outbound' && !job.isTestMode) {
+          notificationService.requestDailyFollowUpCatchUp({ isTestMode: false }).catch(() => {});
+        }
       }
 
       updateBgSyncJob(jobId, { status: 'done', phase: 'done', error: null });

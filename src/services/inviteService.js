@@ -969,8 +969,12 @@ export const inviteService = {
     });
 
     if (!res.ok) {
-      const errText = await res.text();
+      const errText = await res.text().catch(() => '');
       throw new Error(`Failed to send invite email (${res.status}): ${errText}`);
+    }
+    const emailResData = await res.json().catch(() => null);
+    if (emailResData && emailResData.success === false) {
+      throw new Error(emailResData.error || emailResData.message || 'Invite email delivery failed.');
     }
 
     // Unified SMS fallback evaluation for supplier_invite / customer_invite (non-editor).

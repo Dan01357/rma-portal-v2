@@ -655,19 +655,27 @@ export default function CustomerPickupDispatchModal({
       );
 
       // Send strictly scoped per-customer emails (zero cross-customer data/recipient leakage)
-      await notificationService
+      const dispatchEmailRes = await notificationService
         .sendCustomerPickupDispatchEmailsByStop({
           reports: updatedReports,
           stops: normalizedStopsPayload,
           dispatchInfo: { ...dispatchPayload, pickup_batch_id: pickupBatchId },
           isTestMode: Boolean(isTestMode)
         })
-        .catch((err) => console.warn('Non-blocking dispatch email error:', err));
+        .catch((err) => {
+          console.warn('Non-blocking dispatch email error:', err);
+          return { success: false, error: err?.message || 'Dispatch email failed' };
+        });
+
+      const emailWarning = dispatchEmailRes?.success === true
+        ? null
+        : (dispatchEmailRes?.error || 'Dispatch saved, but email notification did not confirm delivery.');
 
       onCompleted?.({
         pickupBatchId,
         updatedReports,
-        stopCount: normalizedStopsPayload.length
+        stopCount: normalizedStopsPayload.length,
+        ...(emailWarning ? { emailWarning } : {})
       });
       onClose();
     } catch (err) {

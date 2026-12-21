@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-21T00:28:51.747Z
+Generated At: 2026-12-21T03:13:50.499Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -167,6 +167,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 90f82717b0a3865474e3414f5fd5c010e9cf5842faa3bd782acde2294220a311.json
 │   │   │   │   │   │           ├── 9154d2a3a5ccd1792747786b72f432ddbe19accc6251f4c9654601500cf4e140.json
 │   │   │   │   │   │           ├── 92fe0ed44821c2de15ad7e6e25307d59bb8186e9585a6aceb2c820beb474425e.json
+│   │   │   │   │   │           ├── 9461ec72a5b361d1af85c6faa3a2d61058742f80f85a211bf07a8e9a498b2bbc.json
 │   │   │   │   │   │           ├── 9533c23ded46b50091ba4864366a75b0a79c5f49229c3babf67d4471aa9168b1.json
 │   │   │   │   │   │           ├── 9578d90cac0803b7343d6965349fbf22dc4d07c0f7617db261447e14a129a5f9.json
 │   │   │   │   │   │           ├── 97c22503ab72af9ead31405e0c2a0721171f06caf5a68d209867579f49035f52.json
@@ -180,6 +181,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── a95339eb76ab1b7af5f7f4141b7753b2305c4386bd32443f974e350dedb58018.json
 │   │   │   │   │   │           ├── b8f18090406962acde763b0a21783b4b94c9b67e83b74ddadcefcef734162960.json
 │   │   │   │   │   │           ├── bb9231239a6ec3e4397c7dc5bc05314bfa4c2f6463b1eda3fb542d7b21d5ec3c.json
+│   │   │   │   │   │           ├── c7490c13e4d84d124e6c40f1c28d25e0c53dafd1b65021bc7f184a6ad75e70f2.json
 │   │   │   │   │   │           ├── c831b58af7a6ae0542616553a8031642fae998d78cc125f66679bddf35adaa5a.json
 │   │   │   │   │   │           ├── cb768bfe940e7e2494fa091f0ef1d409ad8172cf42548a59eab5717a0f86d8df.json
 │   │   │   │   │   │           ├── cd54219f65e9a0ef67b13e80c58c768b92e5ae53a24dfb8a84d84bf307797176.json
@@ -196,6 +198,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── dc3fa470331c4eb9e57d2be2d9fde3373fd38e6ea078cdb1acbac454014033dd.json
 │   │   │   │   │   │           ├── de5f215a4b7905cb539d7e4d7ec20133104a1f9852b7674dc09139a507f75694.json
 │   │   │   │   │   │           ├── df49224805b1d7158f4638af787d8e586972bad791dfb5436957ecd25e956366.json
+│   │   │   │   │   │           ├── dff86256eeea6b25754353bd755331199d81eee1940033029f28ea643ebbfb68.json
 │   │   │   │   │   │           ├── e0217a77e8e30f40cced217042dc56e9857bbb15b15741e8f751000ba21cd8da.json
 │   │   │   │   │   │           ├── e6a2df28cdeb3934013715fec06352c5537385587c189ac577a84c6a570988ff.json
 │   │   │   │   │   │           ├── eb955a140122be95a3a6923a5b55d16a46a0c5beab0aa543f05d9c8ca6718d4c.json
@@ -219,7 +222,6 @@ rma-portal-v2/
 │   │   ├── .graphify_labels.pending.json
 │   │   ├── .graphify_partition_cache.json
 │   │   ├── .graphify_root
-│   │   ├── .rebuild.lock
 │   │   ├── GRAPH_REPORT.md
 │   │   ├── graph.html
 │   │   ├── graph.json
@@ -391,6 +393,7 @@ rma-portal-v2/
 │   │   │   │   ├── customerHubStageOverhaul.test.mjs
 │   │   │   │   ├── customerSupplierSeparation.test.mjs
 │   │   │   │   ├── dailyFollowUpHandler.test.mjs
+│   │   │   │   ├── emailWorkflowsEndToEnd.test.mjs
 │   │   │   │   ├── externalEmailPolicy.test.mjs
 │   │   │   │   ├── milestoneFollowUpAndEgress.test.mjs
 │   │   │   │   ├── productVersioning.test.mjs
@@ -447,6 +450,7 @@ rma-portal-v2/
 │   │   ├── 33-vector-pdf-attachment-parity.spec.js
 │   │   ├── 34-supplier-po-priority-and-processed-lock.spec.js
 │   │   ├── 35-remove-cards-and-rma-number-sort.spec.js
+│   │   ├── 36-email-workflows-audit-and-egress.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -6068,6 +6072,14 @@ Each test scenario defines:
 - [ ] **TC-SUP-SYNC-02 (Single Supplier Source of Truth):** Open any processed Supplier RTV RMA (e.g., `RMA-2026-00165-B87VL` linked to `RTV-2026-0044-UXCR`). Confirm the exact same supplier name displays in `Supplier Claims (RTV)`, `Edit Details & Documents`, `Debit Claims Ledger`, and the Weekly Supplier Report.
 - [ ] **TC-SUP-LOCK-03 (Processed-RMA Supplier Soft-Lock & Warning Override):** Open **Edit Details & Documents** on an RMA with a Debit Claim, Supplier Replacement, or Credit Memo. Confirm the inline receiving switcher is hidden, the Supplier Name field is locked with the amber document badge, clicking **Unlock to Edit Supplier** displays the mismatch warning confirmation, and confirming + saving updates `rma_reports.supplier_name`, `supplier_pickup.supplier_name`, and `follow_up.supplier_name` together while appending `SUPPLIER_OVERRIDE_ON_PROCESSED_RMA` to `audit_trail`.
 
+---
+
+## 2026-12-21 Verification: End-to-End Email Workflows & Supabase Free-Tier Egress Protection (Item #87)
+- [ ] **TC-EMAIL-AUDIT-01 (Day 0 Step 2 & Same-Day Catch-Up):** Submit a new Supplier RTV RMA after the scheduled PHT cron window. Confirm Step 1 alert sends immediately, `catchUpRequestedAt` is set in `daily_followup_config`, and the next 15-minute `cron-job.org` tick dispatches Step 2 (`RMASTATUS-...`) once on Day 0 (after photo sync) and stays silent Days 1–10 until Day 11 Auto-Dispose.
+- [ ] **TC-EMAIL-AUDIT-02 (Supplier Pickup + Case Closed Recipients & Non-Silent Warning):** Complete a Supplier RTV Driver Pickup in `SimpleSupplierRtvWizardModal`. Confirm both `pickup_debit_claim`/`pickup_replacement` (with Vector PDF) and `followup_closed` include supplier TO + merged internal (`new_rma` + `supplier_followup`) CCs, and that an SMTP `{ success: false }` response renders `[data-testid="wizard-email-warning"]` in the Done step.
+- [ ] **TC-EMAIL-AUDIT-03 (Customer Hub Dispatch, Arrival, Reject & Invites):** Verify Customer Hub Dispatch, Warehouse Arrival, and Claim Rejected emails include `from`, `fromName`, `text`, Live `ae_email` CC, and zero Live-to-Test email leakage; verify Customer Portal Invite surfaces an error when `/api/send-email` returns HTTP 200 `{ success: false }`.
+- [ ] **TC-EGRESS-04 (2-Key Preflight & Deferred IMAP Logs):** Trigger `/api/send-email?action=daily-followup&respectSchedule=true` on a skipped tick and confirm `{ skipped: true, preflightOnly: true }` returns without querying Supplier/Customer Directories or `rma_reports`. Confirm idle IMAP sync ticks skip reading `email_reply_sync_logs`.
+
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
 --- START FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
@@ -6101,6 +6113,18 @@ Each test scenario defines:
 > - **Item #84 (2026-12-17):** **✅ FINISHED / COMPLETED** — Pure-JS Vector PDF 1.4 Engine & Print/Email Visual Parity across all 4 emailed PDF form types (Supplier Debit Claim, Supplier Replacement, Customer Credit Memo, Customer Replacement) in `src/utils/pickupFormPdf.js` & `src/utils/pickupFormDescriptors.js`: replaces blurry Canvas-to-JPEG rasterization with razor-sharp US Letter (`612×792 pt`) vector typography, inline vector `₱` glyph, ZapfDingbats `✂` dashed cut-line pill, shared `Driver's License (LTO): ___________________` formatting, zero awkward whitespace gap above signature boxes, clean multi-page pagination with `(Continued)` + repeated table headers + `Page X of Y` footers + intact signature blocks, and ~95% smaller payloads (~12 KB single-page dual-copy, ~61 KB 6-page 20-item batch; 0 Supabase egress, 0 new npm dependencies, 12/12 Vercel functions) — visually verified against `docs/from save as pdf in print.pdf`, verified with zero-egress Playwright (`tests/33-vector-pdf-attachment-parity.spec.js`, 1/1 passed), full unit suite (`tests/unit/*.test.mjs`, 125/125 passed including 9/9 in `signatoryAndPdfLayout.test.mjs`), `npm run lint:undef` (0/161 errors), and `npm run build`.
 > - **Item #85 (2026-12-18):** **✅ FINISHED / COMPLETED** — Supplier Auto-Assignment (PO-First Priority), Supplier Split-Brain Single Source of Truth + Live Repair (14 rows including `RMA-2026-00165-B87VL`), and Processed-RMA Supplier Protection (Automated Overwrite Guards + UI Soft-Lock & Warning Override) — verified with zero-egress Playwright (`tests/34-supplier-po-priority-and-processed-lock.spec.js` & `tests/31-receiving-api-supplier-lookup.spec.js`, 2/2 passed), full unit suite (`tests/unit/*.test.mjs`, 0 failed suites including `receivingApiLookup.test.mjs` & `supplierIntegrityAndLock.test.mjs`), `npm run lint:undef` (0/163 errors), `npm run build`, and `graphify update .`.
 > - **Item #86 (2026-12-18):** **✅ FINISHED / COMPLETED** — Remove All Cards / Grid Cards Views & Enforce Strict RMA-Number Descending Default Sorting (100% client-side, zero Supabase egress impact): removed `Cards` / `Grid Cards` view modes, toggles, unused `localStorage` keys, and card-only bulk bars from `CustomerHubTab` (Live & Test Mode Sandbox), `SavedProductsTab`, and `ProductSearchTab` so Rows List tables render unconditionally across desktop & mobile inside `overflow-x-auto`; switched default sort on initial load & reload from `created_at` / `id` / `credit_issued_at` to `rma_number` descending via hardened `compareRmaNumbers` across `SupplierClaimsTab`, `CustomerHubTab`, `CreditMemosTab`, `DebitClaimsTab`, and `ArchiveAndTrashTab` — verified with zero-egress Playwright (`tests/35-remove-cards-and-rma-number-sort.spec.js` 2/2 Desktop & Mobile + `tests/19-product-versioning-and-suppliers.spec.js` 3/3), unit tests (`tests/unit/rmaNumberSorting.test.mjs` + `tests/unit/dailyFollowUpHandler.test.mjs`, 13/13 passed), `npm run lint:undef` (0/163 errors), `npm run build`, and `graphify update .`.
+> - **Item #87 (2026-12-21):** **✅ FINISHED / COMPLETED** — End-to-End Email Workflows Audit (Supplier RTV + Customer Hub) & Supabase Free-Tier Egress Protection: Day 0 (same-day submitted) one-time Step 2 (`RMASTATUS-...`) with zero-egress `catchUpRequestedAt` flag, Phase 0 2-key preflight (`daily_followup_config` + `daily_followup_last_completed_pht_date`) eliminating full directory loads on skipped cron ticks, deferred `email_reply_sync_logs` & strict column projection in `imapReplySyncHandler.js`, resilient `_postSendEmail()` across `notificationService.js`, merged internal recipients + non-silent `wizard-email-warning` in `SimpleSupplierRtvWizardModal`, fixed `sendCaseClosedThankYouEmail()` Live fallback/CCs, hardened Customer Hub Dispatch/Arrival/Reject/Invite delivery + `isLiveRecordInGlobalTest` leak guards — verified with zero-egress Playwright (`tests/36-email-workflows-audit-and-egress.spec.js` 2/2 + `tests/30-milestone-followup-and-auto-dispose-toggle.spec.js` 1/1), full unit test suite (140/140 passed), `npm run lint:undef` (0/163 errors), `npm run build`, and `graphify update .`.
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-21 (Item #87 — SKIP)
+- **Status:** ✅ Verified via zero-egress Playwright (`tests/36-email-workflows-audit-and-egress.spec.js` 2/2 + `tests/30-milestone-followup-and-auto-dispose-toggle.spec.js` 1/1), full Unit Suite (140/140 passed including `milestoneFollowUpAndEgress.test.mjs` & `emailWorkflowsEndToEnd.test.mjs`), `npm run lint:undef` (0/163 errors), `npm run build`, and `graphify update .`
+
+### 87. End-to-End Email Workflows Audit (Supplier RTV + Customer Hub) & Supabase Free-Tier Egress Protection
+- **Files Changed:** `src/utils/followUpWorkflow.js`, `api/_lib/dailyFollowUpHandler.js`, `api/_lib/imapReplySyncHandler.js`, `src/services/notificationService.js`, `src/services/inviteService.js`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `src/components/CustomerPickupDispatchModal.jsx`, `src/components/CustomerWarehouseReceiptModal.jsx`, `src/components/CustomerRejectClaimModal.jsx`, `src/components/SupplierFollowUpModal.jsx`, `src/App.jsx`, `api/_lib/openapiRegistry.js`, `tests/unit/milestoneFollowUpAndEgress.test.mjs`, `tests/unit/dailyFollowUpHandler.test.mjs`, `tests/unit/emailWorkflowsEndToEnd.test.mjs`, `tests/36-email-workflows-audit-and-egress.spec.js`, `docs/PLAYWRIGHT_VERIFICATION_QUEUE.md`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`
+- **What to Verify with Playwright:**
+  1. **Supplier RTV Driver Pickup + Case Closed + Non-Silent Failure Warning:** Complete Driver Pickup (`Return to supplier for Debit Claim`) in `SimpleSupplierRtvWizardModal` with `/api/send-email` returning HTTP 200 `{ success: false }` → assert both `pickup_debit_claim` (with PDF attachment) and `followup_closed` fire with supplier TO + merged `new_rma`/`supplier_followup`/`pickup_debit_claim` CCs, and `[data-testid="wizard-email-warning"]` displays the SMTP error.
+  2. **Customer Hub Dispatch, Warehouse Arrival, Claim Rejected & Portal Invites:** Assert `from`/`fromName`/`text` and Live `ae_email` CC are populated, Test Mode on a Live record never leaks live customer emails (`externalTo: []`), and `inviteService.sendInviteEmail()` throws cleanly on HTTP 200 `{ success: false }`.
 
 ---
 
@@ -8305,6 +8329,22 @@ All emailed PDF attachments across the system — **Supplier Debit Claim** (`Deb
    - Any RMA that already has a processed document (**Debit Claim**, **Supplier Replacement**, **Credit Memo**, or **verified Supplier Pickup**) is protected by `getProcessedSupplierDocuments()`:
      - **Automated Overwrite Guard:** Admin Catalog edits (`catalogRmaSync`), late SKU backfills (`catalogService`), and inbound IMAP `.xlsx` replies (`imapReplySyncHandler`) never overwrite `supplier_name` on processed RMAs.
      - **UI Soft-Lock + Explicit Warning Override:** In `QuickRMAActionModal`, `RmaEmailEditorView`, and `SupplierFollowUpModal`, the Supplier Name input is locked/read-only by default with an amber lock badge naming the linked document(s) (and the inline one-click receiving switcher is hidden). Clicking **Unlock to Edit Supplier** shows a prominent accounting mismatch warning confirmation before allowing edits, and saving logs a `SUPPLIER_OVERRIDE_ON_PROCESSED_RMA` entry in `audit_trail` while synchronizing all metadata fields.
+
+---
+
+## 2026-12-21 Operational Updates: End-to-End Email Reliability & Supabase Free-Tier Egress Hardening (Item #87)
+1. **Same-Day (Day 0) Step 2 Pickup Window Notice & Catch-Up (`followUpWorkflow.js`, `dailyFollowUpHandler.js`, `notificationService.js`):**
+   - Step 2 (`RMASTATUS-...`) is sent **once on Day 0 (the same day the Supplier RTV report is submitted)** after proof-of-damage photo uploads finish (protected by the `MEDIA_UPLOAD_PENDING` / `WAITING_FOR_MEDIA_SYNC` guard), stays silent on Days 1–10, and auto-disposes on Day 11 (`>10 Days`).
+   - Submitting or unblocking a Live Supplier RTV after the scheduled PHT cron window sets a lightweight `catchUpRequestedAt` flag inside `daily_followup_config` so the next **15-minute `cron-job.org` tick** dispatches Step 2 on the same day and clears the flag. Pre-schedule manual runs and pending-media skips never lock out the scheduled daily sweep.
+2. **Supplier RTV & Customer Hub Email Reliability (`notificationService.js`, `inviteService.js`, UI Modals):**
+   - All email dispatches use a unified resilient `_postSendEmail()` helper (25s timeout, transient retry, strict `success === true` checks).
+   - `SimpleSupplierRtvWizardModal` merges `pickup_*` + `new_rma` + `supplier_followup` internal recipients and surfaces a visible amber warning banner (`wizard-email-warning`) if SMTP returns `{ success: false }`.
+   - `sendCaseClosedThankYouEmail()` (`followup_closed`) merges `new_rma` internal recipients into CC and falls back to Live `new_rma` TO (never `sandboxEmail`) when a supplier email is absent.
+   - Customer Hub Dispatch, Warehouse Arrival, and Claim Rejected emails include `from`, `fromName`, `text` fallback, Live-mode `ae_email` CC, and `isLiveRecordInGlobalTest` leak protection; `inviteService.sendInviteEmail()` throws cleanly on HTTP 200 `{ success: false }`.
+3. **Supabase Free-Tier Egress Protection (5 GB/Month Limit):**
+   - `dailyFollowUpHandler.js` executes an ultra-lightweight **Phase 0 2-key preflight** (`daily_followup_config` + `daily_followup_last_completed_pht_date`, ~300 bytes) before reading directories or `rma_reports`, reducing skipped 15-minute cron ticks to **~4.3 MB/month** (<0.1% of 5 GB).
+   - `imapReplySyncHandler.js` defers `email_reply_sync_logs` reads to non-idle ticks and replaces `SELECT *` with explicit column projection (**~115 MB/month** at 15-minute intervals).
+   - **Recommended `cron-job.org` Intervals:** **Every 15 minutes** for Daily Follow-Up & Test SLA and **Every 15 minutes** for IMAP Reply Sync (~120 MB/month combined, ~2.4% of Supabase Free Tier).
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -13031,47 +13071,24 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     ? 'cron_auto_sweep'
     : (targetRmaNumber ? 'admin_single_rma' : 'admin_manual_sweep');
 
-  // 1. Load configuration from rma_settings
+  // 0. Ultra-Lightweight 2-Key Preflight Query (Supabase Free-Tier Egress Guardrail):
+  // Read ONLY `daily_followup_config` + `daily_followup_last_completed_pht_date` (~300 bytes)
+  // BEFORE loading Supplier/Customer Directories or other rma_settings rows so skipped cron ticks transfer near-zero bytes.
   const settingsMap = new Map();
   try {
-    const { data: settingsRows } = await db
+    const { data: preflightRows } = await db
       .from('rma_settings')
       .select('key, value')
-      .in('key', [
-        EMAIL_RECIPIENTS_KEY,
-        EMAIL_RECIPIENTS_BY_TYPE_KEY,
-        TEST_EMAIL_RECIPIENTS_KEY,
-        TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY,
-        DAILY_FOLLOWUP_CONFIG_KEY,
-        DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY,
-        TEST_SANDBOX_EMAIL_KEY,
-        TEST_SANDBOX_PHONE_SETTINGS_KEY,
-        SUPPLIER_DIRECTORY_KEY,
-        TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
-        CUSTOMER_DIRECTORY_SETTINGS_KEY,
-        TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY,
-        EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
-        TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
-        XLSX_PROTECTION_SETTINGS_KEY
-      ]);
+      .in('key', [DAILY_FOLLOWUP_CONFIG_KEY, DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY]);
 
-    if (Array.isArray(settingsRows)) {
-      for (const row of settingsRows) {
+    if (Array.isArray(preflightRows)) {
+      for (const row of preflightRows) {
         if (row?.key) settingsMap.set(row.key, row.value);
       }
     }
   } catch (err) {
-    console.warn('[dailyFollowUpHandler] Failed to read rma_settings:', err?.message);
+    console.warn('[dailyFollowUpHandler] Failed preflight read of rma_settings:', err?.message);
   }
-
-  const sandboxEmail = normalizeSandboxEmail(
-    body.sandboxEmail || settingsMap.get(TEST_SANDBOX_EMAIL_KEY) || DEFAULT_SANDBOX_EMAIL
-  );
-  const xlsxProtCfg = parseXlsxProtectionValue(settingsMap.get(XLSX_PROTECTION_SETTINGS_KEY));
-  const liveExternalEmailCfg = parseExternalEmailConfig(settingsMap.get(EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY));
-  const testExternalEmailCfg = parseExternalEmailConfig(settingsMap.get(TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY));
-  const liveCustomerDirRaw = parseSupplierDirectoryValue(settingsMap.get(CUSTOMER_DIRECTORY_SETTINGS_KEY));
-  const testCustomerDirRaw = parseSupplierDirectoryValue(settingsMap.get(TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY));
 
   const rawFollowUpCfg = parseSettingJson(settingsMap.get(DAILY_FOLLOWUP_CONFIG_KEY), {});
   const followUpConfig = {
@@ -13087,6 +13104,10 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     followUpConfig.testStepIntervalSeconds ?? DEFAULT_FOLLOWUP_CONFIG.testStepIntervalSeconds
   );
   const testAutoCronEnabled = followUpConfig.testAutoCronEnabled === true && testStepIntervalSeconds > 0;
+  const catchUpRequestedAt = String(followUpConfig.catchUpRequestedAt || '').trim();
+  const hasSameDayCatchUpRequest = Boolean(
+    catchUpRequestedAt && !Number.isNaN(new Date(catchUpRequestedAt).getTime())
+  );
 
   let replySyncSummary = null;
   if (alsoSyncReplies && !dryRun) {
@@ -13105,14 +13126,15 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   if (respectSchedule && operation === 'run_all' && !force) {
     if (!autoEnabled) {
       liveSkipReason = 'AUTO_DISABLED';
-    } else if (!hasReachedManilaSchedule(targetTimePht, nowDate)) {
+    } else if (!hasReachedManilaSchedule(targetTimePht, nowDate) && !hasSameDayCatchUpRequest) {
       liveSkipReason = 'BEFORE_SCHEDULED_TIME';
-    } else if (lastCompletedPhtDate === todayManila) {
+    } else if (lastCompletedPhtDate === todayManila && !hasSameDayCatchUpRequest) {
       liveSkipReason = 'ALREADY_RAN_TODAY';
     }
   }
 
-  // Cron requests skip Live Lane if before 13:00 PHT, disabled, or already completed today,
+  // Cron requests skip Live Lane if before scheduled PHT time, disabled, or already completed today
+  // (unless a same-day catch-up was requested for a newly submitted/unblocked Supplier RTV),
   // EXCEPT when Test Sandbox Auto-Cron is enabled with an accelerated speed
   const runLiveLane = auth.callerType === 'cron'
     ? !liveSkipReason
@@ -13122,7 +13144,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     : isTestMode && !liveSkipReason;
 
   if (!runLiveLane && !runTestLane && liveSkipReason) {
-    // Avoid ~90 unnecessary rma_settings WAL writes/day on skipped 15-minute cron ticks
+    // Avoid unnecessary rma_settings WAL writes/day on skipped cron ticks
     if (!dryRun && triggerSourceLabel !== 'cron_auto_sweep') {
       await persistFollowUpRunOutcome({
         db,
@@ -13138,6 +13160,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     return res.status(200).json({
       success: true,
       skipped: true,
+      preflightOnly: true,
       reason: liveSkipReason,
       phtDate: todayManila,
       phtTime: currentHhmm,
@@ -13148,47 +13171,116 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     });
   }
 
-  // 2. Resolve recipient profiles
-  const legacyRecipients = settingsMap.get(EMAIL_RECIPIENTS_KEY);
-  const recipientsByType = settingsMap.get(EMAIL_RECIPIENTS_BY_TYPE_KEY);
+  // 1. Load remaining configuration from rma_settings ONLY when at least one lane is active.
+  // When ONLY the Test lane is active, defer Live Supplier/Customer Directories until >= 1 RMA is actually due.
+  const isTestOnlyCronSweep = Boolean(runTestLane && !runLiveLane);
+  const fullSettingsKeys = isTestOnlyCronSweep
+    ? [
+        TEST_EMAIL_RECIPIENTS_KEY,
+        TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY,
+        TEST_SANDBOX_EMAIL_KEY,
+        TEST_SANDBOX_PHONE_SETTINGS_KEY,
+        TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
+        TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY,
+        TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
+        XLSX_PROTECTION_SETTINGS_KEY
+      ]
+    : [
+        EMAIL_RECIPIENTS_KEY,
+        EMAIL_RECIPIENTS_BY_TYPE_KEY,
+        TEST_EMAIL_RECIPIENTS_KEY,
+        TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY,
+        TEST_SANDBOX_EMAIL_KEY,
+        TEST_SANDBOX_PHONE_SETTINGS_KEY,
+        SUPPLIER_DIRECTORY_KEY,
+        TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
+        CUSTOMER_DIRECTORY_SETTINGS_KEY,
+        TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY,
+        EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
+        TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
+        XLSX_PROTECTION_SETTINGS_KEY
+      ];
+
+  try {
+    const { data: settingsRows } = await db
+      .from('rma_settings')
+      .select('key, value')
+      .in('key', fullSettingsKeys);
+
+    if (Array.isArray(settingsRows)) {
+      for (const row of settingsRows) {
+        if (row?.key) settingsMap.set(row.key, row.value);
+      }
+    }
+  } catch (err) {
+    console.warn('[dailyFollowUpHandler] Failed to read remaining rma_settings:', err?.message);
+  }
+
+  const sandboxEmail = normalizeSandboxEmail(
+    body.sandboxEmail || settingsMap.get(TEST_SANDBOX_EMAIL_KEY) || DEFAULT_SANDBOX_EMAIL
+  );
+  const xlsxProtCfg = parseXlsxProtectionValue(settingsMap.get(XLSX_PROTECTION_SETTINGS_KEY));
+  const liveExternalEmailCfg = parseExternalEmailConfig(settingsMap.get(EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY));
+  const testExternalEmailCfg = parseExternalEmailConfig(settingsMap.get(TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY));
+  let liveCustomerDirRaw = parseSupplierDirectoryValue(settingsMap.get(CUSTOMER_DIRECTORY_SETTINGS_KEY));
+  const testCustomerDirRaw = parseSupplierDirectoryValue(settingsMap.get(TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY));
+
+  // 2. Resolve recipient profiles (recomputable after Phase 2 deferred Live load in Test-only cron sweeps)
   const defaultTo = splitEmailStringOrList(
     DEFAULT_EMAIL_RECIPIENTS?.toList ?? DEFAULT_EMAIL_RECIPIENTS?.toEmail ?? DEFAULT_EMAIL_RECIPIENTS?.to
   );
   const defaultCc = splitEmailStringOrList(
     DEFAULT_EMAIL_RECIPIENTS?.baseCcList ?? DEFAULT_EMAIL_RECIPIENTS?.ccList ?? DEFAULT_EMAIL_RECIPIENTS?.cc
   );
+  let newRmaToList = [];
+  let newRmaCcList = [];
+  let rmaAutoDisposedTo = [];
+  let rmaAutoDisposedCc = [];
+  let rmaScrappedTo = [];
+  let rmaScrappedCc = [];
+  let followUpProfileTo = [];
+  let followUpProfileCc = [];
 
-  const newRmaProfile = recipientsByType?.new_rma || legacyRecipients || {};
-  const rawNewRmaTo = splitEmailStringOrList(newRmaProfile?.to ?? newRmaProfile?.toList ?? newRmaProfile?.toEmail);
-  const newRmaToList = rawNewRmaTo.length > 0 ? rawNewRmaTo : defaultTo;
-  const rawNewRmaCc = splitEmailStringOrList(newRmaProfile?.cc ?? newRmaProfile?.ccList ?? newRmaProfile?.baseCcList);
-  const newRmaCcList = (rawNewRmaCc.length > 0 || rawNewRmaTo.length > 0 ? rawNewRmaCc : defaultCc)
-    .filter((e) => !newRmaToList.includes(e));
+  const hydrateLiveRecipientProfiles = () => {
+    const legacyRecipients = settingsMap.get(EMAIL_RECIPIENTS_KEY);
+    const recipientsByType = settingsMap.get(EMAIL_RECIPIENTS_BY_TYPE_KEY);
+    const newRmaProfile = recipientsByType?.new_rma || legacyRecipients || {};
+    const rawNewRmaTo = splitEmailStringOrList(newRmaProfile?.to ?? newRmaProfile?.toList ?? newRmaProfile?.toEmail);
+    newRmaToList = rawNewRmaTo.length > 0 ? rawNewRmaTo : defaultTo;
+    const rawNewRmaCc = splitEmailStringOrList(newRmaProfile?.cc ?? newRmaProfile?.ccList ?? newRmaProfile?.baseCcList);
+    newRmaCcList = (rawNewRmaCc.length > 0 || rawNewRmaTo.length > 0 ? rawNewRmaCc : defaultCc)
+      .filter((e) => !newRmaToList.includes(e));
 
-  const rmaAutoDisposedProfile = recipientsByType?.rma_auto_disposed || {};
-  const rmaAutoDisposedTo = splitEmailStringOrList(rmaAutoDisposedProfile?.to ?? rmaAutoDisposedProfile?.toList ?? rmaAutoDisposedProfile?.toEmail);
-  const rmaAutoDisposedCc = splitEmailStringOrList(rmaAutoDisposedProfile?.cc ?? rmaAutoDisposedProfile?.ccList);
+    const rmaAutoDisposedProfile = recipientsByType?.rma_auto_disposed || {};
+    rmaAutoDisposedTo = splitEmailStringOrList(rmaAutoDisposedProfile?.to ?? rmaAutoDisposedProfile?.toList ?? rmaAutoDisposedProfile?.toEmail);
+    rmaAutoDisposedCc = splitEmailStringOrList(rmaAutoDisposedProfile?.cc ?? rmaAutoDisposedProfile?.ccList);
 
-  const rmaScrappedProfile = recipientsByType?.rma_scrapped || {};
-  const rmaScrappedTo = splitEmailStringOrList(rmaScrappedProfile?.to ?? rmaScrappedProfile?.toList ?? rmaScrappedProfile?.toEmail);
-  const rmaScrappedCc = splitEmailStringOrList(rmaScrappedProfile?.cc ?? rmaScrappedProfile?.ccList);
+    const rmaScrappedProfile = recipientsByType?.rma_scrapped || {};
+    rmaScrappedTo = splitEmailStringOrList(rmaScrappedProfile?.to ?? rmaScrappedProfile?.toList ?? rmaScrappedProfile?.toEmail);
+    rmaScrappedCc = splitEmailStringOrList(rmaScrappedProfile?.cc ?? rmaScrappedProfile?.ccList);
 
-  const followUpProfile = recipientsByType?.supplier_followup || {};
-  const followUpProfileTo = splitEmailStringOrList(followUpProfile?.to ?? followUpProfile?.toList ?? followUpProfile?.toEmail);
-  const followUpProfileCc = splitEmailStringOrList(followUpProfile?.cc ?? followUpProfile?.ccList);
-  const liveDirectoryMap = buildDirectoryLookupMap(settingsMap.get(SUPPLIER_DIRECTORY_KEY));
+    const followUpProfile = recipientsByType?.supplier_followup || {};
+    followUpProfileTo = splitEmailStringOrList(followUpProfile?.to ?? followUpProfile?.toList ?? followUpProfile?.toEmail);
+    followUpProfileCc = splitEmailStringOrList(followUpProfile?.cc ?? followUpProfile?.ccList);
+  };
+  hydrateLiveRecipientProfiles();
+  let liveDirectoryMap = buildDirectoryLookupMap(settingsMap.get(SUPPLIER_DIRECTORY_KEY));
   const testDirectoryMap = buildDirectoryLookupMap(settingsMap.get(TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY));
 
   // Build set of all Live Directory emails (both Suppliers AND Customers) so Test Mode SMTP can NEVER deliver to real Live external parties
   const liveDirectoryEmailSet = new Set();
-  liveDirectoryMap.forEach((dirHit) => {
-    (dirHit.emailToList || []).forEach((e) => liveDirectoryEmailSet.add(e));
-    (dirHit.emailCcList || []).forEach((e) => liveDirectoryEmailSet.add(e));
-  });
-  (liveCustomerDirRaw || []).forEach((entry) => {
-    splitEmailStringOrList(entry?.email_to || entry?.emailTo || '').forEach((e) => liveDirectoryEmailSet.add(e));
-    splitEmailStringOrList(entry?.email_cc || entry?.emailCc || '').forEach((e) => liveDirectoryEmailSet.add(e));
-  });
+  const populateLiveDirectoryEmailSet = () => {
+    liveDirectoryEmailSet.clear();
+    liveDirectoryMap.forEach((dirHit) => {
+      (dirHit.emailToList || []).forEach((e) => liveDirectoryEmailSet.add(e));
+      (dirHit.emailCcList || []).forEach((e) => liveDirectoryEmailSet.add(e));
+    });
+    (liveCustomerDirRaw || []).forEach((entry) => {
+      splitEmailStringOrList(entry?.email_to || entry?.emailTo || '').forEach((e) => liveDirectoryEmailSet.add(e));
+      splitEmailStringOrList(entry?.email_cc || entry?.emailCc || '').forEach((e) => liveDirectoryEmailSet.add(e));
+    });
+  };
+  populateLiveDirectoryEmailSet();
 
   const sanitizeSmtpRecipients = (toArr = [], ccArr = [], isTest = false) => {
     const isSafe = (raw) => {
@@ -13382,7 +13474,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
       if (wf.isClosed) continue;
       const shouldDispose = !wf.isAutoDisposed && wf.isExpiredAfter10Days;
       const shouldStep2 = operation !== 'check_dispose_only' && wf.isCountdownActive && !wf.isExpiredAfter10Days && (
-        force || (wf.calendarDay >= 1 && !wf.step2EmailSent)
+        force || !wf.step2EmailSent
       );
       if (shouldDispose || shouldStep2) {
         if (r.id !== undefined && r.id !== null) dueReportIds.add(r.id);
@@ -13392,9 +13484,34 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   if (runLiveLane) checkLaneDue(false);
   if (runTestLane) checkLaneDue(true);
 
-  // Phase 2 targeted hydration: fetch full columns & matching products ONLY when >= 1 RMA is actually due
+  // Phase 2 targeted hydration: fetch full columns, Live directories (if deferred in Test-only lane),
+  // & matching products ONLY when >= 1 RMA is actually due
   let catalogProducts = [];
   if (dueReportIds.size > 0) {
+    if (isTestOnlyCronSweep) {
+      try {
+        const { data: liveDirRows } = await db
+          .from('rma_settings')
+          .select('key, value')
+          .in('key', [
+            EMAIL_RECIPIENTS_KEY,
+            EMAIL_RECIPIENTS_BY_TYPE_KEY,
+            SUPPLIER_DIRECTORY_KEY,
+            CUSTOMER_DIRECTORY_SETTINGS_KEY
+          ]);
+        if (Array.isArray(liveDirRows)) {
+          for (const row of liveDirRows) {
+            if (row?.key) settingsMap.set(row.key, row.value);
+          }
+          liveDirectoryMap = buildDirectoryLookupMap(settingsMap.get(SUPPLIER_DIRECTORY_KEY));
+          liveCustomerDirRaw = parseSupplierDirectoryValue(settingsMap.get(CUSTOMER_DIRECTORY_SETTINGS_KEY));
+          populateLiveDirectoryEmailSet();
+          hydrateLiveRecipientProfiles();
+        }
+      } catch (liveDirErr) {
+        console.warn('[dailyFollowUpHandler] Deferred Live directory load warning:', liveDirErr?.message || liveDirErr);
+      }
+    }
     const dueIdList = Array.from(dueReportIds);
     const needsDetailHydration = !isTargetedSingleLookup && activeRows.some(
       (r) => dueReportIds.has(r.id) && r.name === undefined && r.barcode === undefined
@@ -13725,21 +13842,22 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
 
             if (finalTo.length > 0 && transporter) {
               const { smtpTo, smtpCc } = sanitizeSmtpRecipients(finalTo, finalCc, effectiveTestRecord);
-              if (smtpTo.length > 0) {
-                const cidPayload = await inlineCidEmailImages({
-                  html: emailPayload.html,
-                  attachments: []
-                });
-                await transporter.sendMail({
-                  from: `Pingcon Marketing RMA <${smtpUser}>`,
-                  to: smtpTo.join(', '),
-                  ...(smtpCc.length > 0 ? { cc: smtpCc.join(', ') } : {}),
-                  subject: emailPayload.subject,
-                  html: cidPayload.html,
-                  text: emailPayload.text,
-                  ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
-                });
+              if (smtpTo.length === 0) {
+                throw new Error(`No deliverable SMTP recipients remained for Auto-Dispose (${finalTo.join(', ')})`);
               }
+              const cidPayload = await inlineCidEmailImages({
+                html: emailPayload.html,
+                attachments: []
+              });
+              await transporter.sendMail({
+                from: `Pingcon Marketing RMA <${smtpUser}>`,
+                to: smtpTo.join(', '),
+                ...(smtpCc.length > 0 ? { cc: smtpCc.join(', ') } : {}),
+                subject: emailPayload.subject,
+                html: cidPayload.html,
+                text: emailPayload.text,
+                ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
+              });
             }
           }
 
@@ -13843,17 +13961,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         }
       }
 
-      // Milestone Cadence: Step 2 (10-Day Pickup Window) email is sent ONCE at Day 1 (not on Day 0 and not repeated daily Days 2–10).
-      if (wf.calendarDay < 1 && !force) {
-        skippedItems.push({
-          rmaNumber,
-          supplierName,
-          reason: wf.isAcceleratedTestSla ? 'WAITING_FOR_SIMULATED_DAY_1' : 'WAITING_FOR_DAY_1',
-          nextStepInSeconds: wf.nextStepInSeconds
-        });
-        continue;
-      }
-
+      // Milestone Cadence: Step 2 (10-Day Pickup Window) email is sent ONCE on the same day the report is submitted (Day 0+, after media sync) and not repeated on subsequent days.
       if (wf.step2EmailSent && !force) {
         skippedItems.push({
           rmaNumber,
@@ -14030,21 +14138,22 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
 
         if (!dryRun && transporter && finalTo.length > 0) {
           const { smtpTo, smtpCc } = sanitizeSmtpRecipients(finalTo, finalCc, effectiveTestRecord);
-          if (smtpTo.length > 0) {
-            const cidPayload = await inlineCidEmailImages({
-              html: emailPayload.html,
-              attachments: scopedXlsxAttachment ? [scopedXlsxAttachment] : []
-            });
-            await transporter.sendMail({
-              from: `Pingcon Marketing RMA <${smtpUser}>`,
-              to: smtpTo.join(', '),
-              ...(smtpCc.length > 0 ? { cc: smtpCc.join(', ') } : {}),
-              subject: emailPayload.subject,
-              html: cidPayload.html,
-              text: emailPayload.text,
-              ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
-            });
+          if (smtpTo.length === 0) {
+            throw new Error(`No deliverable SMTP recipients remained for Step 2 notice (${finalTo.join(', ')})`);
           }
+          const cidPayload = await inlineCidEmailImages({
+            html: emailPayload.html,
+            attachments: scopedXlsxAttachment ? [scopedXlsxAttachment] : []
+          });
+          await transporter.sendMail({
+            from: `Pingcon Marketing RMA <${smtpUser}>`,
+            to: smtpTo.join(', '),
+            ...(smtpCc.length > 0 ? { cc: smtpCc.join(', ') } : {}),
+            subject: emailPayload.subject,
+            html: cidPayload.html,
+            text: emailPayload.text,
+            ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
+          });
         }
 
         if (!dryRun && followUpExternalEmails.length === 0 && followUpPartyPhone) {
@@ -14219,22 +14328,42 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
       });
     }
 
-    // Record daily live-sweep completion once per PHT day so subsequent cron ticks exit early without scanning
+    // Record daily live-sweep completion once per PHT day ONLY after the scheduled PHT time has been reached
+    // AND no RMAs were deferred waiting for in-flight photo uploads (so early manual sweeps or pending media never lock out Step 2).
+    const hasDeferredMediaSync = skippedItems.some(
+      (s) => s.reason === 'MEDIA_UPLOAD_PENDING' || s.reason === 'WAITING_FOR_MEDIA_SYNC'
+    );
     if (
       runLiveLane &&
       operation === 'run_all' &&
       !targetRmaNumber &&
       !targetReportId &&
       errors.length === 0 &&
-      lastCompletedPhtDate !== todayManila
+      !hasDeferredMediaSync
     ) {
-      try {
-        await db.from('rma_settings').upsert({
-          key: DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY,
-          value: todayManila,
-          updated_at: nowIso
-        }, { onConflict: 'key' });
-      } catch { }
+      if (hasReachedManilaSchedule(targetTimePht, nowDate) && lastCompletedPhtDate !== todayManila) {
+        try {
+          await db.from('rma_settings').upsert({
+            key: DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY,
+            value: todayManila,
+            updated_at: nowIso
+          }, { onConflict: 'key' });
+        } catch { }
+      }
+      // Clear same-day catch-up flag once processed cleanly so subsequent cron ticks return to 2-key preflight skips
+      if (hasSameDayCatchUpRequest) {
+        try {
+          const nextCfg = {
+            ...(rawFollowUpCfg && typeof rawFollowUpCfg === 'object' ? rawFollowUpCfg : {}),
+            catchUpRequestedAt: null
+          };
+          await db.from('rma_settings').upsert({
+            key: DAILY_FOLLOWUP_CONFIG_KEY,
+            value: nextCfg,
+            updated_at: nowIso
+          }, { onConflict: 'key' });
+        } catch { }
+      }
     }
   }
 
@@ -16542,16 +16671,20 @@ export function isSenderAuthorizedForReport(senderEmail, report, adminEmailsSet,
   return ['pingconmarketing.com', 'a2z2go.net', 'keysysincorporated.com'].includes(domain);
 }
 
+const IMAP_RMA_UPDATE_COLUMNS =
+  'id, rma_number, rma_type, parent_rma_id, status, disposition, supplier_name, store_branch, code, name, quantity, total_quantity, unit_name, price, price_with_vat, reason, explanation, si_number, dr_number, po_number, invoice_dr_number, batch_lot_number, expiry_date, warehouse_location, ae_name, ae_email, reporter_contact, notes, ai_document_metadata, audit_trail, created_at';
+
 async function safeUpdateTableRow(table, rowId, rowUpdates) {
   if (!rowId || !rowUpdates || Object.keys(rowUpdates).length === 0) return null;
   let candidate = { ...rowUpdates };
+  const returnCols = table === 'rma_reports' ? 'id, rma_number, status' : 'id';
   for (let attempt = 0; attempt < 6; attempt += 1) {
     if (Object.keys(candidate).length === 0) return null;
     const { data, error } = await supabase
       .from(table)
       .update(candidate)
       .eq('id', rowId)
-      .select();
+      .select(returnCols);
     if (!error) {
       return Array.isArray(data) && data[0] ? data[0] : null;
     }
@@ -16609,7 +16742,7 @@ export async function applyRmaXlsxUpdates({
   }
 
   const [{ data: matchedRows, error: fetchErr }, { data: adminRows }, { data: settingsRows }] = await Promise.all([
-    supabase.from('rma_reports').select('*').ilike('rma_number', targetRma).limit(20),
+    supabase.from('rma_reports').select(IMAP_RMA_UPDATE_COLUMNS).ilike('rma_number', targetRma).limit(20),
     supabase.from('admin_users').select('email, is_active'),
     supabase
       .from('rma_settings')
@@ -17559,7 +17692,13 @@ async function persistSyncOutcome({
   const shouldLogEntry = runStatus !== 'idle' || includeIdleLogs;
   if (!shouldLogEntry) return nextStatus;
 
-  const rawLogs = parseSettingJson(settingsMap.get(SYNC_LOGS_KEY), []);
+  // Free-Tier Egress Guardrail: fetch SYNC_LOGS_KEY only on non-idle runs where a log entry will be written
+  let rawLogsVal = settingsMap.get(SYNC_LOGS_KEY);
+  if (rawLogsVal === undefined) {
+    const logMap = await readSettingsMap(dbClient, [SYNC_LOGS_KEY]);
+    rawLogsVal = logMap.get(SYNC_LOGS_KEY);
+  }
+  const rawLogs = parseSettingJson(rawLogsVal, []);
   const logs = Array.isArray(rawLogs) ? [...rawLogs] : [];
   const sig = buildSyncLogDedupeSignature(runStatus, errorInfo, results);
   const nowMs = new Date(nowIso).getTime();
@@ -17652,9 +17791,9 @@ export async function syncEmailRepliesInternal({
     };
   }
 
+  // Free-Tier Egress Guardrail: omit SYNC_LOGS_KEY upfront (only read on non-idle runs inside persistSyncOutcome)
   const settingsMap = await readSettingsMap(dbClient, [
     PROCESSED_IDS_KEY,
-    SYNC_LOGS_KEY,
     SYNC_STATUS_KEY,
     SYNC_LOCK_KEY
   ]);
@@ -20061,7 +20200,7 @@ Retained for backwards-compatible REST API clients only; the streamlined portal 
 - **Per-Email Recipient Profiles, 4-Step 10-Day Pickup Follow-Up & Editable Schedules (\`/api/send-email?action=daily-matrix\`, \`?action=daily-followup\`)**:
   - Supports Admin-only customizable per-type **To** and **CC** lists under \`rma_settings.email_recipients_by_type\` (Live) & \`rma_settings.test_email_recipients_by_type\` (Test Sandbox — **never exposed on public \`/\`**), editable \`rma_settings.daily_matrix_config\` (Rolling or Custom \`YYYY-MM-DD\`, scope, \`includeZeroCatalogSkus\`), and adjustable \`autoSendTimePht\` (\`HH:mm Asia/Manila\`, defaulting to **\`13:00\` (1:00 PM PHT)** for both Daily Matrix and Daily Follow-Up while honoring \`respectSchedule=true\`). Manual \`Send Follow-Up\` UI buttons are removed; follow-ups dispatch automatically via scheduler/cron.
   - **Strict 4-Choice Statuses, Day 0..10 Timeline & Full Outcome Reset**: Returns default strictly to \`Pending\` (\`pending\`) upon intake (never false \`Scrapped\`), render \`Status (YYYY-MM-DD HH:mm)\` badges alongside explicit **Day 0..10 Step 1–4 Workflow Timelines**, support bundling additional RMAs directly inside the 4-Choice Wizard, allow optional 5 pickup photos with persistent \`rma_settings.supplier_directory_store\` auto-fill, record mandatory \`Prepared Date & Time\` below \`Prepared By\`, append \`formatSaveFileTimestamp\` (\`MMM DD, YYYY HHmm Asia/Manila\`) onto downloaded XLSX/PDF/PNG artifacts, and support **Full Timeline & Outcome Reset** (\`resetReportToPending\` via \`🔄 Reset Timeline\` / \`↩️ Reset to Pending\`, clearing 4-Choice outcome, pickup/scrap/restock/closed state & restarting the 10-day clock back to \`Pending\` while preserving Supplier Name & Emails).
-  - Tracks **4-Step Milestone SLA Lifecycle**: \`Step 1 – RMA Filed\` (Email 1 on intake) -> \`Step 2 – Approval / 10-Day Pickup Window\` (Email 2 sent **once** at Day 1 / first simulated day, NOT repeated daily on Days 2–10) -> \`Step 3 – Health Hazard, Finished Picked Up\` (Email 3 on driver pickup) -> \`Step 4 – RMA Closed\` (Email 4 **Thank You & Case Closed** sent on first-time Supplier RTV pickup or \`✓ Case Close\`, or **Auto-Dispose / Case Closed** after Day 10 to \`Disposal / Scrap Area\` w/ \`workflow_resolution: "scrapped_no_reorder"\`). Auto-Dispose external supplier delivery is controlled by \`rma_auto_disposed\` in **External Email Delivery Controls** (**default OFF / internal-only** unless explicitly enabled by Admin). \`dailyFollowUpHandler.js\` uses a two-phase minimal-column scan (hydrating photos/audit_trail/products only for due RMAs) and skips idle-cron \`rma_settings\` writes to minimize Supabase Free-Tier egress. \`rma_restocked\` and \`rma_scrapped\` lifecycle emails also include all damaged item intake photos (\`collectIntakePhotosFromReports\`) inline & attached.
+  - Tracks **4-Step Milestone SLA Lifecycle**: \`Step 1 – RMA Filed\` (Email 1 on intake) -> \`Step 2 – Approval / 10-Day Pickup Window\` (Email 2 sent **once** on **Day 0 / same day submitted** after media sync, NOT repeated daily on Days 1–10; includes zero-egress same-day \`catchUpRequestedAt\` flag so RMAs submitted/unblocked after the scheduled PHT cron window still send Step 2 on the next 15-min tick) -> \`Step 3 – Health Hazard, Finished Picked Up\` (Email 3 on driver pickup) -> \`Step 4 – RMA Closed\` (Email 4 **Thank You & Case Closed** sent on first-time Supplier RTV pickup or \`✓ Case Close\`, or **Auto-Dispose / Case Closed** after Day 10 to \`Disposal / Scrap Area\` w/ \`workflow_resolution: "scrapped_no_reorder"\`). Auto-Dispose external supplier delivery is controlled by \`rma_auto_disposed\` in **External Email Delivery Controls** (**default OFF / internal-only** unless explicitly enabled by Admin). \`dailyFollowUpHandler.js\` enforces a **Phase 0 2-key preflight** (\`daily_followup_config\` + \`daily_followup_last_completed_pht_date\`, ~300 bytes) before loading directories or \`rma_reports\`, a two-phase minimal-column scan, and idle-cron write suppression to keep Supabase Free-Tier egress minimal. \`imapReplySyncHandler.js\` defers \`email_reply_sync_logs\` reads to non-idle ticks and uses strict column projection (no \`SELECT *\`). \`rma_restocked\` and \`rma_scrapped\` lifecycle emails also include all damaged item intake photos (\`collectIntakePhotosFromReports\`) inline & attached.
   - **Incident Email Theme, \`RMA\` / \`RMASTATUS\` Subjects & System-Wide Encrypted \`.xlsx\` Protection**: Initial RMA alerts (\`RMA-YYYY-...\`), one-time Step 2 10-day window notices (\`RMASTATUS-YYYY-...\`), and Case Closed emails render with the unified Incident white-card + left-blue-bordered callout layout (\`Status: MMM DD, YYYY - Step 2: 10-Day Pickup Window Started\`, \`"Each succeeding step may begin earlier..."\` 4-step list, and itemized return rows). Step 2 notices attach a minimal, unfrozen, unmerged \`.xlsx\` scoped strictly to the RMA reference and return items. When \`rma_settings.xlsx_protection_config\` is enabled, **all** generated \`.xlsx\` workbooks across the entire RMA system — including all outbound email attachments (\`/api/send-email\`, \`daily-followup\`, \`daily-matrix\`, \`daily-summary\`, \`daily-audit-matrix\`, supplier \`RMASTATUS-\` reports, and \`includeAttachmentBase64\` payloads) as well as all browser portal Excel downloads (\`POST /api/send-email?action=encrypt-xlsx\` via \`downloadXlsxBytes\`) — are ECMA-376 password-protected using the Admin-configured password via \`xlsxCrypto.js\`.
   - **Natural Numeric RMA Sorting**: Admin tables (\`SupplierClaimsTab\`, \`CustomerHubTab\`, \`CreditMemosTab\`, \`RMAReportsModal\`) use \`compareRmaNumbers\` so mixed 4-digit (\`0149\`) and 5-digit (\`00150\`+) sequence numbers sort in true numeric order.
   - **2026-12-03 Operational Enhancements**:
@@ -29028,6 +29167,9 @@ export default function App() {
           throw new Error(`Email failed: ${String(errDetail).slice(0, 140)}`);
         }
         updateBgSyncJob(jobId, { emailSent: true });
+        if (enrichedReportForEmail?.rma_type === 'supplier_outbound' && !job.isTestMode) {
+          notificationService.requestDailyFollowUpCatchUp({ isTestMode: false }).catch(() => {});
+        }
       }
 
       updateBgSyncJob(jobId, { status: 'done', phase: 'done', error: null });
@@ -42657,19 +42799,27 @@ export default function CustomerPickupDispatchModal({
       );
 
       // Send strictly scoped per-customer emails (zero cross-customer data/recipient leakage)
-      await notificationService
+      const dispatchEmailRes = await notificationService
         .sendCustomerPickupDispatchEmailsByStop({
           reports: updatedReports,
           stops: normalizedStopsPayload,
           dispatchInfo: { ...dispatchPayload, pickup_batch_id: pickupBatchId },
           isTestMode: Boolean(isTestMode)
         })
-        .catch((err) => console.warn('Non-blocking dispatch email error:', err));
+        .catch((err) => {
+          console.warn('Non-blocking dispatch email error:', err);
+          return { success: false, error: err?.message || 'Dispatch email failed' };
+        });
+
+      const emailWarning = dispatchEmailRes?.success === true
+        ? null
+        : (dispatchEmailRes?.error || 'Dispatch saved, but email notification did not confirm delivery.');
 
       onCompleted?.({
         pickupBatchId,
         updatedReports,
-        stopCount: normalizedStopsPayload.length
+        stopCount: normalizedStopsPayload.length,
+        ...(emailWarning ? { emailWarning } : {})
       });
       onClose();
     } catch (err) {
@@ -43711,7 +43861,7 @@ export default function CustomerRejectClaimModal({
         customerContactPhone: cleanPhone
       }).catch((err) => {
         console.warn('Non-blocking reject claim email error:', err);
-        return null;
+        return { success: false, error: err?.message || 'Rejection email failed' };
       });
       if (rejectRes?.smsResult && !rejectRes.smsResult.skipped && updatedReports?.[0]) {
         catalogService.appendSmsAuditEntry(
@@ -43721,7 +43871,9 @@ export default function CustomerRejectClaimModal({
         ).catch(() => {});
       }
 
-      onCompleted?.(updatedReports);
+      onCompleted?.(updatedReports, {
+        emailWarning: rejectRes?.success === true ? null : (rejectRes?.error || 'Claim rejected, but email notification failed.')
+      });
       onClose();
     } catch (err) {
       setErrorMsg(err?.message || 'Failed rejecting claim.');
@@ -45711,8 +45863,9 @@ export default function CustomerWarehouseReceiptModal({
           ? `${first?.rma_number || 'Batch'} (+${activeList.length - 1} RMAs)`
           : (first?.rma_number || 'Warehouse Arrival');
 
+      let arrivalEmailWarning = null;
       if (pendingTasks.length === 0) {
-        notificationService.sendCustomerWarehouseArrivalEmailsByStop({
+        const arrivalRes = await notificationService.sendCustomerWarehouseArrivalEmailsByStop({
           reports: updatedReports,
           receiptSummary,
           dispatchInfo: emailDispatchInfo,
@@ -45720,7 +45873,13 @@ export default function CustomerWarehouseReceiptModal({
           isTestMode: emailTestMode,
           customerEmailTo: emailToSnapshot,
           customerEmailCc: emailCcSnapshot
-        }).catch((err) => console.warn('Non-blocking warehouse arrival email error:', err));
+        }).catch((err) => {
+          console.warn('Non-blocking warehouse arrival email error:', err);
+          return { success: false, error: err?.message || 'Warehouse arrival email failed' };
+        });
+        if (!arrivalRes || arrivalRes.success !== true) {
+          arrivalEmailWarning = arrivalRes?.error || 'Warehouse arrival saved, but email notification did not confirm delivery.';
+        }
       } else {
         backgroundPhotoUploadService.enqueueJob({
           label: `Arrival Photos — ${rmaLabel}`,
@@ -45730,7 +45889,7 @@ export default function CustomerWarehouseReceiptModal({
           uploadFn: (file) => uploadWarehousePhoto(file, first?.rma_number),
           onPatchFn: async (allUrls) => catalogService.patchCustomerWarehousePhotos(updatedReports, allUrls),
           onEmailFn: async (allUrls, patchedReports) => {
-            await notificationService.sendCustomerWarehouseArrivalEmailsByStop({
+            const bgRes = await notificationService.sendCustomerWarehouseArrivalEmailsByStop({
               reports: Array.isArray(patchedReports) && patchedReports.length > 0 ? patchedReports : updatedReports,
               receiptSummary,
               dispatchInfo: emailDispatchInfo,
@@ -45739,11 +45898,19 @@ export default function CustomerWarehouseReceiptModal({
               customerEmailTo: emailToSnapshot,
               customerEmailCc: emailCcSnapshot
             });
+            if (!bgRes || bgRes.success !== true) {
+              throw new Error(bgRes?.error || 'Warehouse arrival email delivery failed');
+            }
           }
         });
       }
 
-      onCompleted?.({ updatedReports, receiptSummary, pendingPhotoCount: pendingTasks.length });
+      onCompleted?.({
+        updatedReports,
+        receiptSummary,
+        pendingPhotoCount: pendingTasks.length,
+        ...(arrivalEmailWarning ? { emailWarning: arrivalEmailWarning } : {})
+      });
       onClose();
     } catch (err) {
       setErrorMsg(err?.message || 'Failed confirming warehouse receipt.');
@@ -73194,6 +73361,7 @@ export default function SimpleSupplierRtvWizardModal({
   const [isResettingTimeline, setIsResettingTimeline] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [emailWarning, setEmailWarning] = useState('');
   const [savedReport, setSavedReport] = useState(null);
   const [savedBatchReports, setSavedBatchReports] = useState(null);
   const [showA4Form, setShowA4Form] = useState(false);
@@ -73611,8 +73779,27 @@ export default function SimpleSupplierRtvWizardModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    const prof = notificationService.getEmailProfile(activeWizardEmailType, Boolean(wizardCurrentIsTest));
-    setWizardCustomRecipients({ toList: prof.toList || [], ccList: prof.ccList || [] });
+    const isTestFlag = Boolean(wizardCurrentIsTest);
+    const prof = notificationService.getEmailProfile(activeWizardEmailType, isTestFlag);
+    const isPickupProf = activeWizardEmailType === 'pickup_debit_claim' || activeWizardEmailType === 'pickup_replacement';
+    if (isPickupProf) {
+      const newRmaProf = notificationService.getEmailProfile('new_rma', isTestFlag);
+      const followUpExtraProf = notificationService.getEmailProfile('supplier_followup', isTestFlag);
+      const mergedTo = Array.from(new Set([
+        ...(prof.toList || []),
+        ...(newRmaProf.toList || []),
+        ...(followUpExtraProf.toList || [])
+      ].filter(Boolean)));
+      const mergedToSet = new Set(mergedTo);
+      const mergedCc = Array.from(new Set([
+        ...(prof.ccList || []),
+        ...(newRmaProf.ccList || []),
+        ...(followUpExtraProf.ccList || [])
+      ].filter((e) => e && !mergedToSet.has(e))));
+      setWizardCustomRecipients({ toList: mergedTo, ccList: mergedCc, isTestMode: isTestFlag });
+    } else {
+      setWizardCustomRecipients({ toList: prof.toList || [], ccList: prof.ccList || [], isTestMode: isTestFlag });
+    }
   }, [isOpen, activeWizardEmailType, wizardCurrentIsTest]);
 
   if (!isOpen || !primaryInputReport) return null;
@@ -74017,6 +74204,7 @@ export default function SimpleSupplierRtvWizardModal({
         dbUpdatedList.push(updated);
       }
 
+      setEmailWarning('');
       if (optionId === 'scrap' || optionId === 'restock_good') {
         setUploadProgress(
           isConsolidatedBatch
@@ -74024,7 +74212,7 @@ export default function SimpleSupplierRtvWizardModal({
             : 'Sending lifecycle email notification...'
         );
         try {
-          await notificationService.sendRmaLifecycleNotification({
+          const lifeRes = await notificationService.sendRmaLifecycleNotification({
             eventType: optionId === 'scrap' ? 'scrapped' : 'restocked',
             report: dbUpdatedList[0],
             reports: dbUpdatedList,
@@ -74035,8 +74223,12 @@ export default function SimpleSupplierRtvWizardModal({
             customRecipients: wizardCustomRecipients,
             customRecipientsIsTest: isTest
           });
+          if (!lifeRes || lifeRes.success !== true) {
+            setEmailWarning(`Saved successfully, but the email notification failed: ${lifeRes?.error || 'Unknown email error'}`);
+          }
         } catch (mailErr) {
           console.warn('Non-blocking error sending 4-Choice lifecycle email:', mailErr);
+          setEmailWarning(`Saved successfully, but the email notification failed: ${mailErr?.message || 'Unknown email error'}`);
         }
       }
 
@@ -74421,6 +74613,7 @@ export default function SimpleSupplierRtvWizardModal({
         }
       }
 
+      setEmailWarning('');
       if (sendPickupEmail) {
         setUploadProgress(
           isConsolidatedBatch
@@ -74428,6 +74621,7 @@ export default function SimpleSupplierRtvWizardModal({
             : 'Generating PDF form & dispatching email notification...'
         );
         let pickupSmsDispatched = false;
+        const emailWarnings = [];
         try {
           const pickupEmailRes = await notificationService.sendRmaLifecycleNotification({
             eventType: isExchangeOutcome ? 'pickup_replacement' : 'pickup_debit_claim',
@@ -74444,6 +74638,9 @@ export default function SimpleSupplierRtvWizardModal({
             explicitContactPhone: cleanPartyPhone,
             hasExplicitExternalOverride: true
           });
+          if (!pickupEmailRes || pickupEmailRes.success !== true) {
+            emailWarnings.push(`Pickup email failed: ${pickupEmailRes?.error || 'Email service did not confirm delivery'}`);
+          }
           if (pickupEmailRes?.smsResult) {
             setSmsOutcome(pickupEmailRes.smsResult);
           }
@@ -74459,6 +74656,7 @@ export default function SimpleSupplierRtvWizardModal({
           }
         } catch (mailErr) {
           console.warn('Non-blocking error sending pickup notification email:', mailErr);
+          emailWarnings.push(`Pickup email failed: ${mailErr?.message || 'Unexpected error'}`);
         }
 
         // Step 4 (RMA Closed): Send Thank You / Case Closed email once on first-time Supplier RTV pickup
@@ -74481,13 +74679,20 @@ export default function SimpleSupplierRtvWizardModal({
                 explicitContactPhone: cleanPartyPhone,
                 hasExplicitExternalOverride: true
               });
+              if (!closeRes || closeRes.success !== true) {
+                emailWarnings.push(`Case Closed email (${closedRep.rma_number || closedRep.id}) failed: ${closeRes?.error || 'Email service did not confirm delivery'}`);
+              }
               if (!pickupSmsDispatched && closeRes?.smsResult && !closeRes.smsResult.skipped) {
                 catalogService.appendSmsAuditEntry(closedRep, closeRes.smsResult, cleanProcessedBy).catch(() => {});
               }
             } catch (closeMailErr) {
               console.warn('Non-blocking error sending Step 4 Case Closed Thank You email:', closeMailErr);
+              emailWarnings.push(`Case Closed email (${closedRep.rma_number || closedRep.id}) failed: ${closeMailErr?.message || 'Unexpected error'}`);
             }
           }
+        }
+        if (emailWarnings.length > 0) {
+          setEmailWarning(`Record saved, but email delivery had an issue: ${emailWarnings.join(' | ')}`);
         }
       }
 
@@ -75867,6 +76072,16 @@ export default function SimpleSupplierRtvWizardModal({
                         {smsOutcome.message}
                       </div>
                     )}
+                  </div>
+                )}
+
+                {emailWarning && (
+                  <div
+                    data-testid="wizard-email-warning"
+                    className="max-w-lg mx-auto text-left p-3 rounded-xl border bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-semibold flex items-start gap-2"
+                  >
+                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <span>{emailWarning}</span>
                   </div>
                 )}
 
@@ -80237,6 +80452,9 @@ export default function SupplierFollowUpModal({
             ? `Saved supplier "${cleanParty}" (SMS: ${formatPhMobileDisplay(normalizedPhone)} — no email set).`
             : `Saved supplier "${cleanParty}" (no supplier email yet — internal reminder follow-ups active).`
       });
+      if (isSupplierStream && followUpEnabled && !recordIsTest) {
+        notificationService.requestDailyFollowUpCatchUp({ isTestMode: false }).catch(() => {});
+      }
       onShowToast?.(`Updated supplier & email details for ${report.rma_number}`, 'success');
       onUpdated?.(saved);
       return saved;
@@ -98808,8 +99026,12 @@ export const inviteService = {
     });
 
     if (!res.ok) {
-      const errText = await res.text();
+      const errText = await res.text().catch(() => '');
       throw new Error(`Failed to send invite email (${res.status}): ${errText}`);
+    }
+    const emailResData = await res.json().catch(() => null);
+    if (emailResData && emailResData.success === false) {
+      throw new Error(emailResData.error || emailResData.message || 'Invite email delivery failed.');
     }
 
     // Unified SMS fallback evaluation for supplier_invite / customer_invite (non-editor).
@@ -99007,7 +99229,7 @@ export const EMAIL_PROFILE_TYPES = [
   { id: 'rma_auto_disposed', label: '10-Day SLA Auto-Disposed (>10 Days)', badge: '10-Day SLA', description: 'Dispatched when an unclaimed Supplier RTV expires after 10 days and is automatically disposed. Internal-only by default; external supplier delivery is controlled in External Email Delivery Controls.' },
   { id: 'daily_matrix_auto', label: 'Auto Daily PHT Overall Matrix', badge: 'Cron (.xlsx)', description: 'Scheduled daily Asia/Manila (.xlsx) report recipients, window & HH:mm time (default 1:00 PM PHT).' },
   { id: 'manual_matrix', label: 'Manual Overall Matrix Email', badge: 'Manual (.xlsx)', description: 'On-demand Overall/Hub Matrix (.xlsx) email dispatch recipients.' },
-  { id: 'supplier_followup', label: 'Step 2 — 10-Day Pickup Window Extra CCs', badge: '10-Day SLA', description: 'Optional internal CCs added on the one-time Step 2 pickup window notice (sent once at Day 1, default 1:00 PM PHT).' },
+  { id: 'supplier_followup', label: 'Step 2 — 10-Day Pickup Window Extra CCs', badge: '10-Day SLA', description: 'Optional internal CCs added on the one-time Step 2 pickup window notice (sent once on Day 0 / same day submitted, default 1:00 PM PHT).' },
   { id: 'weekly_supplier_report', label: 'Weekly Consolidated Supplier RMA Report Extra CCs', badge: 'Weekly (.xlsx)', description: 'Internal TO/CC recipients copied on the scheduled Weekly Consolidated Supplier RMA Report (default Tuesday 1:00 PM PHT).' },
   { id: 'product_update', label: 'Catalog Product Update', badge: 'Catalog', description: 'Dispatched when verified catalog product details or pricing are updated.' },
   { id: 'invite_email', label: 'Portal / RMA Editor Invite Extra CCs', badge: 'Invites', description: 'Optional extra recipients CC’d automatically on generated portal/editor invites.' },
@@ -99185,6 +99407,70 @@ function normalizePickupPhotoGroupsInput(pickupPhotoGroups = [], pickupPhotoEntr
 }
 
 export const notificationService = {
+  /**
+   * Shared resilient POST helper for /api/send-email.
+   * Guarantees timeout protection, transient retry, and strict `success === true` normalization
+   * (never returns false-positive success on HTTP 200 `{ success: false }` or HTTP 4xx/5xx JSON errors).
+   */
+  async _postSendEmail(payloadObj, { label = 'Email dispatch', disableRetry = false } = {}) {
+    const bodyJson = typeof payloadObj === 'string' ? payloadObj : JSON.stringify(payloadObj);
+    const maxAttempts = disableRetry ? 1 : 3;
+    try {
+      return await retryWithBackoff(
+        async () => {
+          const res = await fetchWithTimeout(
+            '/api/send-email',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: bodyJson
+            },
+            25000,
+            label
+          );
+
+          if (!res.ok) {
+            const errorText = await res.text().catch(() => '');
+            const httpErr = new Error(errorText || `HTTP ${res.status}`);
+            httpErr.status = res.status;
+            if (isTransientNetworkError(httpErr, res.status)) {
+              throw httpErr;
+            }
+            return {
+              success: false,
+              status: res.status,
+              error: errorText || `HTTP ${res.status}`
+            };
+          }
+
+          const result = await res.json().catch(() => null);
+          const isOk = Boolean(result && result.success === true);
+          if (!isOk && isTransientNetworkError({ message: result?.error || result?.message })) {
+            const transientErr = new Error(result?.error || result?.message || 'Transient SMTP delivery error');
+            transientErr.retryable = true;
+            throw transientErr;
+          }
+          return {
+            ...(result && typeof result === 'object' ? result : {}),
+            success: isOk,
+            error: isOk ? null : (result?.error || result?.message || 'Email delivery failed')
+          };
+        },
+        {
+          maxAttempts,
+          baseDelayMs: 1000,
+          maxDelayMs: 4000,
+          shouldRetry: (err) => isTransientNetworkError(err)
+        }
+      );
+    } catch (err) {
+      return {
+        success: false,
+        error: err?.message || 'Email dispatch failed'
+      };
+    }
+  },
+
   /**
    * Get configured RMA email recipients (strictly separated for Live vs Test Mode)
    */
@@ -100086,6 +100372,39 @@ export const notificationService = {
       console.warn('Notice saving daily_followup_config:', e?.message || e);
     }
     return nextCfg;
+  },
+
+  /**
+   * Signals the 15-minute daily-followup cron to run a same-day catch-up sweep for newly submitted
+   * or unblocked Live Supplier RTV RMAs (zero-egress: updates only the single `daily_followup_config` key).
+   */
+  async requestDailyFollowUpCatchUp({ isTestMode = false } = {}) {
+    if (isTestMode) return { skipped: true, reason: 'TEST_MODE' };
+    try {
+      const nowIso = new Date().toISOString();
+      const { data: row } = await supabase
+        .from('rma_settings')
+        .select('value')
+        .eq('key', 'daily_followup_config')
+        .maybeSingle();
+      const existing = row?.value && typeof row.value === 'object' ? row.value : this.getDailyFollowUpConfig();
+      if (existing.autoEnabled === false) return { skipped: true, reason: 'AUTO_DISABLED' };
+      const nextCfg = {
+        ...existing,
+        catchUpRequestedAt: nowIso
+      };
+      await supabase
+        .from('rma_settings')
+        .upsert({
+          key: 'daily_followup_config',
+          value: nextCfg,
+          updated_at: nowIso
+        }, { onConflict: 'key' });
+      return { success: true, catchUpRequestedAt: nowIso };
+    } catch (err) {
+      console.warn('Non-blocking notice requesting daily follow-up catch-up:', err?.message || err);
+      return { success: false, error: err?.message || 'Catch-up flag update failed' };
+    }
   },
 
   getXlsxProtectionConfig() {
@@ -101812,6 +102131,7 @@ export const notificationService = {
     actorName = '',
     isTestMode = false,
     customRecipients = null,
+    customRecipientsIsTest = false,
     explicitExternalTo = undefined,
     explicitExternalCc = undefined,
     explicitContactPhone = '',
@@ -101920,7 +102240,7 @@ export const notificationService = {
       // Defense-in-depth: when testActive === true, never let Live-mode customRecipients override Test Mode recipients.
       const allowCustomRecipients = Boolean(
         customRecipients &&
-        (!testActive || Boolean(isTestMode) || customRecipients?.isTestMode === true)
+        (!testActive || Boolean(isTestMode) || customRecipients?.isTestMode === true || Boolean(customRecipientsIsTest))
       );
       const rawBaseToList = allowCustomRecipients && (Array.isArray(customRecipients.toList) || customRecipients.toEmail)
         ? splitEmailList(customRecipients.toList ?? customRecipients.toEmail)
@@ -102158,10 +102478,8 @@ export const notificationService = {
         `Event Time (YYYY-MM-DD HH:mm): ${eventTimeStr}`
       ];
 
-      const res = await fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const emailResult = await this._postSendEmail(
+        {
           from: config.senderEmail,
           fromName: testActive ? `[TEST] ${config.senderName}` : config.senderName,
           to: toEmail,
@@ -102200,16 +102518,11 @@ export const notificationService = {
             : {}),
           attachments,
           text: plainTextLines.join('\n')
-        })
-      });
-
-      let emailResult = null;
-      if (!res.ok) {
-        const errorText = await res.text();
-        console.warn(`Lifecycle email (${eventType}) response not ok:`, res.status, errorText);
-        emailResult = { success: false, error: errorText };
-      } else {
-        emailResult = await res.json();
+        },
+        { label: `Lifecycle email (${eventType})` }
+      );
+      if (!emailResult.success) {
+        console.warn(`Lifecycle email (${eventType}) delivery failed:`, emailResult.error);
       }
 
       // Semaphore SMS fallback for external Supplier/Customer resolution & pickup events ONLY
@@ -102511,8 +102824,16 @@ export const notificationService = {
     if (!report) return { success: false, error: 'Missing report' };
     try {
       const testActive = Boolean(this.resolveTestModeActive(report, isTestMode));
-      const profileKey = 'supplier_followup';
-      const config = this.resolveCompanyConfig(report, profileKey, testActive);
+      const newRmaCfg = this.resolveCompanyConfig(report, 'new_rma', testActive);
+      const followUpExtraProf = this.getEmailProfile('supplier_followup', testActive);
+      const internalToList = Array.from(new Set([
+        ...(newRmaCfg.toList || []),
+        ...splitEmailList(followUpExtraProf?.toList ?? followUpExtraProf?.toEmail)
+      ]));
+      const internalCcList = Array.from(new Set([
+        ...(newRmaCfg.baseCcList || []),
+        ...splitEmailList(followUpExtraProf?.ccList)
+      ]));
       const sandboxEmail = this.getTestSandboxEmail();
       const followUpCfg = this.getDailyFollowUpConfig();
       const wf = computeFourStepWorkflow(report, catalogProducts, {
@@ -102531,10 +102852,21 @@ export const notificationService = {
         : (hasExplicitExternalOverride
             ? splitEmailListPreserveSynthetic(explicitExternalCc || '').filter((e) => !partyTo.includes(e))
             : (Array.isArray(wf?.party?.ccEmails) ? wf.party.ccEmails : []));
-      const toList = Array.from(new Set([...partyTo, ...(config.toList || [])].filter(Boolean)));
-      const finalToList = toList.length > 0 ? toList : [sandboxEmail];
+      const fallbackInternalTo = internalToList.length > 0
+        ? internalToList
+        : (testActive ? [sandboxEmail] : [...DEFAULT_RECIPIENTS.toList]);
+      const finalToList = partyTo.length > 0 ? partyTo : fallbackInternalTo;
       const toSet = new Set(finalToList);
-      const ccList = Array.from(new Set([...(config.baseCcList || []), ...partyCc].filter((e) => e && !toSet.has(e))));
+      const aeEmail = !testActive && report?.ae_email && String(report.ae_email).includes('@')
+        ? String(report.ae_email).trim().toLowerCase()
+        : '';
+      const ccList = Array.from(new Set([
+        ...(partyTo.length > 0 ? internalToList : []),
+        ...internalCcList,
+        ...partyCc,
+        ...(aeEmail ? [aeEmail] : [])
+      ].filter((e) => e && !toSet.has(e))));
+      const config = newRmaCfg;
       const liveClosedPreview = testActive
         ? this.resolveLiveRecipientsPreview({
             emailType: 'supplier_followup',
@@ -102565,10 +102897,8 @@ export const notificationService = {
         path: url
       }));
 
-      const res = await fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const baseRes = await this._postSendEmail(
+        {
           from: config.senderEmail,
           fromName: testActive ? `[TEST] ${config.senderName}` : config.senderName,
           to: finalToList.join(', '),
@@ -102590,12 +102920,9 @@ export const notificationService = {
             externalCc: partyCc
           },
           attachments: closedPhotoAttachments
-        })
-      });
-      const data = await res.json().catch(() => null);
-      const baseRes = res.ok
-        ? (data || { success: true })
-        : { success: false, error: data?.message || data?.error || `HTTP ${res.status}` };
+        },
+        { label: 'Case closed Thank You email' }
+      );
 
       let smsResult = null;
       if (!skipSmsFallback && !isLiveRecordInGlobalTest) {
@@ -103149,27 +103476,32 @@ export const notificationService = {
       this.resolveTestModeActive(list[0], isTestMode) ||
       list.some((r) => isTestRecord(r))
     );
+    const isLiveRecordInGlobalTest = testActive && !list.some((r) => isTestRecord(r));
     const first = list[0];
-    const resolvedCustomerTo = hasExplicitExternalOverride
-      ? String(customerEmailTo || '').trim()
-      : (customerEmailTo ||
-          dispatchInfo.customer_email_to ||
-          first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
-          first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
-          '');
-    const resolvedCustomerCc = hasExplicitExternalOverride
-      ? String(customerEmailCc || '').trim()
-      : (customerEmailCc ||
-          dispatchInfo.customer_email_cc ||
-          first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
-          '');
+    const resolvedCustomerTo = isLiveRecordInGlobalTest
+      ? ''
+      : (hasExplicitExternalOverride
+          ? String(customerEmailTo || '').trim()
+          : (customerEmailTo ||
+              dispatchInfo.customer_email_to ||
+              first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
+              first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
+              ''));
+    const resolvedCustomerCc = isLiveRecordInGlobalTest
+      ? ''
+      : (hasExplicitExternalOverride
+          ? String(customerEmailCc || '').trim()
+          : (customerEmailCc ||
+              dispatchInfo.customer_email_cc ||
+              first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
+              ''));
     const resolvedContactPhone = normalizePhMobileNumber(
       dispatchInfo.destination_contact_phone ||
       first?.ai_document_metadata?.customer_pickup?.destination_contact_phone ||
       ''
     );
     // Backward-compatible read fallback: only use legacy destination_contact_email when customer_email_to is blank
-    const legacySiteContactEmail = (!hasExplicitExternalOverride && !String(resolvedCustomerTo || '').trim())
+    const legacySiteContactEmail = (!isLiveRecordInGlobalTest && !hasExplicitExternalOverride && !String(resolvedCustomerTo || '').trim())
       ? String(
           dispatchInfo.destination_contact_email ||
           first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
@@ -103186,10 +103518,13 @@ export const notificationService = {
     });
     const extraTo = dedupCustomer.toList;
     const extraCc = dedupCustomer.ccList;
+    const aeCcList = !testActive
+      ? Array.from(new Set(list.map((r) => String(r?.ae_email || '').trim().toLowerCase()).filter((e) => e.includes('@'))))
+      : [];
     const mergedAll = mergeAndDeduplicateRecipients({
       to: baseProfile.toList || [],
       extraTo,
-      cc: baseProfile.ccList || [],
+      cc: [...(baseProfile.ccList || []), ...aeCcList],
       extraCc
     });
     const toList = mergedAll.toList;
@@ -103247,12 +103582,12 @@ export const notificationService = {
       )
     ];
 
-    const res = await fetch('/api/send-email', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const emailResult = await this._postSendEmail(
+      {
+        from: config.senderEmail,
+        fromName: testActive ? `[TEST] ${config.senderName}` : config.senderName,
         to: toList.join(', '),
-        cc: ccList.join(', '),
+        cc: ccList,
         subject,
         html,
         text: plainTextLines.join('\n'),
@@ -103279,33 +103614,35 @@ export const notificationService = {
             supplierCcList: []
           }
         } : {})
-      })
-    });
-    const emailResult = await res.json().catch(() => ({ success: res.ok }));
+      },
+      { label: 'Customer pickup dispatch email' }
+    );
 
     // Semaphore SMS fallback ONLY when customer has NO email (TO or CC), valid PH mobile, AND External Delivery Controls ON
     const totalDispatchQty = list.reduce((sum, r) => sum + (Number(r?.quantity || r?.total_quantity) || 1), 0);
-    const smsResult = await this._attemptExternalSmsFallback({
-      partyType: 'customer',
-      partyName: customerLabel,
-      emailType: 'customer_pickup_dispatch',
-      externalTo: extraTo,
-      externalCc: extraCc,
-      phone: resolvedContactPhone,
-      reports: list,
-      eventType: 'customer_pickup_dispatch',
-      templateData: {
-        rmaNumber: first?.rma_number || batchId,
-        batchId,
-        itemCount: list.length,
-        qtySummary: `${totalDispatchQty} pcs`,
-        partyName: customerLabel,
-        driverName: dispatchInfo.driver_name || 'Pickup Team',
-        truckPlate: dispatchInfo.truck_plate || ''
-      },
-      rmaNumber: first?.rma_number || batchId,
-      isTestMode: testActive
-    });
+    const smsResult = !isLiveRecordInGlobalTest
+      ? await this._attemptExternalSmsFallback({
+          partyType: 'customer',
+          partyName: customerLabel,
+          emailType: 'customer_pickup_dispatch',
+          externalTo: extraTo,
+          externalCc: extraCc,
+          phone: resolvedContactPhone,
+          reports: list,
+          eventType: 'customer_pickup_dispatch',
+          templateData: {
+            rmaNumber: first?.rma_number || batchId,
+            batchId,
+            itemCount: list.length,
+            qtySummary: `${totalDispatchQty} pcs`,
+            partyName: customerLabel,
+            driverName: dispatchInfo.driver_name || 'Pickup Team',
+            truckPlate: dispatchInfo.truck_plate || ''
+          },
+          rmaNumber: first?.rma_number || batchId,
+          isTestMode: testActive
+        })
+      : null;
 
     return smsResult ? { ...emailResult, smsResult } : emailResult;
   },
@@ -103388,8 +103725,10 @@ export const notificationService = {
       results.push(r);
     }
     return {
-      success: results.every((r) => r?.success !== false),
-      sentCount: results.length,
+      success: results.length > 0 && results.every((r) => r?.success === true),
+      sentCount: results.filter((r) => r?.success === true).length,
+      failedCount: results.filter((r) => r?.success !== true).length,
+      error: results.find((r) => r?.success !== true)?.error || null,
       results
     };
   },
@@ -103434,7 +103773,13 @@ export const notificationService = {
         customerEmailCc,
         hasExplicitExternalOverride: customerEmailTo !== undefined || customerEmailCc !== undefined
       });
-      return { success: singleRes?.success !== false, sentCount: 1, results: [singleRes] };
+      return {
+        success: singleRes?.success === true,
+        sentCount: singleRes?.success === true ? 1 : 0,
+        failedCount: singleRes?.success === true ? 0 : 1,
+        error: singleRes?.success === true ? null : (singleRes?.error || 'Warehouse arrival email failed'),
+        results: [singleRes]
+      };
     }
 
     const summaryArr = Array.isArray(receiptSummary) ? receiptSummary : [];
@@ -103474,8 +103819,10 @@ export const notificationService = {
       results.push(r);
     }
     return {
-      success: results.every((r) => r?.success !== false),
-      sentCount: results.length,
+      success: results.length > 0 && results.every((r) => r?.success === true),
+      sentCount: results.filter((r) => r?.success === true).length,
+      failedCount: results.filter((r) => r?.success !== true).length,
+      error: results.find((r) => r?.success !== true)?.error || null,
       results
     };
   },
@@ -103503,31 +103850,40 @@ export const notificationService = {
       this.resolveTestModeActive(list[0], isTestMode) ||
       list.some((r) => isTestRecord(r))
     );
+    const isLiveRecordInGlobalTest = testActive && !list.some((r) => isTestRecord(r));
     const first = list[0];
-    const resolvedCustomerTo = hasExplicitExternalOverride
-      ? String(customerEmailTo || '').trim()
-      : (customerEmailTo ||
-          dispatchInfo.customer_email_to ||
-          first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
-          first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
-          '');
-    const resolvedCustomerCc = hasExplicitExternalOverride
-      ? String(customerEmailCc || '').trim()
-      : (customerEmailCc ||
-          dispatchInfo.customer_email_cc ||
-          first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
-          '');
+    const resolvedCustomerTo = isLiveRecordInGlobalTest
+      ? ''
+      : (hasExplicitExternalOverride
+          ? String(customerEmailTo || '').trim()
+          : (customerEmailTo ||
+              dispatchInfo.customer_email_to ||
+              first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
+              first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
+              ''));
+    const resolvedCustomerCc = isLiveRecordInGlobalTest
+      ? ''
+      : (hasExplicitExternalOverride
+          ? String(customerEmailCc || '').trim()
+          : (customerEmailCc ||
+              dispatchInfo.customer_email_cc ||
+              first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
+              ''));
     const resolvedContactPhone = normalizePhMobileNumber(
       dispatchInfo.destination_contact_phone ||
       first?.ai_document_metadata?.customer_pickup?.destination_contact_phone ||
       ''
     );
+    const config = this.resolveCompanyConfig(first, 'pickup_debit_claim', testActive);
     const sandboxEmail = this.getTestSandboxEmail();
     const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
     const extraTo = splitEmailListPreserveSynthetic(resolvedCustomerTo);
     const extraCc = splitEmailListPreserveSynthetic(resolvedCustomerCc);
+    const aeCcList = !testActive
+      ? Array.from(new Set(list.map((r) => String(r?.ae_email || '').trim().toLowerCase()).filter((e) => e.includes('@'))))
+      : [];
     const toList = Array.from(new Set([...(baseProfile.toList || []), ...extraTo]));
-    const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...extraCc])).filter((e) => !toList.includes(e));
+    const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...aeCcList, ...extraCc])).filter((e) => !toList.includes(e));
 
     const liveBaseProfile = testActive ? this.getEmailProfile('pickup_debit_claim', false) : null;
     const livePreviewTo = testActive
@@ -103616,14 +103972,28 @@ export const notificationService = {
       </div>
     `;
 
-    const res = await fetch('/api/send-email', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const arrivalPlainText = [
+      subject,
+      `Batch ID: ${batchId}`,
+      `Customer / Store: ${customerLabel}`,
+      `Driver / Staff: ${dispatchInfo.driver_name || 'N/A'} | Vehicle Plate: ${dispatchInfo.truck_plate || 'N/A'}`,
+      `Received & Verified By: ${dispatchInfo.received_by || 'Warehouse Staff'}`,
+      ...(dispatchInfo.receipt_notes ? [`Notes: ${dispatchInfo.receipt_notes}`] : []),
+      ...receiptSummary.map(
+        (s, idx) =>
+          `${idx + 1}. ${s.rma_number} — ${s.name || 'Item'} | Expected: ${s.expectedQty} | Received: ${s.receivedQty} (${s.isComplete ? 'Complete' : `Short by ${s.shortageQty}`})`
+      )
+    ].join('\n');
+
+    const emailResult = await this._postSendEmail(
+      {
+        from: config.senderEmail,
+        fromName: testActive ? `[TEST] ${config.senderName}` : config.senderName,
         to: toList.join(', '),
-        cc: ccList.join(', '),
+        cc: ccList,
         subject,
         html,
+        text: arrivalPlainText,
         emailType: 'customer_warehouse_arrival',
         sandboxEmail,
         externalRecipientContext: {
@@ -103647,33 +104017,35 @@ export const notificationService = {
             supplierCcList: []
           }
         } : {})
-      })
-    });
-    const emailResult = await res.json().catch(() => ({ success: res.ok }));
+      },
+      { label: 'Customer warehouse arrival email' }
+    );
 
     // Semaphore SMS fallback ONLY when customer has NO email (TO or CC), valid PH mobile, AND External Delivery Controls ON
     const totalRec = receiptSummary.reduce((sum, s) => sum + (Number(s.receivedQty) || 0), 0);
     const totalExp = receiptSummary.reduce((sum, s) => sum + (Number(s.expectedQty) || 0), 0);
     const qtySummary = totalExp > 0 ? `${totalRec}/${totalExp} pcs` : `${list.length} item(s)`;
-    const smsResult = await this._attemptExternalSmsFallback({
-      partyType: 'customer',
-      partyName: customerLabel,
-      emailType: 'customer_warehouse_arrival',
-      externalTo: extraTo,
-      externalCc: extraCc,
-      phone: resolvedContactPhone,
-      reports: list,
-      eventType: 'customer_warehouse_arrival',
-      templateData: {
-        rmaNumber: first?.rma_number || batchId,
-        batchId,
-        itemCount: list.length,
-        qtySummary,
-        completeness: allComplete ? 'Complete' : 'Incomplete/Short'
-      },
-      rmaNumber: first?.rma_number || batchId,
-      isTestMode: testActive
-    });
+    const smsResult = !isLiveRecordInGlobalTest
+      ? await this._attemptExternalSmsFallback({
+          partyType: 'customer',
+          partyName: customerLabel,
+          emailType: 'customer_warehouse_arrival',
+          externalTo: extraTo,
+          externalCc: extraCc,
+          phone: resolvedContactPhone,
+          reports: list,
+          eventType: 'customer_warehouse_arrival',
+          templateData: {
+            rmaNumber: first?.rma_number || batchId,
+            batchId,
+            itemCount: list.length,
+            qtySummary,
+            completeness: allComplete ? 'Complete' : 'Incomplete/Short'
+          },
+          rmaNumber: first?.rma_number || batchId,
+          isTestMode: testActive
+        })
+      : null;
 
     return smsResult ? { ...emailResult, smsResult } : emailResult;
   },
@@ -103699,12 +104071,17 @@ export const notificationService = {
       this.resolveTestModeActive(list[0], isTestMode) ||
       list.some((r) => isTestRecord(r))
     );
+    const isLiveRecordInGlobalTest = testActive && !list.some((r) => isTestRecord(r));
+    const config = this.resolveCompanyConfig(list[0], 'pickup_debit_claim', testActive);
     const sandboxEmail = this.getTestSandboxEmail();
     const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
-    const extraTo = splitEmailListPreserveSynthetic(customerEmailTo);
-    const extraCc = splitEmailListPreserveSynthetic(customerEmailCc);
+    const extraTo = isLiveRecordInGlobalTest ? [] : splitEmailListPreserveSynthetic(customerEmailTo);
+    const extraCc = isLiveRecordInGlobalTest ? [] : splitEmailListPreserveSynthetic(customerEmailCc);
+    const aeCcList = !testActive
+      ? Array.from(new Set(list.map((r) => String(r?.ae_email || '').trim().toLowerCase()).filter((e) => e.includes('@'))))
+      : [];
     const toList = Array.from(new Set([...(baseProfile.toList || []), ...extraTo]));
-    const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...extraCc])).filter((e) => !toList.includes(e));
+    const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...aeCcList, ...extraCc])).filter((e) => !toList.includes(e));
 
     const liveBaseProfile = testActive ? this.getEmailProfile('pickup_debit_claim', false) : null;
     const livePreviewTo = testActive
@@ -103764,14 +104141,23 @@ export const notificationService = {
       </div>
     `;
 
-    const res = await fetch('/api/send-email', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const rejectPlainText = [
+      subject,
+      `Customer / Store: ${customerLabel}`,
+      `Rejection Reason: ${rejectionReason}`,
+      ...(notes ? [`Details: ${notes}`] : []),
+      ...list.map((r, idx) => `${idx + 1}. ${r.rma_number || ''} — ${r.name || 'Item'} (${r.quantity || r.total_quantity || 1} ${r.unit_name || 'pc'})`)
+    ].join('\n');
+
+    const emailResult = await this._postSendEmail(
+      {
+        from: config.senderEmail,
+        fromName: testActive ? `[TEST] ${config.senderName}` : config.senderName,
         to: toList.join(', '),
-        cc: ccList.join(', '),
+        cc: ccList,
         subject,
         html,
+        text: rejectPlainText,
         emailType: 'customer_claim_rejected',
         sandboxEmail,
         externalRecipientContext: {
@@ -103795,29 +104181,31 @@ export const notificationService = {
             supplierCcList: []
           }
         } : {})
-      })
-    });
-    const emailResult = await res.json().catch(() => ({ success: res.ok }));
+      },
+      { label: 'Customer claim rejected email' }
+    );
 
     const totalRejectQty = list.reduce((sum, r) => sum + (Number(r?.quantity || r?.total_quantity) || 1), 0);
-    const smsResult = await this._attemptExternalSmsFallback({
-      partyType: 'customer',
-      partyName: customerLabel,
-      emailType: 'customer_claim_rejected',
-      externalTo: extraTo,
-      externalCc: extraCc,
-      phone: customerContactPhone,
-      reports: list,
-      eventType: 'customer_claim_rejected',
-      templateData: {
-        rmaNumber: first?.rma_number || 'RMA',
-        itemCount: list.length,
-        qtySummary: `${totalRejectQty} pcs`,
-        rejectionReason
-      },
-      rmaNumber: first?.rma_number || '',
-      isTestMode: testActive
-    });
+    const smsResult = !isLiveRecordInGlobalTest
+      ? await this._attemptExternalSmsFallback({
+          partyType: 'customer',
+          partyName: customerLabel,
+          emailType: 'customer_claim_rejected',
+          externalTo: extraTo,
+          externalCc: extraCc,
+          phone: customerContactPhone,
+          reports: list,
+          eventType: 'customer_claim_rejected',
+          templateData: {
+            rmaNumber: first?.rma_number || 'RMA',
+            itemCount: list.length,
+            qtySummary: `${totalRejectQty} pcs`,
+            rejectionReason
+          },
+          rmaNumber: first?.rma_number || '',
+          isTestMode: testActive
+        })
+      : null;
 
     return smsResult ? { ...emailResult, smsResult } : emailResult;
   },
@@ -113967,7 +114355,7 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
     sentCount > 0 ||
     (isAcceleratedTestSla && Array.isArray(followUpMeta.sent_sim_days) && followUpMeta.sent_sim_days.length > 0)
   );
-  const isStep2Due = Boolean(isCountdownActive && !isExpiredAfter10Days && calendarDay >= 1 && !step2EmailSent);
+  const isStep2Due = Boolean(isCountdownActive && !isExpiredAfter10Days && !step2EmailSent);
 
   const nextStepInSeconds = isAcceleratedTestSla && isCountdownActive && !isExpiredAfter10Days
     ? Math.max(0, (calendarDay + 1) * testStepIntervalSeconds - elapsedSeconds)
@@ -114047,6 +114435,7 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
       ? `${day0DateMdy} ${formatManilaTimeHms(startedMs)}`
       : (formatMonthDayYearHm(reportDateIso) || day0DateMdy);
     const closedOnDay0NonPickup = !pickedUpAtIso && isClosed && !exceededAfter10 && closedDayIdx === 0;
+    const step2SentOnDay0 = Boolean(step2EmailSent && (step2EmailSentDay === 0 || dispatchedDays.has(0)));
     timelineDays.push({
       day: 0,
       dateYmd: day0Ymd,
@@ -114055,12 +114444,16 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
         ? `Yes — Picked up on ${pickedUpDisplayHm} (Day 0)`
         : closedOnDay0NonPickup
           ? `Closed — ${nonPickupCloseLabel} on ${closedDisplayHm} (Day 0)`
-          : `Report Logged (${day0Display})`,
+          : step2SentOnDay0
+            ? `Report Logged & Step 2 Notice Sent (${day0Display})`
+            : `Report Logged (${day0Display})`,
       state: pickedUpAtIso && pickedUpDayIdx === 0
         ? 'picked_up'
         : closedOnDay0NonPickup
           ? (isScrapped ? 'expired' : 'picked_up')
-          : 'reported'
+          : step2SentOnDay0
+            ? 'dispatched'
+            : 'reported'
     });
 
     for (let d = 1; d <= FOLLOW_UP_MAX_DAYS; d++) {
@@ -114414,9 +114807,9 @@ export function resolvePrimaryProductName(report, fallbackLabel = 'RMA Item') {
 
 export function buildFollowUpEmailStatusLine({ report, calendarDay, now = new Date() }) {
   const monthDayYr = formatMonthDayYear(now);
-  const clampedDay = Math.max(1, Math.min(FOLLOW_UP_MAX_DAYS, Number(calendarDay || 1)));
+  const rawDay = Math.max(0, Number(calendarDay ?? 0));
+  const clampedDay = Math.min(FOLLOW_UP_MAX_DAYS, rawDay);
   const isSupplier = report?.rma_type === 'supplier_outbound';
-  const rawDay = Number(calendarDay || 1);
   const actionPhrase = isSupplier ? 'Waiting for Supplier Pickup' : 'Waiting for Customer Handover';
   if (rawDay > FOLLOW_UP_MAX_DAYS) {
     return `${monthDayYr} - Day ${rawDay} of ${FOLLOW_UP_MAX_DAYS} ${actionPhrase} (SLA Window Exceeded)`;

@@ -384,6 +384,7 @@ export default function SimpleSupplierRtvWizardModal({
   const [isResettingTimeline, setIsResettingTimeline] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [emailWarning, setEmailWarning] = useState('');
   const [savedReport, setSavedReport] = useState(null);
   const [savedBatchReports, setSavedBatchReports] = useState(null);
   const [showA4Form, setShowA4Form] = useState(false);
@@ -801,8 +802,27 @@ export default function SimpleSupplierRtvWizardModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    const prof = notificationService.getEmailProfile(activeWizardEmailType, Boolean(wizardCurrentIsTest));
-    setWizardCustomRecipients({ toList: prof.toList || [], ccList: prof.ccList || [] });
+    const isTestFlag = Boolean(wizardCurrentIsTest);
+    const prof = notificationService.getEmailProfile(activeWizardEmailType, isTestFlag);
+    const isPickupProf = activeWizardEmailType === 'pickup_debit_claim' || activeWizardEmailType === 'pickup_replacement';
+    if (isPickupProf) {
+      const newRmaProf = notificationService.getEmailProfile('new_rma', isTestFlag);
+      const followUpExtraProf = notificationService.getEmailProfile('supplier_followup', isTestFlag);
+      const mergedTo = Array.from(new Set([
+        ...(prof.toList || []),
+        ...(newRmaProf.toList || []),
+        ...(followUpExtraProf.toList || [])
+      ].filter(Boolean)));
+      const mergedToSet = new Set(mergedTo);
+      const mergedCc = Array.from(new Set([
+        ...(prof.ccList || []),
+        ...(newRmaProf.ccList || []),
+        ...(followUpExtraProf.ccList || [])
+      ].filter((e) => e && !mergedToSet.has(e))));
+      setWizardCustomRecipients({ toList: mergedTo, ccList: mergedCc, isTestMode: isTestFlag });
+    } else {
+      setWizardCustomRecipients({ toList: prof.toList || [], ccList: prof.ccList || [], isTestMode: isTestFlag });
+    }
   }, [isOpen, activeWizardEmailType, wizardCurrentIsTest]);
 
   if (!isOpen || !primaryInputReport) return null;
@@ -1207,6 +1227,7 @@ export default function SimpleSupplierRtvWizardModal({
         dbUpdatedList.push(updated);
       }
 
+      setEmailWarning('');
       if (optionId === 'scrap' || optionId === 'restock_good') {
         setUploadProgress(
           isConsolidatedBatch
@@ -1214,7 +1235,7 @@ export default function SimpleSupplierRtvWizardModal({
             : 'Sending lifecycle email notification...'
         );
         try {
-          await notificationService.sendRmaLifecycleNotification({
+          const lifeRes = await notificationService.sendRmaLifecycleNotification({
             eventType: optionId === 'scrap' ? 'scrapped' : 'restocked',
             report: dbUpdatedList[0],
             reports: dbUpdatedList,
@@ -1225,8 +1246,12 @@ export default function SimpleSupplierRtvWizardModal({
             customRecipients: wizardCustomRecipients,
             customRecipientsIsTest: isTest
           });
+          if (!lifeRes || lifeRes.success !== true) {
+            setEmailWarning(`Saved successfully, but the email notification failed: ${lifeRes?.error || 'Unknown email error'}`);
+          }
         } catch (mailErr) {
           console.warn('Non-blocking error sending 4-Choice lifecycle email:', mailErr);
+          setEmailWarning(`Saved successfully, but the email notification failed: ${mailErr?.message || 'Unknown email error'}`);
         }
       }
 
@@ -1611,6 +1636,7 @@ export default function SimpleSupplierRtvWizardModal({
         }
       }
 
+      setEmailWarning('');
       if (sendPickupEmail) {
         setUploadProgress(
           isConsolidatedBatch
@@ -1618,6 +1644,7 @@ export default function SimpleSupplierRtvWizardModal({
             : 'Generating PDF form & dispatching email notification...'
         );
         let pickupSmsDispatched = false;
+        const emailWarnings = [];
         try {
           const pickupEmailRes = await notificationService.sendRmaLifecycleNotification({
             eventType: isExchangeOutcome ? 'pickup_replacement' : 'pickup_debit_claim',
@@ -1634,6 +1661,9 @@ export default function SimpleSupplierRtvWizardModal({
             explicitContactPhone: cleanPartyPhone,
             hasExplicitExternalOverride: true
           });
+          if (!pickupEmailRes || pickupEmailRes.success !== true) {
+            emailWarnings.push(`Pickup email failed: ${pickupEmailRes?.error || 'Email service did not confirm delivery'}`);
+          }
           if (pickupEmailRes?.smsResult) {
             setSmsOutcome(pickupEmailRes.smsResult);
           }
@@ -1649,6 +1679,7 @@ export default function SimpleSupplierRtvWizardModal({
           }
         } catch (mailErr) {
           console.warn('Non-blocking error sending pickup notification email:', mailErr);
+          emailWarnings.push(`Pickup email failed: ${mailErr?.message || 'Unexpected error'}`);
         }
 
         // Step 4 (RMA Closed): Send Thank You / Case Closed email once on first-time Supplier RTV pickup
@@ -1671,13 +1702,20 @@ export default function SimpleSupplierRtvWizardModal({
                 explicitContactPhone: cleanPartyPhone,
                 hasExplicitExternalOverride: true
               });
+              if (!closeRes || closeRes.success !== true) {
+                emailWarnings.push(`Case Closed email (${closedRep.rma_number || closedRep.id}) failed: ${closeRes?.error || 'Email service did not confirm delivery'}`);
+              }
               if (!pickupSmsDispatched && closeRes?.smsResult && !closeRes.smsResult.skipped) {
                 catalogService.appendSmsAuditEntry(closedRep, closeRes.smsResult, cleanProcessedBy).catch(() => {});
               }
             } catch (closeMailErr) {
               console.warn('Non-blocking error sending Step 4 Case Closed Thank You email:', closeMailErr);
+              emailWarnings.push(`Case Closed email (${closedRep.rma_number || closedRep.id}) failed: ${closeMailErr?.message || 'Unexpected error'}`);
             }
           }
+        }
+        if (emailWarnings.length > 0) {
+          setEmailWarning(`Record saved, but email delivery had an issue: ${emailWarnings.join(' | ')}`);
         }
       }
 
@@ -3057,6 +3095,16 @@ export default function SimpleSupplierRtvWizardModal({
                         {smsOutcome.message}
                       </div>
                     )}
+                  </div>
+                )}
+
+                {emailWarning && (
+                  <div
+                    data-testid="wizard-email-warning"
+                    className="max-w-lg mx-auto text-left p-3 rounded-xl border bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-semibold flex items-start gap-2"
+                  >
+                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <span>{emailWarning}</span>
                   </div>
                 )}
 

@@ -161,7 +161,7 @@ export default function CustomerRejectClaimModal({
         customerContactPhone: cleanPhone
       }).catch((err) => {
         console.warn('Non-blocking reject claim email error:', err);
-        return null;
+        return { success: false, error: err?.message || 'Rejection email failed' };
       });
       if (rejectRes?.smsResult && !rejectRes.smsResult.skipped && updatedReports?.[0]) {
         catalogService.appendSmsAuditEntry(
@@ -171,7 +171,9 @@ export default function CustomerRejectClaimModal({
         ).catch(() => {});
       }
 
-      onCompleted?.(updatedReports);
+      onCompleted?.(updatedReports, {
+        emailWarning: rejectRes?.success === true ? null : (rejectRes?.error || 'Claim rejected, but email notification failed.')
+      });
       onClose();
     } catch (err) {
       setErrorMsg(err?.message || 'Failed rejecting claim.');

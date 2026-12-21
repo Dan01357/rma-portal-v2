@@ -358,47 +358,24 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     ? 'cron_auto_sweep'
     : (targetRmaNumber ? 'admin_single_rma' : 'admin_manual_sweep');
 
-  // 1. Load configuration from rma_settings
+  // 0. Ultra-Lightweight 2-Key Preflight Query (Supabase Free-Tier Egress Guardrail):
+  // Read ONLY `daily_followup_config` + `daily_followup_last_completed_pht_date` (~300 bytes)
+  // BEFORE loading Supplier/Customer Directories or other rma_settings rows so skipped cron ticks transfer near-zero bytes.
   const settingsMap = new Map();
   try {
-    const { data: settingsRows } = await db
+    const { data: preflightRows } = await db
       .from('rma_settings')
       .select('key, value')
-      .in('key', [
-        EMAIL_RECIPIENTS_KEY,
-        EMAIL_RECIPIENTS_BY_TYPE_KEY,
-        TEST_EMAIL_RECIPIENTS_KEY,
-        TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY,
-        DAILY_FOLLOWUP_CONFIG_KEY,
-        DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY,
-        TEST_SANDBOX_EMAIL_KEY,
-        TEST_SANDBOX_PHONE_SETTINGS_KEY,
-        SUPPLIER_DIRECTORY_KEY,
-        TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
-        CUSTOMER_DIRECTORY_SETTINGS_KEY,
-        TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY,
-        EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
-        TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
-        XLSX_PROTECTION_SETTINGS_KEY
-      ]);
+      .in('key', [DAILY_FOLLOWUP_CONFIG_KEY, DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY]);
 
-    if (Array.isArray(settingsRows)) {
-      for (const row of settingsRows) {
+    if (Array.isArray(preflightRows)) {
+      for (const row of preflightRows) {
         if (row?.key) settingsMap.set(row.key, row.value);
       }
     }
   } catch (err) {
-    console.warn('[dailyFollowUpHandler] Failed to read rma_settings:', err?.message);
+    console.warn('[dailyFollowUpHandler] Failed preflight read of rma_settings:', err?.message);
   }
-
-  const sandboxEmail = normalizeSandboxEmail(
-    body.sandboxEmail || settingsMap.get(TEST_SANDBOX_EMAIL_KEY) || DEFAULT_SANDBOX_EMAIL
-  );
-  const xlsxProtCfg = parseXlsxProtectionValue(settingsMap.get(XLSX_PROTECTION_SETTINGS_KEY));
-  const liveExternalEmailCfg = parseExternalEmailConfig(settingsMap.get(EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY));
-  const testExternalEmailCfg = parseExternalEmailConfig(settingsMap.get(TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY));
-  const liveCustomerDirRaw = parseSupplierDirectoryValue(settingsMap.get(CUSTOMER_DIRECTORY_SETTINGS_KEY));
-  const testCustomerDirRaw = parseSupplierDirectoryValue(settingsMap.get(TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY));
 
   const rawFollowUpCfg = parseSettingJson(settingsMap.get(DAILY_FOLLOWUP_CONFIG_KEY), {});
   const followUpConfig = {
@@ -414,6 +391,10 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     followUpConfig.testStepIntervalSeconds ?? DEFAULT_FOLLOWUP_CONFIG.testStepIntervalSeconds
   );
   const testAutoCronEnabled = followUpConfig.testAutoCronEnabled === true && testStepIntervalSeconds > 0;
+  const catchUpRequestedAt = String(followUpConfig.catchUpRequestedAt || '').trim();
+  const hasSameDayCatchUpRequest = Boolean(
+    catchUpRequestedAt && !Number.isNaN(new Date(catchUpRequestedAt).getTime())
+  );
 
   let replySyncSummary = null;
   if (alsoSyncReplies && !dryRun) {
@@ -432,14 +413,15 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   if (respectSchedule && operation === 'run_all' && !force) {
     if (!autoEnabled) {
       liveSkipReason = 'AUTO_DISABLED';
-    } else if (!hasReachedManilaSchedule(targetTimePht, nowDate)) {
+    } else if (!hasReachedManilaSchedule(targetTimePht, nowDate) && !hasSameDayCatchUpRequest) {
       liveSkipReason = 'BEFORE_SCHEDULED_TIME';
-    } else if (lastCompletedPhtDate === todayManila) {
+    } else if (lastCompletedPhtDate === todayManila && !hasSameDayCatchUpRequest) {
       liveSkipReason = 'ALREADY_RAN_TODAY';
     }
   }
 
-  // Cron requests skip Live Lane if before 13:00 PHT, disabled, or already completed today,
+  // Cron requests skip Live Lane if before scheduled PHT time, disabled, or already completed today
+  // (unless a same-day catch-up was requested for a newly submitted/unblocked Supplier RTV),
   // EXCEPT when Test Sandbox Auto-Cron is enabled with an accelerated speed
   const runLiveLane = auth.callerType === 'cron'
     ? !liveSkipReason
@@ -449,7 +431,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     : isTestMode && !liveSkipReason;
 
   if (!runLiveLane && !runTestLane && liveSkipReason) {
-    // Avoid ~90 unnecessary rma_settings WAL writes/day on skipped 15-minute cron ticks
+    // Avoid unnecessary rma_settings WAL writes/day on skipped cron ticks
     if (!dryRun && triggerSourceLabel !== 'cron_auto_sweep') {
       await persistFollowUpRunOutcome({
         db,
@@ -465,6 +447,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     return res.status(200).json({
       success: true,
       skipped: true,
+      preflightOnly: true,
       reason: liveSkipReason,
       phtDate: todayManila,
       phtTime: currentHhmm,
@@ -475,47 +458,116 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
     });
   }
 
-  // 2. Resolve recipient profiles
-  const legacyRecipients = settingsMap.get(EMAIL_RECIPIENTS_KEY);
-  const recipientsByType = settingsMap.get(EMAIL_RECIPIENTS_BY_TYPE_KEY);
+  // 1. Load remaining configuration from rma_settings ONLY when at least one lane is active.
+  // When ONLY the Test lane is active, defer Live Supplier/Customer Directories until >= 1 RMA is actually due.
+  const isTestOnlyCronSweep = Boolean(runTestLane && !runLiveLane);
+  const fullSettingsKeys = isTestOnlyCronSweep
+    ? [
+        TEST_EMAIL_RECIPIENTS_KEY,
+        TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY,
+        TEST_SANDBOX_EMAIL_KEY,
+        TEST_SANDBOX_PHONE_SETTINGS_KEY,
+        TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
+        TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY,
+        TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
+        XLSX_PROTECTION_SETTINGS_KEY
+      ]
+    : [
+        EMAIL_RECIPIENTS_KEY,
+        EMAIL_RECIPIENTS_BY_TYPE_KEY,
+        TEST_EMAIL_RECIPIENTS_KEY,
+        TEST_EMAIL_RECIPIENTS_BY_TYPE_KEY,
+        TEST_SANDBOX_EMAIL_KEY,
+        TEST_SANDBOX_PHONE_SETTINGS_KEY,
+        SUPPLIER_DIRECTORY_KEY,
+        TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY,
+        CUSTOMER_DIRECTORY_SETTINGS_KEY,
+        TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY,
+        EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
+        TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY,
+        XLSX_PROTECTION_SETTINGS_KEY
+      ];
+
+  try {
+    const { data: settingsRows } = await db
+      .from('rma_settings')
+      .select('key, value')
+      .in('key', fullSettingsKeys);
+
+    if (Array.isArray(settingsRows)) {
+      for (const row of settingsRows) {
+        if (row?.key) settingsMap.set(row.key, row.value);
+      }
+    }
+  } catch (err) {
+    console.warn('[dailyFollowUpHandler] Failed to read remaining rma_settings:', err?.message);
+  }
+
+  const sandboxEmail = normalizeSandboxEmail(
+    body.sandboxEmail || settingsMap.get(TEST_SANDBOX_EMAIL_KEY) || DEFAULT_SANDBOX_EMAIL
+  );
+  const xlsxProtCfg = parseXlsxProtectionValue(settingsMap.get(XLSX_PROTECTION_SETTINGS_KEY));
+  const liveExternalEmailCfg = parseExternalEmailConfig(settingsMap.get(EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY));
+  const testExternalEmailCfg = parseExternalEmailConfig(settingsMap.get(TEST_EXTERNAL_EMAIL_CONFIG_SETTINGS_KEY));
+  let liveCustomerDirRaw = parseSupplierDirectoryValue(settingsMap.get(CUSTOMER_DIRECTORY_SETTINGS_KEY));
+  const testCustomerDirRaw = parseSupplierDirectoryValue(settingsMap.get(TEST_CUSTOMER_DIRECTORY_SETTINGS_KEY));
+
+  // 2. Resolve recipient profiles (recomputable after Phase 2 deferred Live load in Test-only cron sweeps)
   const defaultTo = splitEmailStringOrList(
     DEFAULT_EMAIL_RECIPIENTS?.toList ?? DEFAULT_EMAIL_RECIPIENTS?.toEmail ?? DEFAULT_EMAIL_RECIPIENTS?.to
   );
   const defaultCc = splitEmailStringOrList(
     DEFAULT_EMAIL_RECIPIENTS?.baseCcList ?? DEFAULT_EMAIL_RECIPIENTS?.ccList ?? DEFAULT_EMAIL_RECIPIENTS?.cc
   );
+  let newRmaToList = [];
+  let newRmaCcList = [];
+  let rmaAutoDisposedTo = [];
+  let rmaAutoDisposedCc = [];
+  let rmaScrappedTo = [];
+  let rmaScrappedCc = [];
+  let followUpProfileTo = [];
+  let followUpProfileCc = [];
 
-  const newRmaProfile = recipientsByType?.new_rma || legacyRecipients || {};
-  const rawNewRmaTo = splitEmailStringOrList(newRmaProfile?.to ?? newRmaProfile?.toList ?? newRmaProfile?.toEmail);
-  const newRmaToList = rawNewRmaTo.length > 0 ? rawNewRmaTo : defaultTo;
-  const rawNewRmaCc = splitEmailStringOrList(newRmaProfile?.cc ?? newRmaProfile?.ccList ?? newRmaProfile?.baseCcList);
-  const newRmaCcList = (rawNewRmaCc.length > 0 || rawNewRmaTo.length > 0 ? rawNewRmaCc : defaultCc)
-    .filter((e) => !newRmaToList.includes(e));
+  const hydrateLiveRecipientProfiles = () => {
+    const legacyRecipients = settingsMap.get(EMAIL_RECIPIENTS_KEY);
+    const recipientsByType = settingsMap.get(EMAIL_RECIPIENTS_BY_TYPE_KEY);
+    const newRmaProfile = recipientsByType?.new_rma || legacyRecipients || {};
+    const rawNewRmaTo = splitEmailStringOrList(newRmaProfile?.to ?? newRmaProfile?.toList ?? newRmaProfile?.toEmail);
+    newRmaToList = rawNewRmaTo.length > 0 ? rawNewRmaTo : defaultTo;
+    const rawNewRmaCc = splitEmailStringOrList(newRmaProfile?.cc ?? newRmaProfile?.ccList ?? newRmaProfile?.baseCcList);
+    newRmaCcList = (rawNewRmaCc.length > 0 || rawNewRmaTo.length > 0 ? rawNewRmaCc : defaultCc)
+      .filter((e) => !newRmaToList.includes(e));
 
-  const rmaAutoDisposedProfile = recipientsByType?.rma_auto_disposed || {};
-  const rmaAutoDisposedTo = splitEmailStringOrList(rmaAutoDisposedProfile?.to ?? rmaAutoDisposedProfile?.toList ?? rmaAutoDisposedProfile?.toEmail);
-  const rmaAutoDisposedCc = splitEmailStringOrList(rmaAutoDisposedProfile?.cc ?? rmaAutoDisposedProfile?.ccList);
+    const rmaAutoDisposedProfile = recipientsByType?.rma_auto_disposed || {};
+    rmaAutoDisposedTo = splitEmailStringOrList(rmaAutoDisposedProfile?.to ?? rmaAutoDisposedProfile?.toList ?? rmaAutoDisposedProfile?.toEmail);
+    rmaAutoDisposedCc = splitEmailStringOrList(rmaAutoDisposedProfile?.cc ?? rmaAutoDisposedProfile?.ccList);
 
-  const rmaScrappedProfile = recipientsByType?.rma_scrapped || {};
-  const rmaScrappedTo = splitEmailStringOrList(rmaScrappedProfile?.to ?? rmaScrappedProfile?.toList ?? rmaScrappedProfile?.toEmail);
-  const rmaScrappedCc = splitEmailStringOrList(rmaScrappedProfile?.cc ?? rmaScrappedProfile?.ccList);
+    const rmaScrappedProfile = recipientsByType?.rma_scrapped || {};
+    rmaScrappedTo = splitEmailStringOrList(rmaScrappedProfile?.to ?? rmaScrappedProfile?.toList ?? rmaScrappedProfile?.toEmail);
+    rmaScrappedCc = splitEmailStringOrList(rmaScrappedProfile?.cc ?? rmaScrappedProfile?.ccList);
 
-  const followUpProfile = recipientsByType?.supplier_followup || {};
-  const followUpProfileTo = splitEmailStringOrList(followUpProfile?.to ?? followUpProfile?.toList ?? followUpProfile?.toEmail);
-  const followUpProfileCc = splitEmailStringOrList(followUpProfile?.cc ?? followUpProfile?.ccList);
-  const liveDirectoryMap = buildDirectoryLookupMap(settingsMap.get(SUPPLIER_DIRECTORY_KEY));
+    const followUpProfile = recipientsByType?.supplier_followup || {};
+    followUpProfileTo = splitEmailStringOrList(followUpProfile?.to ?? followUpProfile?.toList ?? followUpProfile?.toEmail);
+    followUpProfileCc = splitEmailStringOrList(followUpProfile?.cc ?? followUpProfile?.ccList);
+  };
+  hydrateLiveRecipientProfiles();
+  let liveDirectoryMap = buildDirectoryLookupMap(settingsMap.get(SUPPLIER_DIRECTORY_KEY));
   const testDirectoryMap = buildDirectoryLookupMap(settingsMap.get(TEST_SUPPLIER_DIRECTORY_SETTINGS_KEY));
 
   // Build set of all Live Directory emails (both Suppliers AND Customers) so Test Mode SMTP can NEVER deliver to real Live external parties
   const liveDirectoryEmailSet = new Set();
-  liveDirectoryMap.forEach((dirHit) => {
-    (dirHit.emailToList || []).forEach((e) => liveDirectoryEmailSet.add(e));
-    (dirHit.emailCcList || []).forEach((e) => liveDirectoryEmailSet.add(e));
-  });
-  (liveCustomerDirRaw || []).forEach((entry) => {
-    splitEmailStringOrList(entry?.email_to || entry?.emailTo || '').forEach((e) => liveDirectoryEmailSet.add(e));
-    splitEmailStringOrList(entry?.email_cc || entry?.emailCc || '').forEach((e) => liveDirectoryEmailSet.add(e));
-  });
+  const populateLiveDirectoryEmailSet = () => {
+    liveDirectoryEmailSet.clear();
+    liveDirectoryMap.forEach((dirHit) => {
+      (dirHit.emailToList || []).forEach((e) => liveDirectoryEmailSet.add(e));
+      (dirHit.emailCcList || []).forEach((e) => liveDirectoryEmailSet.add(e));
+    });
+    (liveCustomerDirRaw || []).forEach((entry) => {
+      splitEmailStringOrList(entry?.email_to || entry?.emailTo || '').forEach((e) => liveDirectoryEmailSet.add(e));
+      splitEmailStringOrList(entry?.email_cc || entry?.emailCc || '').forEach((e) => liveDirectoryEmailSet.add(e));
+    });
+  };
+  populateLiveDirectoryEmailSet();
 
   const sanitizeSmtpRecipients = (toArr = [], ccArr = [], isTest = false) => {
     const isSafe = (raw) => {
@@ -709,7 +761,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
       if (wf.isClosed) continue;
       const shouldDispose = !wf.isAutoDisposed && wf.isExpiredAfter10Days;
       const shouldStep2 = operation !== 'check_dispose_only' && wf.isCountdownActive && !wf.isExpiredAfter10Days && (
-        force || (wf.calendarDay >= 1 && !wf.step2EmailSent)
+        force || !wf.step2EmailSent
       );
       if (shouldDispose || shouldStep2) {
         if (r.id !== undefined && r.id !== null) dueReportIds.add(r.id);
@@ -719,9 +771,34 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
   if (runLiveLane) checkLaneDue(false);
   if (runTestLane) checkLaneDue(true);
 
-  // Phase 2 targeted hydration: fetch full columns & matching products ONLY when >= 1 RMA is actually due
+  // Phase 2 targeted hydration: fetch full columns, Live directories (if deferred in Test-only lane),
+  // & matching products ONLY when >= 1 RMA is actually due
   let catalogProducts = [];
   if (dueReportIds.size > 0) {
+    if (isTestOnlyCronSweep) {
+      try {
+        const { data: liveDirRows } = await db
+          .from('rma_settings')
+          .select('key, value')
+          .in('key', [
+            EMAIL_RECIPIENTS_KEY,
+            EMAIL_RECIPIENTS_BY_TYPE_KEY,
+            SUPPLIER_DIRECTORY_KEY,
+            CUSTOMER_DIRECTORY_SETTINGS_KEY
+          ]);
+        if (Array.isArray(liveDirRows)) {
+          for (const row of liveDirRows) {
+            if (row?.key) settingsMap.set(row.key, row.value);
+          }
+          liveDirectoryMap = buildDirectoryLookupMap(settingsMap.get(SUPPLIER_DIRECTORY_KEY));
+          liveCustomerDirRaw = parseSupplierDirectoryValue(settingsMap.get(CUSTOMER_DIRECTORY_SETTINGS_KEY));
+          populateLiveDirectoryEmailSet();
+          hydrateLiveRecipientProfiles();
+        }
+      } catch (liveDirErr) {
+        console.warn('[dailyFollowUpHandler] Deferred Live directory load warning:', liveDirErr?.message || liveDirErr);
+      }
+    }
     const dueIdList = Array.from(dueReportIds);
     const needsDetailHydration = !isTargetedSingleLookup && activeRows.some(
       (r) => dueReportIds.has(r.id) && r.name === undefined && r.barcode === undefined
@@ -1052,21 +1129,22 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
 
             if (finalTo.length > 0 && transporter) {
               const { smtpTo, smtpCc } = sanitizeSmtpRecipients(finalTo, finalCc, effectiveTestRecord);
-              if (smtpTo.length > 0) {
-                const cidPayload = await inlineCidEmailImages({
-                  html: emailPayload.html,
-                  attachments: []
-                });
-                await transporter.sendMail({
-                  from: `Pingcon Marketing RMA <${smtpUser}>`,
-                  to: smtpTo.join(', '),
-                  ...(smtpCc.length > 0 ? { cc: smtpCc.join(', ') } : {}),
-                  subject: emailPayload.subject,
-                  html: cidPayload.html,
-                  text: emailPayload.text,
-                  ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
-                });
+              if (smtpTo.length === 0) {
+                throw new Error(`No deliverable SMTP recipients remained for Auto-Dispose (${finalTo.join(', ')})`);
               }
+              const cidPayload = await inlineCidEmailImages({
+                html: emailPayload.html,
+                attachments: []
+              });
+              await transporter.sendMail({
+                from: `Pingcon Marketing RMA <${smtpUser}>`,
+                to: smtpTo.join(', '),
+                ...(smtpCc.length > 0 ? { cc: smtpCc.join(', ') } : {}),
+                subject: emailPayload.subject,
+                html: cidPayload.html,
+                text: emailPayload.text,
+                ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
+              });
             }
           }
 
@@ -1170,17 +1248,7 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
         }
       }
 
-      // Milestone Cadence: Step 2 (10-Day Pickup Window) email is sent ONCE at Day 1 (not on Day 0 and not repeated daily Days 2–10).
-      if (wf.calendarDay < 1 && !force) {
-        skippedItems.push({
-          rmaNumber,
-          supplierName,
-          reason: wf.isAcceleratedTestSla ? 'WAITING_FOR_SIMULATED_DAY_1' : 'WAITING_FOR_DAY_1',
-          nextStepInSeconds: wf.nextStepInSeconds
-        });
-        continue;
-      }
-
+      // Milestone Cadence: Step 2 (10-Day Pickup Window) email is sent ONCE on the same day the report is submitted (Day 0+, after media sync) and not repeated on subsequent days.
       if (wf.step2EmailSent && !force) {
         skippedItems.push({
           rmaNumber,
@@ -1357,21 +1425,22 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
 
         if (!dryRun && transporter && finalTo.length > 0) {
           const { smtpTo, smtpCc } = sanitizeSmtpRecipients(finalTo, finalCc, effectiveTestRecord);
-          if (smtpTo.length > 0) {
-            const cidPayload = await inlineCidEmailImages({
-              html: emailPayload.html,
-              attachments: scopedXlsxAttachment ? [scopedXlsxAttachment] : []
-            });
-            await transporter.sendMail({
-              from: `Pingcon Marketing RMA <${smtpUser}>`,
-              to: smtpTo.join(', '),
-              ...(smtpCc.length > 0 ? { cc: smtpCc.join(', ') } : {}),
-              subject: emailPayload.subject,
-              html: cidPayload.html,
-              text: emailPayload.text,
-              ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
-            });
+          if (smtpTo.length === 0) {
+            throw new Error(`No deliverable SMTP recipients remained for Step 2 notice (${finalTo.join(', ')})`);
           }
+          const cidPayload = await inlineCidEmailImages({
+            html: emailPayload.html,
+            attachments: scopedXlsxAttachment ? [scopedXlsxAttachment] : []
+          });
+          await transporter.sendMail({
+            from: `Pingcon Marketing RMA <${smtpUser}>`,
+            to: smtpTo.join(', '),
+            ...(smtpCc.length > 0 ? { cc: smtpCc.join(', ') } : {}),
+            subject: emailPayload.subject,
+            html: cidPayload.html,
+            text: emailPayload.text,
+            ...(cidPayload.attachments.length > 0 ? { attachments: cidPayload.attachments } : {})
+          });
         }
 
         if (!dryRun && followUpExternalEmails.length === 0 && followUpPartyPhone) {
@@ -1546,22 +1615,42 @@ export async function handleDailyFollowUp(req, res, preParsedBody = null, deps =
       });
     }
 
-    // Record daily live-sweep completion once per PHT day so subsequent cron ticks exit early without scanning
+    // Record daily live-sweep completion once per PHT day ONLY after the scheduled PHT time has been reached
+    // AND no RMAs were deferred waiting for in-flight photo uploads (so early manual sweeps or pending media never lock out Step 2).
+    const hasDeferredMediaSync = skippedItems.some(
+      (s) => s.reason === 'MEDIA_UPLOAD_PENDING' || s.reason === 'WAITING_FOR_MEDIA_SYNC'
+    );
     if (
       runLiveLane &&
       operation === 'run_all' &&
       !targetRmaNumber &&
       !targetReportId &&
       errors.length === 0 &&
-      lastCompletedPhtDate !== todayManila
+      !hasDeferredMediaSync
     ) {
-      try {
-        await db.from('rma_settings').upsert({
-          key: DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY,
-          value: todayManila,
-          updated_at: nowIso
-        }, { onConflict: 'key' });
-      } catch { }
+      if (hasReachedManilaSchedule(targetTimePht, nowDate) && lastCompletedPhtDate !== todayManila) {
+        try {
+          await db.from('rma_settings').upsert({
+            key: DAILY_FOLLOWUP_LAST_COMPLETED_PHT_KEY,
+            value: todayManila,
+            updated_at: nowIso
+          }, { onConflict: 'key' });
+        } catch { }
+      }
+      // Clear same-day catch-up flag once processed cleanly so subsequent cron ticks return to 2-key preflight skips
+      if (hasSameDayCatchUpRequest) {
+        try {
+          const nextCfg = {
+            ...(rawFollowUpCfg && typeof rawFollowUpCfg === 'object' ? rawFollowUpCfg : {}),
+            catchUpRequestedAt: null
+          };
+          await db.from('rma_settings').upsert({
+            key: DAILY_FOLLOWUP_CONFIG_KEY,
+            value: nextCfg,
+            updated_at: nowIso
+          }, { onConflict: 'key' });
+        } catch { }
+      }
     }
   }
 

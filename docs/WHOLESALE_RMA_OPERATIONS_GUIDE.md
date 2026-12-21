@@ -1067,3 +1067,19 @@ All emailed PDF attachments across the system — **Supplier Debit Claim** (`Deb
    - Any RMA that already has a processed document (**Debit Claim**, **Supplier Replacement**, **Credit Memo**, or **verified Supplier Pickup**) is protected by `getProcessedSupplierDocuments()`:
      - **Automated Overwrite Guard:** Admin Catalog edits (`catalogRmaSync`), late SKU backfills (`catalogService`), and inbound IMAP `.xlsx` replies (`imapReplySyncHandler`) never overwrite `supplier_name` on processed RMAs.
      - **UI Soft-Lock + Explicit Warning Override:** In `QuickRMAActionModal`, `RmaEmailEditorView`, and `SupplierFollowUpModal`, the Supplier Name input is locked/read-only by default with an amber lock badge naming the linked document(s) (and the inline one-click receiving switcher is hidden). Clicking **Unlock to Edit Supplier** shows a prominent accounting mismatch warning confirmation before allowing edits, and saving logs a `SUPPLIER_OVERRIDE_ON_PROCESSED_RMA` entry in `audit_trail` while synchronizing all metadata fields.
+
+---
+
+## 2026-12-21 Operational Updates: End-to-End Email Reliability & Supabase Free-Tier Egress Hardening (Item #87)
+1. **Same-Day (Day 0) Step 2 Pickup Window Notice & Catch-Up (`followUpWorkflow.js`, `dailyFollowUpHandler.js`, `notificationService.js`):**
+   - Step 2 (`RMASTATUS-...`) is sent **once on Day 0 (the same day the Supplier RTV report is submitted)** after proof-of-damage photo uploads finish (protected by the `MEDIA_UPLOAD_PENDING` / `WAITING_FOR_MEDIA_SYNC` guard), stays silent on Days 1–10, and auto-disposes on Day 11 (`>10 Days`).
+   - Submitting or unblocking a Live Supplier RTV after the scheduled PHT cron window sets a lightweight `catchUpRequestedAt` flag inside `daily_followup_config` so the next **15-minute `cron-job.org` tick** dispatches Step 2 on the same day and clears the flag. Pre-schedule manual runs and pending-media skips never lock out the scheduled daily sweep.
+2. **Supplier RTV & Customer Hub Email Reliability (`notificationService.js`, `inviteService.js`, UI Modals):**
+   - All email dispatches use a unified resilient `_postSendEmail()` helper (25s timeout, transient retry, strict `success === true` checks).
+   - `SimpleSupplierRtvWizardModal` merges `pickup_*` + `new_rma` + `supplier_followup` internal recipients and surfaces a visible amber warning banner (`wizard-email-warning`) if SMTP returns `{ success: false }`.
+   - `sendCaseClosedThankYouEmail()` (`followup_closed`) merges `new_rma` internal recipients into CC and falls back to Live `new_rma` TO (never `sandboxEmail`) when a supplier email is absent.
+   - Customer Hub Dispatch, Warehouse Arrival, and Claim Rejected emails include `from`, `fromName`, `text` fallback, Live-mode `ae_email` CC, and `isLiveRecordInGlobalTest` leak protection; `inviteService.sendInviteEmail()` throws cleanly on HTTP 200 `{ success: false }`.
+3. **Supabase Free-Tier Egress Protection (5 GB/Month Limit):**
+   - `dailyFollowUpHandler.js` executes an ultra-lightweight **Phase 0 2-key preflight** (`daily_followup_config` + `daily_followup_last_completed_pht_date`, ~300 bytes) before reading directories or `rma_reports`, reducing skipped 15-minute cron ticks to **~4.3 MB/month** (<0.1% of 5 GB).
+   - `imapReplySyncHandler.js` defers `email_reply_sync_logs` reads to non-idle ticks and replaces `SELECT *` with explicit column projection (**~115 MB/month** at 15-minute intervals).
+   - **Recommended `cron-job.org` Intervals:** **Every 15 minutes** for Daily Follow-Up & Test SLA and **Every 15 minutes** for IMAP Reply Sync (~120 MB/month combined, ~2.4% of Supabase Free Tier).

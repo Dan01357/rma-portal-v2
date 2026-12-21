@@ -474,16 +474,20 @@ export function isSenderAuthorizedForReport(senderEmail, report, adminEmailsSet,
   return ['pingconmarketing.com', 'a2z2go.net', 'keysysincorporated.com'].includes(domain);
 }
 
+const IMAP_RMA_UPDATE_COLUMNS =
+  'id, rma_number, rma_type, parent_rma_id, status, disposition, supplier_name, store_branch, code, name, quantity, total_quantity, unit_name, price, price_with_vat, reason, explanation, si_number, dr_number, po_number, invoice_dr_number, batch_lot_number, expiry_date, warehouse_location, ae_name, ae_email, reporter_contact, notes, ai_document_metadata, audit_trail, created_at';
+
 async function safeUpdateTableRow(table, rowId, rowUpdates) {
   if (!rowId || !rowUpdates || Object.keys(rowUpdates).length === 0) return null;
   let candidate = { ...rowUpdates };
+  const returnCols = table === 'rma_reports' ? 'id, rma_number, status' : 'id';
   for (let attempt = 0; attempt < 6; attempt += 1) {
     if (Object.keys(candidate).length === 0) return null;
     const { data, error } = await supabase
       .from(table)
       .update(candidate)
       .eq('id', rowId)
-      .select();
+      .select(returnCols);
     if (!error) {
       return Array.isArray(data) && data[0] ? data[0] : null;
     }
@@ -541,7 +545,7 @@ export async function applyRmaXlsxUpdates({
   }
 
   const [{ data: matchedRows, error: fetchErr }, { data: adminRows }, { data: settingsRows }] = await Promise.all([
-    supabase.from('rma_reports').select('*').ilike('rma_number', targetRma).limit(20),
+    supabase.from('rma_reports').select(IMAP_RMA_UPDATE_COLUMNS).ilike('rma_number', targetRma).limit(20),
     supabase.from('admin_users').select('email, is_active'),
     supabase
       .from('rma_settings')
@@ -1491,7 +1495,13 @@ async function persistSyncOutcome({
   const shouldLogEntry = runStatus !== 'idle' || includeIdleLogs;
   if (!shouldLogEntry) return nextStatus;
 
-  const rawLogs = parseSettingJson(settingsMap.get(SYNC_LOGS_KEY), []);
+  // Free-Tier Egress Guardrail: fetch SYNC_LOGS_KEY only on non-idle runs where a log entry will be written
+  let rawLogsVal = settingsMap.get(SYNC_LOGS_KEY);
+  if (rawLogsVal === undefined) {
+    const logMap = await readSettingsMap(dbClient, [SYNC_LOGS_KEY]);
+    rawLogsVal = logMap.get(SYNC_LOGS_KEY);
+  }
+  const rawLogs = parseSettingJson(rawLogsVal, []);
   const logs = Array.isArray(rawLogs) ? [...rawLogs] : [];
   const sig = buildSyncLogDedupeSignature(runStatus, errorInfo, results);
   const nowMs = new Date(nowIso).getTime();
@@ -1584,9 +1594,9 @@ export async function syncEmailRepliesInternal({
     };
   }
 
+  // Free-Tier Egress Guardrail: omit SYNC_LOGS_KEY upfront (only read on non-idle runs inside persistSyncOutcome)
   const settingsMap = await readSettingsMap(dbClient, [
     PROCESSED_IDS_KEY,
-    SYNC_LOGS_KEY,
     SYNC_STATUS_KEY,
     SYNC_LOCK_KEY
   ]);

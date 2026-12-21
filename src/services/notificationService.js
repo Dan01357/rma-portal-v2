@@ -133,7 +133,7 @@ export const EMAIL_PROFILE_TYPES = [
   { id: 'rma_auto_disposed', label: '10-Day SLA Auto-Disposed (>10 Days)', badge: '10-Day SLA', description: 'Dispatched when an unclaimed Supplier RTV expires after 10 days and is automatically disposed. Internal-only by default; external supplier delivery is controlled in External Email Delivery Controls.' },
   { id: 'daily_matrix_auto', label: 'Auto Daily PHT Overall Matrix', badge: 'Cron (.xlsx)', description: 'Scheduled daily Asia/Manila (.xlsx) report recipients, window & HH:mm time (default 1:00 PM PHT).' },
   { id: 'manual_matrix', label: 'Manual Overall Matrix Email', badge: 'Manual (.xlsx)', description: 'On-demand Overall/Hub Matrix (.xlsx) email dispatch recipients.' },
-  { id: 'supplier_followup', label: 'Step 2 — 10-Day Pickup Window Extra CCs', badge: '10-Day SLA', description: 'Optional internal CCs added on the one-time Step 2 pickup window notice (sent once at Day 1, default 1:00 PM PHT).' },
+  { id: 'supplier_followup', label: 'Step 2 — 10-Day Pickup Window Extra CCs', badge: '10-Day SLA', description: 'Optional internal CCs added on the one-time Step 2 pickup window notice (sent once on Day 0 / same day submitted, default 1:00 PM PHT).' },
   { id: 'weekly_supplier_report', label: 'Weekly Consolidated Supplier RMA Report Extra CCs', badge: 'Weekly (.xlsx)', description: 'Internal TO/CC recipients copied on the scheduled Weekly Consolidated Supplier RMA Report (default Tuesday 1:00 PM PHT).' },
   { id: 'product_update', label: 'Catalog Product Update', badge: 'Catalog', description: 'Dispatched when verified catalog product details or pricing are updated.' },
   { id: 'invite_email', label: 'Portal / RMA Editor Invite Extra CCs', badge: 'Invites', description: 'Optional extra recipients CC’d automatically on generated portal/editor invites.' },
@@ -311,6 +311,70 @@ function normalizePickupPhotoGroupsInput(pickupPhotoGroups = [], pickupPhotoEntr
 }
 
 export const notificationService = {
+  /**
+   * Shared resilient POST helper for /api/send-email.
+   * Guarantees timeout protection, transient retry, and strict `success === true` normalization
+   * (never returns false-positive success on HTTP 200 `{ success: false }` or HTTP 4xx/5xx JSON errors).
+   */
+  async _postSendEmail(payloadObj, { label = 'Email dispatch', disableRetry = false } = {}) {
+    const bodyJson = typeof payloadObj === 'string' ? payloadObj : JSON.stringify(payloadObj);
+    const maxAttempts = disableRetry ? 1 : 3;
+    try {
+      return await retryWithBackoff(
+        async () => {
+          const res = await fetchWithTimeout(
+            '/api/send-email',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: bodyJson
+            },
+            25000,
+            label
+          );
+
+          if (!res.ok) {
+            const errorText = await res.text().catch(() => '');
+            const httpErr = new Error(errorText || `HTTP ${res.status}`);
+            httpErr.status = res.status;
+            if (isTransientNetworkError(httpErr, res.status)) {
+              throw httpErr;
+            }
+            return {
+              success: false,
+              status: res.status,
+              error: errorText || `HTTP ${res.status}`
+            };
+          }
+
+          const result = await res.json().catch(() => null);
+          const isOk = Boolean(result && result.success === true);
+          if (!isOk && isTransientNetworkError({ message: result?.error || result?.message })) {
+            const transientErr = new Error(result?.error || result?.message || 'Transient SMTP delivery error');
+            transientErr.retryable = true;
+            throw transientErr;
+          }
+          return {
+            ...(result && typeof result === 'object' ? result : {}),
+            success: isOk,
+            error: isOk ? null : (result?.error || result?.message || 'Email delivery failed')
+          };
+        },
+        {
+          maxAttempts,
+          baseDelayMs: 1000,
+          maxDelayMs: 4000,
+          shouldRetry: (err) => isTransientNetworkError(err)
+        }
+      );
+    } catch (err) {
+      return {
+        success: false,
+        error: err?.message || 'Email dispatch failed'
+      };
+    }
+  },
+
   /**
    * Get configured RMA email recipients (strictly separated for Live vs Test Mode)
    */
@@ -1212,6 +1276,39 @@ export const notificationService = {
       console.warn('Notice saving daily_followup_config:', e?.message || e);
     }
     return nextCfg;
+  },
+
+  /**
+   * Signals the 15-minute daily-followup cron to run a same-day catch-up sweep for newly submitted
+   * or unblocked Live Supplier RTV RMAs (zero-egress: updates only the single `daily_followup_config` key).
+   */
+  async requestDailyFollowUpCatchUp({ isTestMode = false } = {}) {
+    if (isTestMode) return { skipped: true, reason: 'TEST_MODE' };
+    try {
+      const nowIso = new Date().toISOString();
+      const { data: row } = await supabase
+        .from('rma_settings')
+        .select('value')
+        .eq('key', 'daily_followup_config')
+        .maybeSingle();
+      const existing = row?.value && typeof row.value === 'object' ? row.value : this.getDailyFollowUpConfig();
+      if (existing.autoEnabled === false) return { skipped: true, reason: 'AUTO_DISABLED' };
+      const nextCfg = {
+        ...existing,
+        catchUpRequestedAt: nowIso
+      };
+      await supabase
+        .from('rma_settings')
+        .upsert({
+          key: 'daily_followup_config',
+          value: nextCfg,
+          updated_at: nowIso
+        }, { onConflict: 'key' });
+      return { success: true, catchUpRequestedAt: nowIso };
+    } catch (err) {
+      console.warn('Non-blocking notice requesting daily follow-up catch-up:', err?.message || err);
+      return { success: false, error: err?.message || 'Catch-up flag update failed' };
+    }
   },
 
   getXlsxProtectionConfig() {
@@ -2938,6 +3035,7 @@ export const notificationService = {
     actorName = '',
     isTestMode = false,
     customRecipients = null,
+    customRecipientsIsTest = false,
     explicitExternalTo = undefined,
     explicitExternalCc = undefined,
     explicitContactPhone = '',
@@ -3046,7 +3144,7 @@ export const notificationService = {
       // Defense-in-depth: when testActive === true, never let Live-mode customRecipients override Test Mode recipients.
       const allowCustomRecipients = Boolean(
         customRecipients &&
-        (!testActive || Boolean(isTestMode) || customRecipients?.isTestMode === true)
+        (!testActive || Boolean(isTestMode) || customRecipients?.isTestMode === true || Boolean(customRecipientsIsTest))
       );
       const rawBaseToList = allowCustomRecipients && (Array.isArray(customRecipients.toList) || customRecipients.toEmail)
         ? splitEmailList(customRecipients.toList ?? customRecipients.toEmail)
@@ -3284,10 +3382,8 @@ export const notificationService = {
         `Event Time (YYYY-MM-DD HH:mm): ${eventTimeStr}`
       ];
 
-      const res = await fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const emailResult = await this._postSendEmail(
+        {
           from: config.senderEmail,
           fromName: testActive ? `[TEST] ${config.senderName}` : config.senderName,
           to: toEmail,
@@ -3326,16 +3422,11 @@ export const notificationService = {
             : {}),
           attachments,
           text: plainTextLines.join('\n')
-        })
-      });
-
-      let emailResult = null;
-      if (!res.ok) {
-        const errorText = await res.text();
-        console.warn(`Lifecycle email (${eventType}) response not ok:`, res.status, errorText);
-        emailResult = { success: false, error: errorText };
-      } else {
-        emailResult = await res.json();
+        },
+        { label: `Lifecycle email (${eventType})` }
+      );
+      if (!emailResult.success) {
+        console.warn(`Lifecycle email (${eventType}) delivery failed:`, emailResult.error);
       }
 
       // Semaphore SMS fallback for external Supplier/Customer resolution & pickup events ONLY
@@ -3637,8 +3728,16 @@ export const notificationService = {
     if (!report) return { success: false, error: 'Missing report' };
     try {
       const testActive = Boolean(this.resolveTestModeActive(report, isTestMode));
-      const profileKey = 'supplier_followup';
-      const config = this.resolveCompanyConfig(report, profileKey, testActive);
+      const newRmaCfg = this.resolveCompanyConfig(report, 'new_rma', testActive);
+      const followUpExtraProf = this.getEmailProfile('supplier_followup', testActive);
+      const internalToList = Array.from(new Set([
+        ...(newRmaCfg.toList || []),
+        ...splitEmailList(followUpExtraProf?.toList ?? followUpExtraProf?.toEmail)
+      ]));
+      const internalCcList = Array.from(new Set([
+        ...(newRmaCfg.baseCcList || []),
+        ...splitEmailList(followUpExtraProf?.ccList)
+      ]));
       const sandboxEmail = this.getTestSandboxEmail();
       const followUpCfg = this.getDailyFollowUpConfig();
       const wf = computeFourStepWorkflow(report, catalogProducts, {
@@ -3657,10 +3756,21 @@ export const notificationService = {
         : (hasExplicitExternalOverride
             ? splitEmailListPreserveSynthetic(explicitExternalCc || '').filter((e) => !partyTo.includes(e))
             : (Array.isArray(wf?.party?.ccEmails) ? wf.party.ccEmails : []));
-      const toList = Array.from(new Set([...partyTo, ...(config.toList || [])].filter(Boolean)));
-      const finalToList = toList.length > 0 ? toList : [sandboxEmail];
+      const fallbackInternalTo = internalToList.length > 0
+        ? internalToList
+        : (testActive ? [sandboxEmail] : [...DEFAULT_RECIPIENTS.toList]);
+      const finalToList = partyTo.length > 0 ? partyTo : fallbackInternalTo;
       const toSet = new Set(finalToList);
-      const ccList = Array.from(new Set([...(config.baseCcList || []), ...partyCc].filter((e) => e && !toSet.has(e))));
+      const aeEmail = !testActive && report?.ae_email && String(report.ae_email).includes('@')
+        ? String(report.ae_email).trim().toLowerCase()
+        : '';
+      const ccList = Array.from(new Set([
+        ...(partyTo.length > 0 ? internalToList : []),
+        ...internalCcList,
+        ...partyCc,
+        ...(aeEmail ? [aeEmail] : [])
+      ].filter((e) => e && !toSet.has(e))));
+      const config = newRmaCfg;
       const liveClosedPreview = testActive
         ? this.resolveLiveRecipientsPreview({
             emailType: 'supplier_followup',
@@ -3691,10 +3801,8 @@ export const notificationService = {
         path: url
       }));
 
-      const res = await fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const baseRes = await this._postSendEmail(
+        {
           from: config.senderEmail,
           fromName: testActive ? `[TEST] ${config.senderName}` : config.senderName,
           to: finalToList.join(', '),
@@ -3716,12 +3824,9 @@ export const notificationService = {
             externalCc: partyCc
           },
           attachments: closedPhotoAttachments
-        })
-      });
-      const data = await res.json().catch(() => null);
-      const baseRes = res.ok
-        ? (data || { success: true })
-        : { success: false, error: data?.message || data?.error || `HTTP ${res.status}` };
+        },
+        { label: 'Case closed Thank You email' }
+      );
 
       let smsResult = null;
       if (!skipSmsFallback && !isLiveRecordInGlobalTest) {
@@ -4275,27 +4380,32 @@ export const notificationService = {
       this.resolveTestModeActive(list[0], isTestMode) ||
       list.some((r) => isTestRecord(r))
     );
+    const isLiveRecordInGlobalTest = testActive && !list.some((r) => isTestRecord(r));
     const first = list[0];
-    const resolvedCustomerTo = hasExplicitExternalOverride
-      ? String(customerEmailTo || '').trim()
-      : (customerEmailTo ||
-          dispatchInfo.customer_email_to ||
-          first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
-          first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
-          '');
-    const resolvedCustomerCc = hasExplicitExternalOverride
-      ? String(customerEmailCc || '').trim()
-      : (customerEmailCc ||
-          dispatchInfo.customer_email_cc ||
-          first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
-          '');
+    const resolvedCustomerTo = isLiveRecordInGlobalTest
+      ? ''
+      : (hasExplicitExternalOverride
+          ? String(customerEmailTo || '').trim()
+          : (customerEmailTo ||
+              dispatchInfo.customer_email_to ||
+              first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
+              first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
+              ''));
+    const resolvedCustomerCc = isLiveRecordInGlobalTest
+      ? ''
+      : (hasExplicitExternalOverride
+          ? String(customerEmailCc || '').trim()
+          : (customerEmailCc ||
+              dispatchInfo.customer_email_cc ||
+              first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
+              ''));
     const resolvedContactPhone = normalizePhMobileNumber(
       dispatchInfo.destination_contact_phone ||
       first?.ai_document_metadata?.customer_pickup?.destination_contact_phone ||
       ''
     );
     // Backward-compatible read fallback: only use legacy destination_contact_email when customer_email_to is blank
-    const legacySiteContactEmail = (!hasExplicitExternalOverride && !String(resolvedCustomerTo || '').trim())
+    const legacySiteContactEmail = (!isLiveRecordInGlobalTest && !hasExplicitExternalOverride && !String(resolvedCustomerTo || '').trim())
       ? String(
           dispatchInfo.destination_contact_email ||
           first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
@@ -4312,10 +4422,13 @@ export const notificationService = {
     });
     const extraTo = dedupCustomer.toList;
     const extraCc = dedupCustomer.ccList;
+    const aeCcList = !testActive
+      ? Array.from(new Set(list.map((r) => String(r?.ae_email || '').trim().toLowerCase()).filter((e) => e.includes('@'))))
+      : [];
     const mergedAll = mergeAndDeduplicateRecipients({
       to: baseProfile.toList || [],
       extraTo,
-      cc: baseProfile.ccList || [],
+      cc: [...(baseProfile.ccList || []), ...aeCcList],
       extraCc
     });
     const toList = mergedAll.toList;
@@ -4373,12 +4486,12 @@ export const notificationService = {
       )
     ];
 
-    const res = await fetch('/api/send-email', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const emailResult = await this._postSendEmail(
+      {
+        from: config.senderEmail,
+        fromName: testActive ? `[TEST] ${config.senderName}` : config.senderName,
         to: toList.join(', '),
-        cc: ccList.join(', '),
+        cc: ccList,
         subject,
         html,
         text: plainTextLines.join('\n'),
@@ -4405,33 +4518,35 @@ export const notificationService = {
             supplierCcList: []
           }
         } : {})
-      })
-    });
-    const emailResult = await res.json().catch(() => ({ success: res.ok }));
+      },
+      { label: 'Customer pickup dispatch email' }
+    );
 
     // Semaphore SMS fallback ONLY when customer has NO email (TO or CC), valid PH mobile, AND External Delivery Controls ON
     const totalDispatchQty = list.reduce((sum, r) => sum + (Number(r?.quantity || r?.total_quantity) || 1), 0);
-    const smsResult = await this._attemptExternalSmsFallback({
-      partyType: 'customer',
-      partyName: customerLabel,
-      emailType: 'customer_pickup_dispatch',
-      externalTo: extraTo,
-      externalCc: extraCc,
-      phone: resolvedContactPhone,
-      reports: list,
-      eventType: 'customer_pickup_dispatch',
-      templateData: {
-        rmaNumber: first?.rma_number || batchId,
-        batchId,
-        itemCount: list.length,
-        qtySummary: `${totalDispatchQty} pcs`,
-        partyName: customerLabel,
-        driverName: dispatchInfo.driver_name || 'Pickup Team',
-        truckPlate: dispatchInfo.truck_plate || ''
-      },
-      rmaNumber: first?.rma_number || batchId,
-      isTestMode: testActive
-    });
+    const smsResult = !isLiveRecordInGlobalTest
+      ? await this._attemptExternalSmsFallback({
+          partyType: 'customer',
+          partyName: customerLabel,
+          emailType: 'customer_pickup_dispatch',
+          externalTo: extraTo,
+          externalCc: extraCc,
+          phone: resolvedContactPhone,
+          reports: list,
+          eventType: 'customer_pickup_dispatch',
+          templateData: {
+            rmaNumber: first?.rma_number || batchId,
+            batchId,
+            itemCount: list.length,
+            qtySummary: `${totalDispatchQty} pcs`,
+            partyName: customerLabel,
+            driverName: dispatchInfo.driver_name || 'Pickup Team',
+            truckPlate: dispatchInfo.truck_plate || ''
+          },
+          rmaNumber: first?.rma_number || batchId,
+          isTestMode: testActive
+        })
+      : null;
 
     return smsResult ? { ...emailResult, smsResult } : emailResult;
   },
@@ -4514,8 +4629,10 @@ export const notificationService = {
       results.push(r);
     }
     return {
-      success: results.every((r) => r?.success !== false),
-      sentCount: results.length,
+      success: results.length > 0 && results.every((r) => r?.success === true),
+      sentCount: results.filter((r) => r?.success === true).length,
+      failedCount: results.filter((r) => r?.success !== true).length,
+      error: results.find((r) => r?.success !== true)?.error || null,
       results
     };
   },
@@ -4560,7 +4677,13 @@ export const notificationService = {
         customerEmailCc,
         hasExplicitExternalOverride: customerEmailTo !== undefined || customerEmailCc !== undefined
       });
-      return { success: singleRes?.success !== false, sentCount: 1, results: [singleRes] };
+      return {
+        success: singleRes?.success === true,
+        sentCount: singleRes?.success === true ? 1 : 0,
+        failedCount: singleRes?.success === true ? 0 : 1,
+        error: singleRes?.success === true ? null : (singleRes?.error || 'Warehouse arrival email failed'),
+        results: [singleRes]
+      };
     }
 
     const summaryArr = Array.isArray(receiptSummary) ? receiptSummary : [];
@@ -4600,8 +4723,10 @@ export const notificationService = {
       results.push(r);
     }
     return {
-      success: results.every((r) => r?.success !== false),
-      sentCount: results.length,
+      success: results.length > 0 && results.every((r) => r?.success === true),
+      sentCount: results.filter((r) => r?.success === true).length,
+      failedCount: results.filter((r) => r?.success !== true).length,
+      error: results.find((r) => r?.success !== true)?.error || null,
       results
     };
   },
@@ -4629,31 +4754,40 @@ export const notificationService = {
       this.resolveTestModeActive(list[0], isTestMode) ||
       list.some((r) => isTestRecord(r))
     );
+    const isLiveRecordInGlobalTest = testActive && !list.some((r) => isTestRecord(r));
     const first = list[0];
-    const resolvedCustomerTo = hasExplicitExternalOverride
-      ? String(customerEmailTo || '').trim()
-      : (customerEmailTo ||
-          dispatchInfo.customer_email_to ||
-          first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
-          first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
-          '');
-    const resolvedCustomerCc = hasExplicitExternalOverride
-      ? String(customerEmailCc || '').trim()
-      : (customerEmailCc ||
-          dispatchInfo.customer_email_cc ||
-          first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
-          '');
+    const resolvedCustomerTo = isLiveRecordInGlobalTest
+      ? ''
+      : (hasExplicitExternalOverride
+          ? String(customerEmailTo || '').trim()
+          : (customerEmailTo ||
+              dispatchInfo.customer_email_to ||
+              first?.ai_document_metadata?.customer_pickup?.customer_email_to ||
+              first?.ai_document_metadata?.customer_pickup?.destination_contact_email ||
+              ''));
+    const resolvedCustomerCc = isLiveRecordInGlobalTest
+      ? ''
+      : (hasExplicitExternalOverride
+          ? String(customerEmailCc || '').trim()
+          : (customerEmailCc ||
+              dispatchInfo.customer_email_cc ||
+              first?.ai_document_metadata?.customer_pickup?.customer_email_cc ||
+              ''));
     const resolvedContactPhone = normalizePhMobileNumber(
       dispatchInfo.destination_contact_phone ||
       first?.ai_document_metadata?.customer_pickup?.destination_contact_phone ||
       ''
     );
+    const config = this.resolveCompanyConfig(first, 'pickup_debit_claim', testActive);
     const sandboxEmail = this.getTestSandboxEmail();
     const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
     const extraTo = splitEmailListPreserveSynthetic(resolvedCustomerTo);
     const extraCc = splitEmailListPreserveSynthetic(resolvedCustomerCc);
+    const aeCcList = !testActive
+      ? Array.from(new Set(list.map((r) => String(r?.ae_email || '').trim().toLowerCase()).filter((e) => e.includes('@'))))
+      : [];
     const toList = Array.from(new Set([...(baseProfile.toList || []), ...extraTo]));
-    const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...extraCc])).filter((e) => !toList.includes(e));
+    const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...aeCcList, ...extraCc])).filter((e) => !toList.includes(e));
 
     const liveBaseProfile = testActive ? this.getEmailProfile('pickup_debit_claim', false) : null;
     const livePreviewTo = testActive
@@ -4742,14 +4876,28 @@ export const notificationService = {
       </div>
     `;
 
-    const res = await fetch('/api/send-email', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const arrivalPlainText = [
+      subject,
+      `Batch ID: ${batchId}`,
+      `Customer / Store: ${customerLabel}`,
+      `Driver / Staff: ${dispatchInfo.driver_name || 'N/A'} | Vehicle Plate: ${dispatchInfo.truck_plate || 'N/A'}`,
+      `Received & Verified By: ${dispatchInfo.received_by || 'Warehouse Staff'}`,
+      ...(dispatchInfo.receipt_notes ? [`Notes: ${dispatchInfo.receipt_notes}`] : []),
+      ...receiptSummary.map(
+        (s, idx) =>
+          `${idx + 1}. ${s.rma_number} — ${s.name || 'Item'} | Expected: ${s.expectedQty} | Received: ${s.receivedQty} (${s.isComplete ? 'Complete' : `Short by ${s.shortageQty}`})`
+      )
+    ].join('\n');
+
+    const emailResult = await this._postSendEmail(
+      {
+        from: config.senderEmail,
+        fromName: testActive ? `[TEST] ${config.senderName}` : config.senderName,
         to: toList.join(', '),
-        cc: ccList.join(', '),
+        cc: ccList,
         subject,
         html,
+        text: arrivalPlainText,
         emailType: 'customer_warehouse_arrival',
         sandboxEmail,
         externalRecipientContext: {
@@ -4773,33 +4921,35 @@ export const notificationService = {
             supplierCcList: []
           }
         } : {})
-      })
-    });
-    const emailResult = await res.json().catch(() => ({ success: res.ok }));
+      },
+      { label: 'Customer warehouse arrival email' }
+    );
 
     // Semaphore SMS fallback ONLY when customer has NO email (TO or CC), valid PH mobile, AND External Delivery Controls ON
     const totalRec = receiptSummary.reduce((sum, s) => sum + (Number(s.receivedQty) || 0), 0);
     const totalExp = receiptSummary.reduce((sum, s) => sum + (Number(s.expectedQty) || 0), 0);
     const qtySummary = totalExp > 0 ? `${totalRec}/${totalExp} pcs` : `${list.length} item(s)`;
-    const smsResult = await this._attemptExternalSmsFallback({
-      partyType: 'customer',
-      partyName: customerLabel,
-      emailType: 'customer_warehouse_arrival',
-      externalTo: extraTo,
-      externalCc: extraCc,
-      phone: resolvedContactPhone,
-      reports: list,
-      eventType: 'customer_warehouse_arrival',
-      templateData: {
-        rmaNumber: first?.rma_number || batchId,
-        batchId,
-        itemCount: list.length,
-        qtySummary,
-        completeness: allComplete ? 'Complete' : 'Incomplete/Short'
-      },
-      rmaNumber: first?.rma_number || batchId,
-      isTestMode: testActive
-    });
+    const smsResult = !isLiveRecordInGlobalTest
+      ? await this._attemptExternalSmsFallback({
+          partyType: 'customer',
+          partyName: customerLabel,
+          emailType: 'customer_warehouse_arrival',
+          externalTo: extraTo,
+          externalCc: extraCc,
+          phone: resolvedContactPhone,
+          reports: list,
+          eventType: 'customer_warehouse_arrival',
+          templateData: {
+            rmaNumber: first?.rma_number || batchId,
+            batchId,
+            itemCount: list.length,
+            qtySummary,
+            completeness: allComplete ? 'Complete' : 'Incomplete/Short'
+          },
+          rmaNumber: first?.rma_number || batchId,
+          isTestMode: testActive
+        })
+      : null;
 
     return smsResult ? { ...emailResult, smsResult } : emailResult;
   },
@@ -4825,12 +4975,17 @@ export const notificationService = {
       this.resolveTestModeActive(list[0], isTestMode) ||
       list.some((r) => isTestRecord(r))
     );
+    const isLiveRecordInGlobalTest = testActive && !list.some((r) => isTestRecord(r));
+    const config = this.resolveCompanyConfig(list[0], 'pickup_debit_claim', testActive);
     const sandboxEmail = this.getTestSandboxEmail();
     const baseProfile = customRecipients || this.getEmailProfile('pickup_debit_claim', testActive);
-    const extraTo = splitEmailListPreserveSynthetic(customerEmailTo);
-    const extraCc = splitEmailListPreserveSynthetic(customerEmailCc);
+    const extraTo = isLiveRecordInGlobalTest ? [] : splitEmailListPreserveSynthetic(customerEmailTo);
+    const extraCc = isLiveRecordInGlobalTest ? [] : splitEmailListPreserveSynthetic(customerEmailCc);
+    const aeCcList = !testActive
+      ? Array.from(new Set(list.map((r) => String(r?.ae_email || '').trim().toLowerCase()).filter((e) => e.includes('@'))))
+      : [];
     const toList = Array.from(new Set([...(baseProfile.toList || []), ...extraTo]));
-    const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...extraCc])).filter((e) => !toList.includes(e));
+    const ccList = Array.from(new Set([...(baseProfile.ccList || []), ...aeCcList, ...extraCc])).filter((e) => !toList.includes(e));
 
     const liveBaseProfile = testActive ? this.getEmailProfile('pickup_debit_claim', false) : null;
     const livePreviewTo = testActive
@@ -4890,14 +5045,23 @@ export const notificationService = {
       </div>
     `;
 
-    const res = await fetch('/api/send-email', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const rejectPlainText = [
+      subject,
+      `Customer / Store: ${customerLabel}`,
+      `Rejection Reason: ${rejectionReason}`,
+      ...(notes ? [`Details: ${notes}`] : []),
+      ...list.map((r, idx) => `${idx + 1}. ${r.rma_number || ''} — ${r.name || 'Item'} (${r.quantity || r.total_quantity || 1} ${r.unit_name || 'pc'})`)
+    ].join('\n');
+
+    const emailResult = await this._postSendEmail(
+      {
+        from: config.senderEmail,
+        fromName: testActive ? `[TEST] ${config.senderName}` : config.senderName,
         to: toList.join(', '),
-        cc: ccList.join(', '),
+        cc: ccList,
         subject,
         html,
+        text: rejectPlainText,
         emailType: 'customer_claim_rejected',
         sandboxEmail,
         externalRecipientContext: {
@@ -4921,29 +5085,31 @@ export const notificationService = {
             supplierCcList: []
           }
         } : {})
-      })
-    });
-    const emailResult = await res.json().catch(() => ({ success: res.ok }));
+      },
+      { label: 'Customer claim rejected email' }
+    );
 
     const totalRejectQty = list.reduce((sum, r) => sum + (Number(r?.quantity || r?.total_quantity) || 1), 0);
-    const smsResult = await this._attemptExternalSmsFallback({
-      partyType: 'customer',
-      partyName: customerLabel,
-      emailType: 'customer_claim_rejected',
-      externalTo: extraTo,
-      externalCc: extraCc,
-      phone: customerContactPhone,
-      reports: list,
-      eventType: 'customer_claim_rejected',
-      templateData: {
-        rmaNumber: first?.rma_number || 'RMA',
-        itemCount: list.length,
-        qtySummary: `${totalRejectQty} pcs`,
-        rejectionReason
-      },
-      rmaNumber: first?.rma_number || '',
-      isTestMode: testActive
-    });
+    const smsResult = !isLiveRecordInGlobalTest
+      ? await this._attemptExternalSmsFallback({
+          partyType: 'customer',
+          partyName: customerLabel,
+          emailType: 'customer_claim_rejected',
+          externalTo: extraTo,
+          externalCc: extraCc,
+          phone: customerContactPhone,
+          reports: list,
+          eventType: 'customer_claim_rejected',
+          templateData: {
+            rmaNumber: first?.rma_number || 'RMA',
+            itemCount: list.length,
+            qtySummary: `${totalRejectQty} pcs`,
+            rejectionReason
+          },
+          rmaNumber: first?.rma_number || '',
+          isTestMode: testActive
+        })
+      : null;
 
     return smsResult ? { ...emailResult, smsResult } : emailResult;
   },
