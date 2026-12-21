@@ -496,7 +496,8 @@ test.describe('Suite 10: Prompt 8A Comprehensive QA (QR Toggle & Print Isolation
         .last();
       await expect(followModal).toBeVisible({ timeout: 10_000 });
       await expect(followModal.getByRole('button', { name: /Send Follow-Up/i })).toHaveCount(0);
-      await expect(followModal.getByRole('button', { name: /Case Close/i })).toBeVisible();
+      await followModal.getByRole('button', { name: /Advanced \/ Manual Case Close/i }).click();
+      await expect(followModal.getByRole('button', { name: /^Case Close$/i })).toBeVisible();
       await page.locator('button[aria-label="Close supplier follow-up modal"]').click();
       await expect(followModal).toBeHidden();
       await quickModal.getByRole('button', { name: /Done \/ Close/i }).click();

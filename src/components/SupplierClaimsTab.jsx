@@ -79,6 +79,12 @@ import {
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 import { resolveLinkedResolutionPair } from '../utils/resolutionPriceGuard';
+import {
+  useExternalEmailDeliveryStatus,
+  getPartyDeliverySummary,
+  getEffectiveDeliveryState,
+  computeSlaScheduleSummary
+} from '../utils/emailDeliveryTransparency';
 
 export default function SupplierClaimsTab({
   reportsList = [],
@@ -106,6 +112,9 @@ export default function SupplierClaimsTab({
   onCloneToTestMode = null
 }) {
   const isDesktopMd = useIsDesktopMd();
+  const { extConfig: supplierExtEmailConfig, followUpConfig: supplierFollowUpCfg } = useExternalEmailDeliveryStatus(isTestMode);
+  const supplierDeliverySummary = getPartyDeliverySummary(supplierExtEmailConfig, 'supplier');
+  const step2DeliveryState = getEffectiveDeliveryState(supplierExtEmailConfig, 'supplier', 'supplier_followup');
   const effectiveArchiveReport = onRequestArchiveReport || onArchiveReport;
   const effectiveBulkArchiveReports = onRequestBulkArchiveReports || onBulkArchiveReports;
   const [selectedSupplier, setSelectedSupplier] = useState('All');
@@ -702,6 +711,17 @@ export default function SupplierClaimsTab({
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
               Bundle damaged/defective merchandise by vendor to issue consolidated <strong>Return to Vendor (RTV) Debit Claims</strong>. All claims are automatically synced to database.
             </p>
+            <div
+              data-testid="supplier-external-delivery-strip"
+              className={`mt-2 inline-flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1 rounded-xl border text-[10.5px] font-bold ${
+                supplierDeliverySummary.tone === 'emerald'
+                  ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                  : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200'
+              }`}
+            >
+              <span className="font-black uppercase tracking-wide">{supplierDeliverySummary.badgeText}</span>
+              <span className="opacity-85 font-semibold">{supplierDeliverySummary.detailText}</span>
+            </div>
           </div>
         </div>
 
@@ -1352,7 +1372,7 @@ export default function SupplierClaimsTab({
                         </td>
 
                         {/* Vendor / Supplier & Warehouse Bin */}
-                        <td className="py-2.5 px-1 min-w-[115px] max-w-[180px] align-top" onClick={(e) => e.stopPropagation()}>
+                        <td className="py-2.5 px-1.5 min-w-[145px] max-w-[215px] align-top" onClick={(e) => e.stopPropagation()}>
                           <div className="space-y-0.5">
                             <div
                               className={`font-bold leading-snug line-clamp-2 break-words ${isPlaceholderSupplier(res.supplier) ? 'text-amber-700 dark:text-amber-400' : 'text-slate-800 dark:text-slate-200'}`}
@@ -1375,18 +1395,18 @@ export default function SupplierClaimsTab({
                               <button
                                 type="button"
                                 onClick={() => setFollowUpModalReport(r)}
-                                className="text-[10px] font-mono text-slate-500 hover:text-indigo-700 dark:text-slate-400 dark:hover:text-indigo-300 hover:underline cursor-pointer break-all line-clamp-1 text-left"
+                                className="text-[10px] font-mono text-slate-600 hover:text-indigo-700 dark:text-slate-300 dark:hover:text-indigo-300 hover:underline cursor-pointer break-all line-clamp-2 text-left leading-tight"
                                 title={`Edit Supplier Email (${rowParty.toEmails[0]})`}
                               >
                                 📧 {rowParty.toEmails[0]}
                               </button>
                             ) : (
-                              <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 break-all line-clamp-1 block">
+                              <span className="text-[10px] font-mono text-slate-600 dark:text-slate-300 break-all line-clamp-2 block leading-tight">
                                 📧 {rowParty.toEmails[0]}
                               </span>
                             )}
                           </div>
-                          <div className="text-[10px] text-slate-400 font-mono mt-0.5 line-clamp-1" title={normalizeWarehouseLocation(r.warehouse_location, r)}>
+                          <div className="text-[10px] text-slate-400 font-mono mt-0.5 line-clamp-2 leading-tight" title={normalizeWarehouseLocation(r.warehouse_location, r)}>
                             <span className="text-slate-600 dark:text-slate-300 font-semibold">{normalizeWarehouseLocation(r.warehouse_location, r)}</span>
                             {r.batch_lot_number && (
                               <span className="text-purple-600 dark:text-purple-400 font-bold ml-1.5">• Lot: {r.batch_lot_number}</span>
@@ -1416,7 +1436,7 @@ export default function SupplierClaimsTab({
                         </td>
 
                         {/* Disposition, Reorder Status & SLA Countdown */}
-                        <td className="py-2.5 px-1 w-[112px] max-w-[122px] align-top">
+                        <td className="py-2.5 px-1.5 min-w-[142px] max-w-[178px] align-top">
                           <div className="space-y-1">
                             <span className={`px-1.5 py-0.5 rounded-lg text-[9.5px] font-extrabold border inline-block leading-tight shadow-2xs ${outcome.badgeColor}`}>
                               {outcome.label}
@@ -1437,11 +1457,40 @@ export default function SupplierClaimsTab({
                                 </div>
                               );
                             })()}
-                            {wf.isCountdownActive && !wf.isClosed && (
-                              <div className="text-[10px] font-mono font-bold text-amber-700 dark:text-amber-300">
-                                {wf.step2.text}
-                              </div>
-                            )}
+                            {wf.isCountdownActive && !wf.isClosed && (() => {
+                              const slaHint = computeSlaScheduleSummary(wf, supplierFollowUpCfg);
+                              const rowHasEmail = rowParty.toEmails.length > 0;
+                              const rowExtActive = step2DeliveryState.effectiveExternalOn && rowHasEmail;
+                              return (
+                                <div className="space-y-0.5">
+                                  <div className="flex items-center flex-wrap gap-1">
+                                    <span className="text-[10px] font-mono font-bold text-amber-700 dark:text-amber-300">
+                                      {wf.step2.text}
+                                    </span>
+                                    <span
+                                      className={`px-1 py-0.25 rounded text-[8.5px] font-black uppercase border ${
+                                        rowExtActive
+                                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
+                                          : 'bg-amber-50 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700'
+                                      }`}
+                                      title={rowExtActive ? 'Step 2 notice will email supplier + internal team' : 'Step 2 notice will email internal team only'}
+                                    >
+                                      {rowExtActive ? 'Ext ON' : 'Int Only'}
+                                    </span>
+                                  </div>
+                                  {slaHint?.step2Compact && (
+                                    <div className="text-[9.5px] font-semibold text-slate-600 dark:text-slate-300 leading-tight">
+                                      {slaHint.step2Compact}
+                                    </div>
+                                  )}
+                                  {slaHint?.autoDisposeCompact && (
+                                    <div className="text-[9px] font-mono text-slate-500 dark:text-slate-400 leading-tight">
+                                      {slaHint.autoDisposeCompact}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
                             {wf.sentCount > 0 && (
                               <div
                                 className="text-[9.5px] font-mono font-bold text-indigo-700 dark:text-indigo-300"
@@ -1906,9 +1955,28 @@ export default function SupplierClaimsTab({
                       {reorderInfo.isReordered ? '✓ Reordered' : 'Reorder: Pending'}
                       {reorderInfo.poNumber ? ` (${reorderInfo.poNumber})` : ''}
                     </span>
-                    {wf.isCountdownActive && !wf.isClosed && (
-                      <span className="text-[10px] font-mono font-bold text-amber-700 dark:text-amber-300">{wf.step2.text}</span>
-                    )}
+                    {wf.isCountdownActive && !wf.isClosed && (() => {
+                      const slaHint = computeSlaScheduleSummary(wf, supplierFollowUpCfg);
+                      const rowExtActive = step2DeliveryState.effectiveExternalOn && rowParty.toEmails.length > 0;
+                      return (
+                        <div className="w-full flex flex-wrap items-center gap-1.5 text-[10px]">
+                          <span className="font-mono font-bold text-amber-700 dark:text-amber-300">{wf.step2.text}</span>
+                          <span className={`px-1.5 py-0.25 rounded text-[8.5px] font-black uppercase border ${
+                            rowExtActive
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
+                              : 'bg-amber-50 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700'
+                          }`}>
+                            {rowExtActive ? 'External ON' : 'Internal Only'}
+                          </span>
+                          {slaHint?.step2Compact && (
+                            <span className="font-semibold text-slate-600 dark:text-slate-300">• {slaHint.step2Compact}</span>
+                          )}
+                          {slaHint?.autoDisposeCompact && (
+                            <span className="font-mono text-slate-500 dark:text-slate-400">• {slaHint.autoDisposeCompact}</span>
+                          )}
+                        </div>
+                      );
+                    })()}
                     {r.reason && (
                       <span className="px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[9.5px] font-bold">
                         {r.reason}

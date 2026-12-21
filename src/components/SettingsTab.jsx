@@ -75,6 +75,10 @@ import SupplierDirectoryModal from './SupplierDirectoryModal';
 import ExternalEmailDeliveryCard from './ExternalEmailDeliveryCard';
 import WeeklySupplierReportCard from './WeeklySupplierReportCard';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
+import {
+  useExternalEmailDeliveryStatus,
+  getEffectiveDeliveryState
+} from '../utils/emailDeliveryTransparency';
 
 export default function SettingsTab({ 
   isTestMode, 
@@ -266,6 +270,9 @@ export default function SettingsTab({
   const [isTestingSms, setIsTestingSms] = useState(false);
 
   const [followUpConfig, setFollowUpConfig] = useState(() => notificationService.getDailyFollowUpConfig());
+  const { extConfig: liveExtEmailConfig } = useExternalEmailDeliveryStatus(isTestMode);
+  const step2ExtState = getEffectiveDeliveryState(liveExtEmailConfig, 'supplier', 'supplier_followup');
+  const autoDisposeExtState = getEffectiveDeliveryState(liveExtEmailConfig, 'supplier', 'rma_auto_disposed');
   const followUpDirtyRef = React.useRef(false);
   const [isSavingFollowUpConfig, setIsSavingFollowUpConfig] = useState(false);
   const [followUpConfigFeedback, setFollowUpConfigFeedback] = useState(null);
@@ -2950,7 +2957,7 @@ export default function SettingsTab({
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
             <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
@@ -2962,20 +2969,7 @@ export default function SettingsTab({
                 }}
                 className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
               />
-              <span>Auto-Send Step 2 Window Notice &amp; Auto-Dispose (10-Day SLA)</span>
-            </label>
-            <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
-              <input
-                type="checkbox"
-                aria-label="Customer Hub Default Follow-Up Enabled"
-                checked={Boolean(followUpConfig.customerFollowUpDefaultEnabled)}
-                onChange={(e) => {
-                  followUpDirtyRef.current = true;
-                  setFollowUpConfig((p) => ({ ...p, customerFollowUpDefaultEnabled: e.target.checked }));
-                }}
-                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-              />
-              <span>Default Follow-Up ON for Customer Hub RMAs</span>
+              <span>Auto-Send Step 2 Window Notice &amp; Auto-Dispose (Supplier RTV 10-Day SLA)</span>
             </label>
             <label className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200">
               <span>Auto-Send Time (Asia/Manila):</span>
@@ -2990,6 +2984,46 @@ export default function SettingsTab({
                 className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-xs text-slate-900 dark:text-white"
               />
             </label>
+          </div>
+
+          <div
+            data-testid="sla-external-delivery-crosslink"
+            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-slate-600 dark:text-slate-300">
+                Applies to Supplier RTV claims only (Customer Hub uses Stage B/C/D milestones).
+              </span>
+              <span className="inline-flex items-center gap-1 font-bold text-slate-700 dark:text-slate-200">
+                <span>Step 2:</span>
+                <span className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-black uppercase border ${
+                  step2ExtState.effectiveExternalOn
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
+                    : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
+                }`}>
+                  {step2ExtState.shortLabel}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1 font-bold text-slate-700 dark:text-slate-200">
+                <span>Auto-Dispose:</span>
+                <span className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-black uppercase border ${
+                  autoDisposeExtState.effectiveExternalOn
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
+                    : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
+                }`}>
+                  {autoDisposeExtState.shortLabel}
+                </span>
+              </span>
+            </div>
+            {!isTestMode && (
+              <button
+                type="button"
+                onClick={() => setActiveSettingsSubTab('emails')}
+                className="text-[10.5px] font-black text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer whitespace-nowrap"
+              >
+                Manage in Email &amp; Recipients →
+              </button>
+            )}
           </div>
 
           <EmailRecipientsEditor

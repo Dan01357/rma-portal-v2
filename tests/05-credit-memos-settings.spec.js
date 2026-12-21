@@ -348,8 +348,9 @@ test.describe('Suite 05: Single & Consolidated Credit Memos (US Letter B&W, VAT,
       await expect(page.locator('input[aria-label="Follow-Up Auto-Send Time (Asia/Manila HH:mm)"]')).toHaveValue('13:00');
       await expect(page.locator('input[aria-label="Auto Daily Matrix Email Enabled"]')).toBeVisible();
       await expect(page.locator('input[aria-label="Include All Records (Start to Finish)"]')).toBeChecked();
-      await expect(page.locator('input[aria-label="Auto Daily Follow-Up Enabled"]')).toBeVisible();
-      await expect(page.locator('input[aria-label="Customer Hub Default Follow-Up Enabled"]')).toBeChecked();
+      await expect(page.locator('input[aria-label="Auto Step 2 & Auto-Dispose Enabled"]')).toBeVisible();
+      await expect(page.locator('input[aria-label="Customer Hub Default Follow-Up Enabled"]')).toHaveCount(0);
+      await expect(page.getByTestId('sla-external-delivery-crosslink')).toBeVisible();
       await expect(page.locator('input[aria-label="Test Mode Simulated Day Interval Seconds"]')).toBeVisible();
       await expect(page.locator('input[aria-label="Test Mode Automated Cron Sweep Enabled"]')).toBeVisible();
 

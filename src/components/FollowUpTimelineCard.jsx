@@ -4,9 +4,14 @@ import {
   computeFourStepWorkflow,
   formatDurationCompact
 } from '../utils/followUpWorkflow';
-import { notificationService, SETTINGS_SYNC_EVENT } from '../services/notificationService';
+import { notificationService } from '../services/notificationService';
 import { supplierDirectoryService } from '../services/supplierDirectoryService';
 import { isTestRecord } from '../utils/rmaHelpers';
+import {
+  useExternalEmailDeliveryStatus,
+  getEffectiveDeliveryState,
+  computeSlaScheduleSummary
+} from '../utils/emailDeliveryTransparency';
 
 /**
  * Reusable Full 4-Step + 10-Calendar-Day (Day 0..Day 10) Timeline Card for a single-item RMA.
@@ -26,19 +31,10 @@ export default function FollowUpTimelineCard({
 }) {
   const [isCardExpanded, setIsCardExpanded] = useState(!defaultCollapsed);
   const [isDaysExpanded, setIsDaysExpanded] = useState(Boolean(defaultExpanded));
-  const [cfg, setCfg] = useState(() => notificationService.getDailyFollowUpConfig());
+  const modeIsTest = Boolean(report && isTestRecord(report));
+  const { extConfig, followUpConfig: cfg } = useExternalEmailDeliveryStatus(modeIsTest);
   const [nowTick, setNowTick] = useState(() => new Date());
   const [dirEntries, setDirEntries] = useState(() => (Array.isArray(directory) ? directory : []));
-
-  useEffect(() => {
-    const sync = () => setCfg(notificationService.getDailyFollowUpConfig());
-    window.addEventListener(SETTINGS_SYNC_EVENT, sync);
-    window.addEventListener('storage', sync);
-    return () => {
-      window.removeEventListener(SETTINGS_SYNC_EVENT, sync);
-      window.removeEventListener('storage', sync);
-    };
-  }, []);
 
   useEffect(() => {
     if (Array.isArray(directory)) {
@@ -86,6 +82,13 @@ export default function FollowUpTimelineCard({
   const customerBranchLabel = (report?.store_branch && report.store_branch !== 'Direct Return')
     ? report.store_branch
     : (report?.reporter_name || report?.reported_by || '');
+
+  const step2Delivery = getEffectiveDeliveryState(extConfig, 'supplier', 'supplier_followup');
+  const pickupDebitDelivery = getEffectiveDeliveryState(extConfig, 'supplier', 'pickup_debit_claim');
+  const pickupReplDelivery = getEffectiveDeliveryState(extConfig, 'supplier', 'pickup_replacement');
+  const driverPickupExternalOn = pickupDebitDelivery.effectiveExternalOn || pickupReplDelivery.effectiveExternalOn;
+  const autoDisposeDelivery = getEffectiveDeliveryState(extConfig, 'supplier', 'rma_auto_disposed');
+  const slaSummary = computeSlaScheduleSummary(wf, cfg);
 
   const getBadgeClasses = (state) => {
     switch (state) {
@@ -147,23 +150,104 @@ export default function FollowUpTimelineCard({
       {isCardExpanded && (
         <>
 
-      {/* Active Follow-Up Email Routing Indicator */}
-      <div className={`px-2.5 py-1.5 rounded-xl border text-[10.5px] font-semibold flex flex-wrap items-center justify-between gap-2 ${
-        isInternalPending
-          ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200'
-          : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
-      }`}>
+      {/* Active Follow-Up Email Routing Indicator (Reflects Actual External Email Policy) */}
+      <div
+        data-testid="followup-timeline-routing-banner"
+        className={`px-2.5 py-1.5 rounded-xl border text-[10.5px] font-semibold flex flex-wrap items-center justify-between gap-2 ${
+          !isSupplierStream || isInternalPending
+            ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200'
+            : step2Delivery.effectiveExternalOn
+              ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+              : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-950 dark:text-amber-200'
+        }`}
+      >
         <span className="inline-flex items-center gap-1.5 min-w-0">
-          <Mail className="w-3.5 h-3.5 shrink-0 text-indigo-500" />
+          <Mail className="w-3.5 h-3.5 shrink-0 opacity-80" />
           <span className="break-words">
             {!isSupplierStream
               ? `Routing (Customer Return${customerBranchLabel ? ` • ${customerBranchLabel}` : ''}): Internal Finance & Warehouse Team`
               : isInternalPending
-                ? `Routing (${wf.party.supplierName}): Internal Employees Only (Supplier Email Pending)`
-                : `Follow-Up TO (${wf.party.supplierName}): ${activeEmails.join(', ')} (+ Internal CCs)`}
+                ? `Routing (${wf.party.supplierName}): Internal Team Only (Supplier Email Pending)`
+                : step2Delivery.effectiveExternalOn
+                  ? `External + Internal ON (${wf.party.supplierName}): TO ${activeEmails.join(', ')} (+ Internal CCs)`
+                  : `Internal Team Only (Step 2 External OFF in Settings) • Intended Supplier (${wf.party.supplierName}): ${activeEmails.join(', ')}`}
           </span>
         </span>
+        {isSupplierStream && (
+          <span
+            data-testid="followup-step2-delivery-pill"
+            className={`px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase border shrink-0 ${
+              step2Delivery.effectiveExternalOn && !isInternalPending
+                ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
+                : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
+            }`}
+          >
+            {isInternalPending ? 'Internal Only (No Email)' : step2Delivery.shortLabel}
+          </span>
+        )}
       </div>
+
+      {/* At-a-Glance Email & SLA Milestones (Visible on Day 0 without clicking Expand) */}
+      {isSupplierStream && slaSummary && (
+        <div
+          data-testid="followup-email-milestones-strip"
+          className="grid grid-cols-1 sm:grid-cols-3 gap-1.5"
+        >
+          <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-0.5">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[9.5px] font-black uppercase text-slate-500 dark:text-slate-400">
+                Step 2 (RMASTATUS)
+              </span>
+              <span className={`px-1.5 py-0.25 rounded-full text-[8.5px] font-black uppercase border ${
+                step2Delivery.effectiveExternalOn && !isInternalPending
+                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
+                  : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
+              }`}>
+                {step2Delivery.effectiveExternalOn && !isInternalPending ? 'External ON' : 'Internal Only'}
+              </span>
+            </div>
+            <div className="text-[10.5px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
+              {slaSummary.step2Label}
+            </div>
+          </div>
+
+          <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-0.5">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[9.5px] font-black uppercase text-slate-500 dark:text-slate-400">
+                Driver Pickup Email
+              </span>
+              <span className={`px-1.5 py-0.25 rounded-full text-[8.5px] font-black uppercase border ${
+                driverPickupExternalOn
+                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
+                  : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
+              }`}>
+                {driverPickupExternalOn ? 'External ON' : 'Internal Only'}
+              </span>
+            </div>
+            <div className="text-[10.5px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
+              {wf.isPickedUp ? wf.step3.dateDisplay : 'Sent when driver signs pickup'}
+            </div>
+          </div>
+
+          <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-0.5">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[9.5px] font-black uppercase text-slate-500 dark:text-slate-400">
+                Auto-Dispose (&gt;10d)
+              </span>
+              <span className={`px-1.5 py-0.25 rounded-full text-[8.5px] font-black uppercase border ${
+                autoDisposeDelivery.effectiveExternalOn
+                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
+                  : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
+              }`}>
+                {autoDisposeDelivery.shortLabel}
+              </span>
+            </div>
+            <div className="text-[10.5px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
+              {slaSummary.autoDisposeLabel}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Live Accelerated Test Countdown Strip (only when Test Speed active & ticket open) */}
       {wf.isAcceleratedTestSla && wf.isCountdownActive && (

@@ -69,6 +69,11 @@ import {
   compareRmaNumbers
 } from '../utils/rmaHelpers';
 import { resolveLinkedResolutionPair } from '../utils/resolutionPriceGuard';
+import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
+import {
+  useExternalEmailDeliveryStatus,
+  getPartyDeliverySummary
+} from '../utils/emailDeliveryTransparency';
 
 export default function CustomerHubTab({
   reportsList = [],
@@ -106,6 +111,9 @@ export default function CustomerHubTab({
   externalStatusFilter = null,
   onCloneToTestMode = null
 }) {
+  const isDesktopMd = useIsDesktopMd();
+  const { extConfig: customerExtEmailConfig } = useExternalEmailDeliveryStatus(isTestMode);
+  const customerDeliverySummary = getPartyDeliverySummary(customerExtEmailConfig, 'customer');
   const isViewer = currentUser?.role === 'viewer';
   const canOperateWorkflow = Boolean(currentUser?.role && !isViewer);
   const canUpdateItemDetails = ['super_admin', 'admin', 'inventory_staff'].includes(currentUser?.role);
@@ -1150,6 +1158,17 @@ export default function CustomerHubTab({
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug">
             Process store &amp; branch merchandise returns, billing document matching, and consolidated <strong>Customer Credit Memos</strong>.
           </p>
+          <div
+            data-testid="customer-external-delivery-strip"
+            className={`mt-2 inline-flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1 rounded-xl border text-[10.5px] font-bold ${
+              customerDeliverySummary.tone === 'emerald'
+                ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200'
+            }`}
+          >
+            <span className="font-black uppercase tracking-wide">{customerDeliverySummary.badgeText}</span>
+            <span className="opacity-85 font-semibold">{customerDeliverySummary.detailText}</span>
+          </div>
         </div>
       </div>
 
@@ -1432,6 +1451,91 @@ export default function CustomerHubTab({
       /* ROWS / TABLE VIEW: WITH SORTABLE COLUMNS & LIGHTBOX PHOTOS   */
       /* ============================================================ */
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-x-clip shadow-xs">
+        {!isDesktopMd ? (
+          <div className="divide-y divide-slate-200 dark:divide-slate-800" data-testid="customer-hub-mobile-cards">
+            {paginatedReports.map((item, idx) => {
+              const serialNum = (reportsCurrentPage - 1) * reportsPageSize + idx + 1;
+              const rowKeyId = item.id || item.rma_number;
+              const isSelected = selectedReportIds.has(rowKeyId);
+              const { matchedProduct, price, total } = resolveCustomerItemPricing(item);
+              const resolvedName = (item.name && !item.name.toLowerCase().startsWith('unidentified'))
+                ? item.name
+                : (matchedProduct?.name || item.name || `Unidentified (${item.barcode})`);
+              const resolvedSku = item.code || item.sku || matchedProduct?.code || matchedProduct?.sku || '';
+              const outcome = formatFourChoiceOutcome(item);
+              const stageInfo = getCustomerHubStageDisplay(item, outcome);
+              const cp = item.ai_document_metadata?.customer_pickup || {};
+              const branchLabel = cp.destination_name || ((item.store_branch && item.store_branch !== 'Direct Return') ? item.store_branch : (item.reporter_name || item.reported_by || 'Direct Customer Return'));
+              const { primaryAction, menuItems } = buildCustomerRowActions(item, outcome);
+              return (
+                <div
+                  key={rowKeyId || idx}
+                  onClick={() => onInspectTriage && onInspectTriage(item)}
+                  className={`p-3.5 space-y-2.5 cursor-pointer transition-colors ${
+                    isSelected ? 'bg-blue-50/70 dark:bg-blue-950/30' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={() => toggleSelectReport(rowKeyId)}
+                        className="w-4 h-4 rounded text-blue-600 border-slate-300 dark:border-slate-600 shrink-0"
+                      />
+                      <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-black text-slate-600 dark:text-slate-300 shrink-0">
+                        #{serialNum}
+                      </span>
+                      <span className="font-mono font-black text-xs text-slate-900 dark:text-white truncate">
+                        {item.rma_number}
+                      </span>
+                    </div>
+                    <span className="font-mono font-black text-xs text-slate-900 dark:text-white shrink-0">
+                      ₱{Number(total || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+
+                  <div className="space-y-0.5">
+                    <div className="font-bold text-xs text-slate-900 dark:text-white leading-snug break-words">
+                      {resolvedName}
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300 font-semibold break-words">
+                      {branchLabel}
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-2 gap-y-0.5">
+                      <span>SKU: {resolvedSku || 'Unassigned'}</span>
+                      <span>• Qty: {item.quantity || 1} {item.unit_name || 'pc'}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border leading-tight ${stageInfo.badgeColor}`}>
+                      {stageInfo.label}
+                    </span>
+                    {item.reason && (
+                      <span className="px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[9.5px] font-bold">
+                        {item.reason}
+                      </span>
+                    )}
+                    {price <= 0 && (
+                      <span className="px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-700 text-[9.5px] font-black">
+                        Missing Price
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
+                    <TableRowActionsMenu
+                      primaryAction={primaryAction}
+                      menuItems={menuItems}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -1910,6 +2014,7 @@ export default function CustomerHubTab({
             </tbody>
           </table>
         </div>
+        )}
 
         {/* Floating Bulk Action Bar for Return Reports Table */}
         {renderBulkActionBar()}

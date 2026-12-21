@@ -801,7 +801,7 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
 
   const step3 = {
     key: 'pickup_date',
-    label: 'Step 3 – Health Hazard, Finished Picked Up',
+    label: 'Step 3 – Pickup / Disposal',
     dateIso: pickedUpAtIso,
     dateYmd: pickedUpAtIso ? formatDateYmd(pickedUpAtIso) : '',
     dateDisplay: step3DateDisplay,

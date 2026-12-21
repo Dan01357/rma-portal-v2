@@ -32,6 +32,10 @@ import {
 } from '../utils/rmaHelpers';
 import { normalizePhMobileNumber, formatPhMobileDisplay } from '../utils/smsHelpers';
 import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
+import {
+  useExternalEmailDeliveryStatus,
+  getEffectiveDeliveryState
+} from '../utils/emailDeliveryTransparency';
 import EmailChipInput from './EmailChipInput';
 import CameraCaptureModal from './CameraCaptureModal';
 import PhotoQueueThumbnails from './PhotoQueueThumbnails';
@@ -130,6 +134,12 @@ export default function CustomerWarehouseReceiptModal({
   const firstPickup = first?.ai_document_metadata?.customer_pickup || {};
 
   const canUseAdminOverride = ['admin', 'super_admin'].includes(String(currentUser?.role || '').toLowerCase());
+  const { extConfig: receiptExtEmailConfig } = useExternalEmailDeliveryStatus(isTestMode);
+  const receiptDeliveryState = getEffectiveDeliveryState(
+    receiptExtEmailConfig,
+    'customer',
+    'customer_warehouse_arrival'
+  );
 
   const photoQueue = usePhotoUploadQueue({
     mode: 'upload',
@@ -1191,6 +1201,18 @@ export default function CustomerWarehouseReceiptModal({
               </div>
             )}
 
+            {!receiptDeliveryState.effectiveExternalOn && (
+              <div
+                data-testid="receipt-internal-only-banner"
+                className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200 flex items-start gap-2 text-[11px]"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+                <span>
+                  <strong>Internal Team Only ({receiptDeliveryState.reason}):</strong> Warehouse arrival confirmation will email internal staff only (no external customer email or SMS).
+                </span>
+              </div>
+            )}
+
             <div>
               <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                 Warehouse Receiving Notes (Optional)
@@ -1229,15 +1251,15 @@ export default function CustomerWarehouseReceiptModal({
                 {isSubmitting
                   ? 'Saving...'
                   : !analysis.allComplete && !finalizeShortage
-                    ? 'Save Incomplete & Email'
-                    : 'Confirm Arrival & Email'}
+                    ? (receiptDeliveryState.effectiveExternalOn ? 'Save Incomplete & Email' : 'Save Incomplete (Internal)')
+                    : (receiptDeliveryState.effectiveExternalOn ? 'Confirm Arrival & Email' : 'Confirm Arrival (Internal)')}
               </span>
               <span className="hidden sm:inline">
                 {isSubmitting
                   ? 'Saving...'
                   : !analysis.allComplete && !finalizeShortage
-                    ? 'Save Incomplete Arrival & Send Email'
-                    : 'Confirm Received at Warehouse & Send Email'}
+                    ? (receiptDeliveryState.effectiveExternalOn ? 'Save Incomplete Arrival & Send Email' : 'Save Incomplete Arrival (Internal Email Only)')
+                    : (receiptDeliveryState.effectiveExternalOn ? 'Confirm Received at Warehouse & Send Email' : 'Confirm Received at Warehouse (Internal Email Only)')}
               </span>
             </button>
           </div>

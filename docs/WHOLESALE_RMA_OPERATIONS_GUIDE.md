@@ -1083,3 +1083,18 @@ All emailed PDF attachments across the system — **Supplier Debit Claim** (`Deb
    - `dailyFollowUpHandler.js` executes an ultra-lightweight **Phase 0 2-key preflight** (`daily_followup_config` + `daily_followup_last_completed_pht_date`, ~300 bytes) before reading directories or `rma_reports`, reducing skipped 15-minute cron ticks to **~4.3 MB/month** (<0.1% of 5 GB).
    - `imapReplySyncHandler.js` defers `email_reply_sync_logs` reads to non-idle ticks and replaces `SELECT *` with explicit column projection (**~115 MB/month** at 15-minute intervals).
    - **Recommended `cron-job.org` Intervals:** **Every 15 minutes** for Daily Follow-Up & Test SLA and **Every 15 minutes** for IMAP Reply Sync (~120 MB/month combined, ~2.4% of Supabase Free Tier).
+
+---
+
+## 2026-12-21B Operational Updates: Zero-Egress Email & SLA Transparency UX (Item #88)
+1. **Zero-Egress Delivery State Indicators (`src/utils/emailDeliveryTransparency.js`):**
+   - All External Email Delivery indicators (`External ON` vs. `Internal Only`) and Day-0 SLA schedule hints derive 100% synchronously from already-loaded row data + cached `notificationService.getExternalEmailConfig()` / `getDailyFollowUpConfig()` (listening to `SETTINGS_SYNC_EVENT`) with **zero extra Supabase queries**.
+   - **Hero Delivery Strips:** Both `Supplier Claims (RTV)` and `Customer Returns & Credit Memo Hub` display a live summary banner showing how many external email types are enabled vs. Internal Only (e.g., `Step 2`, `Driver Pickup`, `Auto-Dispose`, `Dispatch`, `Arrival`, `Credit Memo`).
+   - **Truthful Modal Routing & CTAs:** `FollowUpTimelineCard`, `SupplierFollowUpModal`, `CustomerPickupDispatchModal`, `CustomerWarehouseReceiptModal`, and `SimpleSupplierRtvWizardModal` dynamically display amber `Internal Team Only` notices and adjust primary submit labels / SMS hints whenever the relevant external email type is OFF in **System Settings → Email & Recipients**.
+2. **Day-0 SLA Schedule Clarity & Plain Operational Labels:**
+   - `SupplierClaimsTab` displays concise Day-0 next-email & Auto-Dispose hints directly under `Day X of 10` (`Step 2: <date> <time>` + `Ext ON`/`Int Only` pill + `Auto-Dispose: <date>`) and widens `Vendor & Bin` / `Disposition & SLA` columns so vendor emails and bin labels do not clip prematurely.
+   - `FollowUpTimelineCard` displays a 3-milestone strip (**Step 2 (`RMASTATUS`)**, **Driver Pickup Email**, **Auto-Dispose (>10d)**) without requiring the operator to expand the 11-step table, and renames Step 3 to plain-English **`Step 3 – Pickup / Disposal`**.
+3. **Settings Cleanup, Modal Ergonomics & Mobile Parity:**
+   - Removed the dead/contradictory **`Default Follow-Up ON for Customer Hub RMAs`** checkbox from **System Settings → Schedules & 10-Day SLA** (Customer Hub uses Stage B/C/D milestones) and added a live `Step 2` / `Auto-Dispose` delivery cross-link button (`Manage in Email & Recipients →`).
+   - Moved `Case Close` inside `SupplierFollowUpModal` behind a collapsed **`Advanced / Manual Case Close`** disclosure (removing the duplicate literal `✓`) so the modal footer has one primary action (`Save Supplier & Email`) alongside `Cancel`.
+   - Fixed Consolidated Multi-RMA copy in `SimpleSupplierRtvWizardModal` (plural `"What do you want to do with these N items?"`, hiding single-item `Expiry Date`), and added responsive `< md` mobile cards to `CustomerHubTab` matching `SupplierClaimsTab` parity.

@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-21T03:13:50.499Z
+Generated At: 2026-12-21T04:52:55.849Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -205,6 +205,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── ebb55c0732b53c95b7d75446b5ef37d1f6ca978395e2801536ae0db1af5dc20d.json
 │   │   │   │   │   │           ├── ec058eb30c748e462035f46b8522ae81a606ccfd6cf325fc18528857d3ab4938.json
 │   │   │   │   │   │           ├── edd4c6772d7bc7ea0429c26cd6eb7d75b016e9dc4945b3b3176000dc584f8179.json
+│   │   │   │   │   │           ├── ee19c7f6bbd4c71e15f1174358fb474c9dd211fb97e8ec86dcfab67e78116ad9.json
 │   │   │   │   │   │           ├── f0b18fd1ea65488a1105be64e8c6213726bd7d59056d12e1188158e23537719a.json
 │   │   │   │   │   │           ├── f3ff5f0844f7753ff622fe47b8a1a52c413776510ee59b7976d5d189209eb223.json
 │   │   │   │   │   │           ├── f733aeddffa8dc7048bc2fea0b78f6231b6e6a460be055475aed1c328fe38643.json
@@ -346,6 +347,7 @@ rma-portal-v2/
 │   │   │   │   ├── customerDirectoryHelpers.js
 │   │   │   │   ├── customStickerCanvas.js
 │   │   │   │   ├── deviceFingerprint.js
+│   │   │   │   ├── emailDeliveryTransparency.js
 │   │   │   │   ├── exportAuditMatrixXlsx.js
 │   │   │   │   ├── exportCsv.js
 │   │   │   │   ├── exportLedgerXlsx.js
@@ -430,6 +432,7 @@ rma-portal-v2/
 │   │   ├── 16-batch-2026-12-09-verification.spec.js
 │   │   ├── 17-batch-2026-12-10-verification.spec.js
 │   │   ├── 18-batch-2026-12-11-verification.spec.js
+│   │   ├── 19-email-sla-transparency-ux.spec.js
 │   │   ├── 19-product-versioning-and-suppliers.spec.js
 │   │   ├── 20-batch-2026-12-12-verification.spec.js
 │   │   ├── 21-resend-initial-rma-email.spec.js
@@ -6080,6 +6083,14 @@ Each test scenario defines:
 - [ ] **TC-EMAIL-AUDIT-03 (Customer Hub Dispatch, Arrival, Reject & Invites):** Verify Customer Hub Dispatch, Warehouse Arrival, and Claim Rejected emails include `from`, `fromName`, `text`, Live `ae_email` CC, and zero Live-to-Test email leakage; verify Customer Portal Invite surfaces an error when `/api/send-email` returns HTTP 200 `{ success: false }`.
 - [ ] **TC-EGRESS-04 (2-Key Preflight & Deferred IMAP Logs):** Trigger `/api/send-email?action=daily-followup&respectSchedule=true` on a skipped tick and confirm `{ skipped: true, preflightOnly: true }` returns without querying Supplier/Customer Directories or `rma_reports`. Confirm idle IMAP sync ticks skip reading `email_reply_sync_logs`.
 
+---
+
+## 2026-12-21B Verification: Zero-Egress Email & SLA Transparency UX (Item #88)
+- [ ] **TC-UX-EMAIL-01 (Table Delivery Strips & Day-0 SLA Hints):** Open **Supplier Claims (RTV)** and **Customer Returns & Credit Memo Hub**. Confirm the top hero banner displays the live External Email Delivery status strip (`External ON` vs. `Internal Only`), and Supplier Claims Day-0 rows display `Step 2: <date> <time>`, `Ext ON`/`Int Only` pill, and `Auto-Dispose: <date>` with zero extra Supabase network requests.
+- [ ] **TC-UX-EMAIL-02 (Honest Timeline & Modal Delivery Banners):** Open an RMA with a supplier email while `Step 2` is set to `Internal Only` in Settings. Confirm `FollowUpTimelineCard` shows the 3-milestone strip (**Step 2**, **Driver Pickup**, **Auto-Dispose**), plain-English **`Step 3 – Pickup / Disposal`**, and an amber `Internal Team Only` routing banner instead of claiming external delivery. Verify `CustomerPickupDispatchModal`, `CustomerWarehouseReceiptModal`, and `SimpleSupplierRtvWizardModal` show matching `Internal Team Only` notices and adapted submit buttons.
+- [ ] **TC-UX-SETTINGS-03 (Dead Checkbox Removal & Cross-Link):** Open **System Settings → Schedules & 10-Day SLA**. Confirm `Default Follow-Up ON for Customer Hub RMAs` is removed, the Supplier-RTV-only scope note + live `Step 2` / `Auto-Dispose` delivery badges appear, and clicking **Manage in Email & Recipients →** switches directly to `ExternalEmailDeliveryCard`.
+- [ ] **TC-UX-MODAL-04 (Case Close Disclosure, Multi-RMA Copy & Mobile Customer Hub):** Verify `SupplierFollowUpModal` tucks `Case Close` behind collapsed **Advanced / Manual Case Close** with no duplicate `✓`; verify Consolidated Multi-RMA 4-Choice asks `"What do you want to do with these N items?"` without single-item `Expiry Date`; verify `CustomerHubTab` on `390×844` mobile renders stacked mobile cards with zero horizontal table clipping.
+
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
 --- START FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
@@ -6114,6 +6125,18 @@ Each test scenario defines:
 > - **Item #85 (2026-12-18):** **✅ FINISHED / COMPLETED** — Supplier Auto-Assignment (PO-First Priority), Supplier Split-Brain Single Source of Truth + Live Repair (14 rows including `RMA-2026-00165-B87VL`), and Processed-RMA Supplier Protection (Automated Overwrite Guards + UI Soft-Lock & Warning Override) — verified with zero-egress Playwright (`tests/34-supplier-po-priority-and-processed-lock.spec.js` & `tests/31-receiving-api-supplier-lookup.spec.js`, 2/2 passed), full unit suite (`tests/unit/*.test.mjs`, 0 failed suites including `receivingApiLookup.test.mjs` & `supplierIntegrityAndLock.test.mjs`), `npm run lint:undef` (0/163 errors), `npm run build`, and `graphify update .`.
 > - **Item #86 (2026-12-18):** **✅ FINISHED / COMPLETED** — Remove All Cards / Grid Cards Views & Enforce Strict RMA-Number Descending Default Sorting (100% client-side, zero Supabase egress impact): removed `Cards` / `Grid Cards` view modes, toggles, unused `localStorage` keys, and card-only bulk bars from `CustomerHubTab` (Live & Test Mode Sandbox), `SavedProductsTab`, and `ProductSearchTab` so Rows List tables render unconditionally across desktop & mobile inside `overflow-x-auto`; switched default sort on initial load & reload from `created_at` / `id` / `credit_issued_at` to `rma_number` descending via hardened `compareRmaNumbers` across `SupplierClaimsTab`, `CustomerHubTab`, `CreditMemosTab`, `DebitClaimsTab`, and `ArchiveAndTrashTab` — verified with zero-egress Playwright (`tests/35-remove-cards-and-rma-number-sort.spec.js` 2/2 Desktop & Mobile + `tests/19-product-versioning-and-suppliers.spec.js` 3/3), unit tests (`tests/unit/rmaNumberSorting.test.mjs` + `tests/unit/dailyFollowUpHandler.test.mjs`, 13/13 passed), `npm run lint:undef` (0/163 errors), `npm run build`, and `graphify update .`.
 > - **Item #87 (2026-12-21):** **✅ FINISHED / COMPLETED** — End-to-End Email Workflows Audit (Supplier RTV + Customer Hub) & Supabase Free-Tier Egress Protection: Day 0 (same-day submitted) one-time Step 2 (`RMASTATUS-...`) with zero-egress `catchUpRequestedAt` flag, Phase 0 2-key preflight (`daily_followup_config` + `daily_followup_last_completed_pht_date`) eliminating full directory loads on skipped cron ticks, deferred `email_reply_sync_logs` & strict column projection in `imapReplySyncHandler.js`, resilient `_postSendEmail()` across `notificationService.js`, merged internal recipients + non-silent `wizard-email-warning` in `SimpleSupplierRtvWizardModal`, fixed `sendCaseClosedThankYouEmail()` Live fallback/CCs, hardened Customer Hub Dispatch/Arrival/Reject/Invite delivery + `isLiveRecordInGlobalTest` leak guards — verified with zero-egress Playwright (`tests/36-email-workflows-audit-and-egress.spec.js` 2/2 + `tests/30-milestone-followup-and-auto-dispose-toggle.spec.js` 1/1), full unit test suite (140/140 passed), `npm run lint:undef` (0/163 errors), `npm run build`, and `graphify update .`.
+> - **Item #88 (2026-12-21):** **✅ FINISHED / COMPLETED** — Zero-Egress Email & SLA Transparency UX Overhaul across Supplier Claims (`SupplierClaimsTab`, `FollowUpTimelineCard`, `SupplierFollowUpModal`), Customer Hub (`CustomerHubTab`, `CustomerPickupDispatchModal`, `CustomerWarehouseReceiptModal`, `SimpleSupplierRtvWizardModal`), and System Settings (`SettingsTab`): synchronous `emailDeliveryTransparency.js` helper (0 extra Supabase queries), truthful External ON vs. Internal-Only banners/pills/CTAs across all tables & modals, Day-0 Step 2 & Auto-Dispose schedule hints + plain-English `Step 3 – Pickup / Disposal` label, removed dead/contradictory `Default Follow-Up ON for Customer Hub RMAs` checkbox + added cross-link to `Email & Recipients`, tucked `Case Close` behind collapsed `Advanced / Manual Case Close` (removing duplicate `✓`), fixed Consolidated Multi-RMA copy & hidden single-item expiry in 4-Choice wizard, widened `Vendor & Bin` / `Disposition & SLA` columns, and added responsive `< md` mobile cards on `CustomerHubTab` — verified with zero-egress Playwright (`tests/19-email-sla-transparency-ux.spec.js`, 2/2 Desktop & Mobile passed), `npm run build`, and `graphify update .`.
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-21 (Item #88 — SKIP)
+- **Status:** ✅ Verified via zero-egress Playwright (`tests/19-email-sla-transparency-ux.spec.js`, 2/2 Desktop `1440×900` & Mobile `390×844`), `npm run build` (`PROJECT_CONTEXT.txt` regenerated), and `graphify update .`
+
+### 88. Email & SLA Transparency UX Overhaul (Zero-Egress)
+- **Files Changed:** `src/utils/emailDeliveryTransparency.js`, `src/utils/followUpWorkflow.js`, `src/components/FollowUpTimelineCard.jsx`, `src/components/SettingsTab.jsx`, `src/components/SupplierClaimsTab.jsx`, `src/components/SupplierFollowUpModal.jsx`, `src/components/CustomerHubTab.jsx`, `src/components/CustomerPickupDispatchModal.jsx`, `src/components/CustomerWarehouseReceiptModal.jsx`, `src/components/SimpleSupplierRtvWizardModal.jsx`, `tests/19-email-sla-transparency-ux.spec.js`, `tests/05-credit-memos-settings.spec.js`, `tests/10-prompt8a-qa.spec.js`, `docs/PLAYWRIGHT_VERIFICATION_QUEUE.md`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`
+- **What to Verify with Playwright:**
+  1. **Desktop (`1440×900`):** `SupplierClaimsTab` shows `[data-testid="supplier-external-delivery-strip"]` + per-row Step 2 / Auto-Dispose schedule & `Ext ON`/`Int Only` badges; `FollowUpTimelineCard` displays `[data-testid="followup-timeline-routing-banner"]`, `[data-testid="followup-email-milestones-strip"]`, and `Step 3 – Pickup / Disposal` (zero `Health Hazard` jargon); `SupplierFollowUpModal` tucks `Case Close` under collapsed `Advanced / Manual Case Close` with no double `✓`; `SimpleSupplierRtvWizardModal` renders `[data-testid="wizard-external-delivery-strip"]` and plural `"What do you want to do with these N items?"` in Consolidated Multi-RMA mode; `CustomerHubTab` & `CustomerPickupDispatchModal` / `CustomerWarehouseReceiptModal` reflect live External vs. Internal-Only delivery; `SettingsTab` (`Schedules & 10-Day SLA`) has zero `Customer Hub Default Follow-Up Enabled` checkbox and displays `[data-testid="sla-external-delivery-crosslink"]`.
+  2. **Mobile (`390×844`):** `CustomerHubTab` renders `[data-testid="customer-hub-mobile-cards"]` (zero horizontal table clipping) with `[data-testid="customer-external-delivery-strip"]`.
 
 ---
 
@@ -8345,6 +8368,21 @@ All emailed PDF attachments across the system — **Supplier Debit Claim** (`Deb
    - `dailyFollowUpHandler.js` executes an ultra-lightweight **Phase 0 2-key preflight** (`daily_followup_config` + `daily_followup_last_completed_pht_date`, ~300 bytes) before reading directories or `rma_reports`, reducing skipped 15-minute cron ticks to **~4.3 MB/month** (<0.1% of 5 GB).
    - `imapReplySyncHandler.js` defers `email_reply_sync_logs` reads to non-idle ticks and replaces `SELECT *` with explicit column projection (**~115 MB/month** at 15-minute intervals).
    - **Recommended `cron-job.org` Intervals:** **Every 15 minutes** for Daily Follow-Up & Test SLA and **Every 15 minutes** for IMAP Reply Sync (~120 MB/month combined, ~2.4% of Supabase Free Tier).
+
+---
+
+## 2026-12-21B Operational Updates: Zero-Egress Email & SLA Transparency UX (Item #88)
+1. **Zero-Egress Delivery State Indicators (`src/utils/emailDeliveryTransparency.js`):**
+   - All External Email Delivery indicators (`External ON` vs. `Internal Only`) and Day-0 SLA schedule hints derive 100% synchronously from already-loaded row data + cached `notificationService.getExternalEmailConfig()` / `getDailyFollowUpConfig()` (listening to `SETTINGS_SYNC_EVENT`) with **zero extra Supabase queries**.
+   - **Hero Delivery Strips:** Both `Supplier Claims (RTV)` and `Customer Returns & Credit Memo Hub` display a live summary banner showing how many external email types are enabled vs. Internal Only (e.g., `Step 2`, `Driver Pickup`, `Auto-Dispose`, `Dispatch`, `Arrival`, `Credit Memo`).
+   - **Truthful Modal Routing & CTAs:** `FollowUpTimelineCard`, `SupplierFollowUpModal`, `CustomerPickupDispatchModal`, `CustomerWarehouseReceiptModal`, and `SimpleSupplierRtvWizardModal` dynamically display amber `Internal Team Only` notices and adjust primary submit labels / SMS hints whenever the relevant external email type is OFF in **System Settings → Email & Recipients**.
+2. **Day-0 SLA Schedule Clarity & Plain Operational Labels:**
+   - `SupplierClaimsTab` displays concise Day-0 next-email & Auto-Dispose hints directly under `Day X of 10` (`Step 2: <date> <time>` + `Ext ON`/`Int Only` pill + `Auto-Dispose: <date>`) and widens `Vendor & Bin` / `Disposition & SLA` columns so vendor emails and bin labels do not clip prematurely.
+   - `FollowUpTimelineCard` displays a 3-milestone strip (**Step 2 (`RMASTATUS`)**, **Driver Pickup Email**, **Auto-Dispose (>10d)**) without requiring the operator to expand the 11-step table, and renames Step 3 to plain-English **`Step 3 – Pickup / Disposal`**.
+3. **Settings Cleanup, Modal Ergonomics & Mobile Parity:**
+   - Removed the dead/contradictory **`Default Follow-Up ON for Customer Hub RMAs`** checkbox from **System Settings → Schedules & 10-Day SLA** (Customer Hub uses Stage B/C/D milestones) and added a live `Step 2` / `Auto-Dispose` delivery cross-link button (`Manage in Email & Recipients →`).
+   - Moved `Case Close` inside `SupplierFollowUpModal` behind a collapsed **`Advanced / Manual Case Close`** disclosure (removing the duplicate literal `✓`) so the modal footer has one primary action (`Save Supplier & Email`) alongside `Cancel`.
+   - Fixed Consolidated Multi-RMA copy in `SimpleSupplierRtvWizardModal` (plural `"What do you want to do with these N items?"`, hiding single-item `Expiry Date`), and added responsive `< md` mobile cards to `CustomerHubTab` matching `SupplierClaimsTab` parity.
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -40183,6 +40221,11 @@ import {
   compareRmaNumbers
 } from '../utils/rmaHelpers';
 import { resolveLinkedResolutionPair } from '../utils/resolutionPriceGuard';
+import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
+import {
+  useExternalEmailDeliveryStatus,
+  getPartyDeliverySummary
+} from '../utils/emailDeliveryTransparency';
 
 export default function CustomerHubTab({
   reportsList = [],
@@ -40220,6 +40263,9 @@ export default function CustomerHubTab({
   externalStatusFilter = null,
   onCloneToTestMode = null
 }) {
+  const isDesktopMd = useIsDesktopMd();
+  const { extConfig: customerExtEmailConfig } = useExternalEmailDeliveryStatus(isTestMode);
+  const customerDeliverySummary = getPartyDeliverySummary(customerExtEmailConfig, 'customer');
   const isViewer = currentUser?.role === 'viewer';
   const canOperateWorkflow = Boolean(currentUser?.role && !isViewer);
   const canUpdateItemDetails = ['super_admin', 'admin', 'inventory_staff'].includes(currentUser?.role);
@@ -41264,6 +41310,17 @@ export default function CustomerHubTab({
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug">
             Process store &amp; branch merchandise returns, billing document matching, and consolidated <strong>Customer Credit Memos</strong>.
           </p>
+          <div
+            data-testid="customer-external-delivery-strip"
+            className={`mt-2 inline-flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1 rounded-xl border text-[10.5px] font-bold ${
+              customerDeliverySummary.tone === 'emerald'
+                ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200'
+            }`}
+          >
+            <span className="font-black uppercase tracking-wide">{customerDeliverySummary.badgeText}</span>
+            <span className="opacity-85 font-semibold">{customerDeliverySummary.detailText}</span>
+          </div>
         </div>
       </div>
 
@@ -41546,6 +41603,91 @@ export default function CustomerHubTab({
       /* ROWS / TABLE VIEW: WITH SORTABLE COLUMNS & LIGHTBOX PHOTOS   */
       /* ============================================================ */
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-x-clip shadow-xs">
+        {!isDesktopMd ? (
+          <div className="divide-y divide-slate-200 dark:divide-slate-800" data-testid="customer-hub-mobile-cards">
+            {paginatedReports.map((item, idx) => {
+              const serialNum = (reportsCurrentPage - 1) * reportsPageSize + idx + 1;
+              const rowKeyId = item.id || item.rma_number;
+              const isSelected = selectedReportIds.has(rowKeyId);
+              const { matchedProduct, price, total } = resolveCustomerItemPricing(item);
+              const resolvedName = (item.name && !item.name.toLowerCase().startsWith('unidentified'))
+                ? item.name
+                : (matchedProduct?.name || item.name || `Unidentified (${item.barcode})`);
+              const resolvedSku = item.code || item.sku || matchedProduct?.code || matchedProduct?.sku || '';
+              const outcome = formatFourChoiceOutcome(item);
+              const stageInfo = getCustomerHubStageDisplay(item, outcome);
+              const cp = item.ai_document_metadata?.customer_pickup || {};
+              const branchLabel = cp.destination_name || ((item.store_branch && item.store_branch !== 'Direct Return') ? item.store_branch : (item.reporter_name || item.reported_by || 'Direct Customer Return'));
+              const { primaryAction, menuItems } = buildCustomerRowActions(item, outcome);
+              return (
+                <div
+                  key={rowKeyId || idx}
+                  onClick={() => onInspectTriage && onInspectTriage(item)}
+                  className={`p-3.5 space-y-2.5 cursor-pointer transition-colors ${
+                    isSelected ? 'bg-blue-50/70 dark:bg-blue-950/30' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={() => toggleSelectReport(rowKeyId)}
+                        className="w-4 h-4 rounded text-blue-600 border-slate-300 dark:border-slate-600 shrink-0"
+                      />
+                      <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-black text-slate-600 dark:text-slate-300 shrink-0">
+                        #{serialNum}
+                      </span>
+                      <span className="font-mono font-black text-xs text-slate-900 dark:text-white truncate">
+                        {item.rma_number}
+                      </span>
+                    </div>
+                    <span className="font-mono font-black text-xs text-slate-900 dark:text-white shrink-0">
+                      ₱{Number(total || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+
+                  <div className="space-y-0.5">
+                    <div className="font-bold text-xs text-slate-900 dark:text-white leading-snug break-words">
+                      {resolvedName}
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300 font-semibold break-words">
+                      {branchLabel}
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-2 gap-y-0.5">
+                      <span>SKU: {resolvedSku || 'Unassigned'}</span>
+                      <span>• Qty: {item.quantity || 1} {item.unit_name || 'pc'}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border leading-tight ${stageInfo.badgeColor}`}>
+                      {stageInfo.label}
+                    </span>
+                    {item.reason && (
+                      <span className="px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[9.5px] font-bold">
+                        {item.reason}
+                      </span>
+                    )}
+                    {price <= 0 && (
+                      <span className="px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-700 text-[9.5px] font-black">
+                        Missing Price
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
+                    <TableRowActionsMenu
+                      primaryAction={primaryAction}
+                      menuItems={menuItems}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -42024,6 +42166,7 @@ export default function CustomerHubTab({
             </tbody>
           </table>
         </div>
+        )}
 
         {/* Floating Bulk Action Bar for Return Reports Table */}
         {renderBulkActionBar()}
@@ -42181,6 +42324,10 @@ import {
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
+import {
+  useExternalEmailDeliveryStatus,
+  getEffectiveDeliveryState
+} from '../utils/emailDeliveryTransparency';
 import EmailChipInput from './EmailChipInput';
 import CameraCaptureModal from './CameraCaptureModal';
 import ImageLightboxModal from './ImageLightboxModal';
@@ -42322,6 +42469,12 @@ export default function CustomerPickupDispatchModal({
   onCompleted = null
 }) {
   const isDesktopMd = useIsDesktopMd();
+  const { extConfig: dispatchExtEmailConfig } = useExternalEmailDeliveryStatus(isTestMode);
+  const dispatchDeliveryState = getEffectiveDeliveryState(
+    dispatchExtEmailConfig,
+    'customer',
+    'customer_pickup_dispatch'
+  );
   const initialList = useMemo(
     () => (Array.isArray(reports) ? reports : [reports]).filter(Boolean),
     [reports]
@@ -42867,9 +43020,13 @@ export default function CustomerPickupDispatchModal({
                   )}
                 </div>
                 <p className="text-[11px] text-blue-100 leading-snug">
-                  {isMultiStop
-                    ? `One driver trip across ${stops.length} customer stops — each customer receives a separate, strictly scoped dispatch email.`
-                    : 'Assign pickup destination & driver, capture timestamped proof photos, and notify the customer & internal team.'}
+                  {dispatchDeliveryState.effectiveExternalOn
+                    ? (isMultiStop
+                        ? `One driver trip across ${stops.length} customer stops — each customer receives a separate, strictly scoped dispatch email.`
+                        : 'Assign pickup destination & driver, capture timestamped proof photos, and notify the customer & internal team.')
+                    : (isMultiStop
+                        ? `One driver trip across ${stops.length} customer stops — External Customer Delivery is OFF (internal team email only).`
+                        : 'Assign pickup destination & driver and capture timestamped proof photos (internal team email only).')}
                 </p>
               </div>
             </div>
@@ -42885,6 +43042,17 @@ export default function CustomerPickupDispatchModal({
 
           {/* Single Scrollable Body (No Nested Vertical Scrollbars) */}
           <div className="p-5 space-y-5 overflow-y-auto flex-1 text-xs">
+            {!dispatchDeliveryState.effectiveExternalOn && (
+              <div
+                data-testid="dispatch-internal-only-banner"
+                className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200 flex items-start gap-2 text-[11px]"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+                <span>
+                  <strong>Internal Team Only ({dispatchDeliveryState.reason}):</strong> Customer emails &amp; SMS alerts will NOT be sent externally. Internal recipients will still receive the dispatch notice listing intended customer contacts.
+                </span>
+              </div>
+            )}
             {errorMsg && (
               <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-bold flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -43377,7 +43545,9 @@ export default function CustomerPickupDispatchModal({
                           />
                         </div>
                         <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                          Used for 1-credit SMS alert only when no Customer Email is entered.
+                          {dispatchDeliveryState.effectiveExternalOn
+                            ? 'Used for 1-credit SMS alert only when no Customer Email is entered.'
+                            : 'External SMS is currently blocked (Customer Pickup Dispatch is set to Internal Only in Settings).'}
                         </p>
                       </div>
 
@@ -43644,16 +43814,20 @@ export default function CustomerPickupDispatchModal({
               <span className="sm:hidden">
                 {isSubmitting
                   ? (photoQueue.hasPending ? 'Uploading...' : 'Dispatching...')
-                  : isMultiStop
-                    ? `Dispatch & Email (${stops.length})`
-                    : 'Dispatch & Send Email'}
+                  : !dispatchDeliveryState.effectiveExternalOn
+                    ? 'Dispatch (Internal Only)'
+                    : isMultiStop
+                      ? `Dispatch & Email (${stops.length})`
+                      : 'Dispatch & Send Email'}
               </span>
               <span className="hidden sm:inline">
                 {isSubmitting
                   ? (photoQueue.hasPending ? 'Finishing photo uploads...' : 'Dispatching...')
-                  : isMultiStop
-                    ? `Dispatch Pickup Team & Send ${stops.length} Customer Emails`
-                    : 'Dispatch Pickup Team & Send Email'}
+                  : !dispatchDeliveryState.effectiveExternalOn
+                    ? 'Dispatch Pickup Team (Internal Email Only)'
+                    : isMultiStop
+                      ? `Dispatch Pickup Team & Send ${stops.length} Customer Emails`
+                      : 'Dispatch Pickup Team & Send Email'}
               </span>
             </button>
           </div>
@@ -45447,6 +45621,10 @@ import {
 } from '../utils/rmaHelpers';
 import { normalizePhMobileNumber, formatPhMobileDisplay } from '../utils/smsHelpers';
 import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
+import {
+  useExternalEmailDeliveryStatus,
+  getEffectiveDeliveryState
+} from '../utils/emailDeliveryTransparency';
 import EmailChipInput from './EmailChipInput';
 import CameraCaptureModal from './CameraCaptureModal';
 import PhotoQueueThumbnails from './PhotoQueueThumbnails';
@@ -45545,6 +45723,12 @@ export default function CustomerWarehouseReceiptModal({
   const firstPickup = first?.ai_document_metadata?.customer_pickup || {};
 
   const canUseAdminOverride = ['admin', 'super_admin'].includes(String(currentUser?.role || '').toLowerCase());
+  const { extConfig: receiptExtEmailConfig } = useExternalEmailDeliveryStatus(isTestMode);
+  const receiptDeliveryState = getEffectiveDeliveryState(
+    receiptExtEmailConfig,
+    'customer',
+    'customer_warehouse_arrival'
+  );
 
   const photoQueue = usePhotoUploadQueue({
     mode: 'upload',
@@ -46606,6 +46790,18 @@ export default function CustomerWarehouseReceiptModal({
               </div>
             )}
 
+            {!receiptDeliveryState.effectiveExternalOn && (
+              <div
+                data-testid="receipt-internal-only-banner"
+                className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200 flex items-start gap-2 text-[11px]"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+                <span>
+                  <strong>Internal Team Only ({receiptDeliveryState.reason}):</strong> Warehouse arrival confirmation will email internal staff only (no external customer email or SMS).
+                </span>
+              </div>
+            )}
+
             <div>
               <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                 Warehouse Receiving Notes (Optional)
@@ -46644,15 +46840,15 @@ export default function CustomerWarehouseReceiptModal({
                 {isSubmitting
                   ? 'Saving...'
                   : !analysis.allComplete && !finalizeShortage
-                    ? 'Save Incomplete & Email'
-                    : 'Confirm Arrival & Email'}
+                    ? (receiptDeliveryState.effectiveExternalOn ? 'Save Incomplete & Email' : 'Save Incomplete (Internal)')
+                    : (receiptDeliveryState.effectiveExternalOn ? 'Confirm Arrival & Email' : 'Confirm Arrival (Internal)')}
               </span>
               <span className="hidden sm:inline">
                 {isSubmitting
                   ? 'Saving...'
                   : !analysis.allComplete && !finalizeShortage
-                    ? 'Save Incomplete Arrival & Send Email'
-                    : 'Confirm Received at Warehouse & Send Email'}
+                    ? (receiptDeliveryState.effectiveExternalOn ? 'Save Incomplete Arrival & Send Email' : 'Save Incomplete Arrival (Internal Email Only)')
+                    : (receiptDeliveryState.effectiveExternalOn ? 'Confirm Received at Warehouse & Send Email' : 'Confirm Received at Warehouse (Internal Email Only)')}
               </span>
             </button>
           </div>
@@ -50400,9 +50596,14 @@ import {
   computeFourStepWorkflow,
   formatDurationCompact
 } from '../utils/followUpWorkflow';
-import { notificationService, SETTINGS_SYNC_EVENT } from '../services/notificationService';
+import { notificationService } from '../services/notificationService';
 import { supplierDirectoryService } from '../services/supplierDirectoryService';
 import { isTestRecord } from '../utils/rmaHelpers';
+import {
+  useExternalEmailDeliveryStatus,
+  getEffectiveDeliveryState,
+  computeSlaScheduleSummary
+} from '../utils/emailDeliveryTransparency';
 
 /**
  * Reusable Full 4-Step + 10-Calendar-Day (Day 0..Day 10) Timeline Card for a single-item RMA.
@@ -50422,19 +50623,10 @@ export default function FollowUpTimelineCard({
 }) {
   const [isCardExpanded, setIsCardExpanded] = useState(!defaultCollapsed);
   const [isDaysExpanded, setIsDaysExpanded] = useState(Boolean(defaultExpanded));
-  const [cfg, setCfg] = useState(() => notificationService.getDailyFollowUpConfig());
+  const modeIsTest = Boolean(report && isTestRecord(report));
+  const { extConfig, followUpConfig: cfg } = useExternalEmailDeliveryStatus(modeIsTest);
   const [nowTick, setNowTick] = useState(() => new Date());
   const [dirEntries, setDirEntries] = useState(() => (Array.isArray(directory) ? directory : []));
-
-  useEffect(() => {
-    const sync = () => setCfg(notificationService.getDailyFollowUpConfig());
-    window.addEventListener(SETTINGS_SYNC_EVENT, sync);
-    window.addEventListener('storage', sync);
-    return () => {
-      window.removeEventListener(SETTINGS_SYNC_EVENT, sync);
-      window.removeEventListener('storage', sync);
-    };
-  }, []);
 
   useEffect(() => {
     if (Array.isArray(directory)) {
@@ -50482,6 +50674,13 @@ export default function FollowUpTimelineCard({
   const customerBranchLabel = (report?.store_branch && report.store_branch !== 'Direct Return')
     ? report.store_branch
     : (report?.reporter_name || report?.reported_by || '');
+
+  const step2Delivery = getEffectiveDeliveryState(extConfig, 'supplier', 'supplier_followup');
+  const pickupDebitDelivery = getEffectiveDeliveryState(extConfig, 'supplier', 'pickup_debit_claim');
+  const pickupReplDelivery = getEffectiveDeliveryState(extConfig, 'supplier', 'pickup_replacement');
+  const driverPickupExternalOn = pickupDebitDelivery.effectiveExternalOn || pickupReplDelivery.effectiveExternalOn;
+  const autoDisposeDelivery = getEffectiveDeliveryState(extConfig, 'supplier', 'rma_auto_disposed');
+  const slaSummary = computeSlaScheduleSummary(wf, cfg);
 
   const getBadgeClasses = (state) => {
     switch (state) {
@@ -50543,23 +50742,104 @@ export default function FollowUpTimelineCard({
       {isCardExpanded && (
         <>
 
-      {/* Active Follow-Up Email Routing Indicator */}
-      <div className={`px-2.5 py-1.5 rounded-xl border text-[10.5px] font-semibold flex flex-wrap items-center justify-between gap-2 ${
-        isInternalPending
-          ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200'
-          : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
-      }`}>
+      {/* Active Follow-Up Email Routing Indicator (Reflects Actual External Email Policy) */}
+      <div
+        data-testid="followup-timeline-routing-banner"
+        className={`px-2.5 py-1.5 rounded-xl border text-[10.5px] font-semibold flex flex-wrap items-center justify-between gap-2 ${
+          !isSupplierStream || isInternalPending
+            ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200'
+            : step2Delivery.effectiveExternalOn
+              ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+              : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-950 dark:text-amber-200'
+        }`}
+      >
         <span className="inline-flex items-center gap-1.5 min-w-0">
-          <Mail className="w-3.5 h-3.5 shrink-0 text-indigo-500" />
+          <Mail className="w-3.5 h-3.5 shrink-0 opacity-80" />
           <span className="break-words">
             {!isSupplierStream
               ? `Routing (Customer Return${customerBranchLabel ? ` • ${customerBranchLabel}` : ''}): Internal Finance & Warehouse Team`
               : isInternalPending
-                ? `Routing (${wf.party.supplierName}): Internal Employees Only (Supplier Email Pending)`
-                : `Follow-Up TO (${wf.party.supplierName}): ${activeEmails.join(', ')} (+ Internal CCs)`}
+                ? `Routing (${wf.party.supplierName}): Internal Team Only (Supplier Email Pending)`
+                : step2Delivery.effectiveExternalOn
+                  ? `External + Internal ON (${wf.party.supplierName}): TO ${activeEmails.join(', ')} (+ Internal CCs)`
+                  : `Internal Team Only (Step 2 External OFF in Settings) • Intended Supplier (${wf.party.supplierName}): ${activeEmails.join(', ')}`}
           </span>
         </span>
+        {isSupplierStream && (
+          <span
+            data-testid="followup-step2-delivery-pill"
+            className={`px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase border shrink-0 ${
+              step2Delivery.effectiveExternalOn && !isInternalPending
+                ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
+                : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
+            }`}
+          >
+            {isInternalPending ? 'Internal Only (No Email)' : step2Delivery.shortLabel}
+          </span>
+        )}
       </div>
+
+      {/* At-a-Glance Email & SLA Milestones (Visible on Day 0 without clicking Expand) */}
+      {isSupplierStream && slaSummary && (
+        <div
+          data-testid="followup-email-milestones-strip"
+          className="grid grid-cols-1 sm:grid-cols-3 gap-1.5"
+        >
+          <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-0.5">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[9.5px] font-black uppercase text-slate-500 dark:text-slate-400">
+                Step 2 (RMASTATUS)
+              </span>
+              <span className={`px-1.5 py-0.25 rounded-full text-[8.5px] font-black uppercase border ${
+                step2Delivery.effectiveExternalOn && !isInternalPending
+                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
+                  : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
+              }`}>
+                {step2Delivery.effectiveExternalOn && !isInternalPending ? 'External ON' : 'Internal Only'}
+              </span>
+            </div>
+            <div className="text-[10.5px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
+              {slaSummary.step2Label}
+            </div>
+          </div>
+
+          <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-0.5">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[9.5px] font-black uppercase text-slate-500 dark:text-slate-400">
+                Driver Pickup Email
+              </span>
+              <span className={`px-1.5 py-0.25 rounded-full text-[8.5px] font-black uppercase border ${
+                driverPickupExternalOn
+                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
+                  : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
+              }`}>
+                {driverPickupExternalOn ? 'External ON' : 'Internal Only'}
+              </span>
+            </div>
+            <div className="text-[10.5px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
+              {wf.isPickedUp ? wf.step3.dateDisplay : 'Sent when driver signs pickup'}
+            </div>
+          </div>
+
+          <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-0.5">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[9.5px] font-black uppercase text-slate-500 dark:text-slate-400">
+                Auto-Dispose (&gt;10d)
+              </span>
+              <span className={`px-1.5 py-0.25 rounded-full text-[8.5px] font-black uppercase border ${
+                autoDisposeDelivery.effectiveExternalOn
+                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
+                  : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
+              }`}>
+                {autoDisposeDelivery.shortLabel}
+              </span>
+            </div>
+            <div className="text-[10.5px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
+              {slaSummary.autoDisposeLabel}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Live Accelerated Test Countdown Strip (only when Test Speed active & ticket open) */}
       {wf.isAcceleratedTestSla && wf.isCountdownActive && (
@@ -68735,6 +69015,10 @@ import SupplierDirectoryModal from './SupplierDirectoryModal';
 import ExternalEmailDeliveryCard from './ExternalEmailDeliveryCard';
 import WeeklySupplierReportCard from './WeeklySupplierReportCard';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
+import {
+  useExternalEmailDeliveryStatus,
+  getEffectiveDeliveryState
+} from '../utils/emailDeliveryTransparency';
 
 export default function SettingsTab({ 
   isTestMode, 
@@ -68926,6 +69210,9 @@ export default function SettingsTab({
   const [isTestingSms, setIsTestingSms] = useState(false);
 
   const [followUpConfig, setFollowUpConfig] = useState(() => notificationService.getDailyFollowUpConfig());
+  const { extConfig: liveExtEmailConfig } = useExternalEmailDeliveryStatus(isTestMode);
+  const step2ExtState = getEffectiveDeliveryState(liveExtEmailConfig, 'supplier', 'supplier_followup');
+  const autoDisposeExtState = getEffectiveDeliveryState(liveExtEmailConfig, 'supplier', 'rma_auto_disposed');
   const followUpDirtyRef = React.useRef(false);
   const [isSavingFollowUpConfig, setIsSavingFollowUpConfig] = useState(false);
   const [followUpConfigFeedback, setFollowUpConfigFeedback] = useState(null);
@@ -71610,7 +71897,7 @@ export default function SettingsTab({
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
             <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
@@ -71622,20 +71909,7 @@ export default function SettingsTab({
                 }}
                 className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
               />
-              <span>Auto-Send Step 2 Window Notice &amp; Auto-Dispose (10-Day SLA)</span>
-            </label>
-            <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
-              <input
-                type="checkbox"
-                aria-label="Customer Hub Default Follow-Up Enabled"
-                checked={Boolean(followUpConfig.customerFollowUpDefaultEnabled)}
-                onChange={(e) => {
-                  followUpDirtyRef.current = true;
-                  setFollowUpConfig((p) => ({ ...p, customerFollowUpDefaultEnabled: e.target.checked }));
-                }}
-                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-              />
-              <span>Default Follow-Up ON for Customer Hub RMAs</span>
+              <span>Auto-Send Step 2 Window Notice &amp; Auto-Dispose (Supplier RTV 10-Day SLA)</span>
             </label>
             <label className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200">
               <span>Auto-Send Time (Asia/Manila):</span>
@@ -71650,6 +71924,46 @@ export default function SettingsTab({
                 className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-xs text-slate-900 dark:text-white"
               />
             </label>
+          </div>
+
+          <div
+            data-testid="sla-external-delivery-crosslink"
+            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-slate-600 dark:text-slate-300">
+                Applies to Supplier RTV claims only (Customer Hub uses Stage B/C/D milestones).
+              </span>
+              <span className="inline-flex items-center gap-1 font-bold text-slate-700 dark:text-slate-200">
+                <span>Step 2:</span>
+                <span className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-black uppercase border ${
+                  step2ExtState.effectiveExternalOn
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
+                    : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
+                }`}>
+                  {step2ExtState.shortLabel}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1 font-bold text-slate-700 dark:text-slate-200">
+                <span>Auto-Dispose:</span>
+                <span className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-black uppercase border ${
+                  autoDisposeExtState.effectiveExternalOn
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'
+                    : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-700'
+                }`}>
+                  {autoDisposeExtState.shortLabel}
+                </span>
+              </span>
+            </div>
+            {!isTestMode && (
+              <button
+                type="button"
+                onClick={() => setActiveSettingsSubTab('emails')}
+                className="text-[10.5px] font-black text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer whitespace-nowrap"
+              >
+                Manage in Email &amp; Recipients →
+              </button>
+            )}
           </div>
 
           <EmailRecipientsEditor
@@ -73026,6 +73340,10 @@ import {
   isAccountingFormDisposition,
   resolveLinkedResolutionPair
 } from '../utils/resolutionPriceGuard';
+import {
+  useExternalEmailDeliveryStatus,
+  getEffectiveDeliveryState
+} from '../utils/emailDeliveryTransparency';
 
 function getFourOptions(isSupplierStream) {
   if (isSupplierStream) {
@@ -73271,6 +73589,9 @@ export default function SimpleSupplierRtvWizardModal({
   const rawBatchReports = incomingNormalized.reports;
   const primaryInputReport = rawBatchReports[0] || null;
   const batchKey = incomingNormalized.rawSignature;
+  const { extConfig: wizardExtEmailConfig } = useExternalEmailDeliveryStatus(
+    rawBatchReports.some((r) => isTestRecord(r))
+  );
 
   const [step, setStep] = useState('choose'); // 'choose' | 'pickup' | 'done'
   const [wizardReports, setWizardReports] = useState([]);
@@ -75125,7 +75446,7 @@ export default function SimpleSupplierRtvWizardModal({
                         : formatQuantityWithPackSize(activeReport.quantity || 1, activeReport.unit_name || 'pc', activeReport.pieces_per_case)}
                     </strong>
                   </span>
-                  {(activeReport.expiry_date || activeReport.ai_document_metadata?.expiry_date) && (
+                  {!isConsolidatedBatch && (activeReport.expiry_date || activeReport.ai_document_metadata?.expiry_date) && (
                     <span className="text-amber-700 dark:text-amber-400 font-bold">
                       Expiry Date: {formatDateYmd(activeReport.expiry_date || activeReport.ai_document_metadata?.expiry_date) || activeReport.expiry_date || activeReport.ai_document_metadata?.expiry_date}
                     </span>
@@ -75265,11 +75586,46 @@ export default function SimpleSupplierRtvWizardModal({
             )}
 
             {/* STEP 1: 4 Simple Choices */}
-            {step === 'choose' && (
+            {step === 'choose' && (() => {
+              const primaryEmailType = isSupplierStream ? 'pickup_debit_claim' : 'customer_credit_memo';
+              const secondaryEmailType = isSupplierStream ? 'pickup_replacement' : 'customer_replacement';
+              const primaryDel = getEffectiveDeliveryState(
+                wizardExtEmailConfig,
+                isSupplierStream ? 'supplier' : 'customer',
+                primaryEmailType
+              );
+              const secondaryDel = getEffectiveDeliveryState(
+                wizardExtEmailConfig,
+                isSupplierStream ? 'supplier' : 'customer',
+                secondaryEmailType
+              );
+              const anyExtOn = primaryDel.effectiveExternalOn || secondaryDel.effectiveExternalOn;
+              return (
               <div className="space-y-4">
+                <div
+                  data-testid="wizard-external-delivery-strip"
+                  className={`px-3 py-2 rounded-xl border text-[11px] font-bold flex flex-wrap items-center justify-between gap-2 ${
+                    anyExtOn
+                      ? 'bg-emerald-50/80 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                      : 'bg-amber-50/90 dark:bg-amber-950/35 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200'
+                  }`}
+                >
+                  <span>
+                    {isSupplierStream
+                      ? `Email Delivery — Debit Claim: ${primaryDel.shortLabel} • Replacement: ${secondaryDel.shortLabel}`
+                      : `Email Delivery — Credit Memo: ${primaryDel.shortLabel} • Buffer Replacement: ${secondaryDel.shortLabel}`}
+                  </span>
+                  {!anyExtOn && (
+                    <span className="text-[10px] font-semibold opacity-85">
+                      Internal staff only until enabled in System Settings
+                    </span>
+                  )}
+                </div>
                 <div>
                   <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-                    What do you want to do with this item?
+                    {isConsolidatedBatch
+                      ? `What do you want to do with these ${activeBatchReports.length} items?`
+                      : 'What do you want to do with this item?'}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     Tap one of the 4 simple choices below ({isSupplierStream ? 'Supplier RTV' : 'Customer Hub'}). Everything updates automatically.
@@ -75454,7 +75810,8 @@ export default function SimpleSupplierRtvWizardModal({
                   </div>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {/* STEP 2: Supplier & Email Recipients + 5 Multi-Photo Categories + AI Driver ID Fill + Generate Letter Form */}
             {step === 'pickup' && (
@@ -77241,6 +77598,12 @@ import {
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 import { resolveLinkedResolutionPair } from '../utils/resolutionPriceGuard';
+import {
+  useExternalEmailDeliveryStatus,
+  getPartyDeliverySummary,
+  getEffectiveDeliveryState,
+  computeSlaScheduleSummary
+} from '../utils/emailDeliveryTransparency';
 
 export default function SupplierClaimsTab({
   reportsList = [],
@@ -77268,6 +77631,9 @@ export default function SupplierClaimsTab({
   onCloneToTestMode = null
 }) {
   const isDesktopMd = useIsDesktopMd();
+  const { extConfig: supplierExtEmailConfig, followUpConfig: supplierFollowUpCfg } = useExternalEmailDeliveryStatus(isTestMode);
+  const supplierDeliverySummary = getPartyDeliverySummary(supplierExtEmailConfig, 'supplier');
+  const step2DeliveryState = getEffectiveDeliveryState(supplierExtEmailConfig, 'supplier', 'supplier_followup');
   const effectiveArchiveReport = onRequestArchiveReport || onArchiveReport;
   const effectiveBulkArchiveReports = onRequestBulkArchiveReports || onBulkArchiveReports;
   const [selectedSupplier, setSelectedSupplier] = useState('All');
@@ -77864,6 +78230,17 @@ export default function SupplierClaimsTab({
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
               Bundle damaged/defective merchandise by vendor to issue consolidated <strong>Return to Vendor (RTV) Debit Claims</strong>. All claims are automatically synced to database.
             </p>
+            <div
+              data-testid="supplier-external-delivery-strip"
+              className={`mt-2 inline-flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1 rounded-xl border text-[10.5px] font-bold ${
+                supplierDeliverySummary.tone === 'emerald'
+                  ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                  : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200'
+              }`}
+            >
+              <span className="font-black uppercase tracking-wide">{supplierDeliverySummary.badgeText}</span>
+              <span className="opacity-85 font-semibold">{supplierDeliverySummary.detailText}</span>
+            </div>
           </div>
         </div>
 
@@ -78514,7 +78891,7 @@ export default function SupplierClaimsTab({
                         </td>
 
                         {/* Vendor / Supplier & Warehouse Bin */}
-                        <td className="py-2.5 px-1 min-w-[115px] max-w-[180px] align-top" onClick={(e) => e.stopPropagation()}>
+                        <td className="py-2.5 px-1.5 min-w-[145px] max-w-[215px] align-top" onClick={(e) => e.stopPropagation()}>
                           <div className="space-y-0.5">
                             <div
                               className={`font-bold leading-snug line-clamp-2 break-words ${isPlaceholderSupplier(res.supplier) ? 'text-amber-700 dark:text-amber-400' : 'text-slate-800 dark:text-slate-200'}`}
@@ -78537,18 +78914,18 @@ export default function SupplierClaimsTab({
                               <button
                                 type="button"
                                 onClick={() => setFollowUpModalReport(r)}
-                                className="text-[10px] font-mono text-slate-500 hover:text-indigo-700 dark:text-slate-400 dark:hover:text-indigo-300 hover:underline cursor-pointer break-all line-clamp-1 text-left"
+                                className="text-[10px] font-mono text-slate-600 hover:text-indigo-700 dark:text-slate-300 dark:hover:text-indigo-300 hover:underline cursor-pointer break-all line-clamp-2 text-left leading-tight"
                                 title={`Edit Supplier Email (${rowParty.toEmails[0]})`}
                               >
                                 📧 {rowParty.toEmails[0]}
                               </button>
                             ) : (
-                              <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 break-all line-clamp-1 block">
+                              <span className="text-[10px] font-mono text-slate-600 dark:text-slate-300 break-all line-clamp-2 block leading-tight">
                                 📧 {rowParty.toEmails[0]}
                               </span>
                             )}
                           </div>
-                          <div className="text-[10px] text-slate-400 font-mono mt-0.5 line-clamp-1" title={normalizeWarehouseLocation(r.warehouse_location, r)}>
+                          <div className="text-[10px] text-slate-400 font-mono mt-0.5 line-clamp-2 leading-tight" title={normalizeWarehouseLocation(r.warehouse_location, r)}>
                             <span className="text-slate-600 dark:text-slate-300 font-semibold">{normalizeWarehouseLocation(r.warehouse_location, r)}</span>
                             {r.batch_lot_number && (
                               <span className="text-purple-600 dark:text-purple-400 font-bold ml-1.5">• Lot: {r.batch_lot_number}</span>
@@ -78578,7 +78955,7 @@ export default function SupplierClaimsTab({
                         </td>
 
                         {/* Disposition, Reorder Status & SLA Countdown */}
-                        <td className="py-2.5 px-1 w-[112px] max-w-[122px] align-top">
+                        <td className="py-2.5 px-1.5 min-w-[142px] max-w-[178px] align-top">
                           <div className="space-y-1">
                             <span className={`px-1.5 py-0.5 rounded-lg text-[9.5px] font-extrabold border inline-block leading-tight shadow-2xs ${outcome.badgeColor}`}>
                               {outcome.label}
@@ -78599,11 +78976,40 @@ export default function SupplierClaimsTab({
                                 </div>
                               );
                             })()}
-                            {wf.isCountdownActive && !wf.isClosed && (
-                              <div className="text-[10px] font-mono font-bold text-amber-700 dark:text-amber-300">
-                                {wf.step2.text}
-                              </div>
-                            )}
+                            {wf.isCountdownActive && !wf.isClosed && (() => {
+                              const slaHint = computeSlaScheduleSummary(wf, supplierFollowUpCfg);
+                              const rowHasEmail = rowParty.toEmails.length > 0;
+                              const rowExtActive = step2DeliveryState.effectiveExternalOn && rowHasEmail;
+                              return (
+                                <div className="space-y-0.5">
+                                  <div className="flex items-center flex-wrap gap-1">
+                                    <span className="text-[10px] font-mono font-bold text-amber-700 dark:text-amber-300">
+                                      {wf.step2.text}
+                                    </span>
+                                    <span
+                                      className={`px-1 py-0.25 rounded text-[8.5px] font-black uppercase border ${
+                                        rowExtActive
+                                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
+                                          : 'bg-amber-50 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700'
+                                      }`}
+                                      title={rowExtActive ? 'Step 2 notice will email supplier + internal team' : 'Step 2 notice will email internal team only'}
+                                    >
+                                      {rowExtActive ? 'Ext ON' : 'Int Only'}
+                                    </span>
+                                  </div>
+                                  {slaHint?.step2Compact && (
+                                    <div className="text-[9.5px] font-semibold text-slate-600 dark:text-slate-300 leading-tight">
+                                      {slaHint.step2Compact}
+                                    </div>
+                                  )}
+                                  {slaHint?.autoDisposeCompact && (
+                                    <div className="text-[9px] font-mono text-slate-500 dark:text-slate-400 leading-tight">
+                                      {slaHint.autoDisposeCompact}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
                             {wf.sentCount > 0 && (
                               <div
                                 className="text-[9.5px] font-mono font-bold text-indigo-700 dark:text-indigo-300"
@@ -79068,9 +79474,28 @@ export default function SupplierClaimsTab({
                       {reorderInfo.isReordered ? '✓ Reordered' : 'Reorder: Pending'}
                       {reorderInfo.poNumber ? ` (${reorderInfo.poNumber})` : ''}
                     </span>
-                    {wf.isCountdownActive && !wf.isClosed && (
-                      <span className="text-[10px] font-mono font-bold text-amber-700 dark:text-amber-300">{wf.step2.text}</span>
-                    )}
+                    {wf.isCountdownActive && !wf.isClosed && (() => {
+                      const slaHint = computeSlaScheduleSummary(wf, supplierFollowUpCfg);
+                      const rowExtActive = step2DeliveryState.effectiveExternalOn && rowParty.toEmails.length > 0;
+                      return (
+                        <div className="w-full flex flex-wrap items-center gap-1.5 text-[10px]">
+                          <span className="font-mono font-bold text-amber-700 dark:text-amber-300">{wf.step2.text}</span>
+                          <span className={`px-1.5 py-0.25 rounded text-[8.5px] font-black uppercase border ${
+                            rowExtActive
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
+                              : 'bg-amber-50 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700'
+                          }`}>
+                            {rowExtActive ? 'External ON' : 'Internal Only'}
+                          </span>
+                          {slaHint?.step2Compact && (
+                            <span className="font-semibold text-slate-600 dark:text-slate-300">• {slaHint.step2Compact}</span>
+                          )}
+                          {slaHint?.autoDisposeCompact && (
+                            <span className="font-mono text-slate-500 dark:text-slate-400">• {slaHint.autoDisposeCompact}</span>
+                          )}
+                        </div>
+                      );
+                    })()}
                     {r.reason && (
                       <span className="px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[9.5px] font-bold">
                         {r.reason}
@@ -80136,6 +80561,10 @@ import {
 } from '../utils/smsHelpers';
 import { evaluateExternalSmsFallbackPolicy } from '../utils/externalEmailPolicy';
 import { getProcessedSupplierDocuments } from '../utils/supplierIntegrity';
+import {
+  useExternalEmailDeliveryStatus,
+  getEffectiveDeliveryState
+} from '../utils/emailDeliveryTransparency';
 
 export default function SupplierFollowUpModal({
   isOpen,
@@ -80162,6 +80591,7 @@ export default function SupplierFollowUpModal({
   const [isSaving, setIsSaving] = useState(false);
   const [isSendingSms, setIsSendingSms] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
+  const [showAdvancedCaseClose, setShowAdvancedCaseClose] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const userEditedEmailRef = useRef(false);
 
@@ -80170,6 +80600,12 @@ export default function SupplierFollowUpModal({
   const recordIsTest = useMemo(
     () => Boolean(isTestMode || (report && isTestRecord(report))),
     [isTestMode, report]
+  );
+  const { extConfig: modalExtEmailConfig } = useExternalEmailDeliveryStatus(recordIsTest);
+  const modalDeliveryState = getEffectiveDeliveryState(
+    modalExtEmailConfig,
+    isSupplierStream ? 'supplier' : 'customer',
+    isSupplierStream ? 'supplier_followup' : 'customer_pickup_dispatch'
   );
 
   useEffect(() => {
@@ -80876,6 +81312,18 @@ export default function SupplierFollowUpModal({
             </div>
           )}
 
+          {supplierEmailTo.trim() && !modalDeliveryState.effectiveExternalOn && (
+            <div
+              data-testid="followup-modal-internal-only-banner"
+              className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-[11px] text-amber-950 dark:text-amber-200 flex items-start gap-2"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+              <span>
+                <strong>Internal Team Only ({modalDeliveryState.reason}):</strong> Saving this email updates the directory, but automated {isSupplierStream ? 'Step 2' : 'Customer Dispatch'} notices will only deliver to internal staff until enabled in <strong>System Settings → Email &amp; Recipients</strong>.
+              </span>
+            </div>
+          )}
+
           <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
             {isSupplierStream
               ? 'Saved values automatically populate future follow-ups alongside your saved internal recipients, and sync to the Supplier Emails Directory.'
@@ -80924,6 +81372,38 @@ export default function SupplierFollowUpModal({
             </>
           )}
 
+          {!wfPreview.isClosed && (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={showAdvancedCaseClose}
+                onClick={() => setShowAdvancedCaseClose((v) => !v)}
+                className="w-full px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 cursor-pointer"
+              >
+                <span>Advanced / Manual Case Close</span>
+                <span className="text-[10px] font-black uppercase text-slate-500">
+                  {showAdvancedCaseClose ? 'Hide' : 'Show'}
+                </span>
+              </button>
+              {showAdvancedCaseClose && (
+                <div className="px-3 pb-3 pt-1 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 flex-1 min-w-[200px]">
+                    Immediately marks this RMA closed and halts any remaining 10-day pickup SLA countdown.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleCloseCase}
+                    disabled={isClosing || isSaving}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                  >
+                    {isClosing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                    <span>Case Close</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {feedback && (
             <div className={`p-3 rounded-2xl border font-bold flex items-center gap-2 ${feedback.type === 'success'
               ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
@@ -80935,7 +81415,7 @@ export default function SupplierFollowUpModal({
           )}
         </div>
 
-        <div className="p-3 sm:p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="p-3 sm:p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={onClose}
@@ -80944,29 +81424,15 @@ export default function SupplierFollowUpModal({
             Cancel
           </button>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {!wfPreview.isClosed && (
-              <button
-                type="button"
-                onClick={handleCloseCase}
-                disabled={isClosing || isSaving}
-                className="px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
-              >
-                {isClosing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                <span>✓ Case Close</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={isSaving || isClosing}
-              className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
-            >
-              {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              <span>{isSupplierStream ? 'Save Supplier & Email' : 'Save Customer & Email'}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={isSaving || isClosing}
+            className="px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+          >
+            {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+            <span>{isSupplierStream ? 'Save Supplier & Email' : 'Save Customer & Email'}</span>
+          </button>
         </div>
       </div>
     </div>
@@ -109752,6 +110218,283 @@ export async function getDeviceFingerprint() {
 
 --- END FILE: src/utils/deviceFingerprint.js ---
 
+--- START FILE: src/utils/emailDeliveryTransparency.js ---
+import { useEffect, useState } from 'react';
+import { notificationService, SETTINGS_SYNC_EVENT } from '../services/notificationService';
+import {
+  SUPPLIER_EXTERNAL_EMAIL_TYPES,
+  CUSTOMER_EXTERNAL_EMAIL_TYPES,
+  isExternalEmailTypeEnabled
+} from './externalEmailPolicy';
+
+/**
+ * Format HH:mm (24h) as 12-hour PHT display string (e.g., "08:00" -> "8:00 AM PHT").
+ */
+export function formatPhtTime12h(hhmm = '08:00') {
+  const raw = String(hhmm || '08:00').trim();
+  const match = raw.match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return '8:00 AM PHT';
+  const h = Number(match[1]);
+  const m = match[2];
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${m} ${suffix} PHT`;
+}
+
+/**
+ * Format an ISO date or YYYY-MM-DD in Asia/Manila as short Month Day (e.g., "Dec 22").
+ */
+export function formatShortManilaDate(input) {
+  if (!input) return '';
+  try {
+    const d = typeof input === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input)
+      ? new Date(`${input}T12:00:00+08:00`)
+      : new Date(input);
+    if (Number.isNaN(d.getTime())) return '';
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Manila',
+      month: 'short',
+      day: 'numeric'
+    }).format(d);
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Add N calendar days to a YYYY-MM-DD date string (or ISO timestamp in Asia/Manila).
+ */
+export function addManilaCalendarDays(isoOrYmd, daysToAdd = 0) {
+  if (!isoOrYmd) return null;
+  try {
+    let baseYmd = '';
+    if (typeof isoOrYmd === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(isoOrYmd)) {
+      baseYmd = isoOrYmd;
+    } else {
+      const d = new Date(isoOrYmd);
+      if (Number.isNaN(d.getTime())) return null;
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Manila',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).formatToParts(d);
+      const y = parts.find((p) => p.type === 'year')?.value;
+      const mo = parts.find((p) => p.type === 'month')?.value;
+      const da = parts.find((p) => p.type === 'day')?.value;
+      if (!y || !mo || !da) return null;
+      baseYmd = `${y}-${mo}-${da}`;
+    }
+    const anchor = new Date(`${baseYmd}T12:00:00Z`);
+    anchor.setUTCDate(anchor.getUTCDate() + Number(daysToAdd || 0));
+    return anchor.toISOString().slice(0, 10);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Pure zero-egress evaluation of whether a specific external email type will
+ * actually deliver to external recipients vs. stay Internal Only.
+ */
+export function getEffectiveDeliveryState(config, partyKind = 'supplier', emailType = '') {
+  const safeCfg = config || {};
+  const isSupplier = partyKind === 'supplier';
+  const masterEnabled = Boolean(
+    isSupplier ? safeCfg.supplierExternalEmailsEnabled : safeCfg.customerExternalEmailsEnabled
+  );
+  const typeEnabled = emailType
+    ? isExternalEmailTypeEnabled(safeCfg, partyKind, emailType)
+    : masterEnabled;
+  const effectiveExternalOn = masterEnabled && typeEnabled;
+
+  const partyLabel = isSupplier ? 'Supplier' : 'Customer';
+  let reason = '';
+  if (!masterEnabled) {
+    reason = `Master External ${partyLabel} Switch is OFF in Settings`;
+  } else if (!typeEnabled) {
+    reason = 'This email type is set to Internal Only in Settings';
+  }
+
+  return {
+    masterEnabled,
+    typeEnabled,
+    effectiveExternalOn,
+    shortLabel: effectiveExternalOn ? 'External ON' : 'Internal Only',
+    detailLabel: effectiveExternalOn
+      ? `External ${partyLabel} + Internal Team`
+      : `Internal Team Only (${!masterEnabled ? 'Master OFF' : 'Type OFF'})`,
+    reason,
+    tone: effectiveExternalOn ? 'emerald' : 'amber'
+  };
+}
+
+/**
+ * Pure zero-egress summary for table hero banners (Supplier Claims & Customer Hub).
+ */
+export function getPartyDeliverySummary(config, partyKind = 'supplier') {
+  const safeCfg = config || {};
+  const isSupplier = partyKind === 'supplier';
+  const masterEnabled = Boolean(
+    isSupplier ? safeCfg.supplierExternalEmailsEnabled : safeCfg.customerExternalEmailsEnabled
+  );
+  const typeDefs = isSupplier ? SUPPLIER_EXTERNAL_EMAIL_TYPES : CUSTOMER_EXTERNAL_EMAIL_TYPES;
+  const enabledCount = typeDefs.filter((t) =>
+    isExternalEmailTypeEnabled(safeCfg, partyKind, t.id)
+  ).length;
+
+  if (!masterEnabled) {
+    return {
+      masterEnabled: false,
+      enabledCount: 0,
+      totalCount: typeDefs.length,
+      tone: 'amber',
+      badgeText: `External ${isSupplier ? 'Supplier' : 'Customer'} Emails: OFF (Internal Only)`,
+      detailText: 'All notifications route to internal staff only (0 external SMS credits).'
+    };
+  }
+
+  const keyTypes = isSupplier
+    ? [
+        { id: 'supplier_followup', label: 'Step 2' },
+        { id: 'pickup_debit_claim', label: 'Driver Pickup' },
+        { id: 'rma_auto_disposed', label: 'Auto-Dispose' }
+      ]
+    : [
+        { id: 'customer_pickup_dispatch', label: 'Dispatch' },
+        { id: 'customer_warehouse_arrival', label: 'Arrival' },
+        { id: 'customer_credit_memo', label: 'Credit Memo' }
+      ];
+
+  const keySummary = keyTypes
+    .map((k) => `${k.label}: ${isExternalEmailTypeEnabled(safeCfg, partyKind, k.id) ? 'ON' : 'Internal Only'}`)
+    .join(' • ');
+
+  return {
+    masterEnabled: true,
+    enabledCount,
+    totalCount: typeDefs.length,
+    tone: enabledCount > 0 ? 'emerald' : 'amber',
+    badgeText: `External ${isSupplier ? 'Supplier' : 'Customer'} Emails: ${enabledCount}/${typeDefs.length} ON`,
+    detailText: keySummary
+  };
+}
+
+/**
+ * Compute Day-0..Day-10 next-email & Auto-Dispose schedule dates purely from
+ * already-loaded workflow (`wf`) and `followUpConfig` (zero extra queries).
+ */
+export function computeSlaScheduleSummary(wf, followUpConfig = null) {
+  if (!wf) return null;
+  const cfg = followUpConfig || {};
+  const autoEnabled = cfg.autoEnabled !== false;
+  const sendTimeLabel = formatPhtTime12h(cfg.autoSendTimePht || '08:00');
+  const reportDateYmd = wf?.step1?.dateYmd || (wf?.step1?.dateIso ? addManilaCalendarDays(wf.step1.dateIso, 0) : null);
+
+  const day1Ymd = reportDateYmd ? addManilaCalendarDays(reportDateYmd, 1) : null;
+  const day10Ymd = reportDateYmd ? addManilaCalendarDays(reportDateYmd, 10) : null;
+  const day11Ymd = reportDateYmd ? addManilaCalendarDays(reportDateYmd, 11) : null;
+
+  const day1Short = formatShortManilaDate(day1Ymd);
+  const day10Short = formatShortManilaDate(day10Ymd);
+  const day11Short = formatShortManilaDate(day11Ymd);
+
+  const isClosed = Boolean(wf.isClosed);
+  const isAutoDisposed = Boolean(wf.isAutoDisposed);
+  const step2Sent = Boolean(wf.step2EmailSent);
+  const calendarDay = Number(wf.calendarDay || 0);
+
+  let step2Label = '';
+  let step2Compact = '';
+  if (isClosed) {
+    step2Label = step2Sent
+      ? `Sent${wf.lastSentPhtDate ? ` (${formatShortManilaDate(wf.lastSentPhtDate) || wf.lastSentPhtDate})` : ''}`
+      : 'Closed before Step 2';
+    step2Compact = '';
+  } else if (!wf.followUpEnabled) {
+    step2Label = 'Paused (10-Day SLA OFF)';
+    step2Compact = '10-Day SLA OFF';
+  } else if (step2Sent) {
+    const sentShort = formatShortManilaDate(wf.lastSentPhtDate) || wf.lastSentPhtDate || '';
+    step2Label = sentShort ? `Sent ${sentShort} (once)` : 'Sent (once)';
+    step2Compact = sentShort ? `Step 2 sent ${sentShort}` : 'Step 2 sent';
+  } else if (!autoEnabled) {
+    step2Label = 'Manual only (Auto-Send OFF)';
+    step2Compact = 'Auto-Send OFF';
+  } else if (calendarDay === 0) {
+    step2Label = day1Short ? `${day1Short}, ${sendTimeLabel}` : `Day 1 at ${sendTimeLabel}`;
+    step2Compact = day1Short ? `Step 2: ${day1Short} ${sendTimeLabel.replace(' PHT', '')}` : `Step 2: Day 1`;
+  } else {
+    step2Label = `Due today (${sendTimeLabel})`;
+    step2Compact = `Step 2 due ${sendTimeLabel.replace(' PHT', '')}`;
+  }
+
+  let autoDisposeLabel = '';
+  let autoDisposeCompact = '';
+  if (isAutoDisposed) {
+    autoDisposeLabel = 'Auto-Disposed (>10 days)';
+    autoDisposeCompact = 'Auto-Disposed';
+  } else if (isClosed) {
+    autoDisposeLabel = 'Stopped (Case Closed)';
+    autoDisposeCompact = '';
+  } else if (!wf.followUpEnabled) {
+    autoDisposeLabel = 'Paused (SLA OFF)';
+    autoDisposeCompact = '';
+  } else if (wf.isExpiredAfter10Days) {
+    autoDisposeLabel = `Overdue — pending next check (${sendTimeLabel})`;
+    autoDisposeCompact = 'Auto-Dispose overdue';
+  } else if (day11Short) {
+    autoDisposeLabel = `After ${day10Short} (${day11Short}, ${sendTimeLabel})`;
+    autoDisposeCompact = `Auto-Dispose: ${day11Short}`;
+  } else {
+    autoDisposeLabel = `After Day 10 (${sendTimeLabel})`;
+    autoDisposeCompact = 'Auto-Dispose: Day 11';
+  }
+
+  return {
+    autoEnabled,
+    sendTimeLabel,
+    day1Short,
+    day10Short,
+    day11Short,
+    step2Label,
+    step2Compact,
+    autoDisposeLabel,
+    autoDisposeCompact
+  };
+}
+
+/**
+ * Zero-egress React hook subscribing to synchronously cached external email delivery
+ * settings and 10-day SLA schedule config. Never issues Supabase queries.
+ */
+export function useExternalEmailDeliveryStatus(isTestMode = false) {
+  const [extConfig, setExtConfig] = useState(() =>
+    notificationService.getExternalEmailConfig(Boolean(isTestMode))
+  );
+  const [followUpConfig, setFollowUpConfig] = useState(() =>
+    notificationService.getDailyFollowUpConfig()
+  );
+
+  useEffect(() => {
+    const sync = () => {
+      setExtConfig(notificationService.getExternalEmailConfig(Boolean(isTestMode)));
+      setFollowUpConfig(notificationService.getDailyFollowUpConfig());
+    };
+    sync();
+    window.addEventListener(SETTINGS_SYNC_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(SETTINGS_SYNC_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, [isTestMode]);
+
+  return { extConfig, followUpConfig };
+}
+
+--- END FILE: src/utils/emailDeliveryTransparency.js ---
+
 --- START FILE: src/utils/exportAuditMatrixXlsx.js ---
 /**
  * 3-Tab Audit Matrix (.xlsx) Exporter — `Result`, `Self`, `Second Party`
@@ -114580,7 +115323,7 @@ export function computeFourStepWorkflow(report, catalogProducts = [], options = 
 
   const step3 = {
     key: 'pickup_date',
-    label: 'Step 3 – Health Hazard, Finished Picked Up',
+    label: 'Step 3 – Pickup / Disposal',
     dateIso: pickedUpAtIso,
     dateYmd: pickedUpAtIso ? formatDateYmd(pickedUpAtIso) : '',
     dateDisplay: step3DateDisplay,

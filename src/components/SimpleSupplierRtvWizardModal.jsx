@@ -49,6 +49,10 @@ import {
   isAccountingFormDisposition,
   resolveLinkedResolutionPair
 } from '../utils/resolutionPriceGuard';
+import {
+  useExternalEmailDeliveryStatus,
+  getEffectiveDeliveryState
+} from '../utils/emailDeliveryTransparency';
 
 function getFourOptions(isSupplierStream) {
   if (isSupplierStream) {
@@ -294,6 +298,9 @@ export default function SimpleSupplierRtvWizardModal({
   const rawBatchReports = incomingNormalized.reports;
   const primaryInputReport = rawBatchReports[0] || null;
   const batchKey = incomingNormalized.rawSignature;
+  const { extConfig: wizardExtEmailConfig } = useExternalEmailDeliveryStatus(
+    rawBatchReports.some((r) => isTestRecord(r))
+  );
 
   const [step, setStep] = useState('choose'); // 'choose' | 'pickup' | 'done'
   const [wizardReports, setWizardReports] = useState([]);
@@ -2148,7 +2155,7 @@ export default function SimpleSupplierRtvWizardModal({
                         : formatQuantityWithPackSize(activeReport.quantity || 1, activeReport.unit_name || 'pc', activeReport.pieces_per_case)}
                     </strong>
                   </span>
-                  {(activeReport.expiry_date || activeReport.ai_document_metadata?.expiry_date) && (
+                  {!isConsolidatedBatch && (activeReport.expiry_date || activeReport.ai_document_metadata?.expiry_date) && (
                     <span className="text-amber-700 dark:text-amber-400 font-bold">
                       Expiry Date: {formatDateYmd(activeReport.expiry_date || activeReport.ai_document_metadata?.expiry_date) || activeReport.expiry_date || activeReport.ai_document_metadata?.expiry_date}
                     </span>
@@ -2288,11 +2295,46 @@ export default function SimpleSupplierRtvWizardModal({
             )}
 
             {/* STEP 1: 4 Simple Choices */}
-            {step === 'choose' && (
+            {step === 'choose' && (() => {
+              const primaryEmailType = isSupplierStream ? 'pickup_debit_claim' : 'customer_credit_memo';
+              const secondaryEmailType = isSupplierStream ? 'pickup_replacement' : 'customer_replacement';
+              const primaryDel = getEffectiveDeliveryState(
+                wizardExtEmailConfig,
+                isSupplierStream ? 'supplier' : 'customer',
+                primaryEmailType
+              );
+              const secondaryDel = getEffectiveDeliveryState(
+                wizardExtEmailConfig,
+                isSupplierStream ? 'supplier' : 'customer',
+                secondaryEmailType
+              );
+              const anyExtOn = primaryDel.effectiveExternalOn || secondaryDel.effectiveExternalOn;
+              return (
               <div className="space-y-4">
+                <div
+                  data-testid="wizard-external-delivery-strip"
+                  className={`px-3 py-2 rounded-xl border text-[11px] font-bold flex flex-wrap items-center justify-between gap-2 ${
+                    anyExtOn
+                      ? 'bg-emerald-50/80 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                      : 'bg-amber-50/90 dark:bg-amber-950/35 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200'
+                  }`}
+                >
+                  <span>
+                    {isSupplierStream
+                      ? `Email Delivery — Debit Claim: ${primaryDel.shortLabel} • Replacement: ${secondaryDel.shortLabel}`
+                      : `Email Delivery — Credit Memo: ${primaryDel.shortLabel} • Buffer Replacement: ${secondaryDel.shortLabel}`}
+                  </span>
+                  {!anyExtOn && (
+                    <span className="text-[10px] font-semibold opacity-85">
+                      Internal staff only until enabled in System Settings
+                    </span>
+                  )}
+                </div>
                 <div>
                   <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-                    What do you want to do with this item?
+                    {isConsolidatedBatch
+                      ? `What do you want to do with these ${activeBatchReports.length} items?`
+                      : 'What do you want to do with this item?'}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     Tap one of the 4 simple choices below ({isSupplierStream ? 'Supplier RTV' : 'Customer Hub'}). Everything updates automatically.
@@ -2477,7 +2519,8 @@ export default function SimpleSupplierRtvWizardModal({
                   </div>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {/* STEP 2: Supplier & Email Recipients + 5 Multi-Photo Categories + AI Driver ID Fill + Generate Letter Form */}
             {step === 'pickup' && (

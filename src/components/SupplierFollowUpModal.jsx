@@ -38,6 +38,10 @@ import {
 } from '../utils/smsHelpers';
 import { evaluateExternalSmsFallbackPolicy } from '../utils/externalEmailPolicy';
 import { getProcessedSupplierDocuments } from '../utils/supplierIntegrity';
+import {
+  useExternalEmailDeliveryStatus,
+  getEffectiveDeliveryState
+} from '../utils/emailDeliveryTransparency';
 
 export default function SupplierFollowUpModal({
   isOpen,
@@ -64,6 +68,7 @@ export default function SupplierFollowUpModal({
   const [isSaving, setIsSaving] = useState(false);
   const [isSendingSms, setIsSendingSms] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
+  const [showAdvancedCaseClose, setShowAdvancedCaseClose] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const userEditedEmailRef = useRef(false);
 
@@ -72,6 +77,12 @@ export default function SupplierFollowUpModal({
   const recordIsTest = useMemo(
     () => Boolean(isTestMode || (report && isTestRecord(report))),
     [isTestMode, report]
+  );
+  const { extConfig: modalExtEmailConfig } = useExternalEmailDeliveryStatus(recordIsTest);
+  const modalDeliveryState = getEffectiveDeliveryState(
+    modalExtEmailConfig,
+    isSupplierStream ? 'supplier' : 'customer',
+    isSupplierStream ? 'supplier_followup' : 'customer_pickup_dispatch'
   );
 
   useEffect(() => {
@@ -778,6 +789,18 @@ export default function SupplierFollowUpModal({
             </div>
           )}
 
+          {supplierEmailTo.trim() && !modalDeliveryState.effectiveExternalOn && (
+            <div
+              data-testid="followup-modal-internal-only-banner"
+              className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-[11px] text-amber-950 dark:text-amber-200 flex items-start gap-2"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+              <span>
+                <strong>Internal Team Only ({modalDeliveryState.reason}):</strong> Saving this email updates the directory, but automated {isSupplierStream ? 'Step 2' : 'Customer Dispatch'} notices will only deliver to internal staff until enabled in <strong>System Settings → Email &amp; Recipients</strong>.
+              </span>
+            </div>
+          )}
+
           <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
             {isSupplierStream
               ? 'Saved values automatically populate future follow-ups alongside your saved internal recipients, and sync to the Supplier Emails Directory.'
@@ -826,6 +849,38 @@ export default function SupplierFollowUpModal({
             </>
           )}
 
+          {!wfPreview.isClosed && (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={showAdvancedCaseClose}
+                onClick={() => setShowAdvancedCaseClose((v) => !v)}
+                className="w-full px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 cursor-pointer"
+              >
+                <span>Advanced / Manual Case Close</span>
+                <span className="text-[10px] font-black uppercase text-slate-500">
+                  {showAdvancedCaseClose ? 'Hide' : 'Show'}
+                </span>
+              </button>
+              {showAdvancedCaseClose && (
+                <div className="px-3 pb-3 pt-1 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 flex-1 min-w-[200px]">
+                    Immediately marks this RMA closed and halts any remaining 10-day pickup SLA countdown.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleCloseCase}
+                    disabled={isClosing || isSaving}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                  >
+                    {isClosing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                    <span>Case Close</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {feedback && (
             <div className={`p-3 rounded-2xl border font-bold flex items-center gap-2 ${feedback.type === 'success'
               ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
@@ -837,7 +892,7 @@ export default function SupplierFollowUpModal({
           )}
         </div>
 
-        <div className="p-3 sm:p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="p-3 sm:p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={onClose}
@@ -846,29 +901,15 @@ export default function SupplierFollowUpModal({
             Cancel
           </button>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {!wfPreview.isClosed && (
-              <button
-                type="button"
-                onClick={handleCloseCase}
-                disabled={isClosing || isSaving}
-                className="px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
-              >
-                {isClosing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                <span>✓ Case Close</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={isSaving || isClosing}
-              className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
-            >
-              {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              <span>{isSupplierStream ? 'Save Supplier & Email' : 'Save Customer & Email'}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={isSaving || isClosing}
+            className="px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+          >
+            {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+            <span>{isSupplierStream ? 'Save Supplier & Email' : 'Save Customer & Email'}</span>
+          </button>
         </div>
       </div>
     </div>

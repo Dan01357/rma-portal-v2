@@ -37,6 +37,10 @@ import {
 } from '../utils/rmaHelpers';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 import { usePhotoUploadQueue } from '../hooks/usePhotoUploadQueue';
+import {
+  useExternalEmailDeliveryStatus,
+  getEffectiveDeliveryState
+} from '../utils/emailDeliveryTransparency';
 import EmailChipInput from './EmailChipInput';
 import CameraCaptureModal from './CameraCaptureModal';
 import ImageLightboxModal from './ImageLightboxModal';
@@ -178,6 +182,12 @@ export default function CustomerPickupDispatchModal({
   onCompleted = null
 }) {
   const isDesktopMd = useIsDesktopMd();
+  const { extConfig: dispatchExtEmailConfig } = useExternalEmailDeliveryStatus(isTestMode);
+  const dispatchDeliveryState = getEffectiveDeliveryState(
+    dispatchExtEmailConfig,
+    'customer',
+    'customer_pickup_dispatch'
+  );
   const initialList = useMemo(
     () => (Array.isArray(reports) ? reports : [reports]).filter(Boolean),
     [reports]
@@ -723,9 +733,13 @@ export default function CustomerPickupDispatchModal({
                   )}
                 </div>
                 <p className="text-[11px] text-blue-100 leading-snug">
-                  {isMultiStop
-                    ? `One driver trip across ${stops.length} customer stops — each customer receives a separate, strictly scoped dispatch email.`
-                    : 'Assign pickup destination & driver, capture timestamped proof photos, and notify the customer & internal team.'}
+                  {dispatchDeliveryState.effectiveExternalOn
+                    ? (isMultiStop
+                        ? `One driver trip across ${stops.length} customer stops — each customer receives a separate, strictly scoped dispatch email.`
+                        : 'Assign pickup destination & driver, capture timestamped proof photos, and notify the customer & internal team.')
+                    : (isMultiStop
+                        ? `One driver trip across ${stops.length} customer stops — External Customer Delivery is OFF (internal team email only).`
+                        : 'Assign pickup destination & driver and capture timestamped proof photos (internal team email only).')}
                 </p>
               </div>
             </div>
@@ -741,6 +755,17 @@ export default function CustomerPickupDispatchModal({
 
           {/* Single Scrollable Body (No Nested Vertical Scrollbars) */}
           <div className="p-5 space-y-5 overflow-y-auto flex-1 text-xs">
+            {!dispatchDeliveryState.effectiveExternalOn && (
+              <div
+                data-testid="dispatch-internal-only-banner"
+                className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200 flex items-start gap-2 text-[11px]"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+                <span>
+                  <strong>Internal Team Only ({dispatchDeliveryState.reason}):</strong> Customer emails &amp; SMS alerts will NOT be sent externally. Internal recipients will still receive the dispatch notice listing intended customer contacts.
+                </span>
+              </div>
+            )}
             {errorMsg && (
               <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-bold flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -1233,7 +1258,9 @@ export default function CustomerPickupDispatchModal({
                           />
                         </div>
                         <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                          Used for 1-credit SMS alert only when no Customer Email is entered.
+                          {dispatchDeliveryState.effectiveExternalOn
+                            ? 'Used for 1-credit SMS alert only when no Customer Email is entered.'
+                            : 'External SMS is currently blocked (Customer Pickup Dispatch is set to Internal Only in Settings).'}
                         </p>
                       </div>
 
@@ -1500,16 +1527,20 @@ export default function CustomerPickupDispatchModal({
               <span className="sm:hidden">
                 {isSubmitting
                   ? (photoQueue.hasPending ? 'Uploading...' : 'Dispatching...')
-                  : isMultiStop
-                    ? `Dispatch & Email (${stops.length})`
-                    : 'Dispatch & Send Email'}
+                  : !dispatchDeliveryState.effectiveExternalOn
+                    ? 'Dispatch (Internal Only)'
+                    : isMultiStop
+                      ? `Dispatch & Email (${stops.length})`
+                      : 'Dispatch & Send Email'}
               </span>
               <span className="hidden sm:inline">
                 {isSubmitting
                   ? (photoQueue.hasPending ? 'Finishing photo uploads...' : 'Dispatching...')
-                  : isMultiStop
-                    ? `Dispatch Pickup Team & Send ${stops.length} Customer Emails`
-                    : 'Dispatch Pickup Team & Send Email'}
+                  : !dispatchDeliveryState.effectiveExternalOn
+                    ? 'Dispatch Pickup Team (Internal Email Only)'
+                    : isMultiStop
+                      ? `Dispatch Pickup Team & Send ${stops.length} Customer Emails`
+                      : 'Dispatch Pickup Team & Send Email'}
               </span>
             </button>
           </div>
