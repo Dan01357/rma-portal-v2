@@ -81,6 +81,17 @@ export default function RMAMatrixExportModal({
     }
   }, [isOpen, stream, isTestMode]);
 
+  useEffect(() => {
+    if (!isOpen || typeof onClose !== 'function') return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
+
   const preview = useMemo(() => {
     if (!isOpen) return null;
     return buildRmaMatrixDataset({

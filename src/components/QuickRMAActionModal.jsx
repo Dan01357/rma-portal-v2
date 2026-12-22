@@ -178,6 +178,17 @@ export default function QuickRMAActionModal({
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const [reportError, setReportError] = useState(null);
   const [syncAttempt, setSyncAttempt] = useState(1);
+
+  useEffect(() => {
+    if (!isOpen || typeof onClose !== 'function') return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
   const [retryTrigger, setRetryTrigger] = useState(0);
 
   const [isUpdatingType, setIsUpdatingType] = useState(false);

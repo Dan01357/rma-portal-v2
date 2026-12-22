@@ -1523,6 +1523,15 @@ export default function CustomerHubTab({
                         Missing Price
                       </span>
                     )}
+                    {isTestMode && item.ai_document_metadata?.cloned_from_live?.refNumber && (
+                      <span
+                        data-testid="linked-from-live-badge"
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                        title={`Cloned from Live ${item.ai_document_metadata.cloned_from_live.refNumber}`}
+                      >
+                        From Live: {item.ai_document_metadata.cloned_from_live.refNumber}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-end gap-2 pt-1" onClick={(e) => e.stopPropagation()}>

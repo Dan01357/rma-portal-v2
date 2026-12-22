@@ -439,8 +439,9 @@ test('syncEmailRepliesInternal caches non-RMA Statement of Account Message-IDs w
 test('single-item RMA alert .xlsx includes Warehouse Location, AE Name/Email, SI/DR/PO, mailto: stripping and round-trips cleanly without MANIFEST LINE ITEMS', async () => {
   const { resolveReportPartyAndEmails } = await import('../src/utils/followUpWorkflow.js');
 
-  // Verify empty string in follow_up does not shadow pickup email
+  // Verify empty string in follow_up does not shadow pickup email (strictly on supplier_outbound stream)
   const fallbackCheck = resolveReportPartyAndEmails({
+    rma_type: 'supplier_outbound',
     supplier_name: 'Acme Corp',
     ai_document_metadata: {
       follow_up: { supplier_email_to: '' },
@@ -537,6 +538,7 @@ test('reorder status is strictly independent from 4-Choice Outcome (never marks 
   const pendingRtv = {
     id: 1752,
     rma_number: 'RMA-TEST-2026-0207-HY7K',
+    rma_type: 'supplier_outbound',
     status: 'under_inspection',
     disposition: '3- Return to Vendor (RTV)',
     supplier_name: 'Unilever',

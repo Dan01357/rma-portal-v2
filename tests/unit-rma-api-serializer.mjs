@@ -48,7 +48,8 @@ test('Single-item RMA serializes 1-to-1 cleanly in flat view with zero batch fie
   assert.equal(flat.quantity, 2);
   assert.equal(flat.price, 10);
   assert.equal(flat.price_with_vat, 11.2);
-  assert.equal(flat.supplier_name, 'Mondelez PH');
+  // Unassigned supplier_outbound RMAs must stay 'Pending Assignment' (never fall back to catalog supplier_name)
+  assert.equal(flat.supplier_name, 'Pending Assignment');
   assert.equal(flat.store_branch, null);
   assert.equal('is_batch' in flat, false);
   assert.equal('is_parent' in flat, false);

@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-21T08:33:49.176Z
+Generated At: 2026-12-22T04:04:33.213Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -146,6 +146,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 50b5820f012f6c8a46705e42ec9416c6fdcae23664f18f6838ab6052a4eda2b3.json
 │   │   │   │   │   │           ├── 5358ed8ac9075265326c25d06c16fcdd43584b8565c613d605b666ec189bf32d.json
 │   │   │   │   │   │           ├── 5371065e5bf5b387c6b6e9e276360ebba44b2210a264cb168901350f8a69c917.json
+│   │   │   │   │   │           ├── 53c5ab987b4acfb5010f2bf54b4f4c6b542f61441a9a98fc7682232684364ef0.json
 │   │   │   │   │   │           ├── 54c4d276977eea649b55699e0d7ccb28bd03af71ddd51539894a54fb09b40c99.json
 │   │   │   │   │   │           ├── 55176c22f60e2e384ee385d83d28adcbd863a97053d5074d0f8f76beba57b498.json
 │   │   │   │   │   │           ├── 62fda7345a2c5284687eec50096e6a2c10cac368d4a04d4e630128351e3ae83f.json
@@ -172,6 +173,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 90b576afc32f3a4be3b0cce0fb3e088e8185a742d6f8ba626993b31c9a3856b9.json
 │   │   │   │   │   │           ├── 90f82717b0a3865474e3414f5fd5c010e9cf5842faa3bd782acde2294220a311.json
 │   │   │   │   │   │           ├── 9154d2a3a5ccd1792747786b72f432ddbe19accc6251f4c9654601500cf4e140.json
+│   │   │   │   │   │           ├── 91de17f05ff7e2feb410b3315387dabc30ca84709d75d8ee140ff7f6fe9e8a54.json
 │   │   │   │   │   │           ├── 92fe0ed44821c2de15ad7e6e25307d59bb8186e9585a6aceb2c820beb474425e.json
 │   │   │   │   │   │           ├── 9461ec72a5b361d1af85c6faa3a2d61058742f80f85a211bf07a8e9a498b2bbc.json
 │   │   │   │   │   │           ├── 9533c23ded46b50091ba4864366a75b0a79c5f49229c3babf67d4471aa9168b1.json
@@ -219,6 +221,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── edd4c6772d7bc7ea0429c26cd6eb7d75b016e9dc4945b3b3176000dc584f8179.json
 │   │   │   │   │   │           ├── ee19c7f6bbd4c71e15f1174358fb474c9dd211fb97e8ec86dcfab67e78116ad9.json
 │   │   │   │   │   │           ├── f0b18fd1ea65488a1105be64e8c6213726bd7d59056d12e1188158e23537719a.json
+│   │   │   │   │   │           ├── f276fbd006f51d23f42fe35a3773730f424be7d3b4d3fd4841f055cd83112f7a.json
 │   │   │   │   │   │           ├── f3ff5f0844f7753ff622fe47b8a1a52c413776510ee59b7976d5d189209eb223.json
 │   │   │   │   │   │           ├── f733aeddffa8dc7048bc2fea0b78f6231b6e6a460be055475aed1c328fe38643.json
 │   │   │   │   │   │           ├── f998ee7da6f17ed31698a008bfd4b229002ecd64d6e7f15e41cbcc3ac06d330a.json
@@ -473,6 +476,7 @@ rma-portal-v2/
 │   │   ├── 36-email-workflows-audit-and-egress.spec.js
 │   │   ├── 37-empty-trash-and-permanent-delete.spec.js
 │   │   ├── 38-no-native-browser-popups.spec.js
+│   │   ├── 39-full-system-comprehensive-debug.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -27805,6 +27809,7 @@ export default function App() {
 
   const [cloneDuplicateModal, setCloneDuplicateModal] = useState(null);
   const [cloneToast, setCloneToast] = useState(null);
+  const [sessionClonedTestReports, setSessionClonedTestReports] = useState([]);
   const canCloneToTestMode = currentUser?.role === 'super_admin';
 
   useEffect(() => {
@@ -27844,9 +27849,13 @@ export default function App() {
                 : 'customer_returns';
 
     if (!forceDuplicate) {
+      const mergedTestReports = [
+        ...sessionClonedTestReports,
+        ...testReportsList.filter((r) => !sessionClonedTestReports.some((c) => c.id === r.id || (c.rma_number && c.rma_number === r.rma_number)))
+      ];
       const existingClone = findExistingTestClone(record, {
         recordType,
-        testReportsList,
+        testReportsList: mergedTestReports,
         testCreditMemosList,
         testDebitClaimsList: (supplierDebitClaimsList || []).filter((c) => isTestRecord(c))
       });
@@ -27901,6 +27910,17 @@ export default function App() {
       }
 
       if (result?.success) {
+        const newlyCloned = [];
+        if (result.record && result.record.rma_number) newlyCloned.push(result.record);
+        if (Array.isArray(result.clonedChildRmas)) {
+          newlyCloned.push(...result.clonedChildRmas.filter((c) => c && c.rma_number));
+        }
+        if (newlyCloned.length > 0) {
+          setSessionClonedTestReports((prev) => {
+            const seen = new Set(newlyCloned.map((x) => x.rma_number));
+            return [...newlyCloned, ...prev.filter((p) => !seen.has(p.rma_number))];
+          });
+        }
         const sourceRef =
           record.credit_memo_number ||
           record.claim_number ||
@@ -28184,9 +28204,16 @@ export default function App() {
   const [reporterName, setReporterName] = useState(() => {
     try { return localStorage.getItem('rma_reporter_name') || ''; } catch { return ''; }
   });
+  const isValidReporterEmail = (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(val || '').trim());
+
   const [reporterContact, setReporterContact] = useState(() => {
     try {
-      return (localStorage.getItem('rma_reporter_contact') || '').trim();
+      const saved = (localStorage.getItem('rma_reporter_contact') || '').trim();
+      if (saved && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(saved)) {
+        localStorage.removeItem('rma_reporter_contact');
+        return '';
+      }
+      return saved;
     } catch {
       return '';
     }
@@ -28434,9 +28461,16 @@ export default function App() {
   }, [reporterName]);
 
   useEffect(() => {
-    if (reporterContact && reporterContact.trim()) {
-      try { localStorage.setItem('rma_reporter_contact', reporterContact.trim()); } catch { }
-    }
+    const trimmed = (reporterContact || '').trim();
+    try {
+      if (trimmed && isValidReporterEmail(trimmed)) {
+        localStorage.setItem('rma_reporter_contact', trimmed);
+      } else if (!trimmed) {
+        // Keep cleared when empty
+      } else {
+        localStorage.removeItem('rma_reporter_contact');
+      }
+    } catch { }
   }, [reporterContact]);
 
 
@@ -29727,7 +29761,11 @@ export default function App() {
     const effectiveContact = (gateSession?.authorized_email || reporterContact || '').trim();
 
     if (!reporterName.trim() || !effectiveContact) {
-      showToast('Please provide your name and contact info.', 'warning');
+      showToast('Please provide your name and email address.', 'warning');
+      return;
+    }
+    if (!isValidReporterEmail(effectiveContact)) {
+      showToast('Please enter a valid email address (phone numbers are not accepted).', 'warning');
       return;
     }
 
@@ -32065,7 +32103,7 @@ export default function App() {
                       <div className="relative">
                         <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                         <input
-                          type="text"
+                          type="email"
                           autoComplete="email"
                           required
                           data-testid="public-reporter-email-input"
@@ -32079,9 +32117,19 @@ export default function App() {
                           placeholder="Email Address *"
                           className={`w-full pl-10 pr-3.5 py-2.5 border rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none shadow-2xs ${gateSession?.authorized_email
                             ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 cursor-not-allowed text-emerald-950 dark:text-emerald-200'
-                            : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:border-blue-600'
+                            : (reporterContact.trim() && !isValidReporterEmail(reporterContact)
+                              ? 'bg-rose-50/50 dark:bg-rose-950/30 border-rose-400 dark:border-rose-700 focus:border-rose-600'
+                              : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:border-blue-600')
                             }`}
                         />
+                        {!gateSession?.authorized_email && reporterContact.trim() && !isValidReporterEmail(reporterContact) && (
+                          <p
+                            data-testid="public-reporter-email-error"
+                            className="mt-1 text-[11px] font-bold text-rose-600 dark:text-rose-400"
+                          >
+                            Please enter a valid email address (phone numbers are not accepted).
+                          </p>
+                        )}
                         {gateSession?.authorized_email && (
                           <div className="mt-1 flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                             <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -42896,6 +42944,15 @@ export default function CustomerHubTab({
                     {price <= 0 && (
                       <span className="px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-700 text-[9.5px] font-black">
                         Missing Price
+                      </span>
+                    )}
+                    {isTestMode && item.ai_document_metadata?.cloned_from_live?.refNumber && (
+                      <span
+                        data-testid="linked-from-live-badge"
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[9.5px] font-mono font-black"
+                        title={`Cloned from Live ${item.ai_document_metadata.cloned_from_live.refNumber}`}
+                      >
+                        From Live: {item.ai_document_metadata.cloned_from_live.refNumber}
                       </span>
                     )}
                   </div>
@@ -61298,6 +61355,17 @@ export default function QuickRMAActionModal({
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const [reportError, setReportError] = useState(null);
   const [syncAttempt, setSyncAttempt] = useState(1);
+
+  useEffect(() => {
+    if (!isOpen || typeof onClose !== 'function') return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
   const [retryTrigger, setRetryTrigger] = useState(0);
 
   const [isUpdatingType, setIsUpdatingType] = useState(false);
@@ -68137,6 +68205,17 @@ export default function RMAMatrixExportModal({
       setManualRecipients({ toList: prof.toList || [], ccList: prof.ccList || [] });
     }
   }, [isOpen, stream, isTestMode]);
+
+  useEffect(() => {
+    if (!isOpen || typeof onClose !== 'function') return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
 
   const preview = useMemo(() => {
     if (!isOpen) return null;
@@ -80977,7 +81056,7 @@ export default function SupplierClaimsTab({
                     </span>
                     {wf.isCountdownActive && !wf.isClosed && (() => {
                       const slaHint = computeSlaScheduleSummary(wf, supplierFollowUpCfg);
-                      const rowExtActive = step2DeliveryState.effectiveExternalOn && rowParty.toEmails.length > 0;
+                      const rowExtActive = step2DeliveryState.effectiveExternalOn && mobRowParty.toEmails.length > 0;
                       return (
                         <div className="w-full flex flex-wrap items-center gap-1.5 text-[10px]">
                           <span className="font-mono font-bold text-amber-700 dark:text-amber-300">{wf.step2.text}</span>

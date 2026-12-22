@@ -2004,6 +2004,7 @@ export default function App() {
 
   const [cloneDuplicateModal, setCloneDuplicateModal] = useState(null);
   const [cloneToast, setCloneToast] = useState(null);
+  const [sessionClonedTestReports, setSessionClonedTestReports] = useState([]);
   const canCloneToTestMode = currentUser?.role === 'super_admin';
 
   useEffect(() => {
@@ -2043,9 +2044,13 @@ export default function App() {
                 : 'customer_returns';
 
     if (!forceDuplicate) {
+      const mergedTestReports = [
+        ...sessionClonedTestReports,
+        ...testReportsList.filter((r) => !sessionClonedTestReports.some((c) => c.id === r.id || (c.rma_number && c.rma_number === r.rma_number)))
+      ];
       const existingClone = findExistingTestClone(record, {
         recordType,
-        testReportsList,
+        testReportsList: mergedTestReports,
         testCreditMemosList,
         testDebitClaimsList: (supplierDebitClaimsList || []).filter((c) => isTestRecord(c))
       });
@@ -2100,6 +2105,17 @@ export default function App() {
       }
 
       if (result?.success) {
+        const newlyCloned = [];
+        if (result.record && result.record.rma_number) newlyCloned.push(result.record);
+        if (Array.isArray(result.clonedChildRmas)) {
+          newlyCloned.push(...result.clonedChildRmas.filter((c) => c && c.rma_number));
+        }
+        if (newlyCloned.length > 0) {
+          setSessionClonedTestReports((prev) => {
+            const seen = new Set(newlyCloned.map((x) => x.rma_number));
+            return [...newlyCloned, ...prev.filter((p) => !seen.has(p.rma_number))];
+          });
+        }
         const sourceRef =
           record.credit_memo_number ||
           record.claim_number ||
@@ -2383,9 +2399,16 @@ export default function App() {
   const [reporterName, setReporterName] = useState(() => {
     try { return localStorage.getItem('rma_reporter_name') || ''; } catch { return ''; }
   });
+  const isValidReporterEmail = (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(val || '').trim());
+
   const [reporterContact, setReporterContact] = useState(() => {
     try {
-      return (localStorage.getItem('rma_reporter_contact') || '').trim();
+      const saved = (localStorage.getItem('rma_reporter_contact') || '').trim();
+      if (saved && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(saved)) {
+        localStorage.removeItem('rma_reporter_contact');
+        return '';
+      }
+      return saved;
     } catch {
       return '';
     }
@@ -2633,9 +2656,16 @@ export default function App() {
   }, [reporterName]);
 
   useEffect(() => {
-    if (reporterContact && reporterContact.trim()) {
-      try { localStorage.setItem('rma_reporter_contact', reporterContact.trim()); } catch { }
-    }
+    const trimmed = (reporterContact || '').trim();
+    try {
+      if (trimmed && isValidReporterEmail(trimmed)) {
+        localStorage.setItem('rma_reporter_contact', trimmed);
+      } else if (!trimmed) {
+        // Keep cleared when empty
+      } else {
+        localStorage.removeItem('rma_reporter_contact');
+      }
+    } catch { }
   }, [reporterContact]);
 
 
@@ -3926,7 +3956,11 @@ export default function App() {
     const effectiveContact = (gateSession?.authorized_email || reporterContact || '').trim();
 
     if (!reporterName.trim() || !effectiveContact) {
-      showToast('Please provide your name and contact info.', 'warning');
+      showToast('Please provide your name and email address.', 'warning');
+      return;
+    }
+    if (!isValidReporterEmail(effectiveContact)) {
+      showToast('Please enter a valid email address (phone numbers are not accepted).', 'warning');
       return;
     }
 
@@ -6264,7 +6298,7 @@ export default function App() {
                       <div className="relative">
                         <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                         <input
-                          type="text"
+                          type="email"
                           autoComplete="email"
                           required
                           data-testid="public-reporter-email-input"
@@ -6278,9 +6312,19 @@ export default function App() {
                           placeholder="Email Address *"
                           className={`w-full pl-10 pr-3.5 py-2.5 border rounded-2xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none shadow-2xs ${gateSession?.authorized_email
                             ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 cursor-not-allowed text-emerald-950 dark:text-emerald-200'
-                            : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:border-blue-600'
+                            : (reporterContact.trim() && !isValidReporterEmail(reporterContact)
+                              ? 'bg-rose-50/50 dark:bg-rose-950/30 border-rose-400 dark:border-rose-700 focus:border-rose-600'
+                              : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:border-blue-600')
                             }`}
                         />
+                        {!gateSession?.authorized_email && reporterContact.trim() && !isValidReporterEmail(reporterContact) && (
+                          <p
+                            data-testid="public-reporter-email-error"
+                            className="mt-1 text-[11px] font-bold text-rose-600 dark:text-rose-400"
+                          >
+                            Please enter a valid email address (phone numbers are not accepted).
+                          </p>
+                        )}
                         {gateSession?.authorized_email && (
                           <div className="mt-1 flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                             <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />

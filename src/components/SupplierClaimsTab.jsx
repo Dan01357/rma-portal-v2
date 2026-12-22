@@ -1958,7 +1958,7 @@ export default function SupplierClaimsTab({
                     </span>
                     {wf.isCountdownActive && !wf.isClosed && (() => {
                       const slaHint = computeSlaScheduleSummary(wf, supplierFollowUpCfg);
-                      const rowExtActive = step2DeliveryState.effectiveExternalOn && rowParty.toEmails.length > 0;
+                      const rowExtActive = step2DeliveryState.effectiveExternalOn && mobRowParty.toEmails.length > 0;
                       return (
                         <div className="w-full flex flex-wrap items-center gap-1.5 text-[10px]">
                           <span className="font-mono font-bold text-amber-700 dark:text-amber-300">{wf.step2.text}</span>
