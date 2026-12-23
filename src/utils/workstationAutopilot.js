@@ -231,6 +231,8 @@ function installVirtualSandboxShield() {
   const origFetch = typeof window !== 'undefined' ? window.fetch.bind(window) : null;
   const origPrint = typeof window !== 'undefined' ? window.print?.bind(window) : null;
   let simSeq = 0;
+  // In-memory GET response cache so looping playlists for hours uses ZERO repeat Supabase egress or Vercel invocations
+  const getCache = new Map();
 
   // Snapshot any local RMA sequence keys so local fallback counters are never bumped
   const seqSnapshot = new Map();
@@ -305,11 +307,41 @@ function installVirtualSandboxShield() {
         return jsonResponse({ ok: true, simulated: true });
       }
 
+      // 5. Cache repeat GET requests to Supabase & serverless APIs in RAM (0 repeat egress on Loop All!)
+      const isCacheableGet =
+        method === 'GET' &&
+        (url.includes('supabase.co/rest/v1/') ||
+          url.includes('/api/v1/') ||
+          url.includes('/api/receiving') ||
+          url.includes('purchase-order-db-production'));
+      if (isCacheableGet) {
+        if (getCache.has(url)) {
+          const cached = getCache.get(url);
+          return new Response(cached.bodyText, {
+            status: cached.status,
+            headers: { 'Content-Type': cached.contentType }
+          });
+        }
+        const res = await origFetch(input, init);
+        if (res.ok) {
+          try {
+            const bodyText = await res.clone().text();
+            getCache.set(url, {
+              status: res.status,
+              contentType: res.headers.get('content-type') || 'application/json',
+              bodyText
+            });
+          } catch {}
+        }
+        return res;
+      }
+
       return origFetch(input, init);
     };
   }
 
   return () => {
+    getCache.clear();
     if (typeof window !== 'undefined') {
       if (origFetch) window.fetch = origFetch;
       if (origPrint) window.print = origPrint;
