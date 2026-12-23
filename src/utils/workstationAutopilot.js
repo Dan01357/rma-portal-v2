@@ -232,6 +232,19 @@ function installVirtualSandboxShield() {
   const origPrint = typeof window !== 'undefined' ? window.print?.bind(window) : null;
   let simSeq = 0;
 
+  // Snapshot any local RMA sequence keys so local fallback counters are never bumped
+  const seqSnapshot = new Map();
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const k = window.localStorage.key(i);
+        if (k && /rma.*seq|seq.*rma|rma_counter/i.test(k)) {
+          seqSnapshot.set(k, window.localStorage.getItem(k));
+        }
+      }
+    } catch {}
+  }
+
   if (typeof window !== 'undefined' && origFetch) {
     window.print = () => {};
     window.fetch = async (input, init = {}) => {
@@ -243,15 +256,18 @@ function installVirtualSandboxShield() {
         return jsonResponse({ success: true, simulated: true, dryRun: true, messageId: `sim-msg-${Date.now()}` });
       }
 
-      // 2. Block ALL Google Drive photo uploads
+      // 2. Block ALL Google Drive photo uploads (return a valid remote https:// URL so remote-URL validation passes cleanly)
       if (url.includes('/api/upload-photo')) {
+        const remoteSimUrl = `https://lh3.googleusercontent.com/d/sim-virtual-photo-${Date.now()}`;
         return jsonResponse({
           success: true,
           simulated: true,
-          url: SIM_PNG_DATA_URL,
-          previewUrl: SIM_PNG_DATA_URL,
+          url: remoteSimUrl,
+          previewUrl: remoteSimUrl,
           fileId: `sim-photo-${Date.now()}`,
-          rmaFolderId: 'sim-folder'
+          rmaFolderId: 'sim-folder',
+          rmaFolderUrl: 'https://drive.google.com/drive/folders/sim-folder',
+          provider: 'google_drive'
         });
       }
 
@@ -259,8 +275,11 @@ function installVirtualSandboxShield() {
       if (url.includes('supabase.co/rest/v1/')) {
         if (url.includes('/rpc/')) {
           simSeq += 1;
-          const simCode = `RMA-SIM-2026-${String(simSeq).padStart(5, '0')}-QA`;
-          return jsonResponse(simCode);
+          // Return a numeric virtual sequence (99901+) so generateAtomicRMANumber parses cleanly without falling back to localStorage
+          if (url.includes('get_next_rma_sequence') || url.includes('next_rma_sequence')) {
+            return jsonResponse(99900 + simSeq);
+          }
+          return jsonResponse(`RMA-SIM-2026-${String(simSeq).padStart(5, '0')}-QA`);
         }
         if (method !== 'GET' && method !== 'HEAD') {
           let parsedBody = {};
@@ -294,6 +313,12 @@ function installVirtualSandboxShield() {
     if (typeof window !== 'undefined') {
       if (origFetch) window.fetch = origFetch;
       if (origPrint) window.print = origPrint;
+      try {
+        for (const [k, v] of seqSnapshot.entries()) {
+          if (v === null) window.localStorage.removeItem(k);
+          else window.localStorage.setItem(k, v);
+        }
+      } catch {}
     }
   };
 }

@@ -527,16 +527,18 @@ export default function App() {
   }, []);
 
   const cleanupVirtualAutopilotRecords = useCallback(() => {
-    setRecentReportsList((prev) =>
-      Array.isArray(prev)
-        ? prev.filter((r) => !String(r?.rma_number || r?.id || '').startsWith('RMA-SIM-') && !String(r?.id || '').startsWith('sim-'))
-        : prev
-    );
-    setSubmitSuccessReport((prev) =>
-      prev && (String(prev?.rma_number || '').startsWith('RMA-SIM-') || String(prev?.id || '').startsWith('sim-'))
-        ? null
-        : prev
-    );
+    const isVirtualRecord = (obj) => {
+      const rma = String(obj?.rma_number || obj?.rmaNumber || '');
+      const id = String(obj?.id || obj?.reportId || '');
+      return rma.startsWith('RMA-SIM-') || /-999\d{2}-/.test(rma) || id.startsWith('sim-');
+    };
+    setRecentReportsList((prev) => (Array.isArray(prev) ? prev.filter((r) => !isVirtualRecord(r)) : prev));
+    setSubmitSuccessReport((prev) => (prev && isVirtualRecord(prev) ? null : prev));
+    setBgSyncJobs((prev) => {
+      const next = Array.isArray(prev) ? prev.filter((j) => !isVirtualRecord(j)) : prev;
+      bgSyncJobsRef.current = next;
+      return next;
+    });
   }, []);
 
   const startAutopilot = useCallback(({ playlistIds = [], playlistId = null, speedId = 'normal', shuffle = false, loop = true, ultraStealth = false }) => {
