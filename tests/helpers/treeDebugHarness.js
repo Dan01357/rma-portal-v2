@@ -29,7 +29,7 @@ export function attachTreeTraps(page) {
     const type = msg.type();
     const text = msg.text() || '';
     if (
-      /ERR_ABORTED|fonts\.googleapis|favicon\.ico|ResizeObserver loop|Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed/i.test(
+      /ERR_ABORTED|fonts\.googleapis|favicon\.ico|ResizeObserver loop|Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed|WebSocket connection to 'wss:\/\/[^']*supabase\.co\/realtime/i.test(
         text
       )
     ) {

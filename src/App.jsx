@@ -526,15 +526,29 @@ export default function App() {
     setAutopilotState((prev) => (prev.active ? { ...prev, active: false, stepIndex: 0 } : prev));
   }, []);
 
-  const startAutopilot = useCallback(({ playlistId, speedId = 'normal', shuffle = false, loop = true, ultraStealth = false }) => {
+  const cleanupVirtualAutopilotRecords = useCallback(() => {
+    setRecentReportsList((prev) =>
+      Array.isArray(prev)
+        ? prev.filter((r) => !String(r?.rma_number || r?.id || '').startsWith('RMA-SIM-') && !String(r?.id || '').startsWith('sim-'))
+        : prev
+    );
+    setSubmitSuccessReport((prev) =>
+      prev && (String(prev?.rma_number || '').startsWith('RMA-SIM-') || String(prev?.id || '').startsWith('sim-'))
+        ? null
+        : prev
+    );
+  }, []);
+
+  const startAutopilot = useCallback(({ playlistIds = [], playlistId = null, speedId = 'normal', shuffle = false, loop = true, ultraStealth = false }) => {
     if (currentUser?.role !== 'super_admin') return;
     if (autopilotRunnerRef.current) {
       autopilotRunnerRef.current.stop();
       autopilotRunnerRef.current = null;
     }
+    const activeIds = Array.isArray(playlistIds) && playlistIds.length > 0 ? playlistIds : (playlistId ? [playlistId] : []);
     setAutopilotState({
       active: true,
-      playlistId,
+      playlistId: activeIds[0] || null,
       playlistName: '',
       speedId,
       shuffle,
@@ -544,11 +558,14 @@ export default function App() {
       totalSteps: 0
     });
     autopilotRunnerRef.current = startWorkstationAutopilot({
+      playlistIds: activeIds,
       playlistId,
       speedId,
       shuffle,
       loop,
       onNavigateTab: (tabId) => setAdminActiveTab(tabId),
+      onNavigateView: (view) => navigateTo(view === 'public' ? '/' : '/admin'),
+      onCleanupVirtualRecords: cleanupVirtualAutopilotRecords,
       onStepChange: (info) => {
         setAutopilotState((prev) => ({
           ...prev,
@@ -564,7 +581,7 @@ export default function App() {
         setAutopilotState((prev) => ({ ...prev, active: false }));
       }
     });
-  }, [currentUser?.role]);
+  }, [currentUser?.role, cleanupVirtualAutopilotRecords]);
 
   useEffect(() => {
     if (!autopilotState.active) return undefined;

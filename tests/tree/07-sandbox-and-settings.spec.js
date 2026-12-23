@@ -146,12 +146,20 @@ test.describe('Branch 7: QA Sandbox & System Settings', () => {
     await traps.assertLeaf('Branch 7 > 7B System Settings > Hidden Autopilot Playlists Revealed (3x Click)');
 
     const writesBefore = harness.state.dbWrites.length;
+    const emailsBefore = harness.state.emailsSent.length;
+    const smsBefore = harness.state.smsSent.length;
+    // Verify Select All / Deselect All toggle works and Play All (8) starts Virtual Sandbox Shield cleanly
+    await expect(page.getByTestId('autopilot-select-all-btn')).toBeVisible();
+    await page.getByTestId('autopilot-select-all-btn').click();
+    await page.getByTestId('autopilot-select-all-btn').click();
     await page.getByTestId('autopilot-play-btn').click();
-    await page.waitForTimeout(1800);
-    // Stop cleanly with Escape and confirm zero DB writes were triggered
+    await page.waitForTimeout(2200);
+    // Stop cleanly with Escape and confirm zero DB writes, zero emails, and zero SMS were triggered
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(400);
-    expect(harness.state.dbWrites.length, 'Autopilot must be 100% read-only (zero DB writes)').toBe(writesBefore);
-    await traps.assertLeaf('Branch 7 > 7B System Settings > Autopilot Play & Esc Instant Stop (Zero Writes)');
+    await page.waitForTimeout(500);
+    expect(harness.state.dbWrites.length, 'Autopilot Virtual Shield must block all DB writes').toBe(writesBefore);
+    expect(harness.state.emailsSent.length, 'Autopilot Virtual Shield must block all emails').toBe(emailsBefore);
+    expect(harness.state.smsSent.length, 'Autopilot Virtual Shield must block all SMS').toBe(smsBefore);
+    await traps.assertLeaf('Branch 7 > 7B System Settings > Autopilot Play All & Esc Instant Stop (Virtual Shield Verified)');
   });
 });
