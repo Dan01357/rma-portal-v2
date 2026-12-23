@@ -134,5 +134,24 @@ test.describe('Branch 7: QA Sandbox & System Settings', () => {
       await traps.assertLeaf('Branch 7 > 7B System Settings > WarehouseLocationsModal from Settings');
       await safeCloseModal(page);
     }
+
+    // Hidden Super-Admin Autopilot Playlists: concealed by default, revealed after 3 clicks, starts & stops on Esc
+    const hiddenTrigger = page.getByTestId('settings-hidden-autopilot-trigger');
+    await expect(hiddenTrigger).toBeVisible({ timeout: 5000 });
+    await expect(page.getByTestId('super-admin-autopilot-panel')).toHaveCount(0);
+    await hiddenTrigger.click();
+    await hiddenTrigger.click();
+    await hiddenTrigger.click();
+    await expect(page.getByTestId('super-admin-autopilot-panel')).toBeVisible({ timeout: 5000 });
+    await traps.assertLeaf('Branch 7 > 7B System Settings > Hidden Autopilot Playlists Revealed (3x Click)');
+
+    const writesBefore = harness.state.dbWrites.length;
+    await page.getByTestId('autopilot-play-btn').click();
+    await page.waitForTimeout(1800);
+    // Stop cleanly with Escape and confirm zero DB writes were triggered
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    expect(harness.state.dbWrites.length, 'Autopilot must be 100% read-only (zero DB writes)').toBe(writesBefore);
+    await traps.assertLeaf('Branch 7 > 7B System Settings > Autopilot Play & Esc Instant Stop (Zero Writes)');
   });
 });

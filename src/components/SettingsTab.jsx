@@ -74,6 +74,7 @@ import EmailRecipientsEditor from './EmailRecipientsEditor';
 import SupplierDirectoryModal from './SupplierDirectoryModal';
 import ExternalEmailDeliveryCard from './ExternalEmailDeliveryCard';
 import WeeklySupplierReportCard from './WeeklySupplierReportCard';
+import AutopilotPlaylistsPanel from './AutopilotPlaylistsPanel';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 import {
   useExternalEmailDeliveryStatus,
@@ -87,7 +88,10 @@ export default function SettingsTab({
   currentUser,
   viewMode = 'settings',
   initialSubTab = 'emails',
-  onNavigateTab = null
+  onNavigateTab = null,
+  autopilotState = null,
+  onStartAutopilot = null,
+  onStopAutopilot = null
 }) {
   const isDesktopMd = useIsDesktopMd();
   const [activeSettingsSubTab, setActiveSettingsSubTab] = useState(initialSubTab || 'emails');
@@ -4166,6 +4170,16 @@ export default function SettingsTab({
       {/* 6. MULTI-SYSTEM REST API KEYS & INTEGRATION (SHA-256 HASHED) */}
       {/* (Rendered under showApiKeysView above) */}
       </>
+      )}
+
+      {/* Hidden Super-Admin-Only Workstation Activity Playlists (Settings -> Test Mode, Diagnostics & Portal; click runtime version 3× to reveal) */}
+      {showConnectionsTab && (
+        <AutopilotPlaylistsPanel
+          currentUser={currentUser}
+          autopilotState={autopilotState}
+          onStartAutopilot={onStartAutopilot}
+          onStopAutopilot={onStopAutopilot}
+        />
       )}
 
       {/* Warehouse Locations Modal */}

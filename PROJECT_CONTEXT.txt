@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-23T05:30:04.490Z
+Generated At: 2026-12-23T06:03:55.399Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -185,6 +185,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 97ea3cce4d9045d69d59aac9715987aff25549665a84b111203e07bce8efe533.json
 │   │   │   │   │   │           ├── 9cbb37b62d87a7c2810394d997e6dd04ae87afce10ac33b4d8aaf7ef9e37f50c.json
 │   │   │   │   │   │           ├── 9dd16bfbd407676447250152a95fd54af5a6222d38399f93107539f2e788d544.json
+│   │   │   │   │   │           ├── 9f0e94fa5f51eff317ea260e80be84b7ae9b813febc302a197b18c4f8bbd4e69.json
 │   │   │   │   │   │           ├── 9f77270f974b097d0e6628b6460e7da59badd0908a788a768e2ca7943b1f9786.json
 │   │   │   │   │   │           ├── a371d0b7b67785e200b5bea006588ec9aeb2567f8ead6953e044d2c366b94f7a.json
 │   │   │   │   │   │           ├── a4486d6325955fdbb0d629fba482f3848a10fff01309a0220d62509bd08aa302.json
@@ -249,31 +250,6 @@ rma-portal-v2/
 │   │   ├── graph.json
 │   │   └── manifest.json
 ├── playwright-report/
-│   │   ├── data/
-│   │   │   │   ├── 5c86eb4ba08dfd279edab115730e882b65a48226.md
-│   │   │   │   ├── c7bdf964d455554941a0340ba4621b4174fce949.png
-│   │   │   │   └── d4e6bd14f910b9754873c3fc19473f9a32126b1b.zip
-│   │   ├── trace/
-│   │   │   │   ├── assets/
-│   │   │   │   │   │   ├── codeMirrorModule-DNqxPF-E.js
-│   │   │   │   │   │   ├── defaultSettingsView-BQT9Z6FV.js
-│   │   │   │   │   │   ├── rolldown-runtime-QTnfLwEv.js
-│   │   │   │   │   │   └── urlMatch-Cgl6axSs.js
-│   │   │   │   ├── codeMirrorModule.-QdMvsKi.css
-│   │   │   │   ├── codicon.DCmgc-ay.ttf
-│   │   │   │   ├── defaultSettingsView.C8BeHuxd.css
-│   │   │   │   ├── index.B_TqY17P.css
-│   │   │   │   ├── index.BY2vkw8A.js
-│   │   │   │   ├── index.html
-│   │   │   │   ├── manifest.webmanifest
-│   │   │   │   ├── playwright-logo.svg
-│   │   │   │   ├── snapshot.-ChLTbql.js
-│   │   │   │   ├── snapshot.html
-│   │   │   │   ├── sw.bundle.js
-│   │   │   │   ├── uiMode.CyMfwkXJ.css
-│   │   │   │   ├── uiMode.DuLwZHRf.js
-│   │   │   │   ├── uiMode.html
-│   │   │   │   └── xtermModule.kHJ-D0s7.css
 │   │   └── index.html
 ├── public/
 │   │   └── PROJECT_CONTEXT.txt
@@ -302,6 +278,7 @@ rma-portal-v2/
 │   │   │   │   ├── AdminSidebar.jsx
 │   │   │   │   ├── ApiKeysManagementSection.jsx
 │   │   │   │   ├── ArchiveAndTrashTab.jsx
+│   │   │   │   ├── AutopilotPlaylistsPanel.jsx
 │   │   │   │   ├── BackgroundSyncQueuePill.jsx
 │   │   │   │   ├── BackgroundUploadToast.jsx
 │   │   │   │   ├── CameraCaptureModal.jsx
@@ -426,315 +403,14 @@ rma-portal-v2/
 │   │   │   │   ├── smsHelpers.js
 │   │   │   │   ├── supplierDirectoryHelpers.js
 │   │   │   │   ├── supplierIntegrity.js
-│   │   │   │   └── weeklySupplierReport.js
+│   │   │   │   ├── weeklySupplierReport.js
+│   │   │   │   └── workstationAutopilot.js
 │   │   ├── App.jsx
 │   │   ├── index.css
 │   │   ├── main.jsx
 │   │   └── supabaseClient.js
 ├── test-results/
-│   │   └── .playwright-artifacts-0/
-│   │           ├── traces/
-│   │           │   │   ├── resources/
-│   │           │   │   │   │   ├── 0879df2ae4c04c723f9c59e1ae617384a5148246.json
-│   │           │   │   │   │   ├── 0d98341c332cb44924331082463338ee.jsonl
-│   │           │   │   │   │   ├── 1b2c9e1fa44e8687cf34643eb62c24ea.jsonl
-│   │           │   │   │   │   ├── 1d1c8eceab6b7ca314f13446790c8027.jsonl
-│   │           │   │   │   │   ├── 4d19b39ceb2c235639168ddc7cb97cbeaf2a8ab6.json
-│   │           │   │   │   │   ├── 4fd0143a7c9d2c115239253414521127727dd9fd.json
-│   │           │   │   │   │   ├── 52098624c7eb3fbae030f35cf43bb76bc70e6dfc.json
-│   │           │   │   │   │   ├── 5db1bd3b81e541faa4efabe606ab8a76b7be2d67.json
-│   │           │   │   │   │   ├── 5de0377eab58512bc16bc1c012fe17a8f62fd2f5.html
-│   │           │   │   │   │   ├── 698a811af3dc843c67784f66a74532173fb7b8ff.json
-│   │           │   │   │   │   ├── 91fff6e139056f6ce25a168b8a323a558b667056.json
-│   │           │   │   │   │   ├── 924b30db601d0253ecb98c905237541a79e48a59.json
-│   │           │   │   │   │   ├── 947139eb622ae3c2031341d888cdf8ae.jsonl
-│   │           │   │   │   │   ├── 97d170e1550eee4afc0af065b78cda302a97674c.json
-│   │           │   │   │   │   ├── 9eba729d1b60e0489342cee5b0ba075ce7a68326.json
-│   │           │   │   │   │   ├── a122876fed36e991dbb4278436d5aa0b53d13420.json
-│   │           │   │   │   │   ├── bf855533d994dff6349e7cadf16fbf58863447a4.json
-│   │           │   │   │   │   ├── db930cbe3206e5bb0789e894bb3a137f044ae590.json
-│   │           │   │   │   │   ├── e19421cd19a92346f1e7eed3669810ac02ddf162.json
-│   │           │   │   │   │   ├── e5578042d91040819d5b1e2371b59961.jsonl
-│   │           │   │   │   │   ├── eac6a15f2636ec3b6ca589c05c324ce8931520cd.json
-│   │           │   │   │   │   ├── eb68535c572da2de82f52ec42596623f0f4afd59.json
-│   │           │   │   │   │   ├── f543bd0e87a3f68c34e8d98e64474088ab31531e.json
-│   │           │   │   │   │   └── fdbdc20e0f2a12acedac85d8968b0b88ac615150.json
-│   │           │   │   ├── screencast/
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003783798.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003783812.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003785880.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003787020.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003787035.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003787064.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003787119.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003787134.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788023.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788045.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788587.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788840.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788847.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788863.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788874.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788890.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788907.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788926.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788942.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788957.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788974.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788991.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003789006.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003789074.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003789932.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790520.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790746.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790755.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790764.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790776.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790798.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790815.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790835.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790851.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790866.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790882.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790899.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790914.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790930.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790981.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003791836.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792389.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792746.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792754.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792763.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792779.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792791.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792810.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792823.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792839.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792854.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792863.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792879.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792895.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792922.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792970.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003793830.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003793833.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794383.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794745.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794770.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794784.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794793.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794800.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794825.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794843.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794858.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794879.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794897.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794914.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794942.jpeg
-│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003795007.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003796087.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003796700.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003797428.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003797434.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003797435.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798765.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798797.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798810.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798821.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798836.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798850.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798876.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798884.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798911.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798923.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799142.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799160.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799176.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799193.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799210.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799227.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799244.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799260.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799277.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799291.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799530.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799564.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799577.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799592.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799603.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799630.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799643.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799666.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799676.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799695.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799966.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799985.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799999.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800023.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800040.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800056.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800068.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800089.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800106.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800122.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800138.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800149.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800172.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800188.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800200.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800215.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800265.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800278.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800304.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800364.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800366.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800382.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800403.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800414.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800429.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800448.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800465.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800493.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800506.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800525.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800542.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800562.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800579.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800601.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800634.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800668.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800671.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800985.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801009.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801035.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801056.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801068.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801084.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801101.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801118.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801134.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801151.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801168.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801185.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801202.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801218.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801234.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801251.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801269.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801275.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801300.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801319.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801329.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801351.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801369.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801384.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801402.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801415.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801432.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801451.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801470.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801474.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801502.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801519.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801534.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801552.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801572.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801587.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801603.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801617.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801659.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801662.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801753.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801769.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801786.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801803.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801820.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801838.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801853.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801869.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801887.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801903.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801954.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801970.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801974.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802003.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802020.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802037.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802053.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802070.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802086.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802104.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802137.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802404.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802421.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802438.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802454.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802471.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802487.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802504.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802522.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802538.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802554.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802688.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802704.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802723.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802737.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802756.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802772.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802789.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802805.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802823.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802838.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802912.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802925.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802941.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802957.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802973.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802990.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003803007.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003803023.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003803040.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003803060.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003803156.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003803488.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003803581.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003803980.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804067.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804079.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804099.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804113.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804127.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804147.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804153.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804178.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804192.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804203.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804226.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804247.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804262.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804269.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804298.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804313.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804332.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804347.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804363.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804384.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804387.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804439.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804444.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804459.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804469.jpeg
-│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804480.jpeg
-│   │           │   │   │   │   └── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804484.jpeg
-│   │           │   │   ├── 5d4740e02b63119e5070-4f6f40765c3717270c46-recording2.network
-│   │           │   │   ├── 5d4740e02b63119e5070-4f6f40765c3717270c46-recording2.trace
-│   │           │   │   ├── 5d4740e02b63119e5070-4f6f40765c3717270c46-recording3.network
-│   │           │   │   ├── 5d4740e02b63119e5070-4f6f40765c3717270c46-recording3.trace
-│   │           │   │   ├── 5d4740e02b63119e5070-c46252925f00b42bf4d1-recording1.network
-│   │           │   │   ├── 5d4740e02b63119e5070-c46252925f00b42bf4d1-recording1.trace
-│   │           │   │   ├── 5d4740e02b63119e5070-c46252925f00b42bf4d1.network
-│   │           │   │   └── 5d4740e02b63119e5070-c46252925f00b42bf4d1.trace
-│   │           └── c146ddb1fde2a84dc0cc488d0c2b400e.png
+│   │   └── .last-run.json
 ├── tests/
 │   │   ├── .auth/
 │   │   │   │   └── admin.json
@@ -26215,7 +25891,7 @@ export async function decryptXlsxBufferIfNeeded(buffer, candidatePasswords = [])
 --- END FILE: api/_lib/xlsxCrypto.js ---
 
 --- START FILE: src/App.jsx ---
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Barcode,
   Search,
@@ -26331,6 +26007,7 @@ import CustomerRMAInvitesModal from './components/CustomerRMAInvitesModal';
 import SupplierInput from './components/SupplierInput';
 import CameraCaptureModal from './components/CameraCaptureModal';
 import BackgroundUploadToast from './components/BackgroundUploadToast';
+import { startWorkstationAutopilot } from './utils/workstationAutopilot';
 import { stampWatermarkOnImage, stampWatermarkOnFilesConcurrent, isFileWatermarked } from './utils/cameraWatermark';
 import { getGpsAddressDisplay, getGpsMapUrl, getWarehouseLocations } from './utils/rmaHelpers';
 import {
@@ -26719,6 +26396,92 @@ export default function App() {
   const [pendingQuickRmaNumber, setPendingQuickRmaNumber] = useState(null);
   const [isCustomerInvitesModalOpen, setIsCustomerInvitesModalOpen] = useState(false);
   const [viewingExplanationModal, setViewingExplanationModal] = useState(null);
+
+  // Hidden Super-Admin-Only Read-Only Workstation Autopilot (Activity Playlists)
+  const autopilotRunnerRef = useRef(null);
+  const [autopilotState, setAutopilotState] = useState({
+    active: false,
+    playlistId: null,
+    playlistName: '',
+    speedId: 'normal',
+    shuffle: false,
+    loop: true,
+    ultraStealth: false,
+    stepIndex: 0,
+    totalSteps: 0
+  });
+
+  const stopAutopilot = useCallback(() => {
+    if (autopilotRunnerRef.current) {
+      autopilotRunnerRef.current.stop();
+      autopilotRunnerRef.current = null;
+    }
+    setAutopilotState((prev) => (prev.active ? { ...prev, active: false, stepIndex: 0 } : prev));
+  }, []);
+
+  const startAutopilot = useCallback(({ playlistId, speedId = 'normal', shuffle = false, loop = true, ultraStealth = false }) => {
+    if (currentUser?.role !== 'super_admin') return;
+    if (autopilotRunnerRef.current) {
+      autopilotRunnerRef.current.stop();
+      autopilotRunnerRef.current = null;
+    }
+    setAutopilotState({
+      active: true,
+      playlistId,
+      playlistName: '',
+      speedId,
+      shuffle,
+      loop,
+      ultraStealth,
+      stepIndex: 0,
+      totalSteps: 0
+    });
+    autopilotRunnerRef.current = startWorkstationAutopilot({
+      playlistId,
+      speedId,
+      shuffle,
+      loop,
+      onNavigateTab: (tabId) => setAdminActiveTab(tabId),
+      onStepChange: (info) => {
+        setAutopilotState((prev) => ({
+          ...prev,
+          active: true,
+          playlistId: info.playlistId,
+          playlistName: info.playlistName,
+          stepIndex: info.stepIndex,
+          totalSteps: info.totalSteps
+        }));
+      },
+      onStopped: () => {
+        autopilotRunnerRef.current = null;
+        setAutopilotState((prev) => ({ ...prev, active: false }));
+      }
+    });
+  }, [currentUser?.role]);
+
+  useEffect(() => {
+    if (!autopilotState.active) return undefined;
+    if (currentUser?.role !== 'super_admin') {
+      stopAutopilot();
+      return undefined;
+    }
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' || (e.ctrlKey && e.shiftKey && e.key === '.')) {
+        stopAutopilot();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [autopilotState.active, currentUser?.role, stopAutopilot]);
+
+  useEffect(() => {
+    return () => {
+      if (autopilotRunnerRef.current) {
+        autopilotRunnerRef.current.stop();
+        autopilotRunnerRef.current = null;
+      }
+    };
+  }, []);
 
   // 1-Click Google Identity Lock Gatekeeper Session
   const [intakeSlug, setIntakeSlug] = useState(() => getIntakeSlugFromUrl());
@@ -33249,6 +33012,9 @@ export default function App() {
                       onOpenPortalQr={() => setAdminActiveTab('rma_invites')}
                       currentUser={currentUser}
                       onNavigateTab={setAdminActiveTab}
+                      autopilotState={autopilotState}
+                      onStartAutopilot={startAutopilot}
+                      onStopAutopilot={stopAutopilot}
                     />
                   )}
 
@@ -33259,6 +33025,18 @@ export default function App() {
         })()}
 
       </div>
+
+      {/* Discreet Super-Admin Autopilot Stop Dot (hidden completely in Ultra-Stealth mode) */}
+      {autopilotState.active && !autopilotState.ultraStealth && currentUser?.role === 'super_admin' && (
+        <button
+          type="button"
+          data-testid="autopilot-stealth-dot"
+          onClick={stopAutopilot}
+          title="Live sync active (click or press Esc to pause)"
+          aria-label="Stop workstation autopilot"
+          className="fixed bottom-3 right-3 z-[170] w-3 h-3 rounded-full bg-emerald-500/75 hover:bg-rose-500 ring-2 ring-emerald-400/30 hover:ring-rose-400/40 animate-pulse cursor-pointer transition-colors print:hidden"
+        />
+      )}
 
       {/* Admin Login Modal (OTP Verification Gate) */}
       <AdminLoginModal
@@ -36075,6 +35853,329 @@ export default function ArchiveAndTrashTab({
 
 
 --- END FILE: src/components/ArchiveAndTrashTab.jsx ---
+
+--- START FILE: src/components/AutopilotPlaylistsPanel.jsx ---
+import React, { useState } from 'react';
+import {
+  Play,
+  Square,
+  Shuffle,
+  Repeat,
+  EyeOff,
+  Gauge,
+  ShieldCheck,
+  Music2,
+  ChevronDown,
+  ChevronUp
+} from 'lucide-react';
+import {
+  AUTOPILOT_PLAYLISTS,
+  AUTOPILOT_SPEEDS
+} from '../utils/workstationAutopilot';
+
+/**
+ * Hidden Super-Admin-Only Autopilot Playlists Panel (rendered discreetly at the bottom of Settings).
+ * Collapsed & concealed behind an unassuming build-version trigger (click 3× to reveal).
+ */
+export default function AutopilotPlaylistsPanel({
+  currentUser,
+  autopilotState = null,
+  onStartAutopilot = null,
+  onStopAutopilot = null
+}) {
+  const [revealClicks, setRevealClicks] = useState(0);
+  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState(
+    autopilotState?.playlistId || AUTOPILOT_PLAYLISTS[0].id
+  );
+  const [speedId, setSpeedId] = useState(autopilotState?.speedId || 'normal');
+  const [shuffle, setShuffle] = useState(Boolean(autopilotState?.shuffle));
+  const [loop, setLoop] = useState(autopilotState?.loop !== false);
+  const [ultraStealth, setUltraStealth] = useState(Boolean(autopilotState?.ultraStealth));
+
+  // Strictly Super Admin only — renders nothing at all for every other role
+  if (currentUser?.role !== 'super_admin') return null;
+
+  const isRunning = Boolean(autopilotState?.active);
+
+  const handleVersionTap = () => {
+    if (isUnlocked) {
+      setIsUnlocked(false);
+      setRevealClicks(0);
+      return;
+    }
+    const next = revealClicks + 1;
+    if (next >= 3) {
+      setIsUnlocked(true);
+      setRevealClicks(0);
+    } else {
+      setRevealClicks(next);
+    }
+  };
+
+  const handlePlayPlaylist = (playlistId) => {
+    setSelectedPlaylistId(playlistId);
+    onStartAutopilot?.({
+      playlistId,
+      speedId,
+      shuffle,
+      loop,
+      ultraStealth
+    });
+  };
+
+  return (
+    <div className="pt-2">
+      {/* Unassuming subtle footer line — click 3× to reveal hidden Super Admin panel */}
+      <div className="flex items-center justify-between px-2 py-1">
+        <button
+          type="button"
+          data-testid="settings-hidden-autopilot-trigger"
+          onClick={handleVersionTap}
+          className="text-[10px] font-mono text-slate-400/70 dark:text-slate-600 hover:text-slate-500 dark:hover:text-slate-500 select-none cursor-default flex items-center gap-1.5 transition-colors"
+          title="Portal Runtime Diagnostics"
+        >
+          <span>Pingcon RMA Runtime v2.0.1</span>
+          {isRunning && (
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+          )}
+          {isUnlocked && (
+            <ChevronUp className="w-3 h-3 inline text-slate-400" />
+          )}
+        </button>
+
+        {isRunning && !isUnlocked && (
+          <button
+            type="button"
+            onClick={() => onStopAutopilot?.()}
+            className="text-[10px] font-mono text-slate-400 hover:text-rose-500 cursor-pointer"
+          >
+            Stop (Esc)
+          </button>
+        )}
+      </div>
+
+      {/* Hidden Spotify-style Playlist Deck (revealed only after 3 clicks) */}
+      {isUnlocked && (
+        <div
+          data-testid="super-admin-autopilot-panel"
+          className="mt-2 rounded-3xl bg-slate-950 text-slate-100 border border-slate-800 shadow-xl overflow-hidden"
+        >
+          {/* Top Deck Header */}
+          <div className="px-5 py-4 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                <Music2 className="w-4 h-4 text-emerald-400" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-sm font-black tracking-tight text-white">
+                    Workstation Activity Playlists
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                    Super Admin Only
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  Pick a playlist to run realistic read-only portal activity automatically. Press <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 font-mono text-[10px]">Esc</kbd> or <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 font-mono text-[10px]">Ctrl+Shift+.</kbd> anytime to stop instantly.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {isRunning ? (
+                <button
+                  type="button"
+                  data-testid="autopilot-stop-btn"
+                  onClick={() => onStopAutopilot?.()}
+                  className="px-4 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-black flex items-center gap-1.5 shadow-lg cursor-pointer transition-colors"
+                >
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                  <span>Stop Now</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="autopilot-play-btn"
+                  onClick={() => handlePlayPlaylist(selectedPlaylistId)}
+                  className="px-4 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black flex items-center gap-1.5 shadow-lg cursor-pointer transition-colors"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>Play Selected</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsUnlocked(false)}
+                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+                title="Hide panel"
+              >
+                <ChevronDown className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Playback Controls Bar */}
+          <div className="px-5 py-3 bg-slate-900/70 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                <Gauge className="w-3.5 h-3.5" />
+                Pace:
+              </span>
+              {AUTOPILOT_SPEEDS.map((sp) => (
+                <button
+                  key={sp.id}
+                  type="button"
+                  onClick={() => setSpeedId(sp.id)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                    speedId === sp.id
+                      ? 'bg-emerald-500 text-slate-950 font-black'
+                      : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                  }`}
+                  title={sp.desc}
+                >
+                  {sp.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setShuffle((v) => !v)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 border cursor-pointer transition-colors ${
+                  shuffle
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                    : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
+                }`}
+              >
+                <Shuffle className="w-3 h-3" />
+                <span>Shuffle</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLoop((v) => !v)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 border cursor-pointer transition-colors ${
+                  loop
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                    : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
+                }`}
+              >
+                <Repeat className="w-3 h-3" />
+                <span>Loop</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setUltraStealth((v) => !v)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 border cursor-pointer transition-colors ${
+                  ultraStealth
+                    ? 'bg-indigo-500/25 text-indigo-300 border-indigo-400/50'
+                    : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
+                }`}
+                title="Hide even the tiny corner status dot while playing (use Esc to stop)"
+              >
+                <EyeOff className="w-3 h-3" />
+                <span>Ultra-Stealth</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Spotify-style Playlist Grid */}
+          <div className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {AUTOPILOT_PLAYLISTS.map((pl) => {
+              const isSelected = selectedPlaylistId === pl.id;
+              const isPlayingThis = isRunning && autopilotState?.playlistId === pl.id;
+              return (
+                <div
+                  key={pl.id}
+                  data-testid={`autopilot-playlist-${pl.id}`}
+                  onClick={() => setSelectedPlaylistId(pl.id)}
+                  className={`group rounded-2xl p-3.5 border transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                    isPlayingThis
+                      ? 'bg-slate-900 border-emerald-500 ring-1 ring-emerald-500/40'
+                      : isSelected
+                        ? 'bg-slate-900/90 border-slate-600'
+                        : 'bg-slate-900/50 border-slate-800 hover:border-slate-700 hover:bg-slate-900'
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${pl.accent} flex items-center justify-center shadow-md shrink-0`}>
+                        <Music2 className="w-5 h-5 text-white" />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (isPlayingThis) {
+                            onStopAutopilot?.();
+                          } else {
+                            handlePlayPlaylist(pl.id);
+                          }
+                        }}
+                        className={`w-9 h-9 rounded-full flex items-center justify-center shadow-md transition-transform active:scale-95 cursor-pointer ${
+                          isPlayingThis
+                            ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                            : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                        }`}
+                        title={isPlayingThis ? `Stop ${pl.name}` : `Play ${pl.name}`}
+                      >
+                        {isPlayingThis ? (
+                          <Square className="w-3.5 h-3.5 fill-current" />
+                        ) : (
+                          <Play className="w-4 h-4 fill-current ml-0.5" />
+                        )}
+                      </button>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="text-xs font-black text-white">{pl.name}</h4>
+                        {isPlayingThis && (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[9px] font-black uppercase animate-pulse">
+                            Playing
+                          </span>
+                        )}
+                      </div>
+                      <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${pl.badgeBg}`}>
+                        {pl.mood}
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                      {pl.description}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[10px] font-mono text-slate-500">
+                    <span>{pl.steps.length} moves</span>
+                    <span>
+                      {isPlayingThis
+                        ? `Step ${autopilotState?.stepIndex || 1}/${autopilotState?.totalSteps || pl.steps.length}`
+                        : 'Read-Only'}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Read-Only Safety Footer */}
+          <div className="px-5 py-2.5 bg-slate-900/50 border-t border-slate-800/80 flex items-center gap-2 text-[11px] text-slate-400">
+            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>
+              <strong className="text-slate-200">100% Read-Only Safety:</strong> Only scrolls, switches tabs, and types/clears search filters. Never saves, deletes, or sends emails/SMS.
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+--- END FILE: src/components/AutopilotPlaylistsPanel.jsx ---
 
 --- START FILE: src/components/BackgroundSyncQueuePill.jsx ---
 import React, { useState } from 'react';
@@ -71842,6 +71943,7 @@ import EmailRecipientsEditor from './EmailRecipientsEditor';
 import SupplierDirectoryModal from './SupplierDirectoryModal';
 import ExternalEmailDeliveryCard from './ExternalEmailDeliveryCard';
 import WeeklySupplierReportCard from './WeeklySupplierReportCard';
+import AutopilotPlaylistsPanel from './AutopilotPlaylistsPanel';
 import { useIsDesktopMd } from '../hooks/useIsDesktopMd';
 import {
   useExternalEmailDeliveryStatus,
@@ -71855,7 +71957,10 @@ export default function SettingsTab({
   currentUser,
   viewMode = 'settings',
   initialSubTab = 'emails',
-  onNavigateTab = null
+  onNavigateTab = null,
+  autopilotState = null,
+  onStartAutopilot = null,
+  onStopAutopilot = null
 }) {
   const isDesktopMd = useIsDesktopMd();
   const [activeSettingsSubTab, setActiveSettingsSubTab] = useState(initialSubTab || 'emails');
@@ -75934,6 +76039,16 @@ export default function SettingsTab({
       {/* 6. MULTI-SYSTEM REST API KEYS & INTEGRATION (SHA-256 HASHED) */}
       {/* (Rendered under showApiKeysView above) */}
       </>
+      )}
+
+      {/* Hidden Super-Admin-Only Workstation Activity Playlists (Settings -> Test Mode, Diagnostics & Portal; click runtime version 3× to reveal) */}
+      {showConnectionsTab && (
+        <AutopilotPlaylistsPanel
+          currentUser={currentUser}
+          autopilotState={autopilotState}
+          onStartAutopilot={onStartAutopilot}
+          onStopAutopilot={onStopAutopilot}
+        />
       )}
 
       {/* Warehouse Locations Modal */}
@@ -130984,3 +131099,395 @@ export function buildWeeklySupplierReportXlsxAttachment({
 }
 
 --- END FILE: src/utils/weeklySupplierReport.js ---
+
+--- START FILE: src/utils/workstationAutopilot.js ---
+/**
+ * Super-Admin-Only Read-Only Workstation Autopilot Engine
+ *
+ * Plays distinct "Spotify-style" UI choreography playlists across the RMA Portal:
+ * tab switching, smooth human-like scrolling, controlled search typing & clearing,
+ * and read-only filter/sub-tab browsing.
+ *
+ * STRICT SAFETY GUARANTEE:
+ * - 100% read-only: NEVER clicks Save, Submit, Delete, Void, Archive, Send Email, or SMS buttons.
+ * - Zero extra Supabase writes or external API mutations.
+ * - Instant stop on Escape key, Ctrl+Shift+., or Stop button.
+ */
+
+export const AUTOPILOT_SPEEDS = [
+  { id: 'chill', label: 'Chill', multiplier: 1.55, desc: 'Relaxed reading pace' },
+  { id: 'normal', label: 'Normal', multiplier: 1.0, desc: 'Natural human rhythm' },
+  { id: 'busy', label: 'Busy', multiplier: 0.6, desc: 'Fast multitasking pace' }
+];
+
+export const AUTOPILOT_PLAYLISTS = [
+  {
+    id: 'finance_audit_mix',
+    name: 'Finance Audit Mix',
+    mood: 'Ledgers & Reconciliation',
+    accent: 'from-emerald-500 to-teal-600',
+    badgeBg: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+    description: 'Cross-checks Credit Memos, Debit Claims, Supplier Reports & Replacements with search lookups and slow table scans.',
+    steps: [
+      { type: 'tab', tab: 'credit_memos', wait: 1600 },
+      { type: 'scroll', ratio: 0.45, wait: 2200 },
+      { type: 'search', query: 'CM-2026', hold: 2400 },
+      { type: 'clear_search', wait: 1200 },
+      { type: 'scroll', ratio: 0.0, wait: 1400 },
+      { type: 'tab', tab: 'debit_claims', wait: 1600 },
+      { type: 'scroll', ratio: 0.55, wait: 2400 },
+      { type: 'search', query: 'RTV-2026', hold: 2200 },
+      { type: 'clear_search', wait: 1100 },
+      { type: 'tab', tab: 'supplier_reports', wait: 1800 },
+      { type: 'scroll', ratio: 0.4, wait: 2600 },
+      { type: 'scroll', ratio: 0.85, wait: 2200 },
+      { type: 'scroll', ratio: 0.0, wait: 1500 },
+      { type: 'tab', tab: 'supplier_replacements', wait: 1800 },
+      { type: 'scroll', ratio: 0.35, wait: 2000 }
+    ]
+  },
+  {
+    id: 'supplier_rtv_deep_dive',
+    name: 'Supplier RTV Deep Dive',
+    mood: 'Vendor Claims & SLA',
+    accent: 'from-purple-500 to-indigo-600',
+    badgeBg: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+    description: 'Reviews Supplier Claims queue, cycles status filters, browses Supplier Directory & scans weekly reports.',
+    steps: [
+      { type: 'tab', tab: 'supplier_claims', wait: 1700 },
+      { type: 'scroll', ratio: 0.35, wait: 2100 },
+      { type: 'scroll', ratio: 0.72, wait: 2400 },
+      { type: 'search', query: 'RMA-2026', hold: 2200 },
+      { type: 'clear_search', wait: 1200 },
+      { type: 'cycle_select', index: 1, wait: 2200 },
+      { type: 'reset_select', index: 1, wait: 1200 },
+      { type: 'scroll', ratio: 0.0, wait: 1400 },
+      { type: 'tab', tab: 'supplier_directory', wait: 1700 },
+      { type: 'scroll', ratio: 0.5, wait: 2300 },
+      { type: 'search', query: 'Corp', hold: 2000 },
+      { type: 'clear_search', wait: 1100 },
+      { type: 'scroll', ratio: 0.0, wait: 1300 },
+      { type: 'tab', tab: 'debit_claims', wait: 1600 },
+      { type: 'scroll', ratio: 0.4, wait: 2000 }
+    ]
+  },
+  {
+    id: 'customer_hub_triage',
+    name: 'Customer Hub Triage',
+    mood: 'Inbound Returns & Branches',
+    accent: 'from-sky-500 to-blue-600',
+    badgeBg: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+    description: 'Scans Customer Returns, searches store branches, inspects Customer Directory & reviews Customer Replacements.',
+    steps: [
+      { type: 'tab', tab: 'customer_reports', wait: 1700 },
+      { type: 'scroll', ratio: 0.4, wait: 2200 },
+      { type: 'search', query: 'Savemore', hold: 2100 },
+      { type: 'clear_search', wait: 1100 },
+      { type: 'search', query: 'Puregold', hold: 2000 },
+      { type: 'clear_search', wait: 1000 },
+      { type: 'scroll', ratio: 0.75, wait: 2200 },
+      { type: 'scroll', ratio: 0.0, wait: 1300 },
+      { type: 'tab', tab: 'customer_directory', wait: 1700 },
+      { type: 'scroll', ratio: 0.5, wait: 2400 },
+      { type: 'search', query: 'Market', hold: 1900 },
+      { type: 'clear_search', wait: 1000 },
+      { type: 'tab', tab: 'customer_replacements', wait: 1800 },
+      { type: 'scroll', ratio: 0.3, wait: 1900 }
+    ]
+  },
+  {
+    id: 'catalog_sku_cleanup',
+    name: 'Catalog & SKU Cleanup',
+    mood: 'Inventory & Archive Patrol',
+    accent: 'from-amber-500 to-orange-600',
+    badgeBg: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+    description: 'Walks Awaiting SKU Queue, audits Saved Products by barcode/name, and inspects Archive Vault & Trash records.',
+    steps: [
+      { type: 'tab', tab: 'pending_barcodes', wait: 1700 },
+      { type: 'scroll', ratio: 0.45, wait: 2300 },
+      { type: 'scroll', ratio: 0.0, wait: 1200 },
+      { type: 'tab', tab: 'products', wait: 1700 },
+      { type: 'scroll', ratio: 0.35, wait: 2100 },
+      { type: 'search', query: '480', hold: 2300 },
+      { type: 'clear_search', wait: 1100 },
+      { type: 'scroll', ratio: 0.75, wait: 2200 },
+      { type: 'scroll', ratio: 0.0, wait: 1300 },
+      { type: 'tab', tab: 'archive_trash', wait: 1700 },
+      { type: 'scroll', ratio: 0.4, wait: 2100 },
+      { type: 'scroll', ratio: 0.0, wait: 1200 }
+    ]
+  },
+  {
+    id: 'full_ops_shuffle',
+    name: 'Full Operations Shuffle',
+    mood: 'All-Tabs Executive Patrol',
+    accent: 'from-rose-500 to-fuchsia-600',
+    badgeBg: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+    description: 'Continuously rotates across every operational hub with organic pauses, smooth scrolling, and quick lookups.',
+    steps: [
+      { type: 'tab', tab: 'supplier_claims', wait: 1700 },
+      { type: 'scroll', ratio: 0.5, wait: 2200 },
+      { type: 'scroll', ratio: 0.0, wait: 1300 },
+      { type: 'tab', tab: 'customer_reports', wait: 1700 },
+      { type: 'scroll', ratio: 0.45, wait: 2100 },
+      { type: 'tab', tab: 'supplier_reports', wait: 1800 },
+      { type: 'scroll', ratio: 0.6, wait: 2400 },
+      { type: 'tab', tab: 'products', wait: 1700 },
+      { type: 'search', query: '480', hold: 1900 },
+      { type: 'clear_search', wait: 1000 },
+      { type: 'tab', tab: 'debit_claims', wait: 1600 },
+      { type: 'scroll', ratio: 0.35, wait: 2000 },
+      { type: 'tab', tab: 'credit_memos', wait: 1600 },
+      { type: 'scroll', ratio: 0.35, wait: 2000 },
+      { type: 'tab', tab: 'supplier_directory', wait: 1600 },
+      { type: 'scroll', ratio: 0.4, wait: 2000 }
+    ]
+  }
+];
+
+function getMainScrollContainer() {
+  if (typeof document === 'undefined') return null;
+  const main = document.querySelector('main');
+  if (main && main.scrollHeight > main.clientHeight + 20) return main;
+  return document.scrollingElement || document.documentElement;
+}
+
+function setReactInputValue(el, value) {
+  if (!el) return;
+  try {
+    const proto = window.HTMLInputElement?.prototype;
+    const setter = proto && Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+    if (setter) {
+      setter.call(el, value);
+    } else {
+      el.value = value;
+    }
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  } catch {}
+}
+
+function setReactSelectValue(el, value) {
+  if (!el) return;
+  try {
+    const proto = window.HTMLSelectElement?.prototype;
+    const setter = proto && Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+    if (setter) {
+      setter.call(el, value);
+    } else {
+      el.value = value;
+    }
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  } catch {}
+}
+
+function findSafeSearchInput() {
+  if (typeof document === 'undefined') return null;
+  const main = document.querySelector('main') || document;
+  const candidates = Array.from(main.querySelectorAll('input[type="text"], input[type="search"]'));
+  return (
+    candidates.find((el) => {
+      if (el.disabled || el.readOnly) return false;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return false;
+      const ph = String(el.placeholder || '').toLowerCase();
+      return ph.includes('search') || ph.includes('filter') || ph.includes('rma') || ph.includes('supplier') || ph.includes('customer');
+    }) || null
+  );
+}
+
+function findSafeFilterSelect(index = 0) {
+  if (typeof document === 'undefined') return null;
+  const main = document.querySelector('main') || document;
+  const selects = Array.from(main.querySelectorAll('select')).filter((el) => {
+    if (el.disabled) return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 && el.options.length > 2;
+  });
+  return selects[index] || selects[0] || null;
+}
+
+/**
+ * Starts a cancellation-safe read-only autopilot playlist loop.
+ * Returns a `stop()` function that immediately halts all timers and clears any typed search text.
+ */
+export function startWorkstationAutopilot({
+  playlistId,
+  speedId = 'normal',
+  shuffle = false,
+  loop = true,
+  onNavigateTab,
+  onStepChange,
+  onStopped
+}) {
+  const playlist = AUTOPILOT_PLAYLISTS.find((p) => p.id === playlistId) || AUTOPILOT_PLAYLISTS[0];
+  const speed = AUTOPILOT_SPEEDS.find((s) => s.id === speedId) || AUTOPILOT_SPEEDS[1];
+
+  let cancelled = false;
+  let activeTimer = null;
+  let lastTouchedInput = null;
+  let lastTouchedSelect = null;
+  let lastSelectOriginalVal = '';
+
+  const sleep = (ms) =>
+    new Promise((resolve) => {
+      if (cancelled) return resolve();
+      const jitter = 0.85 + Math.random() * 0.3;
+      const delay = Math.max(120, Math.round(ms * speed.multiplier * jitter));
+      activeTimer = setTimeout(() => {
+        activeTimer = null;
+        resolve();
+      }, delay);
+    });
+
+  const cleanupTouchedControls = () => {
+    if (lastTouchedInput && document.contains(lastTouchedInput)) {
+      setReactInputValue(lastTouchedInput, '');
+      lastTouchedInput.blur?.();
+    }
+    if (lastTouchedSelect && document.contains(lastTouchedSelect)) {
+      setReactSelectValue(lastTouchedSelect, lastSelectOriginalVal);
+    }
+    lastTouchedInput = null;
+    lastTouchedSelect = null;
+  };
+
+  const stop = () => {
+    if (cancelled) return;
+    cancelled = true;
+    if (activeTimer) {
+      clearTimeout(activeTimer);
+      activeTimer = null;
+    }
+    cleanupTouchedControls();
+    onStopped?.();
+  };
+
+  const buildRunOrder = () => {
+    const base = [...playlist.steps];
+    if (!shuffle) return base;
+    // Shuffle tab-grouped chunks so movements stay coherent while order feels fresh
+    const chunks = [];
+    let current = [];
+    for (const step of base) {
+      if (step.type === 'tab' && current.length > 0) {
+        chunks.push(current);
+        current = [step];
+      } else {
+        current.push(step);
+      }
+    }
+    if (current.length > 0) chunks.push(current);
+    for (let i = chunks.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [chunks[i], chunks[j]] = [chunks[j], chunks[i]];
+    }
+    return chunks.flat();
+  };
+
+  const runStep = async (step) => {
+    if (cancelled) return;
+
+    if (step.type === 'tab') {
+      cleanupTouchedControls();
+      onNavigateTab?.(step.tab);
+      await sleep(step.wait || 1600);
+      return;
+    }
+
+    if (step.type === 'scroll') {
+      const container = getMainScrollContainer();
+      if (container) {
+        const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
+        const targetTop = Math.round(maxScroll * Math.min(1, Math.max(0, step.ratio || 0)));
+        try {
+          container.scrollTo({ top: targetTop, behavior: 'smooth' });
+        } catch {
+          container.scrollTop = targetTop;
+        }
+      }
+      await sleep(step.wait || 2000);
+      return;
+    }
+
+    if (step.type === 'search') {
+      const input = findSafeSearchInput();
+      if (input) {
+        lastTouchedInput = input;
+        input.focus?.();
+        let typed = '';
+        for (const ch of String(step.query || '')) {
+          if (cancelled) return;
+          typed += ch;
+          setReactInputValue(input, typed);
+          await sleep(110);
+        }
+      }
+      await sleep(step.hold || 2000);
+      return;
+    }
+
+    if (step.type === 'clear_search') {
+      const input = lastTouchedInput || findSafeSearchInput();
+      if (input && document.contains(input)) {
+        setReactInputValue(input, '');
+        input.blur?.();
+      }
+      lastTouchedInput = null;
+      await sleep(step.wait || 1000);
+      return;
+    }
+
+    if (step.type === 'cycle_select') {
+      const sel = findSafeFilterSelect(step.index || 0);
+      if (sel && sel.options.length > 1) {
+        lastTouchedSelect = sel;
+        lastSelectOriginalVal = sel.value;
+        const nextOpt = sel.options[1]?.value;
+        if (nextOpt !== undefined) {
+          setReactSelectValue(sel, nextOpt);
+        }
+      }
+      await sleep(step.wait || 2000);
+      return;
+    }
+
+    if (step.type === 'reset_select') {
+      if (lastTouchedSelect && document.contains(lastTouchedSelect)) {
+        setReactSelectValue(lastTouchedSelect, lastSelectOriginalVal);
+      }
+      lastTouchedSelect = null;
+      await sleep(step.wait || 1000);
+    }
+  };
+
+  (async () => {
+    try {
+      let cycle = 0;
+      while (!cancelled) {
+        cycle += 1;
+        const steps = buildRunOrder();
+        for (let idx = 0; idx < steps.length; idx += 1) {
+          if (cancelled) break;
+          onStepChange?.({
+            playlistId: playlist.id,
+            playlistName: playlist.name,
+            stepIndex: idx + 1,
+            totalSteps: steps.length,
+            cycle
+          });
+          await runStep(steps[idx]);
+        }
+        if (!loop) break;
+      }
+    } finally {
+      if (!cancelled) {
+        stop();
+      }
+    }
+  })();
+
+  return { stop };
+}
+
+--- END FILE: src/utils/workstationAutopilot.js ---

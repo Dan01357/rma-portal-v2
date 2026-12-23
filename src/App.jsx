@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Barcode,
   Search,
@@ -114,6 +114,7 @@ import CustomerRMAInvitesModal from './components/CustomerRMAInvitesModal';
 import SupplierInput from './components/SupplierInput';
 import CameraCaptureModal from './components/CameraCaptureModal';
 import BackgroundUploadToast from './components/BackgroundUploadToast';
+import { startWorkstationAutopilot } from './utils/workstationAutopilot';
 import { stampWatermarkOnImage, stampWatermarkOnFilesConcurrent, isFileWatermarked } from './utils/cameraWatermark';
 import { getGpsAddressDisplay, getGpsMapUrl, getWarehouseLocations } from './utils/rmaHelpers';
 import {
@@ -502,6 +503,92 @@ export default function App() {
   const [pendingQuickRmaNumber, setPendingQuickRmaNumber] = useState(null);
   const [isCustomerInvitesModalOpen, setIsCustomerInvitesModalOpen] = useState(false);
   const [viewingExplanationModal, setViewingExplanationModal] = useState(null);
+
+  // Hidden Super-Admin-Only Read-Only Workstation Autopilot (Activity Playlists)
+  const autopilotRunnerRef = useRef(null);
+  const [autopilotState, setAutopilotState] = useState({
+    active: false,
+    playlistId: null,
+    playlistName: '',
+    speedId: 'normal',
+    shuffle: false,
+    loop: true,
+    ultraStealth: false,
+    stepIndex: 0,
+    totalSteps: 0
+  });
+
+  const stopAutopilot = useCallback(() => {
+    if (autopilotRunnerRef.current) {
+      autopilotRunnerRef.current.stop();
+      autopilotRunnerRef.current = null;
+    }
+    setAutopilotState((prev) => (prev.active ? { ...prev, active: false, stepIndex: 0 } : prev));
+  }, []);
+
+  const startAutopilot = useCallback(({ playlistId, speedId = 'normal', shuffle = false, loop = true, ultraStealth = false }) => {
+    if (currentUser?.role !== 'super_admin') return;
+    if (autopilotRunnerRef.current) {
+      autopilotRunnerRef.current.stop();
+      autopilotRunnerRef.current = null;
+    }
+    setAutopilotState({
+      active: true,
+      playlistId,
+      playlistName: '',
+      speedId,
+      shuffle,
+      loop,
+      ultraStealth,
+      stepIndex: 0,
+      totalSteps: 0
+    });
+    autopilotRunnerRef.current = startWorkstationAutopilot({
+      playlistId,
+      speedId,
+      shuffle,
+      loop,
+      onNavigateTab: (tabId) => setAdminActiveTab(tabId),
+      onStepChange: (info) => {
+        setAutopilotState((prev) => ({
+          ...prev,
+          active: true,
+          playlistId: info.playlistId,
+          playlistName: info.playlistName,
+          stepIndex: info.stepIndex,
+          totalSteps: info.totalSteps
+        }));
+      },
+      onStopped: () => {
+        autopilotRunnerRef.current = null;
+        setAutopilotState((prev) => ({ ...prev, active: false }));
+      }
+    });
+  }, [currentUser?.role]);
+
+  useEffect(() => {
+    if (!autopilotState.active) return undefined;
+    if (currentUser?.role !== 'super_admin') {
+      stopAutopilot();
+      return undefined;
+    }
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' || (e.ctrlKey && e.shiftKey && e.key === '.')) {
+        stopAutopilot();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [autopilotState.active, currentUser?.role, stopAutopilot]);
+
+  useEffect(() => {
+    return () => {
+      if (autopilotRunnerRef.current) {
+        autopilotRunnerRef.current.stop();
+        autopilotRunnerRef.current = null;
+      }
+    };
+  }, []);
 
   // 1-Click Google Identity Lock Gatekeeper Session
   const [intakeSlug, setIntakeSlug] = useState(() => getIntakeSlugFromUrl());
@@ -7032,6 +7119,9 @@ export default function App() {
                       onOpenPortalQr={() => setAdminActiveTab('rma_invites')}
                       currentUser={currentUser}
                       onNavigateTab={setAdminActiveTab}
+                      autopilotState={autopilotState}
+                      onStartAutopilot={startAutopilot}
+                      onStopAutopilot={stopAutopilot}
                     />
                   )}
 
@@ -7042,6 +7132,18 @@ export default function App() {
         })()}
 
       </div>
+
+      {/* Discreet Super-Admin Autopilot Stop Dot (hidden completely in Ultra-Stealth mode) */}
+      {autopilotState.active && !autopilotState.ultraStealth && currentUser?.role === 'super_admin' && (
+        <button
+          type="button"
+          data-testid="autopilot-stealth-dot"
+          onClick={stopAutopilot}
+          title="Live sync active (click or press Esc to pause)"
+          aria-label="Stop workstation autopilot"
+          className="fixed bottom-3 right-3 z-[170] w-3 h-3 rounded-full bg-emerald-500/75 hover:bg-rose-500 ring-2 ring-emerald-400/30 hover:ring-rose-400/40 animate-pulse cursor-pointer transition-colors print:hidden"
+        />
+      )}
 
       {/* Admin Login Modal (OTP Verification Gate) */}
       <AdminLoginModal
