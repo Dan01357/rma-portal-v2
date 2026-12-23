@@ -44,6 +44,8 @@ export default function PinRequestsQueueModal({
   const [statusMessage, setStatusMessage] = useState(null);
   const [rejectPromptId, setRejectPromptId] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [pendingDeleteRequestId, setPendingDeleteRequestId] = useState(null);
+  const [isDeletingRequest, setIsDeletingRequest] = useState(false);
 
   // Fetch requests & profiles
   const loadData = async () => {
@@ -259,9 +261,6 @@ export default function PinRequestsQueueModal({
   };
 
   // Delete Handler
-  const [pendingDeleteRequestId, setPendingDeleteRequestId] = useState(null);
-  const [isDeletingRequest, setIsDeletingRequest] = useState(false);
-
   const handleDelete = (requestId) => {
     setPendingDeleteRequestId(requestId);
   };

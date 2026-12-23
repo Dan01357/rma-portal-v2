@@ -93,6 +93,7 @@ export default function SupplierDirectoryModal({
   const [feedback, setFeedback] = useState(null);
   const [selectedForMerge, setSelectedForMerge] = useState([]);
   const [showMergeModal, setShowMergeModal] = useState(false);
+  const [pendingDeleteContact, setPendingDeleteContact] = useState(null);
 
   useEffect(() => {
     const syncHandler = (e) => {
@@ -271,8 +272,6 @@ export default function SupplierDirectoryModal({
     }
   };
 
-  const [pendingDeleteContact, setPendingDeleteContact] = useState(null);
-
   const handleDelete = (contact) => {
     if (!canDeleteDirectory) {
       setFeedback({ type: 'error', message: 'Only Admin or Super Admin can delete supplier contacts.' });
@@ -323,9 +322,6 @@ export default function SupplierDirectoryModal({
       setTogglingEmailId(null);
     }
   };
-
-  if (!isAdminOrSuperAdmin) return null;
-  if (!isOpen && !isEmbeddedPage) return null;
 
   return (
     <div

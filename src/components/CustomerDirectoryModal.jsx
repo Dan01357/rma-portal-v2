@@ -102,6 +102,7 @@ export default function CustomerDirectoryModal({
   const [feedback, setFeedback] = useState(null);
   const [selectedForMerge, setSelectedForMerge] = useState([]);
   const [showMergeModal, setShowMergeModal] = useState(false);
+  const [pendingDeleteContact, setPendingDeleteContact] = useState(null);
 
   useEffect(() => {
     const syncHandler = (e) => {
@@ -299,8 +300,6 @@ export default function CustomerDirectoryModal({
       setIsSaving(false);
     }
   };
-
-  const [pendingDeleteContact, setPendingDeleteContact] = useState(null);
 
   const handleDelete = (contact) => {
     if (!canDeleteDirectory) {

@@ -2166,6 +2166,14 @@ export default function SupplierClaimsTab({
         }}
         isTestMode={isTestMode}
         currentUser={currentUser}
+        reports={reportsList}
+        catalogProducts={savedProductsList}
+        onDataMerged={() => {
+          supplierDirectoryService.loadDirectory({ isTestMode }).then((list) => {
+            if (Array.isArray(list)) setActiveDirectory(list);
+          }).catch(() => {});
+          if (onRefresh) onRefresh();
+        }}
       />
 
       {/* Ad-Hoc Warehouse Receiving Inspector Modal (Read-only, zero Supabase egress) */}

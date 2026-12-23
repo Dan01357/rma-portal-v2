@@ -8,6 +8,8 @@
     "build": "vite build && node scripts/build_context.js",
     "build:context": "node scripts/build_context.js",
     "lint:undef": "node scripts/check_undef.mjs",
+    "lint:hooks": "node scripts/check_hooks.mjs",
+    "debug:tree": "node scripts/run_tree_debug.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

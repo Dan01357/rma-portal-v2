@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-23T04:06:00.681Z
+Generated At: 2026-12-23T05:30:04.490Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -150,6 +150,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 54c4d276977eea649b55699e0d7ccb28bd03af71ddd51539894a54fb09b40c99.json
 │   │   │   │   │   │           ├── 55176c22f60e2e384ee385d83d28adcbd863a97053d5074d0f8f76beba57b498.json
 │   │   │   │   │   │           ├── 62fda7345a2c5284687eec50096e6a2c10cac368d4a04d4e630128351e3ae83f.json
+│   │   │   │   │   │           ├── 6579eaa5cb5ac918bca3a19cf7abbba124a48263b4a3c54e9e460a16f70c1380.json
 │   │   │   │   │   │           ├── 6786978bd837b89453502bff3562cfab0e92d37e542049367b9ba2acd4a16813.json
 │   │   │   │   │   │           ├── 67dec1826565474f3fa0f13097030921d9760a7ca4d05a9fb2ebedf5cbaa3878.json
 │   │   │   │   │   │           ├── 6996eca1b35b0a38baac65e4f82f7ccfe62a26d751c005a5c2152ac1d36dc1d3.json
@@ -165,6 +166,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── 86bc40a7fea971ce6a6eecd0263bfd1774abc0b5fc9697c098bea2ead39c3486.json
 │   │   │   │   │   │           ├── 896efad610fb2f80a7a6f4d4d8f57786213698886dc8c389efbc3064f10500ee.json
 │   │   │   │   │   │           ├── 8a2d4d87c3fa512f825f328f4b9afeb5dcb7915e9a3c7fcb7ecf76096f316e9c.json
+│   │   │   │   │   │           ├── 8b432434c781ce8dd6befc7953516bebac1e9c42df7c12cfbb52858bb55724be.json
 │   │   │   │   │   │           ├── 8b5ecc54b0b8dcc9d65198a586224ff15a1229c258ddd88290154df8ea96b04b.json
 │   │   │   │   │   │           ├── 8cdf9289ac3c79d92811c6607eb000bf03cf94f2b3eaa51fc318ef1217497fcd.json
 │   │   │   │   │   │           ├── 8d86597c33b0a62de1446e2eedb959076a4d432c1ce5583fa6410e5d236ea9b4.json
@@ -230,6 +232,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── f998ee7da6f17ed31698a008bfd4b229002ecd64d6e7f15e41cbcc3ac06d330a.json
 │   │   │   │   │   │           ├── f9ce87397c1c7560949169da3b333d29499abe67f0ed01378820870ebcd95422.json
 │   │   │   │   │   │           ├── fb02edbd272c3d89a4ec7a367edf1ecf2ba9ca89b2219839d09362a0f6acd358.json
+│   │   │   │   │   │           ├── fe136fc23b2de4cd883f5efc29a6e79853ea556da82c6d72aa1c2454f8912290.json
 │   │   │   │   │   │           ├── fe1d15adb76ec22506979de55360c1a3fd169e1ded78c46456c7b81667139bd5.json
 │   │   │   │   │   │           └── ffdf14adfc3a671fd9dd6e65f79a44b30efd13ce5dfc7b50be7cb9b832735977.json
 │   │   │   │   ├── .gfy-replace-bak-mkrvet80.tmp
@@ -246,14 +249,41 @@ rma-portal-v2/
 │   │   ├── graph.json
 │   │   └── manifest.json
 ├── playwright-report/
+│   │   ├── data/
+│   │   │   │   ├── 5c86eb4ba08dfd279edab115730e882b65a48226.md
+│   │   │   │   ├── c7bdf964d455554941a0340ba4621b4174fce949.png
+│   │   │   │   └── d4e6bd14f910b9754873c3fc19473f9a32126b1b.zip
+│   │   ├── trace/
+│   │   │   │   ├── assets/
+│   │   │   │   │   │   ├── codeMirrorModule-DNqxPF-E.js
+│   │   │   │   │   │   ├── defaultSettingsView-BQT9Z6FV.js
+│   │   │   │   │   │   ├── rolldown-runtime-QTnfLwEv.js
+│   │   │   │   │   │   └── urlMatch-Cgl6axSs.js
+│   │   │   │   ├── codeMirrorModule.-QdMvsKi.css
+│   │   │   │   ├── codicon.DCmgc-ay.ttf
+│   │   │   │   ├── defaultSettingsView.C8BeHuxd.css
+│   │   │   │   ├── index.B_TqY17P.css
+│   │   │   │   ├── index.BY2vkw8A.js
+│   │   │   │   ├── index.html
+│   │   │   │   ├── manifest.webmanifest
+│   │   │   │   ├── playwright-logo.svg
+│   │   │   │   ├── snapshot.-ChLTbql.js
+│   │   │   │   ├── snapshot.html
+│   │   │   │   ├── sw.bundle.js
+│   │   │   │   ├── uiMode.CyMfwkXJ.css
+│   │   │   │   ├── uiMode.DuLwZHRf.js
+│   │   │   │   ├── uiMode.html
+│   │   │   │   └── xtermModule.kHJ-D0s7.css
 │   │   └── index.html
 ├── public/
 │   │   └── PROJECT_CONTEXT.txt
 ├── scratch/
 ├── scripts/
 │   │   ├── build_context.js
+│   │   ├── check_hooks.mjs
 │   │   ├── check_undef.mjs
-│   │   └── repair-supplier-split-brain.mjs
+│   │   ├── repair-supplier-split-brain.mjs
+│   │   └── run_tree_debug.mjs
 ├── src/
 │   │   ├── archive_v1/
 │   │   │   │   ├── AdminPinModal.jsx
@@ -402,12 +432,324 @@ rma-portal-v2/
 │   │   ├── main.jsx
 │   │   └── supabaseClient.js
 ├── test-results/
-│   │   └── .last-run.json
+│   │   └── .playwright-artifacts-0/
+│   │           ├── traces/
+│   │           │   │   ├── resources/
+│   │           │   │   │   │   ├── 0879df2ae4c04c723f9c59e1ae617384a5148246.json
+│   │           │   │   │   │   ├── 0d98341c332cb44924331082463338ee.jsonl
+│   │           │   │   │   │   ├── 1b2c9e1fa44e8687cf34643eb62c24ea.jsonl
+│   │           │   │   │   │   ├── 1d1c8eceab6b7ca314f13446790c8027.jsonl
+│   │           │   │   │   │   ├── 4d19b39ceb2c235639168ddc7cb97cbeaf2a8ab6.json
+│   │           │   │   │   │   ├── 4fd0143a7c9d2c115239253414521127727dd9fd.json
+│   │           │   │   │   │   ├── 52098624c7eb3fbae030f35cf43bb76bc70e6dfc.json
+│   │           │   │   │   │   ├── 5db1bd3b81e541faa4efabe606ab8a76b7be2d67.json
+│   │           │   │   │   │   ├── 5de0377eab58512bc16bc1c012fe17a8f62fd2f5.html
+│   │           │   │   │   │   ├── 698a811af3dc843c67784f66a74532173fb7b8ff.json
+│   │           │   │   │   │   ├── 91fff6e139056f6ce25a168b8a323a558b667056.json
+│   │           │   │   │   │   ├── 924b30db601d0253ecb98c905237541a79e48a59.json
+│   │           │   │   │   │   ├── 947139eb622ae3c2031341d888cdf8ae.jsonl
+│   │           │   │   │   │   ├── 97d170e1550eee4afc0af065b78cda302a97674c.json
+│   │           │   │   │   │   ├── 9eba729d1b60e0489342cee5b0ba075ce7a68326.json
+│   │           │   │   │   │   ├── a122876fed36e991dbb4278436d5aa0b53d13420.json
+│   │           │   │   │   │   ├── bf855533d994dff6349e7cadf16fbf58863447a4.json
+│   │           │   │   │   │   ├── db930cbe3206e5bb0789e894bb3a137f044ae590.json
+│   │           │   │   │   │   ├── e19421cd19a92346f1e7eed3669810ac02ddf162.json
+│   │           │   │   │   │   ├── e5578042d91040819d5b1e2371b59961.jsonl
+│   │           │   │   │   │   ├── eac6a15f2636ec3b6ca589c05c324ce8931520cd.json
+│   │           │   │   │   │   ├── eb68535c572da2de82f52ec42596623f0f4afd59.json
+│   │           │   │   │   │   ├── f543bd0e87a3f68c34e8d98e64474088ab31531e.json
+│   │           │   │   │   │   └── fdbdc20e0f2a12acedac85d8968b0b88ac615150.json
+│   │           │   │   ├── screencast/
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003783798.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003783812.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003785880.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003787020.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003787035.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003787064.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003787119.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003787134.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788023.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788045.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788587.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788840.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788847.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788863.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788874.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788890.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788907.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788926.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788942.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788957.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788974.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003788991.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003789006.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003789074.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003789932.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790520.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790746.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790755.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790764.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790776.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790798.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790815.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790835.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790851.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790866.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790882.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790899.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790914.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790930.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003790981.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003791836.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792389.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792746.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792754.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792763.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792779.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792791.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792810.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792823.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792839.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792854.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792863.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792879.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792895.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792922.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003792970.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003793830.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003793833.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794383.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794745.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794770.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794784.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794793.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794800.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794825.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794843.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794858.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794879.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794897.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794914.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003794942.jpeg
+│   │           │   │   │   │   ├── page@59c33f2b0205ab4ea82157279db1b14d-1798003795007.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003796087.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003796700.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003797428.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003797434.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003797435.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798765.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798797.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798810.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798821.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798836.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798850.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798876.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798884.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798911.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003798923.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799142.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799160.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799176.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799193.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799210.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799227.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799244.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799260.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799277.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799291.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799530.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799564.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799577.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799592.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799603.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799630.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799643.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799666.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799676.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799695.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799966.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799985.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003799999.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800023.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800040.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800056.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800068.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800089.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800106.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800122.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800138.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800149.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800172.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800188.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800200.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800215.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800265.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800278.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800304.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800364.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800366.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800382.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800403.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800414.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800429.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800448.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800465.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800493.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800506.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800525.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800542.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800562.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800579.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800601.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800634.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800668.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800671.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003800985.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801009.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801035.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801056.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801068.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801084.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801101.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801118.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801134.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801151.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801168.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801185.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801202.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801218.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801234.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801251.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801269.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801275.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801300.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801319.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801329.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801351.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801369.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801384.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801402.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801415.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801432.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801451.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801470.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801474.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801502.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801519.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801534.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801552.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801572.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801587.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801603.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801617.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801659.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801662.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801753.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801769.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801786.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801803.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801820.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801838.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801853.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801869.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801887.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801903.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801954.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801970.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003801974.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802003.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802020.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802037.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802053.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802070.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802086.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802104.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802137.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802404.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802421.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802438.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802454.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802471.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802487.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802504.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802522.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802538.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802554.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802688.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802704.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802723.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802737.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802756.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802772.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802789.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802805.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802823.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802838.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802912.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802925.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802941.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802957.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802973.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003802990.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003803007.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003803023.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003803040.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003803060.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003803156.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003803488.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003803581.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003803980.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804067.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804079.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804099.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804113.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804127.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804147.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804153.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804178.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804192.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804203.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804226.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804247.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804262.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804269.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804298.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804313.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804332.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804347.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804363.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804384.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804387.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804439.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804444.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804459.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804469.jpeg
+│   │           │   │   │   │   ├── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804480.jpeg
+│   │           │   │   │   │   └── page@5fc4fca8c1d2a658ce4da10f9285d952-1798003804484.jpeg
+│   │           │   │   ├── 5d4740e02b63119e5070-4f6f40765c3717270c46-recording2.network
+│   │           │   │   ├── 5d4740e02b63119e5070-4f6f40765c3717270c46-recording2.trace
+│   │           │   │   ├── 5d4740e02b63119e5070-4f6f40765c3717270c46-recording3.network
+│   │           │   │   ├── 5d4740e02b63119e5070-4f6f40765c3717270c46-recording3.trace
+│   │           │   │   ├── 5d4740e02b63119e5070-c46252925f00b42bf4d1-recording1.network
+│   │           │   │   ├── 5d4740e02b63119e5070-c46252925f00b42bf4d1-recording1.trace
+│   │           │   │   ├── 5d4740e02b63119e5070-c46252925f00b42bf4d1.network
+│   │           │   │   └── 5d4740e02b63119e5070-c46252925f00b42bf4d1.trace
+│   │           └── c146ddb1fde2a84dc0cc488d0c2b400e.png
 ├── tests/
 │   │   ├── .auth/
 │   │   │   │   └── admin.json
 │   │   ├── helpers/
-│   │   │   │   └── testUtils.js
+│   │   │   │   ├── testUtils.js
+│   │   │   │   └── treeDebugHarness.js
+│   │   ├── tree/
+│   │   │   │   ├── 01-public-portal-and-gatekeeper.spec.js
+│   │   │   │   ├── 02-customer-hub.spec.js
+│   │   │   │   ├── 03-supplier-rtv.spec.js
+│   │   │   │   ├── 04-catalog-and-records.spec.js
+│   │   │   │   ├── 05-directories-and-locations.spec.js
+│   │   │   │   ├── 06-access-and-integrations.spec.js
+│   │   │   │   ├── 07-sandbox-and-settings.spec.js
+│   │   │   │   └── 08-global-shell-and-chrome.spec.js
 │   │   ├── unit/
 │   │   │   │   ├── atomicRmaSequenceAndContact.test.mjs
 │   │   │   │   ├── auditMatrixUpgrade.test.mjs
@@ -424,6 +766,7 @@ rma-portal-v2/
 │   │   │   │   ├── milestoneFollowUpAndEgress.test.mjs
 │   │   │   │   ├── noNativeBrowserPopups.test.mjs
 │   │   │   │   ├── productVersioning.test.mjs
+│   │   │   │   ├── reactHooksGuard.test.mjs
 │   │   │   │   ├── receivingApiLookup.test.mjs
 │   │   │   │   ├── resendInitialRmaEmail.test.mjs
 │   │   │   │   ├── resolutionSafeguards.test.mjs
@@ -40635,6 +40978,7 @@ export default function CustomerDirectoryModal({
   const [feedback, setFeedback] = useState(null);
   const [selectedForMerge, setSelectedForMerge] = useState([]);
   const [showMergeModal, setShowMergeModal] = useState(false);
+  const [pendingDeleteContact, setPendingDeleteContact] = useState(null);
 
   useEffect(() => {
     const syncHandler = (e) => {
@@ -40832,8 +41176,6 @@ export default function CustomerDirectoryModal({
       setIsSaving(false);
     }
   };
-
-  const [pendingDeleteContact, setPendingDeleteContact] = useState(null);
 
   const handleDelete = (contact) => {
     if (!canDeleteDirectory) {
@@ -56877,6 +57219,8 @@ export default function PinRequestsQueueModal({
   const [statusMessage, setStatusMessage] = useState(null);
   const [rejectPromptId, setRejectPromptId] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [pendingDeleteRequestId, setPendingDeleteRequestId] = useState(null);
+  const [isDeletingRequest, setIsDeletingRequest] = useState(false);
 
   // Fetch requests & profiles
   const loadData = async () => {
@@ -57092,9 +57436,6 @@ export default function PinRequestsQueueModal({
   };
 
   // Delete Handler
-  const [pendingDeleteRequestId, setPendingDeleteRequestId] = useState(null);
-  const [isDeletingRequest, setIsDeletingRequest] = useState(false);
-
   const handleDelete = (requestId) => {
     setPendingDeleteRequestId(requestId);
   };
@@ -82190,6 +82531,14 @@ export default function SupplierClaimsTab({
         }}
         isTestMode={isTestMode}
         currentUser={currentUser}
+        reports={reportsList}
+        catalogProducts={savedProductsList}
+        onDataMerged={() => {
+          supplierDirectoryService.loadDirectory({ isTestMode }).then((list) => {
+            if (Array.isArray(list)) setActiveDirectory(list);
+          }).catch(() => {});
+          if (onRefresh) onRefresh();
+        }}
       />
 
       {/* Ad-Hoc Warehouse Receiving Inspector Modal (Read-only, zero Supabase egress) */}
@@ -82300,6 +82649,7 @@ export default function SupplierDirectoryModal({
   const [feedback, setFeedback] = useState(null);
   const [selectedForMerge, setSelectedForMerge] = useState([]);
   const [showMergeModal, setShowMergeModal] = useState(false);
+  const [pendingDeleteContact, setPendingDeleteContact] = useState(null);
 
   useEffect(() => {
     const syncHandler = (e) => {
@@ -82478,8 +82828,6 @@ export default function SupplierDirectoryModal({
     }
   };
 
-  const [pendingDeleteContact, setPendingDeleteContact] = useState(null);
-
   const handleDelete = (contact) => {
     if (!canDeleteDirectory) {
       setFeedback({ type: 'error', message: 'Only Admin or Super Admin can delete supplier contacts.' });
@@ -82530,9 +82878,6 @@ export default function SupplierDirectoryModal({
       setTogglingEmailId(null);
     }
   };
-
-  if (!isAdminOrSuperAdmin) return null;
-  if (!isOpen && !isEmbeddedPage) return null;
 
   return (
     <div
