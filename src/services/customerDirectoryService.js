@@ -13,6 +13,7 @@ import {
   isBlockedLiveCustomerContact
 } from '../utils/customerDirectoryHelpers';
 import { normalizePhMobileNumber } from '../utils/smsHelpers';
+import { normalizeAliasesList } from '../utils/entityMergeHelpers';
 
 export {
   CUSTOMER_DIRECTORY_SETTINGS_KEY,
@@ -64,8 +65,10 @@ function normalizeCustomerRecord(entry) {
   );
   const notes = String(entry.notes || '').trim();
   const emailEnabled = entry.email_enabled !== false;
+  const canonicalKey = normalizeCustomerKey(cleanName);
+  const aliases = normalizeAliasesList(entry.aliases, canonicalKey, normalizeCustomerKey);
   const id = String(
-    entry.id || `cust_${normalizeCustomerKey(cleanName).replace(/[^a-z0-9]+/g, '_')}`
+    entry.id || `cust_${canonicalKey.replace(/[^a-z0-9]+/g, '_')}`
   ).trim();
   const updatedAt = entry.updated_at || new Date().toISOString();
 
@@ -80,6 +83,7 @@ function normalizeCustomerRecord(entry) {
     email_cc: emailCc,
     notes,
     email_enabled: emailEnabled,
+    ...(aliases.length > 0 ? { aliases } : {}),
     updated_at: updatedAt
   };
 }
@@ -98,6 +102,11 @@ function normalizeDirectoryList(raw, { isTestMode = false } = {}) {
     if (!existing) {
       map.set(k, norm);
     } else {
+      const mergedAliases = normalizeAliasesList(
+        [...(existing.aliases || []), ...(norm.aliases || [])],
+        k,
+        normalizeCustomerKey
+      );
       map.set(k, {
         ...existing,
         ...norm,
@@ -108,6 +117,7 @@ function normalizeDirectoryList(raw, { isTestMode = false } = {}) {
         email_to: norm.email_to || existing.email_to,
         email_cc: norm.email_cc || existing.email_cc,
         notes: norm.notes || existing.notes,
+        ...(mergedAliases.length > 0 ? { aliases: mergedAliases } : {}),
         email_enabled: existing.email_enabled === false ? false : norm.email_enabled !== false
       });
     }
@@ -208,12 +218,25 @@ export const customerDirectoryService = {
     const list = this.getCachedDirectory({ isTestMode: modeFlag });
     const exact = list.find((c) => normalizeCustomerKey(c.customer_name) === key);
     if (exact) return exact;
+    const aliasExact = list.find(
+      (c) => Array.isArray(c.aliases) && c.aliases.some((a) => normalizeCustomerKey(a) === key)
+    );
+    if (aliasExact) return aliasExact;
     const compactKey = key.replace(/[^a-z0-9]/g, '');
     if (!compactKey) return null;
     return (
       list.find((c) => normalizeCustomerKey(c.customer_name).replace(/[^a-z0-9]/g, '') === compactKey) ||
+      list.find(
+        (c) =>
+          Array.isArray(c.aliases) &&
+          c.aliases.some((a) => normalizeCustomerKey(a).replace(/[^a-z0-9]/g, '') === compactKey)
+      ) ||
       null
     );
+  },
+
+  async replaceDirectory(nextList = [], { isTestMode = false } = {}) {
+    return persistDirectoryToDb(nextList, Boolean(isTestMode));
   },
 
   async upsertContact(contact = {}, { explicitEdit = true, isTestMode = false } = {}) {
@@ -528,9 +551,18 @@ export const customerDirectoryService = {
     } catch {}
 
     const byKey = new Map();
+    const aliasToCanonicalKey = new Map();
     existing.forEach((c) => {
       const k = normalizeCustomerKey(c.customer_name);
-      if (k) byKey.set(k, c);
+      if (k) {
+        byKey.set(k, c);
+        if (Array.isArray(c.aliases)) {
+          c.aliases.forEach((a) => {
+            const ak = normalizeCustomerKey(a);
+            if (ak && !aliasToCanonicalKey.has(ak)) aliasToCanonicalKey.set(ak, k);
+          });
+        }
+      }
     });
 
     const { data: rows, error } = await supabase
@@ -587,8 +619,9 @@ export const customerDirectoryService = {
       if (!pickupAddress && !contactEmail && !contactPhone && !emailTo && !emailCc) continue;
       if (!modeFlag && isBlockedLiveCustomerContact(custName, emailTo, emailCc, contactEmail)) continue;
 
-      const key = normalizeCustomerKey(custName);
-      if (!key) continue;
+      const rawKey = normalizeCustomerKey(custName);
+      if (!rawKey) continue;
+      const key = aliasToCanonicalKey.get(rawKey) || rawKey;
       const prev = byKey.get(key);
       if (!prev) {
         byKey.set(key, {

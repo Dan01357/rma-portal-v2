@@ -581,7 +581,7 @@ export function buildSupplierReplacementsForReport({
   return Array.from(grouped.values()).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
 }
 
-function resolveSupplierNameForReport(report, catalogProducts = []) {
+export function resolveSupplierNameForReport(report, catalogProducts = []) {
   const canonical = resolveCanonicalSupplierName(report, { fallback: '' });
   if (canonical) return canonical;
   const barcode = String(report?.barcode || '').trim();
@@ -597,6 +597,19 @@ function resolveSupplierNameForReport(report, catalogProducts = []) {
     }
   }
   return '';
+}
+
+/**
+ * Filters Supplier Reports table rows to hide orphaned Supplier Directory entries
+ * that have 0 active Supplier RTV RMAs in the current mode (Live vs. Test Sandbox).
+ */
+export function filterActiveSupplierReportRows(rows = []) {
+  return (Array.isArray(rows) ? rows : []).filter((row) => {
+    if (!row || typeof row !== 'object') return false;
+    const allTimeCount = Number(row.allTimeRmaCount || 0);
+    const inWindowCount = Number(row.group?.allItems?.length || 0);
+    return allTimeCount > 0 || inWindowCount > 0;
+  });
 }
 
 function normalizeClaimStatusLabel(rawStatus) {

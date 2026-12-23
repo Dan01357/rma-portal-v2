@@ -24,8 +24,10 @@ import {
   Mail,
   CheckSquare,
   Square,
-  RotateCcw
+  RotateCcw,
+  GitMerge
 } from 'lucide-react';
+import EntityMergeModal from './EntityMergeModal';
 import { notificationService, SETTINGS_SYNC_EVENT } from '../services/notificationService';
 import { isExternalEmailTypeEnabled } from '../utils/externalEmailPolicy';
 import {
@@ -38,6 +40,8 @@ import {
   parseWeeklySupplierReportConfig,
   resolveWeeklyReportDateWindow,
   resolveEffectiveSupplierReportConfig,
+  resolveSupplierNameForReport,
+  filterActiveSupplierReportRows,
   groupSupplierRmasForWeeklyReport,
   buildWeeklySupplierReportXlsxBytes,
   buildWeeklySupplierReportEmailContent
@@ -125,7 +129,9 @@ export default function SupplierReportsTab({
   supplierClaims = [],
   replacementLedger = [],
   isTestMode = false,
-  onNavigateToSupplierDirectory = null
+  currentUser = null,
+  onNavigateToSupplierDirectory = null,
+  onDataMerged = null
 }) {
   const [savedConfig, setSavedConfig] = useState(() =>
     notificationService.getWeeklySupplierReportConfig(isTestMode)
@@ -160,6 +166,7 @@ export default function SupplierReportsTab({
   const [settingsModalSupplier, setSettingsModalSupplier] = useState(null); // row object
   const [supplierOverrideDraft, setSupplierOverrideDraft] = useState(null);
   const [confirmSendModal, setConfirmSendModal] = useState(null); // { title, description, supplierNames, count, onConfirm }
+  const [showSupplierMergeModal, setShowSupplierMergeModal] = useState(false);
 
   // Mode-isolated Run History & Diagnostics
   const [logsState, setLogsState] = useState({ loading: false, statusSummary: null, logs: [] });
@@ -340,7 +347,7 @@ export default function SupplierReportsTab({
       if (isTrashedRecord(r) || isArchivedRecord(r)) continue;
       if (Boolean(isTestRecord(r)) !== Boolean(isTestMode)) continue;
       if (String(r.rma_type || '').toLowerCase() !== 'supplier_outbound') continue;
-      const sName = r.supplier_name || r?.ai_document_metadata?.supplier_pickup?.supplier_name || '';
+      const sName = resolveSupplierNameForReport(r, catalogProducts);
       if (!isRealSupplierName(sName)) continue;
       const row = ensureEntry(sName);
       if (!row) continue;
@@ -358,8 +365,8 @@ export default function SupplierReportsTab({
       row.group = grp;
     }
 
-    // 4. Compute effective per-supplier settings & status flags
-    return Array.from(map.values())
+    // 4. Hide orphaned zero-RMA suppliers (not present in Supplier RTV) & compute effective settings
+    return filterActiveSupplierReportRows(Array.from(map.values()))
       .map((row) => {
         const eff = resolveEffectiveSupplierReportConfig(config, row.supplierKey);
         const pendingCount = row.group?.pendingPickup?.length || 0;
@@ -899,8 +906,18 @@ export default function SupplierReportsTab({
             </div>
           </div>
 
-          {/* Single Primary Action */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Actions: Secondary Merge Duplicates + Primary Send Batch */}
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <button
+              type="button"
+              data-testid="supplier-reports-merge-btn"
+              onClick={() => setShowSupplierMergeModal(true)}
+              className="px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+              title="Merge duplicate supplier names into one canonical name"
+            >
+              <GitMerge className="w-4 h-4" />
+              <span>Merge Duplicates</span>
+            </button>
             <button
               type="button"
               data-testid={isTestMode ? 'send-test-batch-reports-btn' : 'send-live-batch-reports-btn'}
@@ -2316,6 +2333,32 @@ export default function SupplierReportsTab({
           </div>
         </div>
       )}
+
+      <EntityMergeModal
+        isOpen={showSupplierMergeModal}
+        onClose={() => setShowSupplierMergeModal(false)}
+        entityType="supplier"
+        isTestMode={isTestMode}
+        initialSelectedNames={allSupplierRows
+          .filter((r) => selectedKeys.has(r.supplierKey))
+          .map((r) => r.supplierName)}
+        directory={directory}
+        reports={reports}
+        supplierClaims={supplierClaims}
+        catalogProducts={catalogProducts}
+        currentUser={currentUser}
+        onMerged={(res) => {
+          if (Array.isArray(res?.directory)) {
+            setDirectory(res.directory);
+          }
+          setSelectedKeys(new Set());
+          setFeedback({
+            type: 'success',
+            message: `Merged ${res?.sourceNames?.length || 2} suppliers into "${res?.canonicalName}" — updated ${res?.updatedRmasCount || 0} RMA(s) and ${res?.updatedClaimsCount || 0} Debit Claim(s).`
+          });
+          onDataMerged?.(res);
+        }}
+      />
     </div>
   );
 }

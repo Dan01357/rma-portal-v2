@@ -14,13 +14,15 @@ import {
   AlertTriangle,
   Loader2,
   Building2,
-  ShieldAlert
+  ShieldAlert,
+  GitMerge
 } from 'lucide-react';
 import {
   supplierDirectoryService,
   SUPPLIER_DIRECTORY_EVENT
 } from '../services/supplierDirectoryService';
 import ConfirmActionModal from './ConfirmActionModal';
+import EntityMergeModal from './EntityMergeModal';
 import {
   getExternalEmailConfigStorageKey,
   parseExternalEmailConfig
@@ -54,7 +56,11 @@ export default function SupplierDirectoryModal({
   onShowToast = null,
   isEmbeddedPage = false,
   isTestMode = false,
-  currentUser = null
+  currentUser = null,
+  reports = [],
+  supplierClaims = [],
+  catalogProducts = [],
+  onDataMerged = null
 }) {
   // Always declare ALL React hooks unconditionally before any early returns
   const isDesktopMd = useIsDesktopMd();
@@ -85,6 +91,8 @@ export default function SupplierDirectoryModal({
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [feedback, setFeedback] = useState(null);
+  const [selectedForMerge, setSelectedForMerge] = useState([]);
+  const [showMergeModal, setShowMergeModal] = useState(false);
 
   useEffect(() => {
     const syncHandler = (e) => {
@@ -129,6 +137,8 @@ export default function SupplierDirectoryModal({
     setFeedback(null);
     setShowForm(false);
     setForm(EMPTY_FORM);
+    setSelectedForMerge([]);
+    setShowMergeModal(false);
     setContacts(supplierDirectoryService.getCachedDirectory({ isTestMode: modeIsTest }));
     setIsLoading(true);
     supplierDirectoryService
@@ -441,14 +451,33 @@ export default function SupplierDirectoryModal({
           </div>
 
           {canEditDirectory ? (
-            <button
-              type="button"
-              onClick={handleStartAdd}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Supplier Contact</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <button
+                type="button"
+                data-testid="supplier-dir-merge-btn"
+                onClick={() => setShowMergeModal(true)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 border cursor-pointer shrink-0 transition-colors ${
+                  selectedForMerge.length >= 2
+                    ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 border-amber-500 shadow-sm'
+                    : 'bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+                }`}
+              >
+                <GitMerge className="w-4 h-4" />
+                <span>
+                  {selectedForMerge.length >= 2
+                    ? `Merge Selected (${selectedForMerge.length})`
+                    : 'Merge Duplicates'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={handleStartAdd}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Supplier Contact</span>
+              </button>
+            </div>
           ) : (
             <span className="px-3 py-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold shrink-0">
               👁️ Read-Only Access
@@ -631,6 +660,7 @@ export default function SupplierDirectoryModal({
                 <table className="w-full text-left border-collapse">
                   <thead className="bg-slate-100 dark:bg-slate-800 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                     <tr>
+                      {canEditDirectory && <th className="py-2.5 pl-3 pr-1 w-8" aria-label="Select for merge" />}
                       <th className="py-2.5 px-3 min-w-[160px]">Supplier / Contact</th>
                       <th className="py-2.5 px-3 min-w-[190px]">Primary Email(s) (TO)</th>
                       <th className="py-2.5 px-3 min-w-[150px]">CC Email(s)</th>
@@ -641,10 +671,35 @@ export default function SupplierDirectoryModal({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {filteredContacts.map((c) => (
-                      <tr key={c.id || c.supplier_name} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    {filteredContacts.map((c) => {
+                      const isMergeChecked = selectedForMerge.includes(c.supplier_name);
+                      return (
+                      <tr key={c.id || c.supplier_name} className={`hover:bg-slate-50 dark:hover:bg-slate-800/40 ${isMergeChecked ? 'bg-indigo-50/50 dark:bg-indigo-950/25' : ''}`}>
+                        {canEditDirectory && (
+                          <td className="py-2.5 pl-3 pr-1 align-top">
+                            <input
+                              type="checkbox"
+                              data-testid={`supplier-dir-select-${c.supplier_name}`}
+                              checked={isMergeChecked}
+                              onChange={() =>
+                                setSelectedForMerge((prev) =>
+                                  prev.includes(c.supplier_name)
+                                    ? prev.filter((n) => n !== c.supplier_name)
+                                    : [...prev, c.supplier_name]
+                                )
+                              }
+                              aria-label={`Select ${c.supplier_name} for merge`}
+                              className="mt-0.5 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                            />
+                          </td>
+                        )}
                         <td className="py-2.5 px-3 align-top">
                           <div className="font-black text-slate-900 dark:text-white">{c.supplier_name}</div>
+                          {Array.isArray(c.aliases) && c.aliases.length > 0 && (
+                            <div className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold mt-0.5">
+                              Aliases: {c.aliases.join(', ')}
+                            </div>
+                          )}
                           {c.contact_person && (
                             <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
                               <User className="w-3 h-3" />
@@ -725,26 +780,51 @@ export default function SupplierDirectoryModal({
                           )}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             ) : (
               <div className="space-y-2.5">
-                {filteredContacts.map((c) => (
+                {filteredContacts.map((c) => {
+                  const isMergeChecked = selectedForMerge.includes(c.supplier_name);
+                  return (
                   <div
                     key={`mob-${c.id || c.supplier_name}`}
-                    className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2"
+                    className={`p-3.5 rounded-2xl border bg-white dark:bg-slate-900 space-y-2 ${isMergeChecked ? 'border-indigo-400 dark:border-indigo-600 bg-indigo-50/40 dark:bg-indigo-950/20' : 'border-slate-200 dark:border-slate-800'}`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-black text-sm text-slate-900 dark:text-white break-words">{c.supplier_name}</div>
-                        {c.contact_person && (
-                          <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                            <User className="w-3 h-3 shrink-0" />
-                            <span>{c.contact_person}</span>
-                          </div>
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        {canEditDirectory && (
+                          <input
+                            type="checkbox"
+                            checked={isMergeChecked}
+                            onChange={() =>
+                              setSelectedForMerge((prev) =>
+                                prev.includes(c.supplier_name)
+                                  ? prev.filter((n) => n !== c.supplier_name)
+                                  : [...prev, c.supplier_name]
+                              )
+                            }
+                            aria-label={`Select ${c.supplier_name} for merge`}
+                            className="mt-1 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0"
+                          />
                         )}
+                        <div className="min-w-0">
+                          <div className="font-black text-sm text-slate-900 dark:text-white break-words">{c.supplier_name}</div>
+                          {Array.isArray(c.aliases) && c.aliases.length > 0 && (
+                            <div className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold mt-0.5 break-words">
+                              Aliases: {c.aliases.join(', ')}
+                            </div>
+                          )}
+                          {c.contact_person && (
+                            <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                              <User className="w-3 h-3 shrink-0" />
+                              <span>{c.contact_person}</span>
+                            </div>
+                          )}
+                        </div>
                       </div>
                       {(canEditDirectory || canDeleteDirectory) && (
                         <div className="inline-flex items-center gap-1.5 shrink-0">
@@ -817,7 +897,8 @@ export default function SupplierDirectoryModal({
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )
           )}
@@ -841,6 +922,36 @@ export default function SupplierDirectoryModal({
         confirmLabel="Delete Supplier"
         loadingLabel="Deleting..."
         isLoading={Boolean(deletingId)}
+      />
+
+      <EntityMergeModal
+        isOpen={showMergeModal}
+        onClose={() => setShowMergeModal(false)}
+        entityType="supplier"
+        isTestMode={modeIsTest}
+        initialSelectedNames={selectedForMerge}
+        directory={contacts}
+        reports={reports}
+        supplierClaims={supplierClaims}
+        catalogProducts={catalogProducts}
+        currentUser={effectiveUser}
+        onMerged={(res) => {
+          if (Array.isArray(res?.directory)) {
+            setContacts(res.directory);
+          }
+          setSelectedForMerge([]);
+          const parts = [
+            `${res?.updatedRmasCount || 0} RMA${res?.updatedRmasCount === 1 ? '' : 's'}`,
+            `${res?.updatedClaimsCount || 0} Debit Claim${res?.updatedClaimsCount === 1 ? '' : 's'}`
+          ];
+          if (res?.updatedCatalogProductsCount > 0) {
+            parts.push(`${res.updatedCatalogProductsCount} Catalog Product${res.updatedCatalogProductsCount === 1 ? '' : 's'}`);
+          }
+          const msg = `Merged ${res?.sourceNames?.length || 2} suppliers into "${res?.canonicalName}" — updated ${parts.join(', ')}.`;
+          setFeedback({ type: 'success', message: msg });
+          onShowToast?.(msg, 'success');
+          onDataMerged?.(res);
+        }}
       />
     </div>
   );

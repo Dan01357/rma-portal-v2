@@ -6853,7 +6853,9 @@ export default function App() {
                         isTestMode
                       })}
                       isTestMode={isTestMode}
+                      currentUser={currentUser}
                       onNavigateToSupplierDirectory={() => setAdminActiveTab('supplier_directory')}
+                      onDataMerged={() => refreshAllData()}
                     />
                   )}
 
@@ -6897,8 +6899,11 @@ export default function App() {
                       isEmbeddedPage={true}
                       isTestMode={isTestMode}
                       currentUser={currentUser}
+                      reports={[...(liveReportsList || []), ...(testReportsList || [])]}
+                      creditMemos={creditMemosList}
                       onClose={() => setAdminActiveTab('customer_reports')}
                       onShowToast={showToast}
+                      onDataMerged={() => refreshAllData()}
                     />
                   )}
 
@@ -6909,8 +6914,12 @@ export default function App() {
                       isEmbeddedPage={true}
                       isTestMode={isTestMode}
                       currentUser={currentUser}
+                      reports={[...(liveReportsList || []), ...(testReportsList || [])]}
+                      supplierClaims={supplierDebitClaimsList}
+                      catalogProducts={savedProductsList}
                       onClose={() => setAdminActiveTab('supplier_claims')}
                       onShowToast={showToast}
+                      onDataMerged={() => refreshAllData()}
                     />
                   )}
 

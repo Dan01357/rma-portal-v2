@@ -1,6 +1,6 @@
 ================================================================================
 WHOLESALE RMA PORTAL V2 - CONSOLIDATED PROJECT CONTEXT
-Generated At: 2026-12-23T03:45:56.232Z
+Generated At: 2026-12-23T04:06:00.681Z
 Application Version: 2.0.1
 ================================================================================
 
@@ -188,6 +188,7 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── a4486d6325955fdbb0d629fba482f3848a10fff01309a0220d62509bd08aa302.json
 │   │   │   │   │   │           ├── a53685edae1910439729a5cfcb4d4428b1905cd5356e1733289293e9e2ba85ea.json
 │   │   │   │   │   │           ├── a95339eb76ab1b7af5f7f4141b7753b2305c4386bd32443f974e350dedb58018.json
+│   │   │   │   │   │           ├── ae9190e2984fd4c3c6ef43a3c7d25c949ea7533aa40d3e444ac7535f328438be.json
 │   │   │   │   │   │           ├── afac6063412f4a474395cd007d30f9e24490dd22a42dfff46bd9b46dbb26f468.json
 │   │   │   │   │   │           ├── b8f18090406962acde763b0a21783b4b94c9b67e83b74ddadcefcef734162960.json
 │   │   │   │   │   │           ├── bb9231239a6ec3e4397c7dc5bc05314bfa4c2f6463b1eda3fb542d7b21d5ec3c.json
@@ -214,10 +215,12 @@ rma-portal-v2/
 │   │   │   │   │   │           ├── dff86256eeea6b25754353bd755331199d81eee1940033029f28ea643ebbfb68.json
 │   │   │   │   │   │           ├── e0217a77e8e30f40cced217042dc56e9857bbb15b15741e8f751000ba21cd8da.json
 │   │   │   │   │   │           ├── e6a2df28cdeb3934013715fec06352c5537385587c189ac577a84c6a570988ff.json
+│   │   │   │   │   │           ├── e6a487a4c2461d517842e02fe3b5d3f55d74c8dfbb78090a3498ff3f6e20c84e.json
 │   │   │   │   │   │           ├── e755f1f7147b741c98997a1bd6a8039371f8b4ab2cc8f042768affc4285fb64c.json
 │   │   │   │   │   │           ├── eb955a140122be95a3a6923a5b55d16a46a0c5beab0aa543f05d9c8ca6718d4c.json
 │   │   │   │   │   │           ├── ebb55c0732b53c95b7d75446b5ef37d1f6ca978395e2801536ae0db1af5dc20d.json
 │   │   │   │   │   │           ├── ec058eb30c748e462035f46b8522ae81a606ccfd6cf325fc18528857d3ab4938.json
+│   │   │   │   │   │           ├── ecf8bb7883485667df924e5299ba2c8f7d555c3d6f33e40f052f2e796cbac28e.json
 │   │   │   │   │   │           ├── edd4c6772d7bc7ea0429c26cd6eb7d75b016e9dc4945b3b3176000dc584f8179.json
 │   │   │   │   │   │           ├── ee19c7f6bbd4c71e15f1174358fb474c9dd211fb97e8ec86dcfab67e78116ad9.json
 │   │   │   │   │   │           ├── f0b18fd1ea65488a1105be64e8c6213726bd7d59056d12e1188158e23537719a.json
@@ -288,6 +291,7 @@ rma-portal-v2/
 │   │   │   │   ├── EmailChipInput.jsx
 │   │   │   │   ├── EmailRecipientsEditor.jsx
 │   │   │   │   ├── EmployeeManagementModal.jsx
+│   │   │   │   ├── EntityMergeModal.jsx
 │   │   │   │   ├── ErrorBoundary.jsx
 │   │   │   │   ├── ExternalEmailDeliveryCard.jsx
 │   │   │   │   ├── FinanceCreditMemoTab.jsx
@@ -346,6 +350,7 @@ rma-portal-v2/
 │   │   │   │   ├── cloneToTestModeService.js
 │   │   │   │   ├── creditMemoService.js
 │   │   │   │   ├── customerDirectoryService.js
+│   │   │   │   ├── entityMergeService.js
 │   │   │   │   ├── inviteService.js
 │   │   │   │   ├── notificationService.js
 │   │   │   │   ├── pinRequestService.js
@@ -365,6 +370,7 @@ rma-portal-v2/
 │   │   │   │   ├── customStickerCanvas.js
 │   │   │   │   ├── deviceFingerprint.js
 │   │   │   │   ├── emailDeliveryTransparency.js
+│   │   │   │   ├── entityMergeHelpers.js
 │   │   │   │   ├── exportAuditMatrixXlsx.js
 │   │   │   │   ├── exportCsv.js
 │   │   │   │   ├── exportLedgerXlsx.js
@@ -431,6 +437,7 @@ rma-portal-v2/
 │   │   │   │   ├── smsHelpersAndHandler.test.mjs
 │   │   │   │   ├── supplierDirectoryIsolation.test.mjs
 │   │   │   │   ├── supplierIntegrityAndLock.test.mjs
+│   │   │   │   ├── supplierReportsAndEntityMerge.test.mjs
 │   │   │   │   ├── unifiedCustomerCreditMemo.test.mjs
 │   │   │   │   ├── vercelCpuOptimization.test.mjs
 │   │   │   │   └── weeklySupplierReport.test.mjs
@@ -478,6 +485,7 @@ rma-portal-v2/
 │   │   ├── 38-no-native-browser-popups.spec.js
 │   │   ├── 39-full-system-comprehensive-debug.spec.js
 │   │   ├── 39-public-portal-invite-header-layout.spec.js
+│   │   ├── 40-supplier-reports-cleanup-and-entity-merge.spec.js
 │   │   ├── unit-imap-reply-sync.mjs
 │   │   ├── unit-ledger-upgrades.mjs
 │   │   ├── unit-rma-api-serializer.mjs
@@ -6142,6 +6150,14 @@ Each test scenario defines:
 - [ ] **TC-NOPOPUP-02 (Validation, Export & Error Notices Use In-App Toasts / Banners):** Click Export Excel on an empty list, enter invalid split quantities or missing Credit Memo fields, or simulate an API error in QuickRMAActionModal / SupplierClaimsTab / PortalAccessQRModal / ApiKeysManagementSection. Confirm feedback appears via `[data-testid="global-app-toast"]` (`z-[180]`) and/or inline modal error banners with zero native `window.alert` popups.
 - [ ] **TC-NOPOPUP-03 (Static Guard & Free-Tier Compliance):** Run `node --test tests/unit/noNativeBrowserPopups.test.mjs` and confirm 0 active `confirm`/`alert`/`prompt` calls in `src/` (excluding `src/archive_v1/`), 0 extra Supabase queries, and `12/12` Vercel `api/` functions unchanged.
 
+
+---
+
+## 2026-12-23 Verification: Hide Zero-RMA Suppliers in Supplier Reports & Merge Duplicate Supplier/Customer Names (Item #93)
+- [ ] **TC-MERGE-01 (Hide Orphaned Zero-RMA Suppliers in Supplier Reports):** Rename all RMAs from `Gains Group Inc` to `Gains Group Inc.` so `Gains Group Inc` has 0 active Supplier RTV RMAs while still existing in Supplier Directory. Open **Supplier RTV → Supplier Reports** and confirm `Gains Group Inc.` appears while orphaned `Gains Group Inc` (`0 not picked up`) is completely hidden.
+- [ ] **TC-MERGE-02 (Merge Duplicate Suppliers — Live & Test Isolation):** In **Supplier Directory**, select 2+ duplicate supplier names (or click **Merge Duplicates** from **Supplier Reports**), pick or type the canonical name, verify the live preview (RMAs count, Debit Claims count, consolidated TO/CC/SMS/aliases, and Live-only Saved Products checkbox), and confirm. Verify all matching Live RMAs, Debit Claims, weekly report overrides, and directory entries consolidate cleanly without affecting Test Mode Sandbox records.
+- [ ] **TC-MERGE-03 (Merge Duplicate Customers — Address & Credit Memo Consolidation):** In **Customer Directory**, select 2+ duplicate customer/store names, pick or type the canonical name (and choose preferred pickup address if entries differ), preview affected Customer Hub RMAs & Credit Memos, and confirm. Verify `store_branch`, `customer_pickup.destination_name`, `credit_memos`, and consolidated directory entry + `aliases` update cleanly on both Desktop (`1440×900`) and Mobile (`390×844`) with zero horizontal overflow and zero native popups.
+
 --- END FILE: docs/MANUAL_QA_TESTING_CHECKLIST.md ---
 
 --- START FILE: docs/PLAYWRIGHT_VERIFICATION_QUEUE.md ---
@@ -6181,6 +6197,18 @@ Each test scenario defines:
 > - **Item #90 (2026-12-21):** **✅ FINISHED / COMPLETED** — Reliable Bulk Empty Trash & Standardized `DeleteConfirmationModal` in Archive & 30-Day Trash Bin (batched chunk-of-50 hard delete in `catalogService.deleteMultipleReports` with `.select('id')`, bulk split-child unlinking, chunk-of-15 Drive asset cleanup, `mutationEpochRef` protection, honest deleted/failed counts, non-dismissible spinner modal replacing `window.confirm` for both Empty Trash and single-item Delete Forever, plus Vercel Hobby 12/12 functions / 2/2 crons / 100GB/10GB transfer & Supabase Free Tier guardrails documentation) — verified via zero-egress Playwright (`tests/37-empty-trash-and-permanent-delete.spec.js`, 1/1 passed), full unit test suite (`tests/unit/*.test.mjs`, 150/150 passed including 4/4 in `emptyTrashBulkPurge.test.mjs`), `npm run build`, and `graphify update .`.
 > - **Item #91 (2026-12-21):** **✅ FINISHED / COMPLETED** — Eliminate All Remaining Native Browser Popups (`window.confirm`, `alert`, `prompt`) across active `src/` (45 calls across 16 files: 14 `window.confirm` → shared `ConfirmActionModal` at `z-[160]` with `danger`/`warning` tones, Live/Sandbox `scopeBadge`, Escape/backdrop lock during async `isLoading`, and mobile bottom-sheet / desktop centered modal parity; 31 `alert` → lightweight `emitAppToast` CustomEvent bridge wired to `App.jsx`'s global toast at `z-[180]` + contextual inline error/warning banners; zero extra Supabase egress, 12/12 Vercel functions preserved) — verified via zero-egress Playwright (`tests/38-no-native-browser-popups.spec.js`, 1/1 Desktop & Mobile + `tests/37-empty-trash-and-permanent-delete.spec.js`, 1/1 regression), full unit test suite (`tests/unit/*.test.mjs`, 153/153 passed including 3/3 static guard in `noNativeBrowserPopups.test.mjs`), `npm run build`, and `graphify update .`.
 > - **Item #92 (2026-12-23):** **✅ FINISHED / COMPLETED** — Public Portal Invite-Link Header Non-Overlap (Desktop & Mobile) & Stale `.vercel.app` Custom Domain Doc Cleanup (`src/App.jsx` `flex-[1_1_280px]` + `[overflow-wrap:anywhere]` header layout, `docs/MANUAL_QA_TESTING_CHECKLIST.md`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `PROJECT_CONTEXT.txt`, zero Supabase egress) — verified via zero-egress Playwright (`tests/39-public-portal-invite-header-layout.spec.js`, 2/2 Desktop `1280×800` & Mobile `375×812` + visual screenshot inspection), `npm run lint:undef`, `npm run build`, and `graphify update .`.
+> - **Item #93 (2026-12-23):** **✅ FINISHED / COMPLETED** — Hide Orphaned Zero-RMA Suppliers in Supplier Reports & Merge / Link Duplicate Supplier & Customer Names (`filterActiveSupplierReportRows` in `src/utils/weeklySupplierReport.js` + `SupplierReportsTab.jsx`, pure merge/alias helpers in `src/utils/entityMergeHelpers.js`, egress-minimal batched `src/services/entityMergeService.js`, alias-aware lookup & backfill in `supplierDirectoryService.js` & `customerDirectoryService.js`, and shared single-scroll `EntityMergeModal.jsx` wired into `SupplierDirectoryModal`, `CustomerDirectoryModal`, `SupplierReportsTab`, and `App.jsx` with strict Live vs. Test Sandbox isolation and 0 new Vercel functions) — verified via zero-egress Playwright (`tests/40-supplier-reports-cleanup-and-entity-merge.spec.js`, 2/2 Desktop `1440×900` & Mobile `390×844`), full unit test suite (`tests/unit/*.test.mjs`, 160/160 passed including 7/7 in `supplierReportsAndEntityMerge.test.mjs`), `npm run lint:undef` (0/170 errors), `npm run build`, and `graphify update .`.
+
+---
+
+## ✅ COMPLETED / FINISHED — 2026-12-23 (Item #93 — SKIP)
+- **Status:** ✅ Verified via zero-egress Playwright (`tests/40-supplier-reports-cleanup-and-entity-merge.spec.js`, 2/2 Desktop `1440×900` & Mobile `390×844`), full unit suite (160/160 passed including `tests/unit/supplierReportsAndEntityMerge.test.mjs` 7/7), `npm run lint:undef` (0/170 errors), `npm run build` (`PROJECT_CONTEXT.txt` regenerated), and `graphify update .`
+
+### 93. Hide Orphaned Zero-RMA Suppliers in Supplier Reports & Merge Duplicate Supplier/Customer Names
+- **Files Changed:** `src/utils/weeklySupplierReport.js`, `src/components/SupplierReportsTab.jsx`, `src/utils/entityMergeHelpers.js`, `src/services/entityMergeService.js`, `src/services/supplierDirectoryService.js`, `src/services/customerDirectoryService.js`, `src/components/EntityMergeModal.jsx`, `src/components/SupplierDirectoryModal.jsx`, `src/components/CustomerDirectoryModal.jsx`, `src/App.jsx`, `tests/unit/supplierReportsAndEntityMerge.test.mjs`, `tests/40-supplier-reports-cleanup-and-entity-merge.spec.js`, `tests/25-weekly-supplier-reports.spec.js`, `docs/PLAYWRIGHT_VERIFICATION_QUEUE.md`, `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, `docs/MANUAL_QA_TESTING_CHECKLIST.md`, `PROJECT_CONTEXT.txt`
+- **What Was Verified:**
+  1. **Supplier Reports Zero-RMA Filtering:** Orphaned Supplier Directory entries with `0` active Supplier RTV RMAs in the active mode (e.g., `Gains Group Inc` after all RMAs were renamed to `Gains Group Inc.`) are completely hidden from `Supplier Reports`, while suppliers with `1+` active RMAs remain visible.
+  2. **Merge Duplicate Suppliers & Customers (`EntityMergeModal`):** Selecting 2+ duplicate Supplier Names (or Customer Names), picking or entering a canonical name, and confirming updates matching `rma_reports`, `supplier_claims` / `credit_memos`, `rma_invites`, `weekly_supplier_report_config` overrides, and (Live-only opt-in) `products`, consolidates directory emails/phone/address with saved `aliases`, enforces strict Live vs. Test Sandbox isolation, and renders cleanly on Desktop (`1440×900`) & Mobile (`390×844`) with zero native browser popups.
 
 ---
 
@@ -8538,6 +8566,20 @@ All emailed PDF attachments across the system — **Supplier Debit Claim** (`Deb
    - Guarantees zero overlap between the authorized email / `"Authorized Return Intake Active"` status and `Session QRs (N)`, `Scan RMA QR`, `Lock Device`, and the theme toggle across both Desktop (`1280×800`) and Mobile (`375×812`) viewports, with zero Supabase egress impact.
 2. **Custom Domain (`https://rma.pingconmarketing.com`) Doc & Cron Standardization:**
    - Replaced all remaining stale `.vercel.app` references in `docs/MANUAL_QA_TESTING_CHECKLIST.md`, explicitly documented full `https://rma.pingconmarketing.com/api/send-email?...` URLs (with a `308 Permanent Redirect` warning against `rma-portal-pingconmarketing.vercel.app`) in `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, and regenerated `PROJECT_CONTEXT.txt`.
+
+
+---
+
+## 2026-12-23 Operational Updates: Hide Zero-RMA Suppliers in Supplier Reports & Merge Duplicate Supplier/Customer Names (Item #93)
+1. **Hide Orphaned Zero-RMA Suppliers in Supplier Reports (`src/utils/weeklySupplierReport.js`, `src/components/SupplierReportsTab.jsx`):**
+   - `SupplierReportsTab` now resolves each `supplier_outbound` RMA using canonical `resolveSupplierNameForReport()` and filters rows through `filterActiveSupplierReportRows()`, hiding any Supplier Directory entry that has **0 active Supplier RTV RMAs** in the current mode (`Live` vs. `Test Sandbox`) — e.g., orphaned `Gains Group Inc` after all RMAs were renamed to `Gains Group Inc.`.
+   - Suppliers that still have `1+` active Supplier RTV RMAs (even if older than the current 7-day rolling window) remain visible so admins can switch them to All Time or Custom Range as needed.
+2. **Merge / Link Duplicate Supplier & Customer Names (`src/utils/entityMergeHelpers.js`, `src/services/entityMergeService.js`, `src/components/EntityMergeModal.jsx`):**
+   - Admin & Super Admin users can select **2 or more duplicate Supplier Names** in **Supplier Directory** (or via **Merge Duplicates** in **Supplier Reports**) or **2 or more duplicate Customer Names** in **Customer Directory**, choose or type the **final canonical name**, preview all affected records and consolidated contacts, and merge them safely.
+   - **Supplier Merge** updates matching `supplier_outbound` `rma_reports` (`supplier_name` + `ai_document_metadata.follow_up` / `supplier_pickup`), `supplier_claims` + `rma_settings.supplier_claims_store`, consolidates `supplier_directory_store` / `test_supplier_directory_store` (unioning `email_to`/`email_cc`, preserving phone/contact/notes, saving `aliases`, removing duplicate entries), migrates/cleans `weekly_supplier_report_config` overrides, and (Live Mode only, opt-in) updates matching `products.supplier_name` catalog rows.
+   - **Customer Merge** updates matching `customer_inbound` `rma_reports` (`store_branch` + `ai_document_metadata.customer_pickup.destination_name` & matching `stops[]`), `credit_memos` + `consolidated_cm_items_store`, `rma_invites`, and consolidates `customer_directory_store` / `test_customer_directory_store` (with preferred pickup address selector when merged entries differ, unioned emails/phone, and saved `aliases`).
+   - **Alias-Aware Lookups & Backfill:** `supplierDirectoryService` and `customerDirectoryService` preserve `aliases: string[]` and resolve old spellings automatically during lookups and RMA backfill so merged names never recreate duplicate directory entries.
+   - **Free-Tier Compliance:** Zero new Vercel serverless functions (stays strictly at `12/12`), zero extra on-load queries (preview computed from in-memory state), and targeted `.in(...)` updates returning only minimal keys (`id` / `claim_number` / `credit_memo_number`) with strict Live vs. Test Sandbox isolation.
 
 --- END FILE: docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md ---
 
@@ -32685,7 +32727,9 @@ export default function App() {
                         isTestMode
                       })}
                       isTestMode={isTestMode}
+                      currentUser={currentUser}
                       onNavigateToSupplierDirectory={() => setAdminActiveTab('supplier_directory')}
+                      onDataMerged={() => refreshAllData()}
                     />
                   )}
 
@@ -32729,8 +32773,11 @@ export default function App() {
                       isEmbeddedPage={true}
                       isTestMode={isTestMode}
                       currentUser={currentUser}
+                      reports={[...(liveReportsList || []), ...(testReportsList || [])]}
+                      creditMemos={creditMemosList}
                       onClose={() => setAdminActiveTab('customer_reports')}
                       onShowToast={showToast}
+                      onDataMerged={() => refreshAllData()}
                     />
                   )}
 
@@ -32741,8 +32788,12 @@ export default function App() {
                       isEmbeddedPage={true}
                       isTestMode={isTestMode}
                       currentUser={currentUser}
+                      reports={[...(liveReportsList || []), ...(testReportsList || [])]}
+                      supplierClaims={supplierDebitClaimsList}
+                      catalogProducts={savedProductsList}
                       onClose={() => setAdminActiveTab('supplier_claims')}
                       onShowToast={showToast}
+                      onDataMerged={() => refreshAllData()}
                     />
                   )}
 
@@ -40496,13 +40547,15 @@ import {
   CheckCircle2,
   AlertTriangle,
   Loader2,
-  ShieldAlert
+  ShieldAlert,
+  GitMerge
 } from 'lucide-react';
 import {
   customerDirectoryService,
   CUSTOMER_DIRECTORY_EVENT
 } from '../services/customerDirectoryService';
 import ConfirmActionModal from './ConfirmActionModal';
+import EntityMergeModal from './EntityMergeModal';
 import {
   normalizePhMobileNumber,
   formatPhMobileDisplay
@@ -40540,7 +40593,10 @@ export default function CustomerDirectoryModal({
   onShowToast = null,
   isEmbeddedPage = false,
   isTestMode = false,
-  currentUser = null
+  currentUser = null,
+  reports = [],
+  creditMemos = [],
+  onDataMerged = null
 }) {
   const isDesktopMd = useIsDesktopMd();
   const effectiveUser = currentUser || authService.getCurrentUser();
@@ -40577,6 +40633,8 @@ export default function CustomerDirectoryModal({
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [feedback, setFeedback] = useState(null);
+  const [selectedForMerge, setSelectedForMerge] = useState([]);
+  const [showMergeModal, setShowMergeModal] = useState(false);
 
   useEffect(() => {
     const syncHandler = (e) => {
@@ -40621,6 +40679,8 @@ export default function CustomerDirectoryModal({
     setFeedback(null);
     setShowForm(false);
     setForm(EMPTY_FORM);
+    setSelectedForMerge([]);
+    setShowMergeModal(false);
     setContacts(customerDirectoryService.getCachedDirectory({ isTestMode: modeIsTest }));
     setIsLoading(true);
     customerDirectoryService
@@ -40976,15 +41036,34 @@ export default function CustomerDirectoryModal({
           </div>
 
           {canEditDirectory ? (
-            <button
-              type="button"
-              onClick={handleStartAdd}
-              data-testid="customer-dir-add-btn"
-              className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Customer Location</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <button
+                type="button"
+                data-testid="customer-dir-merge-btn"
+                onClick={() => setShowMergeModal(true)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 border cursor-pointer shrink-0 transition-colors ${
+                  selectedForMerge.length >= 2
+                    ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 border-amber-500 shadow-sm'
+                    : 'bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+                }`}
+              >
+                <GitMerge className="w-4 h-4" />
+                <span>
+                  {selectedForMerge.length >= 2
+                    ? `Merge Selected (${selectedForMerge.length})`
+                    : 'Merge Duplicates'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={handleStartAdd}
+                data-testid="customer-dir-add-btn"
+                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Customer Location</span>
+              </button>
+            </div>
           ) : (
             <span className="px-3 py-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold shrink-0">
               Read-Only Access
@@ -41208,6 +41287,7 @@ export default function CustomerDirectoryModal({
               <table className="w-full text-left border-collapse">
                 <thead className="bg-slate-100 dark:bg-slate-800 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                   <tr>
+                    {canEditDirectory && <th className="py-2.5 pl-3 pr-1 w-8" aria-label="Select for merge" />}
                     <th className="py-2.5 px-3 min-w-[170px]">Customer / Store &amp; Contact</th>
                     <th className="py-2.5 px-3 min-w-[200px]">Pickup Address / Destination</th>
                     <th className="py-2.5 px-3 min-w-[170px]">Main Email(s) (TO)</th>
@@ -41219,15 +41299,40 @@ export default function CustomerDirectoryModal({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredContacts.map((c) => (
+                  {filteredContacts.map((c) => {
+                    const isMergeChecked = selectedForMerge.includes(c.customer_name);
+                    return (
                     <tr
                       key={c.id || c.customer_name}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                      className={`hover:bg-slate-50 dark:hover:bg-slate-800/40 ${isMergeChecked ? 'bg-sky-50/50 dark:bg-sky-950/25' : ''}`}
                     >
+                      {canEditDirectory && (
+                        <td className="py-2.5 pl-3 pr-1 align-top">
+                          <input
+                            type="checkbox"
+                            data-testid={`customer-dir-select-${c.customer_name}`}
+                            checked={isMergeChecked}
+                            onChange={() =>
+                              setSelectedForMerge((prev) =>
+                                prev.includes(c.customer_name)
+                                  ? prev.filter((n) => n !== c.customer_name)
+                                  : [...prev, c.customer_name]
+                              )
+                            }
+                            aria-label={`Select ${c.customer_name} for merge`}
+                            className="mt-0.5 w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                          />
+                        </td>
+                      )}
                       <td className="py-2.5 px-3 align-top">
                         <div className="font-black text-slate-900 dark:text-white">
                           {c.customer_name}
                         </div>
+                        {Array.isArray(c.aliases) && c.aliases.length > 0 && (
+                          <div className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold mt-0.5">
+                            Aliases: {c.aliases.join(', ')}
+                          </div>
+                        )}
                         {c.contact_person && (
                           <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
                             <User className="w-3 h-3 shrink-0" />
@@ -41321,22 +41426,46 @@ export default function CustomerDirectoryModal({
                         )}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           ) : (
             <div className="space-y-2.5">
-              {filteredContacts.map((c) => (
+              {filteredContacts.map((c) => {
+                const isMergeChecked = selectedForMerge.includes(c.customer_name);
+                return (
                 <div
                   key={`mob-${c.id || c.customer_name}`}
-                  className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2"
+                  className={`p-3.5 rounded-2xl border bg-white dark:bg-slate-900 space-y-2 ${isMergeChecked ? 'border-sky-400 dark:border-sky-600 bg-sky-50/40 dark:bg-sky-950/20' : 'border-slate-200 dark:border-slate-800'}`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-black text-sm text-slate-900 dark:text-white break-words">
-                        {c.customer_name}
-                      </div>
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      {canEditDirectory && (
+                        <input
+                          type="checkbox"
+                          checked={isMergeChecked}
+                          onChange={() =>
+                            setSelectedForMerge((prev) =>
+                              prev.includes(c.customer_name)
+                                ? prev.filter((n) => n !== c.customer_name)
+                                : [...prev, c.customer_name]
+                            )
+                          }
+                          aria-label={`Select ${c.customer_name} for merge`}
+                          className="mt-1 w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 shrink-0"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-black text-sm text-slate-900 dark:text-white break-words">
+                          {c.customer_name}
+                        </div>
+                        {Array.isArray(c.aliases) && c.aliases.length > 0 && (
+                          <div className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold mt-0.5 break-words">
+                            Aliases: {c.aliases.join(', ')}
+                          </div>
+                        )}
                       {(c.contact_person || (c.contact_phone && !String(c.contact_phone).includes('@'))) && (
                         <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5">
                           {c.contact_person && (
@@ -41353,6 +41482,7 @@ export default function CustomerDirectoryModal({
                           )}
                         </div>
                       )}
+                      </div>
                     </div>
                     {(canEditDirectory || canDeleteDirectory) && (
                       <div className="inline-flex items-center gap-1.5 shrink-0">
@@ -41430,7 +41560,8 @@ export default function CustomerDirectoryModal({
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -41453,6 +41584,28 @@ export default function CustomerDirectoryModal({
         confirmLabel="Delete Contact"
         loadingLabel="Deleting..."
         isLoading={Boolean(deletingId)}
+      />
+
+      <EntityMergeModal
+        isOpen={showMergeModal}
+        onClose={() => setShowMergeModal(false)}
+        entityType="customer"
+        isTestMode={modeIsTest}
+        initialSelectedNames={selectedForMerge}
+        directory={contacts}
+        reports={reports}
+        creditMemos={creditMemos}
+        currentUser={effectiveUser}
+        onMerged={(res) => {
+          if (Array.isArray(res?.directory)) {
+            setContacts(res.directory);
+          }
+          setSelectedForMerge([]);
+          const msg = `Merged ${res?.sourceNames?.length || 2} customers into "${res?.canonicalName}" — updated ${res?.updatedRmasCount || 0} RMA${res?.updatedRmasCount === 1 ? '' : 's'} and ${res?.updatedCreditMemosCount || 0} Credit Memo${res?.updatedCreditMemosCount === 1 ? '' : 's'}.`;
+          setFeedback({ type: 'success', message: msg });
+          onShowToast?.(msg, 'success');
+          onDataMerged?.(res);
+        }}
       />
     </div>
   );
@@ -51065,6 +51218,739 @@ export default function EmployeeManagementModal({ isOpen, onClose, currentUser, 
 }
 
 --- END FILE: src/components/EmployeeManagementModal.jsx ---
+
+--- START FILE: src/components/EntityMergeModal.jsx ---
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  X,
+  GitMerge,
+  Search,
+  CheckSquare,
+  Square,
+  AlertTriangle,
+  CheckCircle2,
+  Loader2,
+  Mail,
+  Smartphone,
+  MapPin,
+  User,
+  Sparkles,
+  Tag
+} from 'lucide-react';
+import {
+  getCompactEntityKey,
+  resolveCustomerNameForReport,
+  buildMergeImpactPreview
+} from '../utils/entityMergeHelpers';
+import { normalizeSupplierDirectoryKey, isPlaceholderSupplierName } from '../utils/supplierDirectoryHelpers';
+import { normalizeCustomerDirectoryKey, isPlaceholderCustomerName } from '../utils/customerDirectoryHelpers';
+import { resolveCanonicalSupplierName } from '../utils/supplierIntegrity';
+import { isTestRecord, isTrashedRecord } from '../utils/rmaHelpers';
+import { formatPhMobileDisplay } from '../utils/smsHelpers';
+import { entityMergeService } from '../services/entityMergeService';
+import { notificationService } from '../services/notificationService';
+
+/**
+ * Shared Merge / Link Duplicate Names Modal for Suppliers and Customers.
+ * Follows Senior Frontend & UX Standards:
+ * - Single scrollable body (sticky header + sticky footer, no nested double scrollbars)
+ * - Unclipped full-width names (`break-words`) so punctuation differences are unmistakable
+ * - Zero-egress live preview of affected RMAs, claims/credit memos, consolidated contacts, and aliases
+ * - Strict Live Production vs. Test Mode Sandbox isolation
+ */
+export default function EntityMergeModal({
+  isOpen,
+  onClose,
+  entityType = 'supplier', // 'supplier' | 'customer'
+  isTestMode = false,
+  initialSelectedNames = [],
+  directory = [],
+  reports = [],
+  supplierClaims = [],
+  creditMemos = [],
+  catalogProducts = [],
+  currentUser = null,
+  onMerged = null
+}) {
+  const isSupplier = entityType === 'supplier';
+  const normalizer = isSupplier ? normalizeSupplierDirectoryKey : normalizeCustomerDirectoryKey;
+  const entityLabel = isSupplier ? 'Supplier' : 'Customer';
+  const entityLabelPlural = isSupplier ? 'Suppliers' : 'Customers';
+
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedNames, setSelectedNames] = useState([]);
+  const [canonicalMode, setCanonicalMode] = useState('existing'); // 'existing' | 'custom'
+  const [selectedCanonical, setSelectedCanonical] = useState('');
+  const [customCanonical, setCustomCanonical] = useState('');
+  const [preferredAddress, setPreferredAddress] = useState('');
+  const [updateCatalogProducts, setUpdateCatalogProducts] = useState(true);
+  const [isMerging, setIsMerging] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  // Build unified candidate list (Directory entries + active RMAs in current mode) with zero extra DB calls
+  const candidateItems = useMemo(() => {
+    const map = new Map();
+
+    const ensure = (rawName) => {
+      const clean = String(rawName || '').trim();
+      if (!clean) return null;
+      if (isSupplier ? isPlaceholderSupplierName(clean) : isPlaceholderCustomerName(clean)) return null;
+      const key = normalizer(clean);
+      if (!key) return null;
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          compactKey: getCompactEntityKey(clean),
+          name: clean,
+          inDirectory: false,
+          directoryEntry: null,
+          rmaCount: 0
+        });
+      }
+      return map.get(key);
+    };
+
+    for (const entry of (Array.isArray(directory) ? directory : [])) {
+      const name = isSupplier
+        ? (entry?.supplier_name || entry?.supplierName)
+        : (entry?.customer_name || entry?.customerName || entry?.store_branch);
+      const item = ensure(name);
+      if (!item) continue;
+      item.inDirectory = true;
+      item.directoryEntry = entry;
+      item.name = String(name).trim();
+    }
+
+    for (const r of (Array.isArray(reports) ? reports : [])) {
+      if (!r || typeof r !== 'object') continue;
+      if (isTrashedRecord(r)) continue;
+      if (Boolean(isTestRecord(r)) !== Boolean(isTestMode)) continue;
+      if (isSupplier) {
+        if (String(r.rma_type || '').toLowerCase() !== 'supplier_outbound') continue;
+        const sName = resolveCanonicalSupplierName(r, { fallback: '' });
+        const item = ensure(sName);
+        if (item) item.rmaCount += 1;
+      } else {
+        if (String(r.rma_type || '').toLowerCase() !== 'customer_inbound') continue;
+        const cName = resolveCustomerNameForReport(r);
+        const item = ensure(cName);
+        if (item) item.rmaCount += 1;
+      }
+    }
+
+    // Detect likely duplicate groups (same compact alphanumeric key, e.g. "Gains Group Inc" & "Gains Group Inc.")
+    const compactCounts = new Map();
+    for (const item of map.values()) {
+      if (!item.compactKey) continue;
+      compactCounts.set(item.compactKey, (compactCounts.get(item.compactKey) || 0) + 1);
+    }
+
+    return Array.from(map.values())
+      .map((item) => ({
+        ...item,
+        hasSimilarMatch: Boolean(item.compactKey && (compactCounts.get(item.compactKey) || 0) > 1)
+      }))
+      .sort((a, b) => {
+        if (a.hasSimilarMatch !== b.hasSimilarMatch) return a.hasSimilarMatch ? -1 : 1;
+        if (a.hasSimilarMatch && b.hasSimilarMatch && a.compactKey !== b.compactKey) {
+          return a.compactKey.localeCompare(b.compactKey);
+        }
+        return a.name.localeCompare(b.name);
+      });
+  }, [directory, reports, isSupplier, isTestMode, normalizer]);
+
+  // Reset modal state on open
+  useEffect(() => {
+    if (!isOpen) return;
+    const cleanInit = Array.from(
+      new Set((Array.isArray(initialSelectedNames) ? initialSelectedNames : []).map((n) => String(n || '').trim()).filter(Boolean))
+    );
+    setSelectedNames(cleanInit);
+    setSearchTerm('');
+    setCanonicalMode('existing');
+    setCustomCanonical('');
+    setPreferredAddress('');
+    setUpdateCatalogProducts(!isTestMode);
+    setErrorMsg('');
+    setIsMerging(false);
+
+    if (cleanInit.length > 0) {
+      // Pre-select the candidate with the most RMAs as the default final name
+      const byName = new Map(candidateItems.map((it) => [normalizer(it.name), it]));
+      const best = [...cleanInit].sort((a, b) => {
+        const ra = byName.get(normalizer(a))?.rmaCount || 0;
+        const rb = byName.get(normalizer(b))?.rmaCount || 0;
+        if (rb !== ra) return rb - ra;
+        return b.length - a.length;
+      })[0];
+      setSelectedCanonical(best || cleanInit[0]);
+    } else {
+      setSelectedCanonical('');
+    }
+  }, [isOpen, initialSelectedNames, isTestMode]);
+
+  // Keep selectedCanonical valid when selectedNames changes
+  useEffect(() => {
+    if (canonicalMode !== 'existing') return;
+    if (selectedNames.length === 0) {
+      setSelectedCanonical('');
+      return;
+    }
+    if (!selectedCanonical || !selectedNames.includes(selectedCanonical)) {
+      const byName = new Map(candidateItems.map((it) => [normalizer(it.name), it]));
+      const best = [...selectedNames].sort((a, b) => {
+        const ra = byName.get(normalizer(a))?.rmaCount || 0;
+        const rb = byName.get(normalizer(b))?.rmaCount || 0;
+        if (rb !== ra) return rb - ra;
+        return b.length - a.length;
+      })[0];
+      setSelectedCanonical(best || selectedNames[0]);
+    }
+  }, [selectedNames, canonicalMode, selectedCanonical, candidateItems, normalizer]);
+
+  const effectiveCanonicalName = canonicalMode === 'custom'
+    ? customCanonical.trim()
+    : selectedCanonical.trim();
+
+  const weeklyReportConfig = useMemo(
+    () => (isSupplier ? notificationService.getWeeklySupplierReportConfig(isTestMode) : null),
+    [isSupplier, isTestMode, isOpen]
+  );
+
+  const preview = useMemo(() => {
+    if (selectedNames.length < 2 || !effectiveCanonicalName) return null;
+    return buildMergeImpactPreview({
+      entityType,
+      sourceNames: selectedNames,
+      canonicalName: effectiveCanonicalName,
+      preferredAddress,
+      reports,
+      supplierClaims,
+      creditMemos,
+      directory,
+      catalogProducts,
+      weeklyReportConfig,
+      isTestMode
+    });
+  }, [
+    entityType,
+    selectedNames,
+    effectiveCanonicalName,
+    preferredAddress,
+    reports,
+    supplierClaims,
+    creditMemos,
+    directory,
+    catalogProducts,
+    weeklyReportConfig,
+    isTestMode
+  ]);
+
+  const distinctCustomerAddresses = preview?.directoryConsolidation?.distinctAddresses || [];
+
+  const filteredCandidates = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return candidateItems;
+    return candidateItems.filter((it) => {
+      const e = it.directoryEntry || {};
+      const hay = `${it.name} ${e.email_to || ''} ${e.email_cc || ''} ${e.pickup_address || ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [candidateItems, searchTerm]);
+
+  const toggleSelectName = (name) => {
+    setErrorMsg('');
+    setSelectedNames((prev) =>
+      prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]
+    );
+  };
+
+  const canConfirm =
+    selectedNames.length >= 2 &&
+    Boolean(effectiveCanonicalName) &&
+    !(isSupplier ? isPlaceholderSupplierName(effectiveCanonicalName) : isPlaceholderCustomerName(effectiveCanonicalName)) &&
+    !isMerging;
+
+  const handleConfirmMerge = async () => {
+    if (!canConfirm) return;
+    setIsMerging(true);
+    setErrorMsg('');
+    const mergedBy = currentUser?.full_name || currentUser?.name || currentUser?.email || 'Admin';
+    try {
+      const result = isSupplier
+        ? await entityMergeService.mergeSuppliers({
+            sourceNames: selectedNames,
+            canonicalName: effectiveCanonicalName,
+            isTestMode,
+            updateCatalogProducts: !isTestMode && updateCatalogProducts,
+            reports,
+            mergedBy
+          })
+        : await entityMergeService.mergeCustomers({
+            sourceNames: selectedNames,
+            canonicalName: effectiveCanonicalName,
+            preferredAddress,
+            isTestMode,
+            reports,
+            mergedBy
+          });
+      onMerged?.(result);
+      onClose?.();
+    } catch (err) {
+      setErrorMsg(err?.message || `Failed merging ${entityLabelPlural.toLowerCase()}.`);
+    } finally {
+      setIsMerging(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      data-testid="entity-merge-modal"
+      className="fixed inset-0 z-[140] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/75 backdrop-blur-sm animate-in fade-in"
+      onClick={() => {
+        if (!isMerging) onClose?.();
+      }}
+    >
+      <div
+        className="w-full max-w-3xl max-h-[92dvh] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Sticky Header */}
+        <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between gap-3 border-b border-slate-800 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className={`p-2 rounded-xl border shrink-0 ${
+              isSupplier
+                ? 'bg-indigo-500/20 border-indigo-400/40 text-indigo-300'
+                : 'bg-sky-500/20 border-sky-400/40 text-sky-300'
+            }`}>
+              <GitMerge className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-sm sm:text-base font-black tracking-tight">
+                  Merge Duplicate {entityLabelPlural}
+                </h2>
+                <span
+                  data-testid="entity-merge-scope-badge"
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                    isTestMode
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-emerald-400 text-slate-950'
+                  }`}
+                >
+                  {isTestMode ? 'Test Mode Sandbox' : 'Live Production'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-300 leading-snug mt-0.5">
+                Combine 2 or more duplicate {entityLabel.toLowerCase()} names into one final name. All matching RMAs, ledgers, and directory contacts will be consolidated cleanly.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={isMerging}
+            onClick={() => onClose?.()}
+            aria-label={`Close Merge ${entityLabelPlural}`}
+            className="p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-xl transition-colors cursor-pointer disabled:opacity-40 shrink-0"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Single Scrollable Body (No nested double scrollbars) */}
+        <div className="p-5 flex-1 overflow-y-auto space-y-5 text-xs">
+          {errorMsg && (
+            <div className="p-3 rounded-2xl border border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 font-bold flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {/* STEP 1: Select 2+ Names */}
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                1. Select 2 or More {entityLabel} Names to Merge
+              </h3>
+              <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200 font-black text-[11px]">
+                {selectedNames.length} Selected
+              </span>
+            </div>
+
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                data-testid="entity-merge-search-input"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder={`Filter ${entityLabelPlural.toLowerCase()} by name or email...`}
+                className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {filteredCandidates.length === 0 ? (
+              <div className="p-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-center text-slate-500">
+                No {entityLabelPlural.toLowerCase()} found in {isTestMode ? 'Test Mode Sandbox' : 'Live Production'}.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+                {filteredCandidates.map((item) => {
+                  const isChecked = selectedNames.includes(item.name);
+                  const entry = item.directoryEntry;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      data-testid={`entity-merge-option-${item.key}`}
+                      onClick={() => toggleSelectName(item.name)}
+                      className={`w-full text-left px-3.5 py-2.5 flex items-start gap-3 transition-colors cursor-pointer ${
+                        isChecked
+                          ? 'bg-indigo-50/80 dark:bg-indigo-950/40'
+                          : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                      }`}
+                    >
+                      <span className="mt-0.5 shrink-0 text-indigo-600 dark:text-indigo-400">
+                        {isChecked ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-slate-400" />}
+                      </span>
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-black text-slate-900 dark:text-white break-words">
+                            {item.name}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                            {item.rmaCount} RMA{item.rmaCount === 1 ? '' : 's'}
+                          </span>
+                          {item.hasSimilarMatch && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                              <Sparkles className="w-2.5 h-2.5" />
+                              Similar Name
+                            </span>
+                          )}
+                          {!item.inDirectory && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500">
+                              RMA Only
+                            </span>
+                          )}
+                        </div>
+                        {entry && (
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-3 gap-y-0.5 break-all">
+                            {entry.email_to && <span>TO: {entry.email_to}</span>}
+                            {entry.email_cc && <span>CC: {entry.email_cc}</span>}
+                            {entry.contact_phone && <span>SMS: {formatPhMobileDisplay(entry.contact_phone)}</span>}
+                            {!isSupplier && entry.pickup_address && <span>Address: {entry.pickup_address}</span>}
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* STEP 2: Choose or Enter Final Canonical Name */}
+          {selectedNames.length >= 2 && (
+            <section className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                2. Choose Final {entityLabel} Name
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                All selected {entityLabel.toLowerCase()} records will be updated to this exact name.
+              </p>
+
+              <div className="space-y-2">
+                {selectedNames.map((name) => {
+                  const active = canonicalMode === 'existing' && selectedCanonical === name;
+                  return (
+                    <label
+                      key={name}
+                      className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-700'
+                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="canonicalEntityName"
+                        data-testid={`entity-merge-canonical-radio-${normalizer(name)}`}
+                        checked={active}
+                        onChange={() => {
+                          setCanonicalMode('existing');
+                          setSelectedCanonical(name);
+                        }}
+                        className="w-4 h-4 text-emerald-600 focus:ring-emerald-500 shrink-0"
+                      />
+                      <span className="font-black text-slate-900 dark:text-white break-words">{name}</span>
+                    </label>
+                  );
+                })}
+
+                <div
+                  className={`p-3 rounded-xl border transition-colors ${
+                    canonicalMode === 'custom'
+                      ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-700'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+                  }`}
+                >
+                  <label className="flex items-center gap-2.5 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="canonicalEntityName"
+                      data-testid="entity-merge-canonical-custom-radio"
+                      checked={canonicalMode === 'custom'}
+                      onChange={() => setCanonicalMode('custom')}
+                      className="w-4 h-4 text-emerald-600 focus:ring-emerald-500 shrink-0"
+                    />
+                    <span className="font-bold text-slate-800 dark:text-slate-200">
+                      Enter a different final name
+                    </span>
+                  </label>
+                  {canonicalMode === 'custom' && (
+                    <input
+                      type="text"
+                      data-testid="entity-merge-canonical-custom-input"
+                      value={customCanonical}
+                      onChange={(e) => setCustomCanonical(e.target.value)}
+                      placeholder={`Type exact final ${entityLabel.toLowerCase()} name...`}
+                      className="mt-2 w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* STEP 3: Clear Preview Before Confirming */}
+          {preview && (
+            <section
+              data-testid="entity-merge-preview"
+              className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800"
+            >
+              <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                3. Review Changes Before Merging
+              </h3>
+
+              {/* Affected Records Summary Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                  <div className="text-[10px] font-black uppercase text-slate-400">
+                    {isSupplier ? 'Supplier RTV RMAs' : 'Customer Hub RMAs'}
+                  </div>
+                  <div className="text-base font-black text-slate-900 dark:text-white mt-0.5">
+                    {preview.matchedReportsCount} to update
+                  </div>
+                  {preview.sampleRmaNumbers.length > 0 && (
+                    <div className="text-[10px] font-mono text-slate-500 mt-1 break-words">
+                      {preview.sampleRmaNumbers.slice(0, 4).join(', ')}
+                      {preview.matchedReportsCount > 4 ? ` +${preview.matchedReportsCount - 4} more` : ''}
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                  <div className="text-[10px] font-black uppercase text-slate-400">
+                    {isSupplier ? 'Debit Claims Ledger' : 'Credit Memos'}
+                  </div>
+                  <div className="text-base font-black text-slate-900 dark:text-white mt-0.5">
+                    {isSupplier
+                      ? `${preview.matchedClaimsCount} to update`
+                      : `${preview.matchedCreditMemosCount} to update`}
+                  </div>
+                  {isSupplier && preview.sampleClaimNumbers.length > 0 && (
+                    <div className="text-[10px] font-mono text-slate-500 mt-1 break-words">
+                      {preview.sampleClaimNumbers.slice(0, 3).join(', ')}
+                    </div>
+                  )}
+                  {!isSupplier && preview.sampleCreditMemoNumbers.length > 0 && (
+                    <div className="text-[10px] font-mono text-slate-500 mt-1 break-words">
+                      {preview.sampleCreditMemoNumbers.slice(0, 3).join(', ')}
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                  <div className="text-[10px] font-black uppercase text-slate-400">Directory Entries</div>
+                  <div className="text-base font-black text-slate-900 dark:text-white mt-0.5">
+                    {selectedNames.length} → 1 Entry
+                  </div>
+                  <div className="text-[10px] text-slate-500 mt-1">
+                    {preview.directoryConsolidation?.consolidatedEntry?.aliases?.length || 0} alias(es) preserved
+                  </div>
+                </div>
+              </div>
+
+              {/* Customer Address Picker if merged entries have differing addresses */}
+              {!isSupplier && distinctCustomerAddresses.length > 1 && (
+                <div className="p-3.5 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 space-y-2">
+                  <div className="text-[11px] font-black text-sky-900 dark:text-sky-200">
+                    Multiple Pickup Addresses Found — Choose Which Address to Keep:
+                  </div>
+                  {distinctCustomerAddresses.map((addr) => {
+                    const chosen = (preferredAddress || distinctCustomerAddresses[0]) === addr;
+                    return (
+                      <label key={addr} className="flex items-start gap-2 cursor-pointer text-[11px]">
+                        <input
+                          type="radio"
+                          name="preferredCustomerAddress"
+                          checked={chosen}
+                          onChange={() => setPreferredAddress(addr)}
+                          className="mt-0.5 w-3.5 h-3.5 text-sky-600 shrink-0"
+                        />
+                        <span className="text-slate-800 dark:text-slate-200 break-words">{addr}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Consolidated Directory Entry Preview */}
+              {preview.directoryConsolidation?.consolidatedEntry && (
+                <div className="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="font-black text-emerald-950 dark:text-emerald-200 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span className="break-words">
+                        Resulting Directory Contact: {preview.directoryConsolidation.consolidatedEntry.supplier_name || preview.directoryConsolidation.consolidatedEntry.customer_name}
+                      </span>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                      preview.directoryConsolidation.consolidatedEntry.email_enabled !== false
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200'
+                    }`}>
+                      External Email: {preview.directoryConsolidation.consolidatedEntry.email_enabled !== false ? 'Enabled' : 'Suppressed'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-700 dark:text-slate-300">
+                    <div className="flex items-start gap-1.5 min-w-0">
+                      <Mail className="w-3.5 h-3.5 text-indigo-600 shrink-0 mt-0.5" />
+                      <div className="min-w-0 break-all">
+                        <strong>TO:</strong> {preview.directoryConsolidation.consolidatedEntry.email_to || <span className="italic text-slate-400">None</span>}
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-1.5 min-w-0">
+                      <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                      <div className="min-w-0 break-all">
+                        <strong>CC:</strong> {preview.directoryConsolidation.consolidatedEntry.email_cc || <span className="italic text-slate-400">None</span>}
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-1.5 min-w-0">
+                      <Smartphone className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                      <div className="min-w-0">
+                        <strong>Mobile # (SMS):</strong>{' '}
+                        {preview.directoryConsolidation.consolidatedEntry.contact_phone
+                          ? formatPhMobileDisplay(preview.directoryConsolidation.consolidatedEntry.contact_phone)
+                          : <span className="italic text-slate-400">None</span>}
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-1.5 min-w-0">
+                      <User className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+                      <div className="min-w-0 break-words">
+                        <strong>Contact Person:</strong> {preview.directoryConsolidation.consolidatedEntry.contact_person || <span className="italic text-slate-400">None</span>}
+                      </div>
+                    </div>
+                    {!isSupplier && (
+                      <div className="sm:col-span-2 flex items-start gap-1.5 min-w-0">
+                        <MapPin className="w-3.5 h-3.5 text-sky-600 shrink-0 mt-0.5" />
+                        <div className="min-w-0 break-words">
+                          <strong>Pickup Address:</strong> {preview.directoryConsolidation.consolidatedEntry.pickup_address || <span className="italic text-slate-400">None</span>}
+                        </div>
+                      </div>
+                    )}
+                    {preview.directoryConsolidation.consolidatedEntry.aliases?.length > 0 && (
+                      <div className="sm:col-span-2 flex items-start gap-1.5 min-w-0">
+                        <Tag className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                        <div className="min-w-0 break-words">
+                          <strong>Saved Aliases (auto-linked):</strong>{' '}
+                          {preview.directoryConsolidation.consolidatedEntry.aliases.join(', ')}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Live-Only Saved Products Catalog Sync Checkbox (Hidden in Test Mode) */}
+              {isSupplier && !isTestMode && (
+                <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    data-testid="entity-merge-update-catalog-checkbox"
+                    checked={updateCatalogProducts}
+                    onChange={(e) => setUpdateCatalogProducts(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-black text-slate-900 dark:text-white">
+                      Also update matching Saved Products catalog entries ({preview.matchedCatalogProductsCount} found)
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Recommended in Live Production so future RMAs created from Saved Products use <strong>{effectiveCanonicalName}</strong> automatically.
+                    </div>
+                  </div>
+                </label>
+              )}
+
+              {isSupplier && preview.weeklyOverridesMigration?.changed && (
+                <div className="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 text-[11px] text-indigo-900 dark:text-indigo-200">
+                  Weekly Supplier Report custom overrides from merged name(s) will be migrated/cleaned automatically.
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+
+        {/* Sticky Footer — Single Primary Action */}
+        <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-950/80 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5 shrink-0">
+          <button
+            type="button"
+            disabled={isMerging}
+            onClick={() => onClose?.()}
+            className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            data-testid="entity-merge-confirm-btn"
+            disabled={!canConfirm}
+            onClick={handleConfirmMerge}
+            className={`px-4 py-2 rounded-xl text-white text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 ${
+              isTestMode
+                ? 'bg-amber-600 hover:bg-amber-700'
+                : 'bg-indigo-600 hover:bg-indigo-700'
+            }`}
+          >
+            {isMerging ? <Loader2 className="w-4 h-4 animate-spin" /> : <GitMerge className="w-4 h-4" />}
+            <span>
+              {isMerging
+                ? `Merging ${selectedNames.length} ${entityLabelPlural}...`
+                : `Merge ${selectedNames.length >= 2 ? selectedNames.length : ''} ${entityLabelPlural}`}
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+--- END FILE: src/components/EntityMergeModal.jsx ---
 
 --- START FILE: src/components/ErrorBoundary.jsx ---
 import React from 'react';
@@ -81335,13 +82221,15 @@ import {
   AlertTriangle,
   Loader2,
   Building2,
-  ShieldAlert
+  ShieldAlert,
+  GitMerge
 } from 'lucide-react';
 import {
   supplierDirectoryService,
   SUPPLIER_DIRECTORY_EVENT
 } from '../services/supplierDirectoryService';
 import ConfirmActionModal from './ConfirmActionModal';
+import EntityMergeModal from './EntityMergeModal';
 import {
   getExternalEmailConfigStorageKey,
   parseExternalEmailConfig
@@ -81375,7 +82263,11 @@ export default function SupplierDirectoryModal({
   onShowToast = null,
   isEmbeddedPage = false,
   isTestMode = false,
-  currentUser = null
+  currentUser = null,
+  reports = [],
+  supplierClaims = [],
+  catalogProducts = [],
+  onDataMerged = null
 }) {
   // Always declare ALL React hooks unconditionally before any early returns
   const isDesktopMd = useIsDesktopMd();
@@ -81406,6 +82298,8 @@ export default function SupplierDirectoryModal({
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [feedback, setFeedback] = useState(null);
+  const [selectedForMerge, setSelectedForMerge] = useState([]);
+  const [showMergeModal, setShowMergeModal] = useState(false);
 
   useEffect(() => {
     const syncHandler = (e) => {
@@ -81450,6 +82344,8 @@ export default function SupplierDirectoryModal({
     setFeedback(null);
     setShowForm(false);
     setForm(EMPTY_FORM);
+    setSelectedForMerge([]);
+    setShowMergeModal(false);
     setContacts(supplierDirectoryService.getCachedDirectory({ isTestMode: modeIsTest }));
     setIsLoading(true);
     supplierDirectoryService
@@ -81762,14 +82658,33 @@ export default function SupplierDirectoryModal({
           </div>
 
           {canEditDirectory ? (
-            <button
-              type="button"
-              onClick={handleStartAdd}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Supplier Contact</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <button
+                type="button"
+                data-testid="supplier-dir-merge-btn"
+                onClick={() => setShowMergeModal(true)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 border cursor-pointer shrink-0 transition-colors ${
+                  selectedForMerge.length >= 2
+                    ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 border-amber-500 shadow-sm'
+                    : 'bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+                }`}
+              >
+                <GitMerge className="w-4 h-4" />
+                <span>
+                  {selectedForMerge.length >= 2
+                    ? `Merge Selected (${selectedForMerge.length})`
+                    : 'Merge Duplicates'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={handleStartAdd}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Supplier Contact</span>
+              </button>
+            </div>
           ) : (
             <span className="px-3 py-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold shrink-0">
               👁️ Read-Only Access
@@ -81952,6 +82867,7 @@ export default function SupplierDirectoryModal({
                 <table className="w-full text-left border-collapse">
                   <thead className="bg-slate-100 dark:bg-slate-800 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                     <tr>
+                      {canEditDirectory && <th className="py-2.5 pl-3 pr-1 w-8" aria-label="Select for merge" />}
                       <th className="py-2.5 px-3 min-w-[160px]">Supplier / Contact</th>
                       <th className="py-2.5 px-3 min-w-[190px]">Primary Email(s) (TO)</th>
                       <th className="py-2.5 px-3 min-w-[150px]">CC Email(s)</th>
@@ -81962,10 +82878,35 @@ export default function SupplierDirectoryModal({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {filteredContacts.map((c) => (
-                      <tr key={c.id || c.supplier_name} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    {filteredContacts.map((c) => {
+                      const isMergeChecked = selectedForMerge.includes(c.supplier_name);
+                      return (
+                      <tr key={c.id || c.supplier_name} className={`hover:bg-slate-50 dark:hover:bg-slate-800/40 ${isMergeChecked ? 'bg-indigo-50/50 dark:bg-indigo-950/25' : ''}`}>
+                        {canEditDirectory && (
+                          <td className="py-2.5 pl-3 pr-1 align-top">
+                            <input
+                              type="checkbox"
+                              data-testid={`supplier-dir-select-${c.supplier_name}`}
+                              checked={isMergeChecked}
+                              onChange={() =>
+                                setSelectedForMerge((prev) =>
+                                  prev.includes(c.supplier_name)
+                                    ? prev.filter((n) => n !== c.supplier_name)
+                                    : [...prev, c.supplier_name]
+                                )
+                              }
+                              aria-label={`Select ${c.supplier_name} for merge`}
+                              className="mt-0.5 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                            />
+                          </td>
+                        )}
                         <td className="py-2.5 px-3 align-top">
                           <div className="font-black text-slate-900 dark:text-white">{c.supplier_name}</div>
+                          {Array.isArray(c.aliases) && c.aliases.length > 0 && (
+                            <div className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold mt-0.5">
+                              Aliases: {c.aliases.join(', ')}
+                            </div>
+                          )}
                           {c.contact_person && (
                             <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
                               <User className="w-3 h-3" />
@@ -82046,26 +82987,51 @@ export default function SupplierDirectoryModal({
                           )}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             ) : (
               <div className="space-y-2.5">
-                {filteredContacts.map((c) => (
+                {filteredContacts.map((c) => {
+                  const isMergeChecked = selectedForMerge.includes(c.supplier_name);
+                  return (
                   <div
                     key={`mob-${c.id || c.supplier_name}`}
-                    className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2"
+                    className={`p-3.5 rounded-2xl border bg-white dark:bg-slate-900 space-y-2 ${isMergeChecked ? 'border-indigo-400 dark:border-indigo-600 bg-indigo-50/40 dark:bg-indigo-950/20' : 'border-slate-200 dark:border-slate-800'}`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-black text-sm text-slate-900 dark:text-white break-words">{c.supplier_name}</div>
-                        {c.contact_person && (
-                          <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                            <User className="w-3 h-3 shrink-0" />
-                            <span>{c.contact_person}</span>
-                          </div>
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        {canEditDirectory && (
+                          <input
+                            type="checkbox"
+                            checked={isMergeChecked}
+                            onChange={() =>
+                              setSelectedForMerge((prev) =>
+                                prev.includes(c.supplier_name)
+                                  ? prev.filter((n) => n !== c.supplier_name)
+                                  : [...prev, c.supplier_name]
+                              )
+                            }
+                            aria-label={`Select ${c.supplier_name} for merge`}
+                            className="mt-1 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0"
+                          />
                         )}
+                        <div className="min-w-0">
+                          <div className="font-black text-sm text-slate-900 dark:text-white break-words">{c.supplier_name}</div>
+                          {Array.isArray(c.aliases) && c.aliases.length > 0 && (
+                            <div className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold mt-0.5 break-words">
+                              Aliases: {c.aliases.join(', ')}
+                            </div>
+                          )}
+                          {c.contact_person && (
+                            <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                              <User className="w-3 h-3 shrink-0" />
+                              <span>{c.contact_person}</span>
+                            </div>
+                          )}
+                        </div>
                       </div>
                       {(canEditDirectory || canDeleteDirectory) && (
                         <div className="inline-flex items-center gap-1.5 shrink-0">
@@ -82138,7 +83104,8 @@ export default function SupplierDirectoryModal({
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )
           )}
@@ -82162,6 +83129,36 @@ export default function SupplierDirectoryModal({
         confirmLabel="Delete Supplier"
         loadingLabel="Deleting..."
         isLoading={Boolean(deletingId)}
+      />
+
+      <EntityMergeModal
+        isOpen={showMergeModal}
+        onClose={() => setShowMergeModal(false)}
+        entityType="supplier"
+        isTestMode={modeIsTest}
+        initialSelectedNames={selectedForMerge}
+        directory={contacts}
+        reports={reports}
+        supplierClaims={supplierClaims}
+        catalogProducts={catalogProducts}
+        currentUser={effectiveUser}
+        onMerged={(res) => {
+          if (Array.isArray(res?.directory)) {
+            setContacts(res.directory);
+          }
+          setSelectedForMerge([]);
+          const parts = [
+            `${res?.updatedRmasCount || 0} RMA${res?.updatedRmasCount === 1 ? '' : 's'}`,
+            `${res?.updatedClaimsCount || 0} Debit Claim${res?.updatedClaimsCount === 1 ? '' : 's'}`
+          ];
+          if (res?.updatedCatalogProductsCount > 0) {
+            parts.push(`${res.updatedCatalogProductsCount} Catalog Product${res.updatedCatalogProductsCount === 1 ? '' : 's'}`);
+          }
+          const msg = `Merged ${res?.sourceNames?.length || 2} suppliers into "${res?.canonicalName}" — updated ${parts.join(', ')}.`;
+          setFeedback({ type: 'success', message: msg });
+          onShowToast?.(msg, 'success');
+          onDataMerged?.(res);
+        }}
       />
     </div>
   );
@@ -84599,8 +85596,10 @@ import {
   Mail,
   CheckSquare,
   Square,
-  RotateCcw
+  RotateCcw,
+  GitMerge
 } from 'lucide-react';
+import EntityMergeModal from './EntityMergeModal';
 import { notificationService, SETTINGS_SYNC_EVENT } from '../services/notificationService';
 import { isExternalEmailTypeEnabled } from '../utils/externalEmailPolicy';
 import {
@@ -84613,6 +85612,8 @@ import {
   parseWeeklySupplierReportConfig,
   resolveWeeklyReportDateWindow,
   resolveEffectiveSupplierReportConfig,
+  resolveSupplierNameForReport,
+  filterActiveSupplierReportRows,
   groupSupplierRmasForWeeklyReport,
   buildWeeklySupplierReportXlsxBytes,
   buildWeeklySupplierReportEmailContent
@@ -84700,7 +85701,9 @@ export default function SupplierReportsTab({
   supplierClaims = [],
   replacementLedger = [],
   isTestMode = false,
-  onNavigateToSupplierDirectory = null
+  currentUser = null,
+  onNavigateToSupplierDirectory = null,
+  onDataMerged = null
 }) {
   const [savedConfig, setSavedConfig] = useState(() =>
     notificationService.getWeeklySupplierReportConfig(isTestMode)
@@ -84735,6 +85738,7 @@ export default function SupplierReportsTab({
   const [settingsModalSupplier, setSettingsModalSupplier] = useState(null); // row object
   const [supplierOverrideDraft, setSupplierOverrideDraft] = useState(null);
   const [confirmSendModal, setConfirmSendModal] = useState(null); // { title, description, supplierNames, count, onConfirm }
+  const [showSupplierMergeModal, setShowSupplierMergeModal] = useState(false);
 
   // Mode-isolated Run History & Diagnostics
   const [logsState, setLogsState] = useState({ loading: false, statusSummary: null, logs: [] });
@@ -84915,7 +85919,7 @@ export default function SupplierReportsTab({
       if (isTrashedRecord(r) || isArchivedRecord(r)) continue;
       if (Boolean(isTestRecord(r)) !== Boolean(isTestMode)) continue;
       if (String(r.rma_type || '').toLowerCase() !== 'supplier_outbound') continue;
-      const sName = r.supplier_name || r?.ai_document_metadata?.supplier_pickup?.supplier_name || '';
+      const sName = resolveSupplierNameForReport(r, catalogProducts);
       if (!isRealSupplierName(sName)) continue;
       const row = ensureEntry(sName);
       if (!row) continue;
@@ -84933,8 +85937,8 @@ export default function SupplierReportsTab({
       row.group = grp;
     }
 
-    // 4. Compute effective per-supplier settings & status flags
-    return Array.from(map.values())
+    // 4. Hide orphaned zero-RMA suppliers (not present in Supplier RTV) & compute effective settings
+    return filterActiveSupplierReportRows(Array.from(map.values()))
       .map((row) => {
         const eff = resolveEffectiveSupplierReportConfig(config, row.supplierKey);
         const pendingCount = row.group?.pendingPickup?.length || 0;
@@ -85474,8 +86478,18 @@ export default function SupplierReportsTab({
             </div>
           </div>
 
-          {/* Single Primary Action */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Actions: Secondary Merge Duplicates + Primary Send Batch */}
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <button
+              type="button"
+              data-testid="supplier-reports-merge-btn"
+              onClick={() => setShowSupplierMergeModal(true)}
+              className="px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+              title="Merge duplicate supplier names into one canonical name"
+            >
+              <GitMerge className="w-4 h-4" />
+              <span>Merge Duplicates</span>
+            </button>
             <button
               type="button"
               data-testid={isTestMode ? 'send-test-batch-reports-btn' : 'send-live-batch-reports-btn'}
@@ -86891,6 +87905,32 @@ export default function SupplierReportsTab({
           </div>
         </div>
       )}
+
+      <EntityMergeModal
+        isOpen={showSupplierMergeModal}
+        onClose={() => setShowSupplierMergeModal(false)}
+        entityType="supplier"
+        isTestMode={isTestMode}
+        initialSelectedNames={allSupplierRows
+          .filter((r) => selectedKeys.has(r.supplierKey))
+          .map((r) => r.supplierName)}
+        directory={directory}
+        reports={reports}
+        supplierClaims={supplierClaims}
+        catalogProducts={catalogProducts}
+        currentUser={currentUser}
+        onMerged={(res) => {
+          if (Array.isArray(res?.directory)) {
+            setDirectory(res.directory);
+          }
+          setSelectedKeys(new Set());
+          setFeedback({
+            type: 'success',
+            message: `Merged ${res?.sourceNames?.length || 2} suppliers into "${res?.canonicalName}" — updated ${res?.updatedRmasCount || 0} RMA(s) and ${res?.updatedClaimsCount || 0} Debit Claim(s).`
+          });
+          onDataMerged?.(res);
+        }}
+      />
     </div>
   );
 }
@@ -99734,6 +100774,7 @@ import {
   isBlockedLiveCustomerContact
 } from '../utils/customerDirectoryHelpers';
 import { normalizePhMobileNumber } from '../utils/smsHelpers';
+import { normalizeAliasesList } from '../utils/entityMergeHelpers';
 
 export {
   CUSTOMER_DIRECTORY_SETTINGS_KEY,
@@ -99785,8 +100826,10 @@ function normalizeCustomerRecord(entry) {
   );
   const notes = String(entry.notes || '').trim();
   const emailEnabled = entry.email_enabled !== false;
+  const canonicalKey = normalizeCustomerKey(cleanName);
+  const aliases = normalizeAliasesList(entry.aliases, canonicalKey, normalizeCustomerKey);
   const id = String(
-    entry.id || `cust_${normalizeCustomerKey(cleanName).replace(/[^a-z0-9]+/g, '_')}`
+    entry.id || `cust_${canonicalKey.replace(/[^a-z0-9]+/g, '_')}`
   ).trim();
   const updatedAt = entry.updated_at || new Date().toISOString();
 
@@ -99801,6 +100844,7 @@ function normalizeCustomerRecord(entry) {
     email_cc: emailCc,
     notes,
     email_enabled: emailEnabled,
+    ...(aliases.length > 0 ? { aliases } : {}),
     updated_at: updatedAt
   };
 }
@@ -99819,6 +100863,11 @@ function normalizeDirectoryList(raw, { isTestMode = false } = {}) {
     if (!existing) {
       map.set(k, norm);
     } else {
+      const mergedAliases = normalizeAliasesList(
+        [...(existing.aliases || []), ...(norm.aliases || [])],
+        k,
+        normalizeCustomerKey
+      );
       map.set(k, {
         ...existing,
         ...norm,
@@ -99829,6 +100878,7 @@ function normalizeDirectoryList(raw, { isTestMode = false } = {}) {
         email_to: norm.email_to || existing.email_to,
         email_cc: norm.email_cc || existing.email_cc,
         notes: norm.notes || existing.notes,
+        ...(mergedAliases.length > 0 ? { aliases: mergedAliases } : {}),
         email_enabled: existing.email_enabled === false ? false : norm.email_enabled !== false
       });
     }
@@ -99929,12 +100979,25 @@ export const customerDirectoryService = {
     const list = this.getCachedDirectory({ isTestMode: modeFlag });
     const exact = list.find((c) => normalizeCustomerKey(c.customer_name) === key);
     if (exact) return exact;
+    const aliasExact = list.find(
+      (c) => Array.isArray(c.aliases) && c.aliases.some((a) => normalizeCustomerKey(a) === key)
+    );
+    if (aliasExact) return aliasExact;
     const compactKey = key.replace(/[^a-z0-9]/g, '');
     if (!compactKey) return null;
     return (
       list.find((c) => normalizeCustomerKey(c.customer_name).replace(/[^a-z0-9]/g, '') === compactKey) ||
+      list.find(
+        (c) =>
+          Array.isArray(c.aliases) &&
+          c.aliases.some((a) => normalizeCustomerKey(a).replace(/[^a-z0-9]/g, '') === compactKey)
+      ) ||
       null
     );
+  },
+
+  async replaceDirectory(nextList = [], { isTestMode = false } = {}) {
+    return persistDirectoryToDb(nextList, Boolean(isTestMode));
   },
 
   async upsertContact(contact = {}, { explicitEdit = true, isTestMode = false } = {}) {
@@ -100249,9 +101312,18 @@ export const customerDirectoryService = {
     } catch {}
 
     const byKey = new Map();
+    const aliasToCanonicalKey = new Map();
     existing.forEach((c) => {
       const k = normalizeCustomerKey(c.customer_name);
-      if (k) byKey.set(k, c);
+      if (k) {
+        byKey.set(k, c);
+        if (Array.isArray(c.aliases)) {
+          c.aliases.forEach((a) => {
+            const ak = normalizeCustomerKey(a);
+            if (ak && !aliasToCanonicalKey.has(ak)) aliasToCanonicalKey.set(ak, k);
+          });
+        }
+      }
     });
 
     const { data: rows, error } = await supabase
@@ -100308,8 +101380,9 @@ export const customerDirectoryService = {
       if (!pickupAddress && !contactEmail && !contactPhone && !emailTo && !emailCc) continue;
       if (!modeFlag && isBlockedLiveCustomerContact(custName, emailTo, emailCc, contactEmail)) continue;
 
-      const key = normalizeCustomerKey(custName);
-      if (!key) continue;
+      const rawKey = normalizeCustomerKey(custName);
+      if (!rawKey) continue;
+      const key = aliasToCanonicalKey.get(rawKey) || rawKey;
       const prev = byKey.get(key);
       if (!prev) {
         byKey.set(key, {
@@ -100358,6 +101431,621 @@ export const customerDirectoryService = {
 };
 
 --- END FILE: src/services/customerDirectoryService.js ---
+
+--- START FILE: src/services/entityMergeService.js ---
+/**
+ * Egress-Minimal Entity Merge Service (Suppliers & Customers)
+ *
+ * Updates all matching records across:
+ * - Supplier Merge:
+ *   1. `rma_reports` (`supplier_outbound`, strictly matching `isTestMode`)
+ *   2. `supplier_claims` + `rma_settings.supplier_claims_store` (strictly matching `isTestMode`)
+ *   3. `rma_settings.supplier_directory_store` / `test_supplier_directory_store` (consolidated + `aliases`)
+ *   4. `rma_settings.weekly_supplier_report_config` / `test_weekly_supplier_report_config` (override migration)
+ *   5. `products` (`supplier_name`) — Live Mode ONLY when explicitly enabled by admin
+ *
+ * - Customer Merge:
+ *   1. `rma_reports` (`customer_inbound`, strictly matching `isTestMode`)
+ *   2. `credit_memos` + `rma_settings.consolidated_cm_items_store` (strictly matching `isTestMode`)
+ *   3. `rma_invites` + `rma_settings.customer_rma_invites_store` (strictly matching `isTestMode`)
+ *   4. `rma_settings.customer_directory_store` / `test_customer_directory_store` (consolidated + `aliases`)
+ *
+ * Supabase Free-Tier Egress Guardrails:
+ * - Zero `select('*')` full-table downloads.
+ * - Targeted `.in(...)` queries fetching only minimal columns for matching rows.
+ * - Updates return only minimal keys (`.select('id')`, `.select('claim_number')`, `.select('credit_memo_number')`).
+ * - Batched writes in chunks of 10 to prevent PostgREST connection spikes.
+ */
+import { supabase } from '../supabaseClient';
+import { isTestRecord } from '../utils/rmaHelpers';
+import { normalizeSupplierDirectoryKey } from '../utils/supplierDirectoryHelpers';
+import { normalizeCustomerDirectoryKey } from '../utils/customerDirectoryHelpers';
+import { syncSupplierNameAcrossMetadata, resolveCanonicalSupplierName } from '../utils/supplierIntegrity';
+import {
+  consolidateSupplierDirectoryEntries,
+  consolidateCustomerDirectoryEntries,
+  migrateWeeklySupplierReportOverrides,
+  syncCustomerNameAcrossMetadata
+} from '../utils/entityMergeHelpers';
+import { supplierDirectoryService } from './supplierDirectoryService';
+import { customerDirectoryService } from './customerDirectoryService';
+import { notificationService } from './notificationService';
+import { isTestInviteToken } from './inviteService';
+
+const CLAIMS_STORAGE_KEY = 'rma_portal_supplier_claims_v2';
+const CLAIMS_SETTINGS_KEY = 'supplier_claims_store';
+const CREDIT_MEMOS_STORAGE_KEY = 'rma_portal_credit_memos_v2';
+const CONSOLIDATED_CM_SETTINGS_KEY = 'consolidated_cm_items_store';
+const CONSOLIDATED_CM_LOCAL_KEY = 'rma_consolidated_cm_items_v1';
+const INVITES_SETTINGS_KEY = 'customer_rma_invites_store';
+const INVITES_LOCAL_KEY = 'rma_customer_invites_v1';
+
+const PATCH_CHUNK_SIZE = 10;
+
+async function runInChunks(items, chunkSize, fn) {
+  const results = [];
+  for (let i = 0; i < items.length; i += chunkSize) {
+    const slice = items.slice(i, i + chunkSize);
+    const settled = await Promise.allSettled(slice.map(fn));
+    results.push(...settled);
+  }
+  return results;
+}
+
+export const entityMergeService = {
+  /**
+   * Merges 2+ duplicate Supplier Names into ONE canonical Supplier Name
+   * strictly within the active mode (`Live Production` vs `Test Mode Sandbox`).
+   */
+  async mergeSuppliers({
+    sourceNames = [],
+    canonicalName = '',
+    isTestMode = false,
+    updateCatalogProducts = true,
+    reports = [],
+    mergedBy = 'Admin'
+  } = {}) {
+    const modeFlag = Boolean(isTestMode);
+    const cleanCanonical = String(canonicalName || '').trim();
+    if (!cleanCanonical) throw new Error('Final Supplier Name is required.');
+
+    const cleanSources = Array.from(
+      new Set((Array.isArray(sourceNames) ? sourceNames : []).map((n) => String(n || '').trim()).filter(Boolean))
+    );
+    if (cleanSources.length < 2) {
+      throw new Error('Select at least 2 supplier names to merge.');
+    }
+
+    const canonicalKey = normalizeSupplierDirectoryKey(cleanCanonical);
+    const sourceKeySet = new Set(cleanSources.map((n) => normalizeSupplierDirectoryKey(n)).filter(Boolean));
+    const oldNames = cleanSources.filter((n) => n !== cleanCanonical);
+    const nowIso = new Date().toISOString();
+
+    const summary = {
+      entityType: 'supplier',
+      isTestMode: modeFlag,
+      canonicalName: cleanCanonical,
+      sourceNames: cleanSources,
+      updatedRmasCount: 0,
+      updatedClaimsCount: 0,
+      updatedCatalogProductsCount: 0,
+      weeklyOverridesUpdated: false,
+      directory: null,
+      consolidatedEntry: null,
+      errors: []
+    };
+
+    // 1. Targeted rma_reports lookup (minimal columns, matching source names + in-memory IDs)
+    const candidateRowsById = new Map();
+    for (const r of (Array.isArray(reports) ? reports : [])) {
+      if (!r || typeof r !== 'object' || !r.id) continue;
+      if (String(r.rma_type || '').toLowerCase() !== 'supplier_outbound') continue;
+      if (Boolean(isTestRecord(r)) !== modeFlag) continue;
+      const meta = (r.ai_document_metadata && typeof r.ai_document_metadata === 'object') ? r.ai_document_metadata : {};
+      const cands = [
+        r.supplier_name,
+        resolveCanonicalSupplierName(r, { fallback: '' }),
+        meta?.supplier_pickup?.supplier_name,
+        meta?.follow_up?.supplier_name
+      ];
+      if (cands.some((c) => {
+        const k = normalizeSupplierDirectoryKey(c);
+        return k && sourceKeySet.has(k) && String(c || '').trim() !== cleanCanonical;
+      })) {
+        candidateRowsById.set(String(r.id), r);
+      }
+    }
+
+    if (oldNames.length > 0) {
+      try {
+        const { data: dbRows, error } = await supabase
+          .from('rma_reports')
+          .select('id, rma_number, rma_type, supplier_name, notes, ai_document_metadata')
+          .eq('rma_type', 'supplier_outbound')
+          .in('supplier_name', oldNames);
+        if (!error && Array.isArray(dbRows)) {
+          for (const row of dbRows) {
+            if (!row?.id) continue;
+            if (Boolean(isTestRecord(row)) !== modeFlag) continue;
+            candidateRowsById.set(String(row.id), row);
+          }
+        }
+      } catch (err) {
+        summary.errors.push(`RMA query warning: ${err?.message || err}`);
+      }
+    }
+
+    const rowsToPatch = Array.from(candidateRowsById.values());
+    if (rowsToPatch.length > 0) {
+      const patchResults = await runInChunks(rowsToPatch, PATCH_CHUNK_SIZE, async (row) => {
+        const nextMeta = syncSupplierNameAcrossMetadata(row.ai_document_metadata, cleanCanonical);
+        nextMeta.last_supplier_merge = {
+          from: String(row.supplier_name || '').trim() || oldNames[0] || '',
+          to: cleanCanonical,
+          merged_by: String(mergedBy || 'Admin').trim(),
+          merged_at: nowIso
+        };
+        const { data, error } = await supabase
+          .from('rma_reports')
+          .update({
+            supplier_name: cleanCanonical,
+            ai_document_metadata: nextMeta
+          })
+          .eq('id', row.id)
+          .select('id');
+        if (error) throw error;
+        return Array.isArray(data) ? data.length : 1;
+      });
+
+      for (const res of patchResults) {
+        if (res.status === 'fulfilled') {
+          summary.updatedRmasCount += Number(res.value || 1);
+        } else {
+          summary.errors.push(`RMA update failed: ${res.reason?.message || res.reason}`);
+        }
+      }
+    }
+
+    // 2. Update Supplier Debit Claims (`rma_settings.supplier_claims_store` + `public.supplier_claims`)
+    try {
+      const { data: settingsRow } = await supabase
+        .from('rma_settings')
+        .select('value')
+        .eq('key', CLAIMS_SETTINGS_KEY)
+        .maybeSingle();
+
+      const storeClaims = Array.isArray(settingsRow?.value) ? settingsRow.value : [];
+      const matchedClaimNumbers = new Set();
+      let storeChanged = false;
+
+      const nextStoreClaims = storeClaims.map((c) => {
+        if (!c || typeof c !== 'object') return c;
+        if (Boolean(isTestRecord(c)) !== modeFlag) return c;
+        const rawSup = String(c.supplier_name || c.supplierName || '').trim();
+        const k = normalizeSupplierDirectoryKey(rawSup);
+        if (k && sourceKeySet.has(k) && rawSup !== cleanCanonical) {
+          storeChanged = true;
+          const claimNo = String(c.claim_number || c.claimNumber || '').trim();
+          if (claimNo) matchedClaimNumbers.add(claimNo);
+          return {
+            ...c,
+            supplier_name: cleanCanonical,
+            supplierName: cleanCanonical,
+            updated_at: nowIso
+          };
+        }
+        return c;
+      });
+
+      if (storeChanged) {
+        await supabase
+          .from('rma_settings')
+          .upsert({
+            key: CLAIMS_SETTINGS_KEY,
+            value: nextStoreClaims,
+            updated_at: nowIso
+          }, { onConflict: 'key' });
+        try {
+          localStorage.setItem(CLAIMS_STORAGE_KEY, JSON.stringify(nextStoreClaims));
+        } catch {}
+      }
+
+      // Targeted update on dedicated `supplier_claims` table (no select('*'))
+      if (oldNames.length > 0) {
+        const { data: tableMatched, error: tblErr } = await supabase
+          .from('supplier_claims')
+          .select('claim_number, supplier_name, notes')
+          .in('supplier_name', oldNames);
+        if (!tblErr && Array.isArray(tableMatched)) {
+          for (const row of tableMatched) {
+            if (Boolean(isTestRecord(row)) !== modeFlag) continue;
+            if (row.claim_number) matchedClaimNumbers.add(String(row.claim_number).trim());
+          }
+        }
+      }
+
+      const claimNumbersArr = Array.from(matchedClaimNumbers);
+      if (claimNumbersArr.length > 0) {
+        const { error: updErr } = await supabase
+          .from('supplier_claims')
+          .update({ supplier_name: cleanCanonical })
+          .in('claim_number', claimNumbersArr)
+          .select('claim_number');
+        if (updErr) {
+          summary.errors.push(`Debit claims table notice: ${updErr.message}`);
+        }
+        summary.updatedClaimsCount = claimNumbersArr.length;
+      }
+    } catch (err) {
+      summary.errors.push(`Debit claims merge warning: ${err?.message || err}`);
+    }
+
+    // 3. Consolidate Supplier Directory (strictly mode-isolated, with aliases)
+    try {
+      const currentDir = await supplierDirectoryService.loadDirectory({
+        isTestMode: modeFlag,
+        forceRefresh: true
+      });
+      const { consolidatedEntry, nextDirectory } = consolidateSupplierDirectoryEntries(
+        currentDir,
+        cleanCanonical,
+        cleanSources,
+        { nowIso }
+      );
+      const persistedDir = await supplierDirectoryService.replaceDirectory(nextDirectory, {
+        isTestMode: modeFlag
+      });
+      summary.directory = persistedDir;
+      summary.consolidatedEntry = consolidatedEntry;
+    } catch (err) {
+      summary.errors.push(`Directory consolidation error: ${err?.message || err}`);
+    }
+
+    // 4. Migrate / clean weekly_supplier_report_config overrides (only write if changed)
+    try {
+      const currentWeeklyCfg = notificationService.getWeeklySupplierReportConfig(modeFlag);
+      const { nextConfig, changed } = migrateWeeklySupplierReportOverrides(
+        currentWeeklyCfg,
+        cleanSources,
+        cleanCanonical
+      );
+      if (changed) {
+        await notificationService.saveWeeklySupplierReportConfig(nextConfig, modeFlag);
+        summary.weeklyOverridesUpdated = true;
+      }
+    } catch (err) {
+      summary.errors.push(`Weekly report overrides notice: ${err?.message || err}`);
+    }
+
+    // 5. Saved Products catalog (`products.supplier_name`) — LIVE MODE ONLY
+    if (!modeFlag && updateCatalogProducts && oldNames.length > 0) {
+      try {
+        const { data: updatedProds, error: prodErr } = await supabase
+          .from('products')
+          .update({ supplier_name: cleanCanonical, updated_at: nowIso })
+          .in('supplier_name', oldNames)
+          .select('id');
+        if (prodErr) {
+          summary.errors.push(`Catalog products update notice: ${prodErr.message}`);
+        } else {
+          summary.updatedCatalogProductsCount = Array.isArray(updatedProds) ? updatedProds.length : 0;
+        }
+      } catch (err) {
+        summary.errors.push(`Catalog products update warning: ${err?.message || err}`);
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('rma-data-changed', {
+          detail: { type: 'suppliers-merged', canonicalName: cleanCanonical, isTestMode: modeFlag }
+        })
+      );
+    }
+
+    return summary;
+  },
+
+  /**
+   * Merges 2+ duplicate Customer / Store Names into ONE canonical Customer Name
+   * strictly within the active mode (`Live Production` vs `Test Mode Sandbox`).
+   */
+  async mergeCustomers({
+    sourceNames = [],
+    canonicalName = '',
+    preferredAddress = '',
+    isTestMode = false,
+    reports = [],
+    mergedBy = 'Admin'
+  } = {}) {
+    const modeFlag = Boolean(isTestMode);
+    const cleanCanonical = String(canonicalName || '').trim();
+    if (!cleanCanonical) throw new Error('Final Customer / Store Name is required.');
+
+    const cleanSources = Array.from(
+      new Set((Array.isArray(sourceNames) ? sourceNames : []).map((n) => String(n || '').trim()).filter(Boolean))
+    );
+    if (cleanSources.length < 2) {
+      throw new Error('Select at least 2 customer names to merge.');
+    }
+
+    const sourceKeySet = new Set(cleanSources.map((n) => normalizeCustomerDirectoryKey(n)).filter(Boolean));
+    const oldNames = cleanSources.filter((n) => n !== cleanCanonical);
+    const nowIso = new Date().toISOString();
+
+    const summary = {
+      entityType: 'customer',
+      isTestMode: modeFlag,
+      canonicalName: cleanCanonical,
+      sourceNames: cleanSources,
+      updatedRmasCount: 0,
+      updatedCreditMemosCount: 0,
+      updatedInvitesCount: 0,
+      directory: null,
+      consolidatedEntry: null,
+      errors: []
+    };
+
+    // 1. Targeted rma_reports lookup (`customer_inbound`, strictly matching `isTestMode`)
+    const candidateRowsById = new Map();
+    for (const r of (Array.isArray(reports) ? reports : [])) {
+      if (!r || typeof r !== 'object' || !r.id) continue;
+      if (String(r.rma_type || '').toLowerCase() !== 'customer_inbound') continue;
+      if (Boolean(isTestRecord(r)) !== modeFlag) continue;
+      const meta = (r.ai_document_metadata && typeof r.ai_document_metadata === 'object') ? r.ai_document_metadata : {};
+      const cp = (meta.customer_pickup && typeof meta.customer_pickup === 'object') ? meta.customer_pickup : {};
+      const stopNames = Array.isArray(cp.stops) ? cp.stops.map((s) => s?.destination_name || s?.destinationName) : [];
+      const cands = [r.store_branch, cp.destination_name, ...stopNames];
+      if (cands.some((c) => {
+        const k = normalizeCustomerDirectoryKey(c);
+        return k && sourceKeySet.has(k) && String(c || '').trim() !== cleanCanonical;
+      })) {
+        candidateRowsById.set(String(r.id), r);
+      }
+    }
+
+    if (oldNames.length > 0) {
+      try {
+        const { data: dbRows, error } = await supabase
+          .from('rma_reports')
+          .select('id, rma_number, rma_type, store_branch, notes, ai_document_metadata')
+          .eq('rma_type', 'customer_inbound')
+          .in('store_branch', oldNames);
+        if (!error && Array.isArray(dbRows)) {
+          for (const row of dbRows) {
+            if (!row?.id) continue;
+            if (Boolean(isTestRecord(row)) !== modeFlag) continue;
+            candidateRowsById.set(String(row.id), row);
+          }
+        }
+      } catch (err) {
+        summary.errors.push(`Customer RMA query warning: ${err?.message || err}`);
+      }
+    }
+
+    const rowsToPatch = Array.from(candidateRowsById.values());
+    if (rowsToPatch.length > 0) {
+      const patchResults = await runInChunks(rowsToPatch, PATCH_CHUNK_SIZE, async (row) => {
+        const nextMeta = syncCustomerNameAcrossMetadata(
+          row.ai_document_metadata,
+          cleanCanonical,
+          sourceKeySet
+        );
+        nextMeta.last_customer_merge = {
+          from: String(row.store_branch || '').trim() || oldNames[0] || '',
+          to: cleanCanonical,
+          merged_by: String(mergedBy || 'Admin').trim(),
+          merged_at: nowIso
+        };
+        const { data, error } = await supabase
+          .from('rma_reports')
+          .update({
+            store_branch: cleanCanonical,
+            ai_document_metadata: nextMeta
+          })
+          .eq('id', row.id)
+          .select('id');
+        if (error) throw error;
+        return Array.isArray(data) ? data.length : 1;
+      });
+
+      for (const res of patchResults) {
+        if (res.status === 'fulfilled') {
+          summary.updatedRmasCount += Number(res.value || 1);
+        } else {
+          summary.errors.push(`Customer RMA update failed: ${res.reason?.message || res.reason}`);
+        }
+      }
+    }
+
+    // 2. Update Credit Memos (`public.credit_memos` + `rma_settings.consolidated_cm_items_store`)
+    try {
+      const matchedCmNumbers = new Set();
+      if (oldNames.length > 0) {
+        const { data: cmRows, error: cmErr } = await supabase
+          .from('credit_memos')
+          .select('credit_memo_number, supplier_name, notes')
+          .in('supplier_name', oldNames);
+        if (!cmErr && Array.isArray(cmRows)) {
+          for (const m of cmRows) {
+            if (Boolean(isTestRecord(m)) !== modeFlag) continue;
+            if (m.credit_memo_number) matchedCmNumbers.add(String(m.credit_memo_number).trim());
+          }
+        }
+      }
+
+      const cmNumsArr = Array.from(matchedCmNumbers);
+      if (cmNumsArr.length > 0) {
+        const { error: cmUpdErr } = await supabase
+          .from('credit_memos')
+          .update({ supplier_name: cleanCanonical, updated_at: nowIso })
+          .in('credit_memo_number', cmNumsArr)
+          .select('credit_memo_number');
+        if (cmUpdErr) {
+          summary.errors.push(`Credit memos update notice: ${cmUpdErr.message}`);
+        }
+        summary.updatedCreditMemosCount = cmNumsArr.length;
+      }
+
+      // Sync `consolidated_cm_items_store` if any consolidated item references an old name
+      const { data: cmStoreRow } = await supabase
+        .from('rma_settings')
+        .select('value')
+        .eq('key', CONSOLIDATED_CM_SETTINGS_KEY)
+        .maybeSingle();
+
+      if (cmStoreRow?.value && typeof cmStoreRow.value === 'object') {
+        let storeChanged = false;
+        const nextStore = { ...cmStoreRow.value };
+        for (const [cmNo, entry] of Object.entries(nextStore)) {
+          if (!entry || typeof entry !== 'object') continue;
+          const entryIsTest = Boolean(entry.is_test || /^CM-TEST-/i.test(cmNo));
+          if (entryIsTest !== modeFlag) continue;
+          if (Array.isArray(entry.consolidated_items)) {
+            let entryModified = false;
+            const nextItems = entry.consolidated_items.map((it) => {
+              const rawName = String(it?.supplier_name || '').trim();
+              const k = normalizeCustomerDirectoryKey(rawName);
+              if (k && sourceKeySet.has(k) && rawName !== cleanCanonical) {
+                entryModified = true;
+                return { ...it, supplier_name: cleanCanonical };
+              }
+              return it;
+            });
+            if (entryModified) {
+              nextStore[cmNo] = { ...entry, consolidated_items: nextItems, updated_at: nowIso };
+              storeChanged = true;
+              if (!matchedCmNumbers.has(cmNo)) {
+                matchedCmNumbers.add(cmNo);
+                summary.updatedCreditMemosCount = matchedCmNumbers.size;
+              }
+            }
+          }
+        }
+        if (storeChanged) {
+          await supabase
+            .from('rma_settings')
+            .upsert({
+              key: CONSOLIDATED_CM_SETTINGS_KEY,
+              value: nextStore,
+              updated_at: nowIso
+            }, { onConflict: 'key' });
+          try {
+            localStorage.setItem(CONSOLIDATED_CM_LOCAL_KEY, JSON.stringify(nextStore));
+          } catch {}
+        }
+      }
+
+      // Update localStorage credit memos cache if present
+      try {
+        const rawLocal = localStorage.getItem(CREDIT_MEMOS_STORAGE_KEY);
+        if (rawLocal) {
+          const parsed = JSON.parse(rawLocal);
+          if (Array.isArray(parsed)) {
+            const nextLocal = parsed.map((m) => {
+              if (!m || Boolean(isTestRecord(m)) !== modeFlag) return m;
+              const rawName = String(m.supplier_name || '').trim();
+              const k = normalizeCustomerDirectoryKey(rawName);
+              if (k && sourceKeySet.has(k) && rawName !== cleanCanonical) {
+                return { ...m, supplier_name: cleanCanonical, updated_at: nowIso };
+              }
+              return m;
+            });
+            localStorage.setItem(CREDIT_MEMOS_STORAGE_KEY, JSON.stringify(nextLocal));
+          }
+        }
+      } catch {}
+    } catch (err) {
+      summary.errors.push(`Credit memos merge warning: ${err?.message || err}`);
+    }
+
+    // 3. Targeted `rma_invites` update (only if any invites match old customer names in active mode)
+    if (oldNames.length > 0) {
+      try {
+        const { data: invRows, error: invErr } = await supabase
+          .from('rma_invites')
+          .select('token, entity_name, store_branch, stream_type')
+          .eq('stream_type', 'customer_inbound')
+          .in('store_branch', oldNames);
+        if (!invErr && Array.isArray(invRows) && invRows.length > 0) {
+          const matchedTokens = invRows
+            .filter((inv) => Boolean(isTestInviteToken(inv)) === modeFlag)
+            .map((inv) => inv.token)
+            .filter(Boolean);
+          if (matchedTokens.length > 0) {
+            await supabase
+              .from('rma_invites')
+              .update({
+                entity_name: cleanCanonical,
+                store_branch: cleanCanonical,
+                updated_at: nowIso
+              })
+              .in('token', matchedTokens)
+              .select('token');
+            summary.updatedInvitesCount = matchedTokens.length;
+
+            // Mirror to rma_settings.customer_rma_invites_store only if tokens were updated
+            const { data: invSettings } = await supabase
+              .from('rma_settings')
+              .select('value')
+              .eq('key', INVITES_SETTINGS_KEY)
+              .maybeSingle();
+            if (Array.isArray(invSettings?.value)) {
+              const tokenSet = new Set(matchedTokens);
+              const nextInvList = invSettings.value.map((inv) =>
+                tokenSet.has(inv?.token)
+                  ? { ...inv, entity_name: cleanCanonical, store_branch: cleanCanonical, updated_at: nowIso }
+                  : inv
+              );
+              await supabase
+                .from('rma_settings')
+                .upsert({
+                  key: INVITES_SETTINGS_KEY,
+                  value: nextInvList,
+                  updated_at: nowIso
+                }, { onConflict: 'key' });
+              try {
+                localStorage.setItem(INVITES_LOCAL_KEY, JSON.stringify(nextInvList));
+              } catch {}
+            }
+          }
+        }
+      } catch (err) {
+        summary.errors.push(`Customer invites merge notice: ${err?.message || err}`);
+      }
+    }
+
+    // 4. Consolidate Customer Directory (strictly mode-isolated, with aliases)
+    try {
+      const currentDir = await customerDirectoryService.loadDirectory({ isTestMode: modeFlag });
+      const { consolidatedEntry, nextDirectory } = consolidateCustomerDirectoryEntries(
+        currentDir,
+        cleanCanonical,
+        cleanSources,
+        { preferredAddress, nowIso }
+      );
+      const persistedDir = await customerDirectoryService.replaceDirectory(nextDirectory, {
+        isTestMode: modeFlag
+      });
+      summary.directory = persistedDir;
+      summary.consolidatedEntry = consolidatedEntry;
+    } catch (err) {
+      summary.errors.push(`Customer directory consolidation error: ${err?.message || err}`);
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('rma-data-changed', {
+          detail: { type: 'customers-merged', canonicalName: cleanCanonical, isTestMode: modeFlag }
+        })
+      );
+    }
+
+    return summary;
+  }
+};
+
+--- END FILE: src/services/entityMergeService.js ---
 
 --- START FILE: src/services/inviteService.js ---
 import { supabase } from '../supabaseClient';
@@ -108780,6 +110468,7 @@ import {
   isBlockedLiveDirectoryContact
 } from '../utils/supplierDirectoryHelpers';
 import { normalizePhMobileNumber } from '../utils/smsHelpers';
+import { normalizeAliasesList } from '../utils/entityMergeHelpers';
 
 export {
   SUPPLIER_DIRECTORY_SETTINGS_KEY,
@@ -108808,7 +110497,9 @@ function normalizeContactRecord(entry) {
   const contactPhone = rawPhone.includes('@') ? '' : (normalizePhMobileNumber(rawPhone) || rawPhone);
   const notes = String(entry.notes || '').trim();
   const emailEnabled = entry.email_enabled !== false;
-  const id = String(entry.id || `sup_${normalizeSupplierKey(cleanName).replace(/[^a-z0-9]+/g, '_')}`).trim();
+  const canonicalKey = normalizeSupplierKey(cleanName);
+  const aliases = normalizeAliasesList(entry.aliases, canonicalKey, normalizeSupplierKey);
+  const id = String(entry.id || `sup_${canonicalKey.replace(/[^a-z0-9]+/g, '_')}`).trim();
   const updatedAt = entry.updated_at || new Date().toISOString();
 
   return {
@@ -108820,6 +110511,7 @@ function normalizeContactRecord(entry) {
     contact_phone: contactPhone,
     notes,
     email_enabled: emailEnabled,
+    ...(aliases.length > 0 ? { aliases } : {}),
     updated_at: updatedAt
   };
 }
@@ -108838,6 +110530,11 @@ function normalizeDirectoryList(raw, { isTestMode = false } = {}) {
     if (!existing) {
       map.set(k, norm);
     } else {
+      const mergedAliases = normalizeAliasesList(
+        [...(existing.aliases || []), ...(norm.aliases || [])],
+        k,
+        normalizeSupplierKey
+      );
       map.set(k, {
         ...existing,
         ...norm,
@@ -108846,6 +110543,7 @@ function normalizeDirectoryList(raw, { isTestMode = false } = {}) {
         contact_person: norm.contact_person || existing.contact_person,
         contact_phone: norm.contact_phone || existing.contact_phone,
         notes: norm.notes || existing.notes,
+        ...(mergedAliases.length > 0 ? { aliases: mergedAliases } : {}),
         email_enabled: existing.email_enabled === false ? false : norm.email_enabled !== false
       });
     }
@@ -108975,9 +110673,25 @@ export const supplierDirectoryService = {
     const list = this.getCachedDirectory({ isTestMode: modeFlag });
     const exact = list.find((c) => normalizeSupplierKey(c.supplier_name) === key);
     if (exact) return exact;
+    const aliasExact = list.find(
+      (c) => Array.isArray(c.aliases) && c.aliases.some((a) => normalizeSupplierKey(a) === key)
+    );
+    if (aliasExact) return aliasExact;
     const compactKey = key.replace(/[^a-z0-9]/g, '');
     if (!compactKey) return null;
-    return list.find((c) => normalizeSupplierKey(c.supplier_name).replace(/[^a-z0-9]/g, '') === compactKey) || null;
+    return (
+      list.find((c) => normalizeSupplierKey(c.supplier_name).replace(/[^a-z0-9]/g, '') === compactKey) ||
+      list.find(
+        (c) =>
+          Array.isArray(c.aliases) &&
+          c.aliases.some((a) => normalizeSupplierKey(a).replace(/[^a-z0-9]/g, '') === compactKey)
+      ) ||
+      null
+    );
+  },
+
+  async replaceDirectory(nextList = [], { isTestMode = false } = {}) {
+    return persistDirectoryToDb(nextList, Boolean(isTestMode));
   },
 
   async upsertContact(contact = {}, { explicitEdit = true, isTestMode = false } = {}) {
@@ -109153,9 +110867,18 @@ export const supplierDirectoryService = {
     } catch {}
 
     const byKey = new Map();
+    const aliasToCanonicalKey = new Map();
     existing.forEach((c) => {
       const k = normalizeSupplierKey(c.supplier_name);
-      if (k) byKey.set(k, c);
+      if (k) {
+        byKey.set(k, c);
+        if (Array.isArray(c.aliases)) {
+          c.aliases.forEach((a) => {
+            const ak = normalizeSupplierKey(a);
+            if (ak && !aliasToCanonicalKey.has(ak)) aliasToCanonicalKey.set(ak, k);
+          });
+        }
+      }
     });
 
     const { data: rows, error } = await supabase
@@ -109215,8 +110938,9 @@ export const supplierDirectoryService = {
       if (!emailTo && !emailCc && !contactPhone) continue;
       if (!modeFlag && isBlockedLiveDirectoryContact(supName, emailTo, emailCc)) continue;
 
-      const key = normalizeSupplierKey(supName);
-      if (!key) continue;
+      const rawKey = normalizeSupplierKey(supName);
+      if (!rawKey) continue;
+      const key = aliasToCanonicalKey.get(rawKey) || rawKey;
       const prev = byKey.get(key);
       if (!prev) {
         byKey.set(key, {
@@ -112352,6 +114076,599 @@ export function useExternalEmailDeliveryStatus(isTestMode = false) {
 }
 
 --- END FILE: src/utils/emailDeliveryTransparency.js ---
+
+--- START FILE: src/utils/entityMergeHelpers.js ---
+/**
+ * Pure, zero-dependency helpers for merging & linking duplicate Supplier Names
+ * and Customer Names across Live Production and Test Sandbox.
+ *
+ * Safe for both browser React components and Node.js unit tests (0 DB/network calls).
+ */
+import {
+  normalizeSupplierDirectoryKey,
+  splitDirectoryEmails,
+  isPlaceholderSupplierName
+} from './supplierDirectoryHelpers.js';
+import {
+  normalizeCustomerDirectoryKey,
+  isPlaceholderCustomerName
+} from './customerDirectoryHelpers.js';
+import { isTestRecord, isTrashedRecord } from './rmaHelpers.js';
+import { resolveCanonicalSupplierName } from './supplierIntegrity.js';
+import { normalizePhMobileNumber } from './smsHelpers.js';
+
+const AUTO_SYNC_BOILERPLATE_PATTERNS = [
+  /^auto-synced from existing/i,
+  /^auto-discovered from warehouse receiving system/i
+];
+
+export function getCompactEntityKey(name) {
+  return String(name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+export function normalizeAliasesList(rawAliases, excludeCanonicalKey = '', normalizer = normalizeSupplierDirectoryKey) {
+  const arr = Array.isArray(rawAliases)
+    ? rawAliases
+    : (typeof rawAliases === 'string' ? rawAliases.split(/[,;\n]+/) : []);
+  const seen = new Set();
+  const out = [];
+  for (const item of arr) {
+    const clean = String(item || '').trim();
+    if (!clean) continue;
+    const key = normalizer(clean);
+    if (!key) continue;
+    if (excludeCanonicalKey && key === excludeCanonicalKey) continue;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+  }
+  return out;
+}
+
+function mergeDistinctNotes(notesList = []) {
+  const seen = new Set();
+  const meaningful = [];
+  const boilerplate = [];
+
+  for (const raw of notesList) {
+    const clean = String(raw || '').trim();
+    if (!clean) continue;
+    const lower = clean.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    if (AUTO_SYNC_BOILERPLATE_PATTERNS.some((re) => re.test(clean))) {
+      boilerplate.push(clean);
+    } else {
+      meaningful.push(clean);
+    }
+  }
+
+  if (meaningful.length > 0) return meaningful.join(' | ');
+  return boilerplate[0] || '';
+}
+
+function mergeEmailToAndCc(toValues = [], ccValues = []) {
+  const toList = [];
+  const toSeen = new Set();
+  for (const raw of toValues) {
+    for (const email of splitDirectoryEmails(raw)) {
+      if (!toSeen.has(email)) {
+        toSeen.add(email);
+        toList.push(email);
+      }
+    }
+  }
+
+  const ccList = [];
+  const ccSeen = new Set();
+  for (const raw of ccValues) {
+    for (const email of splitDirectoryEmails(raw)) {
+      if (!toSeen.has(email) && !ccSeen.has(email)) {
+        ccSeen.add(email);
+        ccList.push(email);
+      }
+    }
+  }
+
+  return {
+    email_to: toList.join(', '),
+    email_cc: ccList.join(', '),
+    toList,
+    ccList
+  };
+}
+
+function pickFirstValidPhone(phoneValues = []) {
+  for (const raw of phoneValues) {
+    const clean = String(raw || '').trim();
+    if (!clean || clean.includes('@')) continue;
+    return normalizePhMobileNumber(clean) || clean;
+  }
+  return '';
+}
+
+/**
+ * Resolves the canonical customer / store name for a Customer Hub (`customer_inbound`) RMA.
+ */
+export function resolveCustomerNameForReport(report) {
+  if (!report || typeof report !== 'object') return '';
+  if (report.rma_type && String(report.rma_type).toLowerCase() !== 'customer_inbound') return '';
+  const meta = (report.ai_document_metadata && typeof report.ai_document_metadata === 'object')
+    ? report.ai_document_metadata
+    : {};
+  const cp = (meta.customer_pickup && typeof meta.customer_pickup === 'object')
+    ? meta.customer_pickup
+    : {};
+  const candidates = [cp.destination_name, report.store_branch];
+  for (const cand of candidates) {
+    const clean = String(cand || '').trim();
+    if (!clean || clean === 'Direct Return' || isPlaceholderCustomerName(clean)) continue;
+    return clean;
+  }
+  return '';
+}
+
+/**
+ * Consolidates 2+ supplier directory entries (and/or RMA-only supplier names) into
+ * ONE canonical supplier directory entry, preserving all unique emails, phone, contact person,
+ * notes, and merged `aliases`.
+ */
+export function consolidateSupplierDirectoryEntries(
+  directory = [],
+  canonicalName = '',
+  sourceNames = [],
+  { nowIso = new Date().toISOString() } = {}
+) {
+  const cleanCanonical = String(canonicalName || '').trim();
+  if (!cleanCanonical || isPlaceholderSupplierName(cleanCanonical)) {
+    throw new Error('Please choose or enter a valid final Supplier Name.');
+  }
+
+  const canonicalKey = normalizeSupplierDirectoryKey(cleanCanonical);
+  const sourceNameList = Array.from(
+    new Set(
+      (Array.isArray(sourceNames) ? sourceNames : [])
+        .map((n) => String(n || '').trim())
+        .filter((n) => n && !isPlaceholderSupplierName(n))
+    )
+  );
+  const sourceKeySet = new Set([canonicalKey, ...sourceNameList.map((n) => normalizeSupplierDirectoryKey(n))]);
+
+  const list = Array.isArray(directory) ? directory : [];
+  const matchedEntries = [];
+  const untouchedEntries = [];
+
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object') continue;
+    const entryKey = normalizeSupplierDirectoryKey(entry.supplier_name || entry.supplierName);
+    const entryAliasKeys = normalizeAliasesList(entry.aliases, '', normalizeSupplierDirectoryKey)
+      .map((a) => normalizeSupplierDirectoryKey(a));
+    const isMatch = sourceKeySet.has(entryKey) || entryAliasKeys.some((ak) => sourceKeySet.has(ak));
+    if (isMatch) {
+      matchedEntries.push(entry);
+    } else {
+      untouchedEntries.push(entry);
+    }
+  }
+
+  // Prefer existing canonical entry first so its ID, contact person, phone, and email_enabled take precedence
+  matchedEntries.sort((a, b) => {
+    const aIsCanon = normalizeSupplierDirectoryKey(a.supplier_name || a.supplierName) === canonicalKey ? 0 : 1;
+    const bIsCanon = normalizeSupplierDirectoryKey(b.supplier_name || b.supplierName) === canonicalKey ? 0 : 1;
+    return aIsCanon - bIsCanon;
+  });
+
+  const canonicalEntry = matchedEntries.find(
+    (e) => normalizeSupplierDirectoryKey(e.supplier_name || e.supplierName) === canonicalKey
+  ) || null;
+
+  const { email_to, email_cc } = mergeEmailToAndCc(
+    matchedEntries.map((e) => e.email_to || e.supplier_email_to || ''),
+    matchedEntries.map((e) => e.email_cc || e.supplier_email_cc || '')
+  );
+
+  const contact_person = matchedEntries
+    .map((e) => String(e.contact_person || e.contactPerson || '').trim())
+    .find(Boolean) || '';
+
+  const contact_phone = pickFirstValidPhone(
+    matchedEntries.map((e) => e.contact_phone || e.contactPhone || e.phone || '')
+  );
+
+  const notes = mergeDistinctNotes(matchedEntries.map((e) => e.notes || ''));
+
+  const email_enabled = canonicalEntry
+    ? canonicalEntry.email_enabled !== false
+    : (matchedEntries.length > 0 ? matchedEntries.some((e) => e.email_enabled !== false) : true);
+
+  const rawAliases = [
+    ...sourceNameList,
+    ...matchedEntries.map((e) => e.supplier_name || e.supplierName || ''),
+    ...matchedEntries.flatMap((e) => (Array.isArray(e.aliases) ? e.aliases : []))
+  ];
+  const aliases = normalizeAliasesList(rawAliases, canonicalKey, normalizeSupplierDirectoryKey);
+
+  const consolidatedEntry = {
+    id:
+      (canonicalEntry?.id && String(canonicalEntry.id).trim()) ||
+      (matchedEntries[0]?.id && String(matchedEntries[0].id).trim()) ||
+      `sup_${canonicalKey.replace(/[^a-z0-9]+/g, '_')}_${Date.now().toString(36)}`,
+    supplier_name: cleanCanonical,
+    email_to,
+    email_cc,
+    contact_person,
+    contact_phone,
+    notes,
+    email_enabled,
+    aliases,
+    updated_at: nowIso
+  };
+
+  const nextDirectory = [...untouchedEntries, consolidatedEntry].sort((a, b) =>
+    String(a.supplier_name || '').localeCompare(String(b.supplier_name || ''))
+  );
+
+  const removedNames = matchedEntries
+    .map((e) => String(e.supplier_name || e.supplierName || '').trim())
+    .filter((n) => normalizeSupplierDirectoryKey(n) !== canonicalKey);
+
+  return {
+    consolidatedEntry,
+    matchedEntriesCount: matchedEntries.length,
+    removedNames,
+    nextDirectory
+  };
+}
+
+/**
+ * Consolidates 2+ customer directory entries (and/or RMA-only customer names) into
+ * ONE canonical customer directory entry, preserving pickup address, emails, phone,
+ * contact person, notes, and merged `aliases`.
+ */
+export function consolidateCustomerDirectoryEntries(
+  directory = [],
+  canonicalName = '',
+  sourceNames = [],
+  { preferredAddress = '', nowIso = new Date().toISOString() } = {}
+) {
+  const cleanCanonical = String(canonicalName || '').trim();
+  if (!cleanCanonical || isPlaceholderCustomerName(cleanCanonical)) {
+    throw new Error('Please choose or enter a valid final Customer / Store Name.');
+  }
+
+  const canonicalKey = normalizeCustomerDirectoryKey(cleanCanonical);
+  const sourceNameList = Array.from(
+    new Set(
+      (Array.isArray(sourceNames) ? sourceNames : [])
+        .map((n) => String(n || '').trim())
+        .filter((n) => n && !isPlaceholderCustomerName(n))
+    )
+  );
+  const sourceKeySet = new Set([canonicalKey, ...sourceNameList.map((n) => normalizeCustomerDirectoryKey(n))]);
+
+  const list = Array.isArray(directory) ? directory : [];
+  const matchedEntries = [];
+  const untouchedEntries = [];
+
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object') continue;
+    const entryKey = normalizeCustomerDirectoryKey(entry.customer_name || entry.customerName || entry.store_branch);
+    const entryAliasKeys = normalizeAliasesList(entry.aliases, '', normalizeCustomerDirectoryKey)
+      .map((a) => normalizeCustomerDirectoryKey(a));
+    const isMatch = sourceKeySet.has(entryKey) || entryAliasKeys.some((ak) => sourceKeySet.has(ak));
+    if (isMatch) {
+      matchedEntries.push(entry);
+    } else {
+      untouchedEntries.push(entry);
+    }
+  }
+
+  matchedEntries.sort((a, b) => {
+    const aIsCanon = normalizeCustomerDirectoryKey(a.customer_name || a.customerName) === canonicalKey ? 0 : 1;
+    const bIsCanon = normalizeCustomerDirectoryKey(b.customer_name || b.customerName) === canonicalKey ? 0 : 1;
+    return aIsCanon - bIsCanon;
+  });
+
+  const canonicalEntry = matchedEntries.find(
+    (e) => normalizeCustomerDirectoryKey(e.customer_name || e.customerName) === canonicalKey
+  ) || null;
+
+  const { email_to, email_cc } = mergeEmailToAndCc(
+    matchedEntries.flatMap((e) => [
+      e.email_to || e.customer_email_to || '',
+      e.contact_email || e.contactEmail || ''
+    ]),
+    matchedEntries.map((e) => e.email_cc || e.customer_email_cc || '')
+  );
+
+  const distinctAddresses = Array.from(
+    new Set(
+      matchedEntries
+        .map((e) => String(e.pickup_address || e.pickupAddress || e.destination_address || '').trim())
+        .filter(Boolean)
+    )
+  );
+  const pickup_address = String(preferredAddress || '').trim() || distinctAddresses[0] || '';
+
+  const contact_person = matchedEntries
+    .map((e) => String(e.contact_person || e.contactPerson || '').trim())
+    .find(Boolean) || '';
+
+  const contact_phone = pickFirstValidPhone(
+    matchedEntries.map((e) => e.contact_phone || e.contactPhone || e.phone || '')
+  );
+
+  const notes = mergeDistinctNotes(matchedEntries.map((e) => e.notes || ''));
+
+  const email_enabled = canonicalEntry
+    ? canonicalEntry.email_enabled !== false
+    : (matchedEntries.length > 0 ? matchedEntries.some((e) => e.email_enabled !== false) : true);
+
+  const rawAliases = [
+    ...sourceNameList,
+    ...matchedEntries.map((e) => e.customer_name || e.customerName || ''),
+    ...matchedEntries.flatMap((e) => (Array.isArray(e.aliases) ? e.aliases : []))
+  ];
+  const aliases = normalizeAliasesList(rawAliases, canonicalKey, normalizeCustomerDirectoryKey);
+
+  const consolidatedEntry = {
+    id:
+      (canonicalEntry?.id && String(canonicalEntry.id).trim()) ||
+      (matchedEntries[0]?.id && String(matchedEntries[0].id).trim()) ||
+      `cust_${canonicalKey.replace(/[^a-z0-9]+/g, '_')}_${Date.now().toString(36)}`,
+    customer_name: cleanCanonical,
+    pickup_address,
+    contact_person,
+    contact_email: '',
+    contact_phone,
+    email_to,
+    email_cc,
+    notes,
+    email_enabled,
+    aliases,
+    updated_at: nowIso
+  };
+
+  const nextDirectory = [...untouchedEntries, consolidatedEntry].sort((a, b) =>
+    String(a.customer_name || '').localeCompare(String(b.customer_name || ''))
+  );
+
+  const removedNames = matchedEntries
+    .map((e) => String(e.customer_name || e.customerName || '').trim())
+    .filter((n) => normalizeCustomerDirectoryKey(n) !== canonicalKey);
+
+  return {
+    consolidatedEntry,
+    distinctAddresses,
+    matchedEntriesCount: matchedEntries.length,
+    removedNames,
+    nextDirectory
+  };
+}
+
+/**
+ * Migrates per-supplier overrides in `weekly_supplier_report_config` from old merged keys
+ * to `canonicalName` and deletes obsolete source keys.
+ */
+export function migrateWeeklySupplierReportOverrides(config, sourceNames = [], canonicalName = '') {
+  const base = (config && typeof config === 'object') ? { ...config } : {};
+  const prevOverrides = (base.supplierOverrides && typeof base.supplierOverrides === 'object')
+    ? { ...base.supplierOverrides }
+    : {};
+  const canonicalKey = normalizeSupplierDirectoryKey(canonicalName);
+  if (!canonicalKey) return { nextConfig: base, changed: false, migratedFrom: null, removedKeys: [] };
+
+  const sourceKeys = Array.from(
+    new Set(
+      (Array.isArray(sourceNames) ? sourceNames : [])
+        .map((n) => normalizeSupplierDirectoryKey(n))
+        .filter((k) => k && k !== canonicalKey)
+    )
+  );
+
+  let changed = false;
+  let migratedFrom = null;
+  const removedKeys = [];
+
+  for (const oldKey of sourceKeys) {
+    if (Object.prototype.hasOwnProperty.call(prevOverrides, oldKey)) {
+      if (!prevOverrides[canonicalKey]) {
+        prevOverrides[canonicalKey] = { ...prevOverrides[oldKey] };
+        migratedFrom = oldKey;
+      }
+      delete prevOverrides[oldKey];
+      removedKeys.push(oldKey);
+      changed = true;
+    }
+  }
+
+  return {
+    nextConfig: {
+      ...base,
+      supplierOverrides: prevOverrides
+    },
+    changed,
+    migratedFrom,
+    removedKeys
+  };
+}
+
+/**
+ * Synchronizes customer/store name across `ai_document_metadata.customer_pickup`
+ * (both `destination_name` and matching `stops[].destination_name`).
+ */
+export function syncCustomerNameAcrossMetadata(existingMeta, nextCustomerName, sourceKeySet = new Set()) {
+  const cleanName = String(nextCustomerName || '').trim();
+  const baseMeta = (existingMeta && typeof existingMeta === 'object') ? { ...existingMeta } : {};
+  if (!cleanName) return baseMeta;
+
+  if (baseMeta.customer_pickup && typeof baseMeta.customer_pickup === 'object') {
+    const prevCp = { ...baseMeta.customer_pickup };
+    const prevDestKey = normalizeCustomerDirectoryKey(prevCp.destination_name);
+    if (!prevDestKey || sourceKeySet.size === 0 || sourceKeySet.has(prevDestKey)) {
+      prevCp.destination_name = cleanName;
+    }
+    if (Array.isArray(prevCp.stops)) {
+      prevCp.stops = prevCp.stops.map((stop) => {
+        if (!stop || typeof stop !== 'object') return stop;
+        const stopKey = normalizeCustomerDirectoryKey(stop.destination_name || stop.destinationName);
+        if (stopKey && (sourceKeySet.size === 0 || sourceKeySet.has(stopKey))) {
+          return {
+            ...stop,
+            destination_name: cleanName,
+            ...(stop.destinationName !== undefined ? { destinationName: cleanName } : {})
+          };
+        }
+        return stop;
+      });
+    }
+    baseMeta.customer_pickup = prevCp;
+  }
+
+  return baseMeta;
+}
+
+/**
+ * Computes a 100% client-side, zero-egress preview of every record and directory field
+ * that will be affected when merging `sourceNames` into `canonicalName` for `isTestMode`.
+ */
+export function buildMergeImpactPreview({
+  entityType = 'supplier',
+  sourceNames = [],
+  canonicalName = '',
+  preferredAddress = '',
+  reports = [],
+  supplierClaims = [],
+  creditMemos = [],
+  directory = [],
+  catalogProducts = [],
+  weeklyReportConfig = null,
+  isTestMode = false
+} = {}) {
+  const isSupplier = entityType === 'supplier';
+  const normalizer = isSupplier ? normalizeSupplierDirectoryKey : normalizeCustomerDirectoryKey;
+  const cleanCanonical = String(canonicalName || '').trim();
+  const canonicalKey = normalizer(cleanCanonical);
+
+  const cleanSources = Array.from(
+    new Set((Array.isArray(sourceNames) ? sourceNames : []).map((n) => String(n || '').trim()).filter(Boolean))
+  );
+  const sourceKeySet = new Set(cleanSources.map((n) => normalizer(n)).filter(Boolean));
+  const oldKeySet = new Set(Array.from(sourceKeySet).filter((k) => k !== canonicalKey));
+
+  const matchedReports = [];
+  for (const r of (Array.isArray(reports) ? reports : [])) {
+    if (!r || typeof r !== 'object') continue;
+    if (isTrashedRecord(r) && String(r.status || '').toLowerCase() === 'deleted') continue;
+    if (Boolean(isTestRecord(r)) !== Boolean(isTestMode)) continue;
+
+    if (isSupplier) {
+      if (String(r.rma_type || '').toLowerCase() !== 'supplier_outbound') continue;
+      const meta = (r.ai_document_metadata && typeof r.ai_document_metadata === 'object') ? r.ai_document_metadata : {};
+      const candidates = [
+        r.supplier_name,
+        resolveCanonicalSupplierName(r, { fallback: '' }),
+        meta?.supplier_pickup?.supplier_name,
+        meta?.follow_up?.supplier_name
+      ];
+      const matchesOld = candidates.some((c) => {
+        const k = normalizer(c);
+        return k && (oldKeySet.has(k) || (sourceKeySet.has(k) && String(c || '').trim() !== cleanCanonical));
+      });
+      if (matchesOld) matchedReports.push(r);
+    } else {
+      if (String(r.rma_type || '').toLowerCase() !== 'customer_inbound') continue;
+      const meta = (r.ai_document_metadata && typeof r.ai_document_metadata === 'object') ? r.ai_document_metadata : {};
+      const cp = (meta.customer_pickup && typeof meta.customer_pickup === 'object') ? meta.customer_pickup : {};
+      const stopNames = Array.isArray(cp.stops) ? cp.stops.map((s) => s?.destination_name || s?.destinationName) : [];
+      const candidates = [r.store_branch, cp.destination_name, ...stopNames];
+      const matchesOld = candidates.some((c) => {
+        const k = normalizer(c);
+        return k && (oldKeySet.has(k) || (sourceKeySet.has(k) && String(c || '').trim() !== cleanCanonical));
+      });
+      if (matchesOld) matchedReports.push(r);
+    }
+  }
+
+  const matchedClaims = [];
+  if (isSupplier) {
+    for (const c of (Array.isArray(supplierClaims) ? supplierClaims : [])) {
+      if (!c || typeof c !== 'object') continue;
+      if (Boolean(isTestRecord(c)) !== Boolean(isTestMode)) continue;
+      const rawName = String(c.supplier_name || c.supplierName || '').trim();
+      const k = normalizer(rawName);
+      if (k && (oldKeySet.has(k) || (sourceKeySet.has(k) && rawName !== cleanCanonical))) {
+        matchedClaims.push(c);
+      }
+    }
+  }
+
+  const matchedCreditMemos = [];
+  if (!isSupplier) {
+    for (const m of (Array.isArray(creditMemos) ? creditMemos : [])) {
+      if (!m || typeof m !== 'object') continue;
+      if (Boolean(isTestRecord(m)) !== Boolean(isTestMode)) continue;
+      const rawName = String(m.supplier_name || '').trim();
+      const k = normalizer(rawName);
+      const itemMatch = Array.isArray(m.consolidated_items) && m.consolidated_items.some((it) => {
+        const ik = normalizer(it?.supplier_name);
+        return ik && (oldKeySet.has(ik) || (sourceKeySet.has(ik) && String(it?.supplier_name || '').trim() !== cleanCanonical));
+      });
+      if (itemMatch || (k && (oldKeySet.has(k) || (sourceKeySet.has(k) && rawName !== cleanCanonical)))) {
+        matchedCreditMemos.push(m);
+      }
+    }
+  }
+
+  // Live-only Saved Products catalog count (never touched in Test Mode)
+  const matchedCatalogProducts = [];
+  if (isSupplier && !isTestMode) {
+    for (const p of (Array.isArray(catalogProducts) ? catalogProducts : [])) {
+      if (!p || typeof p !== 'object') continue;
+      const rawName = String(p.supplier_name || '').trim();
+      const k = normalizer(rawName);
+      if (k && (oldKeySet.has(k) || (sourceKeySet.has(k) && rawName !== cleanCanonical))) {
+        matchedCatalogProducts.push(p);
+      }
+    }
+  }
+
+  let directoryConsolidation = null;
+  if (cleanCanonical) {
+    try {
+      directoryConsolidation = isSupplier
+        ? consolidateSupplierDirectoryEntries(directory, cleanCanonical, cleanSources)
+        : consolidateCustomerDirectoryEntries(directory, cleanCanonical, cleanSources, { preferredAddress });
+    } catch {
+      directoryConsolidation = null;
+    }
+  }
+
+  const weeklyOverridesMigration = isSupplier && weeklyReportConfig && cleanCanonical
+    ? migrateWeeklySupplierReportOverrides(weeklyReportConfig, cleanSources, cleanCanonical)
+    : { changed: false, migratedFrom: null, removedKeys: [] };
+
+  return {
+    entityType,
+    isTestMode: Boolean(isTestMode),
+    canonicalName: cleanCanonical,
+    sourceNames: cleanSources,
+    matchedReportsCount: matchedReports.length,
+    sampleRmaNumbers: matchedReports.slice(0, 8).map((r) => r.rma_number || `#${r.id}`),
+    matchedClaimsCount: matchedClaims.length,
+    sampleClaimNumbers: matchedClaims.slice(0, 6).map((c) => c.claim_number || c.claimNumber),
+    matchedCreditMemosCount: matchedCreditMemos.length,
+    sampleCreditMemoNumbers: matchedCreditMemos.slice(0, 6).map((m) => m.credit_memo_number),
+    matchedCatalogProductsCount: matchedCatalogProducts.length,
+    directoryConsolidation,
+    weeklyOverridesMigration
+  };
+}
+
+--- END FILE: src/utils/entityMergeHelpers.js ---
 
 --- START FILE: src/utils/exportAuditMatrixXlsx.js ---
 /**
@@ -127080,7 +129397,7 @@ export function buildSupplierReplacementsForReport({
   return Array.from(grouped.values()).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
 }
 
-function resolveSupplierNameForReport(report, catalogProducts = []) {
+export function resolveSupplierNameForReport(report, catalogProducts = []) {
   const canonical = resolveCanonicalSupplierName(report, { fallback: '' });
   if (canonical) return canonical;
   const barcode = String(report?.barcode || '').trim();
@@ -127096,6 +129413,19 @@ function resolveSupplierNameForReport(report, catalogProducts = []) {
     }
   }
   return '';
+}
+
+/**
+ * Filters Supplier Reports table rows to hide orphaned Supplier Directory entries
+ * that have 0 active Supplier RTV RMAs in the current mode (Live vs. Test Sandbox).
+ */
+export function filterActiveSupplierReportRows(rows = []) {
+  return (Array.isArray(rows) ? rows : []).filter((row) => {
+    if (!row || typeof row !== 'object') return false;
+    const allTimeCount = Number(row.allTimeRmaCount || 0);
+    const inWindowCount = Number(row.group?.allItems?.length || 0);
+    return allTimeCount > 0 || inWindowCount > 0;
+  });
 }
 
 function normalizeClaimStatusLabel(rawStatus) {

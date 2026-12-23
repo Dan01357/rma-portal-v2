@@ -13,6 +13,7 @@ import {
   isBlockedLiveDirectoryContact
 } from '../utils/supplierDirectoryHelpers';
 import { normalizePhMobileNumber } from '../utils/smsHelpers';
+import { normalizeAliasesList } from '../utils/entityMergeHelpers';
 
 export {
   SUPPLIER_DIRECTORY_SETTINGS_KEY,
@@ -41,7 +42,9 @@ function normalizeContactRecord(entry) {
   const contactPhone = rawPhone.includes('@') ? '' : (normalizePhMobileNumber(rawPhone) || rawPhone);
   const notes = String(entry.notes || '').trim();
   const emailEnabled = entry.email_enabled !== false;
-  const id = String(entry.id || `sup_${normalizeSupplierKey(cleanName).replace(/[^a-z0-9]+/g, '_')}`).trim();
+  const canonicalKey = normalizeSupplierKey(cleanName);
+  const aliases = normalizeAliasesList(entry.aliases, canonicalKey, normalizeSupplierKey);
+  const id = String(entry.id || `sup_${canonicalKey.replace(/[^a-z0-9]+/g, '_')}`).trim();
   const updatedAt = entry.updated_at || new Date().toISOString();
 
   return {
@@ -53,6 +56,7 @@ function normalizeContactRecord(entry) {
     contact_phone: contactPhone,
     notes,
     email_enabled: emailEnabled,
+    ...(aliases.length > 0 ? { aliases } : {}),
     updated_at: updatedAt
   };
 }
@@ -71,6 +75,11 @@ function normalizeDirectoryList(raw, { isTestMode = false } = {}) {
     if (!existing) {
       map.set(k, norm);
     } else {
+      const mergedAliases = normalizeAliasesList(
+        [...(existing.aliases || []), ...(norm.aliases || [])],
+        k,
+        normalizeSupplierKey
+      );
       map.set(k, {
         ...existing,
         ...norm,
@@ -79,6 +88,7 @@ function normalizeDirectoryList(raw, { isTestMode = false } = {}) {
         contact_person: norm.contact_person || existing.contact_person,
         contact_phone: norm.contact_phone || existing.contact_phone,
         notes: norm.notes || existing.notes,
+        ...(mergedAliases.length > 0 ? { aliases: mergedAliases } : {}),
         email_enabled: existing.email_enabled === false ? false : norm.email_enabled !== false
       });
     }
@@ -208,9 +218,25 @@ export const supplierDirectoryService = {
     const list = this.getCachedDirectory({ isTestMode: modeFlag });
     const exact = list.find((c) => normalizeSupplierKey(c.supplier_name) === key);
     if (exact) return exact;
+    const aliasExact = list.find(
+      (c) => Array.isArray(c.aliases) && c.aliases.some((a) => normalizeSupplierKey(a) === key)
+    );
+    if (aliasExact) return aliasExact;
     const compactKey = key.replace(/[^a-z0-9]/g, '');
     if (!compactKey) return null;
-    return list.find((c) => normalizeSupplierKey(c.supplier_name).replace(/[^a-z0-9]/g, '') === compactKey) || null;
+    return (
+      list.find((c) => normalizeSupplierKey(c.supplier_name).replace(/[^a-z0-9]/g, '') === compactKey) ||
+      list.find(
+        (c) =>
+          Array.isArray(c.aliases) &&
+          c.aliases.some((a) => normalizeSupplierKey(a).replace(/[^a-z0-9]/g, '') === compactKey)
+      ) ||
+      null
+    );
+  },
+
+  async replaceDirectory(nextList = [], { isTestMode = false } = {}) {
+    return persistDirectoryToDb(nextList, Boolean(isTestMode));
   },
 
   async upsertContact(contact = {}, { explicitEdit = true, isTestMode = false } = {}) {
@@ -386,9 +412,18 @@ export const supplierDirectoryService = {
     } catch {}
 
     const byKey = new Map();
+    const aliasToCanonicalKey = new Map();
     existing.forEach((c) => {
       const k = normalizeSupplierKey(c.supplier_name);
-      if (k) byKey.set(k, c);
+      if (k) {
+        byKey.set(k, c);
+        if (Array.isArray(c.aliases)) {
+          c.aliases.forEach((a) => {
+            const ak = normalizeSupplierKey(a);
+            if (ak && !aliasToCanonicalKey.has(ak)) aliasToCanonicalKey.set(ak, k);
+          });
+        }
+      }
     });
 
     const { data: rows, error } = await supabase
@@ -448,8 +483,9 @@ export const supplierDirectoryService = {
       if (!emailTo && !emailCc && !contactPhone) continue;
       if (!modeFlag && isBlockedLiveDirectoryContact(supName, emailTo, emailCc)) continue;
 
-      const key = normalizeSupplierKey(supName);
-      if (!key) continue;
+      const rawKey = normalizeSupplierKey(supName);
+      if (!rawKey) continue;
+      const key = aliasToCanonicalKey.get(rawKey) || rawKey;
       const prev = byKey.get(key);
       if (!prev) {
         byKey.set(key, {

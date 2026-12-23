@@ -264,7 +264,7 @@ function createZeroEgressWeeklyMock(page, { bulkSupplierCount = 0 } = {}) {
       if (i % 8 === 0) {
         initialOverrides[name.toLowerCase()] = { includedInWeekly: false, rangeMode: 'inherit' };
       }
-      if (i <= 40) {
+      if (i <= bulkSupplierCount) {
         liveReports.push({
           id: 3000 + i,
           rma_number: `RMA-2026-3${padded}`,
