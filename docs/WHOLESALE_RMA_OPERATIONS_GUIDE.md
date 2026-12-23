@@ -1116,10 +1116,11 @@ All emailed PDF attachments across the system — **Supplier Debit Claim** (`Deb
    - Admin `runReplySyncTick` interval increased from 5 minutes to **15 minutes** (aligned with the 10-minute server cooldown); `runSchedulerTick` increased from 60s to **5 minutes** (visible tabs only).
    - `.github/workflows/rma-scheduler.yml` switched to manual `workflow_dispatch` backup only (eliminating ~2,000 duplicate monthly calls alongside `cron-job.org`).
 4. **Recommended `cron-job.org` Schedule Settings (PHT Business-Hour Windows — <10% Vercel Fluid CPU & <5% Supabase Egress):**
-   - **Daily Follow-Up & Auto-Dispose** (`POST /api/send-email?action=daily-followup&respectSchedule=true&alsoSyncReplies=false`): Every **30 min**, **08:00–19:00 PHT** (`*/30 0-11 * * *` UTC, daily; temporarily use 15 min only during active Test Sandbox accelerated SLA runs).
-   - **IMAP Email Reply Sync** (`POST /api/send-email?action=sync-email-replies&source=cron_job_org`): Every **30 min**, **08:00–19:00 PHT** (`*/30 0-11 * * 1-6` UTC, Mon–Sat).
-   - **Daily Matrix + Summary + Audit + Ledgers** (`POST /api/send-email?action=daily-matrix&respectSchedule=true`): Hourly at `:05`, **08:00–18:00 PHT** (`5 0-10 * * *` UTC, daily — dispatches all companion daily reports and enabled ledgers in 1 call).
-   - **Weekly Consolidated Supplier RMA Report** (`POST /api/send-email?action=weekly-supplier-report&respectSchedule=true`): Hourly at `:10` on **Tuesday**, **08:00–18:00 PHT** (`10 0-10 * * 2` UTC).
+   - **Important (Custom Domain Only):** Always target `https://rma.pingconmarketing.com` — **never** use `https://rma-portal-pingconmarketing.vercel.app`, which responds with `308 Permanent Redirect` to the custom domain and causes external cron POSTs to fail.
+   - **Daily Follow-Up & Auto-Dispose** (`POST https://rma.pingconmarketing.com/api/send-email?action=daily-followup&respectSchedule=true&alsoSyncReplies=false`): Every **30 min**, **08:00–19:00 PHT** (`*/30 0-11 * * *` UTC, daily; temporarily use 15 min only during active Test Sandbox accelerated SLA runs).
+   - **IMAP Email Reply Sync** (`POST https://rma.pingconmarketing.com/api/send-email?action=sync-email-replies&source=cron_job_org`): Every **30 min**, **08:00–19:00 PHT** (`*/30 0-11 * * 1-6` UTC, Mon–Sat).
+   - **Daily Matrix + Summary + Audit + Ledgers** (`POST https://rma.pingconmarketing.com/api/send-email?action=daily-matrix&respectSchedule=true`): Hourly at `:05`, **08:00–18:00 PHT** (`5 0-10 * * *` UTC, daily — dispatches all companion daily reports and enabled ledgers in 1 call).
+   - **Weekly Consolidated Supplier RMA Report** (`POST https://rma.pingconmarketing.com/api/send-email?action=weekly-supplier-report&respectSchedule=true`): Hourly at `:10` on **Tuesday**, **08:00–18:00 PHT** (`10 0-10 * * 2` UTC).
    - **Combined Budget:** ~510–760s/month Fluid Active CPU (**~3.5%–5.3%** of Vercel Hobby's 4h/month limit) and ~55–69 MB/month Supabase egress (**~1.3%** of the 5 GB Free Tier).
 
 ---
@@ -1145,3 +1146,12 @@ All emailed PDF attachments across the system — **Supplier Debit Claim** (`Deb
 2. **Global In-App Toast Bridge (`src/utils/appToast.js` → `src/App.jsx`, `z-[180]`):**
    - Replaces all 31 remaining `alert(...)` calls across `src/utils/exportCsv.js`, `ApiKeysManagementSection`, `CustomerRMAInvitesModal`, `FinanceCreditMemoTab`, `PortalAccessKeysModal`, `PortalAccessQRModal`, `QuickRMAActionModal`, `SubmitRMATab`, and `SupplierClaimsTab` with in-app toast notifications (`emitAppToast`) and contextual inline error/warning banners.
    - Enforced permanently by `tests/unit/noNativeBrowserPopups.test.mjs` (0 native `confirm`/`alert`/`prompt` calls allowed in active `src/`), with zero extra Supabase egress and zero new Vercel `api/` functions (`12/12` preserved).
+
+---
+
+## 2026-12-23 Operational Updates: Public Portal Invite-Link Header Layout & Custom Domain Docs (Item #92)
+1. **Public Portal Invite-Link Header Non-Overlap (`src/App.jsx`):**
+   - Updated the Public Portal top header pill bar (`[data-testid="public-portal-header"]`) so the authorized identity block uses `flex-[1_1_280px] min-w-0` with `[overflow-wrap:anywhere]` on the authorized email/profile title and `ml-auto max-w-full flex-wrap` on the action toolbar.
+   - Guarantees zero overlap between the authorized email / `"Authorized Return Intake Active"` status and `Session QRs (N)`, `Scan RMA QR`, `Lock Device`, and the theme toggle across both Desktop (`1280×800`) and Mobile (`375×812`) viewports, with zero Supabase egress impact.
+2. **Custom Domain (`https://rma.pingconmarketing.com`) Doc & Cron Standardization:**
+   - Replaced all remaining stale `.vercel.app` references in `docs/MANUAL_QA_TESTING_CHECKLIST.md`, explicitly documented full `https://rma.pingconmarketing.com/api/send-email?...` URLs (with a `308 Permanent Redirect` warning against `rma-portal-pingconmarketing.vercel.app`) in `docs/WHOLESALE_RMA_OPERATIONS_GUIDE.md`, and regenerated `PROJECT_CONTEXT.txt`.

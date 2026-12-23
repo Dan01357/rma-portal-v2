@@ -190,7 +190,7 @@ Each test scenario defines:
 - [ ] **TC-GATE-06 (Print Poster & Sticker Sheet with Optional PIN)**
   * **Location**: QR Keys & PINs Manager -> Quick Action: **"Print Poster / Sticker"**
   * **Action**: Open print preview for `dock` profile, toggle **"Include PIN Code on Poster"** checkbox, and click **"Print Poster (Sheet)"**.
-  * **Expected Behavior**: Generates high-resolution printable sheet with the exact station QR code (`https://rma-portal-v2.vercel.app/intake/dock`), official warehouse intake instructions, and optional large 6-digit PIN display.
+  * **Expected Behavior**: Generates high-resolution printable sheet with the exact station QR code (`https://rma.pingconmarketing.com/intake/dock`), official warehouse intake instructions, and optional large 6-digit PIN display.
   * **Edge Case**: Unchecking the PIN toggle hides the PIN and replaces it with *"PIN Provided by Dock Supervisor"*.
 
 - [ ] **TC-GATE-07 (Revoke / Deactivate Profile)**
@@ -202,6 +202,11 @@ Each test scenario defines:
   * **Location**: Gatekeeper Modal when `Test Mode: ON` is active in Super Admin
   * **Action**: With test mode active, load `/`. Click **"Sandbox Quick Unlock (Warehouse Dock)"**.
   * **Expected Behavior**: Instantly unlocks the portal for rapid QA testing without requiring manual PIN entry.
+
+- [ ] **TC-GATE-09 (Invite-Link Top Header Non-Overlap on Desktop & Mobile)**
+  * **Location**: Public Portal Top Header Bar (`[data-testid="public-portal-header"]`) with an active invite-link `gateSession` and ≥ 1 submitted RMA (`Session QRs (N)` visible)
+  * **Action**: Open the Public Portal via an invite link with a long authorized email (e.g., `warehouse.coordinator@pingconmarketing.com`), submit at least one RMA so `Session QRs (N)` renders, and inspect on Desktop (`1280×800`) and Mobile (`375×812`).
+  * **Expected Behavior**: Authorized email and `"Authorized Return Intake Active"` subtitle remain 100% readable with zero overlap from `Session QRs (N)`, `Scan RMA QR`, `Lock Device`, or the theme toggle, and zero horizontal overflow.
 
 ### 1.1 Unbypassable Cooldown Lockout & Anti-Fraud Security
 - [ ] **Active Session 2-Hour Expiration Trigger**
@@ -267,7 +272,7 @@ Each test scenario defines:
   * **Location**: Button **"Scan with Phone Camera"**
   * **Action**: Click button.
   * **Expected Behavior**: Scanner overlay modal opens, activates the rear/environment camera with active green laser viewfinder line.
-  * **Edge Case**: Scan a printed QR code containing `https://rma-portal-v2.vercel.app/?rma=RMA-2026-1020-0001`. Scanner parses the RMA number directly and redirects to the Quick Processing modal.
+  * **Edge Case**: Scan a printed QR code containing `https://rma.pingconmarketing.com/?rma=RMA-2026-1020-0001`. Scanner parses the RMA number directly and redirects to the Quick Processing modal.
 
 - [ ] **TC-PUB-06 (Quantity Counter Stepper)**
   * **Location**: Quantity `+` and `-` buttons
@@ -449,7 +454,7 @@ Each test scenario defines:
 - [ ] **TC-NAV-03 (Public Portal QR & Poster Modal)**
   * **Location**: Header button **"Portal QR & Poster"**
   * **Action**: Click button.
-  * **Expected Behavior**: `PortalAccessQRModal` opens with large high-contrast QR code pointing to `https://rma-portal-v2.vercel.app/`, dock worker instructions, and **"Download Printable A4 Poster"** button.
+  * **Expected Behavior**: `PortalAccessQRModal` opens with large high-contrast QR code pointing to `https://rma.pingconmarketing.com/`, dock worker instructions, and **"Download Printable A4 Poster"** button.
 
 - [ ] **TC-NAV-04 (5 Symmetrical Operational KPI Cards Synchronization)**
   * **Location**: Dashboard Top Metric Cards
@@ -462,7 +467,7 @@ Each test scenario defines:
 
 - [ ] **TC-NAV-05 (Instant Cross-Tab Logout Synchronization)**
   * **Location**: Global Application State
-  * **Action**: Open `https://rma-portal-v2.vercel.app/admin` in Tab A (authenticated). Open the same URL in Tab B. Click **"Logout"** in Tab A.
+  * **Action**: Open `https://rma.pingconmarketing.com/admin` in Tab A (authenticated). Open the same URL in Tab B. Click **"Logout"** in Tab A.
   * **Expected Behavior**: Tab A logs out and resets URL to `/`. Tab B **instantly** receives the `BroadcastChannel('rma_auth_bus')` event, resets to `/`, clears all session modals, and destroys all cached admin tokens.
   * **Edge Case**: Copy the previous logged-in `/admin` URL and paste into a new browser tab; verifies the user remains unauthenticated and is prompted with the login gate.
 

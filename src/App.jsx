@@ -4796,14 +4796,23 @@ export default function App() {
             <div className="space-y-4 animate-in fade-in duration-200 print:space-y-0">
 
               {/* Top Navigation Bar: Station Branding, Device Lock & Theme Control */}
-              <div className="print:hidden flex flex-wrap items-center justify-between gap-2 sm:gap-3 p-3 sm:p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs">
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div
+                data-testid="public-portal-header"
+                className="print:hidden flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 p-3 sm:p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs"
+              >
+                <div
+                  data-testid="public-portal-identity"
+                  className="flex items-start sm:items-center gap-2.5 min-w-0 flex-[1_1_280px]"
+                >
                   <div className="p-2 rounded-2xl bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-900 text-blue-600 dark:text-blue-400 shrink-0">
                     {gateSession?.type === 'internal_warehouse' ? <Building2 className="w-4 h-4" /> : <Package className="w-4 h-4" />}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white leading-tight break-words">
+                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                      <span
+                        data-testid="public-portal-email-title"
+                        className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white leading-snug min-w-0 max-w-full [overflow-wrap:anywhere]"
+                      >
                         {gateSession ? (gateSession.profileName || 'Station Active') : 'Customer & Warehouse Returns'}
                       </span>
                       {gateSession?.slug && (
@@ -4832,10 +4841,14 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end shrink-0">
+                <div
+                  data-testid="public-portal-actions"
+                  className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end ml-auto max-w-full"
+                >
                   {activeSessionSubmittedReports.length >= 1 && (
                     <button
                       type="button"
+                      data-testid="public-portal-session-qrs-btn"
                       onClick={() => openQrModal(activeSessionSubmittedReports)}
                       className="touch-target px-2.5 sm:px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
                       title="View, resize, or print all RMA QR cards submitted during this session"
